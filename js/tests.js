@@ -2908,6 +2908,295 @@ function runRuleTests() {
         mcFlip(s); flushBatch(s); process(s); autoResolve(s);
         assert(!b.hero.flipped && foes().reduce((n, c) => n + (c.damage || 0), 0) === 5, 'Vorderseite löst erneut aus');
     });
+    // ---------------------------------------------------------------- Dungeon: The Deadmines (dungeon.js)
+    // top: Karten oben auf dem Dungeon-Deck (zuerst geflippt zuerst)
+    const dgRaid = (mode = 'experienced', top = [], n = 2) => {
+        const ds = ['alliance_hunter', 'alliance_mage', 'alliance_priest'].map(deck).slice(0, n);
+        const s = newRaidState('deadmines', ds, 0, { mode }); s.real = false;
+        const b = P(s, s.raid.boss); for (const id of top.slice().reverse()) { const i = b.deck.indexOf(id); if (i >= 0) b.deck.splice(i, 1); b.deck.push(id); }
+        return s;
+    };
+    const dgGo = s => { s.pids.filter(i => i !== s.raid.boss).forEach(i => { P(s, i).hand = []; }); raidBegin(s); autoResolve(s); for (let g = 0; g < 20 && s.activePlayer === s.raid.boss && !s.gameOver; g++) { const d = fastAiAction(s, s.raid.boss); if (!d || !d.action) { applyAction(s, { type: 'END_TURN', actorId: s.raid.boss }, true, s.raid.boss); autoResolve(s); break; } applyAction(s, d.action, true, s.raid.boss); autoResolve(s); } };
+    test(242, 'Dungeon Deadmines: kein Boss-Spieler – Experienced: Dungeon beginnt, keine Hand, zieht nie, MARKED per Würfel, Flip 2 schon im ersten Zug, Held greift den MARKED-Helden an (Assault 3); Novice: Raider beginnen', () => {
+        const s = dgRaid('experienced', [17511, 17518]), b = P(s, 2); dealOpeningHands(s);
+        s.pids.filter(i => i !== 2).forEach(i => { P(s, i).hand = []; });
+        assert(s.activePlayer === 2 && b.hand.length === 0 && b.hero.id === 17501, 'Start falsch: aktiv ' + s.activePlayer + ', Hand ' + b.hand.length);
+        const before = b.deck.length;
+        raidBegin(s); autoResolve(s);
+        assert(b.deck.length === before - 2 && b.hand.length === 0, 'Nicht genau 2 Karten geflippt: ' + (before - b.deck.length));
+        assert(b.allies.some(a => a.id === 17511) && b.graveyard.some(c => c.id === 17518), 'Defias Pirate nicht im Spiel / A Potent Plan nicht auf dem Friedhof');
+        const m = s.raid.marked; assert(m && m !== 2 && !P(s, m).out, 'Kein MARKED-Held');
+        assert(atkOf(s, b.hero) === 3, 'Assault 3 im Dungeon-Zug fehlt: ' + atkOf(s, b.hero));
+        for (let g = 0; g < 10 && s.activePlayer === 2; g++) { const d = fastAiAction(s, 2); if (!d || !d.action) { applyAction(s, { type: 'END_TURN', actorId: 2 }, true, 2); autoResolve(s); break; } assert(d.action.defenderUid === P(s, m).hero.uid, 'Angriff nicht auf den MARKED-Helden'); applyAction(s, d.action, true, 2); autoResolve(s); }
+        assert(s.activePlayer !== 2, 'Dungeon beendet seinen Zug nicht');
+        assert(P(s, m).hero.damage >= 3 + 9, 'MARKED-Held nicht von Held (3) und Pirate (4+5) getroffen: ' + P(s, m).hero.damage);
+        const n = dgRaid('novice'); dealOpeningHands(n); raidBegin(n); autoResolve(n);
+        assert(n.activePlayer !== 2 && P(n, 2).hand.length === 0 && P(n, 2).deck.length === 60, 'Novice: Raider beginnen nicht oder Dungeon zieht');
+    });
+    test(243, 'Dungeon: Level Up zu Zugbeginn (10 Schaden → Level 2, 20 → Level 3, ein Raider zerstört → Vanessa), mehrfach in einem Zug; Schaden bleibt; Heroic beginnt auf Level 2', () => {
+        const s = dgRaid('experienced', [17511, 17510, 17514, 17516], 3), b = P(s, 2);
+        b.hero.damage = 7; P(s, 1).hero.damage = 20; P(s, 4).hero.damage = 30; P(s, 4).out = true;
+        dgGo(s);
+        assert(b.hero.id === 17504 && s.raid.stage === 4 && b.hero.damage === 7, 'Level falsch: ' + b.hero.name + ' / Schaden ' + b.hero.damage);
+        assert(hpOf(s, b.hero) === 50 && CARDS[b.hero.id].dgFlip === 4, 'Vanessa-Werte falsch');
+        const h = dgRaid('heroic'); assert(P(h, 2).hero.id === 17502 && h.raid.stage === 2, 'Heroic startet nicht auf Level 2');
+        const l = dgRaid('experienced'); P(l, 1).hero.damage = 9; dgGo(l); assert(P(l, 2).hero.id === 17501, 'Level Up schon bei 9 Schaden');
+    });
+    test(244, 'Dungeon-Sonderregeln: Dungeon-Karte "auf die Hand" → oben aufs Dungeon-Deck; Dungeon "wirft ab" → oberste Karten auf den Friedhof; Boss-Ally schützt den Dungeon-Helden vor Angriffen (nicht vor Fähigkeiten); Ogre Bodyguard bereit = kein Schaden', () => {
+        const s = dgRaid('novice'), b = P(s, 2); dealOpeningHands(s); raidBegin(s); autoResolve(s);
+        const pir = put(s, 2, 17511); const n0 = b.deck.length;
+        bounce(s, pir); flushBatch(s); process(s); autoResolve(s);
+        assert(b.hand.length === 0 && b.deck.length === n0 + 1 && b.deck[b.deck.length - 1] === 17511, 'Nicht oben aufs Dungeon-Deck');
+        q(s, { op: 'call', k: 'E:discard', a: { pid: 2, n: 2, src: 'Test' } }); flushBatch(s); process(s); autoResolve(s);
+        assert(b.deck.length === n0 - 1 && b.graveyard.length === 2 && !s.pending, 'Abwerfen nicht durch Millen ersetzt');
+        const att = put(s, 1, ctVanilla(2).id);
+        assert(attackTargets(s, att).includes(b.hero), 'Dungeon-Held ohne Boss nicht angreifbar');
+        put(s, 2, 17505);
+        assert(!attackTargets(s, att).includes(b.hero), 'Boss-Ally schützt den Dungeon-Helden nicht');
+        assert(targetCands(s, 1, { hero: true, side: 'enemy' }).includes(b.hero.uid), 'Fähigkeiten dürfen den Dungeon-Helden nicht mehr treffen');
+        const og = put(s, 2, 17516);
+        dealDamage(s, { src: P(s, 1).hero.uid, tgt: og.uid, amt: 3, dt: 'Fire', ability: true }); flushBatch(s); process(s); autoResolve(s);
+        assert(!og.damage, 'Ogre Bodyguard (bereit) nahm Schaden');
+        og.exhausted = true; dealDamage(s, { src: P(s, 1).hero.uid, tgt: og.uid, amt: 3, dt: 'Fire', ability: true }); flushBatch(s); process(s); autoResolve(s);
+        assert(og.damage === 3, 'Ogre Bodyguard (erschöpft) nahm keinen Schaden');
+    });
+    test(245, "Dungeon-Karten: Defias Watcher wechselt bei genau 4 Schaden durch einen Raider die Seite; Building Her Forces +5/+5 am Ally mit höchster gedruckter Gesundheit; Helix mit Lumbering Oaf Elusive/Ferocity; Cookie's Cauldron Assault 3 nur im Dungeon-Zug; Lumbering Oaf legt Helix oben aufs Deck", () => {
+        const s = dgRaid('novice'), b = P(s, 2); dealOpeningHands(s); raidBegin(s); autoResolve(s);
+        const w = put(s, 2, 17513);
+        dealDamage(s, { src: P(s, 1).hero.uid, tgt: w.uid, amt: 4, dt: 'Fire', ability: true }); flushBatch(s); process(s); autoResolve(s);
+        assert(P(s, 1).allies.includes(w), 'Defias Watcher wechselt nicht die Seite');
+        const pir = put(s, 2, 17511), oaf = put(s, 2, 17509), hx = put(s, 2, 17508);
+        const c = makeCardInst(17521, false, 2); c.owner = 2;
+        dgPlayFlipped(s, c, []); flushBatch(s); process(s); autoResolve(s);
+        assert(b.ongoing.some(o => o.id === 17521 && o.attachedTo === oaf.uid) && hpOf(s, oaf) === 13, 'Building Her Forces falsch angehängt: ' + hpOf(s, oaf));
+        assert(hasElusive(s, hx) && hasFerocity(s, hx), 'Helix ohne Elusive/Ferocity trotz Lumbering Oaf');
+        put(s, 2, 17537);
+        assert(atkOf(s, pir) === 4, 'Cauldron wirkt im Raider-Zug: ' + atkOf(s, pir));
+        const s2 = dgRaid('novice'); dealOpeningHands(s2); raidBegin(s2); autoResolve(s2);
+        const o2 = makeCardInst(17509, false, 2); putIntoPlay(s2, o2, 2); flushBatch(s2); process(s2); autoResolve(s2);
+        assert(P(s2, 2).deck[P(s2, 2).deck.length - 1] === 17508, 'Helix nicht oben auf dem Dungeon-Deck');
+    });
+    // ---------------------------------------------------------------- Dungeon: Shadowfang Keep (dungeon_sfk.js)
+    const sfkV = () => Object.values(CARDS).find(c => c.type === 'Ally' && !c.text && !c.isToken && !c.unique && c.hp >= 5).id;   // Ally ohne Text, mindestens 5 Gesundheit
+    const sfkRaid = (mode = 'experienced', top = [], n = 2) => {
+        const ds = ['alliance_hunter', 'alliance_mage', 'alliance_priest'].map(deck).slice(0, n);
+        const s = newRaidState('sfk', ds, 0, { mode }); s.real = false;
+        const b = P(s, s.raid.boss); for (const id of top.slice().reverse()) { const i = b.deck.indexOf(id); if (i >= 0) b.deck.splice(i, 1); b.deck.push(id); }
+        return s;
+    };
+    const sfkRun = s => { flushBatch(s); process(s); autoResolve(s); };
+    const sfkFlip = (s, id) => { const c = makeCardInst(id, false, s.raid.boss); c.owner = s.raid.boss; dgPlayFlipped(s, c, []); sfkRun(s); return c; };
+    const sfkNovice = () => { const s = sfkRaid('novice'); dealOpeningHands(s); s.pids.forEach(i => { P(s, i).hand = []; }); raidBegin(s); autoResolve(s); s.raid.marked = 1; return s; };
+    test(246, 'Dungeon Shadowfang Keep: 60-Karten-Deck (Ghoul 8×, Pistol Barrage 6×, 4 Boss-Allies); Godfrey Level 1 Flip 1 / Assault 5; Level Up 10 → 20 → Level 3 (Flip 2); Bloodfang Berserker geht an den MARKED-Spieler und flippt eine weitere Karte', () => {
+        assert(SFK_DECK.length === 60 && SFK_DECK.filter(id => id === 17610).length === 8 && SFK_DECK.filter(id => id === 17630).length === 6 && SFK_DECK.filter(id => CARDS[id].dgBoss).length === 4, 'Deckliste falsch');
+        const s = sfkRaid('experienced', [17612]), b = P(s, s.raid.boss);
+        assert(b.hero.id === 17601 && b.deck.length === 60 && hpOf(s, b.hero) === 50, 'Start falsch: ' + b.hero.name);
+        dgGo(s); const m = s.raid.marked;
+        assert(b.deck.length === 59 && b.allies.some(a => a.id === 17612), 'Level 1 flippt nicht genau eine Karte');
+        assert(P(s, m).hero.damage === 9, 'MARKED-Held nicht von Godfrey (Assault 5) und Lupine Spectre (4, Ferocity) getroffen: ' + P(s, m).hero.damage);
+        const l = sfkRaid('experienced', [17613, 17615]); P(l, 1).hero.damage = 20; dgGo(l);
+        assert(P(l, l.raid.boss).hero.id === 17603 && P(l, l.raid.boss).deck.length === 58, 'Level Up 10/20 oder Flip 2 falsch: ' + P(l, l.raid.boss).hero.name);
+        const g = sfkRaid('experienced', [17609, 17615]), gb = P(g, g.raid.boss); dealOpeningHands(g); g.pids.forEach(i => { P(g, i).hand = []; }); raidBegin(g); autoResolve(g);
+        const gm = P(g, g.raid.marked);
+        assert(gm.allies.some(a => a.id === 17609) && !gb.allies.some(a => a.id === 17609), 'Bloodfang Berserker nicht beim MARKED-Spieler');
+        assert(gb.allies.some(a => a.id === 17615) && gb.deck.length === 58, 'Bloodfang Berserker flippt keine weitere Karte');
+        const n = sfkRaid('novice'); dealOpeningHands(n); raidBegin(n); autoResolve(n);
+        assert(n.activePlayer !== n.raid.boss && P(n, n.raid.boss).deck.length === 60, 'Novice: Raider beginnen nicht');
+    });
+    test(247, 'Shadowfang Keep Allies: Ashbury heilt Godfrey 5, Springvale 10 Schatten ohne bereite Ressourcen; Silverlaine holt Razorclaw (sonst Odo); Odo verdoppelt Godfreys Schaden; Bloodthirsty Ghoul holt alle Ghule aus dem Friedhof; Walden trifft erschöpfte oder bereite Raider-Allies', () => {
+        const s = sfkRaid('experienced', [17613]), b = P(s, s.raid.boss); b.hero.damage = 10; put(s, b.id, 17605, { joined: 0 }); put(s, b.id, 17607, { joined: 0 });
+        dgGo(s); const m = P(s, s.raid.marked);
+        assert(b.hero.damage === 5, 'Ashbury heilt Godfrey nicht: ' + b.hero.damage);
+        assert(m.hero.damage === 19, 'MARKED-Schaden falsch (5 + 2 + 2 + 10 erwartet): ' + m.hero.damage);
+        const v = sfkRaid('experienced', [17613]), vb = P(v, v.raid.boss); put(v, vb.id, 17606, { joined: 0 }); dgGo(v);
+        assert(vb.allies.some(a => a.id === 17615) && !vb.deck.includes(17615), 'Silverlaine holt Razorclaw nicht');
+        const o = sfkRaid('experienced', [17613]), ob = P(o, o.raid.boss); ob.deck.splice(ob.deck.indexOf(17615), 1); put(o, ob.id, 17606, { joined: 0 }); dgGo(o);
+        assert(ob.allies.some(a => a.id === 17614), 'Silverlaine holt ohne Razorclaw nicht Odo');
+        const d = sfkRaid('experienced', [17614]); dgGo(d);
+        assert(P(d, d.raid.marked).hero.damage === 10, 'Odo verdoppelt Godfreys Schaden nicht: ' + P(d, d.raid.marked).hero.damage);
+        const gh = sfkRaid('experienced', [17610]), ghb = P(gh, gh.raid.boss); for (let i = 0; i < 2; i++) { ghb.deck.splice(ghb.deck.indexOf(17610), 1); ghb.graveyard.push(makeCardInst(17610, false, ghb.id)); }
+        dgGo(gh);
+        assert(ghb.allies.filter(a => a.id === 17610).length === 3 && !ghb.graveyard.some(c => c.id === 17610), 'Ghule kommen nicht aus dem Friedhof');
+        const w = sfkNovice(), wa = put(w, w.raid.boss, 17608), r1 = put(w, 1, sfkV()), r2 = put(w, 1, sfkV(), { exhausted: true });
+        FX[17608].k.go(w, { uid: wa.uid }); sfkRun(w);
+        assert((r1.damage || 0) + (r2.damage || 0) === 3, 'Walden: nicht genau einer der beiden Allies getroffen: ' + [r1.damage, r2.damage].join('/'));
+    });
+    test(248, 'Shadowfang Keep Fähigkeiten: Pistol Barrage zählt den Friedhof; Bleed Them Dry 4 Schaden + keine Heilung; Dark Archangel Form +10/+10; Sudden Attack; Gargoyles; Our Vigilance verdoppelt und zerstört den Ally; Stay of Execution (Raider nutzt die Kraft, Ally kommt zurück)', () => {
+        const s = sfkNovice(), b = P(s, s.raid.boss), al = put(s, 1, sfkV());
+        b.graveyard.push(makeCardInst(17630, false, b.id), makeCardInst(17630, false, b.id)); sfkFlip(s, 17630);
+        assert(P(s, 1).hero.damage === 3 && P(s, 3).hero.damage === 3 && al.damage === 3, 'Pistol Barrage: 3 Schaden erwartet: ' + [P(s, 1).hero.damage, P(s, 3).hero.damage, al.damage].join('/'));
+        sfkFlip(s, 17617);
+        assert(P(s, 1).hero.damage === 7 && b.ongoing.some(o => o.id === 17617 && o.attachedTo === P(s, 1).hero.uid), 'Bleed Them Dry: Schaden/Anhängen falsch');
+        assert(heal(s, null, P(s, 1).hero.uid, 5) === 0, 'Bleed Them Dry: Held wurde geheilt');
+        const rz = put(s, b.id, 17615), hr = put(s, b.id, 17613); sfkFlip(s, 17621);
+        assert(atkOf(s, hr) === 20 && hpOf(s, hr) === 20 && atkOf(s, rz) === 10, 'Dark Archangel Form falsch: ' + atkOf(s, hr) + '/' + hpOf(s, hr));
+        sfkFlip(s, 17633); assert(b.ongoing.some(o => o.id === 17633), 'Sudden Attack nicht im Spiel');
+        const sp = makeCardInst(17616, false, b.id); putIntoPlay(s, sp, b.id); sfkRun(s);
+        assert(!b.ongoing.some(o => o.id === 17633) && atkOf(s, rz) === 15 && hasFerocity(s, rz), 'Sudden Attack: kein +5 ATK / Ferocity');
+        res(s, 1, 1); sfkFlip(s, 17624);
+        assert(b.allies.filter(a => a.id === 17647).length === 1 && hasFerocity(s, b.allies.find(a => a.id === 17647)), 'Gargoyles: genau ein Token erwartet');
+        const v = sfkNovice(), vb = P(v, v.raid.boss); for (const id of [17617, 17618, 17619, 17620, 17622]) { vb.deck.splice(vb.deck.indexOf(id), 1); vb.deck.push(id); }
+        vb.graveyard.push(makeCardInst(17615, false, vb.id)); sfkFlip(v, 17628);
+        const vr = vb.allies.find(a => a.id === 17615), vo = vb.ongoing.find(o => o.id === 17628);
+        assert(vr && vo && vo.attachedTo === vr.uid && vb.graveyard.length >= 5, 'Our Vigilance: Ally nicht mit der Fähigkeit ins Spiel');
+        dealDamage(v, { src: vr.uid, tgt: P(v, 1).hero.uid, amt: 3, dt: 'Melee', ability: true }); sfkRun(v);
+        assert(P(v, 1).hero.damage === 6, 'Our Vigilance verdoppelt nicht: ' + P(v, 1).hero.damage);
+        destroy(v, vo); sfkRun(v);
+        assert(!vb.allies.includes(vr), 'Our Vigilance: Ally bleibt nach dem Verlassen');
+        const t = sfkNovice(), tb = P(t, t.raid.boss), ta = put(t, 1, sfkV()); sfkFlip(t, 17632);
+        assert(!P(t, 1).allies.includes(ta) && tb.ongoing.some(o => o.id === 17632), 'Stay of Execution: Ally nicht zerstört');
+        res(t, 1, 7); const st = tb.ongoing.find(o => o.id === 17632);
+        const act = getLegalActions(t, 1).find(x => x.type === 'ACTIVATE' && x.srcUid === st.uid);
+        assert(act && !getLegalActions(t, tb.id).some(x => x.type === 'ACTIVATE' && x.srcUid === st.uid), 'Stay of Execution: Kraft für Raider nicht nutzbar');
+        applyAction(t, act, true, 1); autoResolve(t);
+        assert(!tb.ongoing.some(o => o.id === 17632) && P(t, 1).allies.some(a => a.id === sfkV()), 'Stay of Execution: Ally kommt nicht zurück');
+    });
+    test(249, "Shadowfang Keep Ausrüstung: Godfrey's Belt verhindert nur den ersten Schaden je Zug und gibt +5 ATK je Ausrüstung; Britches heilen 5 je Ausrüstung; Crystal Scope überträgt Kampfschaden auf die anderen Raider-Helden; Pistols (Level 3+) machen Godfrey nach dem ersten Angriff bereit", () => {
+        const s = sfkNovice(), b = P(s, s.raid.boss), h = b.hero;
+        put(s, b.id, 17640); sfkFlip(s, 17637); const belt = h.armors.find(e => e.id === 17637);
+        assert(tms(s, h, 'atk').reduce((n, x) => n + x.v, 0) === 10, "Godfrey's Belt: +10 ATK bei zwei Ausrüstungen erwartet");
+        const hit = () => { dealDamage(s, { src: P(s, 1).hero.uid, tgt: h.uid, amt: 3, dt: 'Fire', ability: true }); sfkRun(s); };
+        hit(); assert(!h.damage && belt.exhausted, "Godfrey's Belt verhindert den ersten Schaden nicht: " + h.damage);
+        belt.exhausted = false; hit(); assert(h.damage === 3 && !belt.exhausted, "Godfrey's Belt verhindert auch späteren Schaden");
+        s.turn++; hit(); assert(h.damage === 3 && belt.exhausted, "Godfrey's Belt verhindert im nächsten Zug nicht");
+        h.damage = 20; sfkFlip(s, 17638);
+        assert(h.damage === 5, "Godfrey's Britches: 15 Heilung bei drei Ausrüstungen erwartet: " + h.damage);
+        const c = sfkRaid('experienced', [17613]), cb = P(c, c.raid.boss); put(c, cb.id, 17639); dgGo(c);
+        const cm = c.raid.marked, other = c.pids.find(i => i !== cm && i !== cb.id);
+        assert(P(c, cm).hero.damage === 5 && P(c, other).hero.damage === 5, 'Crystal Scope: ' + P(c, cm).hero.damage + ' / ' + P(c, other).hero.damage);
+        const p = sfkRaid('legendary', [17640, 17613]), pb = P(p, p.raid.boss); dgGo(p);
+        assert(pb.hero.id === 17603 && pb.hero.weapons.some(w => w.id === 17640), 'Legendary: Level 3 mit Pistols erwartet');
+        assert(pb.hero.attackCount && pb.hero.attackCount.n === 2 && P(p, p.raid.marked).hero.damage === 25, "Godfrey's Pistols: zwei Angriffe (15 + 10) erwartet: " + P(p, p.raid.marked).hero.damage);
+    });
+    // ---------------------------------------------------------------- Dungeon: Scarlet Monastery (dungeon_sm.js)
+    const smRaid = (mode = 'experienced', top = [], n = 3) => {
+        const ds = ['alliance_hunter', 'alliance_mage', 'alliance_priest'].map(deck).slice(0, n);
+        const s = newRaidState('sm', ds, 0, { mode }); s.real = false;
+        const b = P(s, s.raid.boss); for (const id of top.slice().reverse()) { const i = b.deck.indexOf(id); if (i >= 0) b.deck.splice(i, 1); b.deck.push(id); }
+        return s;
+    };
+    const smStart = (top, mode = 'experienced') => { const s = smRaid(mode, top); dealOpeningHands(s); s.pids.filter(i => i !== s.raid.boss).forEach(i => { P(s, i).hand = []; }); raidBegin(s); autoResolve(s); return s; };
+    const smRun = s => { flushBatch(s); process(s); autoResolve(s); };
+    const smFlip = (s, id) => { const c = makeCardInst(id, false, s.raid.boss); c.owner = s.raid.boss; dgPlayFlipped(s, c, []); smRun(s); return c; };
+    // Angriffe des Dungeons bis zum Zugende: [[Angreifer, Verteidiger], …]
+    const smAttacks = s => { const B = s.raid.boss, out = []; for (let g = 0; g < 20 && s.activePlayer === B && !s.gameOver; g++) { const d = fastAiAction(s, B); if (!d || !d.action) { applyAction(s, { type: 'END_TURN', actorId: B }, true, B); autoResolve(s); break; } out.push([d.action.attackerUid, d.action.defenderUid]); applyAction(s, d.action, true, B); autoResolve(s); } return out; };
+    const smVan = () => { const al = Object.values(CARDS).filter(c => c.type === 'Ally' && !c.text && !c.isToken && !c.unique && !c.raidOnly && c.hp >= 1); al.sort((a, b) => a.hp - b.hp); return { small: al[0].id, big: al[al.length - 1].id }; };
+    test(250, 'Dungeon Scarlet Monastery: 60-Karten-Deck, Mograine Level 1 (Flip 1, Assault 3); Level 3 Dungeon-Allies Assault 5 (nur im Dungeon-Zug); Level 4 +5/+5 und 10 unverhinderbarer Heiligschaden beim dritten Dungeon-Ally im Zug; Level 2 Assault 5 nur bei Ongoing-Dungeon-Fähigkeit; Level Up bis Level 4', () => {
+        const deckN = id => RAIDS.sm.mainDeck.filter(x => x === id).length;
+        assert(RAIDS.sm.mainDeck.length === 60 && deckN(17718) === 6 && deckN(17720) === 6 && deckN(17716) === 3 && deckN(17735) === 2 && deckN(17705) === 1, 'Deckliste falsch');
+        const s = smStart([17726]), B = s.raid.boss, b = P(s, B);
+        assert(s.activePlayer === B && b.hero.id === 17701 && b.deck.length === 59 && b.graveyard.some(c => c.id === 17726), 'Flip 1 / Start falsch');
+        assert(atkOf(s, b.hero) === 3, 'Assault 3 fehlt: ' + atkOf(s, b.hero));
+        const monk = put(s, B, 17717);
+        dgSwapHero(s, 3, true); assert(atkOf(s, monk) === 8, 'Level 3: Dungeon-Ally ohne Assault 5: ' + atkOf(s, monk));
+        dgSwapHero(s, 4, true); assert(atkOf(s, monk) === 8 && hpOf(s, monk) === 6, 'Level 4: +5/+5 falsch: ' + atkOf(s, monk) + '/' + hpOf(s, monk));
+        const r = dgRaiders(s), d0 = r.map(i => P(s, i).hero.damage || 0);
+        for (let i = 0; i < 2; i++) { putIntoPlay(s, makeCardInst(17716, false, B), B); smRun(s); }
+        assert(r.every((i, k) => (P(s, i).hero.damage || 0) === d0[k]), 'Schaden schon nach zwei Allies');
+        putIntoPlay(s, makeCardInst(17716, false, B), B); smRun(s);
+        assert(r.every((i, k) => P(s, i).hero.damage === d0[k] + 10), 'Dritter Dungeon-Ally: nicht 10 Schaden an jedem Raider-Helden');
+        const s2 = smStart([17726]), b2 = P(s2, s2.raid.boss); dgSwapHero(s2, 2, true); put(s2, s2.raid.boss, 17717);
+        smFlip(s2, 17726); assert(atkOf(s2, b2.hero) === 5, 'Level 2: nicht-ongoing Fähigkeit gab Assault');
+        smFlip(s2, 17722); assert(b2.ongoing.some(o => o.id === 17722) && atkOf(s2, b2.hero) === 10, 'Level 2: Ongoing-Dungeon-Fähigkeit ohne Assault 5: ' + atkOf(s2, b2.hero));
+        const s3 = smRaid('experienced', [17726]); const r3 = dgRaiders(s3); P(s3, r3[0]).hero.damage = 20; P(s3, r3[1]).hero.damage = 30; P(s3, r3[1]).out = true;
+        dgGo(s3); assert(P(s3, s3.raid.boss).hero.id === 17704 && s3.raid.stage === 4, 'Level Up bis Mograine Level 4 fehlt: ' + P(s3, s3.raid.boss).hero.name);
+        assert(RAIDS.sm.dungeon && RAIDS.sm.noHumanBoss && RAIDS.sm.bossHero(3) === 17703, 'RAIDS.sm falsch');
+    });
+    test(251, 'Scarlet Monastery Angriffsziele: Scarlet Protector greift den Raider-Ally mit der höchsten gedruckten Gesundheit an (Gleichstand: Raider wählen); Coordinated Attack auch für Mograine; Houndmaster Loksey macht Mograine bereit – nächster Angriff auf einen nicht-MARKED-Helden; Scarlet Vigor: +3 ATK, zweiter Angriff auf einen anderen Raider-Helden', () => {
+        const v = smVan();
+        const s = smStart([17726]), B = s.raid.boss, r = dgRaiders(s), m = s.raid.marked;
+        const sm = put(s, r[0], v.small), bg = put(s, r[1], v.big), pr = put(s, B, 17718, { joined: 0 });
+        const at = smAttacks(s);
+        const pa = at.find(x => x[0] === pr.uid), ha = at.find(x => x[0] === P(s, B).hero.uid);
+        assert(pa && pa[1] === bg.uid, 'Scarlet Protector greift nicht den Ally mit der höchsten Gesundheit an');
+        assert(ha && ha[1] === P(s, m).hero.uid, 'Mograine greift nicht den MARKED-Helden an');
+        const t = smStart([17726]), Bt = t.raid.boss, rt = dgRaiders(t);
+        const b1 = put(t, rt[0], v.big), b2 = put(t, rt[1], v.big), pt = put(t, Bt, 17718, { joined: 0 });
+        const at2 = smAttacks(t), pa2 = at2.find(x => x[0] === pt.uid);
+        assert(pa2 && [b1.uid, b2.uid].includes(pa2[1]) && t.raid.smTie && t.raid.smTie.att === pt.uid, 'Gleichstand: keine Wahl der Raider');
+        const c = smStart([17723]), Bc = c.raid.boss, big = put(c, dgRaiders(c)[2], v.big);
+        const at3 = smAttacks(c); assert(at3.length && at3[0][0] === P(c, Bc).hero.uid && at3[0][1] === big.uid, 'Coordinated Attack: Mograine greift nicht den Ally an');
+        const l = smStart([17726]), Bl = l.raid.boss, ml = l.raid.marked, lk = put(l, Bl, 17710, { joined: 0 }), hl = P(l, Bl).hero;
+        const at4 = smAttacks(l);
+        assert(at4.length === 3 && at4[0][0] === hl.uid && at4[1][0] === lk.uid && at4[2][0] === hl.uid, 'Loksey: Mograine greift nicht erneut an: ' + at4.length);
+        const tgt = findCharacter(l, at4[2][1]); assert(tgt && tgt.type === 'Hero' && ctrlOf(l, tgt) !== ml && ctrlOf(l, tgt) !== Bl, 'Loksey: zweiter Angriff nicht auf einen nicht-MARKED-Helden');
+        const g = smStart([17737]), Bg = g.raid.boss, hg = P(g, Bg).hero;
+        assert(atkOf(g, hg) === 6, 'Scarlet Vigor: +3 ATK fehlt: ' + atkOf(g, hg));
+        const at5 = smAttacks(g);
+        assert(at5.length === 2 && at5.every(x => x[0] === hg.uid) && at5[0][1] !== at5[1][1] && findCharacter(g, at5[1][1]).type === 'Hero', 'Scarlet Vigor: kein zweiter Angriff auf einen anderen Helden');
+    });
+    test(252, 'Scarlet Monastery Bosse: Fairbanks als erste Flip-Karte 6 unverhinderbar an MARKED und zurück ins Deck (sonst bleibt er); Whitemane heilt 10 und Holy Smite je erschöpfte Karte; Thalnos erhält doppelten Heiligschaden; Doan je Ressource + Ressource zerstören; Vishas +3 ATK je Kartentyp; Herod 3 an jeden Raider-Helden', () => {
+        const s = smStart([17708]), B = s.raid.boss, b = P(s, B), m = P(s, s.raid.marked);
+        assert(!b.allies.some(a => a.id === 17708) && b.deck.includes(17708) && b.deck.length === 60 && m.hero.damage === 6, 'Holy Word falsch: Schaden ' + m.hero.damage + ', Deck ' + b.deck.length);
+        const s2 = smStart([17726]); smFlip(s2, 17708);
+        assert(P(s2, s2.raid.boss).allies.some(a => a.id === 17708) && !P(s2, s2.raid.marked).hero.damage, 'Fairbanks (nicht erste Karte) wirkt trotzdem');
+        const w = smStart([17726]), Bw = w.raid.boss, mw = P(w, w.raid.marked); P(w, Bw).hero.damage = 15;
+        const wm = smFlip(w, 17709); assert(P(w, Bw).hero.damage === 5, 'Whitemane heilt nicht 10');
+        res(w, mw.id, 3); mw.resources[0].exhausted = mw.resources[1].exhausted = true; mw.hero.exhausted = true;
+        const wl = P(w, Bw).allies.find(a => a.id === 17709);
+        FX[17709].k.smite(w, { uid: wl.uid }); smRun(w); assert(mw.hero.damage === 3, 'Holy Smite: ' + mw.hero.damage);
+        const th = put(w, Bw, 17706); const rh = P(w, dgRaiders(w)[0]).hero;
+        dealDamage(w, { src: rh.uid, tgt: th.uid, amt: 3, dt: 'Holy', ability: true }); smRun(w);
+        dealDamage(w, { src: rh.uid, tgt: th.uid, amt: 2, dt: 'Fire', ability: true }); smRun(w);
+        assert(th.damage === 8, 'Thalnos: Heiligschaden nicht verdoppelt: ' + th.damage);
+        const d = smStart([17726]), Bd = d.raid.boss, md = P(d, d.raid.marked); res(d, md.id, 4);
+        const dn = put(d, Bd, 17705); FX[17705].k.det(d, { uid: dn.uid }); smRun(d);
+        assert(md.hero.damage === 4 && md.resources.length === 3, 'Detonation falsch: ' + md.hero.damage + ' / ' + md.resources.length);
+        const vi = put(d, Bd, 17711), rr = dgRaiders(d), abil = Object.values(CARDS).find(c => c.type === 'Ability' && (c.set || 1) === 1 && !c.ongoing).id, ally = smVan().small;
+        P(d, rr[0]).deck.push(ally); P(d, rr[1]).deck.push(abil); P(d, rr[2]).deck.push(ally);
+        const a0 = atkOf(d, vi); FX[17711].k.torture(d, { uid: vi.uid }); smRun(d);
+        assert(atkOf(d, vi) === a0 + 6 && P(d, rr[1]).graveyard.some(c => c.id === abil), 'Torture: ' + (atkOf(d, vi) - a0));
+        const h0 = rr.map(i => P(d, i).hero.damage || 0), hr = put(d, Bd, 17707); FX[17707].k.ww(d, { uid: hr.uid }); smRun(d);
+        assert(rr.every((i, k) => P(d, i).hero.damage === h0[k] + 3), 'Whirlwind falsch');
+    });
+    test(253, "Scarlet Monastery Fähigkeiten/Ausrüstung: Mark of the Crusade verdoppelt; Onslaught (Ferocity, Mograine-Schaden beim Angriff doppelt); Reinforcements (10 Trainees, Raider-Karten erhalten die Kraft, Fähigkeit weg ohne Trainees); Mograine's Might = 2×Level; Chain: Scarlet-Allies Untargetable solange bereit; Velonara wechselt zum MARKED-Spieler; Mograine's Justice Level 1; On Holy Ground 15; Punish the Wicked", () => {
+        const s = smStart([17726]), B = s.raid.boss, b = P(s, B), r = dgRaiders(s), rh = P(s, r[0]).hero;
+        const monk = put(s, B, 17717), wm = put(s, B, 17709);
+        smFlip(s, 17727); assert(b.ongoing.some(o => o.id === 17727 && o.attachedTo === wm.uid), 'Mark of the Crusade nicht am Ally mit höchster Gesundheit');
+        dealDamage(s, { src: wm.uid, tgt: rh.uid, amt: 2, dt: 'Holy', ability: true }); smRun(s); assert(rh.damage === 4, 'Mark of the Crusade verdoppelt nicht: ' + rh.damage);
+        smFlip(s, 17730); assert(hasFerocity(s, monk), 'Onslaught: keine Ferocity');
+        s.battle = { id: 'x', att: b.hero.uid, def: rh.uid }; dealDamage(s, { src: b.hero.uid, tgt: rh.uid, amt: 3, dt: 'Melee', combat: true }); smRun(s); s.battle = null;
+        dealDamage(s, { src: b.hero.uid, tgt: rh.uid, amt: 1, dt: 'Melee', ability: true }); smRun(s);
+        assert(rh.damage === 4 + 6 + 1, 'Onslaught: Schaden beim Angriff nicht (nur dann) verdoppelt: ' + rh.damage);
+        smFlip(s, 17733);
+        const tr10 = b.allies.filter(a => a.id === 17750);
+        assert(tr10.length === 10 && tr10.every(a => hasFerocity(s, a)) && b.ongoing.some(o => o.id === 17733), 'Reinforcements: keine 10 Trainees');
+        assert(getPowers(s, rh).some(p => p.key === 'smTrainee') && !getPowers(s, b.hero).some(p => p.key === 'smTrainee'), 'Reinforcements: Kraft nicht (nur) bei Raider-Karten');
+        res(s, r[0], 1); assert(resPowerEntries(s, r[0]).length > 0, 'Reinforcements: Ressourcen ohne Kraft');
+        tr10.forEach(a => destroy(s, a)); smRun(s);
+        assert(!b.ongoing.some(o => o.id === 17733), 'Reinforcements bleibt ohne Trainees');
+        const mi = put(s, B, 17740); assert(weaponAtk(s, mi) === 2, "Mograine's Might Level 1: " + weaponAtk(s, mi));
+        dgSwapHero(s, 3, true); assert(weaponAtk(s, mi) === 6, "Mograine's Might Level 3: " + weaponAtk(s, mi)); dgSwapHero(s, 1, true);
+        const pr = put(s, B, 17718), ch = put(s, B, 17739);
+        assert(kwHas(s, pr, 'untargetable') && !kwHas(s, wm, 'untargetable'), 'Chain: Scarlet-Ally nicht Untargetable');
+        ch.exhausted = true; assert(!kwHas(s, pr, 'untargetable'), 'Chain erschöpft: Untargetable bleibt');
+        const ve = smFlip(s, 17712); assert(P(s, s.raid.marked).allies.some(a => a.id === 17712), 'Velonara wechselt nicht zum MARKED-Spieler');
+        const j = smStart([17726]), Bj = j.raid.boss, rj = dgRaiders(j), v = smVan();
+        const big = put(j, rj[0], v.big), big2 = put(j, rj[1], v.big), small = put(j, rj[2], v.small);
+        smFlip(j, 17728); assert(!P(j, rj[0]).allies.includes(big) && !P(j, rj[1]).allies.includes(big2) && P(j, rj[2]).allies.includes(small), "Mograine's Justice Level 1 falsch");
+        const h0 = rj.map(i => P(j, i).hero.damage || 0);
+        smFlip(j, 17729); assert(rj.reduce((n, i, k) => n + P(j, i).hero.damage - h0[k], 0) === 15, 'On Holy Ground: nicht 15 Schaden verteilt');
+        const pw = smStart([17726]), Bp = pw.raid.boss, rp = dgRaiders(pw), abil = Object.values(CARDS).find(c => c.type === 'Ability' && (c.set || 1) === 1 && !c.ongoing).id;
+        P(pw, Bp).deck.push(17716); P(pw, rp[0]).deck.push(v.small); P(pw, rp[1]).deck.push(abil); P(pw, rp[2]).deck.push(v.big);
+        const p0 = rp.map(i => P(pw, i).hero.damage || 0);
+        smFlip(pw, 17732);
+        assert(P(pw, rp[0]).hero.damage === p0[0] + 5 && P(pw, rp[1]).hero.damage === p0[1] && P(pw, rp[2]).hero.damage === p0[2] + 5, 'Punish the Wicked: Schaden falsch');
+        assert(P(pw, Bp).deck[0] === 17716 && P(pw, rp[1]).deck[0] === abil, 'Punish the Wicked: Karten nicht unter das Deck');
+    });
+    // Kartentext-Fixes: Fireball, Life Tap
+    test(254, 'Fireball (53): beim Ausspielen 4 Feuerschaden am Ziel (Kartentext)', () => {
+        const s = fresh('alliance_mage', 'horde_warrior'); res(s, 1, 4);
+        const i = hand(s, 1, 53);
+        assert(act(s, { type: 'PLAY_CARD', handIdx: i, targets: [[P(s, 2).hero.uid]] }, 1), 'Fireball nicht spielbar');
+        assert(P(s, 2).hero.damage === 4, `Ziel hat ${P(s, 2).hero.damage} statt 4 Schaden`);
+    });
+    test(255, 'Life Tap (128, Warlock): 2 Schaden auf eigenen Helden + 2 Karten ziehen (Kartentext)', () => {
+        const s = fresh('alliance_warlock', 'horde_warrior'); res(s, 1, 2);
+        const i = hand(s, 1, 128); const dmg = P(s, 1).hero.damage || 0; const n = P(s, 1).hand.length - 1;
+        assert(act(s, { type: 'PLAY_CARD', handIdx: i }, 1), 'Life Tap nicht spielbar');
+        assert((P(s, 1).hero.damage || 0) - dmg === 2, `Eigener Held hat ${(P(s, 1).hero.damage || 0) - dmg} statt 2 Schaden`);
+        assert(P(s, 1).hand.length === n + 2, `Hand hat ${P(s, 1).hand.length} statt ${n + 2} Karten`);
+    });
     // Online: jeder bekommt seine eigene Sicht (online.js netViewFor/netRedact) – nichts Verdecktes im Datenstrom
     if (typeof netViewFor === 'function') test(241, 'Online: eigene Sicht je Spieler – fremde Hand, verdeckte Ressourcen, Deck-Reihenfolge und fremde Wahl verdeckt; Zuschauer ohne Hand; Wahl über die Position', () => {
         const s = fresh('alliance_mage', 'alliance_hunter'); res(s, 2, 2); hand(s, 2, 33); res(s, 1, 1);

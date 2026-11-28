@@ -16,12 +16,10 @@ function mmBuild() {
             <div class="mm-left">
                 <div class="mm-title"><img class="mm-logo" src="icons/logo.png" alt="World of Warcraft Trading Card Game" draggable="false"><i class="mm-logo-shine"></i></div>
                 <nav class="mm-nav">
-                    <button class="mm-btn mm-continue" data-a="continue"><span>${tr('Spiel fortsetzen')}</span><small>${tr('Zurück in die laufende Partie')}</small></button>
-                    <button class="mm-btn mm-primary" data-a="quick"><span>${tr('Spielen')}</span><small>${tr('Decks und Gegner wählen')}</small></button>
-                    <button class="mm-btn" data-a="online"><span>${tr('Online-Spiel')}</span><small>${tr('1 gegen 1, 2 gegen 2 und Raids')}</small></button>
-                    <button class="mm-btn" data-a="raid"><span>${tr('Raid')}</span><small>${tr('Gemeinsam gegen einen Raid-Boss – oder selbst der Boss sein')}</small></button>
+                    <button class="mm-btn mm-continue" data-a="continue"><span>${tr('Spiel fortsetzen')}</span></button>
+                    <button class="mm-btn mm-primary" data-a="quick"><span>${tr('Spielen')}</span><small>${tr('1 gegen 1 · 2 gegen 2 · Raid · Dungeon · Online')}</small></button>
                     <div class="mm-sep"></div>
-                    <button class="mm-btn" data-a="learn"><span>${tr('Regeln lernen')}</span><small>${tr('Videos und Tutorial-Match')}</small></button>
+                    <button class="mm-btn" data-a="learn"><span>${tr('Regeln lernen')}</span></button>
                 </nav>
             </div>
             <div class="mm-props">
@@ -29,10 +27,6 @@ function mmBuild() {
                 <button class="mm-prop mm-boosters" data-a="booster" title="${tr('Booster öffnen')}"><div class="mm-pile"></div><span class="mm-plate">${tr('Booster öffnen')}</span></button>
             </div>
         </div>
-        <div class="mm-options mm-play" hidden><div class="mm-opt-box mm-play-box"><h2>${tr('Neues Spiel')}</h2>
-            <div class="mp-versus"><div class="mp-side" data-seat="1"></div><button class="mp-vs mm-vs"></button><div class="mp-side" data-seat="2"></div></div>
-            <div class="mm-play-mode"></div>
-            <div class="mm-play-btns"><button class="mm-play-back">${tr('Zurück')}</button><button class="mm-play-go success">${tr('Spiel starten')}</button></div></div></div>
         <button class="mm-gear-btn" title="${tr('Optionen')}">&#9881;&#xFE0E;</button>
         <button class="mm-news-btn" title="${tr('Neuigkeiten')}">${tr('Neuigkeiten')}<i></i></button>
         <div class="mm-options mm-news" hidden><div class="mm-opt-box mm-news-box"><h2>${tr('Neuigkeiten')}</h2>
@@ -55,12 +49,6 @@ function mmBuild() {
     el.querySelectorAll('.mm-news-tabs button').forEach(b => b.onclick = () => mmNewsTab(b.dataset.t));
     mmNewsDot();
     el.querySelector('.mm-opt').addEventListener('click', e => { if (e.target.classList.contains('mm-options')) mmCloseOptions(); });
-    el.querySelector('.mm-play').addEventListener('click', e => { if (e.target.classList.contains('mm-options')) closePlaySetup(); });
-    el.querySelector('.mm-play-back').onclick = closePlaySetup;
-    el.querySelector('.mm-vs').onclick = () => PLAY_VS.toggle();
-    // Wie in der Online-Lobby: jeder andere Knopf (Deck, Spieler/CPU, Start, Zurück) beendet die VS-Simulation
-    el.querySelector('.mm-play').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.classList.contains('mm-vs')) PLAY_VS.stop(); }, true);
-    el.querySelector('.mm-play-go').onclick = () => { const m = playSetup(); confirmLeaveGame(() => { document.getElementById('log-area').innerHTML = ''; initGame(m.p || null, m.o || null, { 1: m.c1, 2: m.c2 }); }); };
     return el;
 }
 // Deck-Box zeigt ein eigenes Deck (sonst ein Turnier-Deck), der Stapel je Set einen Booster
@@ -90,7 +78,7 @@ function openMainMenu(boot) {
 }
 function mmHide() {
     if (!MM.el || MM.el.style.display === 'none') return;
-    mmCloseOptions(); mmCloseNews(); closePlaySetup();
+    mmCloseOptions(); mmCloseNews(); if (typeof closePlay === 'function') closePlay();
     document.body.classList.remove('mm-board-off', 'mm-open');
     document.body.classList.add('pf-game');                                             // Spielfeld darf ins Hochformat
     try { screen.orientation.unlock(); } catch (e) {}                                   // Vollbild-Sperre aufs Querformat lösen
@@ -101,7 +89,7 @@ function mmHide() {
 // Esc im Hauptmenü: offenes Unterfenster schließen, sonst zurück in die laufende Partie
 function mmEscape() {
     if (!MM.el) return;
-    if (!MM.el.querySelector('.mm-play').hidden) closePlaySetup();
+    if (typeof psOpen === 'function' && psOpen()) closePlay();
     else if (!MM.el.querySelector('.mm-opt').hidden) mmCloseOptions();
     else if (!MM.el.querySelector('.mm-news').hidden) mmCloseNews();
     else if (MM.el.classList.contains('has-game') && G && !G.gameOver) mmHide();
@@ -116,9 +104,7 @@ function mmAction(btn, a, e) {
     mmBurst(e.clientX, e.clientY);
     const go = {
         continue: () => mmHide(),
-        quick: () => openPlaySetup(),
-        online: () => openOnline(),
-        raid: () => openRaidSetup(),
+        quick: () => openPlay(),
         learn: () => openLearnMenu(),
         decks: () => openDeckOverview(),
         booster: () => { MM.el.querySelector('.mm-boosters').classList.add('burst'); setTimeout(() => { MM.el.querySelector('.mm-boosters').classList.remove('burst'); bModal().style.display = "flex"; boosterPicker(); }, 260); },
@@ -175,53 +161,6 @@ function mmOpenNews() {
 function mmCloseNews() {
     if (!MM.el) return;
     const o = MM.el.querySelector('.mm-news'); if (o.hidden) return;
-    o.classList.remove('in'); o.hidden = true;
-}
-
-// ---------------------------------------------------------------- „Spielen“: Decks und Steuerung beider Plätze wählen
-// Je Platz eine große Deck-Box (Klick = Deck-Übersicht mit „Zufall“) und Spieler/CPU. Gemerkt in localStorage;
-// Standard: Zufall gegen Zufall, Spieler 1 = Mensch, Spieler 2 = CPU. Beide Mensch = Hotseat, beide CPU = Zuschauen.
-const PLAY_KEY = 'wow_tcg_play_setup';
-function playSetup() {
-    let v = {}; try { v = JSON.parse(localStorage.getItem(PLAY_KEY) || '{}') || {}; } catch (e) {}
-    const ok = id => !!id && String(id).startsWith('custom_') && !!pickDeck(id);           // gelöschte Decks → wieder Zufall
-    return { p: ok(v.p) ? v.p : '', o: ok(v.o) ? v.o : '', c1: v.c1 === 'cpu' ? 'cpu' : 'human', c2: v.c2 === 'human' ? 'human' : 'cpu' };
-}
-function setPlaySetup(patch) {
-    const m = { ...playSetup(), ...patch };
-    try { localStorage.setItem(PLAY_KEY, JSON.stringify(m)); } catch (e) {}
-    if (MM.el) renderPlaySetup();
-    return m;
-}
-// VS: beide gewählten Decks spielen im Hintergrund gegeneinander (gleicher Code wie die Online-Lobby: vsSim, online.js)
-const PLAY_VS = vsSim(() => MM.el && MM.el.querySelector('.mm-vs'), () => { const m = playSetup(); return [pickDeck(m.p), pickDeck(m.o)]; },
-    () => tr('Wähle zuerst beide Decks (nicht Zufall).'));
-function renderPlaySetup() {
-    const m = playSetup();
-    MM.el.querySelectorAll('.mm-play .mp-side').forEach(side => {
-        const seat = +side.dataset.seat, key = seat === 1 ? 'p' : 'o', ck = seat === 1 ? 'c1' : 'c2', d = pickDeck(m[key]);
-        side.innerHTML = `<b>${tr`Spieler ${seat}`}</b>`
-            + `<button class="mp-deckbox" title="${esc(tr('Deck wählen'))}">${d ? deckBoxHTML(d, 'big') : '<div class="dbox-special">?</div>'}</button>`
-            + `<span>${esc(d ? d.name : tr('Zufall'))}</span>`
-            + `<span class="mp-vis-tog mm-ctl"><button data-c="human" class="${m[ck] === 'human' ? 'on' : ''}">${tr('Spieler')}</button><button data-c="cpu" class="${m[ck] === 'cpu' ? 'on' : ''}">CPU</button></span>`;
-        side.querySelector('.mp-deckbox').onclick = () => openDeckOverview({ title: tr`Deck für Spieler ${seat}`, random: true, current: m[key], pick: deck => setPlaySetup({ [key]: deck ? deck.id : '' }) });
-        side.querySelectorAll('.mm-ctl button').forEach(b => b.onclick = () => { if (typeof sfx !== 'undefined') sfx.play('click'); setPlaySetup({ [ck]: b.dataset.c }); });
-    });
-    const both = m.c1 === 'human' && m.c2 === 'human', none = m.c1 === 'cpu' && m.c2 === 'cpu';
-    MM.el.querySelector('.mm-play-mode').textContent = both ? tr('Hotseat: Ihr spielt abwechselnd an diesem Gerät – zwischen den Zügen wird das Brett gedreht.')
-        : none ? tr('CPU gegen CPU: zum Zuschauen.') : tr('Du gegen die CPU.');
-    PLAY_VS.render();
-}
-function openPlaySetup(patch) {
-    mmBuild();
-    if (patch) setPlaySetup(patch);
-    renderPlaySetup();
-    const o = MM.el.querySelector('.mm-play'); o.hidden = false; void o.offsetWidth; o.classList.add('in');
-}
-function closePlaySetup() {
-    if (!MM.el) return;
-    PLAY_VS.stop();
-    const o = MM.el.querySelector('.mm-play'); if (o.hidden) return;
     o.classList.remove('in'); o.hidden = true;
 }
 

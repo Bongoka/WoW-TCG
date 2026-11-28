@@ -70,6 +70,32 @@
         "8781"
       ],
       "port": 8781
+    },
+    {
+      "name": "game-8771",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        ".claude/serve.ps1",
+        "-Port",
+        "8771"
+      ],
+      "port": 8771
+    },
+    {
+      "name": "game-net",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ".claude/serve.ps1", "-Port", "8793"],
+      "port": 8793
+    },
+    {
+      "name": "net-dev",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": ["-NoProfile", "-Command", "Set-Location server/net; npx wrangler dev --port 8787 --ip 127.0.0.1"],
+      "port": 8787
     }
   ]
 }

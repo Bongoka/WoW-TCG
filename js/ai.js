@@ -445,7 +445,9 @@ function aiForcedAttack(state, pid, dec) {
     }
     return best ? { action: best, score: bv, reason: best.desc } : dec;
 }
-function searchBestAction(state, playerId, difficulty = 'normal') { return aiForcedAttack(state, playerId, searchBestActionCore(state, playerId, difficulty)); }
+// Feste Abläufe statt Suche (AI_SCRIPT in engine.js, Dungeon)
+function aiScripted(s, pid) { for (const f of AI_SCRIPT) { const d = f(s, pid); if (d !== undefined) return d; } return undefined; }
+function searchBestAction(state, playerId, difficulty = 'normal') { const sc = aiScripted(state, playerId); if (sc !== undefined) return sc; return aiForcedAttack(state, playerId, searchBestActionCore(state, playerId, difficulty)); }
 function searchBestActionCore(state, playerId, difficulty = 'normal') {
     let legal = getLegalActions(state, playerId);
     if (legal.length === 0) return null;
@@ -530,7 +532,7 @@ function searchBestActionCore(state, playerId, difficulty = 'normal') {
 
 // Schnelle KI für Simulationen: Ressource legen (Heuristik), dann gierig die
 // beste Aktion nach einem Zug Vorausschau – nur wenn sie die Lage verbessert.
-function fastAiAction(state, pid, maxCands = 40) { return aiForcedAttack(state, pid, fastAiActionCore(state, pid, maxCands)); }
+function fastAiAction(state, pid, maxCands = 40) { const sc = aiScripted(state, pid); if (sc !== undefined) return sc; return aiForcedAttack(state, pid, fastAiActionCore(state, pid, maxCands)); }
 function fastAiActionCore(state, pid, maxCands = 40) {
     const legal = getLegalActions(state, pid);
     if (!legal.length) return null;

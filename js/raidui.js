@@ -1,38 +1,41 @@
 // ============================================================================
-// RAID – Oberfläche: Einrichtung (Hauptmenü „Raid“), Start, Leiste der Mitspieler, Hintergrund
+// RAID – Oberfläche: Plätze und Start (Einrichtung im Spielen-Bildschirm, playsetup.js), Leiste der Mitspieler, Hintergrund
 // Regeln und Kartenverhalten stehen in raid.js (DOM-frei). Der Boss sitzt oben (Spieler 2), du unten (Spieler 1),
 // die CPU-Mitspieler (3 …) zeigt die Leiste links – ihre Karten sind wie alle Karten im Spiel anklickbar (Ziele, Zoom).
 // ============================================================================
 // ---------------------------------------------------------------- Einrichtung
-// Oben die Raids als Kacheln, darunter 5 Plätze – je Platz eine Deck-Box (Klick = Deck-Übersicht mit „Zufall“) und
-// Spieler / CPU / frei. Mehrere Spieler = Hotseat (wer handelt, sitzt unten, dazwischen ein Zwischenbildschirm), nur CPU = Zuschauen.
-// Die Plätze sind ein schlichtes Modell { c: 'human' | 'cpu' | 'off', d: Deck-ID oder '' (Zufall) } – die Online-Lobby kann später
-// dieselbe Darstellung (raidSeatsHTML, opts.locked für fremde Plätze) nutzen und eine weitere Steuerung (z. B. 'net') ergänzen.
+// Die Oberfläche ist der Spielen-Bildschirm (playsetup.js, Modus Raid / Dungeon). Hier die gemerkten Plätze
+// { c: 'human' | 'cpu' | 'off', d: Deck-ID oder '' (Zufall) }, Boss-Steuerung, Dungeon-Schwierigkeit und die Prüfung.
+// Mehrere Spieler = Hotseat (wer handelt, sitzt unten, dazwischen ein Zwischenbildschirm), nur CPU = Zuschauen.
 const RAID_SEATS = 5;
-const RAID_UI = { raid: 'onyxia', seats: null, boss: 'cpu' };   // boss: wer den Boss spielt ('cpu' | 'human')
+const RAID_UI = { raid: 'onyxia', seats: null, boss: 'cpu', dgMode: 'novice' };   // boss: wer den Boss spielt ('cpu' | 'human'); dgMode: Schwierigkeit eines Dungeons
 try {
     const o = JSON.parse(localStorage.getItem('wow_tcg_raid') || 'null');
     if (o && typeof o.raid === 'string') RAID_UI.raid = o.raid;
     if (o && o.boss === 'human') RAID_UI.boss = 'human';
+    if (o && typeof o.dgMode === 'string') RAID_UI.dgMode = o.dgMode;
     if (o && Array.isArray(o.seats)) RAID_UI.seats = o.seats;
     else if (o && o.deck) RAID_UI.seats = [{ c: 'human', d: o.deck }, ...Array.from({ length: RAID_SEATS - 1 }, (_, i) => ({ c: i < (o.n || 3) ? 'cpu' : 'off', d: '' }))];   // alte Einstellung (ein Deck + Anzahl CPU)
 } catch (e) {}
 if (!RAID_UI.seats) RAID_UI.seats = [{ c: 'human', d: '' }, { c: 'cpu', d: '' }, { c: 'cpu', d: '' }, { c: 'cpu', d: '' }, { c: 'off', d: '' }];
 RAID_UI.seats = Array.from({ length: RAID_SEATS }, (_, i) => { const x = RAID_UI.seats[i] || {}; return { c: ['human', 'cpu', 'off'].includes(x.c) ? x.c : 'off', d: x.d || '' }; });
-const raidSave = () => { try { localStorage.setItem('wow_tcg_raid', JSON.stringify({ raid: RAID_UI.raid, seats: RAID_UI.seats, boss: RAID_UI.boss })); } catch (e) {} };
+const raidSave = () => { try { localStorage.setItem('wow_tcg_raid', JSON.stringify({ raid: RAID_UI.raid, seats: RAID_UI.seats, boss: RAID_UI.boss, dgMode: RAID_UI.dgMode })); } catch (e) {} };
 const RAID_TILE_ART = { onyxia: 'raidart/onyxia/Stage 1.webp', mc: 'raidart/mc/Ragnaros.webp' };
-
-function openRaidSetup() {
-    let el = document.getElementById('raid-setup');
-    if (!el) {
-        el = document.createElement('div'); el.id = 'raid-setup'; el.className = 'raid-setup';
-        el.addEventListener('click', e => { if (e.target === el) closeRaidSetup(); });
-        document.body.appendChild(el);
-    }
-    renderRaidSetup(); el.hidden = false;
-    void el.offsetWidth; el.classList.add('in');
+// Raid-/Dungeon-Deck als 3D-Box (Aufbau wie deckBoxHTML in features.js: Front, rechte Seite, Deckel, Schatten). Flächen aus den
+// Box-Bildern zugeschnitten (bin/boxart.js → raidart/box/<id>-front|side|top.webp). Ohne Box-Bild: Platzhalter mit dem Raid-Artwork.
+const RAID_BOXES = new Set(['onyxia', 'mc', 'deadmines', 'sfk', 'sm']);
+function raidBoxHTML(raidId, size = '') {
+    const R = RAIDS[raidId];
+    if (!RAID_BOXES.has(raidId)) return `<div class="dbox-special rsu-bossart" style="background-image:url('${encodeURI(RAID_TILE_ART[R.id] || 'backgrounds/' + R.bg).replace(/'/g, '%27')}')"></div>`;
+    const u = f => `url('${new URL(`raidart/box/${raidId}-${f}.webp`, location.href).href}')`;   // absolut: url() in einer CSS-Variablen löst sonst relativ zu css/ auf
+    return `<div class="dbox gbox ${R.dungeon ? 'dungeon' : 'raid'}${size === 'big' ? ' big' : ''}" style="--bf:${u('front')};--bs:${u('side')};--bt:${u('top')}"><div class="dbox-3d">`
+        + `<div class="dbox-f dbox-front"><i class="dbox-gloss"></i></div><div class="dbox-f dbox-side"></div><div class="dbox-f dbox-top"></div>`
+        + `</div><div class="dbox-shadow"></div></div>`;
 }
-function closeRaidSetup() { const el = document.getElementById('raid-setup'); if (el) { el.classList.remove('in'); el.hidden = true; } }
+// Dungeon: kein Boss-Spieler – der Boss-Platz zeigt statt Spieler/CPU die Schwierigkeit (Regelheft "Dungeon Difficulty Modes")
+const raidBossHuman = raidId => RAID_UI.boss === 'human' && !(RAIDS[raidId] || {}).noHumanBoss;
+const DG_MODE_HINT = { novice: 'Level 1 · Raider beginnen', experienced: 'Level 1 · Dungeon beginnt', heroic: 'Level 2 · Dungeon beginnt', legendary: 'Level 3 · Dungeon beginnt' };
+
 // Belegte Plätze, ihre gewählten Decks (null = Zufall) und Fehler der Besetzung (R100.1 Fraktion, Anzahl Raider)
 function raidSeatCheck(raidId, seats) {
     const R = RAIDS[raidId], used = seats.map((x, i) => ({ ...x, i })).filter(x => x.c !== 'off');
@@ -43,97 +46,6 @@ function raidSeatCheck(raidId, seats) {
     else err = raidCheckParty(decks.filter(Boolean).map(d => d.hero));
     return { used, decks, err };
 }
-// Plätze als Deck-Boxen mit Steuerung
-function raidSeatsHTML(seats, opts = {}) {
-    const lab = { human: tr('Spieler'), cpu: 'CPU', off: tr('Frei') };
-    return seats.map((x, i) => {
-        const d = x.c !== 'off' && x.d ? pickDeck(x.d) : null, hero = d && CARDS[d.hero];
-        const box = x.c === 'off' ? '<div class="dbox-special rsu-empty">+</div>' : d ? deckBoxHTML(d, 'big') : '<div class="dbox-special">?</div>';
-        const name = x.c === 'off' ? tr('Platz frei') : d ? d.name : tr('Zufall');
-        const sub = x.c === 'off' ? '' : hero ? hero.name : tr('Deck derselben Fraktion');
-        const lock = opts.locked && opts.locked(i);
-        return `<div class="rsu-seat c-${x.c}" data-i="${i}" style="--k:${i}">
-            <b class="rsu-num">${tr`Platz ${i + 1}`}</b>
-            <button class="mp-deckbox rsu-box"${lock ? ' disabled' : ''} title="${esc(x.c === 'off' ? tr('Platz belegen') : tr('Deck wählen'))}">${box}</button>
-            <span class="rsu-name">${esc(name)}</span><small class="rsu-hero">${esc(sub)}</small>
-            <span class="mp-vis-tog rsu-ctl">${['human', 'cpu', 'off'].map(c => `<button data-c="${c}" class="${x.c === c ? 'on' : ''}"${lock ? ' disabled' : ''}>${lab[c]}</button>`).join('')}</span></div>`;
-    }).join('');
-}
-// Boss-Platz vor den Raider-Plätzen: Bild des Raids, Spieler / CPU (kein Deck – der Boss spielt das Raid-Deck)
-function raidBossSeatHTML(raidId, c) {
-    const R = RAIDS[raidId], art = RAID_TILE_ART[R.id] || 'backgrounds/' + R.bg;
-    return `<div class="rsu-seat rsu-boss c-${c}" style="--k:0">
-        <b class="rsu-num">${tr('Boss')}</b>
-        <div class="mp-deckbox rsu-box"><div class="dbox-special rsu-bossart" style="background-image:url('${encodeURI(art).replace(/'/g, '%27')}')"></div></div>
-        <span class="rsu-name">${esc(R.bossName)}</span><small class="rsu-hero">${tr('Raid-Deck')}</small>
-        <span class="mp-vis-tog rsu-ctl">${['human', 'cpu'].map(x => `<button data-c="${x}" class="${c === x ? 'on' : ''}">${x === 'human' ? tr('Spieler') : 'CPU'}</button>`).join('')}</span></div>`;
-}
-// Drei getrennte Teile: Raid-Wahl (raidSetupRaid), Plätze (raidSetupSeats), Knöpfe. Ein Raid-Wechsel lässt die Plätze stehen.
-function renderRaidSetup() {
-    if (!RAIDS[RAID_UI.raid]) RAID_UI.raid = 'onyxia';
-    const el = document.getElementById('raid-setup');
-    el.innerHTML = `<div class="raid-box">
-        <h2>${tr('Raid')}</h2>
-        <div class="rsu-raids">${Object.values(RAIDS).map(x => { const art = RAID_TILE_ART[x.id] || 'backgrounds/' + x.bg;
-            return `<button class="rsu-raid" data-id="${x.id}"><i style="background-image:url('${encodeURI(art).replace(/'/g, '%27')}')"></i><b>${esc(x.name)}</b><small>${tr('Boss')}: ${esc(x.bossName)}</small></button>`; }).join('')}</div>
-        <p class="raid-intro"></p>
-        <div class="rsu-seats anim"><div class="rsu-bossslot"></div><div class="rsu-raiders"></div></div>
-        <p class="rsu-mode"></p>
-        <p class="raid-hint"></p>
-        <div class="raid-btns"><button class="raid-back">${tr('Zurück')}</button><button class="raid-go success">${tr('Raid starten')}</button></div></div>`;
-    const click = () => { if (typeof sfx !== 'undefined') sfx.play('click'); };
-    el.querySelector('.raid-back').onclick = closeRaidSetup;
-    el.querySelectorAll('.rsu-raid').forEach(b => b.onclick = () => { if (RAID_UI.raid === b.dataset.id) return; click(); RAID_UI.raid = b.dataset.id; raidSave(); raidSetupRaid(); raidSetupBoss(); raidSetupStatus(); });
-    el.querySelector('.raid-go').onclick = () => {
-        if (raidSeatCheck(RAID_UI.raid, RAID_UI.seats).err) return;
-        closeRaidSetup();
-        confirmLeaveGame(() => { document.getElementById('log-area').innerHTML = ''; initRaid(RAID_UI.raid, RAID_UI.seats.map(x => ({ ...x }))); });
-    };
-    raidSetupRaid(); raidSetupBoss(); raidSetupSeats();
-    setTimeout(() => { const s = el.querySelector('.rsu-seats'); if (s) s.classList.remove('anim'); }, 700);   // Einblenden der Plätze nur beim Öffnen
-}
-// Raid-Wahl: Kachel, Einleitung, Hintergrund, Hinweis
-function raidSetupRaid() {
-    const el = document.getElementById('raid-setup'), R = RAIDS[RAID_UI.raid];
-    el.querySelectorAll('.rsu-raid').forEach(b => b.classList.toggle('on', b.dataset.id === R.id));
-    el.querySelector('.raid-box').style.setProperty('--raid-bg', `url('${new URL(encodeURI(RAID_TILE_ART[R.id] || 'backgrounds/' + R.bg), location.href).href.replace(/'/g, '%27')}')`);
-    el.querySelector('.raid-intro').textContent = R.intro ? tr(R.intro) : tr('Du und deine CPU-Mitspieler kämpft gemeinsam gegen den Boss. Der Boss spielt sein eigenes Raid-Deck, deckt zu Beginn jedes Zuges ein Event auf und kehrt nach jeder besiegten Stufe stärker zurück.');
-    el.querySelector('.raid-hint').textContent = tr`Das Regelheft empfiehlt 3 bis 5 Raider (${R.recRaiders} sind ein guter Start). Alle Raider gehören zur selben Fraktion – „Zufall“ wählt ein Deck dieser Fraktion.`;
-}
-// Boss-Platz: Spieler / CPU
-function raidSetupBoss() {
-    const box = document.querySelector('#raid-setup .rsu-bossslot');
-    box.innerHTML = raidBossSeatHTML(RAID_UI.raid, RAID_UI.boss);
-    box.querySelectorAll('.rsu-ctl button').forEach(b => b.onclick = () => { if (typeof sfx !== 'undefined') sfx.play('click'); RAID_UI.boss = b.dataset.c; raidSave(); raidSetupBoss(); raidSetupStatus(); });
-}
-// Plätze: Deck-Boxen und Steuerung
-function raidSetupSeats() {
-    const el = document.getElementById('raid-setup'), seats = RAID_UI.seats, box = el.querySelector('.rsu-raiders');
-    const click = () => { if (typeof sfx !== 'undefined') sfx.play('click'); };
-    box.innerHTML = raidSeatsHTML(seats);
-    box.querySelectorAll('.rsu-seat').forEach(st => {
-        const i = +st.dataset.i;
-        st.querySelector('.rsu-box').onclick = () => {
-            if (seats[i].c === 'off') { click(); seats[i].c = 'cpu'; raidSave(); raidSetupSeats(); return; }   // freier Platz: antippen = CPU-Mitspieler
-            openDeckOverview({ title: tr`Deck für Platz ${i + 1}`, random: true, current: seats[i].d, pick: d => { seats[i].d = d ? d.id : ''; raidSave(); raidSetupSeats(); } });
-        };
-        st.querySelectorAll('.rsu-ctl button').forEach(b => b.onclick = () => { click(); seats[i].c = b.dataset.c; raidSave(); raidSetupSeats(); });
-    });
-    raidSetupStatus();
-}
-// Modus-Zeile und Start-Knopf (hängen von Raid und Plätzen ab)
-function raidSetupStatus() {
-    const el = document.getElementById('raid-setup');
-    const chk = raidSeatCheck(RAID_UI.raid, RAID_UI.seats), humans = chk.used.filter(x => x.c === 'human').length, n = chk.used.length;
-    const mode = chk.err || (RAID_UI.boss === 'human' ? (humans ? tr`Hotseat: Du spielst den Boss gegen ${n} Raider (${humans} davon Spieler) – vor jedem Wechsel ein Zwischenbildschirm.`
-            : tr`Du spielst den Boss gegen ${n} CPU-Raider.`)
-        : humans > 1 ? tr`Hotseat: ${humans} Spieler wechseln sich an diesem Gerät ab – die Kamera fährt jeweils zu dem, der dran ist.`
-        : humans === 1 ? (chk.used.length > 1 ? tr`Du und ${chk.used.length - 1} CPU-Mitspieler.` : tr('Du allein gegen den Boss.'))
-        : tr('Nur CPU: zum Zuschauen.'));
-    const m = el.querySelector('.rsu-mode'); m.textContent = mode; m.classList.toggle('err', !!chk.err);
-    el.querySelector('.raid-go').disabled = !!chk.err;
-}
-
 // Zufalls-Decks: eigene und Turnier-Decks der Fraktion (R100.1), sonst Zufallsdecks eines Helden dieser Fraktion
 function raidCpuDecks(fac, n, avoid) {
     avoid = new Set([].concat(avoid || []));
@@ -165,9 +77,9 @@ function initRaid(raidId, seats) {
     const decks = chk.decks.map(d => d || rnd.shift());
     if (decks.some(d => !d)) { showToast(tr('Deck nicht gefunden')); return; }
     const humanIdx = chk.used.map((x, k) => x.c === 'human' ? k : -1).filter(k => k >= 0);
-    const bossHuman = RAID_UI.boss === 'human';                                       // Mensch spielt den Boss: der Boss wird Spieler 1 (unten)
+    const bossHuman = raidBossHuman(raidId);                                          // Mensch spielt den Boss: der Boss wird Spieler 1 (unten) – nie im Dungeon
     hideGameOver();
-    G = newRaidState(raidId, decks, bossHuman ? -1 : humanIdx.length ? humanIdx[0] : 0);
+    G = newRaidState(raidId, decks, bossHuman ? -1 : humanIdx.length ? humanIdx[0] : 0, R.dungeon ? { mode: DG_MODES[RAID_UI.dgMode] ? RAID_UI.dgMode : 'novice' } : {});
     const raiders = G.pids.filter(i => i !== G.raid.boss);                             // in Platz-Reihenfolge
     G.real = true; G.humans = [...(bossHuman ? [G.raid.boss] : []), ...humanIdx.map(k => raiders[k])];
     raidArtPreload(raidId); raidMusicReset(); raidMusicPreload(raidId);

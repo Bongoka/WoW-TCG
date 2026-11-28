@@ -16,7 +16,8 @@ function raidStage(s) { return s.raid ? s.raid.stage : 0; }
 // (unten, Mensch), die übrigen der Reihe nach 3, 4, … – die Zugreihenfolge folgt den Plätzen. s.raidSeat: Spieler-ID → Platz.
 // Raid Rules R100.1: alle Raider-Helden gehören zur selben Fraktion (prüft raidCheckParty, nicht hier)
 // me < 0: der Mensch spielt den Boss – der Boss wird Spieler 1 (unten), die Raider der Reihe nach 2, 3, …
-function newRaidState(raidId, raiders, me = 0) {
+// opts: Einstellungen des Raids/Dungeons (Dungeon: mode = Schwierigkeit), landen in s.raid
+function newRaidState(raidId, raiders, me = 0, opts = {}) {
     const R = RAIDS[raidId], bossMe = me < 0, B = bossMe ? 1 : RAID_BOSS;
     const s = bossMe ? newGameState(R.bossHero(1), R.mainDeck.slice(), raiders[0].hero, raiders[0].cards)
         : newGameState(raiders[me].hero, raiders[me].cards, R.bossHero(1), R.mainDeck.slice());
@@ -31,7 +32,7 @@ function newRaidState(raidId, raiders, me = 0) {
     s.pids = pids;                                                    // R200.4: der Boss beginnt, dann im Uhrzeigersinn
     s.team = {}; pids.forEach(i => { s.team[i] = i === B ? 'boss' : 'raid'; });
     s.teamLead = { raid: pids[1], boss: B };
-    s.raid = { id: raidId, boss: B, stage: 1, events: R.eventDeck ? shuffleDeck(R.eventDeck.slice()) : null, eventGy: [] };
+    s.raid = { id: raidId, boss: B, stage: 1, events: R.eventDeck ? shuffleDeck(R.eventDeck.slice()) : null, eventGy: [], ...opts };
     s.activePlayer = B; s.lastTurnOf = { [B]: 1 };
     pids.forEach(i => { if (i !== B) s.lastTurnOf[i] = 0; });
     if (R.setup) R.setup(s);                                         // eigener Aufbau des Raids (Molten Core: Lucifron, Tokens, Runen …)
@@ -57,9 +58,9 @@ DECK_REFILL.push((s, p) => {
 });
 NO_DECKOUT.push((s, p) => isBoss(s, p.id));
 // R101.3b: Gegnerische Effekte entfernen keine Karten aus der Ressourcenreihe des Bosses
-RES_PROTECT.push((s, pid) => isBoss(s, pid) && s.resolvingPl !== undefined && s.resolvingPl !== null && isFoePid(s, s.resolvingPl, pid));
+RES_PROTECT.push((s, pid) => isBoss(s, pid) && !raidDef(s).dungeon && s.resolvingPl !== undefined && s.resolvingPl !== null && isFoePid(s, s.resolvingPl, pid));
 // R101.3c: Gegnerische Effekte entfernen keine Karten aus den Friedhöfen des Bosses
-GY_LOCK.push((s, ownerPid) => isBoss(s, ownerPid) && s.resolvingPl !== undefined && s.resolvingPl !== null && isFoePid(s, s.resolvingPl, ownerPid));
+GY_LOCK.push((s, ownerPid) => isBoss(s, ownerPid) && !raidDef(s).dungeon && s.resolvingPl !== undefined && s.resolvingPl !== null && isFoePid(s, s.resolvingPl, ownerPid));
 // R202.1/R101.4: Onyxia Stufe 1/2 mit tödlichem Schaden → Wechsel zur nächsten Stufe statt Niederlage
 ELIM_HOOK.push((s, pid) => {
     if (!isBoss(s, pid)) return false;

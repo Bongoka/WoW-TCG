@@ -1,72 +1,52 @@
-/* Raid: Einrichtung (Hauptmenü „Raid“: Raid-Kacheln, 5 Plätze mit Deck-Box und Spieler/CPU/frei) und Leiste der Mitspieler auf dem Spielfeld (js/raidui.js) */
-.raid-setup { position: fixed; inset: 0; z-index: 99500; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .66); backdrop-filter: blur(4px);
-    opacity: 0; transition: opacity .25s; }                                              /* über dem Hauptmenü (99000), unter der Deck-Auswahl (100040) */
-.raid-setup.in { opacity: 1; }
-.raid-setup[hidden] { display: none; }
-.raid-box { position: relative; width: min(1000px, calc(100vw - 32px)); max-height: calc(100vh - 24px); overflow-y: auto; box-sizing: border-box; padding: 22px 26px 18px;
-    border: 1px solid #8a6a2c; border-radius: 10px; color: #f3e6c8;
-    background: linear-gradient(rgba(16, 7, 4, .86), rgba(12, 6, 3, .95)), var(--raid-bg, none) center 30% / cover; box-shadow: 0 0 40px rgba(255, 90, 20, .3), inset 0 0 0 1px rgba(255, 207, 107, .06);
-    transform: translateY(10px) scale(.985); transition: transform .3s cubic-bezier(.2, .8, .3, 1); }
-.raid-setup.in .raid-box { transform: none; }
-.raid-box h2 { margin: 0 0 12px; font-family: Georgia, serif; color: #ffcf6b; letter-spacing: .04em; text-align: center; font-size: 26px; }
-.raid-intro, .raid-hint { font-size: 14px; line-height: 1.45; opacity: .9; margin: 12px 0; text-align: center; }
-.raid-hint { font-size: 12px; opacity: .6; margin: 4px 0 0; }
-.raid-btns { display: flex; justify-content: center; gap: 12px; margin-top: 14px; }
-.raid-btns button { padding: 9px 22px; border-radius: 6px; cursor: pointer; font-size: 15px; }
-.raid-btns .raid-go { padding: 11px 38px; font-size: 18px; font-weight: bold; }
-.raid-btns button[disabled] { opacity: .45; cursor: default; }
+/* Raid: Raid-/Dungeon-Boxen (Kacheln im Spielen-Bildschirm, css/play.css) und Leiste der Mitspieler auf dem Spielfeld (js/raidui.js) */
+/* Raid-/Dungeon-Wahl: jedes Deck als 3D-Box (raidBoxHTML) – Aufbau und Effekte wie die Deck-Boxen (.dbox in style.css),
+   die Flächen sind die echten Box-Bilder. Gewählte Box steht angehoben und leuchtet. */
+.gbox { --w: 84px; --h: 110px; --d: 27px; --glow: rgba(255, 150, 60, .55); }                     /* Dungeon-Box: Front 446 × 586, Tiefe ≈ 0,32 der Breite */
+.gbox.raid { --w: 88px; --h: 119px; --d: 20px; }                                             /* Raid-Umschlag: Front 649 × 878, Rücken ≈ 0,23 der Breite */
+.gbox.big { --w: 112px; --h: 147px; --d: 36px; perspective: 900px; }
+.gbox.raid.big { --w: 112px; --h: 152px; --d: 26px; }
+.gbox .dbox-front { background: var(--bf) center / 100% 100% no-repeat, #000; border-radius: 2px;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1), inset 0 0 14px rgba(0, 0, 0, .35); }
+.gbox .dbox-side { border-radius: 1px; background: linear-gradient(90deg, rgba(0, 0, 0, .42), rgba(0, 0, 0, .18) 45%, rgba(0, 0, 0, .5)), var(--bs) center / 100% 100% no-repeat, #000;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .55); }
+.gbox .dbox-top { border-radius: 2px; background: linear-gradient(rgba(255, 255, 255, .14), rgba(0, 0, 0, .12)), var(--bt) center / 100% 100% no-repeat, #000;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .55); }
+.gbox.raid .dbox-top { background: linear-gradient(rgba(0, 0, 0, .25), rgba(0, 0, 0, .45)), var(--bt) center / 100% 100% no-repeat, #000; }
+.rsu-raids { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 4px 8px; align-items: end; }
+.rsu-raid { --tx: 0; --ty: 0; position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px 10px; border: 0; border-radius: 10px;
+    background: none; color: #f3e6c8; cursor: pointer; text-align: center; min-width: 0; -webkit-tap-highlight-color: transparent;
+    animation: deckTileIn .5s cubic-bezier(.2, 1.25, .4, 1) both; animation-delay: calc(var(--i, 0) * 45ms); }
+.rsu-raid::before { content: ''; position: absolute; inset: 0 6% 26%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 140, 40, .5), transparent);
+    opacity: 0; transform: scale(.7); transition: opacity .3s, transform .45s cubic-bezier(.34, 1.56, .64, 1); pointer-events: none; }
+.rsu-raid:hover::before { opacity: .6; transform: scale(1); }
+.rsu-raid.on::before { opacity: 1; transform: scale(1.05); }
+.rsu-raid > b, .rsu-raid > small { position: relative; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 4px #000; }
+.rsu-raid > b { margin-top: 6px; font: bold 14px Georgia, serif; color: #d9c69e; transition: color .2s; }
+.rsu-raid > small { font-size: 11px; opacity: .7; }
+.rsu-raid .dbox { margin-left: auto; margin-right: auto; transform: translateX(calc(var(--d) * -.25)); }
+.rsu-raid .dbox-3d { transform: rotateX(-14deg) rotateY(-30deg); }
+.rsu-raid .dbox-f { filter: brightness(.7) saturate(.8); transition: filter .3s; }                  /* Filter je Fläche: auf .dbox-3d würde er die 3D-Ansicht flach machen */
+.rsu-raid:hover .dbox-f { filter: none; } .rsu-raid.on .dbox-f { filter: brightness(1.08); }
+.rsu-raid:hover .dbox-3d { transform: translateY(-9px) rotateX(-11deg) rotateY(-16deg) scale(1.06); transition-duration: .35s; }
+.rsu-raid:hover .dbox-gloss { animation: dboxGloss .9s ease-out; }
+.rsu-raid:hover .dbox-shadow, .rsu-raid.on .dbox-shadow { transform: scale(.78) translateY(5px); opacity: .55; }
+.rsu-raid:hover > b, .rsu-raid.on > b { color: #ffe2a0; }
+.rsu-raid.on .dbox-3d { transform: translateY(-12px) rotateX(-9deg) rotateY(-12deg) scale(1.1); }
+.rsu-raid.on .dbox-front { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .15), 0 0 0 2px #ffcf6b, 0 0 20px rgba(255, 140, 40, .7); }
+.rsu-raid.on.pick .dbox-3d { animation: gboxPick .45s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes gboxPick { 0% { transform: translateY(-9px) rotateX(-11deg) rotateY(-16deg) scale(1.06); } 45% { transform: translateY(-17px) rotateX(-6deg) rotateY(2deg) scale(1.16); } }
+.rsu-raid:active .dbox-3d { transform: translateY(-5px) rotateX(-12deg) rotateY(-14deg) scale(.97); transition-duration: .08s; }
+/* Boss-Platz: die Box des gewählten Raids dreht sich beim Wechsel herein */
+.ps-boss .gbox .dbox-3d { animation: gboxIn .6s cubic-bezier(.25, 1.3, .5, 1) both; }
+@keyframes gboxIn { from { opacity: 0; transform: translateY(10px) rotateX(-17deg) rotateY(-120deg) scale(.85); } }
+.ps-boss .mp-deckbox:hover .dbox-3d { transform: translateY(-6px) rotateX(-12deg) rotateY(-16deg) scale(1.04); transition-duration: .35s; }
+.ps-boss .mp-deckbox:hover .dbox-gloss { animation: dboxGloss .9s ease-out; }
+@media (prefers-reduced-motion: reduce) { .rsu-raid, .rsu-raid .dbox-3d, .ps-boss .gbox .dbox-3d { animation: none !important; transition: none !important; } }
 
-/* Raid-Kacheln: Artwork des Bosses, gewählter Raid leuchtet */
-.rsu-raids { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
-.rsu-raid { position: relative; height: 104px; padding: 0; overflow: hidden; border: 1px solid rgba(138, 106, 44, .6); border-radius: 8px; background: #000; cursor: pointer; text-align: left;
-    display: flex; flex-direction: column; justify-content: flex-end; color: #f3e6c8; transition: border-color .2s, box-shadow .2s, transform .2s; }
-.rsu-raid > i { position: absolute; inset: 0; background: center 28% / cover no-repeat; filter: brightness(.45) saturate(.75); transform: scale(1.04); transition: filter .3s, transform .6s; }
-.rsu-raid > i::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 35%, rgba(0, 0, 0, .8)); }
-.rsu-raid > b, .rsu-raid > small { position: relative; padding: 0 14px; text-shadow: 0 1px 4px #000, 0 0 10px #000; }
-.rsu-raid > b { font: bold 19px Georgia, serif; color: #ffe2a0; }
-.rsu-raid > small { font-size: 12px; opacity: .8; padding-bottom: 10px; }
-.rsu-raid:hover { transform: translateY(-2px); border-color: #c9a84c; }
-.rsu-raid:hover > i { filter: brightness(.65) saturate(.9); transform: scale(1.08); }
-.rsu-raid.on { border-color: #ffcf6b; box-shadow: 0 0 0 1px #ffcf6b, 0 0 22px rgba(255, 140, 40, .55); }
-.rsu-raid.on > i { filter: brightness(.85) saturate(1.05); }
-.rsu-raid.on::before { content: '✔'; position: absolute; top: 8px; right: 10px; z-index: 1; width: 22px; height: 22px; border-radius: 50%; background: #ffcf6b; color: #2a1a06; font-size: 13px;
-    display: flex; align-items: center; justify-content: center; box-shadow: 0 0 8px rgba(255, 207, 107, .7); }
-
-/* Plätze: Deck-Box, Name, Steuerung */
-.rsu-seats { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 5fr); gap: 14px; }
-.rsu-raiders { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
-.rsu-bossslot { display: grid; }
-/* Boss-Platz: Bild des Raids statt Deck-Box, rötlich abgesetzt */
-.rsu-seat.rsu-boss { border-color: rgba(200, 70, 40, .55); background: linear-gradient(rgba(150, 30, 10, .22), rgba(0, 0, 0, .42)); }
-.rsu-seat.rsu-boss.c-human { border-color: rgba(255, 120, 70, .85); box-shadow: 0 0 14px rgba(255, 90, 40, .3); }
-.rsu-seat.rsu-boss .rsu-num { color: #ff9a70; }
-.rsu-bossart { border: 1px solid rgba(255, 140, 80, .6) !important; background: #000 center 30% / cover no-repeat; cursor: default; }
-.rsu-seat { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 10px 6px 12px; border: 1px solid rgba(138, 106, 44, .35); border-radius: 8px;
-    background: rgba(0, 0, 0, .38); text-align: center; transition: opacity .2s, border-color .2s, background .2s; }
-.rsu-seats.anim .rsu-seat { animation: rsuIn .35s calc(var(--k) * 50ms) both cubic-bezier(.2, .8, .3, 1); }
-@keyframes rsuIn { from { opacity: 0; transform: translateY(8px); } }
-.rsu-seat.c-human { border-color: rgba(255, 207, 107, .7); background: linear-gradient(rgba(255, 190, 80, .1), rgba(0, 0, 0, .38)); }
-.rsu-seat.c-off { opacity: .55; border-style: dashed; }
-.rsu-seat.c-off:hover { opacity: .8; }
-.rsu-num { font: bold 14px Georgia, serif; color: #ffcf6b; }
-.rsu-seat.c-off .rsu-num { color: #b9a27a; }
-.rsu-name { font-size: 13px; color: #f3e6c8; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rsu-hero { font-size: 11px; color: #b9a27a; max-width: 100%; min-height: 1.3em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rsu-empty { font-size: 40px !important; opacity: .5; border-style: dotted !important; }
-.rsu-ctl { margin-top: 4px; }
-.rsu-ctl button { padding: 4px 8px; }
-.rsu-mode { margin: 12px 0 0; text-align: center; font-size: 13.5px; color: #e8dcc0; min-height: 1.3em; }
-.rsu-mode.err { color: #ff8a7a; font-weight: bold; }
-
-@media (max-width: 760px) { .rsu-seats { grid-template-columns: minmax(0, 1fr); } .rsu-raiders { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); } }
+/* Kleine Bildschirme: Raid-Kacheln kleiner */
 @media (max-height: 560px) {
-    .raid-box { padding: 12px 16px; }
-    .raid-box h2 { font-size: 20px; margin-bottom: 8px; }
-    .rsu-raid { height: 70px; }
-    .raid-intro { font-size: 12.5px; margin: 8px 0; }
-    .rsu-seat .dbox.big { --w: 64px; --h: 88px; --d: 24px; }
-    .rsu-seat .mp-deckbox .dbox-special { width: 64px; height: 88px; margin: 15px 12px 4px 0; font-size: 32px; }
-    .raid-hint { display: none; }
+    .rsu-raid .gbox { --w: 52px; --h: 68px; --d: 17px; } .rsu-raid .gbox.raid { --w: 54px; --h: 73px; --d: 12px; }
+    .rsu-raid > b { font-size: 12px; margin-top: 2px; } .rsu-raid > small { display: none; }
 }
 
 /* Runen des Bosses (Molten Core) in seiner Ressourcenreihe: überlappend wie die Ressourcen, die letzte ganz sichtbar */

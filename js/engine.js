@@ -464,7 +464,9 @@ function playBlocked(s, pid, card) {
     const r = auraAny(s, 'noPlay', pid, card);
     return r || null;
 }
+const STRIKE_BLOCK = [];   // (s, pid) => true: Spieler kann jetzt nicht mit Waffen zuschlagen (Dungeon: Cookie's Stirring Stick nur beim ersten Angriff)
 function cantStrike(s, pid) {
+    if (STRIKE_BLOCK.some(f => f(s, pid))) return true;
     if (pes(s, pid, 'fangLock').length) return true;
     const o = getOpponent(s, pid);
     if (s.activePlayer === o.id && alliesOf(o).some(a => a.id === 186 && active(s, a))) return true; // Grint Sundershot
@@ -646,6 +648,7 @@ function shuffleInPlace(p) { p.deck = shuffleDeck(p.deck); }
 // Vor dem Zerstören (die Karte ist noch im Spiel): Revival Stone (Set drums)
 const DESTROY_PRE = [];
 const LEAVE_BLOCK = [];   // (s, Karte, dest, info) => true: Karte bleibt im Spiel
+const DEST_SWAP = [];     // (s, Karte, dest, Besitzer-ID) => neues Ziel oder null (Dungeon: Hand → oben aufs Deck)
 const GY_ROUTE = [];      // (s, Karte) => Array: eigener Friedhof statt des Friedhofs des Besitzers (Raid: Minion-Friedhof)
 function leavePlay(s, c, dest = 'graveyard', info = {}) {
     const l = locate(s, c.uid); if (!l || !isInPlayZone(l.zone)) return false;
@@ -665,6 +668,7 @@ function leavePlay(s, c, dest = 'graveyard', info = {}) {
     const wasCtrl = l.pid;
     // Ersatzeffekte "If … would be put into your graveyard …, remove it from the game instead" (Dramla, Readiness)
     if (dest === 'graveyard' && gyReplaced(s, c, owner.id, wasCtrl, true)) dest = 'removed';
+    for (const f of DEST_SWAP) dest = f(s, c, dest, owner.id) || dest;                      // Dungeon: "would put a Dungeon card into its owner's hand" → oben aufs Dungeon-Deck
     const snapshot = { id: c.id, uid: c.uid, name: c.name, type: c.type, atk: c.atk, hpBase: c.b ? c.b.hp : c.hp, attachedTo: c.attachedTo, wasCtrl, owner: owner.id, cost: c.cost, race: c.race, tm: c.tm, counters: c.counters, isToken: !!c.isToken,
         corruption: attachedTo(s, c.uid, 120).length, damage: c.damage || 0, isPet: !!c.isPet, totem: c.totem || null, faction: c.faction, allyTypes: c.allyTypes || null, dest,
         rlUp: c.rlUp, upgradeEffect: c.upgradeEffect, exhausted: !!c.exhausted, isTotem: !!c.isTotem };   // Roguelike: Aufwertung, Zustand beim Verlassen
@@ -2110,6 +2114,7 @@ EK.placeAbility = (s, a) => {
 
 // ---------------------------------------------------------------- Kräfte (Activate, (X) >>>, Helden-Flip)
 const HERO_GRANTS = [];
+const CARD_GRANTS = [];  // (s, Karte im Spiel, Controller) => [FX_GRANT-Schlüssel] ("Raiding cards have …", Reinforcements)
 const RES_GRANTS = [];   // (s, Ressourcenkarte, locate) => [FX_GRANT-Schlüssel]
 // Ressourcen mit Kräften (außer offenen Locations): für die Aktionsliste
 function resPowerEntries(s, pid) { const p = getPlayer(s, pid); const out = []; for (const r of p.resources) { if (r.faceUp && r.card.type === 'Location') continue; const l = { zone: 'resource', res: r, pid }; if ((r.faceUp && r.card.type === 'Quest' && FX[r.card.id] && FX[r.card.id].resPowers) || RES_GRANTS.some(g => (g(s, r.card, l) || []).length)) out.push({ c: r.card, pid }); } return out; }
@@ -2149,6 +2154,7 @@ function getPowers(s, src) {
             }
         }
     }
+    for (const g of CARD_GRANTS) (g(s, src, ctrlOf(s, src)) || []).forEach(k => out.push({ ...FX_GRANT[k], key: k, grant: k }));   // jede Karte im Spiel (Reinforcements, Scarlet Monastery)
     return out;
 }
 function getPower(s, src, key) { return getPowers(s, src).find(p => p.key === key) || null; }
@@ -2437,7 +2443,7 @@ function dmgShields(s, c) {
     if (c.reflect > 0 && src) dealDamage(s, { src: tp.hero.uid, tgt: src.uid, amt: c.reflect, dt: 'Holy' }); // Holy Shield
     // 3) Rüstung
     if (t && (t.type === 'Hero' || armorFor(s, t, tp).length) && !c.unprev && c.amt > 0) {
-        const armors = armorFor(s, t, tp).filter(a => !a.exhausted && !cantExhaust(s, a) && defOf(s, a) > 0);
+        const armors = armorFor(s, t, tp).filter(a => !a.exhausted && !cantExhaust(s, a) && defOf(s, a) > 0 && !armorSkip(s, a, st));
         if (armors.length) {
             s._batch.push({ op: 'call', k: 'E:armorAsk', a: { st }, v: null });
             return;
@@ -2460,11 +2466,14 @@ function shieldLabel(s, m) {
         + (m.allyCombat ? tr(' · nur Kampfschaden von Allies') : '') + (m.combat ? tr(' · nur in diesem Kampf') : '');
 }
 // Rüstung verhindert mehr als ihr [DEF] (Tattered Dreadmist Mantle, Set worldbreaker: "If this equipment would prevent magical damage, it prevents that much +3 instead")
+// Rüstung darf diesen Schaden nicht verhindern (Godfrey's Belt, Dungeon Shadowfang Keep: "the first damage … each turn")
+const ARMOR_SKIP = [];   // (s, Rüstung, Schadensschritt) => true
+const armorSkip = (s, x, st) => ARMOR_SKIP.length > 0 && ARMOR_SKIP.some(f => f(s, x, st));
 const ARMOR_PV_MODS = [];   // (s, Rüstung, Schadensschritt) => zusätzliche Verhinderung
 const armorPv = (s, x, st) => defOf(s, x) + ARMOR_PV_MODS.reduce((n, f) => n + (f(s, x, st) || 0), 0);
 EK.armorAsk = (s, a) => {
     const st = a.st; const tp = getPlayer(s, st.tp);
-    const armors = armorFor(s, findCharacter(s, st.tgt), tp).filter(x => !x.exhausted && !cantExhaust(s, x) && defOf(s, x) > 0);
+    const armors = armorFor(s, findCharacter(s, st.tgt), tp).filter(x => !x.exhausted && !cantExhaust(s, x) && defOf(s, x) > 0 && !armorSkip(s, x, st));
     if (!armors.length || st.amt <= 0) { q(s, { ...st, op: 'dmgApply' }); return; }
     const opts = armors.map(x => ({ label: tr`${x.name} erschöpfen (verhindert ${Math.min(armorPv(s, x, st), st.amt)})`, v: x.uid, ai: Math.min(armorPv(s, x, st), st.amt) * 2 - defOf(s, x) * 0.1 }));
     opts.push({ label: tr`Keine Rüstung – ${st.amt} Schaden nehmen`, v: '__none', ai: 0 });
@@ -2604,8 +2613,10 @@ EK.mayPayDraw = (s, a) => {
 };
 EK.mayPayDrawDo = (s, a, v) => { if (v && payRes(getPlayer(s, a.pid), a.cost)) drawCards(s, getPlayer(s, a.pid), 1); };
 // Abwerfen: Spieler wählt selbst
+const DISCARD_SWAP = [];    // (s, {pid, n}) => true: Abwerfen ersetzt (Dungeon Rulebook: oberste Karten des Dungeon-Decks auf den Friedhof)
 const DISCARD_BLOCK = [];   // (s, pid) => true: Spieler kann keine Karten abwerfen
 EK.discard = (s, a) => {
+    if (DISCARD_SWAP.some(f => f(s, a))) return;                                           // Dungeon: statt abzuwerfen die obersten Karten auf den Friedhof
     const p = getPlayer(s, a.pid);
     for (let i = 0; i < a.n; i++) q(s, { op: 'call', k: 'E:discardOne', a: { pid: a.pid, src: a.src } });
 };
@@ -3220,6 +3231,8 @@ function removeAttackers(s, alliesOnly) {
 const WRAPUP = [];   // (s) => void
 EK.wrapExpire = (s) => { for (const f of WRAPUP) f(s); };
 function ashtongueOn(s) { return allPl(s).some(p => p.hero.weapons.some(w => w.id === 6229)); }
+// Feste KI-Abläufe statt Suche (Dungeon: greift nach festen Regeln an): (s, pid) => Entscheidung, null = Zug beenden, undefined = normale KI
+const AI_SCRIPT = [];
 const TURN_STEP_FX = {};   // zusätzliche Zugschritte (Raid: Event-Phase des Bosses, R201.2) – name => (s, p)
 const AFTER_DRAW = [];     // (s, p) => Name des Schritts nach dem Draw-Step statt 'main'
 const DRAW_STEP_N = [];    // (s, p, n) => Anzahl Karten im Draw-Step (Raid: Boss zieht so viele wie die Stufe, R201.1)

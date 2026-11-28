@@ -529,8 +529,8 @@ function render() {
     document.getElementById("p2-deck-count").textContent = deckTxt(top);
     document.getElementById("p2-grave-count").textContent = top.graveyard.length;
     document.getElementById("p2-res-count").textContent = `${getReadyRes(top)}/${top.resources.length}`;
-    document.getElementById("bot-deck-label").textContent = bot.className + ":";
-    document.getElementById("top-deck-label").textContent = top.className + ":";
+    document.getElementById("bot-deck-label").textContent = (bot.className || bot.hero.name) + ":";                 // Boss-Helden haben keine Klasse (class: null)
+    document.getElementById("top-deck-label").textContent = (top.className || top.hero.name) + ":";
 
     renderDeckZone(bot, "p1");
     renderDeckZone(top, "p2");
@@ -931,11 +931,12 @@ function showGameOver() {
     const ov = document.getElementById('gameover'); if (!ov || !G) return;
     const won = G.team ? G.winnerTeam === G.team[1] : G.winner === 1, draw = !G.winner;        // Teams (Raid, 2 gegen 2): alle Raider gewinnen oder verlieren gemeinsam (auch Hotseat); spielt der Mensch den Boss, aus seiner Sicht
     const raidVs = G.raid && G.humans && new Set(G.humans.map(p => G.team[p])).size > 1;            // Hotseat Boss gegen Raider: ein Gewinner, kein Verlierer am Gerät
+    const bossWin = G.raid ? bossP(G).hero.name : '';                                             // Niederlage: der Boss im Spiel (Molten Core: Lucifron, Magmadar … statt immer Ragnaros)
     const title = document.getElementById('go-title');
-    title.textContent = draw ? tr('UNENTSCHIEDEN') : raidVs ? (G.winnerTeam === 'raid' ? tr('DER RAID GEWINNT!') : tr`${raidDef(G).bossName.toUpperCase()} GEWINNT!`) : !G.raid && (G.hotseat || G.spectate) ? tr`SPIELER ${seatOf(G.winner)} GEWINNT!` : (won ? tr('SIEG!') : tr('NIEDERLAGE'));
+    title.textContent = draw ? tr('UNENTSCHIEDEN') : raidVs ? (G.winnerTeam === 'raid' ? tr('DER RAID GEWINNT!') : tr`${bossWin.toUpperCase()} GEWINNT!`) : !G.raid && (G.hotseat || G.spectate) ? tr`SPIELER ${seatOf(G.winner)} GEWINNT!` : (won ? tr('SIEG!') : tr('NIEDERLAGE'));
     title.className = draw ? '' : (won || raidVs || !G.raid && (G.hotseat || G.spectate) ? 'win' : 'lose');       // Hotseat / CPU gegen CPU: ein Gewinner, kein Verlierer am Gerät
     const winner = draw ? null : getPlayer(G, G.winner), loser = draw ? null : getOpponent(G, G.winner);
-    document.getElementById('go-sub').textContent = draw ? tr('Beide Helden sind gefallen.') : G.raid ? (G.winnerTeam === 'raid' ? tr`Der Raid besiegt ${raidDef(G).bossName} in Zug ${G.turn}.` : tr`${raidDef(G).bossName} vernichtet den Raid in Zug ${G.turn}.`) : G.team ? tr`Team ${G.winnerTeam} gewinnt in Zug ${G.turn}.` : tr`${winner.hero.name} besiegt ${loser.hero.name} in Zug ${G.turn}.`;
+    document.getElementById('go-sub').textContent = draw ? tr('Beide Helden sind gefallen.') : G.raid ? (G.winnerTeam === 'raid' ? tr`Der Raid besiegt ${raidDef(G).bossName} in Zug ${G.turn}.` : tr`${bossWin} vernichtet den Raid in Zug ${G.turn}.`) : G.team ? tr`Team ${G.winnerTeam} gewinnt in Zug ${G.turn}.` : tr`${winner.hero.name} besiegt ${loser.hero.name} in Zug ${G.turn}.`;
     const box = document.getElementById('go-card'), cap = document.getElementById('go-caption');
     box.innerHTML = ''; cap.textContent = '';
     const party = allPl(G).length > 2 && typeof showPartyResult === 'function';                    // mehr als zwei Spieler: alle Mitspieler mit Errungenschaften (matchresult.js)

@@ -1,0 +1,63 @@
+Dungeon Decks – Regeln (Zusammenfassung des offiziellen Regelhefts "Dungeon Decks Official Rulebook",
+Original als Bild-PDF: D:\warcraft tcg\Rules\Dungeons_Rulebook.pdf). Umsetzung: js/dungeon.js.
+
+AUFBAU
+- Ein Dungeon-Deck ist automatisiert und für drei Raider (Class Starter Decks) gedacht. Es gibt keinen Spieler für den Dungeon.
+- Dungeon-Held mit seiner Level-1-Seite offen auslegen, Dungeon-Deck mischen und verdeckt daneben legen.
+- Raider: Held auslegen, mischen, 7 Karten ziehen, je ein Mulligan erlaubt (Hand ins Deck mischen, 7 neu).
+- Laut Grundtext beginnt der erste Raider, danach im Uhrzeigersinn; die Schwierigkeitsstufen legen fest, wer beginnt (s. u.).
+
+ZUG DES DUNGEONS
+1. Alle erschöpften Dungeon-Karten (Held, Allies …) werden bereit.
+2. Level-Up-Prüfung laut Held (abhängig vom Schaden auf Raider-Helden).
+3. Würfeln: Ein zufälliger Raider-Held ist für diesen Zug MARKED. Angriffe und Fähigkeiten richten sich, wenn nicht anders
+   angegeben, gegen den MARKED-Helden, seine Party und seinen Controller.
+4. So viele Karten oben vom Dungeon-Deck aufdecken wie der Flip-Wert des Helden – auch im allerersten Dungeon-Zug.
+   Sie werden einzeln gespielt und aufgelöst: Allies kommen in die Dungeon-Party, Fähigkeiten wirken wie beschrieben,
+   Ausrüstung kommt in die Dungeon-Party und wird vom Dungeon-Helden genutzt. Raider dürfen mit diesen Karten umgehen
+   wie mit jeder anderen Karte ihres Typs (angreifen, als Ziel wählen, zerstören, unterbrechen).
+5. Danach greifen Dungeon-Held und -Allies den MARKED-Helden an, in der Reihenfolge, in der sie ins Spiel kamen,
+   beginnend mit dem Helden. Allies greifen nicht im Zug ihres Eintritts an, außer mit Ferocity.
+6. Wenn alle angriffsfähigen Dungeon-Charaktere angegriffen haben, endet der Dungeon-Zug; die Raider folgen im Uhrzeigersinn.
+
+SIEG / NIEDERLAGE
+- Tödlicher Schaden (mindestens die gedruckte Gesundheit) am Dungeon-Helden: er ist zerstört, die Raider gewinnen.
+- Tödlicher Schaden an einem Raider-Helden: alle Karten dieses Raiders verlassen das Spiel.
+- Alle Raider-Helden tödlich getroffen: der Dungeon gewinnt.
+
+SONDERREGELN
+- Karten mit Bezug auf die Hand: Eine Dungeon-Karte, die auf die Hand ihres Besitzers käme, kommt stattdessen oben auf
+  das Dungeon-Deck. Müsste der Dungeon Karten abwerfen, kommen stattdessen so viele Karten oben vom Dungeon-Deck auf
+  den Dungeon-Friedhof.
+- Boss: Solange ein Dungeon-Ally mit dem Schlüsselwort Boss im Spiel ist, können die Raider den Dungeon-Helden nicht
+  angreifen. Fähigkeiten dürfen ihn weiterhin treffen.
+- Alle Dungeon-Karten gelten bei Bezug auf Kosten als Kosten 0.
+
+SCHWIERIGKEIT
+- Novice: Held beginnt auf Level 1, die Raider beginnen.
+- Experienced: Level 1, der Dungeon beginnt.
+- Heroic: Level 2, der Dungeon beginnt (für konstruierte Decks gedacht).
+- Legendary: Level 3, der Dungeon beginnt.
+
+LEVEL UP
+- Der Dungeon-Held steigt zu Beginn seines Zuges bis zu dreimal auf: wenn ein Raider-Held 10 oder mehr Schaden hat,
+  wenn einer 20 oder mehr hat und wenn ein Raider-Held zerstört wurde. Mehrere Aufstiege zu Beginn eines Zuges
+  passieren alle. Schaden, Anhänge und Bereitschaft bleiben; Flip, ATK, Gesundheit und Kräfte können sich ändern.
+- Karten mit Level-Bezug wirken nur, wenn der Held mindestens auf diesem Level ist.
+
+ERFAHRUNG UND ACHIEVEMENTS (nicht umgesetzt – Kampagnen-Fortschritt außerhalb der Partie)
+- XP: erster Versuch eines Dungeons, jeder weitere Versuch, mindestens halbe Gesundheit Schaden am Dungeon-Helden bei
+  Niederlage, Dungeon-Held zerstört, je zerstörtem Boss-Ally. Achievements je Lauf einmal, gelten für alle Raider.
+- Raider-Level 10–85 schalten zusätzliche Karten bzw. Handgröße und Gesundheit frei.
+
+The Deadmines (Kartenliste der Box): Helden "Captain" Cookie Level 1–3 und Vanessa VanCleef (Level 4, je 50 Gesundheit);
+Dungeon-Deck 60 Karten: Boss-Allies Admiral Ripsnarl, Foe Reaper 5000, Glubtok, Helix Gearbreaker, Lumbering Oaf je 1×;
+Defias Envoker, Defias Pirate, Defias Squallshaper, Defias Watcher, Kobold Digger, Mine Bunny, Ogre Bodyguard, Vapor je 4×;
+19 Dungeon-Fähigkeiten und 4 Ausrüstungen je 1×; dazu 6 Achievement-Karten (nicht im Deck).
+
+Shadowfang Keep (Kartenliste der Box, js/dungeon_sfk.js): Held Lord Godfrey Level 1–4 (je 50 Gesundheit; Flip 1/2/2/3,
+Assault 5/5/10/10, Long-Range; Level Up 10 / 20 / Dead). Dungeon-Deck 60 Karten: Boss-Allies Baron Ashbury, Baron Silverlaine,
+Commander Springvale, Lord Walden je 1×; Bloodthirsty Ghoul 8×; Haunting Spirit, Lupine Spectre, Mindless Horror,
+Spitebone Guardian je 4×; Bloodfang Berserker (normaler Ally, geht an den MARKED-Spieler), Odo the Blindwatcher,
+Razorclaw the Butcher je 1×; 20 Dungeon-Fähigkeiten (Pistol Barrage 6×, übrige je 1×); 4 Ausrüstungen je 1×;
+dazu 6 Achievement-Karten (nicht im Deck).

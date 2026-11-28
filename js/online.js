@@ -73,6 +73,7 @@ const NET_MODES = {
         check: (seats, opt) => {
             const R = RAIDS[opt]; if (!R) return tr('Unbekannter Raid');
             const raiders = seats.filter(x => !x.boss && x.kind !== 'off');
+            if (R.noHumanBoss && seats.some(x => x.boss && x.kind !== 'cpu')) return tr('Der Dungeon spielt sich selbst – sein Platz bleibt CPU.');
             if (raiders.length < R.minRaiders) return tr`Mindestens ${R.minRaiders} Raider.`;
             if (raiders.length > R.maxRaiders) return tr`Höchstens ${R.maxRaiders} Raider.`;
             return raidCheckParty(raiders.map(x => x.deck && x.deck.hero).filter(Boolean));   // R100.1
@@ -784,7 +785,7 @@ doMulligan = (s, pid) => { if (NET.role === 'guest' && s === G && pid === 1 && s
 // Nach dem Spielende zurück in die Lobby
 function netBackToRoom() {
     hideGameOver();
-    if (!NET.role) { netShowMenu(); netModal().style.display = 'flex'; return; }
+    if (!NET.role) { openPlay({ where: 'online' }); return; }
     NET.inGame = false;
     if (NET.role === 'host' && NET.room) {
         NET.room.status = 'lobby';
@@ -866,183 +867,23 @@ if (typeof window !== 'undefined' && window.addEventListener) window.addEventLis
     if (NET.ws) try { NET.ws.close(1000); } catch (e) {}
 });
 
-// ---------------------------------------------------------------- Oberfläche: Fenster, Menü, Raum
-function netModal() {
-    let m = document.getElementById('mp-modal');
-    if (m) return m;
-    m = document.createElement('div'); m.id = 'mp-modal';
-    m.innerHTML = `<div class="modal-box mp-box"><div class="mp-head"><b>${tr('Online-Spiel')}</b><span id="mp-status"></span><button class="danger mp-x" title="${tr('Schließen')}">×</button></div><div id="mp-body"></div></div>`;
-    document.body.appendChild(m);
-    m.querySelector('.mp-x').onclick = netHideModal;
-    return m;
-}
-function netHideModal() { netVsStop(); const m = document.getElementById('mp-modal'); if (m) m.style.display = 'none'; }
-function openOnline() {
-    netModal().style.display = 'flex';
-    if (NET.role && NET.room && (!NET.inGame || (G && G.gameOver))) netShowRoom(); else netShowMenu();
-    netLobbyConnect();
-}
+// ---------------------------------------------------------------- Oberfläche
+// Lobby-Liste und Raum zeigt der Spielen-Bildschirm (playsetup.js: openPlay, psRender); diese Namen rufen die Abläufe hier auf.
+function openOnline() { openPlay({ where: 'online' }); }
+function netHideModal() { netVsStop(); if (typeof closePlay === 'function') closePlay(); }
+function netShowMenu() { if (typeof psRefresh === 'function') psRefresh(); }
+function netShowRoom() { openPlay({ where: 'online' }); }
+function netRenderList() { if (typeof psRefresh === 'function') psRefresh(); }
+function netRenderRoom() { if (typeof psRefresh === 'function') psRefresh(); }
 function netStatus(msg) {
     const el = document.getElementById('mp-status'); if (!el) return;
     const up = NET.role ? netRoomUp() : NET.lobbyUp;
     el.textContent = msg || (up ? tr('● verbunden') : tr('○ nicht verbunden'));
     el.className = msg ? 'err' : (up ? 'ok' : '');
 }
-// Deck-Schaltfläche (Deck-Box + Name): Klick öffnet die Deck-Übersicht zur Auswahl
-function netDeckSelect(onChange) {
-    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'mp-deck';
-    netMyDeck();
-    const show = () => deckSlotButton(btn, netPickDeck(NET.me.deck));
-    show();
-    btn.onclick = () => openDeckOverview({ title: tr('Dein Deck'), current: NET.me.deck, pick: d => {
-        NET.me.deck = d.id; try { localStorage.setItem(NET_DECK_KEY, d.id); } catch (e) {} show(); onChange(); } });
-    return btn;
-}
-function netModeTabs(sel, onPick) {
-    const wrap = document.createElement('div'); wrap.className = 'mp-modes';
-    for (const k of Object.keys(NET_MODES)) {
-        const M = NET_MODES[k], b = document.createElement('button'); b.type = 'button';
-        b.className = 'mp-mode' + (sel.mode === k ? ' on' : '');
-        b.innerHTML = `<b>${esc(M.label())}</b><small>${esc(M.sub ? M.sub(sel.raid) : '')}</small>`;
-        b.onclick = () => onPick({ ...sel, mode: k });
-        wrap.appendChild(b);
-    }
-    if (sel.mode === 'raid' && NET_MODES.raid.opts) {
-        const s = document.createElement('select'); s.className = 'mp-raid-sel';
-        for (const o of NET_MODES.raid.opts()) { const op = document.createElement('option'); op.value = o.v; op.textContent = o.label; op.selected = o.v === sel.raid; s.appendChild(op); }
-        s.onchange = () => onPick({ ...sel, raid: s.value });
-        wrap.appendChild(s);
-    }
-    return wrap;
-}
-function netShowMenu() {
-    const body = document.getElementById('mp-body'); if (!body) return;
-    body.innerHTML = `
-        <div class="mp-row"><label>${tr('Dein Name')}</label><input id="mp-name" maxlength="20"></div>
-        <div class="mp-row"><label>${tr('Dein Deck')}</label><span id="mp-deck-slot"></span></div>
-        <div class="mp-row mp-row-modes"><label>${tr('Modus')}</label><span id="mp-mode-slot"></span></div>
-        <div class="mp-actions"><button id="mp-create" class="success">${tr('Lobby erstellen')}</button>
-            <span class="mp-join"><input id="mp-code" maxlength="8" placeholder="${tr('Code')}"><button id="mp-join">${tr('Beitreten')}</button></span></div>
-        <div class="mp-sub">${tr('Offene Lobbys und laufende Partien')}</div><div id="mp-list"></div>`;
-    const name = body.querySelector('#mp-name'); name.value = netName();
-    name.onchange = () => { const v = name.value.trim().slice(0, 20); if (v) try { localStorage.setItem(NET_NAME_KEY, v); } catch (e) {} };
-    body.querySelector('#mp-deck-slot').appendChild(netDeckSelect(() => {}));
-    const modes = () => { const slot = body.querySelector('#mp-mode-slot'); slot.innerHTML = ''; slot.appendChild(netModeTabs(netModeSel(), m => { netModeSave(m); modes(); })); };
-    modes();
-    body.querySelector('#mp-create').onclick = netHost;
-    const code = body.querySelector('#mp-code');
-    body.querySelector('#mp-join').onclick = () => netJoin(code.value);
-    code.onkeydown = e => { if (e.key === 'Enter') netJoin(code.value); };
-    netStatus(); netRenderList();
-}
-function netRenderList() {
-    const box = document.getElementById('mp-list'); if (!box) return;
-    const ls = netOpenLobbies();
-    box.innerHTML = ls.length ? '' : `<div class="mp-empty">${tr('Gerade keine offene Lobby – erstelle eine!')}</div>`;
-    ls.forEach(l => {
-        const r = document.createElement('div'); r.className = 'mp-lobby' + (l.status === 'playing' ? ' playing' : '');
-        const who = (l.players || []).map(p => p.k === 'h' ? esc(p.n) : p.k === 'c' ? 'CPU' : '·').join(', ');
-        r.innerHTML = `<b>${esc(l.name)}</b><span><i class="mp-tag">${esc(l.modeName || '')}${l.mode === 'raid' && l.sub ? ' · ' + esc(l.sub) : ''}</i> ${l.status === 'playing' ? `<i class="mp-tag live">${tr('läuft')}</i> ` : ''}${who}</span><code>${esc(l.code)}</code>`;
-        const b = document.createElement('button'); b.className = 'success';
-        b.textContent = l.status === 'playing' ? (l.free > 0 ? tr('Mitspielen') : tr('Zuschauen')) : tr('Beitreten');
-        b.title = l.status === 'playing' ? tr('Du schaust zuerst zu und kannst dann einen CPU-Platz übernehmen.') : '';
-        b.onclick = () => netJoin(l.code);
-        r.appendChild(b); box.appendChild(r);
-    });
-}
 // Sichtbarkeit der eigenen Lobby: öffentlich (in der Liste, mit Hinweis-Pop-up) oder nur mit Code (gemerkt)
 function netPrivate() { try { return localStorage.getItem(NET_PRIV_KEY) === '1'; } catch (e) { return false; } }
 function netSetPrivate(on) { try { localStorage.setItem(NET_PRIV_KEY, on ? '1' : '0'); } catch (e) {} netAnnounce(true); netRenderRoom(); }
-function netShowRoom() {
-    netModal().style.display = 'flex';
-    const body = document.getElementById('mp-body'); if (!body) return;
-    body.innerHTML = `
-        <div class="mp-code-row">${tr('Lobby-Code')}: <code id="mp-room-code">${esc(NET.code || '')}</code><button id="mp-copy" title="${tr('Code kopieren')}">${tr('Kopieren')}</button>
-            <span id="mp-vis"></span></div>
-        <div id="mp-mode-row"></div>
-        <div id="mp-seats" class="mp-seats"></div>
-        <div id="mp-spect" class="mp-spect"></div>
-        <div id="mp-chat"></div>
-        <div class="mp-chat-in"><input id="mp-say" maxlength="300" placeholder="${tr('Nachricht …')}"><button id="mp-send">${tr('Senden')}</button></div>
-        <div class="mp-actions"><button id="mp-leave" class="danger">${tr('Lobby verlassen')}</button><span id="mp-hint" class="mp-hint"></span><button id="mp-go" class="success"></button></div>`;
-    body.querySelector('#mp-copy').onclick = () => { try { navigator.clipboard.writeText(NET.code); showToast(tr('Code kopiert'), false); } catch (e) {} };
-    const say = body.querySelector('#mp-say');
-    const send = () => { netSay(say.value); say.value = ''; };
-    body.querySelector('#mp-send').onclick = send; say.onkeydown = e => { if (e.key === 'Enter') send(); };
-    body.querySelector('#mp-leave').onclick = () => netLeave(false);
-    body.querySelector('#mp-go').onclick = () => {
-        if (NET.room && NET.room.status === 'playing') { netHideModal(); return; }            // zurück ins laufende Spiel
-        if (NET.role === 'host') netStart();
-        else { NET.me.ready = !NET.me.ready; netSend('host', { t: 'ready', on: NET.me.ready, prio: typeof prioManual === 'function' ? prioManual() : false }); netRenderRoom(); }
-    };
-    const modal = netModal();
-    if (!modal._vsStop) { modal._vsStop = true; modal.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.classList.contains('mp-vs')) netVsStop(); }, true); }
-    netStatus(); netRenderRoom(); netRenderChat();
-}
-// Plätze: je Platz Name, Deck-Box und Steuerung (Host: offen/CPU/aus; jeder: auf einen freien Platz setzen; eigenes Deck wechseln)
-function netRenderRoom() {
-    const seatsBox = document.getElementById('mp-seats'); if (!seatsBox || !NET.room) return;
-    const r = NET.room, M = NET_MODES[r.mode] || NET_MODES.duel, host = NET.role === 'host', lobby = r.status === 'lobby', mine = netMySeat();
-    const mr = document.getElementById('mp-mode-row');
-    if (mr) {
-        mr.innerHTML = '';
-        if (host && lobby) mr.appendChild(netModeTabs({ mode: r.mode, raid: r.raid || netModeSel().raid }, m => netSetMode(m.mode, m.raid)));
-        else mr.innerHTML = `<div class="mp-mode-cur"><b>${esc(M.label())}</b>${r.mode === 'raid' && M.sub ? ' · ' + esc(M.sub(r.raid)) : ''}${!lobby ? ` <i class="mp-tag live">${tr('läuft')}</i>` : ''}</div>`;
-    }
-    const teams = []; r.seats.forEach((x, i) => { let t = teams.find(t => t.team === x.team); if (!t) teams.push(t = { team: x.team, seats: [] }); t.seats.push(i); });
-    seatsBox.innerHTML = '';
-    seatsBox.className = 'mp-seats n' + teams.length;
-    const tag = x => x.kind !== 'human' ? '' : x.away ? `<em class="away">${tr('getrennt')}</em>` : !lobby ? '' : `<em class="${x.ready ? 'on' : ''}">${x.ready ? tr('✓ bereit') : tr('nicht bereit')}</em>`;
-    teams.forEach((t, k) => {
-        if (k) { const vs = document.createElement('div'); vs.className = 'mp-vs-mini'; vs.textContent = 'VS'; seatsBox.appendChild(vs); }
-        const g = document.createElement('div'); g.className = 'mp-team';
-        if (teams.length > 2 || r.mode !== 'duel') g.innerHTML = `<div class="mp-team-h">${esc(r.mode === 'raid' ? (t.team === 'boss' ? tr('Boss') : tr('Raid')) : tr`Team ${t.team}`)}</div>`;
-        for (const i of t.seats) {
-            const x = r.seats[i], el = document.createElement('div');
-            el.className = 'mp-seat ' + x.kind + (i === mine ? ' me' : '');
-            const d = i === mine && lobby ? netDeckMsg(netMyDeck()) : x.deck;
-            const box = x.boss ? `<div class="mp-deckbox"><div class="dbox-special">☠</div></div>` : d && CARDS[d.hero] ? `<div class="mp-deckbox">${deckBoxHTML({ hero: d.hero, name: d.name, cards: d.cards || [] }, 'big')}</div>` : `<div class="mp-deckbox"><div class="dbox-special">${x.kind === 'cpu' ? '🎲' : x.kind === 'off' ? '–' : '?'}</div></div>`;
-            el.innerHTML = `<b>${esc(x.boss ? (x.label || 'Boss') + (x.kind === 'human' ? ' · ' + x.name : ' · CPU') : netSeatName(x))}</b>${box}<span>${esc(x.boss ? '' : d ? d.name || '' : x.kind === 'cpu' ? tr('Zufallsdeck') : '')}</span>${tag(x)}<div class="mp-seat-ctl"></div>`;
-            const ctl = el.querySelector('.mp-seat-ctl');
-            const btn = (label, fn, cls) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (cls) b.className = cls; b.onclick = fn; ctl.appendChild(b); };
-            if (i === mine && lobby) el.querySelector('.mp-deckbox').onclick = () => openDeckOverview({ title: tr('Dein Deck'), current: NET.me.deck, pick: dd => {
-                NET.me.deck = dd.id; try { localStorage.setItem(NET_DECK_KEY, dd.id); } catch (e) {}
-                if (host) { r.seats[i].deck = netDeckMsg(dd); netAnnounce(); netSyncRoom(); } else { netSendDeck(); netRenderRoom(); } } });
-            if (lobby && x.kind === 'open' && i !== mine) btn(tr('Hierher setzen'), () => host ? netHostSeat(NET.cid, i) : netSend('host', { t: 'seat', i }), 'success');
-            if (!lobby && x.kind === 'cpu' && x.pid && mine < 0) btn(tr('Platz übernehmen'), () => netSend('host', { t: 'seat', i }), 'success');
-            if (host && lobby && i !== mine) {
-                const kinds = [['open', tr('Platz offen')], ['cpu', 'CPU']]; if (!M.noOff && !x.boss) kinds.push(['off', tr('Aus')]);
-                const sw = document.createElement('span'); sw.className = 'mp-vis-tog mp-kind';
-                for (const [k, lab] of kinds) { const b = document.createElement('button'); b.type = 'button'; b.textContent = lab; b.className = x.kind === k ? 'on' : ''; b.onclick = () => netHostSeatKind(i, k); sw.appendChild(b); }
-                ctl.appendChild(sw);
-                if (x.kind === 'cpu' && !x.boss) el.querySelector('.mp-deckbox').onclick = () => openDeckOverview({ title: tr('Deck der CPU'), current: null, pick: dd => { r.seats[i].deck = netDeckMsg(dd); netSyncRoom(); } });
-            }
-            if (!host && lobby && i === mine) btn(tr('Zuschauen'), () => netSend('host', { t: 'unseat' }));
-            g.appendChild(el);
-        }
-        seatsBox.appendChild(g);
-    });
-    if (r.mode === 'duel' && lobby) {                                                          // 1 gegen 1: VS-Simulation der beiden Decks wie bisher
-        const vs = document.createElement('button'); vs.id = 'mp-vs'; vs.className = 'mp-vs';
-        vs.title = tr('Simulation: beide Decks spielen im Hintergrund gegeneinander');
-        vs.onclick = () => NET_VS.toggle();
-        const mid = seatsBox.querySelector('.mp-vs-mini'); if (mid) mid.replaceWith(vs);
-    }
-    const sp = document.getElementById('mp-spect');
-    if (sp) sp.textContent = (r.spect || []).length ? tr`Zuschauer: ${r.spect.join(', ')}` : '';
-    const vis = document.getElementById('mp-vis');
-    if (vis) {
-        vis.innerHTML = host ? `<span class="mp-vis-tog"><button data-p="0" class="${netPrivate() ? '' : 'on'}" title="${tr('In der Lobby-Liste sichtbar, jeder kann beitreten')}">${tr('Öffentlich')}</button><button data-p="1" class="${netPrivate() ? 'on' : ''}" title="${tr('Nicht in der Liste – beitreten nur mit dem Code')}">${tr('Nur mit Code')}</button></span>` : '';
-        vis.querySelectorAll('button').forEach(b => b.onclick = () => netSetPrivate(b.dataset.p === '1'));
-    }
-    netRenderVs();
-    const go = document.getElementById('mp-go'), hint = document.getElementById('mp-hint');
-    if (go) {
-        if (!lobby) { go.textContent = tr('Zur Partie'); go.disabled = false; if (hint) hint.textContent = mine < 0 ? tr('Du schaust zu.') : ''; }
-        else if (host) { const why = netStartProblem(); go.textContent = tr('Spiel starten'); go.disabled = !!why; if (hint) hint.textContent = why || ''; }
-        else { go.textContent = NET.me.ready ? tr('✓ Bereit') : tr('Bereit'); go.disabled = mine < 0; go.classList.toggle('on', NET.me.ready); if (hint) hint.textContent = mine < 0 ? tr('Wähle einen freien Platz.') : ''; }
-    }
-}
 // VS: beide Decks spielen im Hintergrund gegeneinander (CPU gegen CPU, Startspieler abwechselnd), angezeigt wird nur
 // die eigene Winrate. Jeder andere Knopf, ein Deckwechsel oder der Spielstart beenden die Simulation.
 // Gemeinsam für Online-Lobby und Hauptmenü „Spielen“: vsSim(Knopf, () => [Deck links, Deck rechts], Hinweis ohne Decks)
@@ -1099,7 +940,7 @@ function netPopup(l) {
     const join = document.createElement('button'); join.className = 'success'; join.textContent = tr('Beitreten');
     const x = document.createElement('button'); x.textContent = '×'; x.className = 'mp-pop-x';
     const close = () => { p.classList.add('out'); setTimeout(() => p.remove(), 300); };
-    join.onclick = () => { close(); netModal().style.display = 'flex'; netShowMenu(); netJoin(l.code); };
+    join.onclick = () => { close(); openPlay({ where: 'online' }); netJoin(l.code); psRefresh(); };
     x.onclick = close;
     p.append(join, x); document.body.appendChild(p);
     if (typeof sfx !== 'undefined') sfx.play('deal');

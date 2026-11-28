@@ -1397,7 +1397,7 @@
             if (typeof mmHide === 'function') mmHide();
             setTimeout(() => { try { openClassSelect(); } catch (err) { console.error(err); } }, 180);
         });
-        const after = nav.querySelector('[data-a="online"]');
+        const after = nav.querySelector('[data-a="quick"]');
         if (after && after.nextSibling) nav.insertBefore(b, after.nextSibling);
         else nav.appendChild(b);
     }

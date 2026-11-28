@@ -1160,26 +1160,15 @@ body.side-open #side-tab { opacity: 0; pointer-events: none; }
 .deck-slot { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; padding: 2px 6px 4px; text-align: left; background: #0a0705; border: 1px solid var(--border); border-radius: 4px; cursor: pointer; }
 .deck-slot:hover { border-color: var(--gold-dark); }
 .deck-slot-name { flex: 1; min-width: 0; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-main); }
-.mp-row .mp-deck.deck-slot { flex: 1; }
-.mp-row .mp-deck .deck-slot-name { font-size: 13px; }
 @media (max-width: 600px) {
     #deck-overview-grid.deck-grid { grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 10px 6px; }
 }
 
 /* Online-Lobby: links du, rechts der Gegner, dazwischen VS (Tippen = Hintergrund-Simulation mit Winrate) */
-.mp-box { width: min(640px, calc(100vw - 32px)); }
-.mp-code-row { flex-wrap: wrap; }
 #mp-vis { margin-left: auto; }
 .mp-vis-tog { display: inline-flex; border: 1px solid var(--border); border-radius: 5px; overflow: hidden; }
 .mp-vis-tog button { border: 0; border-radius: 0; padding: 4px 10px; font-size: 12px; background: #0a0705; color: var(--text-dim); }
 .mp-vis-tog button.on { background: var(--gold-dark); color: #1a1208; font-weight: bold; }
-.mp-versus { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; padding: 12px 6px; border: 1px solid var(--border); border-radius: 8px;
-    background: radial-gradient(ellipse at 25% 50%, rgba(37,99,235,.10), transparent 60%), radial-gradient(ellipse at 75% 50%, rgba(185,28,28,.10), transparent 60%), rgba(0,0,0,.25); }
-.mp-side { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; text-align: center; }
-.mp-side > b { color: #f4ecdc; font-size: 15px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mp-side > b.dim { color: var(--text-dim); font-weight: normal; font-size: 13px; }
-.mp-side > span { font-size: 11px; color: var(--text-dim); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mp-side em { font-style: normal; font-size: 12px; color: var(--text-dim); } .mp-side em.on { color: #6ee7b7; }
 .mp-deckbox { background: none; border: 0; padding: 0; display: flex; justify-content: center; }
 .mp-vs { width: 104px; height: 104px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0;
     background: radial-gradient(circle at 50% 35%, #3a2a12, #120c05); border: 2px solid var(--gold-dark); box-shadow: 0 0 18px rgba(201,168,76,.25); color: var(--gold-light); cursor: pointer; }
@@ -1771,17 +1760,6 @@ body:has(#decision-modal.peek[style*="flex"]) #bot-hand { transform: translate(c
 /* Prioritätsfenster: jede Option spielbar (gelber Rand wie spielbare Handkarten) */
 #choice-modal .cm-play .card-visual { box-shadow: 0 0 0 0.7cqw #facc15, 0 0 3cqw rgba(250,204,21,.45); }
 #choice-modal .cm-play:hover .card-visual { box-shadow: 0 0 0 0.9cqw #fde047, 0 0 5cqw rgba(250,204,21,.85); }
-/* Hauptmenü „Spielen“: Decks und Spieler/CPU je Platz (Optik wie der Online-Raum: .mp-versus, .mp-deckbox) */
-.mm-play-box { width: min(620px, calc(100vw - 32px)); gap: 14px; }
-.mm-play .mp-side > b { font: bold 17px Georgia, serif; color: var(--gold-light); }
-.mm-play .mp-side > span { font-size: 13px; color: #e8dcc0; }
-.mm-ctl.mp-vis-tog { overflow: hidden; margin-top: 2px; }
-.mm-ctl.mp-vis-tog button { padding: 7px 16px; font-size: 14px; min-width: 76px; }
-.mm-play-mode { text-align: center; font-size: 13px; color: var(--text-dim); min-height: 1.3em; }
-.mm-play-btns { display: flex; justify-content: center; gap: 12px; }
-.mm-play-btns button { padding: 9px 22px; font-size: 15px; }
-.mm-play-go { padding: 11px 38px !important; font-size: 18px !important; font-weight: bold; }
-@media (max-height: 520px) { .mm-play-box { padding: 12px 16px; gap: 8px; } .mm-play .mp-versus { padding: 6px; } }
 /* Hotseat: schwarzer Zwischenbildschirm beim Spielerwechsel (deckt Hände und Brett ab) */
 #hotseat { position: fixed; inset: 0; z-index: 98500; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: #000; color: var(--gold-light);
     font-family: Georgia, serif; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; animation: hsIn .3s ease; }
