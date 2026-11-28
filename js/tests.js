@@ -2900,7 +2900,9 @@ function runRuleTests() {
     test(226, 'Molten Core: Shazzrah (Rückseite) – Hausregel statt "drop him from three feet": beim Umdrehen 5 Arkanschaden an genau einem zufälligen gegnerischen Helden oder Ally, Zurückdrehen löst nichts aus', () => {
         const s = mcRaid(2), b = P(s, 2); mcNewHero(s, 17306); process(s); autoResolve(s);
         const foes = () => [P(s, 1).hero, P(s, 3).hero, ...P(s, 1).allies, ...P(s, 3).allies];
-        put(s, 1, ctVanilla(2).id); put(s, 3, ctVanilla(2).id);
+        // Allies mit mehr als 5 Leben: ein getöteter Ally verschwände vom Feld und der Treffer wäre nicht mehr zu sehen
+        const tough = Object.values(CARDS).find(c => c.type === 'Ally' && !c.text && !c.isToken && !c.unique && c.hp > 5).id;
+        put(s, 1, tough); put(s, 3, tough);
         mcFlip(s); flushBatch(s); process(s); autoResolve(s);
         const hit = foes().filter(c => c.damage > 0);
         assert(b.hero.flipped && hit.length === 1 && hit[0].damage === 5, 'Treffer falsch: ' + hit.map(c => c.name + ' ' + c.damage).join(', '));

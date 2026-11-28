@@ -764,6 +764,19 @@ body.mull-land #bot-hand { transform: translate(calc(-50% + var(--hand-shift, 0p
 .db-hp-cls { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; color: var(--gold); font-weight: bold; font-size: 14px; border-bottom: 1px solid var(--border); padding-bottom: 4px; margin-top: 4px; }
 .db-hp-cls img { width: 24px; height: 24px; object-fit: contain; }
 .db-hp-grid .db-hero-tile { width: auto; }
+/* Helden-Auswahl: Filterleiste (Klassen-Icons, Allianz/Horde, Suche) */
+.db-hp-filter { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--border); background: #120d09; }
+.db-hp-fgroup { display: flex; gap: 3px; }
+.db-hp-ico { display: flex; align-items: center; gap: 5px; padding: 3px; border-radius: 7px; background: #120e0b; border: 1px solid var(--border); color: var(--text-dim); cursor: pointer; transition: border-color .15s, background .15s; }
+.db-hp-ico img { width: 26px; height: 26px; object-fit: contain; filter: grayscale(.6) brightness(.8); transition: filter .15s; }
+.db-hp-ico:hover { border-color: var(--gold-dark); }
+.db-hp-ico:hover img { filter: none; }
+.db-hp-ico.on { background: linear-gradient(180deg, #3a2c12, #1a1208); border-color: var(--gold); color: var(--gold-light); box-shadow: 0 0 10px rgba(201,168,76,.45); }
+.db-hp-ico.on img { filter: drop-shadow(0 0 5px rgba(250,204,21,.6)); }
+.db-hp-fac { padding-right: 9px; font-size: 12px; font-weight: bold; }
+.db-hp-fac img { width: 22px; height: 22px; }
+.db-hp-search { flex: 1 1 160px; min-width: 120px; padding: 6px 9px; }
+.db-hp-none { grid-column: 1 / -1; padding: 30px; text-align: center; color: var(--text-dim); }
 .db-hero-sub { font-size: 9px; text-align: center; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .db-class { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 3px 4px 2px; min-width: 54px; border-radius: 8px; background: #120e0b; border: 1px solid var(--border); color: var(--text-dim); cursor: pointer; transition: transform .15s, border-color .15s, background .15s; }
 .db-class img { width: 28px; height: 28px; object-fit: contain; filter: grayscale(.6) brightness(.8); transition: filter .15s; }
@@ -1058,6 +1071,16 @@ body.side-open #side-tab { opacity: 0; pointer-events: none; }
 #db-filter-pop .db-chips { flex-wrap: wrap; align-self: flex-start; }
 .db-fp-row { display: flex; gap: 8px; margin-top: 6px; }
 .db-fp-row select { flex: 1; }
+/* Zusatzfilter je Typ (features.js renderDBCtx): kompakte Zeilen "Beschriftung + Chips", darunter Auswahllisten */
+#db-ctx { display: flex; flex-direction: column; gap: 5px; padding: 8px 10px; margin-top: 2px; border-left: 2px solid var(--gold-dark); background: rgba(255,255,255,.025); border-radius: 0 6px 6px 0; }
+.db-ctx-chips { display: flex; flex-direction: column; gap: 5px; }
+.db-ctx-row { display: flex; align-items: center; gap: 8px; }
+.db-ctx-lbl { flex: none; width: 64px; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--text-dim); }
+#db-ctx .db-chips button { padding: 4px 8px; font-size: 12px; }
+#db-ctx .db-chips button.empty { opacity: .35; }
+#db-ctx .db-ctx-sels { margin-top: 2px; flex-wrap: wrap; }
+#db-ctx .db-ctx-sels select { flex: 1 1 140px; min-width: 0; }
+#db-ctx .db-ctx-sels select.on { border-color: var(--gold); color: var(--gold-light); }
 /* Größere Karten im Pool */
 .db-scroll { grid-template-columns: repeat(auto-fill, minmax(var(--db-tile, 150px), 1fr)); gap: 14px; }
 /* Deck: fester Kopf, darunter eine gemeinsame Scrollfläche (Held, Statistik, Liste) */
@@ -1148,6 +1171,9 @@ body.side-open #side-tab { opacity: 0; pointer-events: none; }
 #db-set-filter option.set-block4 { background: #1c3a4a; }
 #db-set-filter option.set-raid { background: #5c1f1f; }
 #db-set-filter option.set-arena { background: #4a3a1c; }
+#db-set-filter option.set-block5 { background: #3e1c4a; }
+#db-set-filter option.set-dungeon { background: #4a1c32; }
+#db-set-filter option.set-promo { background: #2a2a3a; }
 
 /* Deck-Übersicht: jedes Deck als Deck-Box (vorne Heldenbild, oben Klassen-Icon, Farbe nach Fraktion) */
 #deck-overview-box { max-width: 1100px; width: 94%; max-height: 90vh; }

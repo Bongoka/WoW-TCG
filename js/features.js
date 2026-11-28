@@ -17,7 +17,7 @@ const dbOrb = c => c.type === 'Ally' ? (c.faction === 'Alliance' ? 'alliance' : 
     : c.type === 'Quest' || c.type === 'Location' ? 'quest' : ['Weapon', 'Armor', 'Item'].includes(c.type) ? 'equip' : 'ability';
 const DB_ORB_COLOR = { alliance: '#1c78b4', horde: '#c41e2a', neutral: '#d0b509', ability: '#9b4fd1', equip: '#8f959b', quest: '#c8642a' };
 let currentDeckBuilder = { id: null, heroId: null, name: '', cards: [] };
-const DBF = { type: 'All', cost: 'all', cls: null, neutralAb: true, neutralKey: undefined };
+const DBF = { type: 'All', cost: 'all', cls: null, neutralAb: true, neutralKey: undefined, ctx: {} };
 // "Show neutral abilities": automatisch an ohne Klasse/Held, automatisch aus mit Klasse/Held; ein Klick auf den
 // Schalter gilt, bis sich Klasse bzw. Held wieder ändern
 function dbNeutralSync() {
@@ -35,6 +35,97 @@ const dbHero = () => CARDS[currentDeckBuilder.heroId];
 const dbLegal = (card, hero = dbHero()) => !!hero && cardMatchesPlayer(card, hero) && talentReqOk(card, hero);
 const dbMax = card => card.unlimited ? Infinity : 4;
 const dbCount = id => currentDeckBuilder.cards.filter(x => x === id).length;
+// Set-Auswahl, kompakt: Hauptsets einzeln, kleine Sets zusammengefasst (Filter und Sortierung „Set“ folgen dieser Reihenfolge).
+// value: interne Set-Nummer(n) CARDS[id].set. Sets in CARDS, die hier fehlen, hängt dbSetOptions einzeln an – so fehlt nie ein Set.
+const DB_SETS = [
+    [1, '1 · Heroes of Azeroth', 'block1'], [2, '2 · Through the Dark Portal', 'block1'], [3, '3 · Fires of Outland', 'block1'],
+    [6, '4 · March of the Legion', 'block2'], [7, '5 · Servants of the Betrayer', 'block2'], [8, '6 · The Hunt for Illidan', 'block2'],
+    [9, '7 · Drums of War', 'block3'], [10, '8 · Blood of Gladiators', 'block3'], [11, '9 · Fields of Honor', 'block3'],
+    [12, '10 · Scourgewar', 'block4'], [13, '11 · Wrathgate', 'block4'], [14, '12 · Icecrown', 'block4'], [30, '13 · Worldbreaker', 'block5'],
+    // Raid-Loot (Onyxia, Molten Core, Magtheridon, Black Temple + Raid Deck, Naxxramas, Icecrown Citadel)
+    ['4,5,16,17,33,18,19', tr('Raid-Beute'), 'raid'],
+    [52, 'Dungeon Treasure', 'dungeon'],
+    // Crafted-Karten aller Blöcke und Badge-Belohnungen
+    ['22,21,23,24,25,26,27,35,36,37,38,39,40', 'Crafted & Badges', 'arena'],
+    // fertige Starter-Decks, Arena, Feiertage/Darkmoon und Promos – jeweils nur wenige Karten
+    ['31,20,34,15,28,29,41,42,43,44,45', tr('Starter, Events & Promos'), 'promo'],
+];
+const DB_SET_ORDER = {};   // Set-Nummer → Rang für die Sortierung
+DB_SETS.forEach(([v]) => String(v).split(',').forEach(n => { if (!(n in DB_SET_ORDER)) DB_SET_ORDER[n] = Object.keys(DB_SET_ORDER).length; }));
+function dbSetOptions() {
+    const sel = document.getElementById('db-set-filter'); while (sel.options.length > 1) sel.remove(1);
+    const count = {}; Object.values(CARDS).forEach(c => { if (c.type !== 'Hero' && !c.isToken) { const k = String(c.set || 1); count[k] = (count[k] || 0) + 1; } });
+    const rest = Object.keys(count).filter(k => !(k in DB_SET_ORDER)).sort((a, b) => a - b);
+    rest.forEach(k => DB_SET_ORDER[k] = Object.keys(DB_SET_ORDER).length);
+    [...DB_SETS, ...rest.map(k => [k, 'Set ' + k, 'promo'])].forEach(([v, name, cls]) => {
+        const n = String(v).split(',').reduce((a, k) => a + (count[k] || 0), 0); if (!n) return;
+        const o = document.createElement('option'); o.value = String(v); o.className = 'set-' + cls; o.textContent = `${name} (${n})`; sel.appendChild(o);
+    });
+}
+// Zusatzfilter je nach Typ – erscheinen nur, wenn der Typ gewählt ist (Waffen-/Rüstungsfilter erst mit Art Waffe/Rüstung).
+// chips: feste Werte ("5+" = ab 5), select: Werte aus den passenden Karten mit Anzahl. get liefert einen Wert oder eine Liste.
+const DB_RACES = ['Human', 'Dwarf', 'Gnome', 'Night Elf', 'Draenei', 'Worgen', 'Orc', 'Troll', 'Tauren', 'Undead', 'Blood Elf', 'Goblin',
+    'Demon', 'Dragonkin', 'Elemental', 'Mechanical', 'Naga', 'Nerubian', 'Ogre', 'Broken', 'Vrykul', 'Murloc', 'Spirit'];
+const dbRaces = c => { const t = ' ' + (c.allyTypes || []).join(' ') + ' '; return DB_RACES.filter(r => t.includes(' ' + r + ' ')); };
+const dbNums = (from, top) => { const a = []; for (let i = from; i < top; i++) a.push(String(i)); return a.concat(top + '+'); };
+const DB_CTX = [
+    { k: 'faction', type: 'Ally', label: tr('Fraktion'), chips: [['Alliance', tr('Allianz')], ['Horde', 'Horde'], ['Neutral', tr('Neutral')]], get: c => c.faction },
+    { k: 'atk', type: 'Ally', label: 'ATK', chips: dbNums(0, 7), get: c => c.atk },
+    { k: 'hp', type: 'Ally', label: tr('Leben'), chips: dbNums(1, 7), get: c => c.hp },
+    { k: 'acls', type: 'Ally', label: tr('Klasse'), select: tr('Alle Klassen'), get: c => c.allyClass, name: v => DB_CLASS_DE[v] || v },
+    { k: 'race', type: 'Ally', label: tr('Rasse'), select: tr('Alle Rassen'), get: dbRaces },
+    { k: 'dmg', type: 'Ally', label: tr('Schaden'), select: tr('Alle Schadensarten'), get: c => c.atkType },
+    { k: 'eq', type: 'Equipment', label: tr('Art'), chips: [['Weapon', tr('Waffen')], ['Armor', tr('Rüstung')], ['Item', tr('Gegenstände')]], get: c => c.type },
+    { k: 'strike', type: 'Equipment', eq: 'Weapon', label: 'Strike', chips: dbNums(0, 5), get: c => c.strike },
+    { k: 'watk', type: 'Equipment', eq: 'Weapon', label: 'ATK', chips: dbNums(0, 5), get: c => c.atk },
+    { k: 'hands', type: 'Equipment', eq: 'Weapon', label: tr('Hände'), chips: [['1', tr('Einhändig')], ['2', tr('Zweihändig')]], get: c => c.twoHanded ? '2' : '1' },
+    { k: 'def', type: 'Equipment', eq: 'Armor', label: 'DEF', chips: dbNums(0, 4), get: c => c.def },
+    { k: 'wsub', type: 'Equipment', eq: 'Weapon', label: tr('Waffentyp'), select: tr('Alle Waffentypen'), get: c => c.wsub },
+    { k: 'asub', type: 'Equipment', eq: 'Armor', label: tr('Rüstungsart'), select: tr('Alle Rüstungsarten'), get: c => c.asub },
+    { k: 'slot', type: 'Equipment', label: 'Slot', select: tr('Alle Slots'), get: c => c.slot || '-', name: v => v === '-' ? tr('ohne Slot') : v },
+    { k: 'school', type: 'Ability', label: tr('Talentbaum'), select: tr('Alle Talentbäume'), get: c => c.school || '-', name: v => v === '-' ? tr('ohne Talentbaum') : v },
+    { k: 'abk', type: 'Ability', label: tr('Art'), chips: [['instant', 'Instant'], ['ongoing', 'Ongoing']], get: c => [c.instant && 'instant', c.ongoing && 'ongoing'] },
+];
+const dbCtxVals = (f, c) => [].concat(f.get(c)).filter(v => v != null && v !== false && v !== '').map(String);
+const dbCtxHit = (f, c, v) => { const vals = dbCtxVals(f, c); return v.endsWith('+') ? vals.some(x => +x >= parseInt(v)) : vals.includes(v); };
+const dbCtxShown = () => DB_CTX.filter(f => f.type === DBF.type && (!f.eq || DBF.ctx.eq === f.eq));
+// Zusatzfilter zeichnen: Chips ohne passende Karte sind abgeblendet, Auswahllisten zeigen nur vorhandene Werte (mit Anzahl)
+function renderDBCtx(base) {
+    const box = document.getElementById('db-ctx'); if (!box) return;
+    const shown = dbCtxShown(); box.innerHTML = ''; box.style.display = shown.length ? '' : 'none';
+    const chipRow = document.createElement('div'), selRow = document.createElement('div');
+    chipRow.className = 'db-ctx-chips'; selRow.className = 'db-fp-row db-ctx-sels';
+    shown.forEach(f => {
+        const others = base.filter(c => shown.every(g => g === f || !DBF.ctx[g.k] || dbCtxHit(g, c, DBF.ctx[g.k])));
+        const cur = DBF.ctx[f.k] || '';
+        if (f.chips) {
+            const row = document.createElement('div'); row.className = 'db-ctx-row';
+            row.innerHTML = `<span class="db-ctx-lbl">${esc(f.label)}</span>`;
+            const chips = document.createElement('div'); chips.className = 'db-chips';
+            [['', tr('Alle')], ...f.chips.map(x => Array.isArray(x) ? x : [x, x])].forEach(([v, l]) => {
+                const b = document.createElement('button'); b.textContent = l; b.dataset.ctx = f.k; b.dataset.v = v;
+                if (v === cur) b.className = 'on'; else if (v && !others.some(c => dbCtxHit(f, c, v))) b.className = 'empty';
+                chips.appendChild(b);
+            });
+            row.appendChild(chips); chipRow.appendChild(row);
+        } else {
+            const n = {}; others.forEach(c => dbCtxVals(f, c).forEach(v => n[v] = (n[v] || 0) + 1));
+            const nm = v => f.name ? f.name(v) : v;
+            const keys = Object.keys(n).sort((a, b) => (f.k === 'race' ? DB_RACES.indexOf(a) - DB_RACES.indexOf(b) : 0) || nm(a).localeCompare(nm(b)));
+            if (cur && !keys.includes(cur)) keys.unshift(cur);
+            const sel = document.createElement('select'); sel.dataset.ctx = f.k; sel.title = f.label; if (cur) sel.className = 'on';
+            sel.innerHTML = `<option value="">${esc(f.select)}</option>` + keys.map(v => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(nm(v))} (${n[v] || 0})</option>`).join('');
+            selRow.appendChild(sel);
+        }
+    });
+    if (chipRow.children.length) box.appendChild(chipRow);
+    if (selRow.children.length) box.appendChild(selRow);
+}
+function dbCtxSet(k, v) {
+    if (v && DBF.ctx[k] !== v) DBF.ctx[k] = v; else delete DBF.ctx[k];          // aktiven Chip nochmal klicken: aus
+    if (k === 'eq') DB_CTX.forEach(f => { if (f.eq) delete DBF.ctx[f.k]; });     // Art gewechselt: Waffen-/Rüstungsfilter fallen weg
+    renderDBPool();
+}
 
 // Öffnen: leer, mit einem bestehenden Deck (bearbeiten) oder als Kopie eines Start-Decks
 function openDeckBuilder(deck = null, asCopy = false) {
@@ -76,16 +167,43 @@ function renderDBHero() {
     } else slot.innerHTML = tr('<div class="db-hs-card empty">Held</div><div class="db-hs-info"><b>Held wählen</b><span class="db-hs-hint">Klicken: alle Helden mit Bild.<br>Der Held legt Klasse, Fraktion und Talent fest.</span></div>');
     slot.onclick = () => openDBHeroPicker(!!DBF.cls);
 }
-// Auswahl aller Helden mit Bildern (bei aktivem Klassenfilter nur diese Klasse, umschaltbar)
+// Auswahl aller Helden mit Bildern. Filterleiste oben: Klasse (Icons), Fraktion (Allianz/Horde) und Suche (Name, Talent,
+// Kartentext) – das Raster passt sich sofort an. Beim Öffnen gilt der Klassenfilter des Deck-Builders.
+const HPF = { cls: null, fac: null, q: '' };
 function openDBHeroPicker(byClass) {
-    const pk = document.getElementById('db-hero-picker'), grid = document.getElementById('db-hp-grid'); grid.innerHTML = '';
-    const cls = byClass ? DBF.cls : null;
-    const heroes = Object.values(CARDS).filter(c => c.type === 'Hero' && !c.isToken && (!cls || c.class === cls))
+    Object.assign(HPF, { cls: byClass ? DBF.cls : null, fac: null, q: '' });
+    const bar = document.getElementById('db-hp-filter'); bar.innerHTML = '';
+    const clsBox = document.createElement('div'); clsBox.className = 'db-hp-fgroup';
+    DB_CLASSES.forEach(cls => {
+        const b = document.createElement('button'); b.className = 'db-hp-ico'; b.dataset.cls = cls; b.title = DB_CLASS_DE[cls];
+        b.innerHTML = `<img src="${CLASS_ICONS[cls]}" alt="">`; b.onclick = () => { HPF.cls = HPF.cls === cls ? null : cls; renderDBHeroGrid(); };
+        clsBox.appendChild(b);
+    });
+    const facBox = document.createElement('div'); facBox.className = 'db-hp-fgroup';
+    [['Alliance', tr('Allianz'), 'alliance'], ['Horde', 'Horde', 'horde']].forEach(([f, l, ic]) => {
+        const b = document.createElement('button'); b.className = 'db-hp-ico db-hp-fac'; b.dataset.fac = f; b.title = l;
+        b.innerHTML = `<img src="icons/cost/${ic}.png" alt=""><span>${esc(l)}</span>`; b.onclick = () => { HPF.fac = HPF.fac === f ? null : f; renderDBHeroGrid(); };
+        facBox.appendChild(b);
+    });
+    const q = document.createElement('input'); q.type = 'text'; q.className = 'db-hp-search'; q.placeholder = tr('Held suchen…');
+    q.oninput = () => { HPF.q = q.value.trim().toLowerCase(); renderDBHeroGrid(); };
+    bar.append(clsBox, facBox, q);
+    const tools = document.getElementById('db-hp-tools'); tools.innerHTML = '';
+    if (dbHero()) { const b = document.createElement('button'); b.textContent = tr('Kein Held'); b.onclick = () => { currentDeckBuilder.heroId = null; closeDBHeroPicker(); renderDBAll(); }; tools.appendChild(b); }
+    renderDBHeroGrid();
+    document.getElementById('db-hero-picker').style.display = 'flex';
+    const on = document.querySelector('#db-hp-grid .db-hero-tile.on'); if (on) on.scrollIntoView({ block: 'center' });
+}
+function renderDBHeroGrid() {
+    const grid = document.getElementById('db-hp-grid'); grid.innerHTML = ''; grid.scrollTop = 0;
+    const { cls, fac, q } = HPF;
+    document.querySelectorAll('#db-hp-filter [data-cls]').forEach(b => b.classList.toggle('on', b.dataset.cls === cls));
+    document.querySelectorAll('#db-hp-filter [data-fac]').forEach(b => b.classList.toggle('on', b.dataset.fac === fac));
+    const heroes = Object.values(CARDS).filter(c => c.type === 'Hero' && !c.isToken && (!cls || c.class === cls) && (!fac || c.faction === fac)
+            && (!q || [c.name, c.talent, c.text, c.class, DB_CLASS_DE[c.class]].some(x => x && String(x).toLowerCase().includes(q))))
         .sort((a, b) => (a.class || '').localeCompare(b.class || '') || (a.set || 1) - (b.set || 1) || a.name.localeCompare(b.name));
     document.getElementById('db-hp-title').textContent = tr`Held wählen · ${heroes.length} Helden${cls ? ' · ' + (DB_CLASS_DE[cls] || cls) : ''}`;
-    const tools = document.getElementById('db-hp-tools'); tools.innerHTML = '';
-    if (DBF.cls) { const b = document.createElement('button'); b.textContent = cls ? tr('Alle Klassen zeigen') : tr`Nur ${DB_CLASS_DE[DBF.cls]}`; b.onclick = () => openDBHeroPicker(!cls); tools.appendChild(b); }
-    if (dbHero()) { const b = document.createElement('button'); b.textContent = tr('Kein Held'); b.onclick = () => { currentDeckBuilder.heroId = null; closeDBHeroPicker(); renderDBAll(); }; tools.appendChild(b); }
+    if (!heroes.length) grid.insertAdjacentHTML('beforeend', `<div class="db-hp-none">${esc(tr('Kein Held passt zum Filter.'))}</div>`);
     let lastCls = null;
     heroes.forEach(h => {
         if (!cls && h.class !== lastCls) { lastCls = h.class; grid.insertAdjacentHTML('beforeend', `<div class="db-hp-cls"><img src="${CLASS_ICONS[h.class]}" alt="">${esc(DB_CLASS_DE[h.class] || h.class)}</div>`); }
@@ -97,8 +215,6 @@ function openDBHeroPicker(byClass) {
         t.onclick = () => { currentDeckBuilder.heroId = h.id; DBF.cls = h.class; closeDBHeroPicker(); renderDBAll(); };
         grid.appendChild(t);
     });
-    pk.style.display = 'flex';
-    const on = grid.querySelector('.db-hero-tile.on'); if (on) on.scrollIntoView({ block: 'center' });
 }
 function closeDBHeroPicker() { document.getElementById('db-hero-picker').style.display = 'none'; }
 document.getElementById('db-hp-close').onclick = closeDBHeroPicker;
@@ -111,10 +227,14 @@ document.getElementById("db-neutral-ab").addEventListener('change', (e) => { DBF
 document.getElementById("db-sort").addEventListener('change', renderDBPool);
 ['db-type-chips', 'db-cost-chips'].forEach(id => document.getElementById(id).addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.type) DBF.type = b.dataset.type; else DBF.cost = b.dataset.cost;
+    if (b.dataset.type) { if (DBF.type !== b.dataset.type) DBF.ctx = {}; DBF.type = b.dataset.type; } else DBF.cost = b.dataset.cost;
     b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
     renderDBPool();
 }));
+
+document.getElementById('db-ctx').addEventListener('click', (e) => { const b = e.target.closest('button[data-ctx]'); if (b) dbCtxSet(b.dataset.ctx, b.dataset.v); });
+document.getElementById('db-ctx').addEventListener('change', (e) => { if (e.target.dataset.ctx) dbCtxSet(e.target.dataset.ctx, e.target.value); });
+dbSetOptions();
 
 function renderDBPool() {
     const hero = dbHero();
@@ -122,18 +242,21 @@ function renderDBPool() {
     const set = document.getElementById("db-set-filter").value, sort = document.getElementById("db-sort").value;
     const poolBox = document.getElementById("db-pool-cards"); poolBox.innerHTML = "";
     dbNeutralSync();
-    const list = Object.values(CARDS).filter(card => {
+    const base = Object.values(CARDS).filter(card => {
         if (card.type === 'Hero' || card.isToken) return false;
         if (!DBF.neutralAb && card.type === 'Ability' && !(card.allowedClasses || []).length) return false;   // neutrale Fähigkeiten
         if (hero ? !dbLegal(card, hero) : DBF.cls && !dbClassOk(card, DBF.cls)) return false;   // Held > Klasse > alle Karten
         if (DBF.type !== 'All' && dbTypeOf(card).k !== DBF.type) return false;
         if (DBF.cost !== 'all') { const c = card.type === 'Quest' || card.type === 'Location' ? -1 : (card.cost || 0); if (DBF.cost === '7' ? c < 7 : c !== +DBF.cost) return false; }
-        if (set !== 'all' && String(card.set || 1) !== set) return false;
-        if (search && !card.name.toLowerCase().includes(search) && !(card.text || '').toLowerCase().includes(search)) return false;
+        if (set !== 'all' && !set.split(',').includes(String(card.set || 1))) return false;
+        if (search && !card.name.toLowerCase().includes(search) && !(card.text || '').toLowerCase().includes(search) && !(card.typeLine || '').toLowerCase().includes(search)) return false;
         return true;
     });
+    const ctx = dbCtxShown().filter(f => DBF.ctx[f.k]);
+    const list = ctx.length ? base.filter(c => ctx.every(f => dbCtxHit(f, c, DBF.ctx[f.k]))) : base;
+    renderDBCtx(base);
     const typeIdx = c => DB_TYPES.indexOf(dbTypeOf(c));
-    const setNum = c => [(c.set || 1), c.set ? c.num : c.id];   // Set 1 hat keine eigene Nummer: ID = Kartennummer
+    const setNum = c => [DB_SET_ORDER[c.set || 1] ?? 999, c.set ? c.num : c.id];   // Set 1 hat keine eigene Nummer: ID = Kartennummer
     list.sort((a, b) => sort === 'set' ? (setNum(a)[0] - setNum(b)[0] || setNum(a)[1] - setNum(b)[1])
         : sort === 'name' ? a.name.localeCompare(b.name) : sort === 'type' ? (typeIdx(a) - typeIdx(b) || (a.cost || 0) - (b.cost || 0) || a.name.localeCompare(b.name))
         : ((a.type === 'Quest' || a.type === 'Location' ? 99 : a.cost || 0) - (b.type === 'Quest' || b.type === 'Location' ? 99 : b.cost || 0) || a.name.localeCompare(b.name)));
@@ -1568,7 +1691,8 @@ function loadMaskTest() {
         const n = (document.querySelector('#db-type-chips .on') || {}).dataset?.type !== 'All' ? 1 : 0;
         const k = (document.querySelector('#db-cost-chips .on') || {}).dataset?.cost !== 'all' ? 1 : 0;
         const s = document.getElementById('db-set-filter').value !== 'all' ? 1 : 0;
-        document.getElementById('db-filter-badge').textContent = n + k + s || '';
+        const x = dbCtxShown().filter(f => DBF.ctx[f.k]).length;   // Zusatzfilter je Typ (Ally, Ausrüstung, Fähigkeit)
+        document.getElementById('db-filter-badge').textContent = n + k + s + x || '';
     };
     fbtn.onclick = (e) => { e.stopPropagation(); pop.classList.toggle('open'); fbtn.classList.toggle('on', pop.classList.contains('open')); };
     pop.addEventListener('click', (e) => { e.stopPropagation(); setTimeout(badge, 0); });
