@@ -30,7 +30,7 @@ function mmBuild() {
         <button class="mm-gear-btn" title="${tr('Optionen')}">&#9881;&#xFE0E;</button>
         <button class="mm-news-btn" title="${tr('Neuigkeiten')}">${tr('Neuigkeiten')}<i></i></button>
         <div class="mm-options mm-news" hidden><div class="mm-opt-box mm-news-box"><h2>${tr('Neuigkeiten')}</h2>
-            <div class="mm-news-tabs"><button data-t="top" class="on">${tr('Highlights')}</button><button data-t="days">${tr('Alle Änderungen')}</button><button data-t="fun">${tr('Pannen')}</button></div>
+            <div class="mm-news-tabs"><button data-t="top" class="on">${tr('Highlights')}</button><button data-t="days">${tr('Alle Änderungen')}</button><button data-t="fun">${tr('Pannen')}</button><button data-t="legal">${tr('Rechtliches')}</button></div>
             <div class="mm-news-body"></div><button class="mm-news-close success">${tr('Schließen')}</button></div></div>
         <div class="mm-options mm-opt" hidden><div class="mm-opt-box"><h2>${tr('Optionen')}</h2><div class="mm-opt-body"></div><button class="mm-opt-close success">${tr('Fertig')}</button></div></div>`;
     document.body.appendChild(el);
@@ -129,6 +129,22 @@ function mmCloseOptions() {
 // ---------------------------------------------------------------- Neuigkeiten (Changelog aus js/changelog.js)
 // Dezenter Knopf unten rechts; Punkt am Knopf, solange es seit dem letzten Öffnen neue Highlights gibt.
 const NEWS_KEY = 'wow_tcg_news_seen';
+// Rechtlicher Hinweis (Tab „Rechtliches“): bewusst nur Englisch (Wunsch des Nutzers). Markenzeilen nach den
+// Blizzard Trademark Usage Guidelines (blizzard.com/legal/38fd0408-8431-469a-99bc-2cd9eb9462c8).
+const LEGAL_NOTICE = [
+    ['Unofficial fan project',
+     'This game is a free, non-commercial fan project made by fans for fans. It is not affiliated with, endorsed, sponsored, or approved by Blizzard Entertainment, Inc., The Upper Deck Company, or Cryptozoic Entertainment. Nothing in this project should be understood as an official product or as implying any relationship with these companies.'],
+    ['Trademarks',
+     'World of Warcraft® and Warcraft® are trademarks or registered trademarks of Blizzard Entertainment, Inc., in the U.S. and/or other countries. Blizzard Entertainment® is a trademark or registered trademark of Blizzard Entertainment, Inc., in the U.S. and/or other countries. Upper Deck is a trademark of The Upper Deck Company. Cryptozoic is a trademark of Cryptozoic Entertainment. All other trademarks are the property of their respective owners.'],
+    ['Copyright',
+     'The World of Warcraft Trading Card Game was published under license from Blizzard Entertainment by The Upper Deck Company (2006–2010) and by Cryptozoic Entertainment (2010–2013). All card names, card texts, card artwork, game rules, logos, characters, and other related content are © Blizzard Entertainment, Inc., The Upper Deck Company, Cryptozoic Entertainment, and the respective artists. All rights remain with their respective owners. This project claims no ownership of any of this material.'],
+    ['Non-commercial use',
+     'This project is provided free of charge. It is not sold, and no money is made from it. Content owned by the rights holders is used solely for non-commercial fan purposes, to preserve and play a discontinued card game.'],
+    ['Removal on request',
+     'If you are a rights holder and object to any content in this project, please get in touch. The content in question will be removed promptly.'],
+    ['No warranty',
+     'This software is provided "as is", without warranty of any kind. Use at your own risk.'],
+];
 function mmNewsDate(d) {
     try { return new Date(d + 'T12:00:00').toLocaleDateString(LANG === 'de' ? 'de-DE' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return d; }
 }
@@ -149,6 +165,8 @@ function mmNewsTab(t) {
         const f = (C.fun || []).slice().sort((a, b) => a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0);
         body.innerHTML = `<p class="mm-news-intro">${tr('Dinge, die schiefgingen – und inzwischen behoben sind.')}</p>`
             + f.map(([d, de, en]) => { const [h, x] = L ? en : de; return `<div class="mm-news-fun"><time>${mmNewsDate(d)}</time><b>${esc(h)}</b><p>${esc(x)}</p></div>`; }).join('');
+    } else if (t === 'legal') {
+        body.innerHTML = `<p class="mm-news-intro">Legal notice / disclaimer</p>` + LEGAL_NOTICE.map(([h, x]) => `<div class="mm-news-fun"><b>${esc(h)}</b><p>${esc(x)}</p></div>`).join('');
     } else body.innerHTML = C.days.map(([d, l]) => `<div class="mm-news-day small"><time>${mmNewsDate(d)}</time><ul>${l.map(p => `<li>${esc(p[L])}</li>`).join('')}</ul></div>`).join('');
     body.scrollTop = 0;
 }

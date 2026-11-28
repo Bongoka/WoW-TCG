@@ -5134,6 +5134,7 @@ var I18N_EN = {
     "Highlights": "Highlights",
     "Alle Änderungen": "All changes",
     "Pannen": "Bloopers",
+    "Rechtliches": "Legal",
     "Dinge, die schiefgingen – und inzwischen behoben sind.": "Things that went wrong – and have since been fixed.",
     // Ergebnisbildschirm mit mehreren Spielern (matchresult.js)
     "Zerstörer": "Destroyer",
