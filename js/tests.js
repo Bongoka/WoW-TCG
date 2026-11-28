@@ -3050,6 +3050,16 @@ function runRuleTests() {
         assert(act && !getLegalActions(t, tb.id).some(x => x.type === 'ACTIVATE' && x.srcUid === st.uid), 'Stay of Execution: Kraft für Raider nicht nutzbar');
         applyAction(t, act, true, 1); autoResolve(t);
         assert(!tb.ongoing.some(o => o.id === 17632) && P(t, 1).allies.some(a => a.id === sfkV()), 'Stay of Execution: Ally kommt nicht zurück');
+        // Pain and Suffering: 7 Handkarten zusammen abwerfen; sonst 7 Raider-Karten zerstören – weniger als 7: alle (Helden nie), ohne Hänger
+        const ps = (setup) => { const x = sfkNovice(); setup(x); sfkFlip(x, 17629); assert(!x.pending, 'Pain and Suffering hängt'); return x; };
+        const cnt = x => [1, 3].reduce((n, i) => n + P(x, i).allies.length + P(x, i).resources.length + P(x, i).hero.weapons.length + P(x, i).hero.armors.length + P(x, i).ongoing.length, 0);
+        let x = ps(z => { put(z, 1, sfkV()); put(z, 1, sfkV()); put(z, 3, sfkV()); res(z, 1, 2); });
+        assert(cnt(x) === 0 && P(x, 1).hero && P(x, 3).hero && !P(x, 1).out, 'Pain and Suffering: weniger als 7 Karten – nicht alle zerstört: ' + cnt(x));
+        x = ps(z => { for (let i = 0; i < 5; i++) put(z, 1, sfkV()); res(z, 3, 5); });
+        assert(cnt(x) === 3, 'Pain and Suffering: nicht genau 7 von 10 Karten zerstört: ' + cnt(x));
+        x = ps(z => { for (let i = 0; i < 4; i++) { hand(z, 1, sfkV()); hand(z, 3, sfkV()); } put(z, 1, sfkV()); });
+        assert(P(x, 1).hand.length + P(x, 3).hand.length === 1 && P(x, 1).allies.length === 1, 'Pain and Suffering: nicht genau 7 Handkarten abgeworfen');
+        ps(z => {});
     });
     test(249, "Shadowfang Keep Ausrüstung: Godfrey's Belt verhindert nur den ersten Schaden je Zug und gibt +5 ATK je Ausrüstung; Britches heilen 5 je Ausrüstung; Crystal Scope überträgt Kampfschaden auf die anderen Raider-Helden; Pistols (Level 3+) machen Godfrey nach dem ersten Angriff bereit", () => {
         const s = sfkNovice(), b = P(s, s.raid.boss), h = b.hero;

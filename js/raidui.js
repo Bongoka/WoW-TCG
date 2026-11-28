@@ -210,9 +210,29 @@ function raidEventSplash(id) {
     void el.offsetWidth; setTimeout(() => el.classList.add('in'), 20);
     setTimeout(close, RAID_EVENT_MS);
 }
+// Dungeon-Münzwurf (Lord Walden, Mystery Toxin): Münze dreht sich und landet auf der gewürfelten Seite, darunter Grund und Folge
+const RAID_COIN_MS = 4200;
+function raidCoinSplash(e) {
+    document.querySelectorAll('.raid-coin-splash').forEach(o => o.remove());
+    const el = document.createElement('div'); el.className = 'raid-ev-splash raid-coin-splash';
+    el.innerHTML = `<div class="rs-ev rs-coin-box"><small>${esc(e.title || tr('Münzwurf'))}</small>
+        <div class="rs-coin-why">${esc(tr`${e.who || ''} greift an – der Münzwurf entscheidet`)}</div>
+        <div class="rs-coin-stage"><div class="rs-coin ${e.heads ? 'heads' : 'tails'}"><div class="rs-coin-face a"><b>🌿</b><span>${esc(e.a)}</span></div><div class="rs-coin-face b"><b>❄</b><span>${esc(e.b)}</span></div></div></div>
+        <div class="rs-coin-legend"><span class="${e.heads ? 'on' : ''}">🌿 ${esc(e.a)}: ${esc(e.aHint || '')}</span><span class="${e.heads ? '' : 'on'}">❄ ${esc(e.b)}: ${esc(e.bHint || '')}</span></div>
+        <div class="rs-coin-result">${esc(e.text || '')}</div><div class="rs-ev-timer" style="--t:${RAID_COIN_MS}ms"></div></div>`;
+    document.body.appendChild(el);
+    raidHoldFor(RAID_COIN_MS + 250);
+    if (typeof sfx !== 'undefined') try { sfx.play('click'); } catch (x) { /* ohne Ton */ }
+    let done = false;
+    const close = () => { if (done) return; done = true; RAID_HOLD.until = performance.now() + 380; el.classList.add('out'); setTimeout(() => el.remove(), 700); };
+    el.querySelector('.rs-ev').onclick = close;
+    void el.offsetWidth; setTimeout(() => el.classList.add('in'), 20);
+    setTimeout(close, RAID_COIN_MS);
+}
 function raidFxScan() {
     if (!G || !G.raid || !G.fxq || !G.fxq.length) return;
     for (const e of G.fxq) {
+        if (e.t === 'dgCoin') raidCoinSplash(e);
         if (e.t === 'raidEvent') {
             UI.raidLastEv = e.uid;
             if (typeof SHOWCASED !== 'undefined') SHOWCASED.add(e.uid);                    // die Event-Karte nicht noch einmal als „ausgespielt“ zeigen

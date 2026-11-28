@@ -233,3 +233,25 @@ body.cam-cut-bot .bottom-row > *, body.cam-cut-bot #bot-allies > *, body.cam-cut
 @keyframes rsHeartGlow { 0%, 40%, 100% { box-shadow: inset 0 0 0 1.5px var(--sig), 0 0 10px color-mix(in srgb, var(--sig) 50%, transparent); }
     12% { box-shadow: inset 0 0 0 2px #fff, 0 0 26px 4px var(--sig); } 26% { box-shadow: inset 0 0 0 1.5px var(--sig), 0 0 18px 2px var(--sig); } }
 @keyframes rsHeartRing { 0% { opacity: .95; transform: scale(1); } 60%, 100% { opacity: 0; transform: scale(1.18); } }
+
+/* Dungeon-Münzwurf (Lord Walden, Mystery Toxin) – raidui.js raidCoinSplash */
+.raid-coin-splash .rs-coin-box { gap: 12px; padding: 22px 30px 18px; border-radius: 14px; background: radial-gradient(ellipse at 50% 30%, rgba(40, 30, 18, .92), rgba(8, 6, 4, .94));
+    box-shadow: 0 0 0 1px rgba(231, 179, 92, .35), 0 18px 50px rgba(0, 0, 0, .8); max-width: min(440px, 92vw); text-align: center; }
+.raid-coin-splash .rs-coin-why { font: 600 15px Georgia, serif; color: #f3e2bd; }
+.raid-coin-splash .rs-coin-stage { width: 128px; height: 128px; perspective: 700px; margin: 4px 0; }
+.raid-coin-splash .rs-coin { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transform: translateY(0) rotateY(0); }
+.raid-coin-splash.in .rs-coin.heads { animation: rsCoinA 1.9s cubic-bezier(.2, .7, .25, 1) forwards; }
+.raid-coin-splash.in .rs-coin.tails { animation: rsCoinB 1.9s cubic-bezier(.2, .7, .25, 1) forwards; }
+@keyframes rsCoinA { 0% { transform: translateY(40px) rotateY(0); } 45% { transform: translateY(-46px) rotateY(1080deg); } 100% { transform: translateY(0) rotateY(1800deg); } }
+@keyframes rsCoinB { 0% { transform: translateY(40px) rotateY(0); } 45% { transform: translateY(-46px) rotateY(1080deg); } 100% { transform: translateY(0) rotateY(1980deg); } }
+.raid-coin-splash .rs-coin-face { position: absolute; inset: 0; border-radius: 50%; backface-visibility: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    border: 4px solid #c99a45; box-shadow: inset 0 0 0 3px rgba(255, 236, 180, .35), inset 0 -8px 18px rgba(0, 0, 0, .35), 0 6px 18px rgba(0, 0, 0, .6); }
+.raid-coin-splash .rs-coin-face b { font-size: 46px; line-height: 1; }
+.raid-coin-splash .rs-coin-face span { font: 700 13px Georgia, serif; letter-spacing: .08em; text-transform: uppercase; color: #fff6de; text-shadow: 0 1px 2px #000; }
+.raid-coin-splash .rs-coin-face.a { background: radial-gradient(circle at 35% 30%, #9be07a, #3f8a2a 60%, #24521a); }
+.raid-coin-splash .rs-coin-face.b { background: radial-gradient(circle at 35% 30%, #c7ecff, #4b9ad1 60%, #1f4f7a); transform: rotateY(180deg); }
+.raid-coin-splash .rs-coin-legend { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; font: 13px Georgia, serif; color: rgba(243, 226, 189, .55); }
+.raid-coin-splash .rs-coin-legend span { transition: color .3s 1.9s, opacity .3s 1.9s; }
+.raid-coin-splash.in .rs-coin-legend span.on { color: #ffd98a; font-weight: 700; }
+.raid-coin-splash .rs-coin-result { font: 700 15px Georgia, serif; color: #ffd98a; opacity: 0; transform: translateY(6px); transition: opacity .4s 1.9s, transform .4s 1.9s; }
+.raid-coin-splash.in .rs-coin-result { opacity: 1; transform: none; }

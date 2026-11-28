@@ -134,9 +134,12 @@ FX[sfkId(7)] = { on: sfkOnAttack(7, 'go'), k: { go: (s, a) => { const m = dgMark
     if (m && c && !m.resources.some(r => !r.exhausted)) dgDmg(s, c.uid, m.hero.uid, 10, 'Shadow'); } } };
 // Lord Walden: Mystery Toxin (zufällig: Natur an erschöpfte oder Frost an bereite Raider-Allies)
 FX[sfkId(8)] = { on: sfkOnAttack(8, 'go'), k: { go: (s, a) => { const c = findCharacter(s, a.uid); if (!c) return;
-    const nat = Math.random() < 0.5;
-    L(s, nat ? tr('Mystery Toxin: 3 Naturschaden an jedem erschöpften Raider-Ally.') : tr('Mystery Toxin: 3 Frostschaden an jedem bereiten Raider-Ally.'), '', dgPid(s));
-    sfkRaiderAllies(s).filter(x => !!x.exhausted === nat).forEach(x => dgDmg(s, c.uid, x.uid, 3, nat ? 'Nature' : 'Frost')); } } };
+    // "randomly determine": Münzwurf – im Log mit Grund und Folgen, auf dem Bildschirm als geworfene Münze (raidui.js raidCoinSplash)
+    const nat = Math.random() < 0.5, hit = sfkRaiderAllies(s).filter(x => !!x.exhausted === nat);
+    const res = nat ? tr('Natur: 3 Naturschaden an jedem erschöpften Raider-Ally') : tr('Frost: 3 Frostschaden an jedem bereiten Raider-Ally');
+    L(s, tr`🪙 Lord Walden greift an – Mystery Toxin: Der Münzwurf entscheidet. ${res} (${hit.length} getroffen).`, 'log-turn', dgPid(s));
+    fxEvent(s, { t: 'dgCoin', title: 'Mystery Toxin', who: 'Lord Walden', heads: nat, a: tr('Natur'), b: tr('Frost'), aHint: tr('erschöpfte Allies'), bHint: tr('bereite Allies'), text: `${res} (${tr`${hit.length} getroffen`})` });
+    hit.forEach(x => dgDmg(s, c.uid, x.uid, 3, nat ? 'Nature' : 'Frost')); } } };
 
 // ---------------------------------------------------------------- Allies
 // Bloodfang Berserker: geht an den Controller des MARKED-Helden, dann eine weitere Karte flippen
