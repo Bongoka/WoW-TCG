@@ -29,7 +29,7 @@ for (const f of tracked) {
 // 2. Kartenbilder: alle Scans, für Karten ohne Scan das normale Bild (beide Größen, Helden auch die Rückseite)
 const ctx = { console, window: {}, document: {}, navigator: {}, localStorage: { getItem() {}, setItem() {} } }; ctx.self = ctx;
 vm.createContext(ctx);
-for (const f of fs.readdirSync('js').filter(f => /^cards.*\.js$/.test(f)))
+for (const f of fs.readdirSync('js').filter(f => /^(cards|dungeon).*\.js$/.test(f)))   // dungeon*.js: Kartendaten der Dungeons (der Rest der Datei bricht hier ab – egal)
     try { vm.runInContext(fs.readFileSync('js/' + f, 'utf8').replace(/^(const|let) /gm, 'var '), ctx); } catch (e) {}
 vm.runInContext(fs.readFileSync('js/main.js', 'utf8').split('\n').slice(0, 77).join('\n').replace(/^(const|let) /gm, 'var '), ctx);
 const dirs = new Set(), noImg = [];
