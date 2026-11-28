@@ -60,7 +60,8 @@ NO_DECKOUT.push((s, p) => isBoss(s, p.id));
 // R101.3b: Gegnerische Effekte entfernen keine Karten aus der Ressourcenreihe des Bosses
 RES_PROTECT.push((s, pid) => isBoss(s, pid) && !raidDef(s).dungeon && s.resolvingPl !== undefined && s.resolvingPl !== null && isFoePid(s, s.resolvingPl, pid));
 // R101.3c: Gegnerische Effekte entfernen keine Karten aus den Friedhöfen des Bosses
-GY_LOCK.push((s, ownerPid) => isBoss(s, ownerPid) && !raidDef(s).dungeon && s.resolvingPl !== undefined && s.resolvingPl !== null && isFoePid(s, s.resolvingPl, ownerPid));
+// Wailing Caverns: "Raiding players can't interact with Dungeon deck and graveyard" (raidDef.lockGy)
+GY_LOCK.push((s, ownerPid) => isBoss(s, ownerPid) && (!raidDef(s).dungeon || raidDef(s).lockGy) && s.resolvingPl !== undefined && s.resolvingPl !== null && isFoePid(s, s.resolvingPl, ownerPid));
 // R202.1/R101.4: Onyxia Stufe 1/2 mit tödlichem Schaden → Wechsel zur nächsten Stufe statt Niederlage
 ELIM_HOOK.push((s, pid) => {
     if (!isBoss(s, pid)) return false;

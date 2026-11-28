@@ -223,10 +223,10 @@ function psRenderLocal(board, h, R) {
     // Raid / Dungeon: Boss-Platz gegen die Raider
     RAID_UI.raid = R.id;
     const seats = RAID_UI.seats, lab = { human: tr('Spieler'), cpu: 'CPU', off: tr('Frei') };
-    const dgm = DG_MODES[RAID_UI.dgMode] ? RAID_UI.dgMode : 'novice';
+    const DGM = R.dungeon ? dgModesOf(R.id) : DG_MODES, dgm = R.dungeon ? dgModeKey(R.id, RAID_UI.dgMode) : 'novice';
     const boss = { cls: 'ps-boss c-' + (R.dungeon ? 'cpu' : RAID_UI.boss), head: R.dungeon ? tr('Dungeon') : tr('Boss'), box: raidBoxHTML(R.id, 'big'), name: R.bossName,
-        sub: R.dungeon ? tr(DG_MODE_HINT[dgm]) : tr('Raid-Deck'),
-        seg: R.dungeon ? Object.keys(DG_MODES).map(v => ({ label: tr(DG_MODES[v].label), title: tr(DG_MODE_HINT[v]), on: dgm === v, h: h(() => { RAID_UI.dgMode = v; raidSave(); psRefresh(); }) }))
+        sub: R.dungeon ? tr(DGM[dgm].hint || DG_MODE_HINT[dgm]) : tr('Raid-Deck'),
+        seg: R.dungeon ? Object.keys(DGM).map(v => ({ label: tr(DGM[v].label), title: tr(DGM[v].hint || DG_MODE_HINT[v]), on: dgm === v, h: h(() => { RAID_UI.dgMode = v; raidSave(); psRefresh(); }) }))
             : [['human', tr('Spieler')], ['cpu', 'CPU']].map(([v, label]) => ({ label, on: RAID_UI.boss === v, h: h(() => { RAID_UI.boss = v; raidSave(); psRefresh(); }) })) };
     const raider = i => {
         const x = seats[i], d = x.c !== 'off' && x.d ? pickDeck(x.d) : null;

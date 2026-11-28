@@ -119,7 +119,7 @@ function active(s, c) {
     if (READ_SCOPE && c && READ_SCOPE.s === s) { const m = READ_SCOPE.act; let v = m.get(c); if (v === undefined) { v = activeNow(s, c); m.set(c, v); } return v; }   // readScope: je Karte nur einmal
     return activeNow(s, c);
 }
-function activeNow(s, c) { if (!c) return true; if (NO_POWERS.length && NO_POWERS.some(f => f(s, c))) return false; if (isAllyLike(c) && regaliaFoe(s, c)) return false; if (allPl(s).some(p => p.ongoing.length) && attachedTo(s, c.uid, 7040).length) return false; if (c.reputation && c.reputation !== 'Aldor' && repLocked(s)) return false; if (c.tm && c.tm.length && hasTM(s, c, 'noPowers')) return false; if (metalmorphed(s, c)) return false; return !(isAllyLike(c) && polymorphed(s, c)); }   // Spell Suppression (Set drums): angehängte Karte verliert ihre Kräfte
+function activeNow(s, c) { if (!c) return true; if (c.dormant) return true; if (NO_POWERS.length && NO_POWERS.some(f => f(s, c))) return false; if (isAllyLike(c) && regaliaFoe(s, c)) return false; if (allPl(s).some(p => p.ongoing.length) && attachedTo(s, c.uid, 7040).length) return false; if (c.reputation && c.reputation !== 'Aldor' && repLocked(s)) return false; if (c.tm && c.tm.length && hasTM(s, c, 'noPowers')) return false; if (metalmorphed(s, c)) return false; return !(isAllyLike(c) && polymorphed(s, c)); }   // Spell Suppression (Set drums): angehängte Karte verliert ihre Kräfte
 // Metalmorph (Set 7): "Attached equipment loses and can't have powers and can't exhaust"
 function metalmorphed(s, c) { return (c.type === 'Weapon' || c.type === 'Armor' || c.type === 'Item') && attachedTo(s, c.uid, 5064).length > 0; }
 const CANT_EXHAUST = [];   // (s, c) => true ohne Karte im Spiel (Kungen the Thunderer, Ice Nova – Set wrathgate)
@@ -187,7 +187,7 @@ const kwGain = (s, c, k) => KW_GAIN.length > 0 && KW_GAIN.some(f => f(s, c, k));
 const KW_LOSE = [];   // (s, c, k) => true: c verliert Elusive/Stealth/Long-Range/Untargetable ohne Karte im Spiel (Flare, Set worldbreaker)
 const kwLoseNow = (s, c, k) => !!auraAny(s, 'kwLose', c, k) || (KW_LOSE.length > 0 && KW_LOSE.some(f => f(s, c, k)));
 const KW_LOST = [];   // (s, c) => true: Karte verliert alle Schlüsselwörter (Retainer Alashon, Set illidan)
-function kwLostAll(s, c) { return KW_LOST.length > 0 && !!c && KW_LOST.some(f => f(s, c)); }
+function kwLostAll(s, c) { return KW_LOST.length > 0 && !!c && !c.dormant && KW_LOST.some(f => f(s, c)); }   // Dormant (Wailing Caverns): "can't lose powers"
 function kwHas(s, c, k) {
     if (KW_LOST.length && kwLostAll(s, c) && !String(k).startsWith('cant')) return false;
     if (!c) return false;
@@ -3219,7 +3219,14 @@ function combatDamage(s) {
     
     b.step = 'done';
     const aWs = [aw, aw2, ...awM].filter(Boolean).map(w => w.uid), dWs = [dw, dw2, ...dwM].filter(Boolean).map(w => w.uid);
-    if (aDmg > 0) dealDamage(s, { src: att.uid, tgt: def.uid, amt: aDmg, dt: aType, combat: true, weapon: aWs[0] || null, weapons: aWs });
+    // Smash (CR Glossar): "If this character would deal more than fatal combat damage to a defending ally, it deals exactly fatal
+    // damage to that ally, and the rest to that ally's controller's hero instead."
+    const smashLeft = aDmg > 0 && isAllyLike(def) && kwHas(s, att, 'smash') ? Math.max(0, hpOf(s, def) - (def.damage || 0)) : null;
+    if (smashLeft !== null && aDmg > smashLeft) {
+        const dh = getPlayer(s, ctrlOf(s, def)).hero;
+        if (smashLeft > 0) dealDamage(s, { src: att.uid, tgt: def.uid, amt: smashLeft, dt: aType, combat: true, weapon: aWs[0] || null, weapons: aWs });
+        dealDamage(s, { src: att.uid, tgt: dh.uid, amt: aDmg - smashLeft, dt: aType, combat: true, weapon: aWs[0] || null, weapons: aWs, smash: true });
+    } else if (aDmg > 0) dealDamage(s, { src: att.uid, tgt: def.uid, amt: aDmg, dt: aType, combat: true, weapon: aWs[0] || null, weapons: aWs });
     if (dDmg > 0) dealDamage(s, { src: def.uid, tgt: att.uid, amt: dDmg, dt: dType, combat: true, weapon: dWs[0] || null, weapons: dWs });
     q(s, { op: 'battle', step: 'done' });
     flushBatch(s);

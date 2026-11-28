@@ -23,7 +23,7 @@ const raidSave = () => { try { localStorage.setItem('wow_tcg_raid', JSON.stringi
 const RAID_TILE_ART = { onyxia: 'raidart/onyxia/Stage 1.webp', mc: 'raidart/mc/Ragnaros.webp' };
 // Raid-/Dungeon-Deck als 3D-Box (Aufbau wie deckBoxHTML in features.js: Front, rechte Seite, Deckel, Schatten). Flächen aus den
 // Box-Bildern zugeschnitten (bin/boxart.js → raidart/box/<id>-front|side|top.webp). Ohne Box-Bild: Platzhalter mit dem Raid-Artwork.
-const RAID_BOXES = new Set(['onyxia', 'mc', 'deadmines', 'sfk', 'sm']);
+const RAID_BOXES = new Set(['onyxia', 'mc', 'deadmines', 'sfk', 'sm', 'wc']);
 function raidBoxHTML(raidId, size = '') {
     const R = RAIDS[raidId];
     if (!RAID_BOXES.has(raidId)) return `<div class="dbox-special rsu-bossart" style="background-image:url('${encodeURI(RAID_TILE_ART[R.id] || 'backgrounds/' + R.bg).replace(/'/g, '%27')}')"></div>`;
@@ -79,7 +79,7 @@ function initRaid(raidId, seats) {
     const humanIdx = chk.used.map((x, k) => x.c === 'human' ? k : -1).filter(k => k >= 0);
     const bossHuman = raidBossHuman(raidId);                                          // Mensch spielt den Boss: der Boss wird Spieler 1 (unten) – nie im Dungeon
     hideGameOver();
-    G = newRaidState(raidId, decks, bossHuman ? -1 : humanIdx.length ? humanIdx[0] : 0, R.dungeon ? { mode: DG_MODES[RAID_UI.dgMode] ? RAID_UI.dgMode : 'novice' } : {});
+    G = newRaidState(raidId, decks, bossHuman ? -1 : humanIdx.length ? humanIdx[0] : 0, R.dungeon ? { mode: dgModeKey(raidId, RAID_UI.dgMode) } : {});
     const raiders = G.pids.filter(i => i !== G.raid.boss);                             // in Platz-Reihenfolge
     G.real = true; G.humans = [...(bossHuman ? [G.raid.boss] : []), ...humanIdx.map(k => raiders[k])];
     raidArtPreload(raidId); raidMusicReset(); raidMusicPreload(raidId);

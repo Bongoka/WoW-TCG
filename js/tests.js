@@ -3256,6 +3256,114 @@ function runRuleTests() {
         put(t, 1, 18060); FX[18060].powers[0].resolve(t, { pl: 1 }); { const al = makeCardInst(262, false, 1); assert(getPlayCost(t, P(t, 1), al) === Math.max(0, CARDS[262].cost - 2), 'Shadowfang Keep: Ally nicht billiger: ' + getPlayCost(t, P(t, 1), al)); }
         assert(FX[18057].questSelfLess(t, 2) === 1 && FX[18057].questSelfLess(t, 1) === 0, 'Kingpin: Rabatt je gegnerischem Ally');
     });
+    // ---------------------------------------------------------------- Dungeon: Wailing Caverns (dungeon_wc.js, Custom-Dungeon)
+    const wcRaid = (mode = 'experienced', top = [], n = 3) => {
+        const ds = ['alliance_hunter', 'alliance_mage', 'alliance_priest'].map(deck).slice(0, n);
+        const s = newRaidState('wc', ds, 0, { mode }); s.real = false;
+        const b = P(s, s.raid.boss); for (const id of top.slice().reverse()) { const i = b.deck.indexOf(id); if (i >= 0) b.deck.splice(i, 1); b.deck.push(id); }
+        return s;
+    };
+    const wcStart = (top, mode = 'experienced') => { const s = wcRaid(mode, top); dealOpeningHands(s); s.pids.filter(i => i !== s.raid.boss).forEach(i => { P(s, i).hand = []; }); raidBegin(s); autoResolve(s); return s; };
+    const wcRun = s => { flushBatch(s); process(s); autoResolve(s); };
+    const wcFlip = (s, id) => { const c = makeCardInst(id, false, s.raid.boss); c.owner = s.raid.boss; dgPlayFlipped(s, c, []); wcRun(s); return c; };
+    const wcAtt = s => { const B = s.raid.boss, out = []; for (let g = 0; g < 30 && s.activePlayer === B && !s.gameOver; g++) { const d = fastAiAction(s, B); if (!d || !d.action) { applyAction(s, { type: 'END_TURN', actorId: B }, true, B); autoResolve(s); break; } out.push([d.action.attackerUid, d.action.defenderUid]); applyAction(s, d.action, true, B); autoResolve(s); } return out; };
+    const wcVan = () => { const al = Object.values(CARDS).filter(c => c.type === 'Ally' && !c.text && !c.isToken && !c.unique && !c.raidOnly && c.hp >= 2); al.sort((a, b) => a.hp - b.hp); return { small: al[0].id, big: al[al.length - 1].id }; };
+    test(261, 'Dungeon Wailing Caverns: 60-Karten-Deck nach Deckliste, Kosten (Allies 4, Bosse 8, Tokens 0/4), Serpentis Level 1 (Flip 1, Assault 3), 0-ATK-Charaktere greifen nicht an (Turtle mit Assault schon), Mythic+ spielt im ersten Zug einen zufälligen Boss statt zu flippen, Raider können den Dungeon-Friedhof nicht nutzen', () => {
+        const D = RAIDS.wc.mainDeck, N = id => D.filter(x => x === id).length;
+        assert(D.length === 60 && N(17818) === 4 && N(17833) === 4 && N(17840) === 2 && N(17822) === 3 && N(17816) === 1 && N(17821) === 1, 'Deckliste falsch');
+        assert(CARDS[17820].cost === 4 && CARDS[17806].cost === 8 && CARDS[17841].cost === 0 && CARDS[17845].cost === 4 && CARDS[17806].dgBoss && !CARDS[17807].dgBoss, 'Kosten/Boss falsch');
+        assert(Object.keys(RAIDS.wc.modes).join() === 'novice,experienced,heroic,legendary,mythicplus' && RAIDS.wc.modes.legendary.label === 'Mythic', 'Schwierigkeitsstufen falsch');
+        const s = wcStart([17826]), B = s.raid.boss, b = P(s, B);
+        assert(s.activePlayer === B && b.hero.id === 17801 && b.deck.length === 59 && b.graveyard.some(c => c.id === 17826), 'Flip 1 / Start falsch');
+        assert(atkOf(s, b.hero) === 3, 'Assault 3 fehlt: ' + atkOf(s, b.hero));
+        const tu = put(s, B, 17840, { joined: 0 }), ac = put(s, B, 17822, { joined: 0 }), na = put(s, B, 17816, { joined: 0 });
+        assert(atkOf(s, tu) === 1 && canAttackNow(s, tu, b), 'Turtle (Assault 1) greift nicht an');
+        assert(!canAttackNow(s, ac, b) && !canAttackNow(s, na, b), 'Devourer Acolyte / Naralex greifen an');
+        addTM(tu, { k: 'atk', v: -1, turn: s.turn }); assert(!canAttackNow(s, tu, b), '0 ATK trotz Assault: greift an');
+        s.resolvingPl = dgRaiders(s)[0]; const locked = gyLocked(s, B); s.resolvingPl = null;
+        assert(locked, 'Dungeon-Friedhof für Raider-Effekte nicht gesperrt');
+        const m = wcRaid('mythicplus'); dealOpeningHands(m); m.pids.filter(i => i !== m.raid.boss).forEach(i => { P(m, i).hand = []; }); raidBegin(m); autoResolve(m);
+        const bm = P(m, m.raid.boss);
+        assert(bm.hero.id === 17803 && m.raid.wcMP && bm.allies.some(a => a.dgBoss) && !bm.graveyard.length, 'Mythic+: kein zufälliger Boss statt Flip (Level 3)');
+    });
+    test(262, 'Wailing Caverns Ebru/Muyoh/Naralex: gehen an den MARKED-Spieler (Ebru/Muyoh flippen eine weitere Karte); ab dem nächsten Dungeon-Zug ist Naralex immer MARKED und wird angegriffen; Muyoh gibt Naralex Immune; Dormant: nur durch tödlichen Schaden zerstörbar; stirbt Naralex, wird der Held seines Controllers zerstört', () => {
+        const s = wcStart([17826]), B = s.raid.boss, b = P(s, B), m = s.raid.marked;
+        b.deck.push(17826); const n0 = b.deck.length; wcFlip(s, 17814);
+        assert(P(s, m).allies.some(a => a.id === 17814) && b.deck.length === n0 - 1, 'Ebru: nicht beim MARKED-Spieler / keine weitere Karte');
+        const t = wcStart([17816]), Bt = t.raid.boss, mt = t.raid.marked, nx = P(t, mt).allies.find(a => a.id === 17816);
+        assert(nx, 'Naralex nicht beim MARKED-Spieler');
+        wcAtt(t); P(t, Bt).deck.push(17826);                                              // nächster Flip: Healing Touch
+        for (let g = 0; g < 40 && t.activePlayer !== Bt && !t.gameOver; g++) { applyAction(t, { type: 'END_TURN', actorId: t.activePlayer }, true, t.activePlayer); autoResolve(t); }
+        assert(t.activePlayer === Bt && t.raid.marked === mt && t.raid.wcMarkedAlly === nx.uid, 'Naralex ist im nächsten Dungeon-Zug nicht MARKED');
+        const at = wcAtt(t); assert(at.length && at.every(x => x[1] === nx.uid), 'Dungeon greift nicht Naralex an');
+        const u = wcStart([17826]), Bu = u.raid.boss, r = dgRaiders(u), nr = put(u, r[0], 17816), mu = put(u, r[1], 17815);
+        dealDamage(u, { src: P(u, Bu).hero.uid, tgt: nr.uid, amt: 5, dt: 'Nature', ability: true }); wcRun(u);
+        assert(!nr.damage, 'Muyoh: Naralex nicht Immune');
+        destroy(u, mu); wcRun(u); destroy(u, nr); wcRun(u);
+        assert(P(u, r[0]).allies.includes(nr), 'Dormant: durch Effekt zerstört');
+        dealDamage(u, { src: P(u, Bu).hero.uid, tgt: nr.uid, amt: 18, dt: 'Nature', ability: true }); wcRun(u);
+        assert(!P(u, r[0]).allies.includes(nr) && P(u, r[0]).out, 'Naralex tot: Held des Controllers nicht zerstört');
+    });
+    test(263, 'Wailing Caverns Allies/Tokens: Cavering Murloc 2 Cavernrunner; Mutanus +1/+1 für Murlocs und 2 Natur an MARKED je Murloc; Devourer Acolyte +2 Gesundheit und Cavernrunner beim Tod eines Dungeon-Allies; Serpentis Level 3 vier Serpents je Karte (nicht je Token); Druid of Fangs heilt je Serpent; SNAKESSSS! mit Anacondra; Cobrahn wird mit 6 Schaden zur Serpent Form; Kresh Deathrattle; Snake zerstört Ally; Pythas Assault 6 + Smash ab 10 Schaden am Helden; Smash', () => {
+        const s = wcStart([17826]), B = s.raid.boss, b = P(s, B), m = P(s, s.raid.marked);
+        wcFlip(s, 17818); assert(b.allies.filter(a => a.id === 17842).length === 2, 'Cavering Murloc: keine 2 Cavernrunner');
+        const ac = put(s, B, 17822), run = b.allies.find(a => a.id === 17842);
+        assert(hpOf(s, run) === 3 && hpOf(s, ac) === 6, 'Devourer Acolyte: +2 Gesundheit fehlt: ' + hpOf(s, run));
+        const k0 = b.allies.filter(a => a.id === 17842).length; destroy(s, run); wcRun(s);
+        assert(b.allies.filter(a => a.id === 17842).length === k0, 'Devourer Acolyte: kein neuer Cavernrunner');
+        dgSwapHero(s, 4, true); const d0 = m.hero.damage || 0, k1 = b.allies.filter(a => a.id === 17842).length;
+        wcFlip(s, 17818);
+        assert(atkOf(s, b.allies.find(a => a.id === 17818)) === 3 && m.hero.damage === d0 + 6 && b.allies.filter(a => a.id === 17842).length === k1 + 2, 'Mutanus: Murloc-Schaden / +1 falsch: ' + (m.hero.damage - d0));
+        const l3 = wcStart([17826]), B3 = l3.raid.boss, b3 = P(l3, B3); dgSwapHero(l3, 3, true);
+        wcFlip(l3, 17823); assert(b3.allies.filter(a => a.id === 17841).length === 6, 'Serpentis Level 3 + Druid of Fangs: nicht 6 Serpents: ' + b3.allies.filter(a => a.id === 17841).length);
+        b3.hero.damage = 10; EK.wcFangs(l3); wcRun(l3); assert(b3.hero.damage === 4, 'Druid of Fangs heilt nicht je Serpent: ' + b3.hero.damage);
+        const n = wcStart([17826]), Bn = n.raid.boss, bn = P(n, Bn), R = dgRaiders(n); put(n, Bn, 17805);
+        wcFlip(n, 17834); assert(bn.allies.filter(a => a.id === 17844).length === 2 && !bn.allies.some(a => a.id === 17841), 'SNAKESSSS! mit Anacondra falsch');
+        const co = put(n, Bn, 17808), rh = P(n, R[0]).hero;
+        dealDamage(n, { src: rh.uid, tgt: co.uid, amt: 7, dt: 'Fire', ability: true }); wcRun(n);
+        const fo = bn.allies.find(a => a.id === 17845);
+        assert(!bn.allies.includes(co) && fo && fo.damage === 7 && kwHas(n, fo, 'ferocity'), 'Serpent Form falsch');
+        const kr = put(n, Bn, 17806); destroy(n, kr); wcRun(n);
+        assert(R.some(i => P(n, i).hero.armors.some(a => a.id === 17846)), 'Kresh: kein Worn Turtle Shell Shield bei einem Raider');
+        const v = wcVan(), sn = put(n, Bn, 17833), al = put(n, R[1], v.big);
+        dealDamage(n, { src: sn.uid, tgt: al.uid, amt: 1, dt: 'Nature', ability: true }); wcRun(n);
+        assert(!P(n, R[1]).allies.includes(al), 'Snake zerstört den Ally nicht');
+        const py = put(n, Bn, 17811), a0 = atkOf(n, py); bn.hero.damage = 10;
+        assert(atkOf(n, py) === a0 + 6 && kwHas(n, py, 'smash'), 'Personal Guard: Assault 6 / Smash fehlt');
+        P(n, R[2]).hero.armors = [];   // ohne das zufällig verteilte Worn Turtle Shell Shield
+        const ve = put(n, Bn, 17813), sm = put(n, R[2], v.small), rh2 = P(n, R[2]).hero, h0 = rh2.damage || 0, left = hpOf(n, sm);
+        n.battle = { id: 'x', att: ve.uid, def: sm.uid, apid: Bn, step: 'dmg' }; combatDamage(n); wcRun(n); n.battle = null;
+        assert(!P(n, R[2]).allies.includes(sm) && rh2.damage === h0 + 6 - left, 'Smash: Rest nicht an den Helden: ' + (rh2.damage - h0));
+    });
+    test(264, "Wailing Caverns Fähigkeiten: Shell Shield (mit Turtle für alle Dungeon-Charaktere); Lightning Bolt Level 3 heilt den Schaden; Thunderclap erschöpft getroffene Allies (mit Pythas alle); Naralex's Nightmare Level 3 nur gegen (2); STRIKE!; Terrify; Embrace the Wild; Healing Touch; Trouble at the Docks mit Mad Magglish – Karten verschwinden mit Magglish", () => {
+        const s = wcStart([17826]), B = s.raid.boss, b = P(s, B), r = dgRaiders(s), rh = P(s, r[0]).hero;
+        const tu = put(s, B, 17840); wcFlip(s, 17831);
+        dealDamage(s, { src: rh.uid, tgt: b.hero.uid, amt: 4, dt: 'Fire', ability: true }); dealDamage(s, { src: rh.uid, tgt: tu.uid, amt: 4, dt: 'Fire', ability: true }); wcRun(s);
+        assert(!b.hero.damage && !tu.damage, 'Shell Shield mit Turtle verhindert nicht');
+        const l = wcStart([17826]), Bl = l.raid.boss, bl = P(l, Bl), rl = dgRaiders(l); dgSwapHero(l, 3, true); bl.hero.damage = 20;
+        const h0 = rl.map(i => P(l, i).hero.damage || 0); wcFlip(l, 17828);
+        assert(rl.every((i, k) => P(l, i).hero.damage === h0[k] + 5) && bl.hero.damage === 5, 'Lightning Bolt Level 3: Schaden/Heilung falsch: ' + bl.hero.damage);
+        const v = wcVan(), t = wcStart([17826]), Bt = t.raid.boss, mt = P(t, t.raid.marked), oth = P(t, dgRaiders(t).find(i => i !== mt.id));
+        const a1 = put(t, mt.id, v.big), a2 = put(t, oth.id, v.big); wcFlip(t, 17838);
+        assert(a1.exhausted && a1.damage === 5 && !a2.exhausted && (a1.tm || []).some(x => x.k === 'noReady'), 'Thunderclap: MARKED-Ally nicht getroffen/erschöpft');
+        put(t, Bt, 17811); wcFlip(t, 17838); assert(a2.exhausted, 'Thunderclap mit Pythas: nicht alle gegnerischen Allies');
+        const g = wcStart([17826]), rg = dgRaiders(g), x1 = put(g, rg[0], v.big); dgSwapHero(g, 3, true);
+        wcFlip(g, 17829); assert(x1.exhausted && x1.tm.some(m => m.k === 'wcNightmare'), "Naralex's Nightmare Level 3: keine Sperre");
+        readyCard(g, x1); assert(x1.exhausted, "Naralex's Nightmare: Ally wird ohne Zahlung bereit");
+        assert(getPowers(g, x1).length > 0, "Naralex's Nightmare: keine Kraft (2) am Ally");
+        const k = wcStart([17826]), Bk = k.raid.boss, bk = P(k, Bk), mk = P(k, k.raid.marked), d0 = mk.hero.damage || 0;
+        wcFlip(k, 17835); assert(mk.hero.damage === d0 + 5, 'STRIKE! nicht 5 an MARKED');
+        put(k, mk.id, v.small); put(k, mk.id, v.big); wcFlip(k, 17836);
+        assert(mk.allies.length === 1 && mk.hand.length === 1, 'Terrify: nicht genau ein Ally auf die Hand');
+        wcFlip(k, 17825); assert(bk.allies.filter(a => a.id === 17843).length === 3, 'Embrace the Wild: nicht 3 Raptoren');
+        const dr = wcStart([17826]), Bd = dr.raid.boss, bd = P(dr, Bd); put(dr, Bd, 17823); bd.hero.damage = 12; const rp = put(dr, Bd, 17843); rp.damage = 1;
+        wcFlip(dr, 17826); assert(bd.hero.damage === 4 && !rp.damage, 'Healing Touch mit Druid of Fangs falsch');
+        const o = wcStart([17826]), Bo = o.raid.boss, bo = P(o, Bo), mo = P(o, o.raid.marked);
+        const z1 = put(o, mo.id, v.small), z2 = put(o, mo.id, v.big), mg = put(o, Bo, 17809);
+        wcFlip(o, 17839); assert(bo.allies.includes(z1) && bo.allies.includes(z2) && !mo.allies.length, 'Trouble at the Docks mit Magglish: nicht alle übernommen');
+        removeFromGame(o, mg); wcRun(o);
+        assert(!bo.allies.includes(z1) && !bo.allies.includes(z2), 'Trouble at the Docks: übernommene Karten nicht entfernt');
+    });
     // Online: jeder bekommt seine eigene Sicht (online.js netViewFor/netRedact) – nichts Verdecktes im Datenstrom
     if (typeof netViewFor === 'function') test(241, 'Online: eigene Sicht je Spieler – fremde Hand, verdeckte Ressourcen, Deck-Reihenfolge und fremde Wahl verdeckt; Zuschauer ohne Hand; Wahl über die Position', () => {
         const s = fresh('alliance_mage', 'alliance_hunter'); res(s, 2, 2); hand(s, 2, 33); res(s, 1, 1);

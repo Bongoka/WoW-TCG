@@ -91,6 +91,9 @@ const DG_MODES = {
     heroic: { label: 'Heroic', level: 2, dungeonFirst: true },
     legendary: { label: 'Legendary', level: 3, dungeonFirst: true },
 };
+// Eigene Schwierigkeitsstufen eines Dungeons (RAIDS[id].modes, z. B. Wailing Caverns: Story … Mythic+) – sonst DG_MODES
+const dgModesOf = id => (RAIDS[id] && RAIDS[id].modes) || DG_MODES;
+const dgModeKey = (id, k) => dgModesOf(id)[k] ? k : Object.keys(dgModesOf(id))[0];
 RAIDS.deadmines = {
     id: 'deadmines', name: 'The Deadmines', bossName: 'Vanessa VanCleef', dungeon: true, stages: 4, stageDraw: false, eventPhase: false, afterDraw: 'dgLevel',
     bg: 'Continental Championship Edwin VanCleef 2012.webp', minRaiders: 1, maxRaiders: 5, recRaiders: 3, bossMulligan: false, noHumanBoss: true,
@@ -98,7 +101,7 @@ RAIDS.deadmines = {
     bossHero: st => dgId(Math.min(4, st || 1)),
     get mainDeck() { return DEADMINES_DECK; },
     setup(s) {
-        const mode = DG_MODES[s.raid.mode] || DG_MODES[s.raid.mode = 'novice'];
+        const M = dgModesOf(s.raid.id), mode = M[s.raid.mode] || M[s.raid.mode = dgModeKey(s.raid.id, s.raid.mode)];
         const p = dgP(s), lvl = mode.level;
         if (lvl > 1) dgSwapHero(s, lvl, true);
         p.hand = [];
@@ -115,7 +118,7 @@ RAIDS.deadmines = {
         else s.phase = 'main';
     },
     status(s) {
-        const m = dgMarkedP(s), mode = DG_MODES[s.raid.mode] || DG_MODES.novice;
+        const m = dgMarkedP(s), M = dgModesOf(s.raid.id), mode = M[s.raid.mode] || M[dgModeKey(s.raid.id, s.raid.mode)];
         return `${tr(mode.label)} · Level ${dgLevel(s)} · Flip ${(CARDS[dgHero(s).id] || {}).dgFlip || 0}` + (m ? ` · MARKED: ${m.hero.name}` : '') + ` · ${tr`${dgP(s).deck.length} Karten`}`;
     },
     hpReserve: () => 0,
@@ -199,9 +202,12 @@ function dgSwapHero(s, level, quiet) {
     fxEvent(s, { t: 'raidStage', stage: level, uid: h.uid, name: h.name });
 }
 // "Roll a die to randomly determine which of the Raiding heroes will be the MARKED hero for the turn."
+// DG_MARK (s) => true: MARKED ohne Würfel festgelegt (Wailing Caverns: Muyoh/Naralex sind immer MARKED) – dann dgMarkDone selbst aufrufen
+const DG_MARK = [];
 TURN_STEP_FX.dgMark = (s, p) => {
     const live = dgRaiders(s);
     if (!live.length) return;
+    if (DG_MARK.some(f => f(s))) return;
     rollD6(s, 'MARKED', 'E:dgMarked', { live });
 };
 EK.dgMarked = (s, a) => {
@@ -213,14 +219,16 @@ EK.dgMarked = (s, a) => {
     s.raid.marked = m;
     L(s, tr`🎯 Gewürfelt ${a.roll}: ${getPlayer(s, m).hero.name} ist MARKED.`, 'log-turn', dgPid(s));
     fxEvent(s, { t: 'dgMarked', pid: m, uid: getPlayer(s, m).hero.uid });
-    s.raid.flipLeft = (CARDS[dgHero(s).id] || {}).dgFlip || 0;
-    s.queue.push({ op: 'turn', step: 'dgFlip' });
+    dgMarkDone(s);
 };
+function dgMarkDone(s) { s.raid.flipLeft = (CARDS[dgHero(s).id] || {}).dgFlip || 0; s.queue.push({ op: 'turn', step: 'dgFlip' }); }
 // Hooks für weitere Dungeons: DG_TARGET (s, Angreifer, Zielliste) => Ziel | null; DG_PRE_ATTACK (s): nach dem letzten Flip, vor den Angriffen
-const DG_TARGET = [], DG_PRE_ATTACK = [];
+// DG_FLIP_REPLACE (s, p) => true: dieser Flip-Schritt wird ersetzt (Wailing Caverns Mythic+: zufälliger Boss statt Flip im ersten Zug)
+const DG_TARGET = [], DG_PRE_ATTACK = [], DG_FLIP_REPLACE = [];
 // Flip: oberste Karte aufdecken und spielen; die nächste erst, wenn diese (mit allem, was darauf reagiert) aufgelöst ist
 TURN_STEP_FX.dgFlip = (s, p) => {
     if (s.raid.flipLeft <= 0 || s.gameOver) { s.phase = 'main'; DG_PRE_ATTACK.forEach(f => f(s)); return; }   // danach: Angriffe (AI_SCRIPT), dann Zugende
+    if (DG_FLIP_REPLACE.some(f => f(s, p))) return;
     s.raid.flipLeft--;
     dgRefill(s);
     if (!p.deck.length) { s.raid.flipLeft = 0; s.phase = 'main'; DG_PRE_ATTACK.forEach(f => f(s)); return; }

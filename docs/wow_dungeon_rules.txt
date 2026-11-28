@@ -61,3 +61,21 @@ Commander Springvale, Lord Walden je 1×; Bloodthirsty Ghoul 8×; Haunting Spiri
 Spitebone Guardian je 4×; Bloodfang Berserker (normaler Ally, geht an den MARKED-Spieler), Odo the Blindwatcher,
 Razorclaw the Butcher je 1×; 20 Dungeon-Fähigkeiten (Pistol Barrage 6×, übrige je 1×); 4 Ausrüstungen je 1×;
 dazu 6 Achievement-Karten (nicht im Deck).
+
+Wailing Caverns (Custom-Dungeon, js/dungeon_wc.js; Quelle: Google-Drive-Ordner des Nutzers mit "Rules and Decklist.txt",
+Kartenbildern und Box-Banner – Banner in "box art/WailingCavernsDungeonDeckBanner.png"):
+- Zusätzlich zu den Dungeon-Regeln: Raider können nicht mit Dungeon-Deck und -Friedhof interagieren (außer eine Dungeon-Karte erlaubt es).
+  Dungeon-Charaktere mit 0 ATK greifen am Ende des Dungeon-Zuges nicht an, solange sie kein Assault haben.
+  Kosten: Dungeon-Tokens bis 3 ATK / 3 Gesundheit 0, größere Tokens 4; Dungeon-Allies 4, Boss-Allies 8; Flips kosten nichts.
+- Schwierigkeit: Story (Level 1, Raider beginnen), Normal (Level 1, Dungeon beginnt), Heroic (Level 2), Mythic (Level 3),
+  Mythic+ (Level 3, im ersten Zug spielt der Dungeon einen zufälligen Boss aus seinem Deck statt zu flippen).
+- Helden: Lord Serpentis Level 1–3 (Flip 1/2/2, Assault 3/5/8; Level Up 10 / 20 / Dead) und Mutanus the Devourer (Level 4, Flip 3,
+  Assault 10), je 50 Gesundheit. Dungeon-Deck 60 Karten (Deckliste der Datei), Bosse: Lady Anacondra, Kresh, Lord Cobrahn, Skum,
+  Lord Pythas, Verdan the Everliving; Tokens Serpent, Murloc Cavernrunner, Raptor, Marsh Anaconda, Cobrahn's Serpent Form,
+  Worn Turtle Shell Shield.
+- Auslegungen (Kartentext nicht eindeutig): "While X …" = "When X …"; Serpentis Level 3 löst nur für Dungeon-Ally-Karten aus, nicht
+  für Tokens (sonst Endlosschleife); "When a Dungeon ability enters play" (Level 2) wie bei Scarlet Monastery nur für Ongoing-
+  Fähigkeiten (CR-Glossar); Immune (nicht in den CR) = aller Schaden wird verhindert; ist Muyoh/Naralex dauerhaft MARKED, treffen
+  Angriffe und Schaden "an den MARKED-Helden" diesen Ally, Effekte, die einen Helden brauchen (Druid's Slumber, Thorns Aura),
+  den Helden seines Controllers; Naralex's Nightmare Level 3: Zahlung von (2) macht den Ally sofort bereit; Trouble at the Docks
+  übernimmt Allies, Ausrüstung und Ongoing-Fähigkeiten (keine Helden, keine Ressourcen); Toxin zählt alle Venom-Counter im Spiel.

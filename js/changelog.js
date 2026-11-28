@@ -8,6 +8,8 @@
 // ============================================================================
 const CHANGELOG = {
     top: [
+        ['2026-11-28', 'Neuer Custom-Dungeon: Wailing Caverns – Lord Serpentis, Mutanus der Verschlinger und Naralex, 40 Karten plus Tokens, fünf Schwierigkeitsstufen bis Mythic+',
+                       'New custom dungeon: Wailing Caverns – Lord Serpentis, Mutanus the Devourer and Naralex, 40 cards plus tokens, five difficulty modes up to Mythic+'],
         ['2026-11-28', 'Neues „Spielen“: ein Bildschirm für alles – 1 gegen 1, 2 gegen 2, Raid und Dungeon, am Gerät oder online (Lobbys im selben Fenster); 2 gegen 2 jetzt auch gegen die CPU',
                        'New “Play” screen: one place for everything – 1 vs 1, 2 vs 2, raid and dungeon, on this device or online (lobbies in the same window); 2 vs 2 now also against the CPU'],
         ['2026-11-28', 'Erster Dungeon: The Deadmines – ohne Boss-Spieler, der Dungeon deckt jede Runde selbst Karten auf und greift den markierten Helden an; vier Schwierigkeitsstufen',
@@ -65,6 +67,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-11-28', [
+            ['Dungeon Wailing Caverns (Custom): Lord Serpentis Level 1–3 und Mutanus, Druiden des Giftzahns, Naralex und seine Jünger, Schwierigkeit Story/Normal/Heroic/Mythic/Mythic+; Raider dürfen Dungeon-Deck und -Friedhof nicht nutzen', 'Wailing Caverns dungeon (custom): Lord Serpentis levels 1–3 and Mutanus, the Druids of the Fang, Naralex and his disciples, difficulty Story/Normal/Heroic/Mythic/Mythic+; Raiders can’t interact with the Dungeon deck and graveyard'],
+            ['Schlüsselwort Smash: überschüssiger Kampfschaden an einem verteidigenden Ally geht an den Helden seines Controllers', 'Smash keyword: excess combat damage to a defending ally is dealt to its controller’s hero'],
             ['Deck-Builder: Set-Filter mit allen Sets: Hauptsets 1–13 (inkl. Worldbreaker) einzeln, dazu Raid-Beute, Dungeon Treasure, Crafted & Badges sowie Starter, Events & Promos, jeweils mit Kartenzahl; neue Zusatzfilter je Typ – Allies nach Fraktion, ATK, Leben, Klasse, Rasse und Schadensart, Ausrüstung nach Art, Strike-Kosten, ATK, Ein-/Zweihand, DEF, Waffentyp, Rüstungsart und Slot, Fähigkeiten nach Talentbaum und Instant/Ongoing; die Suche findet auch Typzeilen (z. B. „Worgen“, „Trinket“)', 'Deck builder: set filter covers every set: main sets 1–13 (incl. Worldbreaker) one by one, plus Raid Treasure, Dungeon Treasure, Crafted & Badges and Starter, events & promos, each with card counts; new filters per type – allies by faction, ATK, health, class, race and damage type, equipment by kind, strike cost, ATK, one-/two-hand, DEF, weapon type, armor type and slot, abilities by talent tree and instant/ongoing; search also matches type lines (e.g. “Worgen”, “Trinket”)'],
             ['Dungeon Treasure: alle 60 Loot-Karten der Dungeons (Deadmines, Shadowfang Keep, Scarlet Monastery) im Deck-Builder – u. a. Edwin und Vanessa VanCleef, Lord Godfrey, Archmage Arugal, „Captain“ Cookie, drei Dungeon-Locations', 'Dungeon Treasure: all 60 loot cards from the dungeons (Deadmines, Shadowfang Keep, Scarlet Monastery) in the deck builder – including Edwin and Vanessa VanCleef, Lord Godfrey, Archmage Arugal, “Captain” Cookie, three dungeon locations'],
             ['Hauptmenü aufgeräumt: nur noch Spielen, Roguelike und Regeln lernen; Raid, Dungeon und Online stecken im Spielen-Bildschirm', 'Main menu cleaned up: just Play, Roguelike and Learn the Rules; raid, dungeon and online live in the Play screen'],
