@@ -149,6 +149,9 @@ body.cam-in-bot .bottom-row, body.cam-in-bot #bot-allies, body.cam-in-top .top-r
 #bot-hand.mate-hand:not(.hand-up) { transform: translate(calc(-50% + var(--hand-shift, 0px)), 24%); }
 body.cam-out-bot #bot-hand { translate: -115vw 0; }
 body.cam-in-bot #bot-hand { translate: 115vw 0; }
+/* Rückwärts (Wischen nach rechts: voriger Spieler): rechts hinaus, von links herein */
+body.cam-rev.cam-out-bot .bottom-row, body.cam-rev.cam-out-bot #bot-allies, body.cam-rev.cam-out-top .top-row, body.cam-rev.cam-out-top #top-allies, body.cam-rev.cam-out-bot #bot-hand { translate: 115vw 0; }
+body.cam-rev.cam-in-bot .bottom-row, body.cam-rev.cam-in-bot #bot-allies, body.cam-rev.cam-in-top .top-row, body.cam-rev.cam-in-top #top-allies, body.cam-rev.cam-in-bot #bot-hand { translate: -115vw 0; }
 /* Klick auf eine Tafel: kurzes Überblenden statt Fahrt */
 body.raid-on .bottom-row > *, body.raid-on .top-row > *, body.raid-on #top-allies > *, body.raid-on #bot-allies > * { transition: opacity .17s, filter .17s; }
 body.cam-cut-bot .bottom-row > *, body.cam-cut-bot #bot-allies > *, body.cam-cut-top .top-row > *, body.cam-cut-top #top-allies > * { opacity: 0; filter: blur(6px); }

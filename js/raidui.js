@@ -544,17 +544,19 @@ function raidCamFollow() {
 }
 function raidCamOff() {
     VIEW.on = false; CAM.busy = false; CAM.queue = null;
-    document.body.classList.remove('raid-on', 'cam-out-bot', 'cam-in-bot', 'cam-cut-bot', 'cam-out-top', 'cam-in-top', 'cam-cut-top');
+    document.body.classList.remove('raid-on', 'cam-rev', 'cam-out-bot', 'cam-in-bot', 'cam-cut-bot', 'cam-out-top', 'cam-in-top', 'cam-cut-top');
     document.querySelectorAll('#raid-strip, #match-bg .mbg-near').forEach(n => n.remove());
 }
-// Kamera zu Spieler pid auf Seite side: 'pan' = Fahrt (Zugwechsel), 'cut' = Überblenden (Klick auf die Tafel)
-function raidCamMove(side, pid, mode) {
-    if (CAM.busy) { CAM.queue = [side, pid, mode]; return; }
+// Kamera zu Spieler pid auf Seite side: 'pan' = Fahrt (Zugwechsel), 'cut' = Überblenden (Klick auf die Tafel);
+// back = Fahrt rückwärts (Wischen nach rechts: voriger Spieler) – die Seite gleitet rechts hinaus und von links herein
+function raidCamMove(side, pid, mode, back) {
+    if (CAM.busy) { CAM.queue = [side, pid, mode, back]; return; }
     if (VIEW[side] === pid) return;
     CAM.busy = true;
     const b = document.body, team = raidSides()[side], n = team.length;
     const from = team.indexOf(VIEW[side]), to = team.indexOf(pid);
-    const steps = mode === 'pan' ? ((to - from) % n + n) % n || 1 : to - from;   // Fahrt immer vorwärts (nach rechts), Klick in Richtung der Tafel
+    const steps = mode === 'pan' ? (back ? -(((from - to) % n + n) % n || 1) : ((to - from) % n + n) % n || 1) : to - from;   // Fahrt vorwärts (nach rechts) bzw. rückwärts, Klick in Richtung der Tafel
+    b.classList.toggle('cam-rev', mode === 'pan' && !!back);
     const swap = () => {
         VIEW[side] = pid;
         const p = getPlayer(G, pid), seen = side === 'top' ? 'oppSeen' : 'handSeen';   // Handkarten des neuen Spielers nicht „heranfliegen“ (sie fahren mit dem Feld herein)
@@ -580,7 +582,7 @@ function raidCamMove(side, pid, mode) {
             swap(); void b.offsetWidth;
             b.style.setProperty('--cam-t', CAM_IN + 'ms'); b.style.setProperty('--cam-ease', CAM_EASE_IN);
             b.classList.remove('cam-in-' + side); bgIn(CAM_IN, CAM_EASE_IN);
-            setTimeout(done, CAM_IN + 40);
+            setTimeout(() => { b.classList.remove('cam-rev'); done(); }, CAM_IN + 40);
         }, CAM_OUT);
     } else {
         raidBgPan(side, steps, CAM_CUT * 2, 'cubic-bezier(.45, 0, .25, 1)');   // Überblenden: Hintergrund genau so lange wie Aus- und Einblenden
@@ -592,6 +594,34 @@ function raidCamMove(side, pid, mode) {
         }, CAM_CUT);
     }
 }
+
+// Wischen quer über die untere bzw. obere Spielfeldhälfte (Handy/Tablet): nach links = nächster Spieler dieser Seite, nach rechts = voriger.
+// Nicht beim Ziehen von Karten (ziehbare Karten, Hand) und nicht in Fenstern/Menüs außerhalb des Spielfelds.
+const SWIPE = { x0: 0, y0: 0, t0: 0, side: null };
+function raidSwipeSide(y, target) {
+    if (!G || !G.pids || !VIEW.on || G.gameOver || (typeof HOTSEAT !== 'undefined' && HOTSEAT.open)) return null;
+    if (!target || !target.closest || !target.closest('#arena') || target.closest('[draggable="true"], #bot-hand, #top-hand')) return null;
+    const ti = document.getElementById('turn-indicator'), r = ti && ti.getBoundingClientRect(), mid = r && r.height ? r.top + r.height / 2 : innerHeight / 2;
+    const side = y > mid ? 'bot' : 'top';
+    return raidSides()[side].length > 1 ? side : null;
+}
+document.addEventListener('touchstart', e => {
+    const t = e.touches[0];
+    SWIPE.side = e.touches.length === 1 && t ? raidSwipeSide(t.clientY, e.target) : null;
+    if (SWIPE.side) Object.assign(SWIPE, { x0: t.clientX, y0: t.clientY, t0: Date.now() });
+}, { capture: true, passive: true });
+document.addEventListener('touchend', e => {
+    const side = SWIPE.side, t = e.changedTouches[0]; SWIPE.side = null;
+    if (!side || !t || e.touches.length || (typeof TOUCH_DRAG !== 'undefined' && TOUCH_DRAG.active)) return;
+    const dx = t.clientX - SWIPE.x0, dy = t.clientY - SWIPE.y0;
+    if (Date.now() - SWIPE.t0 > 700 || Math.abs(dx) < Math.max(60, innerWidth * 0.12) || Math.abs(dx) < Math.abs(dy) * 2) return;
+    if (!G || !G.pids || !VIEW.on) return;
+    const team = raidSides()[side], n = team.length, i = team.indexOf(VIEW[side]);
+    if (n < 2 || i < 0) return;
+    const back = dx > 0, pid = team[((i + (back ? -1 : 1)) % n + n) % n];
+    raidCamMove(side, pid, 'pan', back);
+}, { capture: true, passive: true });
+document.addEventListener('touchcancel', () => { SWIPE.side = null; }, { capture: true, passive: true });
 
 // ---------------------------------------------------------------- Parallax: das Spielfeld-Bild ein zweites Mal je Seite, beweglich
 // Streifen aus Kacheln desselben Bildes, die sich um ein Fünftel überlappen und dort weich ineinander übergehen (keine harte Naht,
