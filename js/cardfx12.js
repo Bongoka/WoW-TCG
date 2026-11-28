@@ -102,6 +102,7 @@ function assaultOf0(s, c) {
     if (NO_ASSAULT_MEND.length && NO_ASSAULT_MEND.some(f => f(s, c))) return 0;
     if (!c || !active(s, c)) return 0;
     let n = (CARDS[c.id] && CARDS[c.id].assault) || 0;
+    if (c.cookie19) for (const id of c.cookie19) n += (CARDS[id] && CARDS[id].assault) || 0;   // "Captain" Cookie (Set dungeon treasure)
     const f = FX[c.id]; if (f && f.assaultN) n += f.assaultN(s, c) || 0;
     n += auraSum(s, 'assault', c);
     tms(s, c, 'assault').forEach(m => n += m.v);

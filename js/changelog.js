@@ -65,6 +65,7 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-11-28', [
+            ['Dungeon Treasure: alle 60 Loot-Karten der Dungeons (Deadmines, Shadowfang Keep, Scarlet Monastery) im Deck-Builder – u. a. Edwin und Vanessa VanCleef, Lord Godfrey, Archmage Arugal, „Captain“ Cookie, drei Dungeon-Locations', 'Dungeon Treasure: all 60 loot cards from the dungeons (Deadmines, Shadowfang Keep, Scarlet Monastery) in the deck builder – including Edwin and Vanessa VanCleef, Lord Godfrey, Archmage Arugal, “Captain” Cookie, three dungeon locations'],
             ['Hauptmenü aufgeräumt: nur noch Spielen, Roguelike und Regeln lernen; Raid, Dungeon und Online stecken im Spielen-Bildschirm', 'Main menu cleaned up: just Play, Roguelike and Learn the Rules; raid, dungeon and online live in the Play screen'],
             ['2 gegen 2 am Gerät: du und ein CPU-Partner gegen zwei CPU-Gegner (oder nur zuschauen)', '2 vs 2 on this device: you and a CPU partner against two CPU opponents (or just watch)'],
             ['Raid- und Dungeon-Auswahl: Raids und Dungeons als 3D-Boxen mit den echten Box-Motiven; der Boss-Platz zeigt die Box des gewählten Decks', 'Raid and dungeon picker: raids and dungeons shown as 3D boxes with the original box art; the boss seat shows the chosen deck’s box'],

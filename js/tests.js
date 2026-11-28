@@ -3207,6 +3207,53 @@ function runRuleTests() {
         assert((P(s, 1).hero.damage || 0) - dmg === 2, `Eigener Held hat ${(P(s, 1).hero.damage || 0) - dmg} statt 2 Schaden`);
         assert(P(s, 1).hand.length === n + 2, `Hand hat ${P(s, 1).hand.length} statt ${n + 2} Karten`);
     });
+    // ---------------- Dungeon Treasure (cards19.js / cardfx19.js)
+    test(256, 'Dungeon Treasure: Kagtha nimmt Elusive/Untargetable, Scarlet Renegade Assault je Renegade, Cromush mit genau 1 Gesundheit Assault 10', () => {
+        const s = fresh(); const kat = put(s, 2, 15151); assert(kwHas(s, kat, 'elusive'), 'Vorbedingung: Katianna Elusive');
+        put(s, 1, 18021); assert(!kwHas(s, kat, 'elusive'), 'Kagtha: Elusive bleibt');
+        const r1 = put(s, 1, 18015), r2 = put(s, 1, 18015); assert(assaultOf(s, r1) === 2 && assaultOf(s, r2) === 2, 'Renegade Assault: ' + assaultOf(s, r1));
+        const cr = put(s, 1, 18020); assert(assaultOf(s, cr) === 0, 'Cromush ohne Schaden mit Assault'); cr.damage = 4; assert(assaultOf(s, cr) === 10, 'Cromush 1 Gesundheit: ' + assaultOf(s, cr));
+    });
+    test(257, 'Renault Mograine: beim Verteidigen wählbarer Teil des Schadens an den eigenen Helden, sonst nicht', () => {
+        const s = fresh(); s.humans = [2]; const a = put(s, 1, 262), rn = put(s, 2, 18032), h = P(s, 2).hero, h0 = h.damage || 0;
+        s.battle = { id: 'x', att: a.uid, def: rn.uid, apid: 1, dpid: 2 };
+        dealDamage(s, { src: a.uid, tgt: rn.uid, amt: 7, dt: 'Melee', combat: true }); flushBatch(s); process(s);
+        const d = s.pending; assert(d && d.k === '18032:split' && d.opts.length === 8, 'Renault fragt nicht (0–7)');
+        s.pending = null; s.queue.unshift({ op: 'call', k: d.k, a: d.a, v: 4 }); process(s); autoResolve(s); s.battle = null;
+        assert(rn.damage === 3 && (h.damage || 0) - h0 === 4, `Renault ${rn.damage}, Held ${(h.damage || 0) - h0}`);
+        dealDamage(s, { src: a.uid, tgt: rn.uid, amt: 1, dt: 'Melee' }); flushBatch(s); process(s); autoResolve(s);
+        assert(rn.damage === 4 && (h.damage || 0) - h0 === 4, 'Ohne Verteidigen umgeleitet');
+    });
+    test(258, 'Archmage Arugal: Kontrolle über gegnerischen Ally mit +4/+4, zurück wenn Arugal geht; Herod: +3 ATK und Zufallsangriff', () => {
+        const s = fresh(); const ar = put(s, 1, 18025), t = put(s, 2, 262), atk0 = atkOf(s, t), hp0 = hpOf(s, t);
+        FX[18025].k.do(s, { pid: 1, uid: ar.uid }, t.uid);
+        assert(P(s, 1).allies.includes(t) && atkOf(s, t) === atk0 + 4 && hpOf(s, t) === hp0 + 4, 'Arugal: Kontrolle/Werte falsch');
+        destroy(s, ar); process(s); autoResolve(s);
+        assert(P(s, 2).allies.includes(t) && atkOf(s, t) === atk0, 'Arugal weg: Ally nicht zurück');
+        const he = put(s, 1, 18028); FX[18028].k.do(s, { pid: 1, uid: he.uid }, 1);
+        assert(atkOf(s, he) === 8 && hasTM(s, he, 'randomAtk19'), 'Herod: +3 ATK/Zufall fehlt');
+    });
+    test(259, '"Captain" Cookie: oberste 5 aufdecken, Murlocs entfernen (Kräfte übernehmen), Rest unter das Deck', () => {
+        const s = fresh(); const p = P(s, 1); p.deck.push(5, 16091, 6, 7, 8); const n = p.deck.length;
+        const c = makeCardInst(18034, false, 1); p.allies.push(c); FX[18034].entered(s, c, 1);
+        assert(c.cookie19.length === 1 && c.cookie19[0] === 16091 && p.removed.some(x => x.id === 16091), 'Murloc nicht entfernt/übernommen');
+        assert(p.deck.length === n - 1 && p.deck.slice(0, 4).join() === '5,6,7,8', 'Rest nicht unter dem Deck: ' + p.deck.slice(0, 4).join());
+        FX[18034].enter(s, c, 1); assert(p.deck.length === n - 1, 'Cookie deckt zweimal auf');
+    });
+    test(260, 'Dungeon Treasure 38–60: Arced War Axe (3) billiger ab 3 Allies, Deadman\'s Hand/Defias Vest Assault+Stealth, Phantom Armor nur Melee, Ivar/Belmont-Kräfte, Shadowfang Keep (2) billiger, Kingpin billiger je Gegner-Ally', () => {
+        const s = fresh(); const p = P(s, 1), ax = put(s, 1, 18045);
+        put(s, 1, 262); put(s, 1, 262); assert(strikeCost(s, p, ax) === 3, 'Axt mit 2 Allies: ' + strikeCost(s, p, ax));
+        const a3 = put(s, 1, 262); assert(strikeCost(s, p, ax) === 0, 'Axt mit 3 Allies: ' + strikeCost(s, p, ax));
+        put(s, 1, 18042); [1, 2, 3, 4].forEach(() => put(s, 2, 262)); assert(assaultOf(s, a3) === 1, "Deadman's Hand: kein Assault");
+        put(s, 1, 18039); assert(!kwHas(s, a3, 'stealth'), 'Vest mit 3 Allies Stealth'); put(s, 1, 262); assert(kwHas(s, a3, 'stealth') && assaultOf(s, a3) === 1, 'Vest mit 4 Allies (Deadmans Hand aus: Gegner hat nicht mehr Allies)');
+        const iv = put(s, 1, 18014); FX[18014].powers[0].resolve(s, { pl: 1 }); assert(assaultOf(s, a3) === 3, 'Ivar Growl: ' + assaultOf(s, a3));
+        const atk0 = atkOf(s, iv), atkOf0b = atkOf(s, a3); put(s, 1, 18017); FX[18017].powers[0].resolve(s, { pl: 1 }); assert(atkOf(s, iv) === atk0 && atkOf(s, a3) === atkOf0b + 2, 'Belmont: nur Kosten ≤ 4');
+        const t = fresh(); const ph = put(t, 2, 18040), h2 = P(t, 2).hero, src = put(t, 1, 262);
+        dealDamage(t, { src: src.uid, tgt: h2.uid, amt: 3, dt: 'Fire' }); flushBatch(t); process(t); autoResolve(t);
+        assert((h2.damage || 0) === 3, 'Phantom Armor verhindert Feuer: ' + h2.damage);
+        put(t, 1, 18060); FX[18060].powers[0].resolve(t, { pl: 1 }); { const al = makeCardInst(262, false, 1); assert(getPlayCost(t, P(t, 1), al) === Math.max(0, CARDS[262].cost - 2), 'Shadowfang Keep: Ally nicht billiger: ' + getPlayCost(t, P(t, 1), al)); }
+        assert(FX[18057].questSelfLess(t, 2) === 1 && FX[18057].questSelfLess(t, 1) === 0, 'Kingpin: Rabatt je gegnerischem Ally');
+    });
     // Online: jeder bekommt seine eigene Sicht (online.js netViewFor/netRedact) – nichts Verdecktes im Datenstrom
     if (typeof netViewFor === 'function') test(241, 'Online: eigene Sicht je Spieler – fremde Hand, verdeckte Ressourcen, Deck-Reihenfolge und fremde Wahl verdeckt; Zuschauer ohne Hand; Wahl über die Position', () => {
         const s = fresh('alliance_mage', 'alliance_hunter'); res(s, 2, 2); hand(s, 2, 33); res(s, 1, 1);

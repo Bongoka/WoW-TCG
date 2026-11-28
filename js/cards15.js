@@ -1,5 +1,5 @@
 // Treasure Cards (Raid-Loot) sind immer Foil (renderer.js): Onyxia, Molten Core, Magtheridon, Black Temple, Naxxramas, Icecrown Citadel
-const TREASURE_SETS = new Set([4, 5, 16, 17, 18, 19]);
+const TREASURE_SETS = new Set([4, 5, 16, 17, 18, 19, 52]);
 // ============================================================================
 // KARTENDATEN – Arena Grand Melee (Set 15, Karten-IDs 3601–3611)
 // Erzeugt aus der Official Card Reference (docs/wow_ocr_110329.txt): Werte, Typzeilen, Regeltexte.

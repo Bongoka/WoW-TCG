@@ -166,6 +166,7 @@ function auraSrcsNow(s) {
         if (AURA_IDS.has(p.hero.id) && (!p.hero.flipped || FX[p.hero.id].backAura)) out.push({ c: p.hero, pid: p.id });
         for (const c of p.allies) if (AURA_IDS.has(c.id) && active(s, c)) out.push({ c, pid: p.id });
         for (const c of p.allies) if (c.hes11 && AURA_IDS.has(c.hes11.id) && active(s, c) && hesrianaOk(s, c)) out.push({ c, pid: p.id, fx: c.hes11.id });   // Hesriana
+        for (const c of p.allies) if (c.cookie19 && active(s, c)) for (const id of c.cookie19) if (AURA_IDS.has(id)) out.push({ c, pid: p.id, fx: id });   // "Captain" Cookie (Set dungeon treasure)
         for (const c of p.hero.weapons) if (AURA_IDS.has(c.id) && active(s, c)) out.push({ c, pid: p.id });
         for (const c of p.hero.armors) if (AURA_IDS.has(c.id) && active(s, c)) out.push({ c, pid: p.id });
         for (const c of p.ongoing) if (AURA_IDS.has(c.id) && !c.isTotem && active(s, c)) out.push({ c, pid: p.id });
@@ -180,7 +181,7 @@ function auraAny(s, hook, ...args) { for (const e of auraSrcs(s)) { const f = FX
 // spellshield, longRange, cantAttack, cantProtect, indestructible, unprevCombat
 // Gedruckte Keywords stehen in den Kartendaten (bzw. c.kw bei Tokens "with Ferocity" o. Ä.) – nicht in den
 // Anzeige-Feldern c.protector/c.elusive/c.ferocity, die refreshDisplay jedes Mal neu berechnet.
-function printedKw(c, k) { return !!c && ((c.kw && c.kw[k]) || (CARDS[c.id] && !!CARDS[c.id][k])); }
+function printedKw(c, k) { return !!c && ((c.kw && c.kw[k]) || (CARDS[c.id] && !!CARDS[c.id][k]) || (!!c.cookie19 && c.cookie19.some(id => CARDS[id] && !!CARDS[id][k]))); }   // Cookie: Schlüsselwörter der entfernten Murlocs
 const KW_GAIN = [];   // (s, c, k) => true: c hat das Schlüsselwort ohne Karte im Spiel (Detect Prey, Set worldbreaker)
 const kwGain = (s, c, k) => KW_GAIN.length > 0 && KW_GAIN.some(f => f(s, c, k));
 const KW_LOSE = [];   // (s, c, k) => true: c verliert Elusive/Stealth/Long-Range/Untargetable ohne Karte im Spiel (Flare, Set worldbreaker)
@@ -765,6 +766,7 @@ function evt(s, name, data) {
         const f = FX[e.c.id];
         const extra = e.c.hes11 && hesrianaOk(s, e.c) && FX[e.c.hes11.id] && FX[e.c.hes11.id].on && FX[e.c.hes11.id].on[name];
         if (extra && active(s, e.c)) { if (CHAIN_EVENTS[name]) asTrigger(s, e.c, e.pid, () => extra(s, e.c, data, e.pid)); else extra(s, e.c, data, e.pid); }
+        if (e.c.cookie19 && e.c.cookie19.length && active(s, e.c)) for (const id of e.c.cookie19) { const g = FX[id] && FX[id].on && FX[id].on[name]; if (g) { if (CHAIN_EVENTS[name]) asTrigger(s, e.c, e.pid, () => g(s, e.c, data, e.pid)); else g(s, e.c, data, e.pid); } }   // "Captain" Cookie
         if (!f || !f.on || !f.on[name]) continue;
         if (!active(s, e.c)) continue;
         const reps = tw0 && e.c.id !== 7234 ? 2 : 1;
@@ -2145,6 +2147,8 @@ function getPowers(s, src) {
         for (const e of auraSrcs(s)) { const g = FX[e.c.id].aura.grant; if (g) (g(s, e.c, e.pid, src) || []).forEach(k => out.push({ ...FX_GRANT[k], key: k, grant: k })); }
         // Hesriana (Set honor): "this ally has that card's printed powers while it remains removed from the game"
         if (src.hes11 && active(s, src) && hesrianaOk(s, src)) { const fh = FX[src.hes11.id]; if (fh && fh.powers) fh.powers.forEach(pw => { if (!pw.fromHand && !pw.fromRemoved && !pw.fromGy && !pw.flip) out.push({ ...pw, key: 'hes_' + pw.key, borrowed: { id: src.hes11.id, key: pw.key } }); }); }
+        // "Captain" Cookie (Set dungeon treasure): "enters play with the printed powers of all Murlocs removed this way"
+        if (src.cookie19 && active(s, src)) for (const id of src.cookie19) { const fc = FX[id]; if (fc && fc.powers) fc.powers.forEach(pw => { if (!pw.fromHand && !pw.fromRemoved && !pw.fromGy && !pw.flip) out.push({ ...pw, key: 'ck_' + id + '_' + pw.key, borrowed: { id, key: pw.key } }); }); }
         // Koringar the Heavy: "This turn, this ally has all the payment powers of all other allies."
         if (src.id === 1219 && active(s, src) && hasTM(s, src, 'koringar')) {
             for (const a of allPl(s).flatMap(p => p.allies)) {
@@ -2333,6 +2337,7 @@ function targetLabel(s, uid, pid) {
 
 // ---------------------------------------------------------------- Schaden
 // dealDamage: Schritt einreihen. o = {src, tgt, amt, dt, combat, ability, weapon, unprev, after:{k,a}}
+const DMG_ASK = [];   // (s, o, tl) => 'ask' | neues o | null: Ersatzeffekte mit Wahl vor dem Schaden (Renault Mograine, Set dungeon treasure)
 const DMG_PRE = [];   // (s, o) => void: Schaden vor dem Einreihen umschreiben (Dirty Work, Set illidan: "non-combat damage … combat damage instead")
 function dealDamage(s, o) {
     for (const f of DMG_PRE) f(s, o);
@@ -2351,6 +2356,7 @@ function dmgStep(s, o) {
         if (to && to !== tl.c.uid) { if (iv && !iv.all) iv.used = true; L(s, tr`↪ Schaden an ${tl.c.name} geht an ${nameOf(s, to)}.`); o = { ...o, tgt: to, redirected: true }; tl = locate(s, to); if (!tl) return; }
     }
     // Set 7: Ersatzeffekte mit Wahl (Plague Fleshbane/Demonsoul, Blessed Life) – fragen pausiert den Schritt, EK.s7dmg setzt fort
+    for (const f of DMG_ASK) { const r = f(s, o, tl); if (r === 'ask') return; if (r) { o = r; tl = locate(s, o.tgt); if (!tl) return; } }
     if (typeof s7DmgReplace === 'function') { const r = s7DmgReplace(s, o, tl); if (r === 'ask') return; if (r) { o = r; tl = locate(s, o.tgt); if (!tl) return; } }
     const t = tl.c; const tp = getPlayer(s, tl.pid);
     const src = o.src ? findCharacter(s, o.src) : null;
@@ -2988,7 +2994,7 @@ function startAttack(s, p, a) {
     if (ex > 0 && !a.exPaid) { pickN(s, p.id, tr`${att0.name}: ${ex} andere eigene Karten erschöpfen, um anzugreifen`, 'Frostweaver Dakar\x27sith', attackExhaustCands(s, p, att0), ex, 'E:atkExhaust14', { pid: p.id, a: { ...a, exPaid: true }, n: ex }); flushBatch(s); return; }
     const att = findCharacter(s, a.attackerUid); let def = findCharacter(s, a.defenderUid);
     // Sava'gin the Reckless (Set worldbreaker): "This ally attacks opposing heroes and allies at random." – Verteidiger zufällig unter den möglichen
-    if (att && FX[att.id] && FX[att.id].randomAttack && !a.sabotage) { const l = attackTargets(s, att); if (l.length) { def = l[Math.floor(Math.random() * l.length)]; L(s, tr`🎲 ${att.name} greift zufällig ${def.name} an.`, '', p.id); } }
+    if (att && ((FX[att.id] && FX[att.id].randomAttack) || hasTM(s, att, 'randomAtk19')) && !a.sabotage) { const l = attackTargets(s, att); if (l.length) { def = l[Math.floor(Math.random() * l.length)]; L(s, tr`🎲 ${att.name} greift zufällig ${def.name} an.`, '', p.id); } }
     const wc = winterCost(s, att, def); if (wc) payRes(p, wc);
     s.chain.push({ kind: 'proposal', id: newUid('pr_'), pl: p.id, att: att.uid, def: def.uid, label: tr('Angriff'), sabotage: !!a.sabotage });
     evt(s, 'proposes', { att: att.uid, def: def.uid, apid: p.id, item: s.chain[s.chain.length - 1].id });   // Battle Tactics (Set drums)
