@@ -274,31 +274,6 @@ const RAID_MUSIC = {
         low: [['volcanic', 101, 18], ['molten_core', 112, 16]],
         win: [['legends', 1, 22]], lose: [['volcanic', 1, 20]],
     },
-};
-const RM_LVL = { win: 3, lose: 3, start: 2, boss: 2, final: 2, rag: 2, stage2: 2, stage3: 2, big: 1, low: 1 };
-const RM_VOL = 0.4, RM_IN = 0.8, RM_OUT = 3.5, RM_GAP = 20000, RM_BIG = 5;   // Lautstärke, Ein-/Ausblenden (s), Pause vor Nebenanlässen (ms), „teure“ Karte ab
-const RM = { cur: null, end: 0, last: null, low: {}, over: false };
-const RM_SRC = {};
-// Ganze Datei als Blob laden: so lässt sich jede Stelle anspringen (der lokale Server kann keine Teil-Anfragen)
-function raidMusicSrc(f) {
-    if (!RM_SRC[f]) { const url = encodeURI(`music/${f.includes('/') ? f : 'raid/' + f}.mp3`);   // 'dungeon/…' liegt in music/dungeon/
-        RM_SRC[f] = fetch(url).then(r => r.ok ? r.blob() : Promise.reject()).then(b => URL.createObjectURL(b)).catch(() => location.protocol === 'file:' ? url : null); }
-    return RM_SRC[f];
-}
-function raidMusicPreload(id) {
-    const files = [...new Set(Object.values(RAID_MUSIC[id] || {}).flat().map(p => p[0]))];
-    files.reduce((pr, f) => pr.then(() => raidMusicSrc(f)), Promise.resolve());                      // nacheinander, Startstück zuerst
-}
-function raidMusicReset() { RM.low = {}; RM.over = false; RM.end = 0; if (RM.cur) raidMusicFade(RM.cur, 0.4); }
-// Stück ausblenden und anhalten (sec = Dauer); gibt ein Promise zurück, das danach erfüllt ist
-function raidMusicFade(me, sec) {
-    clearInterval(me.iv); me.dead = true;
-    if (RM.cur === me) { RM.cur = null; RM.end = performance.now(); }
-    const a = me.a; if (!a || a.paused) return Promise.resolve();
-    const v0 = a.volume, t0 = performance.now();
-    return new Promise(res => { const iv = setInterval(() => {
-        const k = sec > 0 ? (performance.now() - t0) / 1000 / sec : 1;
-        if (k >= 1) { clearInterval(iv); a.pause(); res(); } else a.volume = v0 * (1 - k);
     // Dungeons: 'boss' = Level Up auf den nächsten Boss, 'final' = letzter Boss (Level = stages). Stücke in music/dungeon/
     // (lange auf die genutzten Abschnitte gekürzt). Wailing Caverns nur Classic; die anderen (Boss-Fassungen aus Cataclysm)
     // auch Burning Crusade / Wrath: Pirate Tavern, Ghostlands, Karazhan, Stratholme.
@@ -334,6 +309,31 @@ function raidMusicFade(me, sec) {
         low: [['dungeon/magic', 72, 18], ['dustwallow', 14, 16]],
         win: [['legends', 1, 22]], lose: [['haunted', 1, 20]],
     },
+};
+const RM_LVL = { win: 3, lose: 3, start: 2, boss: 2, final: 2, rag: 2, stage2: 2, stage3: 2, big: 1, low: 1 };
+const RM_VOL = 0.4, RM_IN = 0.8, RM_OUT = 3.5, RM_GAP = 20000, RM_BIG = 5;   // Lautstärke, Ein-/Ausblenden (s), Pause vor Nebenanlässen (ms), „teure“ Karte ab
+const RM = { cur: null, end: 0, last: null, low: {}, over: false };
+const RM_SRC = {};
+// Ganze Datei als Blob laden: so lässt sich jede Stelle anspringen (der lokale Server kann keine Teil-Anfragen)
+function raidMusicSrc(f) {
+    if (!RM_SRC[f]) { const url = encodeURI(`music/${f.includes('/') ? f : 'raid/' + f}.mp3`);   // 'dungeon/…' liegt in music/dungeon/
+        RM_SRC[f] = fetch(url).then(r => r.ok ? r.blob() : Promise.reject()).then(b => URL.createObjectURL(b)).catch(() => location.protocol === 'file:' ? url : null); }
+    return RM_SRC[f];
+}
+function raidMusicPreload(id) {
+    const files = [...new Set(Object.values(RAID_MUSIC[id] || {}).flat().map(p => p[0]))];
+    files.reduce((pr, f) => pr.then(() => raidMusicSrc(f)), Promise.resolve());                      // nacheinander, Startstück zuerst
+}
+function raidMusicReset() { RM.low = {}; RM.over = false; RM.end = 0; if (RM.cur) raidMusicFade(RM.cur, 0.4); }
+// Stück ausblenden und anhalten (sec = Dauer); gibt ein Promise zurück, das danach erfüllt ist
+function raidMusicFade(me, sec) {
+    clearInterval(me.iv); me.dead = true;
+    if (RM.cur === me) { RM.cur = null; RM.end = performance.now(); }
+    const a = me.a; if (!a || a.paused) return Promise.resolve();
+    const v0 = a.volume, t0 = performance.now();
+    return new Promise(res => { const iv = setInterval(() => {
+        const k = sec > 0 ? (performance.now() - t0) / 1000 / sec : 1;
+        if (k >= 1) { clearInterval(iv); a.pause(); res(); } else a.volume = v0 * (1 - k);
     }, 40); });
 }
 async function raidMusic(kind) {
