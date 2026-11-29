@@ -249,7 +249,7 @@ function dgMarkSpin(e) {
 }
 // Level Up / neue Stufe (Dungeon-Held, Onyxia): die bisherige Karte erscheint groß in der Mitte, lädt sich mit Licht auf, dann schlägt die
 // neue Stufe mit Lichtstoß und Druckwelle darüber ein; darunter die neue Stufe. Bühne belegt (raidSeq) – solange passiert sonst nichts.
-// Klang: sounds/levelup.ogg (eigene Datei, leise), ohne Datei ein eigener Fanfaren-Klang (raidSnd 'level').
+// Klang: sounds/levelup.ogg (eigene Datei, 70 % Lautstärke), ohne Datei ein eigener Fanfaren-Klang (raidSnd 'level').
 const RAID_LVL_MS = 4600;
 let RAID_LVL_SND = null;
 function raidLevelSound() {
@@ -259,7 +259,7 @@ function raidLevelSound() {
         RAID_LVL_SND = RAID_LVL_SND || fetch('sounds/levelup.ogg').then(r => r.ok ? r.arrayBuffer() : null).then(ab => ab && sfx.ctx.decodeAudioData(ab)).catch(() => null);
         RAID_LVL_SND.then(b => {
             if (!b) { raidSnd('level'); return; }
-            const s = sfx.ctx.createBufferSource(), g = sfx.ctx.createGain(); g.gain.value = 0.45; s.buffer = b; s.connect(g); g.connect(sfx.bus || sfx.ctx.destination); s.start();
+            const s = sfx.ctx.createBufferSource(), g = sfx.ctx.createGain(); g.gain.value = 0.7; s.buffer = b; s.connect(g); g.connect(sfx.bus || sfx.ctx.destination); s.start();
         });
     } catch (x) { /* ohne Ton */ }
 }
