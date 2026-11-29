@@ -825,6 +825,8 @@ function raidPanelUpdate(el) {
     set('react', raidSoftWait() && G.pending.pid === pid);
     if (raidSoftWait() && G.pending.pid === pid) el.title = tr`${h.name} kann reagieren – antippen, um zu wechseln`;
     set('low', !p.out && r <= 0.3); set('crit', !p.out && cur <= 5);
+    // MARKED: im Zug des Dungeons bleibt die Tafel des markierten Helden rot markiert (nicht, solange das Licht noch springt)
+    set('dg-marked', !DG_MARK_UI.spin && G.raid && raidDef(G).dungeon && G.raid.marked === pid && G.activePlayer === G.raid.boss && !p.out && !G.gameOver);
     el.style.setProperty('--cc', RAID_CLASS_COL[p.className] || '#8a6a2c');
     const icon = typeof CLASS_ICONS !== 'undefined' && CLASS_ICONS[p.className];
     el.style.setProperty('--icon', icon ? `url("${new URL(encodeURI(icon), location.href).href}")` : 'none');   // absolut: sonst gilt der Pfad relativ zu css/
@@ -850,8 +852,6 @@ function raidPanelUpdate(el) {
 function raidPanelFx(el, kind, txt) {
     el.classList.remove('hit', 'heal'); void el.offsetWidth; el.classList.add(kind);
     clearTimeout(el._fxT); el._fxT = setTimeout(() => el.classList.remove(kind), 900);
-    // MARKED: im Zug des Dungeons bleibt die Tafel des markierten Helden rot markiert (nicht, solange das Licht noch springt)
-    set('dg-marked', !DG_MARK_UI.spin && raidDef(G).dungeon && G.raid.marked === pid && G.activePlayer === G.raid.boss && !p.out && !G.gameOver);
     const f = document.createElement('span'); f.className = 'rs-float ' + kind; f.textContent = txt;
     el.appendChild(f); setTimeout(() => f.remove(), 1300);
 }
