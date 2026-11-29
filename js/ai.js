@@ -40,7 +40,10 @@ function evaluateStateNow(s, pid) {
     const infoMe = sideInfo(me), infoOpp = sideInfo(opp);
     const allyVal = (a, mine) => {
         const atk = a.isTotem ? 0 : atkOf(s, a, {}), rem = Math.max(0, hpOf(s, a) - (a.damage || 0));
-        let v = 3.5 + atk * (mine ? awp(s, pid, 'atkMine') : awp(s, pid, 'atkOpp')) + rem * (mine ? awp(s, pid, 'hpAllyMine') : awp(s, pid, 'hpAllyOpp'));
+        // Greift mehrmals pro Zug an (macht sich nach dem Angriff selbst bereit: Windseer Tarus, Zy'lah Manslayer, Ras'fari …): ATK zählt mehr –
+        // vorher gleich bewertet, ein ATK-Bonus ging so nie bevorzugt an diesen Ally (auch nicht an den eines Mitspielers)
+        const re = !a.isTotem && !aiOld(pid, 'reattack') && AI_REATTACK.test((CARDS[a.id] || {}).text || '') && active(s, a) ? AI_REATTACK_F : 1;
+        let v = 3.5 + atk * re * (mine ? awp(s, pid, 'atkMine') : awp(s, pid, 'atkOpp')) + rem * (mine ? awp(s, pid, 'hpAllyMine') : awp(s, pid, 'hpAllyOpp'));
         if (a.isTotem) v += 3 + (a.cost || 0);
         // Schlüsselwörter nach Lage (Gegenseite = die, gegen die das Schlüsselwort wirkt): Protector/Elusive je Angreifer,
         // Stealth je Protector, Long-Range nach der ATK der Verteidiger, Untargetable nach den Handkarten (mögliche Entfernung)
@@ -68,11 +71,19 @@ function evaluateStateNow(s, pid) {
     // Eigene bereite Protectors fangen je einen Angreifer ab (die stärksten; Stealth-Angreifer bleiben unberücksichtigt) –
     // vorher zählte die ganze gegnerische ATK, auch wenn eigene Protectors bereitstanden
     hits.sort((x, y) => y - x);
-    const prot = aiOld(pid, 'lethalprot') ? 0 : alliesOf(me).filter(a => !a.isTotem && !a.exhausted && hasProtector(s, a) && !doomed.has(a.uid)).length;
+    // Raid/Dungeon: auch bereite Protectors der Mitspieler schützen den eigenen Helden (CR 602.2: jeder Gegner des Angreifers)
+    const team = s.pids && !aiOld(pid, 'teamhelp');
+    const protOf = p => alliesOf(p).filter(a => !a.isTotem && !a.exhausted && hasProtector(s, a) && !doomed.has(a.uid)).length;
+    const prot = aiOld(pid, 'lethalprot') ? 0 : team ? livePids(s).filter(i => !isFoePid(s, pid, i)).reduce((n, i) => n + protOf(getPlayer(s, i)), 0) : protOf(me);
     const threat = hits.slice(prot).reduce((x, y) => x + y, 0);
     if (myHp <= threat) score -= aw(pid, 'lethal');
     // Eigene Handkarten nach Nutzen (spielbare, gute Karten mehr wert als tote); gegnerische Hand ist verdeckt: pauschal
-    me.hand.forEach(c => score += handCardValue(s, me, c));
+    // Raid/2 gegen 2: im eigenen Zug zählen Karten über dem Handlimit kaum (am Zugende abgeworfen, CR 503.2a) – so zieht die CPU
+    // mit Innervate & Co. nicht selbst, wenn sie ohnehin abwerfen müsste und ein Mitspieler die Karten nutzen kann
+    if (team && s.activePlayer === pid && me.hand.length > maxHandSize(s, me)) {
+        const hv = me.hand.map(c => handCardValue(s, me, c)).sort((x, y) => y - x), max = maxHandSize(s, me);
+        hv.forEach((v, k) => score += k < max ? v : v * AI_TEAM_OVER);
+    } else me.hand.forEach(c => score += handCardValue(s, me, c));
     score -= opp.hand.length * awp(s, pid, 'oppCard');
     // Ressourcen sind bis 8 sehr wertvoll – jede verlorene kostet dauerhaft Tempo (z. B. Twig of the World Tree);
     // darüber hinaus kaum noch. Eigene Ressourcen zu zerstören lohnt sich so nur für sehr viel Wirkung.
@@ -146,14 +157,39 @@ function evaluateStateNow(s, pid) {
     if (s.pids && !aiOld(pid, 'team')) for (const i of s.pids) {
         if (i === pid || isFoePid(s, pid, i)) continue;
         const t = getPlayer(s, i);
-        if (t.out) { score -= AI_TEAM_W * 30; continue; }
-        const hp = Math.max(0, hpOf(s, t.hero) - t.hero.damage);
-        score += AI_TEAM_W * (hp * awp(s, pid, 'hpMe') - (hp <= 6 ? (7 - hp) * 6 : 0));
-        alliesOf(t).forEach(a => { if (!doomed.has(a.uid)) score += AI_TEAM_W * allyVal(a, true); });
+        // Ausscheiden muss deutlich schlechter sein als 1 Leben: vorher −18 gegen −21 bei 1 Leben – die KI liess einen Mitspieler
+        // lieber fallen, als ihn knapp am Leben zu halten. Wenig Leben zählt wie beim eigenen Helden (nur mit dem Team-Gewicht);
+        // ein Angriff, der ihn sicher tötet, wie beim eigenen Helden (lethal)
+        if (aiOld(pid, 'teamhelp')) {
+            if (t.out) { score -= AI_TEAM_W * 30; continue; }
+            const hp = Math.max(0, hpOf(s, t.hero) - t.hero.damage);
+            score += AI_TEAM_W * (hp * awp(s, pid, 'hpMe') - (hp <= 6 ? (7 - hp) * 6 : 0));
+        } else {
+            if (t.out) { score -= AI_TEAM_W * AI_TEAM_OUT; continue; }
+            const hp = Math.max(0, hpOf(s, t.hero) - t.hero.damage + reserve(t));
+            score += AI_TEAM_W * (hp * awp(s, pid, 'hpMe') - (hp <= 6 ? (7 - hp) * 14 : hp <= 12 ? (13 - hp) * 3 : 0) - (hp <= threat ? aw(pid, 'lethal') : 0));
+            // Handkarten und Ressourcen des Mitspielers (vorher gar nicht gezählt: Innervate auf den Mitspieler, Bereitmachen seiner
+            // Ressourcen und "target player discards" auf den Mitspieler waren für die CPU gleichgültig). Bereites Mana nur im Zug eines
+            // anderen: dort kann er damit antworten (aiHoldValue: Schaden verhindern, Kampftricks …), im eigenen Zug macht er ohnehin bereit
+            // Handlimit: der Mitspieler zieht noch eine Karte und spielt meist ein paar aus – was über Handlimit + 1 hinausgeht, wirft er
+            // wahrscheinlich ab (Innervate nicht an den, der schon eine volle Hand hat)
+            const tv = t.hand.map(c => handCardValue(s, t, c)).sort((x, y) => y - x), tmax = maxHandSize(s, t) + 1;
+            tv.forEach((v, k) => score += AI_TEAM_HAND * (k < tmax ? v : v * AI_TEAM_OVER));
+            const nR = t.resources.length;
+            score += AI_TEAM_W * (Math.min(nR, 8) * aw(pid, 'res') + Math.max(0, nR - 8));
+            if (s.activePlayer !== i) score += AI_TEAM_W * (aiHoldValue(s, t) + 0.05 * getReadyRes(t));
+        }
+        // Allies des Mitspielers kämpfen für dasselbe Team: fast wie eigene (vorher 0,6 – ein Anhang wie +2/+2 ging immer an den
+        // eigenen Ally, auch wenn der des Mitspielers mehr daraus macht); ein kleiner Vorzug für eigene bleibt als Gleichstandsbrecher
+        const wa = aiOld(pid, 'teamhelp') ? AI_TEAM_W : AI_TEAM_ALLY;
+        alliesOf(t).forEach(a => { if (!doomed.has(a.uid)) score += wa * allyVal(a, true); });
     }
     return score;
 }
-const AI_TEAM_W = 0.6;
+// Mitspieler: Gewicht für Leben/Allies/Ressourcen, Ausscheiden, Handkarten (fast wie eigene – das Team nutzt sie), eigene Karten über dem Handlimit
+const AI_TEAM_W = 0.6, AI_TEAM_OUT = 150, AI_TEAM_HAND = 0.9, AI_TEAM_OVER = 0.25, AI_TEAM_ALLY = 0.9;
+// Allies, die sich nach dem (ersten) Angriff selbst bereit machen – meist gegen Bezahlung oder unter Bedingung: ATK zählt 1,5-fach
+const AI_REATTACK = /When this ally (attacks|exhausts|enters combat) for the first time (each|on each of your) turns?\b[^<]*?\bready (him|her|it|this ally)\b|When this ally deals combat damage to an ally, ready (him|her|it|this ally)\b/i, AI_REATTACK_F = 1.5;
 // Everlasting Cold (Set honor): "At the start of your turn, your hero deals 1 frost damage to attached character, or 2 if that
 // character didn't attack on its controller's last turn." – im Zug des Betroffenen kostet "noch nicht angegriffen" einen
 // Schaden mehr. So greift die KI mit dem verfluchten Charakter an, wenn der Angriff sonst nichts kostet; ob er schadet

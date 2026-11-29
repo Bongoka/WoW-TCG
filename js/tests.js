@@ -2951,6 +2951,11 @@ function runRuleTests() {
         dgGo(s);
         assert(b.hero.id === 17504 && s.raid.stage === 4 && b.hero.damage === 7, 'Level falsch: ' + b.hero.name + ' / Schaden ' + b.hero.damage);
         assert(hpOf(s, b.hero) === 50 && CARDS[b.hero.id].dgFlip === 4, 'Vanessa-Werte falsch');
+        // Vanessa greift mit ihren gedruckten 10 ATK an (vorher 0: Helden-ATK zählte nur über Waffen)
+        assert(atkOf(s, b.hero, { attacking: true }) === 10, 'Vanessa hat nicht 10 ATK: ' + atkOf(s, b.hero, { attacking: true }));
+        { const v = dgRaid('experienced', [17516, 17516], 3), vb = P(v, 2); vb.hero.damage = 7; P(v, 1).hero.damage = 20; P(v, 4).hero.damage = 30; P(v, 4).out = true;
+          const alive = v.pids.filter(i => i !== 2 && !P(v, i).out), dmg = () => alive.reduce((n, i) => n + P(v, i).hero.damage, 0), d0 = dmg(); dgGo(v);
+          assert(vb.hero.id === 17504 && dmg() - d0 >= 10, 'Vanessa macht im Angriff keine 10 Schaden: ' + (dmg() - d0)); }
         const h = dgRaid('heroic'); assert(P(h, 2).hero.id === 17502 && h.raid.stage === 2, 'Heroic startet nicht auf Level 2');
         const l = dgRaid('experienced'); P(l, 1).hero.damage = 9; dgGo(l); assert(P(l, 2).hero.id === 17501, 'Level Up schon bei 9 Schaden');
     });
@@ -3483,6 +3488,87 @@ function runRuleTests() {
         assert(b.graveyard.length >= g0 + 3, "Lich's Phylactery: keine 2 Zusatz-Flips: " + (b.graveyard.length - g0));
         dealDamage(s, { src: P(s, r[0]).hero.uid, tgt: b.hero.uid, amt: 8, dt: 'Fire', ability: true }); wcRun(s);
         assert(!b.hero.armors.some(e => e.id === 17911), "Lich's Phylactery: bei 8 Schaden nicht zerstört");
+    });
+    // Raid/Dungeon-KI (engine.js aiProtectTurn, askProtect; ai.js Mitspieler-Bewertung)
+    if (RAIDS.deadmines) test(272, 'Raid/Dungeon-KI: Protector zählt alle Angriffe des Zuges (wartet auf den Angriff, bei dem Schützen am meisten bringt); Vortritt für den Mitspieler-Protector, der überlebt; ausgeschiedener Mitspieler wiegt schwerer als 1 Leben', () => {
+        const s = dgRaid('experienced', [17531, 17536], 3), B = s.raid.boss; dealOpeningHands(s);
+        s.pids.filter(i => i !== B).forEach(i => { P(s, i).hand = []; });
+        raidBegin(s); autoResolve(s);
+        const m = s.raid.marked, h = P(s, m).hero; assert(m && s.activePlayer === B, 'Kein Dungeon-Zug / MARKED');
+        P(s, B).allies = []; put(s, B, 17511, { joined: 0 }); put(s, B, 17510, { joined: 0 });            // Cookie 3 (Assault), Defias Pirate 4, Defias Envoker 5
+        const order = turnOrder(s).filter(i => i !== B && i !== m);
+        const tri = put(s, order[0], 221), igv = put(s, order[1], 180);                                  // Tristan Rapidstrike 3/3 (zuerst gefragt), Crazy Igvand 0/6
+        h.damage = hpOf(s, h) - 9;
+        for (let g = 0; g < 10 && s.activePlayer === B && !s.gameOver; g++) { const d = fastAiAction(s, B); if (!d || !d.action) break; applyAction(s, d.action, true, B); autoResolve(s); }
+        assert(!P(s, m).out && hpOf(s, h) - h.damage === 6, 'MARKED-Held sollte nur Cookie (3) abbekommen, übrig: ' + (hpOf(s, h) - h.damage));
+        assert(findCharacter(s, igv.uid) && igv.exhausted, 'Crazy Igvand hat nicht geschützt (Vortritt vor Tristan, überlebt den Pirate)');
+        assert(P(s, order[0]).graveyard.some(c => c.uid === tri.uid), 'Tristan Rapidstrike hat den Envoker nicht abgefangen');
+        const e = dgRaid('experienced', [], 3), r = dgRaiders(e), t = P(e, r[1]).hero;
+        t.damage = hpOf(e, t) - 1; const v1 = evaluateState(e, r[0]);
+        P(e, r[1]).out = true; const v2 = evaluateState(e, r[0]);
+        assert(v2 < v1 - 20, 'Ausgeschiedener Mitspieler nicht deutlich schlechter als einer mit 1 Leben: ' + v1.toFixed(1) + ' / ' + v2.toFixed(1));
+    });
+    if (RAIDS.deadmines && RAIDS.onyxia) test(273, 'Raid/Dungeon-KI hilft Mitspielern: Innervate/Energize an den Mitspieler, wenn die eigene Hand sonst überläuft (sonst selbst); Healing Touch auf den fast toten Mitspieler bzw. seinen Ally; Gouge nie auf Mitspieler; Bo’ja macht die Ressourcen des Mitspielers mit Instant bereit; Desperate Block rettet den MARKED-Mitspieler im Dungeon-Zug (gesund: zurückhalten); Mias the Putrid lässt den Boss abwerfen', () => {
+        const mk = (heroes, raid = 'deadmines', mode = 'novice') => {
+            const s = newRaidState(raid, heroes.map(h => randomLegalDeck(h)), 0, RAIDS[raid].dungeon ? { mode } : {}); s.real = false;
+            dealOpeningHands(s); s.pids.forEach(i => { if (!isBoss(s, i)) P(s, i).hand = []; }); return s;
+        };
+        const go = s => { raidBegin(s); autoResolve(s); s.placedResource = true; return s.activePlayer; };
+        const mates = (s, a) => s.pids.filter(i => i !== a && !isBoss(s, i));
+        const card = (s, pid, id) => a => (a.type === 'PLAY_CARD' && P(s, pid).hand[a.handIdx].id === id) || (a.type === 'ACTIVATE' && (findCharacter(s, a.srcUid) || {}).id === id);
+        // Zielwahl wie "Ziel verfeinern" (searchBestActionCore): beste Variante derselben Karte/Kraft nach der Bewertung danach
+        const best = (s, pid, match) => { let b = null; for (const a of getLegalActions(s, pid).filter(match)) { const ns = simApply(s, a, pid); if (!ns) continue; const v = evaluateState(ns, pid); if (!b || v > b.v) b = { a, v }; } return b && b.a; };
+        const tgt = a => (a.targets || []).flat()[0], tgtPid = (s, a) => { const u = tgt(a); return u ? locate(s, u).pid : a.mode; };
+        const ally = [221, 180, 212, 222, 201, 181];                                                     // Alliance-Allies (für Moonshadow/Boris spielbar)
+        for (const [draw, n] of [[23, 4], [6026, 3]]) {                                                    // Innervate (3 Karten), Energize (2)
+            for (const full of draw === 23 ? [true, false] : [true]) {                                    // Energize mit 6 beim Mitspieler: beide Ziele vertretbar (8 Karten, er spielt aus)
+                const s = mk([6, 1, 3]), A = go(s), [B] = mates(s, A);
+                res(s, A, n); res(s, B, 4); hand(s, A, draw); (full ? ally : ally.slice(0, 1)).forEach(id => hand(s, A, id)); if (!full) ally.forEach(id => hand(s, B, id));
+                for (const i of mates(s, -1)) P(s, i).deck.push(221, 212, 180);
+                const a = best(s, A, card(s, A, draw)), w = tgtPid(s, a);
+                assert(full ? mates(s, A).includes(w) : w === A, CARDS[draw].name + (full ? ': volle eigene Hand – Mitspieler sollte ziehen' : ': wenig eigene Karten, Mitspieler 6 – selbst ziehen') + ', Ziel P' + w);
+            }
+        }
+        { const s = mk([6, 1, 3]), A = go(s), [B, C] = mates(s, A); res(s, A, 4); hand(s, A, 22);
+          P(s, A).hero.damage = 6; P(s, B).hero.damage = hpOf(s, P(s, B).hero) - 4; P(s, C).hero.damage = 2;
+          const a = best(s, A, card(s, A, 22)); assert(tgt(a) === P(s, B).hero.uid, 'Healing Touch nicht auf den Mitspieler mit 4 Leben'); }
+        { const s = mk([6, 1, 3]), A = go(s), [B] = mates(s, A); res(s, A, 4); hand(s, A, 22); P(s, A).hero.damage = 3; const fa = put(s, B, 236, { damage: 5 });
+          const a = best(s, A, card(s, A, 22)); assert(tgt(a) === fa.uid, 'Healing Touch nicht auf den fast toten Ally des Mitspielers'); }
+        { const s = mk([7, 1, 3]), A = go(s), [B] = mates(s, A); res(s, A, 3); hand(s, A, 99); const pir = put(s, s.raid.boss, 17511); put(s, B, 249);
+          const a = best(s, A, card(s, A, 99)); assert(tgt(a) === pir.uid, 'Gouge nicht auf den Dungeon-Ally: ' + a.desc); }
+        { const s = mk([4011, 12, 14]), A = go(s), [B] = mates(s, A); res(s, A, 6); for (let i = 0; i < 4; i++) P(s, B).resources.push({ card: makeCardInst(192, false, B), faceUp: false, exhausted: true }); hand(s, B, 1139);
+          const a = best(s, A, x => x.type === 'ACTIVATE' && x.srcUid === P(s, A).hero.uid); assert(a && tgtPid(s, a) === B, "Bo'ja macht nicht die Ressourcen des Mitspielers mit Desperate Block bereit: P" + (a && tgtPid(s, a))); }
+        // Dungeon-Zug: Cookie (3) greift den MARKED-Helden an; ein Mitspieler hält Desperate Block (Prevent 2) mit bereitem Mana
+        for (const left of [3, 30]) {
+            const s = mk([6, 1, 3], 'deadmines', 'experienced'), Bo = s.raid.boss, bd = P(s, Bo);
+            for (const id of [17536, 17531]) { const i = bd.deck.indexOf(id); bd.deck.splice(i, 1); bd.deck.push(id); }
+            raidBegin(s); autoResolve(s); bd.allies = [];
+            const m = s.raid.marked, A = mates(s, m).find(i => i !== Bo), h = P(s, m).hero; res(s, A, 2); hand(s, A, 1139); h.damage = hpOf(s, h) - left;
+            for (let g = 0; g < 10 && s.activePlayer === Bo && !s.gameOver; g++) { const d = fastAiAction(s, Bo); if (!d || !d.action) break; applyAction(s, d.action, true, Bo); autoResolve(s); }
+            const used = P(s, A).graveyard.some(c => c.id === 1139);
+            if (left === 3) assert(used && !P(s, m).out, 'Desperate Block rettet den MARKED-Mitspieler nicht (gespielt: ' + used + ', ausgeschieden: ' + !!P(s, m).out + ')');
+            else assert(!used, 'Desperate Block bei gesundem MARKED-Helden verschwendet');
+        }
+        { const s = mk([16, 12, 14], 'onyxia'); raidBegin(s); autoResolve(s);
+          for (let g = 0; g < 60 && isBoss(s, s.activePlayer); g++) { const q = s.activePlayer, d = fastAiAction(s, q); if (d && d.action && applyAction(s, d.action, true, q)) { autoResolve(s); continue; } if (!applyAction(s, { type: 'END_TURN', actorId: q }, true, q)) advanceTurn(s, true); autoResolve(s); }
+          const A = s.activePlayer, [B] = mates(s, A), Bo = s.raid.boss; assert(!isBoss(s, A), 'Kein Raider-Zug erreicht');
+          s.placedResource = true; res(s, A, 3); hand(s, A, 251); [236, 249, 253].forEach(id => hand(s, B, id));
+          const nb = P(s, Bo).hand.length, nm = P(s, B).hand.length, ns = simApply(s, getLegalActions(s, A).find(card(s, A, 251)), A);
+          assert(P(ns, Bo).hand.length === nb - 1 && P(ns, B).hand.length === nm, 'Mias the Putrid: nicht der Boss wirft ab (Boss ' + nb + '→' + P(ns, Bo).hand.length + ', Mitspieler ' + nm + '→' + P(ns, B).hand.length + ')'); }
+    });
+    if (RAIDS.deadmines) test(274, 'Raid/Dungeon-KI: Anhänge auf Allies von Mitspielern – Mark of the Wild an den Mitspieler-Ally, der mehrmals angreift (Windseer Tarus, Zy\'lah Manslayer), bei gleichen Allies an den eigenen; Corruption nie auf Mitspieler', () => {
+        const mk = heroes => { const s = newRaidState('deadmines', heroes.map(h => randomLegalDeck(h)), 0, { mode: 'novice' }); s.real = false;
+            dealOpeningHands(s); s.pids.forEach(i => { if (!isBoss(s, i)) P(s, i).hand = []; }); raidBegin(s); autoResolve(s); s.placedResource = true; return s; };
+        const best = (s, pid, id) => { let b = null; for (const a of getLegalActions(s, pid).filter(a => a.type === 'PLAY_CARD' && P(s, pid).hand[a.handIdx].id === id)) {
+            const ns = simApply(s, a, pid); if (!ns) continue; const v = evaluateState(ns, pid); if (!b || v > b.v) b = { a, v }; } return b && (b.a.targets || []).flat()[0]; };
+        for (const [mateId, toMate] of [[271, true], [276, true], [221, false]]) {
+            const s = mk([16, 12, 14]), A = s.activePlayer, B = s.pids.find(i => i !== A && !isBoss(s, i));
+            res(s, A, 4); hand(s, A, 24); const own = put(s, A, 221), m = put(s, B, mateId);
+            const t = best(s, A, 24);
+            assert(t === (toMate ? m.uid : own.uid), 'Mark of the Wild: ' + CARDS[mateId].name + ' beim Mitspieler – erwartet ' + (toMate ? 'Mitspieler-Ally' : 'eigener Ally') + ', Ziel ' + ((findCharacter(s, t) || {}).name));
+        }
+        { const s = mk([13, 12, 14]), A = s.activePlayer, B = s.pids.find(i => i !== A && !isBoss(s, i)); res(s, A, 4); hand(s, A, 120); put(s, B, 221); put(s, s.raid.boss, 17511);
+          const t = best(s, A, 120), l = locate(s, t); assert(l && isBoss(s, l.pid), 'Corruption nicht auf eine Dungeon-Karte: ' + (l && l.c.name)); }
     });
     // Online: jeder bekommt seine eigene Sicht (online.js netViewFor/netRedact) – nichts Verdecktes im Datenstrom
     if (typeof netViewFor === 'function') test(241, 'Online: eigene Sicht je Spieler – fremde Hand, verdeckte Ressourcen, Deck-Reihenfolge und fremde Wahl verdeckt; Zuschauer ohne Hand; Wahl über die Position', () => {

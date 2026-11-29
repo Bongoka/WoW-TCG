@@ -1142,7 +1142,7 @@ function respondSpent(s, pid, a) {
 // Einzeln abschaltbar (Messung, welche Änderung wie viel bringt): AI_LEGACY[pid] = { start: true, … } – Merkmale: start
 // (Zugbeginn-Fenster), react (Zug-Vorausschau bei Reaktionen), tempo (Zugende), noHold (kein aiHoldValue in Antwort-Vergleichen),
 // half (halber Haltewert), reactive (Mana für Zugbeginn-Karten halten), cold (Everlasting Cold); Bewertung (ai.js): oppres
-// (gegnerische Ressourcen), handdelay (Handkarten nach Wartezeit), holddef (kleinere Haltewerte defensiver Instants), kwscale (Stealth je ATK, Untargetable anteilig wie bei Forge), lethalprot (Protectors in der Tödlich-Schwelle), plan (Deck-Plan aggro/control, aiDeckPlan), persona (Spielstile der CPU, AI_PERSONAS), readyw (alter fester Bonus für bereiten Helden/bereite Waffe)
+// (gegnerische Ressourcen), handdelay (Handkarten nach Wartezeit), holddef (kleinere Haltewerte defensiver Instants), kwscale (Stealth je ATK, Untargetable anteilig wie bei Forge), lethalprot (Protectors in der Tödlich-Schwelle), plan (Deck-Plan aggro/control, aiDeckPlan), persona (Spielstile der CPU, AI_PERSONAS), readyw (alter fester Bonus für bereiten Helden/bereite Waffe), teamhelp (Raid/Dungeon: Protector über alle Angriffe des Zuges, Vortritt für den besseren Mitspieler-Protector, Mitspieler-Bewertung mit Hand, Ressourcen und Allies), reattack (Allies, die sich nach dem Angriff bereit machen: ATK 1,5-fach)
 const AI_LEGACY = { 1: false, 2: false };
 const aiOld = (pid, f) => AI_LEGACY[pid] === true || !!(AI_LEGACY[pid] && AI_LEGACY[pid][f]);
 function respondOptions(s, pid) {
@@ -3106,6 +3106,13 @@ function askProtect(s) {
     const askers = s.pids ? turnOrder(s).filter(i => prots.some(c => ctrlOf(s, c) === i)) : [b.dpid];
     const who = askers[b.protAsk || 0]; if (who === undefined) { b.step = 'defend'; return; }
     const opts = prots.filter(c => !s.pids || ctrlOf(s, c) === who).map(c => ({ label: tr`${c.name} schützt`, v: c.uid, ai: aiProtectValue(s, c, att, def) }));
+    // Raid/Dungeon: hat ein später gefragter CPU-Mitspieler den besseren Protector, lässt die CPU ihm den Vortritt (sonst schützte der
+    // Erste in Zugreihenfolge, auch wenn sein Ally dabei starb und der Ally des Nächsten überlebt hätte)
+    if (s.pids && !isHuman(s, who) && !aiOld(who, 'teamhelp')) {
+        const later = askers.slice((b.protAsk || 0) + 1).filter(i => !isHuman(s, i));
+        const bl = Math.max(-Infinity, ...prots.filter(c => later.includes(ctrlOf(s, c))).map(c => aiProtectValue(s, c, att, def)));
+        if (bl > 0 && bl > Math.max(...opts.map(o => o.ai))) opts.forEach(o => { o.ai = Math.min(o.ai, -0.01); });
+    }
     opts.push({ label: tr('Durchlassen'), v: '__none', ai: 0 });
     ask(s, { pid: who, prompt: tr`${att.name} greift ${def.name} an. Mit einem Protector blocken?`, src: 'Protector', opts, k: 'E:protectDo', a: {}, keep: true, protect: true });
     flushBatch(s);
@@ -3610,7 +3617,9 @@ function aiProtectValue(s, pr, att, def) {
     const aDefAtk = atkOf(s, pr, { defending: true });
     const attLeft = hpOf(s, att) - (att.damage || 0);
     let v = 0;
-    if (def.type === 'Hero') v += Math.min(aAtk, defLeft) * (defLeft <= aAtk + 4 ? 3 : 0.6) + (aAtk >= defLeft ? 1000 : 0);   // tödlicher Angriff: immer schützen
+    const turn = def.type === 'Hero' ? aiProtectTurn(s, pr, att, def, aAtk, defLeft) : null;
+    if (turn !== null) v += turn;
+    else if (def.type === 'Hero') v += Math.min(aAtk, defLeft) * (defLeft <= aAtk + 4 ? 3 : 0.6) + (aAtk >= defLeft ? 1000 : 0);   // tödlicher Angriff: immer schützen
     else if (aAtk >= defLeft) v += cardValue(s, def);
     // Token, das am Ende dieses Zuges ohnehin zerstört wird (Weldon/Alexi Barov, Barov Peasant Caller), verliert nichts
     const doomed = pr.id === 9004 || (s.pe || []).some(m => m.k === 'peasants9' && m.at === s.turn && m.uids.includes(pr.uid));
@@ -3625,6 +3634,33 @@ function aiProtectValue(s, pr, att, def) {
         return att.type === 'Hero' && aDefAtk > 0 && !more ? aDefAtk * 0.5 : -1;
     }
     return v;
+}
+// Raid/Dungeon: der Angreifer greift in seinem Zug meist mehrmals an – im Dungeon greifen alle Dungeon-Charaktere nacheinander den
+// MARKED-Helden an. Ein einzelner Angriff ist dann oft nicht tödlich, alle zusammen schon: vorher liess die KI z. B. Cookie (10) bei
+// 11 Leben durch, obwohl ein Mitspieler-Protector bereitstand, und die drei kleinen Angriffe danach töteten den Helden.
+// Gezählt werden die übrigen bereiten Angreifer, die diesen Helden angreifen können, und die übrigen bereiten Protectors der
+// Seite des Helden (fangen die stärksten Angriffe ohne Stealth ab, CR 602.2a). Ergebnis: Wert für den Helden, null = nur ein Angriff
+function aiProtectTurn(s, pr, att, def, aAtk, defLeft) {
+    const ap = ctrlOf(s, att), P = getPlayer(s, ap);
+    if (!s.pids || s.activePlayer !== ap || aiOld(ctrlOf(s, pr), 'teamhelp')) return null;
+    const rest = [];
+    for (const c of [P.hero, ...alliesOf(P)]) {
+        if (c.uid === att.uid || !canAttackNow(s, c, P) || !attackTargets(s, c).some(d => d.uid === def.uid)) continue;
+        const x = atkOf(s, c, { attacking: true, target: def }); if (x > 0) rest.push({ x, st: hasStealth(s, c) });
+    }
+    if (!rest.length) return null;
+    const others = friendPids(s, ctrlOf(s, def)).flatMap(i => partyOf(getPlayer(s, i))).filter(c => c.uid !== pr.uid && c.uid !== def.uid && !c.exhausted
+        && hasProtector(s, c) && active(s, c) && !hasTM(s, c, 'cantProtect') && !kwHas(s, c, 'cantProtect')).length;
+    const blk = rest.filter(r => !r.st).map(r => r.x).sort((a, b) => b - a), top = n => blk.slice(0, n).reduce((a, x) => a + x, 0);
+    const sum = rest.reduce((a, r) => a + r.x, 0);
+    const notNow = aAtk + sum - top(others + 1);     // jetzt durchlassen: pr fängt später einen der übrigen Angriffe ab
+    const now = sum - top(others);                   // jetzt schützen
+    // Allein tödlich: immer schützen (wie bisher) – auch wenn die Vorausschau den Helden ohnehin fallen sieht, können Mitspieler
+    // bis dahin noch heilen oder Schaden verhindern
+    if (aAtk >= defLeft || (notNow >= defLeft && now < defLeft)) return 1000;   // … oder nur Schützen jetzt rettet den Helden
+    const gain = notNow - now;                       // in diesem Zug verhinderter Schaden am Helden
+    if (gain <= 0) return -2;                        // pr lieber für einen stärkeren Angriff aufheben (−2: auch mit +1 fürs Überleben unter "Durchlassen")
+    return gain * (defLeft - notNow <= 4 ? 3 : 0.6);
 }
 // KI-Entscheidungen (Ja/Nein, Ziel, Modus …): jede Option in einer Kopie durchspielen und die Spiellage danach bewerten
 // (evaluateState) statt nur Faustregeln (o.ai) – z. B. Gladiator Kileana, die zwei gegnerische Allies mit 1 Leben erledigt.

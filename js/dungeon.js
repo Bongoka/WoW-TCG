@@ -168,6 +168,9 @@ ASSAULT_EXTRA.push((s, c) => {
 });
 // Building Her Forces: +5 ATK / +5 health
 STAT_MODS.push((s, c, kind) => (kind === 'atk' || kind === 'hp') && isDungeon(s) && c && isAllyLike(c) ? 5 * allPl(s).flatMap(p => p.ongoing).filter(o => o.id === dgId(21) && o.attachedTo === c.uid).length : 0);
+// Gedruckter ATK-Wert des Dungeon-Helden (Vanessa VanCleef: 10 [Melee]) – Helden haben sonst keinen eigenen ATK (atkOf zählt bei
+// Helden nur Waffen und Boni), Vanessa machte so im Kampf 0 Schaden. Die übrigen Dungeon-Helden haben 0 ATK und Assault.
+STAT_MODS.push((s, c, kind) => kind === 'atk' && c && c.type === 'Hero' && isDungeon(s) && dgMine(s, c) ? (CARDS[c.id] || {}).atk || 0 : 0);
 // Ogre Bodyguard: "While this ally is ready, prevent all damage that would be dealt to him."
 DMG_PREVENT_ALL.push((s, t) => isDungeon(s) && !!t && t.id === dgId(16) && !t.exhausted && active(s, t));
 // Cookie's Stirring Stick: der Dungeon-Held schlägt nur beim ersten Angriff jedes Zuges zu (nicht bei der Verteidigung)
