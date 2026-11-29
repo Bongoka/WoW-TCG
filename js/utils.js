@@ -1,3 +1,7 @@
+// Fenstergröße zwischengespeichert (VP.w/VP.h): innerWidth/innerHeight erzwingen ein sofortiges Layout, wenn sich gerade etwas
+// geändert hat – in Bildschleifen und render teuer (Tablet, bin/perfprobe.js). Ändert sich nur mit resize.
+const VP = { w: 0, h: 0 };
+if (typeof window !== 'undefined' && window.addEventListener) { const vpUpd = () => { VP.w = window.innerWidth; VP.h = window.innerHeight; }; vpUpd(); window.addEventListener('resize', vpUpd, true); }
 // JS-Fehler sichtbar melden, ohne die Bedienung zu blockieren: Banner lässt Klicks durch, schließbar, blendet nach 12 s aus
 window.onerror = function(msg, url, line) {
     const b = document.getElementById("error-banner");

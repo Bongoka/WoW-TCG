@@ -4920,3 +4920,4 @@ Tokens small/*
 
 # Wrangler (Cloudflare): lokaler Cache und Testdaten des Online-Servers
 .wrangler/
+/perf-out/

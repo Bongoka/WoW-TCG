@@ -69,6 +69,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-11-29', [
+            ['Leistung: Weniger Akku und Wärme auf Tablets – pulsierende Leuchtränder (Zug-Leuchten, Ziele, Orte, wenig Leben, Formen, Zug-beenden-Knopf), die Glut und der Logo-Glanz im Hauptmenü laufen jetzt auf dem Grafikchip statt jedes Bild neu gezeichnet zu werden; ein paar Prüfungen im Hintergrund sind deutlich billiger',
+             'Performance: less battery drain and heat on tablets – pulsing glows (turn glow, targets, locations, low health, forms, end turn button), the embers and the logo shine in the main menu now run on the graphics chip instead of being redrawn every frame; a few background checks are much cheaper'],
             ['The Deadmines: Vanessa VanCleef greift jetzt mit ihren gedruckten 10 ATK an (vorher 0 Schaden im Kampf)',
              'The Deadmines: Vanessa VanCleef now attacks with her printed 10 ATK (she dealt 0 combat damage before)'],
             ['Raid und Dungeon: CPU-Raider helfen sich besser – Protectors schützen Mitspieler auch dann, wenn erst alle Angriffe des Zuges zusammen tödlich wären, und warten auf den Angriff, bei dem Schützen am meisten bringt; der Mitspieler, dessen Protector überlebt, hat Vortritt; ein drohender Tod eines Mitspielers wiegt für die CPU jetzt deutlich schwerer (Heilen, Schaden verhindern); Karten ziehen (Innervate & Co.) bekommt der Spieler, der sie nutzen kann, statt sie abzuwerfen, und Ressourcen macht die CPU bei dem Mitspieler bereit, der damit im fremden Zug antworten kann; Stärkungen wie Mark of the Wild bekommt auch der Ally eines Mitspielers, wenn er mehr daraus macht (z. B. weil er mehrmals pro Zug angreift)',

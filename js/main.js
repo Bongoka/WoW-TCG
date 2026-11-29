@@ -900,7 +900,10 @@ function bootGame() {
     const soundBtn = document.getElementById("btn-sound");
     const updSound = () => { soundBtn.textContent = sfx.muted ? tr("Sound Aus") : tr("Sound An"); };
     try { sfx.muted = localStorage.getItem('wow_tcg_muted') === '1'; } catch (e) {}
-    soundBtn.onclick = () => { sfx.muted = !sfx.muted; try { localStorage.setItem('wow_tcg_muted', sfx.muted ? '1' : '0'); } catch (e) {} updSound(); };
+    soundBtn.onclick = () => { sfx.muted = !sfx.muted; try { localStorage.setItem('wow_tcg_muted', sfx.muted ? '1' : '0'); } catch (e) {} updSound();
+        // Ton aus: Musik sofort wie bisher anhalten (deren Lautstärke-Timer prüfen in der ruhigen Phase nur noch selten)
+        if (sfx.muted && typeof MM_MUSIC !== 'undefined' && MM_MUSIC.el && !MM_MUSIC.el.paused) MM_MUSIC.el.pause();
+        if (sfx.muted && typeof RM !== 'undefined' && RM.cur && !RM.cur.dead && typeof raidMusicFade === 'function') raidMusicFade(RM.cur, 0.5); };
     updSound();
     const diffSel = document.getElementById("cfg-difficulty");
     try { const d = localStorage.getItem('wow_tcg_difficulty'); if (d && [...diffSel.options].some(o => o.value === d)) diffSel.value = d; } catch (e) {}
@@ -928,12 +931,13 @@ document.addEventListener('visibilitychange', wakeUpdate);
 // Liegt ein deckendes Vollbild-Fenster über dem Spielfeld (Hauptmenü, Deck-Builder, Deck-Übersicht, Booster, Simulation,
 // Roguelike), wird das Spielfeld unsichtbar geschaltet. Sonst zeichnet der Browser das verdeckte Brett weiter mit: auf dem
 // Tablet (hohe Pixeldichte) reichte dann der Grafikspeicher nicht und Karten im Fenster blieben leer (Chrome: "tile memory limits exceeded").
-const COVER_SEL = '#main-menu, #deck-builder-modal, #deck-overview-modal, #booster-modal, #sim-modal, #rl-root';
+const COVER_IDS = ['main-menu', 'deck-builder-modal', 'deck-overview-modal', 'booster-modal', 'sim-modal', 'rl-root'];   // je ID statt querySelectorAll mit Liste: die lief über den ganzen DOM (Tablet bis 10 ms, 4× je Sekunde)
 setInterval(() => {
     const arena = document.getElementById('arena'); if (!arena) return;
-    const covered = [...document.querySelectorAll(COVER_SEL)].some(e => {
-        const cs = getComputedStyle(e);
+    const covered = COVER_IDS.map(id => document.getElementById(id)).filter(Boolean).some(e => {
+        if (e.style.display === 'none') return false;                                        // per Inline-Stil zu: ohne Stil-Abfrage überspringen
         if (e.id === 'main-menu' && e.classList.contains('has-board')) return false;           // Hauptmenü mit Partie dahinter: Spielfeld scheint abgedunkelt durch
+        const cs = getComputedStyle(e);
         return cs.display !== 'none' && cs.visibility !== 'hidden' && +cs.opacity > .99 && !e.classList.contains('out');
     });
     const v = covered ? 'hidden' : '';

@@ -461,12 +461,18 @@ async function raidMusic(kind) {
     if (gone()) { a.pause(); return; }
     const t0 = performance.now(), len = p[2];
     // Timer statt requestAnimationFrame: endet auch im Hintergrund-Tab sicher
-    me.iv = setInterval(() => {
+    // Beim Ein-/Ausblenden alle 50 ms, dazwischen (Lautstärke konstant) höchstens alle 500 ms – spart ~18 Weckrufe je Sekunde
+    // über die ganze Stücklänge; Ton aus blendet direkt aus (main.js, Sound-Knopf). me.iv: clearInterval in raidMusicFade löscht auch Timeouts
+    const tick = () => {
+        if (me.dead) return;
         const t = (performance.now() - t0) / 1000;
         if (t >= len || a.ended) { raidMusicFade(me, 0); return; }
         if (!G || !G.raid || sfx.muted) { raidMusicFade(me, 0.5); return; }                       // Raid verlassen / Ton aus
         a.volume = RM_VOL * Math.max(0, Math.min(1, t / RM_IN, (len - t) / RM_OUT));
-    }, 50);
+        const hold = len - RM_OUT - t;                                                             // Sekunden bis zum Ausblenden
+        me.iv = setTimeout(tick, t < RM_IN || hold <= 0 ? 50 : Math.max(50, Math.min(500, hold * 1000)));
+    };
+    me.iv = setTimeout(tick, 50);
 }
 // Bei jeder Anzeige: Held eines Raiders fällt auf 30 % Leben (einmal je Held, nach Heilung über 50 % wieder), Spielende
 function raidMusicWatch() {

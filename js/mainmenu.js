@@ -3,14 +3,14 @@
 // Hintergrund: Spielmatten aus "backgrounds/" (klar, nicht abgedunkelt), wechseln langsam und folgen der Maus (Parallax),
 // davor aufsteigende Glut. Links Titel + Knöpfe, rechts die Deck-Box „Meine Decks“ (Deck-Übersicht) und ein Booster-Stapel.
 // ============================================================================
-const MM = { el: null, raf: 0, frame: 0, covered: undefined, mx: 0, my: 0, tx: 0, ty: 0, bgTimer: 0, bgFiles: null, bgFront: 0, sparks: [] };
+const MM = { el: null, raf: 0, hot: 0, run: false, spT: 0, obs: null, covered: undefined, mx: 0, my: 0, tx: 0, ty: 0, bgTimer: 0, bgFiles: null, bgFront: 0, sparks: [] };
 
 function mmBuild() {
     if (MM.el) return MM.el;
     const el = document.createElement('div'); el.id = 'main-menu';
     el.innerHTML = `
         <div class="mm-bg"><div class="mm-bg-layer"></div><div class="mm-bg-layer"></div></div>
-        <canvas class="mm-sparks"></canvas>
+        <div class="mm-sparks"></div>
         <div class="mm-shade"></div>
         <div class="mm-content">
             <div class="mm-left">
@@ -36,7 +36,7 @@ function mmBuild() {
     document.body.appendChild(el);
     MM.el = el;
     el.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', e => mmAction(b, b.dataset.a, e)));
-    el.addEventListener('pointermove', e => { MM.mx = e.clientX / innerWidth - .5; MM.my = e.clientY / innerHeight - .5; });
+    el.addEventListener('pointermove', e => { MM.mx = e.clientX / innerWidth - .5; MM.my = e.clientY / innerHeight - .5; mmWake(0); });
     // Deck-Box und Booster neigen sich der Maus zu
     el.querySelectorAll('.mm-prop').forEach(p => p.addEventListener('pointermove', e => {
         if (e.pointerType === 'touch') return;                                          // Touch: kein Neigen (jede Bewegung zeichnete die Booster mit Schatten-Filter neu → Ruckeln)
@@ -74,7 +74,7 @@ function openMainMenu(boot) {
     document.body.classList.remove('side-open', 'pf-game');                              // Menü: Hochformat-Hinweis wieder an
     try { if (document.fullscreenElement || document.webkitFullscreenElement) screen.orientation.lock('landscape').catch(() => {}); } catch (e) {}   // Menü: im Vollbild wieder Querformat
     if (!G) mmBackground(true); else { clearInterval(MM.bgTimer); MM.bgTimer = 0; }
-    if (!MM.raf) MM.raf = requestAnimationFrame(mmTick);
+    mmWatch(true); mmWake(800);
 }
 function mmHide() {
     if (!MM.el || MM.el.style.display === 'none') return;
@@ -84,7 +84,7 @@ function mmHide() {
     try { screen.orientation.unlock(); } catch (e) {}                                   // Vollbild-Sperre aufs Querformat lösen
     MM.el.classList.remove('in'); MM.el.classList.add('out');
     clearInterval(MM.bgTimer); MM.bgTimer = 0;
-    setTimeout(() => { if (MM.el.classList.contains('out')) { MM.el.style.display = 'none'; cancelAnimationFrame(MM.raf); MM.raf = 0; } }, 450);
+    setTimeout(() => { if (MM.el.classList.contains('out')) { MM.el.style.display = 'none'; cancelAnimationFrame(MM.raf); MM.raf = 0; mmWatch(false); mmSparksRun(false); } }, 450);
 }
 // Esc im Hauptmenü: offenes Unterfenster schließen, sonst zurück in die laufende Partie
 function mmEscape() {
@@ -204,10 +204,6 @@ function mmBackground(first) {
     clearInterval(MM.bgTimer);
     MM.bgTimer = setInterval(() => show(files.length || ((typeof MATCH_BG !== 'undefined' ? MATCH_BG.files : []).length)), 60000);   // Matte wechselt einmal pro Minute (so lange dauert auch der langsame Zoom)
 }
-function mmBurst(x, y) {
-    for (let i = 0; i < 18; i++) { const a = Math.random() * Math.PI * 2, v = 2 + Math.random() * 4;
-        MM.sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1.5, life: 1, r: 1 + Math.random() * 2.2, burst: true }); }
-}
 // Liegt ein (fast) undurchsichtiges Vollbild-Fenster über dem Menü (Deck-Übersicht, Deck-Builder, Booster, Roguelike …),
 // wird das Menü unsichtbar und die Glut pausiert: Tablets (hohe Pixeldichte) gehen sonst die Grafik-Kacheln aus und das Fenster
 // wird nur teilweise gezeichnet (Xiaomi Pad 7: untere Hälfte samt Schließen-Knopf fehlte).
@@ -232,48 +228,113 @@ function mmSparkSprite() {
     c.fillStyle = g; c.fillRect(0, 0, S * 2, S * 2);
     return (MM.spr = cv);
 }
-function mmTick() {
-    MM.raf = requestAnimationFrame(mmTick);
-    if (!MM.el || MM.el.style.display === 'none') return;
-    // Verdeckt: jedes Bild prüfen (sonst schien beim Schließen des Fensters bis zu 5 Bilder lang das Spielfeld durch)
-    if (++MM.frame % 5 === 0 || MM.covered !== false) {
-        MM.covered = mmCovered();
-        MM.el.style.visibility = MM.covered ? 'hidden' : '';
+// Glut als GPU-Animation: jeder Funke ist ein Element mit vorausberechneter Bahn (Web-Animation aus transform/opacity) –
+// dieselben Formeln wie früher je Bild (60-Hz-Schritte), aber der Compositor bewegt sie; der Hauptthread rechnet nur beim Entstehen.
+// Früher: Canvas jedes Bild neu (Tablet, 120 Hz: ~16 % Hauptthread + ~12 % Compositor, bin/perfprobe.js).
+function mmSparkUrl() { return MM.sprUrl || (MM.sprUrl = mmSparkSprite().toDataURL()); }
+function mmSparkAdd(s) {
+    const box = MM.sbox || (MM.sbox = MM.el.querySelector('.mm-sparks'));
+    const R = s.r * 4, ms = 1000 / 60, pts = [], step = s.burst ? 2 : 15;
+    // Bahn wie früher: je Bild erst bewegen, dann (falls noch lebendig) zeichnen
+    for (;;) {
+        s.x += s.vx + (s.burst ? 0 : Math.sin((s.y + s.r * 40) / 90) * .12); s.y += s.vy;
+        if (s.burst) { s.vy += .12; s.vx *= .96; s.life -= .03; } else s.life -= .0011;
+        if (s.life <= 0 || s.y < -20) break;
+        pts.push([s.x - R, s.y - R, Math.min(1, s.life * 1.4) * (s.burst ? 1 : .8)]);
     }
-    if (MM.covered) return;
-    // Alle Bewegungen nach Zeit (ausgelegt auf 60 Hz): bei 90/120/144 Hz gleich schnell, nur flüssiger
-    const now = performance.now(), f = Math.min(4, Math.max(0, (now - (MM.tPrev && now - MM.tPrev < 200 ? MM.tPrev : now - 16.667)) / 16.667)); MM.tPrev = now;
-    // Parallax: Hintergrund folgt der Maus träge, die Glut davor stärker (Tiefe)
-    const kp = 1 - Math.pow(1 - .015, f);
-    MM.tx += (MM.mx - MM.tx) * kp; MM.ty += (MM.my - MM.ty) * kp;
-    // Verschiebung direkt als transform der beiden Ebenen (gleiche Werte wie --px/--py in style.css): eine geerbte
-    // Variable am Menü ließe jedes Bild den Stil des ganzen Menüs neu berechnen (Tablet: ~3,5 ms pro Bild beim Berühren)
-    const pxs = MM.tx.toFixed(4), pys = MM.ty.toFixed(4);
-    if (pxs !== MM.pxs || pys !== MM.pys) {
-        MM.pxs = pxs; MM.pys = pys;
-        const bg = MM.bgEl || (MM.bgEl = MM.el.querySelector('.mm-bg')), pr = MM.prEl || (MM.prEl = MM.el.querySelector('.mm-props'));
-        if (bg) bg.style.transform = `translate3d(${(MM.tx * -16).toFixed(2)}px, ${(MM.ty * -10).toFixed(2)}px, 0)`;
-        if (pr) pr.style.transform = `translate3d(${(MM.tx * 8).toFixed(2)}px, ${(MM.ty * 5).toFixed(2)}px, 0)`;
-    }
-    const cv = MM.cv || (MM.cv = MM.el.querySelector('.mm-sparks')), dpr = Math.min(2, devicePixelRatio || 1);
-    if (cv.width !== innerWidth * dpr) { cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; }
-    const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, innerWidth, innerHeight);
-    if (MM.sparks.filter(s => !s.burst).length < 28 && Math.random() < 1 - Math.pow(1 - .12, f))
-        MM.sparks.push({ x: Math.random() * innerWidth, y: innerHeight + 10, vx: (Math.random() - .5) * .15, vy: -(.15 + Math.random() * .35), life: 1, r: .8 + Math.random() * 2, depth: .4 + Math.random() * .9 });
-    c.globalCompositeOperation = 'lighter';
-    const spr = mmSparkSprite(), d96 = Math.pow(.96, f);
-    MM.sparks = MM.sparks.filter(s => {
-        s.x += (s.vx + (s.burst ? 0 : Math.sin((s.y + s.r * 40) / 90) * .12)) * f; s.y += s.vy * f;
-        if (s.burst) { s.vy += .12 * f; s.vx *= d96; s.life -= .03 * f; } else s.life -= .0011 * f;
-        if (s.life <= 0 || s.y < -20) return false;
-        const px = s.burst ? 0 : -MM.tx * 26 * s.depth, py = s.burst ? 0 : -MM.ty * 16 * s.depth;
-        // Vorgezeichneter Verlauf (gleiche Farbstufen) mit Deckkraft al statt je Funke und Frame ein neuer Verlauf
-        const al = Math.min(1, s.life * 1.4) * (s.burst ? 1 : .8), R = s.r * 4;
-        c.globalAlpha = al; c.drawImage(spr, s.x + px - R, s.y + py - R, R * 2, R * 2);
-        return true;
+    if (!pts.length) return;
+    const N = pts.length, idx = [];
+    for (let i = 0; i < N; i += step) idx.push(i);
+    if (idx[idx.length - 1] !== N - 1) idx.push(N - 1);
+    const outer = document.createElement('i'), inner = document.createElement('i');
+    outer.className = 'mm-spark'; inner.style.cssText = `width:${2 * R}px;height:${2 * R}px;background-image:url(${mmSparkUrl()})`;
+    outer.appendChild(inner); box.appendChild(outer);
+    s.el = outer;
+    if (!s.burst) outer.style.transform = `translate(${(-MM.tx * 26 * s.depth).toFixed(2)}px, ${(-MM.ty * 16 * s.depth).toFixed(2)}px)`;   // Parallax (nur bei Mausbewegung neu)
+    const at = i => ({ transform: `translate(${pts[i][0].toFixed(2)}px, ${pts[i][1].toFixed(2)}px)`, opacity: pts[i][2] });
+    // Jedes Bild steht bis zum nächsten (wie früher); das letzte bis zum Ende, dann ist der Funke weg
+    s.inner = inner; s.kf = idx.map(i => ({ offset: i / N, ...at(i) })).concat([{ offset: 1, ...at(N - 1) }]); s.dur = N * ms; s.t = 0;
+    MM.sparks.push(s);
+    if (MM.run) mmSparkAnim(s);
+}
+// Animation (neu) starten ab s.t. Angehalten wird durch Entfernen (Stelle in s.t gemerkt): eine pausierte Web-Animation
+// erzwang auf dem Tablet weiter 120 Bilder/s im Hauptthread, auch bei ausgeblendetem Menü.
+function mmSparkAnim(s) {
+    s.anim = s.inner.animate(s.kf, { duration: s.dur, easing: 'linear' });
+    s.anim.currentTime = s.t;
+    s.anim.onfinish = () => { s.el.remove(); MM.sparks = MM.sparks.filter(x => x !== s); };
+}
+function mmBurst(x, y) {
+    for (let i = 0; i < 18; i++) { const a = Math.random() * Math.PI * 2, v = 2 + Math.random() * 4;
+        mmSparkAdd({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1.5, life: 1, r: 1 + Math.random() * 2.2, burst: true }); }
+}
+// Neue Funken wie früher: je Bild mit 12 % Wahrscheinlichkeit, solange weniger als 28 schweben – als Wartezeit gezogen (gleiche Verteilung)
+function mmSparkSpawn() {
+    clearTimeout(MM.spT); MM.spT = 0; if (!MM.run) return;
+    if (MM.sparks.filter(s => !s.burst).length < 28)
+        mmSparkAdd({ x: Math.random() * innerWidth, y: innerHeight + 10, vx: (Math.random() - .5) * .15, vy: -(.15 + Math.random() * .35), life: 1, r: .8 + Math.random() * 2, depth: .4 + Math.random() * .9 });
+    const frames = Math.max(1, Math.ceil(Math.log(1 - Math.random()) / Math.log(1 - .12)));
+    MM.spT = setTimeout(mmSparkSpawn, frames * 1000 / 60);
+}
+// Glut läuft nur, solange das Menü sichtbar und nicht verdeckt ist (sonst angehalten, wie früher)
+function mmSparksRun(on) {
+    if (MM.run === on) return; MM.run = on;
+    MM.sparks.forEach(s => {
+        if (on) { if (!s.anim) mmSparkAnim(s); }
+        else if (s.anim) { s.t = s.anim.currentTime || 0; s.anim.onfinish = null; s.anim.cancel(); s.anim = null; }
     });
-    c.globalAlpha = 1;
-    c.globalCompositeOperation = 'source-over';
+    if (on) mmSparkSpawn(); else { clearTimeout(MM.spT); MM.spT = 0; }
+}
+// Verdeckt-Prüfung und Parallax laufen nur, solange sich etwas ändert: nach DOM-Änderungen oder Übergängen außerhalb des Menüs
+// jedes Bild (wie früher, damit beim Schließen eines Fensters kein Bild lang das Spielfeld durchscheint), bei Mausbewegung,
+// bis der Hintergrund nachgezogen hat. Sonst steht die Schleife – das Menü kostet im Stillstand fast nichts.
+function mmWake(ms) {
+    MM.hot = Math.max(MM.hot || 0, performance.now() + ms);
+    if (!MM.raf && MM.el && MM.el.style.display !== 'none') MM.raf = requestAnimationFrame(mmTick);
+}
+function mmCoverCheck() {
+    const c = mmCovered();
+    if (c !== MM.covered) { MM.covered = c; MM.el.style.visibility = c ? 'hidden' : ''; }
+    mmSparksRun(!c);
+}
+function mmWatch(on) {
+    if (!on) { if (MM.obs) MM.obs.disconnect(); return; }
+    if (!MM.obs) {
+        const outside = n => !!n && !(MM.el && MM.el.contains(n));
+        MM.obs = new MutationObserver(list => {
+            if (!list.some(m => outside(m.target))) return;
+            if (MM.el.style.display !== 'none') { mmCoverCheck(); mmWake(700); }       // sofort (vor dem nächsten Bild) und noch eine Weile jedes Bild
+        });
+        const ev = (t, ms) => document.addEventListener(t, e => { if (outside(e.target) && MM.el.style.display !== 'none') mmWake(ms); }, true);
+        ev('transitionrun', 1500); ev('animationstart', 1500); ev('transitionend', 150); ev('animationend', 150);
+    }
+    MM.obs.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
+}
+function mmTick() {
+    MM.raf = 0;
+    if (!MM.el || MM.el.style.display === 'none') return;
+    const now = performance.now();
+    mmCoverCheck();
+    let more = now < MM.hot || MM.covered !== false;
+    if (!MM.covered) {
+        // Alle Bewegungen nach Zeit (ausgelegt auf 60 Hz): bei 90/120/144 Hz gleich schnell, nur flüssiger
+        const f = Math.min(4, Math.max(0, (now - (MM.tPrev && now - MM.tPrev < 200 ? MM.tPrev : now - 16.667)) / 16.667)); MM.tPrev = now;
+        // Parallax: Hintergrund folgt der Maus träge, die Glut davor stärker (Tiefe)
+        const kp = 1 - Math.pow(1 - .015, f);
+        MM.tx += (MM.mx - MM.tx) * kp; MM.ty += (MM.my - MM.ty) * kp;
+        // Verschiebung direkt als transform der Ebenen (gleiche Werte wie --px/--py in style.css): eine geerbte
+        // Variable am Menü ließe jedes Bild den Stil des ganzen Menüs neu berechnen (Tablet: ~3,5 ms pro Bild beim Berühren)
+        const pxs = MM.tx.toFixed(4), pys = MM.ty.toFixed(4);
+        if (pxs !== MM.pxs || pys !== MM.pys) {
+            MM.pxs = pxs; MM.pys = pys;
+            const bg = MM.bgEl || (MM.bgEl = MM.el.querySelector('.mm-bg')), pr = MM.prEl || (MM.prEl = MM.el.querySelector('.mm-props'));
+            if (bg) bg.style.transform = `translate3d(${(MM.tx * -16).toFixed(2)}px, ${(MM.ty * -10).toFixed(2)}px, 0)`;
+            if (pr) pr.style.transform = `translate3d(${(MM.tx * 8).toFixed(2)}px, ${(MM.ty * 5).toFixed(2)}px, 0)`;
+            for (const s of MM.sparks) if (!s.burst && s.el) s.el.style.transform = `translate(${(-MM.tx * 26 * s.depth).toFixed(2)}px, ${(-MM.ty * 16 * s.depth).toFixed(2)}px)`;
+        }
+        if (Math.abs(MM.mx - MM.tx) > 1e-4 || Math.abs(MM.my - MM.ty) > 1e-4) more = true;   // noch nicht nachgezogen
+    } else MM.tPrev = 0;
+    if (more) MM.raf = requestAnimationFrame(mmTick);
 }
 document.getElementById('btn-main-menu').onclick = () => openMainMenu();
 
@@ -289,11 +350,16 @@ function mmMusicStart() {
         ['pointerdown', 'keydown'].forEach(t => removeEventListener(t, mmMusicStart, true));
         const t0 = performance.now();
         // Timer statt requestAnimationFrame: läuft auch im Hintergrund-Tab weiter, die Musik endet sicher nach 35 s
-        const iv = setInterval(() => {
+        // Beim Ein-/Ausblenden alle 50 ms, dazwischen (Lautstärke konstant) höchstens alle 500 ms – spart ~20 Weckrufe je Sekunde;
+        // Ton aus hält die Musik direkt an (main.js, Sound-Knopf)
+        const tick = () => {
             const t = (performance.now() - t0) / 1000;
-            if (a.paused || t >= MM_MUSIC.len || (typeof sfx !== 'undefined' && sfx.muted)) { a.pause(); clearInterval(iv); return; }
+            if (a.paused || t >= MM_MUSIC.len || (typeof sfx !== 'undefined' && sfx.muted)) { a.pause(); return; }
             a.volume = MM_MUSIC.vol * Math.max(0, Math.min(1, t / MM_MUSIC.fadeIn, (MM_MUSIC.len - t) / 4));   // kurz ein-, 4 s ausblenden
-        }, 50);
+            const hold = MM_MUSIC.len - 4 - t;                                                 // Sekunden bis zum Ausblenden
+            setTimeout(tick, t < MM_MUSIC.fadeIn || hold <= 0 ? 50 : Math.max(50, Math.min(500, hold * 1000)));
+        };
+        setTimeout(tick, 50);
     }).catch(() => {});
 }
 mmMusicStart();

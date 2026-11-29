@@ -355,10 +355,7 @@ code { background: #000; padding: 1px 4px; border-radius: 3px; color: var(--gold
 @keyframes hpHit { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-3px); } 50% { transform: translateX(3px); } 75% { transform: translateX(-1px); } }
 @keyframes hpHeal { 0% { filter: none; } 35% { filter: brightness(1.8) drop-shadow(0 0 6px #86efac); background: #86efac; } 100% { filter: none; } }
 /* Wenig Leben: auffällig rot pulsierend, kritisch noch stärker */
-.hp-bar.low .hp-track { border-color: #ef4444; animation: hpLow 1.2s ease-in-out infinite; }
-.hp-bar.critical .hp-track { animation: hpCrit .6s ease-in-out infinite; }
-@keyframes hpLow { 50% { box-shadow: 0 0 12px 3px rgba(239,68,68,.85); } }
-@keyframes hpCrit { 50% { box-shadow: 0 0 20px 7px rgba(239,68,68,1); border-color: #fecaca; } }
+.hp-bar.low .hp-track { border-color: #ef4444; }   /* Pulsieren: weiter unten (.hp-tw) */
 #bot-hand { position: absolute; left: 50%; bottom: 0; width: min(64%, 1100px); flex: none;
     transform: translate(-50%, 64%); transition: transform .3s cubic-bezier(.2, .8, .2, 1); z-index: 900; }
 #bot-hand.hand-up { transform: translate(-50%, 0); }
@@ -370,9 +367,8 @@ code { background: #000; padding: 1px 4px; border-radius: 3px; color: var(--gold
     color: #1a1208; background: var(--ti-c); box-shadow: 0 0 18px var(--ti-c); transform: translateY(-50%); }
 #turn-indicator.me { --ti-c: #facc15; } #turn-indicator.cpu { --ti-c: #ef4444; }
 #turn-indicator.cpu span { color: #fff; }
-.hero-dock.turn-active .card-wrapper .card-visual { animation: turnGlow 1.6s ease-in-out infinite; }
+/* Zug-Leuchten (--tg): als Ebenen unter der Karte, siehe cards.css "Pulsierende Leuchtränder" */
 #bot-dock.turn-active { --tg: #facc15; } #top-dock.turn-active { --tg: #ef4444; }
-@keyframes turnGlow { 0%, 100% { box-shadow: 0 0 0 0.9cqw var(--tg), 0 0 4cqw var(--tg); } 50% { box-shadow: 0 0 0 1.2cqw var(--tg), 0 0 9cqw var(--tg); } }
 #btn-end-turn.cpu-turn { color: #fca5a5; border-color: #7a2d2d; }
 
 /* Großer End-Turn-Button, wenn nichts Sinnvolles mehr möglich ist */
@@ -380,7 +376,9 @@ code { background: #000; padding: 1px 4px; border-radius: 3px; color: var(--gold
     padding: 16px 52px; font: 900 26px/1 Georgia, serif; letter-spacing: 2px; color: #1a1208; border: 3px solid #fde68a; border-radius: 40px;
     background: linear-gradient(180deg, #fde047, #ca8a04); box-shadow: 0 0 30px rgba(250,204,21,.8), 0 8px 20px rgba(0,0,0,.7); animation: endPulse 1.4s ease-in-out infinite; }
 #big-end-turn:hover { filter: brightness(1.12); }
-@keyframes endPulse { 50% { box-shadow: 0 0 50px rgba(250,204,21,1), 0 8px 20px rgba(0,0,0,.7); transform: translate(-50%, -50%) scale(1.05); } }
+@keyframes endPulse { 50% { transform: translate(-50%, -50%) scale(1.05); } }
+#big-end-turn::after { content: ''; position: absolute; inset: -3px; z-index: -1; border-radius: 40px; pointer-events: none; box-shadow: 0 0 50px rgba(250,204,21,1);
+    opacity: 0; animation: glowFade 1.4s ease-in-out infinite; }   /* Schein-Höhepunkt über opacity (GPU) statt box-shadow je Bild */
 
 #side-panel { width: 280px; flex-shrink: 0; background: linear-gradient(180deg, #1a1512 0%, #0a0705 100%); border-left: 2px solid var(--border); padding: 12px; display: flex; flex-direction: column; gap: 8px; z-index: 100; }
 button { background: linear-gradient(180deg, #3d3530, #1a1512); color: var(--gold-light); border: 1px solid var(--gold-dark); padding: 7px 10px; border-radius: 3px; font-weight: bold; font-size: 12px; cursor: pointer; }
@@ -417,8 +415,7 @@ button.danger { color: #e6a3a3; border-color: #7a2d2d; }
 .quest-card-large.exhausted { opacity: .8; }
 
 /* Protector wählen */
-.card-wrapper.protect-pulsing .card-visual { box-shadow: 0 0 5cqw 1.5cqw #38bdf8 !important; animation: protPulse 1s ease-in-out infinite; }
-@keyframes protPulse { 50% { box-shadow: 0 0 7cqw 2.5cqw #38bdf8; } }
+.card-wrapper.protect-pulsing .card-visual { box-shadow: 0 0 5cqw 1.5cqw #38bdf8 !important; }   /* früheres Pulsieren blieb wegen !important unsichtbar, zeichnete aber jedes Bild neu */
 .card-wrapper.in-combat .card-visual { outline: 0.8cqw solid #f97316; }
 .protect-label { position: fixed; transform: translate(-50%, -50%); pointer-events: none; z-index: 999999; font-size: 34px; font-weight: 900; color: #38bdf8;
     text-shadow: 0 0 12px #0ea5e9, 0 3px 10px rgba(0,0,0,.9); letter-spacing: 2px; font-family: 'Georgia', serif; animation: protectPop 1.6s ease-out forwards; }
@@ -670,8 +667,9 @@ body.mull-land #bot-hand { transform: translate(calc(-50% + var(--hand-shift, 0p
 /* Stash-Karte auf der Hand, die jetzt noch als Ressource gelegt werden darf */
 .card-stash { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); z-index: 40; padding: 2px 8px; border-radius: 10px; white-space: nowrap;
     font: 700 11px/1.3 Georgia, serif; color: #ffe9a8; background: rgba(40, 26, 6, .92); border: 1px solid #d9a441;
-    box-shadow: 0 0 8px rgba(255, 200, 80, .8); animation: stashPulse 1.6s ease-in-out infinite; pointer-events: none; }
-@keyframes stashPulse { 50% { box-shadow: 0 0 14px 3px rgba(255, 210, 90, 1); } }
+    box-shadow: 0 0 8px rgba(255, 200, 80, .8); pointer-events: none; }
+.card-stash::after { content: ''; position: absolute; inset: -1px; z-index: -1; border-radius: 10px; pointer-events: none; box-shadow: 0 0 14px 3px rgba(255, 210, 90, 1);
+    opacity: 0; animation: glowFade 1.6s ease-in-out infinite; }   /* Schein-Höhepunkt über opacity (GPU) */
 .card-combo.fm i.on { background: radial-gradient(circle at 35% 35%, #ffc2a8, #e0452b 55%, #7a1406); box-shadow: 0 0 5px rgba(255, 80, 50, .9), inset 0 0 0 1px rgba(90,10,0,.6); }
 #bot-hand { z-index: 700; }
 #bot-hand.hand-up { z-index: 900; }
@@ -1107,10 +1105,18 @@ body.side-open #side-tab { opacity: 0; pointer-events: none; }
 .log-entry.log-opp { border-left-color: #ef4444; background: rgba(239,68,68,.10); }
 .log-sep { flex: none; height: 1px; margin: 5px 0; background: linear-gradient(90deg, transparent, var(--gold-dark), transparent); }
 /* Wenig Leben: ruhiger Hinweis statt Blinken (langsamer, schwacher Schein, Zahl hüpft nicht) */
-.hp-bar.low .hp-track { animation: hpLow 2.8s ease-in-out infinite; }
-.hp-bar.critical .hp-track { animation: hpCrit 1.8s ease-in-out infinite; }
-@keyframes hpLow { 50% { box-shadow: 0 0 6px 1px rgba(239,68,68,.45); } }
-@keyframes hpCrit { 50% { box-shadow: 0 0 9px 2px rgba(239,68,68,.6); } }
+/* Schein und Innenschatten als eigene Ebenen mit opacity (GPU) statt box-shadow je Bild. Innen- und Außenschatten ließen sich nie
+   überblenden: der Browser schaltete hart bei 25 % / 75 % des Takts um – genau so bleibt es (step-end). .hp-tw: Hülle um .hp-track (ui.js) */
+.hp-tw { position: relative; flex: 1; display: flex; flex-direction: column; }
+.hp-bar.low .hp-track, .hp-bar.critical .hp-track { animation: none; box-shadow: none; isolation: isolate; }
+.hp-bar.low .hp-track::before, .hp-bar.critical .hp-track::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 6px; pointer-events: none;
+    box-shadow: inset 0 0 5px rgba(0,0,0,.9); animation: hpBlinkOff 2.8s step-end infinite; }
+.hp-bar.low .hp-tw::before, .hp-bar.critical .hp-tw::before { content: ''; position: absolute; inset: 0; border-radius: 7px; pointer-events: none;
+    box-shadow: 0 0 6px 1px rgba(239,68,68,.45); opacity: 0; animation: hpBlinkOn 2.8s step-end infinite; }
+.hp-bar.critical .hp-track::before { animation-duration: 1.8s; }
+.hp-bar.critical .hp-tw::before { box-shadow: 0 0 9px 2px rgba(239,68,68,.6); animation-duration: 1.8s; }
+@keyframes hpBlinkOn { 0% { opacity: 0; } 25% { opacity: 1; } 75% { opacity: 0; } }
+@keyframes hpBlinkOff { 0% { opacity: 1; } 25% { opacity: 0; } 75% { opacity: 1; } }
 .row-watermark { display: none; }
 /* Auto-Fill am Ende der Deckliste */
 .db-autofill { display: block; width: calc(100% - 10px); margin: 10px 0 6px 10px; padding: 8px 10px; font-size: 14px; font-weight: bold; border-radius: 6px;
@@ -1425,7 +1431,9 @@ body.mm-board-off #arena, body.mm-board-off #match-bg, body.mm-board-off #turn-b
 .mm-bg-layer.on { opacity: 1; }
 .mm-bg-layer.kb { animation: mmKenBurns 60s linear forwards; }
 @keyframes mmKenBurns { from { transform: scale(1.08); } to { transform: scale(1.01); } }
-.mm-sparks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.mm-sparks { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }   /* Glut (mainmenu.js); normale Mischung: additiv (plus-lighter) kostete auf dem Tablet ~20 % Compositor, Unterschied nur bei Überlappung */
+.mm-spark { position: absolute; left: 0; top: 0; }
+.mm-spark > i { position: absolute; left: 0; top: 0; display: block; background: center / 100% 100% no-repeat; opacity: 0; will-change: transform, opacity; }
 /* nur links ein Verlauf hinter Titel und Knöpfen (Lesbarkeit), die Matte selbst bleibt klar */
 .mm-shade { position: absolute; inset: 0; pointer-events: none;
     background: linear-gradient(90deg, rgba(6,4,2,.78) 0%, rgba(6,4,2,.45) 28%, rgba(6,4,2,0) 52%), radial-gradient(ellipse 120% 90% at 60% 50%, transparent 70%, rgba(0,0,0,.25)); }
@@ -1519,14 +1527,16 @@ body.mm-board-off #arena, body.mm-board-off #match-bg, body.mm-board-off #turn-b
     .mm-pile { width: 120px; height: 160px; } .mm-pack { width: 88px; margin-left: -44px; }
     .mm-plate { font-size: 12px; padding: 5px 12px 4px; }
 }
-@media (prefers-reduced-motion: reduce) { #main-menu *, #main-menu { animation: none !important; } .mm-bg { transform: none; } }
+@media (prefers-reduced-motion: reduce) { #main-menu *, #main-menu, #main-menu .mm-logo-shine::before { animation: none !important; } .mm-bg { transform: none; } }
 /* Hauptmenü: Logo statt Text-Titel, mit wanderndem Glanz (nur auf dem Logo: Maske = Logo selbst) */
 .mm-title { position: relative; width: clamp(300px, 36vw, 560px); line-height: 0; }
 .mm-logo { width: 100%; height: auto; display: block; filter: drop-shadow(0 8px 18px rgba(0,0,0,.85)); user-select: none; }
-.mm-logo-shine { position: absolute; inset: 0; pointer-events: none; -webkit-mask: url("../icons/logo.png") center / 100% 100% no-repeat; mask: url("../icons/logo.png") center / 100% 100% no-repeat;
-    background: linear-gradient(105deg, transparent 38%, rgba(255,250,220,.55) 47%, rgba(255,240,190,.15) 52%, transparent 60%); background-size: 300% 100%; mix-blend-mode: screen;
+.mm-logo-shine { position: absolute; inset: 0; pointer-events: none; overflow: hidden; -webkit-mask: url("../icons/logo.png") center / 100% 100% no-repeat; mask: url("../icons/logo.png") center / 100% 100% no-repeat; mix-blend-mode: screen; }
+/* Glanz: Verlauf 3-fach breit, wandert per transform (GPU) – entspricht background-size 300 % mit background-position 100 % → 0 % */
+.mm-logo-shine::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 300%;
+    background: linear-gradient(105deg, transparent 38%, rgba(255,250,220,.55) 47%, rgba(255,240,190,.15) 52%, transparent 60%);
     animation: mmLogoShine 16s ease-in-out 3s infinite; }
-@keyframes mmLogoShine { 0% { background-position: 100% 0; } 25%, 100% { background-position: 0% 0; } }
+@keyframes mmLogoShine { 0% { transform: translateX(-66.6667%); } 25%, 100% { transform: translateX(0); } }
 #main-menu.in .mm-title { animation: mmLogoIn 1.8s cubic-bezier(.2,1,.3,1) .2s both; }
 @keyframes mmLogoIn { 0% { opacity: 0; transform: translateY(-40px) scale(1.25); filter: blur(8px); } 60% { opacity: 1; filter: blur(0) brightness(1.4); } }
 .mm-title:hover .mm-logo { filter: drop-shadow(0 8px 18px rgba(0,0,0,.85)) drop-shadow(0 0 14px rgba(120,170,255,.35)); }
@@ -1780,9 +1790,8 @@ body:has(#decision-modal.peek[style*="flex"]) #bot-hand { transform: translate(c
 }
 
 /* Location mit genug Zählern, jetzt aktivierbar: türkis pulsierend (Handkarten/Allies leuchten gelb) */
-.card-wrapper.loc-ready .card-visual { --bd: #22d3ee; box-shadow: 0 0 0 0.9cqw #22d3ee, 0 0 5cqw rgba(34,211,238,.8); animation: locReady 1.6s ease-in-out infinite; }
+.card-wrapper.loc-ready .card-visual { --bd: #22d3ee; box-shadow: 0 0 0 0.9cqw #22d3ee, 0 0 5cqw rgba(34,211,238,.8); }   /* Pulsieren: Ebenen in cards.css */
 .card-wrapper.loc-ready .card-visual.has-img::after { box-shadow: inset 0 0 0 0.9cqw #22d3ee; }
-@keyframes locReady { 50% { box-shadow: 0 0 0 0.9cqw #67e8f9, 0 0 8cqw rgba(103,232,249,.95); } }
 /* Prioritätsfenster: jede Option spielbar (gelber Rand wie spielbare Handkarten) */
 #choice-modal .cm-play .card-visual { box-shadow: 0 0 0 0.7cqw #facc15, 0 0 3cqw rgba(250,204,21,.45); }
 #choice-modal .cm-play:hover .card-visual { box-shadow: 0 0 0 0.9cqw #fde047, 0 0 5cqw rgba(250,204,21,.85); }

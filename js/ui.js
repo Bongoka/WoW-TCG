@@ -19,12 +19,15 @@ const UI = {
 // damit JS-Messungen (getComputedStyle) fertige Zahlen lesen. Menü und Fenster bleiben unverändert.
 const UI_ZOOM_KEY = 'wow_tcg_ui_zoom', UI_ZOOM_MIN = 50, UI_ZOOM_MAX = 150;
 function uiZoom() { try { const v = +localStorage.getItem(UI_ZOOM_KEY); return v >= UI_ZOOM_MIN && v <= UI_ZOOM_MAX ? v : 100; } catch (e) { return 100; } }
+// UI_DIM: dieselben Werte als Zahlen für JS – getComputedStyle(…).getPropertyValue erzwang in render jedes Mal eine Stil-Neuberechnung
+const UI_DIM = { s: 1, fw: 150, hw: 140 };
 function applyUiZoom() {
     const s = uiZoom() / 100, st = document.documentElement.style;
     st.setProperty('--ui-scale', s);
     const f = s * (matchMedia('(orientation: portrait)').matches ? 1.15 : 1);              // Hochformat: Feldkarten größer (4 passen noch nebeneinander)
     st.setProperty('--field-w', 150 * f + 'px'); st.setProperty('--field-h', 210 * f + 'px');
     st.setProperty('--hand-w', 140 * s + 'px'); st.setProperty('--hand-h', 196 * s + 'px');
+    UI_DIM.s = s || 1; UI_DIM.fw = 150 * f || 150; UI_DIM.hw = 140 * s || 140;
 }
 applyUiZoom();                                                                            // vor dem ersten Zeichnen
 
@@ -253,10 +256,10 @@ function animateResources(player, shown) {
 // (1) eine Gruppe wächst in den freien Platz der anderen, (3) Equipment überlappt bis 30 % Sichtbreite, (4) Allies ebenso,
 // (5) beide gleichmäßig enger. Die Lücke bleibt immer. Reicht die Höhe nicht (niedrige Bildschirme), weicht die Reihe
 // seitlich den Blöcken der unteren Leiste aus, die in ihre Höhe ragen. Erschöpfen ändert keine Abstände.
-const uiScale = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--ui-scale")) || 1;
+const uiScale = () => UI_DIM.s;
 const rowTop = () => Math.round((VIEW.on ? 32 : 22) * uiScale());              // Abstand der Karten zur Mittellinie (Raid: Platz für die Spieler-Tafeln)
 UI.slotX = new Map();                                                                     // letzte Position je Karte (gleitende Übergänge)
-const fieldW = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--field-w')) || 150;
+const fieldW = () => UI_DIM.fw;
 // Reine Berechnung: x-Positionen (links, in px ab Reihenanfang) in eigener Sicht – Allies von der Lücke nach links,
 // Equipment vom rechten Rand nach links. L/R = nutzbarer Bereich, mid = Bildmitte (alles relativ zur Reihe).
 function rowPositions(nA, nE, L, R, mid, w) {
@@ -428,7 +431,7 @@ function barPlan({ start, nr, strip, nq, qw, minTray, X0, bound, hand }) {
 }
 const PORTRAIT = () => matchMedia('(orientation: portrait)').matches;                  // Hochformat-Spielfeld (css/style.css)
 function layoutBar() {
-    const hw = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hand-w')) || 140;
+    const hw = UI_DIM.hw;
     const sides = [
         { row: '.bottom-row', tray: 'bot-resource-tray', hand: 'bot-hand', blocks: ['.bottom-row .deck-zone', '#bot-dock'], opp: false },
         { row: '.top-row', tray: 'top-resource-tray', hand: 'top-hand', blocks: ['.top-row .deck-zone', '#top-dock'], opp: true }];
@@ -1612,7 +1615,8 @@ function heroHpBar(p) {
     // Aktuelles Leben steht groß auf der Heldenkarte (wie bei Allies, auch negativ bei Schaden über den Tod hinaus) –
     // am Balken daher nur das Maximum, damit die Zahl nicht doppelt erscheint
     const txt = document.createElement('div'); txt.className = 'hp-num'; txt.innerHTML = `<span>${max}</span>`;
-    bar.append(track, txt);
+    const tw = document.createElement('div'); tw.className = 'hp-tw'; tw.append(track);   // Hülle: Schein bei wenig Leben als eigene Ebene (style.css)
+    bar.append(tw, txt);
     if (prev !== r) {
         requestAnimationFrame(() => requestAnimationFrame(() => {
             fill.style.height = (r * 100) + '%';
@@ -1864,12 +1868,12 @@ function openHandCardMenu(idx) {
 const FLY_MS = 520, FLY_GAP = 130;
 // Das Deck liegt nicht sichtbar auf dem Brett: gezogene Karten kommen von außerhalb des Bildschirms (unten rechts)
 function deckRect() {
-    const w = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hand-w')) || 140;
-    return { left: window.innerWidth + 40, top: window.innerHeight + 40, width: w, height: w * 1.4 };
+    const w = UI_DIM.hw;
+    return { left: VP.w + 40, top: VP.h + 40, width: w, height: w * 1.4 };   // VP: ohne Zwangs-Layout in render
 }
 // Gegnerisches Deck: außerhalb oben links
 function oppDeckRect() {
-    const w = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hand-w')) || 140;
+    const w = UI_DIM.hw;
     return { left: -w - 40, top: -w * 1.4 - 40, width: w, height: w * 1.4 };
 }
 function flyFrom(node, from, { delay = 0, elapsed = 0, angle = 0 } = {}) {

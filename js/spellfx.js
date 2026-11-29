@@ -247,7 +247,7 @@ function spxCanvas() {
         cv.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:9790;';
         document.body.appendChild(cv); SPX.cv = cv; SPX.g = cv.getContext('2d');
     }
-    const d = Math.min(1.5, window.devicePixelRatio || 1), w = Math.round(innerWidth * d), h = Math.round(innerHeight * d);
+    const d = Math.min(1.5, window.devicePixelRatio || 1), w = Math.round(VP.w * d), h = Math.round(VP.h * d);   // VP: ohne Zwangs-Layout je Bild
     if (SPX.cv.width !== w || SPX.cv.height !== h) { SPX.cv.width = w; SPX.cv.height = h; }
     SPX.dpr = d; SPX.cv.style.display = '';
     return SPX.g;

@@ -44,3 +44,16 @@ Online (Ende zu Ende): lokalen Server starten (`cd server/net && npx wrangler de
 ## Raid-Simulation
 
 `node bin/raidsim.js [--raid onyxia] [--n 5] [--raiders 4] [--trace] [--log]` spielt komplette Raids CPU gegen CPU (Raider mit Zufallsdecks einer Fraktion) und meldet Sieger, Stufe, Abstürze und Engine-Schleifen (mit Zustand). `--trace`: Zeit und Lage je Zug. Regeltests des Raids: #208–#212.
+
+## Performance messen (`bin/perfprobe.js`)
+
+Chrome über das DevTools-Protokoll (ohne Zusatzpakete), Szenarien `menu`, `idle` (eigener Zug, keine Eingabe), `watch` (CPU gegen CPU). Bericht je Szenario in `perf-out/` (nicht in Git): Auslastung je Thread, Stil/Layout/Paint (Anzahl, Zeit), teuerste JS-Funktionen, Timer/rAF/Events je Aufrufstelle, DOM-Änderungen je Element, laufende Animationen (Compositor oder Neuzeichnen), neu gezeichnete Elemente.
+
+```bash
+node bin/perfprobe.js                      # alle Szenarien, 15 s je Szenario, 1280×800 @2x
+node bin/perfprobe.js watch --secs 20 --headed --trace   # sichtbares Fenster (echte GPU), Trace für DevTools > Performance
+```
+
+Auf dem Tablet (App, USB-Debugging): `scrcpy-win64-v5.0.1/adb.exe forward tcp:9222 localabstract:webview_devtools_remote_$(scrcpy-win64-v5.0.1/adb.exe shell pidof de.wowtcg.game)`, dann `node bin/perfprobe.js --connect 9222 --secs 30` und währenddessen normal spielen.
+
+Weitere Optionen: `--pcjs` (mit `--connect`: das Tablet lädt das Spiel vom PC über USB, `--pcjs-dir DIR` legt Dateien darüber – A/B-Vergleich ohne Installation), `--css "…"` / `--js "…"` (probeweise eine Animation abschalten), `--shots` (Bildschirmfotos mit angehaltenen Animationen zum optischen Vergleich), `--power` (Akku-Entnahme in mAh, nur ohne Ladekabel = adb über WLAN), Szenario `cpuwait` (CPU-Zug, während sie überlegt). Regel dazu: CLAUDE.md Nr. 5.
