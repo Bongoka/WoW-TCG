@@ -112,9 +112,15 @@ async function showPartyResult(ov) {
     box = document.createElement('div'); box.id = 'go-party';
     ov.insertBefore(box, document.getElementById('go-buttons'));
     ov.classList.add('party');
-    const pls = allPl(s), achs = partyAchievements(s), won = s.winnerTeam ? s.winnerTeam === (s.team || {})[1] : s.winner === 1;
+    // nach Team gruppiert, im Team nach Platznummer (wie im Namen „CPU 3“); zwischen den Teams eine Lücke
+    const seat = p => (s.raidSeat && s.raidSeat[p.id]) || p.id;
+    const bySeat = allPl(s).slice().sort((a, b) => seat(a) - seat(b)), tOrd = [];
+    for (const p of bySeat) if (!tOrd.includes(teamOf(s, p.id))) tOrd.push(teamOf(s, p.id));
+    const pls = bySeat.sort((a, b) => tOrd.indexOf(teamOf(s, a.id)) - tOrd.indexOf(teamOf(s, b.id)));
+    const achs = partyAchievements(s), won = s.winnerTeam ? s.winnerTeam === (s.team || {})[1] : s.winner === 1;
     const cols = {};
-    for (const p of pls) {
+    for (const [i, p] of pls.entries()) {
+        if (i && teamOf(s, p.id) !== teamOf(s, pls[i - 1].id)) { const gap = document.createElement('div'); gap.className = 'pr-gap'; box.appendChild(gap); }
         const col = document.createElement('div'); col.className = 'pr-col' + (s.winnerTeam && teamOf(s, p.id) === s.winnerTeam ? ' winner' : '') + (msAlive(s, p.id) ? '' : ' fallen');
         const alive = msAlive(s, p.id);
         const hp = alive ? Math.max(0, msHpLeft(s, p.id)) : 0;                                           // übriges Leben wie auf dem Spielfeld (Bottom Icons/Health.png)
