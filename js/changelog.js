@@ -69,6 +69,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-11-29', [
+            ['Raid & Dungeon: Events und Dungeon-Flips fliegen wie jede CPU-Karte vom Deck in die Mitte, sind kurz groß zu sehen und fliegen dann an ihren Platz – sie liegen nicht mehr schon vorher doppelt auf dem Feld. Der ablaufende Zeitbalken unter der Karte (und beim Münzwurf) ist weg',
+             'Raid & dungeon: events and dungeon flips fly from the deck to the centre like every CPU card, are shown large for a moment and then fly to their spot – they no longer already sit on the board twice. The countdown bar under the card (and at the coin flip) is gone'],
             ['Leistung: Weniger Akku und Wärme auf Tablets – pulsierende Leuchtränder (Zug-Leuchten, Ziele, Orte, wenig Leben, Formen, Zug-beenden-Knopf), die Glut und der Logo-Glanz im Hauptmenü laufen jetzt auf dem Grafikchip statt jedes Bild neu gezeichnet zu werden; ein paar Prüfungen im Hintergrund sind deutlich billiger',
              'Performance: less battery drain and heat on tablets – pulsing glows (turn glow, targets, locations, low health, forms, end turn button), the embers and the logo shine in the main menu now run on the graphics chip instead of being redrawn every frame; a few background checks are much cheaper'],
             ['The Deadmines: Vanessa VanCleef greift jetzt mit ihren gedruckten 10 ATK an (vorher 0 Schaden im Kampf)',

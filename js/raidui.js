@@ -285,22 +285,69 @@ function raidLevelSplash(e, label) {
     T.push(setTimeout(() => el.classList.add('txt'), 2300));
     T.push(setTimeout(close, RAID_LVL_MS));
 }
-// Event des Bosses: die Karte groß und lesbar; ein feiner Balken zeigt, wann es weitergeht. Klick auf die Karte: sofort weiter.
+// Event des Bosses / Dungeon-Flip: wie jede CPU-Karte (showcaseCpuCard/landShowcase) – vom Deck in die Mitte, groß lesbar, dann an ihren
+// Platz (Ally aufs Feld, Event in die Ressourcenreihe); geht sie nirgends hin, verblasst sie. Bis dahin ist die Karte auf dem Feld
+// ausgeblendet, damit sie nicht doppelt zu sehen ist. Klick auf die Karte: sofort weiter.
 const RAID_EVENT_MS = 5000;
-function raidEventSplash(id) {
-    const c = CARDS[id]; if (!c) return;
-    document.querySelectorAll('.raid-ev-splash').forEach(o => o.remove());
-    const el = document.createElement('div'); el.className = 'raid-ev-splash';
-    el.innerHTML = `<div class="rs-ev"><small>${esc(kind)}</small><div class="rs-ev-card"></div><div class="rs-ev-timer" style="--t:${RAID_EVENT_MS}ms"></div></div>`;
-    const node = createCardDOM({ ...c, uid: 'ev_splash_' + id + '_' + Date.now(), damage: 0, exhausted: false }, false); node.style.setProperty('--cw', '100%'); node.classList.add('no-fx');
-    el.querySelector('.rs-ev-card').appendChild(node);
-    document.body.appendChild(el);
+const RAID_EV_HIDE = new Set();
+function raidEvHideSync() {
+    let st = document.getElementById('raid-ev-hide');
+    if (!st) { st = document.createElement('style'); st.id = 'raid-ev-hide'; document.head.appendChild(st); }
+    st.textContent = [...RAID_EV_HIDE].map(u => `#arena [data-uid="${CSS.escape(u)}"], #arena [data-uid="${CSS.escape('ev_last_' + u)}"]`).join(',') + (RAID_EV_HIDE.size ? '{opacity:0 !important}' : '');
+}
+let RAID_EV_PREV = Promise.resolve();
+function raidEventSplash(id, uid) {
+    // Mehrere Events aus demselben Engine-Schritt (raidSeq im Voraus geplant): das nächste erst, wenn das vorige gelandet ist
+    if (uid) { RAID_EV_HIDE.add(uid); raidEvHideSync(); }
+    raidHoldFor(RAID_EVENT_MS + 2000);
+    const prev = Promise.race([RAID_EV_PREV, new Promise(r => setTimeout(r, 2500))]);
+    return (RAID_EV_PREV = prev.then(() => raidEventShow(id, uid)).catch(e => console.error('Raid-Event', e)));
+}
+async function raidEventShow(id, uid) {
+    const c = CARDS[id]; if (!c || !G || !G.raid) { if (uid) { RAID_EV_HIDE.delete(uid); raidEvHideSync(); } return; }
+    // Dungeon-Flip: echte Kartenart (Dungeon Ally, Dungeon Ability …) statt „Event“ – Kartentext, nicht übersetzt
+    const kind = c.dungeonCard ? (c.dgBoss ? 'Dungeon Boss' : String(c.typeLine || c.type).split('—')[0].trim()) : tr('Event');
+    document.querySelectorAll('.raid-ev-ghost').forEach(o => o.remove());
     raidHoldFor(RAID_EVENT_MS + 250);
-    let done = false;
-    const close = () => { if (done) return; done = true; raidSeqSkip(); el.classList.add('out'); setTimeout(() => el.remove(), 700); };
-    el.querySelector('.rs-ev').onclick = close;
-    void el.offsetWidth; setTimeout(() => el.classList.add('in'), 20);
-    setTimeout(close, RAID_EVENT_MS);
+    const bp = G && G.raid ? bossP(G) : null, top = !bp || bp.id !== 1;
+    const deck = document.getElementById(top ? 'p2-deck-stack' : 'p1-deck-stack');
+    const dr = deck && deck.getBoundingClientRect();
+    const from = dr && dr.width ? dr : { left: window.innerWidth / 2 - 50, top: top ? -160 : window.innerHeight + 20, width: 100, height: 140 };
+    const w = Math.round(Math.min(300, window.innerHeight * 0.46 / 1.4));
+    const ghost = document.createElement('div'); ghost.className = 'fx-showcase raid-ev-ghost';
+    ghost.style.width = w + 'px'; ghost.style.left = (window.innerWidth / 2 - w / 2) + 'px'; ghost.style.top = (window.innerHeight * 0.44 - w * 0.7) + 'px';
+    ghost.innerHTML = `<small class="rs-ev-kind">${esc(kind)}</small>`;
+    const node = createCardDOM({ ...c, uid: 'ev_splash_' + id + '_' + Date.now(), damage: 0, exhausted: false }, false); node.classList.add('no-fx'); node.style.setProperty('--cw', w + 'px');
+    ghost.appendChild(node); document.body.appendChild(ghost);
+    const gr = ghost.getBoundingClientRect();
+    const dx = from.left + from.width / 2 - (gr.left + gr.width / 2), dy = from.top + from.height / 2 - (gr.top + gr.height / 2);
+    if (typeof sfx !== 'undefined') try { sfx.play('draw'); } catch (x) { /* ohne Ton */ }
+    let skip = null; const skipped = new Promise(r => { skip = r; });
+    ghost.onclick = () => skip();
+    await ghost.animate([
+        { transform: `translate(${dx}px, ${dy}px) scale(${Math.max(0.2, from.width / gr.width)}) rotateY(90deg)`, opacity: 0.3 },
+        { transform: 'translate(0,0) scale(1.06) rotateY(0deg)', opacity: 1, offset: 0.75 },
+        { transform: 'none', opacity: 1 }
+    ], { duration: 520, easing: 'cubic-bezier(.2,.8,.2,1)' }).finished;
+    await Promise.race([skipped, new Promise(r => setTimeout(r, RAID_EVENT_MS - 1500))]);
+    // Engine weiterlaufen lassen (die Kette löst auf, die Karte bekommt ihren Platz), die nächste Einblendung (raidSeq) wartet bis zur Landung
+    const t0 = performance.now(), own = RAID_SEQ.t - t0 < 6000;
+    if (own) { RAID_SEQ.t = t0 + 1700; RAID_HOLD.until = t0 + 380; }
+    ghost.onclick = null; ghost.querySelector('.rs-ev-kind').style.opacity = '0';
+    const find = () => uid && document.querySelector(`#arena [data-uid="${CSS.escape(uid)}"], #arena [data-uid="${CSS.escape('ev_last_' + uid)}"]`);
+    let target = find();
+    for (let t = 0; !target && t < 1200 && ghost.isConnected; t += 60) { await new Promise(r => setTimeout(r, 60)); target = find(); }
+    if (uid) { RAID_EV_HIDE.delete(uid); if (target) target.style.opacity = '0'; raidEvHideSync(); }
+    if (!ghost.isConnected) { if (target) target.style.opacity = ''; return; }
+    const g2 = ghost.getBoundingClientRect();
+    if (target) {
+        const r = target.getBoundingClientRect();
+        const tx = r.left + r.width / 2 - (g2.left + g2.width / 2), ty = r.top + r.height / 2 - (g2.top + g2.height / 2);
+        await ghost.animate([{ transform: 'none' }, { transform: `translate(${tx}px, ${ty}px) scale(${r.width / g2.width})` }],
+            { duration: 420, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' }).finished;
+        target.style.opacity = '';
+    } else await ghost.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(.6)', opacity: 0 }], { duration: 350, fill: 'forwards' }).finished;
+    ghost.remove();
 }
 // Dungeon-Münzwurf (Lord Walden, Mystery Toxin): Münze dreht sich und landet auf der gewürfelten Seite, darunter Grund und Folge
 const RAID_COIN_MS = 4200;
@@ -311,7 +358,7 @@ function raidCoinSplash(e) {
         <div class="rs-coin-why">${esc(tr`${e.who || ''} greift an – der Münzwurf entscheidet`)}</div>
         <div class="rs-coin-stage"><div class="rs-coin ${e.heads ? 'heads' : 'tails'}"><div class="rs-coin-face a"><b>🌿</b><span>${esc(e.a)}</span></div><div class="rs-coin-face b"><b>❄</b><span>${esc(e.b)}</span></div></div></div>
         <div class="rs-coin-legend"><span class="${e.heads ? 'on' : ''}">🌿 ${esc(e.a)}: ${esc(e.aHint || '')}</span><span class="${e.heads ? '' : 'on'}">❄ ${esc(e.b)}: ${esc(e.bHint || '')}</span></div>
-        <div class="rs-coin-result">${esc(e.text || '')}</div><div class="rs-ev-timer" style="--t:${RAID_COIN_MS}ms"></div></div>`;
+        <div class="rs-coin-result">${esc(e.text || '')}</div></div>`;
     document.body.appendChild(el);
     raidHoldFor(RAID_COIN_MS + 250);
     // Dungeon-Flip: echte Kartenart (Dungeon Ally, Dungeon Ability …) statt „Event“ – Kartentext, nicht übersetzt
@@ -331,7 +378,7 @@ function raidFxScan() {
         if (e.t === 'raidEvent') {
             UI.raidLastEv = e.uid;
             if (typeof SHOWCASED !== 'undefined') SHOWCASED.add(e.uid);                    // die Event-Karte nicht noch einmal als „ausgespielt“ zeigen
-            raidSeq(RAID_EVENT_MS + 300, () => { raidEventSplash(e.id); const c = CARDS[e.id]; raidArtBg(c && raidArtUrl(c.name)); if (c) raidCardSay(c.name); });
+            raidSeq(RAID_EVENT_MS + 300, () => { raidEventSplash(e.id, e.uid); const c = CARDS[e.id]; raidArtBg(c && raidArtUrl(c.name)); if (c) raidCardSay(c.name); });
         }
         else if (e.t === 'raidStage' && e.name && raidDef(G).dungeon && !e.down)          // Dungeon-Level-Up: alte Karte groß, neue Stufe legt sich darüber
             raidSeq(RAID_LVL_MS + 300, () => { raidLevelSplash(e, tr`⬆ Level Up · Level ${e.stage}`); raidArtBg(raidArtUrl(e.name), true);

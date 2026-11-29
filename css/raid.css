@@ -205,7 +205,7 @@ body.cam-cut-bot .bottom-row > *, body.cam-cut-bot #bot-allies > *, body.cam-cut
     box-shadow: 0 0 8px rgba(255, 180, 80, .8); transition: width 1.2s .2s cubic-bezier(.2, .8, .2, 1); }
 .raid-title.in i { width: 120%; margin-left: -10%; }
 
-/* Event des Bosses: die Karte lesbar in der Mitte, dahinter abgedunkelt; dreht sich aus der Tiefe herein, Zeitbalken darunter */
+/* Mittlere Einblendung (heute: Dungeon-Münzwurf): lesbar in der Mitte, dahinter abgedunkelt */
 .raid-ev-splash { position: fixed; inset: 0; z-index: 9700; pointer-events: none; display: flex; align-items: center; justify-content: center;
     background: radial-gradient(ellipse 55% 60% at 50% 46%, rgba(8, 3, 1, .72), rgba(8, 3, 1, .35) 60%, transparent 85%); opacity: 0; transition: opacity .45s ease-out; }
 .raid-ev-splash.in { opacity: 1; }
@@ -222,10 +222,11 @@ body.cam-cut-bot .bottom-row > *, body.cam-cut-bot #bot-allies > *, body.cam-cut
 .raid-ev-splash.in .rs-ev-card { transform: none; opacity: 1; filter: none; animation: rsEvFloat 4s 0.8s ease-in-out infinite; }
 .raid-ev-splash.out .rs-ev-card { transform: translateY(-14px) scale(.94); opacity: 0; transition: transform .55s ease-in, opacity .45s ease-in; animation: none; }
 @keyframes rsEvFloat { 50% { transform: translateY(-4px); } }
-.raid-ev-splash .rs-ev-timer { width: min(300px, 40vh); height: 2px; border-radius: 2px; background: rgba(255, 255, 255, .1); overflow: hidden; position: relative; }
-.raid-ev-splash .rs-ev-timer::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #b5702a, #ffd98a); transform-origin: left; }
-.raid-ev-splash.in .rs-ev-timer::after { animation: rsEvTimer var(--t) linear forwards; }
-@keyframes rsEvTimer { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+/* Event / Dungeon-Flip (raidEventSplash): Karte fliegt wie jede CPU-Karte (.fx-showcase) vom Deck in die Mitte; Kartenart darüber */
+.raid-ev-ghost { pointer-events: auto; cursor: pointer; }
+.raid-ev-ghost .rs-ev-kind { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); white-space: nowrap; display: flex; align-items: center; gap: 12px;
+    font: 700 13px Georgia, serif; letter-spacing: .38em; text-transform: uppercase; color: #ffd98a; text-shadow: 0 0 10px rgba(0, 0, 0, .9); transition: opacity .25s; }
+.raid-ev-ghost .rs-ev-kind::before, .raid-ev-ghost .rs-ev-kind::after { content: ''; width: 46px; height: 1px; background: linear-gradient(90deg, transparent, #e7b35c); }
 
 /* Raid-Hotseat: ein anderer Spieler kann reagieren – seine Tafel leuchtet in Signalfarbe und pocht wie ein Herz (Klick = zu ihm wechseln) */
 .rs-pl.react { --sig: #3ee8ff; filter: none; opacity: 1; z-index: 3; animation: rsHeart 1.2s ease-in-out infinite; }
