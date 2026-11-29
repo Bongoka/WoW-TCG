@@ -69,6 +69,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-11-29', [
+            ['Deck-Builder: „Anzahlen optimieren“ spielt etwa 13-mal so viele Partien je Minute (CPU dort ohne Zug-Vorausschau in Antwortfenstern – laut Messung gleich stark)',
+             'Deck builder: "Optimize counts" plays about 13 times as many games per minute (the CPU there skips the turn lookahead in response windows – measured equally strong)'],
             ['Deck-Builder: Sideboard je Deck – ganz unten in der Deckliste, ohne Limit, zählt nicht zum Deck. „S“ beim Überfahren einer Zeile legt die Karte dorthin, „M“ holt sie zurück ins Deck. Beim Übernehmen von „Anzahlen optimieren“ landen ganz weggelassene Karten im Sideboard statt zu verschwinden',
              'Deck builder: a sideboard per deck – at the bottom of the deck list, no limit, not part of the deck. "S" on a hovered row moves the card there, "M" brings it back into the deck. When applying "Optimize counts", fully dropped cards go to the sideboard instead of disappearing'],
             ['Deck-Builder: Mit „Original-Scans“ zeigt die große Vorschau beim Überfahren der Deckliste jetzt auch den Scan statt der Extended Art (lädt keine unnötigen Bilder mehr)',

@@ -1698,6 +1698,15 @@ function runRuleTests() {
         applyAction(t, { type: 'ATTACK', attackerUid: at.uid, defenderUid: P(t, 1).hero.uid, actorId: 2 }, true, 2); process(t);
         assert(t.pending && t.pending.kind === 'priority' && t.pending.good.includes(P(t, 1).hand[0].uid), 'Kein Fenster für Holy Shield: ' + JSON.stringify(t.pending && t.pending.good));
     });
+    test(275, 'Simulation mit legacy (Anzahlen-Optimierer): ohne Zug-Vorausschau in Antwortfenstern, AI_LEGACY danach wie vorher', () => {
+        const old = { 1: AI_LEGACY[1], 2: AI_LEGACY[2] }, orig = respondTurnOptions; let n = 0;
+        respondTurnOptions = (...a) => { n++; return orig(...a); };
+        let r;
+        try { r = simulateOneGame(deck('alliance_hunter'), deck('horde_shaman'), OPT_LEGACY); } finally { respondTurnOptions = orig; }
+        assert(r && (r.winner === 1 || r.winner === 2), 'Partie ohne Sieger');
+        assert(n === 0, 'Zug-Vorausschau lief trotzdem: ' + n + '×');
+        assert(AI_LEGACY[1] === old[1] && AI_LEGACY[2] === old[2], 'AI_LEGACY nicht zurückgesetzt');
+    });
     test(146, 'Anzahlen-Optimierer: Summe genau 60, 0–4 Kopien, erkennt starke und schwache Karten (auch gegen feste Gegnerdecks)', () => {
         const ids = Array.from({ length: 20 }, (_, i) => i), cur = ids.map(() => 3);                // 20 × 3 = 60
         const truth = i => i === 0 ? 0.02 : i === 1 ? -0.02 : 0;                           // Karte 0 stark (+2 pp je Kopie), Karte 1 schwach

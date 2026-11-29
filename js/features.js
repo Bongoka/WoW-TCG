@@ -517,9 +517,6 @@ function dbAfterRows(box, n, hero) {
 // steht live in der Zeile (mit Sicherheit), Übernehmen/Verwerfen beendet den Test. Jede Änderung am Deck verwirft ihn.
 // Ist die Empfehlung stabil, folgt eine Bestätigungsrunde: die empfohlene Liste (ab da fest) gegen das Ausgangsdeck in frischen
 // Partien. Das prüft, was das Modell nicht abbildet (Synergien zwischen Karten) und ob die Empfehlung nur Zufall war (Winner's Curse).
-// CPU ohne Zug-Vorausschau in Antwortfenstern (respondTurnOptions, AI_LEGACY start/react): ~13× mehr Partien je Minute;
-// laut bin/aicompare.js gleich stark, nur das Timing reaktiver Karten (Pin, Burgle …) ist schlichter
-const OPT_LEGACY = { start: true, react: true };
 const OPT_MIN_CARDS = 15, OPT_MAX_GAMES = 10000, OPT_VAL_GAMES = 1000;
 const OPT = { on: false, m: null, sum: null, sig: '', token: 0, t0: 0, hist: [], timer: null, finished: false, val: null };
 const optRec = () => OPT.val ? OPT.val.rec : OPT.sum.rec;          // angezeigte Empfehlung (in der Bestätigungsrunde fest)

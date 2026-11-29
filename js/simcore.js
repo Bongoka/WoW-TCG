@@ -6,7 +6,15 @@
 // ============================================================================
 // SIM_MAX_MS: nur gegen festgefahrene Partien (Dutzende Token) – großzügig, die CPU rechnet im Gegnerzug voraus (Antwort-Zeitpunkte)
 const SIM_MAX_TURNS = 60, SIM_MAX_MS = 30000, SIM_EARLY_DRAWS = 3;
-function simulateOneGame(deckA, deckB) {
+// legacy: AI_LEGACY für beide Spieler nur in dieser Partie (z. B. { start: true, react: true } – ohne Zug-Vorausschau in
+// Antwortfenstern; Anzahlen-Optimierer: ~13× schneller, laut bin/aicompare.js gleich stark – docs/testen.md)
+function simulateOneGame(deckA, deckB, legacy) {
+    if (!legacy) return simulateOneGameCore(deckA, deckB);
+    const old = { 1: AI_LEGACY[1], 2: AI_LEGACY[2] };
+    AI_LEGACY[1] = AI_LEGACY[2] = legacy;
+    try { return simulateOneGameCore(deckA, deckB); } finally { AI_LEGACY[1] = old[1]; AI_LEGACY[2] = old[2]; }
+}
+function simulateOneGameCore(deckA, deckB) {
     const s = newGameState(deckA.hero, deckA.cards, deckB.hero, deckB.cards);
     dealOpeningHands(s);
     for (const pid of [1, 2]) if (aiWantsMulligan(s, pid)) doMulligan(s, pid);
@@ -119,6 +127,9 @@ function randomLegalDeck(heroId, size = 60) {
 }
 
 // ============================================================================
+// Anzahlen-Optimierer: CPU ohne Zug-Vorausschau in Antwortfenstern (respondTurnOptions, AI_LEGACY start/react): ~13× mehr Partien je Minute;
+// laut bin/aicompare.js gleich stark, nur das Timing reaktiver Karten (Pin, Burgle …) ist schlichter
+const OPT_LEGACY = { start: true, react: true };
 // ANZAHLEN-OPTIMIERER (Deck-Builder „Anzahlen optimieren“): nur die Karten des Decks, je Karte 0–4 Kopien, Summe 60.
 // Varianten des Decks spielen gegeneinander. Modell (lineares Bradley-Terry): P(A gewinnt) = ½ + s + Σ_i (v[i][a_i] − v[i][b_i]),
 // v[i][k] = Wert von k Kopien der Karte i, s = Vorteil des Startspielers. Geschätzt als Bayes-Regression über alle Partien
