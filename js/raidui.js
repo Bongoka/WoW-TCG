@@ -406,12 +406,12 @@ const RAID_MUSIC = {
         low: [['dungeon/magic', 72, 18], ['dustwallow', 14, 16]],
         win: [['legends', 1, 22]], lose: [['haunted', 1, 20]],
     },
-    scholo: {                                                                                     // Nekromantenschule in Caer Darrow – vorhandene Stücke (Untote, Spuk)
-        start: [['dungeon/spooky', 0, 22], ['haunted', 1, 20]],
-        boss: [['dungeon/undercity', 181, 24], ['naxxramas', 2, 22], ['frostwyrm_lair', 59, 22]],
-        final: [['dungeon/stratholme_end', 7, 28], ['dungeon/karazhan', 108, 26]],
-        big: [['dungeon/stratholme', 12, 16], ['battlegrounds', 56, 14]],
-        low: [['naxxramas', 2, 16], ['dungeon/duskwood', 79, 18]],
+    scholo: {                                                                                     // Nekromantenschule in Caer Darrow (Westliche Pestländer) – nur Classic
+        start: [['dungeon/plaguelands', 0, 24], ['dungeon/plaguelands', 54, 24]],                 // Cursed Lands (Plaguelands)
+        boss: [['dungeon/plaguelands', 112, 24], ['dungeon/deathknight_wing', 8, 24], ['dungeon/plague_wing', 10, 22]],
+        final: [['dungeon/plague_wing', 85, 28], ['dungeon/plague_wing', 10, 28]],                // Gandling: Naxxramas (Plague Wing)
+        big: [['dungeon/ghost', 0, 16], ['dungeon/deathknight_wing', 8, 14]],                      // Ghost, Naxxramas (Deathknight Wing)
+        low: [['dungeon/ghost', 36, 18], ['dungeon/plaguelands', 54, 16]],
         win: [['legends', 1, 22]], lose: [['haunted', 1, 20]],
     },
 };
