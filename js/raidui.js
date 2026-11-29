@@ -92,6 +92,7 @@ function initRaid(raidId, seats) {
     refreshDisplay(G);
     resetBanter();
     const go = () => {
+    RAID_SEQ.t = 0; DG_MARK_UI.spin = false;                                           // Bühnen-Folge der vorigen Partie verwerfen
         cpuSay('greet');                                                              // Boss begrüßt den Raid (vor dem ersten Event)
         raidMusic('start');
         raidBegin(G); refreshDisplay(G); render(); playEventAnimations();
@@ -183,15 +184,68 @@ function raidArtBg(url, strong) {
     img.src = url;
     setTimeout(() => { el.classList.add('gone'); setTimeout(() => el.remove(), 1600); }, strong ? RAID_ART_MS + 1200 : RAID_ART_MS);
 }
-// Stufen-Titel: Schrift ohne Kasten, mit Zierlinien, kurz in der Mitte
-function raidTitle(title, sub) {
-    const el = document.createElement('div'); el.className = 'raid-title';
+// Bühnen-Folge: große Einblendungen aus demselben Engine-Schritt (Level Up, MARKED, Flip) nacheinander statt übereinander.
+// raidSeq(ms, fn): fn startet, wenn die vorige Einblendung fertig ist; die Bühne (und damit die CPU) bleibt so lange belegt.
+const RAID_SEQ = { t: 0 };
+function raidSeq(ms, fn) {
+    const now = performance.now(), start = Math.max(now, RAID_SEQ.t);
+    RAID_SEQ.t = start + ms; raidHoldFor(RAID_SEQ.t - now + 250);
+    if (start - now < 20) fn(); else setTimeout(() => { if (G && G.raid) fn(); }, start - now);
+}
+// Bühne früher frei (Klick auf die Karte): nur, wenn danach nichts mehr wartet
+const raidSeqSkip = () => { const now = performance.now(); if (RAID_SEQ.t - now < 6000) { RAID_SEQ.t = Math.min(RAID_SEQ.t, now + 380); RAID_HOLD.until = Math.max(now + 380, RAID_SEQ.t); } };
+// Kleine Klänge der Bühne (Web Audio wie sfx): Trommelwirbel-Ticks, Einschlag, Level-Up-Anstieg
+function raidSnd(kind, i = 0) {
+    if (typeof sfx === 'undefined' || sfx.muted) return;
+    try {
+        sfx.init(); if (!sfx.ctx) return;
+        const t = sfx.ctx.currentTime; sfx.v = { p: 1, d: 1, g: SFX_CARD_VOL };
+        if (kind === 'tick') { sfx.tick(t, 0.14, 1900 + i * 90); sfx.tone(t, 320 + i * 14, 260 + i * 12, 0.05, 0.05); }
+        else if (kind === 'mark') {                                                       // tiefer Schlag + heller Nachklang
+            sfx.tone(t, 120, 48, 0.7, 0.42); sfx.nz(t, 0.55, { type: 'lowpass', f0: 1200, f1: 110, q: 0.7, vol: 0.32, att: 0.006 });
+            sfx.tone(t + 0.03, 988, 980, 1.1, 0.05); sfx.tone(t + 0.03, 1480, 1470, 0.8, 0.025);
+        } else if (kind === 'level') {                                                    // anschwellendes Rauschen, dann Schlag mit Nachklang
+            sfx.nz(t, 0.75, { f0: 260, f1: 3200, q: 1.1, vol: 0.2, att: 0.6 });
+            sfx.tone(t + 0.7, 140, 52, 0.8, 0.45); sfx.nz(t + 0.7, 0.6, { type: 'lowpass', f0: 1500, f1: 120, q: 0.7, vol: 0.34, att: 0.005 });
+            sfx.tone(t + 0.72, 660, 655, 1.2, 0.05); sfx.tone(t + 0.72, 990, 985, 1.0, 0.035);
+        }
+    } catch (x) { /* ohne Ton */ }
+}
+// Stufen-Titel: Schrift ohne Kasten, mit Zierlinien, kurz in der Mitte (big: Dungeon-Level-Up – länger, mit Lichtstoß)
+function raidTitle(title, sub, big) {
+    const el = document.createElement('div'); el.className = 'raid-title' + (big ? ' big' : '');
     el.innerHTML = `<small>${esc(sub)}</small><b>${esc(title)}</b><i></i>`;
     document.body.appendChild(el);
-    raidHoldFor(2400);
+    const ms = big ? 3000 : 2000;
+    raidHoldFor(ms + 400);
     void el.offsetWidth; setTimeout(() => el.classList.add('in'), 20);
-    setTimeout(() => el.classList.add('out'), 2000);
-    setTimeout(() => el.remove(), 3000);
+    setTimeout(() => el.classList.add('out'), ms);
+    setTimeout(() => el.remove(), ms + 1000);
+}
+// MARKED (Dungeon): ein Licht springt über die Tafeln der Raider in der Mitte, wird langsamer und bleibt auf dem gewürfelten Helden
+// stehen (Ticks wie ein Trommelwirbel, Einschlag beim Treffer). Ohne Würfel (Wailing Caverns: fest MARKED) nur der Treffer.
+const DG_MARK_UI = { spin: false };
+const DG_MARK_MS = 2900;                                                                   // Dauer der Einblendung mit Würfel; ohne Würfel 1,2 s
+function dgMarkSpin(e) {
+    const bar = document.getElementById('raid-strip');
+    const panels = bar ? [...bar.querySelectorAll('.rs-pl.bot')].filter(el => { const p = getPlayer(G, +el.dataset.pid); return p && !p.out; }) : [];
+    const target = panels.findIndex(el => +el.dataset.pid === e.pid);
+    if (target < 0 || panels.length < 2) { DG_MARK_UI.spin = false; raidSnd('mark'); return; }   // ein Raider: keine Tafeln, nur der Klang
+    bar.classList.add('dg-rolling'); DG_MARK_UI.spin = true;
+    bar.querySelectorAll('.rs-pl.dg-marked').forEach(el => el.classList.remove('dg-marked'));
+    const lit = i => panels.forEach((el, k) => el.classList.toggle('dg-spin', k === i));
+    const land = () => {
+        lit(-1); bar.classList.remove('dg-rolling'); DG_MARK_UI.spin = false;
+        const el = panels[target]; el.classList.add('dg-marked', 'dg-land'); setTimeout(() => el.classList.remove('dg-land'), 1200);
+        raidSnd('mark'); if (typeof screenShake === 'function') screenShake(0.8);
+    };
+    if (!e.roll) { setTimeout(land, 300); return; }
+    // Sprünge so gewählt, dass das Licht auf dem Ziel endet (10 bis 10+n−1); die Abstände wachsen: schnell → langsam
+    const n = panels.length, start = Math.floor(Math.random() * n), S = 10 + ((target - start - 10) % n + n) % n;
+    let i = start, tt = 0;
+    lit(i); raidSnd('tick', 0);
+    for (let k = 1; k <= S; k++) { tt += 50 + 290 * Math.pow(k / S, 2.3); setTimeout(() => { i = (i + 1) % n; lit(i); raidSnd('tick', k); }, tt); }
+    setTimeout(land, tt + 380);
 }
 // Event des Bosses: die Karte groß und lesbar; ein feiner Balken zeigt, wann es weitergeht. Klick auf die Karte: sofort weiter.
 const RAID_EVENT_MS = 5000;
@@ -199,13 +253,13 @@ function raidEventSplash(id) {
     const c = CARDS[id]; if (!c) return;
     document.querySelectorAll('.raid-ev-splash').forEach(o => o.remove());
     const el = document.createElement('div'); el.className = 'raid-ev-splash';
-    el.innerHTML = `<div class="rs-ev"><small>${esc(tr('Event'))}</small><div class="rs-ev-card"></div><div class="rs-ev-timer" style="--t:${RAID_EVENT_MS}ms"></div></div>`;
+    el.innerHTML = `<div class="rs-ev"><small>${esc(kind)}</small><div class="rs-ev-card"></div><div class="rs-ev-timer" style="--t:${RAID_EVENT_MS}ms"></div></div>`;
     const node = createCardDOM({ ...c, uid: 'ev_splash_' + id + '_' + Date.now(), damage: 0, exhausted: false }, false); node.style.setProperty('--cw', '100%'); node.classList.add('no-fx');
     el.querySelector('.rs-ev-card').appendChild(node);
     document.body.appendChild(el);
     raidHoldFor(RAID_EVENT_MS + 250);
     let done = false;
-    const close = () => { if (done) return; done = true; RAID_HOLD.until = performance.now() + 380; el.classList.add('out'); setTimeout(() => el.remove(), 700); };
+    const close = () => { if (done) return; done = true; raidSeqSkip(); el.classList.add('out'); setTimeout(() => el.remove(), 700); };
     el.querySelector('.rs-ev').onclick = close;
     void el.offsetWidth; setTimeout(() => el.classList.add('in'), 20);
     setTimeout(close, RAID_EVENT_MS);
@@ -222,9 +276,11 @@ function raidCoinSplash(e) {
         <div class="rs-coin-result">${esc(e.text || '')}</div><div class="rs-ev-timer" style="--t:${RAID_COIN_MS}ms"></div></div>`;
     document.body.appendChild(el);
     raidHoldFor(RAID_COIN_MS + 250);
+    // Dungeon-Flip: echte Kartenart (Dungeon Ally, Dungeon Ability …) statt „Event“ – Kartentext, nicht übersetzt
+    const kind = c.dungeonCard ? (c.dgBoss ? 'Dungeon Boss' : String(c.typeLine || c.type).split('—')[0].trim()) : tr('Event');
     if (typeof sfx !== 'undefined') try { sfx.play('click'); } catch (x) { /* ohne Ton */ }
     let done = false;
-    const close = () => { if (done) return; done = true; RAID_HOLD.until = performance.now() + 380; el.classList.add('out'); setTimeout(() => el.remove(), 700); };
+    const close = () => { if (done) return; done = true; raidSeqSkip(); el.classList.add('out'); setTimeout(() => el.remove(), 700); };
     el.querySelector('.rs-ev').onclick = close;
     void el.offsetWidth; setTimeout(() => el.classList.add('in'), 20);
     setTimeout(close, RAID_COIN_MS);
@@ -232,16 +288,19 @@ function raidCoinSplash(e) {
 function raidFxScan() {
     if (!G || !G.raid || !G.fxq || !G.fxq.length) return;
     for (const e of G.fxq) {
-        if (e.t === 'dgCoin') raidCoinSplash(e);
+        if (e.t === 'dgCoin') raidSeq(RAID_COIN_MS + 300, () => raidCoinSplash(e));
+        if (e.t === 'dgMarked') { DG_MARK_UI.spin = true; raidSeq(e.roll ? DG_MARK_MS : 1200, () => dgMarkSpin(e)); }   // Markierung erst zeigen, wenn die Auswahl dran war
         if (e.t === 'raidEvent') {
             UI.raidLastEv = e.uid;
             if (typeof SHOWCASED !== 'undefined') SHOWCASED.add(e.uid);                    // die Event-Karte nicht noch einmal als „ausgespielt“ zeigen
-            raidEventSplash(e.id);
-            const c = CARDS[e.id]; raidArtBg(c && raidArtUrl(c.name)); if (c) raidCardSay(c.name);
+            raidSeq(RAID_EVENT_MS + 300, () => { raidEventSplash(e.id); const c = CARDS[e.id]; raidArtBg(c && raidArtUrl(c.name)); if (c) raidCardSay(c.name); });
         }
-        else if (e.t === 'raidStage' && e.name) { raidTitle(e.name, e.down ? tr('Besiegt') : tr`Boss ${e.stage}`); if (!e.down) { raidArtBg(raidArtUrl(e.name), true); if (typeof screenShake === 'function') screenShake(1.6); setTimeout(() => cpuSay('greet'), 50); } }
-        else if (e.t === 'raidStage') { raidTitle(tr`Stufe ${e.stage}`, raidDef(G).bossName); raidArtBg(raidArtUrl('Stage ' + e.stage), true); if (typeof screenShake === 'function') screenShake(1.6);
-            const st = raidVoiceSet().stage; if (st && st.length) raidSpeak(st[Math.min(st.length - 1, Math.max(0, e.stage - 2))], raidSpeaker() + '/stage' + e.stage); }
+        else if (e.t === 'raidStage' && e.name && raidDef(G).dungeon && !e.down)          // Dungeon-Level-Up: eigene, längere Bühne mit Klang
+            raidSeq(4000, () => { raidTitle(e.name, tr`⬆ Level Up · Level ${e.stage}`, true); raidSnd('level'); raidArtBg(raidArtUrl(e.name), true);
+                setTimeout(() => { if (typeof screenShake === 'function') screenShake(2); }, 700); setTimeout(() => cpuSay('greet'), 50); });
+        else if (e.t === 'raidStage' && e.name) raidSeq(2600, () => { raidTitle(e.name, e.down ? tr('Besiegt') : tr`Boss ${e.stage}`); if (!e.down) { raidArtBg(raidArtUrl(e.name), true); if (typeof screenShake === 'function') screenShake(1.6); setTimeout(() => cpuSay('greet'), 50); } });
+        else if (e.t === 'raidStage') raidSeq(2600, () => { raidTitle(tr`Stufe ${e.stage}`, raidDef(G).bossName); raidArtBg(raidArtUrl('Stage ' + e.stage), true); if (typeof screenShake === 'function') screenShake(1.6);
+            const st = raidVoiceSet().stage; if (st && st.length) raidSpeak(st[Math.min(st.length - 1, Math.max(0, e.stage - 2))], raidSpeaker() + '/stage' + e.stage); });
         else if (e.t === 'play' && isBoss(G, e.pid)) { const c = findCharacter(G, e.uid) || (G.chain || []).map(x => x.card).find(x => x && x.uid === e.uid); if (!RAID_ART_SHOWN.delete(e.uid)) raidArtBg(c && raidArtUrl(c.name)); if (c) raidCardSay(c.name); }
         // Musik: Stufenwechsel / neuer Boss / Ragnaros, teure Karte des Bosses (Kosten + X)
         if (e.t === 'raidStage' && !e.down) { const D = raidDef(G), fin = D && D.dungeon && e.stage >= D.stages;   // Dungeon: letzter Boss
@@ -710,7 +769,7 @@ const raidMini = (c, k) => `<i class="rs-mc ${k}${c.exhausted ? ' ex' : ''}" tit
 function raidPanelNew(pid, side) {
     const el = document.createElement('div'); el.className = 'rs-pl ' + side; el.dataset.pid = pid;
     el.innerHTML = `<div class="rs-ring"></div><div class="rs-in"><div class="rs-field"><div class="rs-left"></div><div class="rs-right"></div></div>
-        <div class="rs-hp"><div class="rs-hp-trail"></div><div class="rs-hp-fill"></div></div><b class="rs-num"></b><div class="rs-flash"></div></div>`;
+        <div class="rs-hp"><div class="rs-hp-trail"></div><div class="rs-hp-fill"></div></div><b class="rs-num"></b><div class="rs-flash"></div></div><i class="rs-mark">🎯 MARKED</i>`;
     el.onclick = () => {
         const p = +el.dataset.pid;
         if (raidSoftWait() && G.pending.pid === p) { hotseatHandoff(tr('kann reagieren'), null, p); return; }   // weiches Reaktionsfenster: zu ihm wechseln
@@ -753,6 +812,8 @@ function raidPanelUpdate(el) {
 function raidPanelFx(el, kind, txt) {
     el.classList.remove('hit', 'heal'); void el.offsetWidth; el.classList.add(kind);
     clearTimeout(el._fxT); el._fxT = setTimeout(() => el.classList.remove(kind), 900);
+    // MARKED: im Zug des Dungeons bleibt die Tafel des markierten Helden rot markiert (nicht, solange das Licht noch springt)
+    set('dg-marked', !DG_MARK_UI.spin && raidDef(G).dungeon && G.raid.marked === pid && G.activePlayer === G.raid.boss && !p.out && !G.gameOver);
     const f = document.createElement('span'); f.className = 'rs-float ' + kind; f.textContent = txt;
     el.appendChild(f); setTimeout(() => f.remove(), 1300);
 }

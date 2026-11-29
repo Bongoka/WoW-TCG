@@ -218,7 +218,7 @@ EK.dgMarked = (s, a) => {
     const m = live[Math.floor((r - 1) / (k / live.length))];
     s.raid.marked = m;
     L(s, tr`🎯 Gewürfelt ${a.roll}: ${getPlayer(s, m).hero.name} ist MARKED.`, 'log-turn', dgPid(s));
-    fxEvent(s, { t: 'dgMarked', pid: m, uid: getPlayer(s, m).hero.uid });
+    fxEvent(s, { t: 'dgMarked', pid: m, uid: getPlayer(s, m).hero.uid, roll: r });
     dgMarkDone(s);
 };
 function dgMarkDone(s) { s.raid.flipLeft = (CARDS[dgHero(s).id] || {}).dgFlip || 0; s.queue.push({ op: 'turn', step: 'dgFlip' }); }

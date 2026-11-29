@@ -258,3 +258,29 @@ body.cam-cut-bot .bottom-row > *, body.cam-cut-bot #bot-allies > *, body.cam-cut
 .raid-coin-splash.in .rs-coin-legend span.on { color: #ffd98a; font-weight: 700; }
 .raid-coin-splash .rs-coin-result { font: 700 15px Georgia, serif; color: #ffd98a; opacity: 0; transform: translateY(6px); transition: opacity .4s 1.9s, transform .4s 1.9s; }
 .raid-coin-splash.in .rs-coin-result { opacity: 1; transform: none; }
+
+/* Dungeon: MARKED-Auswahl auf den Tafeln in der Mitte – ein Licht springt, wird langsamer, Einschlag auf dem Ziel; danach bleibt die Tafel markiert */
+#raid-strip.dg-rolling .rs-pl { filter: saturate(.5) brightness(.5); opacity: .8; }
+#raid-strip .rs-pl.dg-spin { filter: none; opacity: 1; transform: scale(1.16); z-index: 4; transition: transform .08s, filter .08s; }
+#raid-strip .rs-pl.dg-spin .rs-in { box-shadow: inset 0 0 0 2px #ffd27a, 0 0 16px 3px rgba(255, 170, 60, .85), 0 0 34px 8px rgba(255, 90, 30, .35); }
+.rs-mark { position: absolute; left: 50%; bottom: calc(100% - 3px); translate: -50% 0; z-index: 5; pointer-events: none; white-space: nowrap; opacity: 0; scale: .6;
+    padding: 1px 8px 2px; border-radius: 99px; font: 800 calc(var(--pu) * .22) / 1.3 Georgia, serif; font-style: normal; letter-spacing: .12em; color: #fff3ee;
+    background: linear-gradient(180deg, #d6332a, #7d0f0c); box-shadow: 0 0 0 1px rgba(255, 190, 170, .55), 0 0 12px rgba(255, 40, 20, .7), 0 2px 5px rgba(0, 0, 0, .8);
+    transition: opacity .25s, scale .35s cubic-bezier(.2, 1.6, .4, 1); }
+.rs-pl.top .rs-mark { bottom: auto; top: calc(100% - 3px); }
+.rs-pl.dg-marked { filter: none; opacity: 1; z-index: 3; }
+.rs-pl.dg-marked .rs-mark { opacity: 1; scale: 1; }
+.rs-pl.dg-marked .rs-in { box-shadow: inset 0 0 0 2px #ff4a3a, inset 0 0 14px rgba(255, 40, 20, .45), 0 0 14px 2px rgba(255, 40, 20, .65), 0 3px 10px rgba(0, 0, 0, .65);
+    animation: dgMarkPulse 1.6s ease-in-out infinite; }
+.rs-pl.viewed.dg-marked::after { background: #ffb3a8; box-shadow: 0 0 8px 2px rgba(255, 90, 70, .85); }
+.rs-pl.dg-land { animation: dgLand .7s cubic-bezier(.2, 1.4, .4, 1); }
+.rs-pl.dg-land .rs-flash { animation: rsFlash .9s ease-out; background: radial-gradient(ellipse at 50% 50%, rgba(255, 240, 200, .9), rgba(255, 50, 30, .35) 70%); }
+@keyframes dgMarkPulse { 50% { box-shadow: inset 0 0 0 2px #ff7a6a, inset 0 0 20px rgba(255, 60, 30, .6), 0 0 22px 5px rgba(255, 40, 20, .8), 0 3px 10px rgba(0, 0, 0, .65); } }
+@keyframes dgLand { 0% { transform: scale(1.45); } 60% { transform: scale(.96); } 100% { transform: scale(1); } }
+/* Dungeon-Level-Up: größerer Titel mit Lichtstoß */
+.raid-title.big b { font-size: clamp(46px, 8vh, 80px); }
+.raid-title.big small { font-size: 16px; color: #ffd98a; }
+.raid-title.big::before { content: ''; position: absolute; left: 50%; top: 55%; width: 60vh; height: 60vh; translate: -50% -50%; z-index: -1; border-radius: 50%; pointer-events: none;
+    background: radial-gradient(circle, rgba(255, 200, 110, .55), rgba(255, 110, 30, .18) 40%, transparent 68%); opacity: 0; scale: .2; }
+.raid-title.big.in::before { animation: dgLvlBurst 1.6s .6s ease-out forwards; }
+@keyframes dgLvlBurst { 0% { opacity: 0; scale: .2; } 25% { opacity: 1; } 100% { opacity: 0; scale: 1.4; } }

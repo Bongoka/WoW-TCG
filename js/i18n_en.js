@@ -5530,4 +5530,5 @@ var I18N_EN = {
     "Unbridled Anxiety: bis Zugende 2 Feuerschaden an allen Allies jedes Raider-Helden, den der Dungeon-Held trifft.": "Unbridled Anxiety: until end of turn, 2 fire damage to all allies of each Raiding hero the Dungeon hero damages.",
     "Servitor's Raised wird zerstört (kein Undead Servitor mehr im Spiel).": "Servitor's Raised is destroyed (no Undead Servitor left in play).",
     "Torture the Soul: Kein Boneweaver im Friedhof.": "Torture the Soul: no Boneweaver in the graveyard.",
+    "⬆ Level Up · Level {0}": "⬆ Level Up · Level {0}",
 };
