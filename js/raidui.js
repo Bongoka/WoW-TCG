@@ -244,7 +244,8 @@ function raidFxScan() {
             const st = raidVoiceSet().stage; if (st && st.length) raidSpeak(st[Math.min(st.length - 1, Math.max(0, e.stage - 2))], raidSpeaker() + '/stage' + e.stage); }
         else if (e.t === 'play' && isBoss(G, e.pid)) { const c = findCharacter(G, e.uid) || (G.chain || []).map(x => x.card).find(x => x && x.uid === e.uid); if (!RAID_ART_SHOWN.delete(e.uid)) raidArtBg(c && raidArtUrl(c.name)); if (c) raidCardSay(c.name); }
         // Musik: Stufenwechsel / neuer Boss / Ragnaros, teure Karte des Bosses (Kosten + X)
-        if (e.t === 'raidStage' && !e.down) raidMusic(e.name ? (e.name === 'Ragnaros' ? 'rag' : 'boss') : 'stage' + e.stage);
+        if (e.t === 'raidStage' && !e.down) { const D = raidDef(G), fin = D && D.dungeon && e.stage >= D.stages;   // Dungeon: letzter Boss
+            raidMusic(e.name ? (e.name === 'Ragnaros' ? 'rag' : fin ? 'final' : 'boss') : 'stage' + e.stage); }
         if (e.t === 'play' && isBoss(G, e.pid)) { const it = (G.chain || []).find(x => x.card && x.card.uid === e.uid), c = it ? it.card : findCharacter(G, e.uid);
             if (c && (c.cost || 0) + ((it && it.x) || 0) >= RM_BIG) raidMusic('big'); }
     }
@@ -255,7 +256,7 @@ function raidFxScan() {
 // Immer nur EIN Stück: läuft schon eines, verfällt der neue Anlass (keine Warteschlange). Nur ein wichtigerer Anlass (Stufe,
 // neuer Boss, Spielende) löst ein laufendes, unwichtigeres Stück ab – das wird erst ausgeblendet, dann beginnt das neue.
 // Passage: [Datei, Start s, Länge s] – Stellen nach dem Lautstärkeverlauf gewählt (Start kurz vor einem Einsatz).
-// Nur Musik aus der Ära des Raids (Onyxia und Molten Core: Classic-Soundtrack), keine aus späteren Erweiterungen.
+// Nur Musik aus der Ära des Raids (Onyxia und Molten Core: Classic-Soundtrack), keine aus späteren Erweiterungen (Dungeons: siehe unten).
 const RAID_MUSIC = {
     onyxia: {
         start: [['dustwallow', 2, 22], ['frostwyrm_lair', 6, 20]],                               // Düstermarschen: Onyxias Hort
@@ -274,13 +275,13 @@ const RAID_MUSIC = {
         win: [['legends', 1, 22]], lose: [['volcanic', 1, 20]],
     },
 };
-const RM_LVL = { win: 3, lose: 3, start: 2, boss: 2, rag: 2, stage2: 2, stage3: 2, big: 1, low: 1 };
+const RM_LVL = { win: 3, lose: 3, start: 2, boss: 2, final: 2, rag: 2, stage2: 2, stage3: 2, big: 1, low: 1 };
 const RM_VOL = 0.4, RM_IN = 0.8, RM_OUT = 3.5, RM_GAP = 20000, RM_BIG = 5;   // Lautstärke, Ein-/Ausblenden (s), Pause vor Nebenanlässen (ms), „teure“ Karte ab
 const RM = { cur: null, end: 0, last: null, low: {}, over: false };
 const RM_SRC = {};
 // Ganze Datei als Blob laden: so lässt sich jede Stelle anspringen (der lokale Server kann keine Teil-Anfragen)
 function raidMusicSrc(f) {
-    if (!RM_SRC[f]) { const url = encodeURI(`music/raid/${f}.mp3`);
+    if (!RM_SRC[f]) { const url = encodeURI(`music/${f.includes('/') ? f : 'raid/' + f}.mp3`);   // 'dungeon/…' liegt in music/dungeon/
         RM_SRC[f] = fetch(url).then(r => r.ok ? r.blob() : Promise.reject()).then(b => URL.createObjectURL(b)).catch(() => location.protocol === 'file:' ? url : null); }
     return RM_SRC[f];
 }
@@ -298,6 +299,41 @@ function raidMusicFade(me, sec) {
     return new Promise(res => { const iv = setInterval(() => {
         const k = sec > 0 ? (performance.now() - t0) / 1000 / sec : 1;
         if (k >= 1) { clearInterval(iv); a.pause(); res(); } else a.volume = v0 * (1 - k);
+    // Dungeons: 'boss' = Level Up auf den nächsten Boss, 'final' = letzter Boss (Level = stages). Stücke in music/dungeon/
+    // (lange auf die genutzten Abschnitte gekürzt). Wailing Caverns nur Classic; die anderen (Boss-Fassungen aus Cataclysm)
+    // auch Burning Crusade / Wrath: Pirate Tavern, Ghostlands, Karazhan, Stratholme.
+    deadmines: {                                                                                  // Westfall, Goblin-Gießerei, Piratenschiff
+        start: [['dungeon/westfall', 1, 22], ['dungeon/westfall', 55, 22]],
+        boss: [['dungeon/gnomeregon', 66, 22], ['dungeon/westfall', 130, 20], ['volcanic', 15, 18]],
+        final: [['dungeon/pirate', 96, 26], ['dungeon/pirate', 16, 24]],                           // Vanessa auf dem Schiff
+        big: [['dungeon/gnomeregon', 2, 16], ['battlegrounds', 56, 14]],
+        low: [['volcanic', 101, 18], ['dungeon/westfall', 55, 16]],
+        win: [['legends', 1, 22]], lose: [['haunted', 1, 20]],
+    },
+    sfk: {                                                                                        // Spukschloss der Worgen
+        start: [['dungeon/duskwood', 1, 22], ['haunted', 1, 20]],
+        boss: [['dungeon/duskwood', 145, 22], ['dungeon/ghostlands', 13, 24], ['haunted', 63, 14]],
+        final: [['dungeon/karazhan', 16, 28], ['dungeon/karazhan', 108, 26]],
+        big: [['dungeon/spooky', 0, 18], ['dungeon/duskwood', 219, 18]],
+        low: [['dungeon/duskwood', 79, 18], ['frostwyrm_lair', 6, 18]],
+        win: [['legends', 1, 22]], lose: [['haunted', 1, 20]],
+    },
+    sm: {                                                                                         // Kathedrale in Tirisfal
+        start: [['dungeon/sacred', 0, 30], ['dungeon/angelic', 0, 34]],
+        boss: [['dungeon/undercity', 181, 24], ['dungeon/stratholme', 12, 24], ['frostwyrm_lair', 59, 22]],
+        final: [['dungeon/stratholme_end', 7, 28]],
+        big: [['battlegrounds', 56, 14], ['dungeon/undercity', 1, 16]],
+        low: [['dungeon/angelic', 0, 24], ['naxxramas', 2, 16]],
+        win: [['legends', 1, 22]], lose: [['haunted', 1, 20]],
+    },
+    wc: {                                                                                         // Höhlen im Brachland – nur Classic
+        start: [['dungeon/barrens', 1, 22], ['dustwallow', 2, 22]],
+        boss: [['dungeon/barrens', 125, 22], ['dungeon/barrens', 248, 20], ['ruins_aq', 6, 18]],
+        final: [['dungeon/mystery', 2, 26]],
+        big: [['dungeon/magic', 33, 16], ['ruins_aq', 6, 14]],
+        low: [['dungeon/magic', 72, 18], ['dustwallow', 14, 16]],
+        win: [['legends', 1, 22]], lose: [['haunted', 1, 20]],
+    },
     }, 40); });
 }
 async function raidMusic(kind) {
