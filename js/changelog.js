@@ -69,8 +69,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-11-29', [
-            ['Deck-Builder: Die Karten liegen auf einem beleuchteten Spieltisch statt auf Schwarz, mit Goldkante und Schatten; der Hintergrund wandert beim Scrollen in Ebenen mit (Parallax), und Karten neigen sich mit Lichtreflex zur Maus',
-             'Deck builder: cards lie on a lit game table instead of black, with a gold edge and shadow; the background moves in layers as you scroll (parallax), and cards tilt towards the mouse with a light glare'],
+            ['Deck-Builder: Die Karten liegen auf einem beleuchteten Spieltisch statt auf Schwarz und werfen einen Schatten; der Hintergrund wandert beim Scrollen in Ebenen mit (Parallax), und Karten neigen sich mit Lichtreflex zur Maus',
+             'Deck builder: cards lie on a lit game table instead of black and cast a shadow; the background moves in layers as you scroll (parallax), and cards tilt towards the mouse with a light glare'],
             ['Raid & Dungeon: Events und Dungeon-Flips fliegen wie jede CPU-Karte vom Deck in die Mitte, sind kurz groß zu sehen und fliegen dann an ihren Platz – sie liegen nicht mehr schon vorher doppelt auf dem Feld. Der ablaufende Zeitbalken unter der Karte (und beim Münzwurf) ist weg',
              'Raid & dungeon: events and dungeon flips fly from the deck to the centre like every CPU card, are shown large for a moment and then fly to their spot – they no longer already sit on the board twice. The countdown bar under the card (and at the coin flip) is gone'],
             ['Leistung: Weniger Akku und Wärme auf Tablets – pulsierende Leuchtränder (Zug-Leuchten, Ziele, Orte, wenig Leben, Formen, Zug-beenden-Knopf), die Glut und der Logo-Glanz im Hauptmenü laufen jetzt auf dem Grafikchip statt jedes Bild neu gezeichnet zu werden; ein paar Prüfungen im Hintergrund sind deutlich billiger',
