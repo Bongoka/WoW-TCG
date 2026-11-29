@@ -16,7 +16,7 @@ const dbTypeOf = c => DB_TYPES.find(t => t.is(c)) || DB_TYPES.find(t => t.k === 
 const dbOrb = c => c.type === 'Ally' ? (c.faction === 'Alliance' ? 'alliance' : c.faction === 'Horde' ? 'horde' : 'neutral')
     : c.type === 'Quest' || c.type === 'Location' ? 'quest' : ['Weapon', 'Armor', 'Item'].includes(c.type) ? 'equip' : 'ability';
 const DB_ORB_COLOR = { alliance: '#1c78b4', horde: '#c41e2a', neutral: '#d0b509', ability: '#9b4fd1', equip: '#8f959b', quest: '#c8642a' };
-// side: Sideboard des Decks – Ablage für Karten, die vielleicht noch ins Deck kommen (ohne Limit, zählt nicht zum Deck)
+// side: Sideboard des Decks – Ablage für Karten, die vielleicht noch ins Deck kommen (jede Karte einmal, ohne Limit, zählt nicht zum Deck)
 let currentDeckBuilder = { id: null, heroId: null, name: '', cards: [], side: [] };
 const DBF = { type: 'All', cost: 'all', cls: null, neutralAb: true, neutralKey: undefined, ctx: {} };
 // "Show neutral abilities": automatisch an ohne Klasse/Held, automatisch aus mit Klasse/Held; ein Klick auf den
@@ -132,7 +132,7 @@ function dbCtxSet(k, v) {
 function openDeckBuilder(deck = null, asCopy = false) {
     document.getElementById("deck-builder-modal").style.display = "flex";
     // Neues Deck: weder Klasse noch Held gewählt – alle Karten sichtbar
-    if (deck) currentDeckBuilder = { id: asCopy ? null : deck.id, heroId: deck.hero, name: asCopy ? tr`${deck.name} (Kopie)` : deck.name, cards: [...deck.cards], side: [...(deck.side || [])] };
+    if (deck) currentDeckBuilder = { id: asCopy ? null : deck.id, heroId: deck.hero, name: asCopy ? tr`${deck.name} (Kopie)` : deck.name, cards: [...deck.cards], side: [...new Set(deck.side || [])] };
     else currentDeckBuilder = { id: null, heroId: null, name: '', cards: [], side: [] };
     DBF.cls = dbHero() ? dbHero().class : null;
     if (typeof coachReset === 'function') coachReset();
@@ -348,20 +348,19 @@ function dbRemove(id) {
     const i = currentDeckBuilder.cards.lastIndexOf(id); if (i < 0) return;
     currentDeckBuilder.cards.splice(i, 1); dbUpdateTile(id); renderDBDeck();
 }
-// Sideboard: S legt eine Kopie aus dem Deck ins Sideboard, + holt eine zurück ins Deck (mit den Deck-Regeln von dbAdd), − löscht sie
+// Sideboard (jede Karte einmal, ohne Anzahl): S nimmt die Karte ganz aus dem Deck und legt sie ins Sideboard,
+// M legt sie mit einer Kopie zurück ins Deck (Deck-Regeln von dbAdd; nicht erlaubt → bleibt im Sideboard)
 function dbToSide(id) {
-    const i = currentDeckBuilder.cards.lastIndexOf(id); if (i < 0) return;
-    currentDeckBuilder.cards.splice(i, 1); currentDeckBuilder.side.push(id); dbUpdateTile(id); renderDBDeck();
+    if (!currentDeckBuilder.cards.includes(id)) return;
+    currentDeckBuilder.cards = currentDeckBuilder.cards.filter(x => x !== id);
+    if (!currentDeckBuilder.side.includes(id)) currentDeckBuilder.side.push(id);
+    dbUpdateTile(id); renderDBDeck();
 }
 function dbFromSide(id) {
-    const i = currentDeckBuilder.side.lastIndexOf(id); if (i < 0) return;
+    const i = currentDeckBuilder.side.indexOf(id); if (i < 0) return;
     const n = currentDeckBuilder.cards.length;
     currentDeckBuilder.side.splice(i, 1); dbAdd(id);
-    if (currentDeckBuilder.cards.length === n) currentDeckBuilder.side.splice(i, 0, id);   // nicht erlaubt (4 Kopien, Reputation …): bleibt im Sideboard
-}
-function dbSideRemove(id) {
-    const i = currentDeckBuilder.side.lastIndexOf(id); if (i < 0) return;
-    currentDeckBuilder.side.splice(i, 1); renderDBDeck();
+    if (currentDeckBuilder.cards.length === n) currentDeckBuilder.side.splice(i, 0, id);
 }
 function dbFlash(msg) {
     const w = document.getElementById('db-warnings'); const d = document.createElement('div'); d.className = 'db-flash'; d.textContent = msg; w.prepend(d);
@@ -458,7 +457,7 @@ function dbRenderRows(box, cards, hero, o = {}) {
             row.className = 'db-row' + (o.side ? ' side' : '') + (!hero || dbLegal(c, hero) ? '' : ' illegal') + (id === o.highlightId ? ' pulse' : ''); row.dataset.id = id;
             row.innerHTML = `<span class="db-row-cost">${c.type === 'Quest' ? 'Q' : c.type === 'Location' ? 'L' : (c.cost || 0) + (c.xCost ? '+X' : '')}</span><span class="db-row-name">${CARD_ISSUES[id] ? `<span class="db-issue" title="${tr('Nicht vollständig umgesetzt: ')}${esc(tr(CARD_ISSUES[id]))}">⚠</span> ` : ''}${esc(c.name)}</span>`
                 + (o.edit ? `<button class="db-row-btn db-row-s" data-a="s" title="${tr('Ins Sideboard legen')}">S</button><button class="db-row-btn" data-a="-">−</button><span class="db-row-n">${counts[id]}</span><button class="db-row-btn" data-a="+">+</button>`
-                    : o.side ? `<span></span><button class="db-row-btn" data-a="-" title="${tr('Aus dem Sideboard entfernen')}">−</button><span class="db-row-n">${counts[id]}</span><button class="db-row-btn" data-a="+" title="${tr('Ins Deck nehmen')}">+</button>`
+                    : o.side ? `<span></span><span></span><span></span><button class="db-row-btn db-row-s" data-a="m" title="${tr('Zurück ins Deck')}">M</button>`
                     : `<span></span><span class="db-row-n">${counts[id]}</span><span></span>`);
             // Kartenausschnitt rechts in der Zeile, nach links ins Dunkle ausgeblendet (Extended Art liegt obenauf, falls vorhanden)
             const art = document.createElement('div'); art.className = 'db-row-art' + (dbTypeOf(c).k === 'Equipment' ? ' eq' : '');   // Ausrüstung: Klassenleiste rechts im Bild aussparen
@@ -470,11 +469,8 @@ function dbRenderRows(box, cards, hero, o = {}) {
             row.style.setProperty('--tc', DB_ORB_COLOR[orb]);
             if (edit) {
                 const plus = row.querySelector('[data-a="+"]');
-                if (o.side) {
-                    row.querySelector('[data-a="-"]').onclick = (e) => { e.stopPropagation(); dbSideRemove(id); };
-                    plus.disabled = dbCount(id) >= dbMax(c);                               // 4 Kopien schon im Deck: + grau
-                    plus.onclick = (e) => { e.stopPropagation(); dbFromSide(id); };
-                } else {
+                if (o.side) row.querySelector('[data-a="m"]').onclick = (e) => { e.stopPropagation(); dbFromSide(id); };
+                else {
                     row.querySelector('[data-a="s"]').onclick = (e) => { e.stopPropagation(); dbToSide(id); };
                     row.querySelector('[data-a="-"]').onclick = (e) => { e.stopPropagation(); dbRemove(id); };
                     plus.disabled = counts[id] >= dbMax(c);                                // 4 Kopien: + grau und ohne Wirkung
@@ -521,6 +517,9 @@ function dbAfterRows(box, n, hero) {
 // steht live in der Zeile (mit Sicherheit), Übernehmen/Verwerfen beendet den Test. Jede Änderung am Deck verwirft ihn.
 // Ist die Empfehlung stabil, folgt eine Bestätigungsrunde: die empfohlene Liste (ab da fest) gegen das Ausgangsdeck in frischen
 // Partien. Das prüft, was das Modell nicht abbildet (Synergien zwischen Karten) und ob die Empfehlung nur Zufall war (Winner's Curse).
+// CPU ohne Zug-Vorausschau in Antwortfenstern (respondTurnOptions, AI_LEGACY start/react): ~13× mehr Partien je Minute;
+// laut bin/aicompare.js gleich stark, nur das Timing reaktiver Karten (Pin, Burgle …) ist schlichter
+const OPT_LEGACY = { start: true, react: true };
 const OPT_MIN_CARDS = 15, OPT_MAX_GAMES = 10000, OPT_VAL_GAMES = 1000;
 const OPT = { on: false, m: null, sum: null, sig: '', token: 0, t0: 0, hist: [], timer: null, finished: false, val: null };
 const optRec = () => OPT.val ? OPT.val.rec : OPT.sum.rec;          // angezeigte Empfehlung (in der Bestätigungsrunde fest)
@@ -548,7 +547,7 @@ async function optStart() {
         return Math.random() < 0.5 ? [a, o] : [o, a];                                  // Sitzplatz zufällig (Startspieler)
     };
     renderDBDeck();
-    const ok = await runSimulation(OPT_MAX_GAMES, [], tr('Anzahlen optimieren'), [pair], { quiet: true, onGame: (a, b, res) => {
+    const ok = await runSimulation(OPT_MAX_GAMES, [], tr('Anzahlen optimieren'), [pair], { quiet: true, legacy: OPT_LEGACY, onGame: (a, b, res) => {
         if (OPT.token !== token) return;
         optAddGame(m, a._c || a._o, b._c || b._o, res.winner === 1);
         if (a._v !== undefined && OPT.val) {
@@ -599,9 +598,9 @@ function optApply() {
     if (!OPT.on || !OPT.sum) return;
     const m = OPT.m, rec = optRec(), cur = currentDeckBuilder.cards, out = [];
     let diff = 0; m.ids.forEach((id, i) => diff += Math.abs(rec[i] - m.cur[i]));
-    // Reihenfolge wie bisher (erste Kopie jeder Karte); weggelassene Kopien wandern ins Sideboard statt verloren zu gehen
+    // Reihenfolge wie bisher (erste Kopie jeder Karte); ganz weggelassene Karten wandern ins Sideboard statt verloren zu gehen
     const toSide = [];
-    [...new Set(cur)].forEach(id => { const i = m.ids.indexOf(id); for (let k = 0; k < rec[i]; k++) out.push(id); for (let k = rec[i]; k < m.cur[i]; k++) toSide.push(id); });
+    [...new Set(cur)].forEach(id => { const i = m.ids.indexOf(id); for (let k = 0; k < rec[i]; k++) out.push(id); if (!rec[i] && !currentDeckBuilder.side.includes(id)) toSide.push(id); });
     optStop();
     currentDeckBuilder.cards = out; currentDeckBuilder.side.push(...toSide);
     // Das optimierte Deck wird beim Speichern ein eigenes Deck („… (optimiert)“) – das Ausgangsdeck bleibt erhalten
@@ -1471,13 +1470,13 @@ function simPoolBroken() {
     list.forEach(w => { w.terminate(); if (w._rej) w._rej({ fatal: true, msg: 'beendet' }); });   // wartende Partien freigeben (kommen auf "retry")
 }
 // Eine Partie in einem Worker. Fehler in der Partie: { game: true } (Spiel überspringen), Ladefehler des Workers: { fatal: true }
-function simInWorker(w, a, b) {
+function simInWorker(w, a, b, legacy) {
     return new Promise((res0, rej0) => {
         const resolve = v => { w._rej = null; res0(v); }, reject = v => { w._rej = null; rej0(v); };
         w._rej = reject;
         w.onmessage = e => e.data.error ? reject({ game: true, msg: e.data.error }) : resolve(e.data.res);
         w.onerror = ev => { ev.preventDefault(); reject({ fatal: true, msg: ev.message || 'Worker-Fehler' }); };
-        w.postMessage({ a, b, lang: LANG });
+        w.postMessage({ a, b, lang: LANG, legacy });
     });
 }
 
@@ -1548,6 +1547,7 @@ function simProgressUI(title) {
 // pairs (optional): Liste von [deckA, deckB] oder Funktionen, die bei jedem Spiel ein neues Paar liefern
 // (All-Cards-Test: Zufallsdecks). Ohne pairs: jedes Deck aus decks gegen jedes.
 // opts.onGame(deckA, deckB, res): nach jeder Partie (Live-Auswertung, z. B. Anzahlen-Optimierer im Deck-Builder);
+// opts.legacy: CPU-Merkmale aus (AI_LEGACY, siehe simulateOneGame), z. B. ohne Zug-Vorausschau beim Anzahlen-Optimierer.
 // opts.quiet: ohne Simulationsfenster und Auswertung – Fortschritt und Abbruch (SIM_STOP.req) regelt der Aufrufer.
 // Rückgabe: false, wenn schon eine Simulation läuft
 async function runSimulation(gamesPerMatchup, decks = GAME_DECKS, title = tr("CPU vs CPU – Deck-Simulation"), pairs = null, opts = {}) {
@@ -1601,7 +1601,7 @@ async function runSimulationInner(gamesPerMatchup, decks, title, pairs, opts = {
             let job;
             while (!SIM_POOL.failed && (job = takeJob())) {
                 let res;
-                try { res = await simInWorker(w, job[0], job[1]); }
+                try { res = await simInWorker(w, job[0], job[1], opts.legacy); }
                 catch (e) {
                     if (e && e.fatal) { if (!SIM_POOL.failed) { console.warn('Simulations-Worker nicht nutzbar, weiter im Haupt-Thread:', e.msg); simPoolBroken(); oneCore(); } retry.push(job); return; }
                     console.error("Simulationsfehler:", e && e.msg || e); continue;
@@ -1613,7 +1613,7 @@ async function runSimulationInner(gamesPerMatchup, decks, title, pairs, opts = {
         let job;
         while ((job = takeJob())) {
             let res;
-            try { res = simulateOneGame(job[0], job[1]); } catch (e) { console.error("Simulationsfehler:", e); continue; }
+            try { res = simulateOneGame(job[0], job[1], opts.legacy); } catch (e) { console.error("Simulationsfehler:", e); continue; }
             record(job[0], job[1], res);
             await simYield();
         }

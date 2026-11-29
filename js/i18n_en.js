@@ -4509,8 +4509,7 @@ var I18N_EN = {
     ' {0} ins Sideboard gelegt.': ' {0} moved to the sideboard.',
     // Deck-Builder: Sideboard
     'Ins Sideboard legen': 'Move to sideboard',
-    'Aus dem Sideboard entfernen': 'Remove from sideboard',
-    'Ins Deck nehmen': 'Move into deck',
+    'Zurück ins Deck': 'Back into the deck',
     'Beim Angreifen: {0} ATK': 'When attacking: {0} ATK',
     'Zähler: {0} von {1}': 'Counters: {0} of {1}',
     // Darkmoon Faire (cardfx15.js)
