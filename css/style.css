@@ -991,6 +991,13 @@ body.side-open #side-tab { opacity: 0; pointer-events: none; }
 :is(#db-deck-cards, #dp-cards) .db-row:hover .db-row-btn:disabled { opacity: .35 !important; filter: grayscale(1); cursor: not-allowed; }
 :is(#db-deck-cards, #dp-cards) .db-row-n { font: 900 18px/1 Georgia, serif; color: #fde68a; text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 6px #000; }
 @media (hover: none) { :is(#db-deck-cards, #dp-cards) .db-row-btn { opacity: 1; } :is(#db-deck-cards, #dp-cards) .db-row-btn:disabled { opacity: .35 !important; } }
+/* Sideboard: S-Knopf vor − / +, eigener Abschnitt ganz unten (Zeilen etwas gedämpft, zählen nicht zum Deck) */
+#db-deck-cards .db-row { grid-template-columns: 30px 1fr 22px 22px 22px 22px; }
+#db-deck-cards .db-row:hover::after { width: 116px; }
+#db-deck-cards .db-row-s { font: bold 11px/20px Georgia, serif; }
+#db-deck-cards .db-side-head { margin-top: 18px; padding-top: 8px; border-top: 1px dashed rgba(185,168,136,.35); }
+#db-deck-cards .db-row.side:not(:hover) .db-row-art { filter: saturate(.55) brightness(.7); }
+#db-deck-cards .db-row.side:not(:hover) .db-row-name { color: #cfc4b0; }
 /* Online-Spiel: Lobby-Fenster und Hinweise auf neue Lobbys */
 #mp-modal { position: fixed; inset: 0; background: rgba(0,0,0,.85); display: none; align-items: center; justify-content: center; backdrop-filter: blur(6px); z-index: 100000; }
 .mp-box { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; display: flex; flex-direction: column; gap: 10px; }

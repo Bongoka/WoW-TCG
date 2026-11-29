@@ -69,6 +69,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-11-29', [
+            ['Deck-Builder: Sideboard je Deck – ganz unten in der Deckliste, ohne Limit, zählt nicht zum Deck. „S“ beim Überfahren einer Zeile legt eine Kopie dorthin, „+“ holt sie zurück. Beim Übernehmen von „Anzahlen optimieren“ landen weggelassene Kopien im Sideboard statt zu verschwinden',
+             'Deck builder: a sideboard per deck – at the bottom of the deck list, no limit, not part of the deck. "S" on a hovered row moves one copy there, "+" brings it back. When applying "Optimize counts", dropped copies go to the sideboard instead of disappearing'],
             ['Deck-Builder: Mit „Original-Scans“ zeigt die große Vorschau beim Überfahren der Deckliste jetzt auch den Scan statt der Extended Art (lädt keine unnötigen Bilder mehr)',
              'Deck builder: with "original scans" the large preview when hovering the deck list now shows the scan instead of the extended art (no more needless image downloads)'],
             ['Deck-Builder: Die Karten liegen auf einem beleuchteten Spieltisch statt auf Schwarz und werfen einen Schatten; der Hintergrund wandert beim Scrollen in Ebenen mit (Parallax), und Karten neigen sich mit Lichtreflex zur Maus',

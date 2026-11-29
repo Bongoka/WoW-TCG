@@ -16,7 +16,8 @@ const dbTypeOf = c => DB_TYPES.find(t => t.is(c)) || DB_TYPES.find(t => t.k === 
 const dbOrb = c => c.type === 'Ally' ? (c.faction === 'Alliance' ? 'alliance' : c.faction === 'Horde' ? 'horde' : 'neutral')
     : c.type === 'Quest' || c.type === 'Location' ? 'quest' : ['Weapon', 'Armor', 'Item'].includes(c.type) ? 'equip' : 'ability';
 const DB_ORB_COLOR = { alliance: '#1c78b4', horde: '#c41e2a', neutral: '#d0b509', ability: '#9b4fd1', equip: '#8f959b', quest: '#c8642a' };
-let currentDeckBuilder = { id: null, heroId: null, name: '', cards: [] };
+// side: Sideboard des Decks – Ablage für Karten, die vielleicht noch ins Deck kommen (ohne Limit, zählt nicht zum Deck)
+let currentDeckBuilder = { id: null, heroId: null, name: '', cards: [], side: [] };
 const DBF = { type: 'All', cost: 'all', cls: null, neutralAb: true, neutralKey: undefined, ctx: {} };
 // "Show neutral abilities": automatisch an ohne Klasse/Held, automatisch aus mit Klasse/Held; ein Klick auf den
 // Schalter gilt, bis sich Klasse bzw. Held wieder ändern
@@ -131,8 +132,8 @@ function dbCtxSet(k, v) {
 function openDeckBuilder(deck = null, asCopy = false) {
     document.getElementById("deck-builder-modal").style.display = "flex";
     // Neues Deck: weder Klasse noch Held gewählt – alle Karten sichtbar
-    if (deck) currentDeckBuilder = { id: asCopy ? null : deck.id, heroId: deck.hero, name: asCopy ? tr`${deck.name} (Kopie)` : deck.name, cards: [...deck.cards] };
-    else currentDeckBuilder = { id: null, heroId: null, name: '', cards: [] };
+    if (deck) currentDeckBuilder = { id: asCopy ? null : deck.id, heroId: deck.hero, name: asCopy ? tr`${deck.name} (Kopie)` : deck.name, cards: [...deck.cards], side: [...(deck.side || [])] };
+    else currentDeckBuilder = { id: null, heroId: null, name: '', cards: [], side: [] };
     DBF.cls = dbHero() ? dbHero().class : null;
     if (typeof coachReset === 'function') coachReset();
     document.getElementById("db-name").value = currentDeckBuilder.name;
@@ -347,6 +348,21 @@ function dbRemove(id) {
     const i = currentDeckBuilder.cards.lastIndexOf(id); if (i < 0) return;
     currentDeckBuilder.cards.splice(i, 1); dbUpdateTile(id); renderDBDeck();
 }
+// Sideboard: S legt eine Kopie aus dem Deck ins Sideboard, + holt eine zurück ins Deck (mit den Deck-Regeln von dbAdd), − löscht sie
+function dbToSide(id) {
+    const i = currentDeckBuilder.cards.lastIndexOf(id); if (i < 0) return;
+    currentDeckBuilder.cards.splice(i, 1); currentDeckBuilder.side.push(id); dbUpdateTile(id); renderDBDeck();
+}
+function dbFromSide(id) {
+    const i = currentDeckBuilder.side.lastIndexOf(id); if (i < 0) return;
+    const n = currentDeckBuilder.cards.length;
+    currentDeckBuilder.side.splice(i, 1); dbAdd(id);
+    if (currentDeckBuilder.cards.length === n) currentDeckBuilder.side.splice(i, 0, id);   // nicht erlaubt (4 Kopien, Reputation …): bleibt im Sideboard
+}
+function dbSideRemove(id) {
+    const i = currentDeckBuilder.side.lastIndexOf(id); if (i < 0) return;
+    currentDeckBuilder.side.splice(i, 1); renderDBDeck();
+}
 function dbFlash(msg) {
     const w = document.getElementById('db-warnings'); const d = document.createElement('div'); d.className = 'db-flash'; d.textContent = msg; w.prepend(d);
     setTimeout(() => d.remove(), 2200);
@@ -376,11 +392,18 @@ function renderDBDeck(highlightId) {
     // Anzahlen-Optimierer: jede Änderung am Deck (Karten, Held, anderes Deck geladen) verwirft den laufenden Test
     if (OPT.on && optSig() !== OPT.sig) { optStop(); dbFlash(tr('Optimierung verworfen – das Deck wurde geändert.')); }
     box.classList.toggle('opt', OPT.on);
-    if (!n) { box.innerHTML = tr('<div class="db-empty">Klicke links auf Karten, um sie hinzuzufügen,<br>oder füge mit <b>Import</b> eine Kartenliste ein.</div>'); return; }
+    if (!n) { box.innerHTML = tr('<div class="db-empty">Klicke links auf Karten, um sie hinzuzufügen,<br>oder füge mit <b>Import</b> eine Kartenliste ein.</div>'); dbRenderSide(box, hero); return; }
     if (OPT.on) box.appendChild(optPanel());
     dbRenderRows(box, cards, hero, { edit: true, highlightId });
     dbAfterRows(box, n, hero);
+    dbRenderSide(box, hero);
     if (OPT.on) optDecorate();
+}
+// Sideboard ganz unten in der Deckliste (nur wenn es Karten enthält)
+function dbRenderSide(box, hero) {
+    const side = currentDeckBuilder.side; if (!side.length) return;
+    box.insertAdjacentHTML('beforeend', `<div class="db-group db-side-head" style="--tc:#b9a888">Sideboard<span>${side.length}</span></div>`);
+    dbRenderRows(box, side, hero, { side: true });
 }
 // Manakurve (ohne Quests, gestapelt nach Typ) und Typverteilung – auch für die Deck-Vorschau der Übersicht
 function dbRenderStats(cards, curve, tb, tl) {
@@ -424,16 +447,19 @@ function dbRowArt(art, id) {
 // Deckliste nach Typ gruppiert. edit: Zeilen mit − / + und Karten-Vorschau (Deck-Builder); sonst nur Anzahl (Deck-Vorschau der Übersicht)
 function dbRenderRows(box, cards, hero, o = {}) {
     const counts = {}; cards.forEach(id => counts[id] = (counts[id] || 0) + 1);
+    const edit = o.edit || o.side;
     DB_TYPES.forEach(t => {
         const ids = Object.keys(counts).map(Number).filter(id => t.is(CARDS[id])).sort((a, b) => (CARDS[a].cost || 0) - (CARDS[b].cost || 0) || CARDS[a].name.localeCompare(CARDS[b].name));
         if (!ids.length) return;
         const tot = ids.reduce((x, id) => x + counts[id], 0);
-        box.insertAdjacentHTML('beforeend', `<div class="db-group" style="--tc:${t.color}">${t.label}<span>${tot}</span></div>`);
+        if (!o.side) box.insertAdjacentHTML('beforeend', `<div class="db-group" style="--tc:${t.color}">${t.label}<span>${tot}</span></div>`);   // Sideboard: eine Überschrift, Typen nur nacheinander
         ids.forEach(id => {
             const c = CARDS[id]; const row = document.createElement('div');
-            row.className = 'db-row' + (!hero || dbLegal(c, hero) ? '' : ' illegal') + (id === o.highlightId ? ' pulse' : ''); row.dataset.id = id;
+            row.className = 'db-row' + (o.side ? ' side' : '') + (!hero || dbLegal(c, hero) ? '' : ' illegal') + (id === o.highlightId ? ' pulse' : ''); row.dataset.id = id;
             row.innerHTML = `<span class="db-row-cost">${c.type === 'Quest' ? 'Q' : c.type === 'Location' ? 'L' : (c.cost || 0) + (c.xCost ? '+X' : '')}</span><span class="db-row-name">${CARD_ISSUES[id] ? `<span class="db-issue" title="${tr('Nicht vollständig umgesetzt: ')}${esc(tr(CARD_ISSUES[id]))}">⚠</span> ` : ''}${esc(c.name)}</span>`
-                + (o.edit ? `<button class="db-row-btn" data-a="-">−</button><span class="db-row-n">${counts[id]}</span><button class="db-row-btn" data-a="+">+</button>` : `<span></span><span class="db-row-n">${counts[id]}</span><span></span>`);
+                + (o.edit ? `<button class="db-row-btn db-row-s" data-a="s" title="${tr('Ins Sideboard legen')}">S</button><button class="db-row-btn" data-a="-">−</button><span class="db-row-n">${counts[id]}</span><button class="db-row-btn" data-a="+">+</button>`
+                    : o.side ? `<span></span><button class="db-row-btn" data-a="-" title="${tr('Aus dem Sideboard entfernen')}">−</button><span class="db-row-n">${counts[id]}</span><button class="db-row-btn" data-a="+" title="${tr('Ins Deck nehmen')}">+</button>`
+                    : `<span></span><span class="db-row-n">${counts[id]}</span><span></span>`);
             // Kartenausschnitt rechts in der Zeile, nach links ins Dunkle ausgeblendet (Extended Art liegt obenauf, falls vorhanden)
             const art = document.createElement('div'); art.className = 'db-row-art' + (dbTypeOf(c).k === 'Equipment' ? ' eq' : '');   // Ausrüstung: Klassenleiste rechts im Bild aussparen
             dbRowArt(art, id);
@@ -442,11 +468,18 @@ function dbRenderRows(box, cards, hero, o = {}) {
             const orb = dbOrb(c, hero), cost = row.querySelector('.db-row-cost');
             cost.style.backgroundImage = `url("icons/cost/${orb}.png")`; cost.classList.add('orb-' + orb); if (orb === 'quest') cost.textContent = ''; else if (cost.textContent.length > 2) cost.style.fontSize = '12px';   // „1+X“ passt sonst nicht auf die Kugel
             row.style.setProperty('--tc', DB_ORB_COLOR[orb]);
-            if (o.edit) {
-                row.querySelector('[data-a="-"]').onclick = (e) => { e.stopPropagation(); dbRemove(id); };
+            if (edit) {
                 const plus = row.querySelector('[data-a="+"]');
-                plus.disabled = counts[id] >= dbMax(c);                                    // 4 Kopien: + grau und ohne Wirkung
-                plus.onclick = (e) => { e.stopPropagation(); dbAdd(id); };
+                if (o.side) {
+                    row.querySelector('[data-a="-"]').onclick = (e) => { e.stopPropagation(); dbSideRemove(id); };
+                    plus.disabled = dbCount(id) >= dbMax(c);                               // 4 Kopien schon im Deck: + grau
+                    plus.onclick = (e) => { e.stopPropagation(); dbFromSide(id); };
+                } else {
+                    row.querySelector('[data-a="s"]').onclick = (e) => { e.stopPropagation(); dbToSide(id); };
+                    row.querySelector('[data-a="-"]').onclick = (e) => { e.stopPropagation(); dbRemove(id); };
+                    plus.disabled = counts[id] >= dbMax(c);                                // 4 Kopien: + grau und ohne Wirkung
+                    plus.onclick = (e) => { e.stopPropagation(); dbAdd(id); };
+                }
                 // Touch: Antippen der Zeile zeigt die Zoom-Karte sofort (bis zur nächsten Berührung). mouseenter kommt auf Touch
                 // erst nach dem Loslassen und beim erneuten Antippen derselben Zeile gar nicht – die Maus-Ereignisse danach übergehen
                 row.onpointerup = (e) => { if (e.pointerType !== 'touch' || e.target.closest('button')) return; row._touchT = performance.now(); dbHoverShow(id, row); };
@@ -566,10 +599,11 @@ function optApply() {
     if (!OPT.on || !OPT.sum) return;
     const m = OPT.m, rec = optRec(), cur = currentDeckBuilder.cards, out = [];
     let diff = 0; m.ids.forEach((id, i) => diff += Math.abs(rec[i] - m.cur[i]));
-    // Reihenfolge wie bisher (erste Kopie jeder Karte), Karten mit 0 fallen weg
-    [...new Set(cur)].forEach(id => { const i = m.ids.indexOf(id); for (let k = 0; k < rec[i]; k++) out.push(id); });
+    // Reihenfolge wie bisher (erste Kopie jeder Karte); weggelassene Kopien wandern ins Sideboard statt verloren zu gehen
+    const toSide = [];
+    [...new Set(cur)].forEach(id => { const i = m.ids.indexOf(id); for (let k = 0; k < rec[i]; k++) out.push(id); for (let k = rec[i]; k < m.cur[i]; k++) toSide.push(id); });
     optStop();
-    currentDeckBuilder.cards = out;
+    currentDeckBuilder.cards = out; currentDeckBuilder.side.push(...toSide);
     // Das optimierte Deck wird beim Speichern ein eigenes Deck („… (optimiert)“) – das Ausgangsdeck bleibt erhalten
     if (diff) {
         const hero = dbHero(), base = (currentDeckBuilder.name || '').trim() || (hero ? `${hero.class || hero.faction} – ${hero.name}` : 'Deck');
@@ -579,7 +613,7 @@ function optApply() {
         document.getElementById('db-name').value = currentDeckBuilder.name;
     }
     renderDBAll();
-    dbFlash(tr`Anzahlen übernommen: ${out.length} Karten, ${diff} Kopien geändert.`);
+    dbFlash(tr`Anzahlen übernommen: ${out.length} Karten, ${diff} Kopien geändert.` + (toSide.length ? tr` ${toSide.length} ins Sideboard gelegt.` : ''));
 }
 // Panel und Zeilen aktualisieren, ohne die Liste neu zu zeichnen. Bewusst schlicht: Kartenzahl jetzt / nach Empfehlung
 // und je Zeile die empfohlene Anzahl mit Pfeil (↑ mehr, ↓ weniger, = gleich)
@@ -599,7 +633,7 @@ function optDecorate() {
     panel.querySelector('.dop-status').textContent = vs === 'ok' ? tr('✓ bestätigt') : vs === 'bad' ? tr('✗ nicht besser') : v ? tr('Bestätigung läuft …')
         : OPT.finished ? tr('fertig') : st.done && same ? tr('✓ stabil – keine Änderung') : st.g ? tr`läuft · ${st.g} Partien` : tr('startet …');
     panel.querySelector('.dop-info').textContent = tr`Im Deck: ${currentDeckBuilder.cards.length} Karten · Empfehlung: ${total} Karten` + (vt ? ' · ' + vt : '');
-    box.querySelectorAll('.db-row[data-id]').forEach(row => {
+    box.querySelectorAll('.db-row[data-id]:not(.side)').forEach(row => {
         const i = m.ids.indexOf(+row.dataset.id); if (i < 0) return;
         const rec = recs[i], cur = m.cur[i];
         let chip = row.querySelector('.dop-rec');
@@ -625,7 +659,7 @@ function dbSave() {
     if (!hero) { dbFlash(tr('Wähle zuerst rechts oben einen Helden.')); document.getElementById('db-hero-slot').animate([{ boxShadow: '0 0 0 0 #facc15' }, { boxShadow: '0 0 0 3px #facc15' }, { boxShadow: '0 0 0 0 #facc15' }], { duration: 900 }); return null; }
     const name = (currentDeckBuilder.name || '').trim() || `${hero.class || hero.faction} – ${hero.name}`;
     const list = loadCustomDecks();
-    const deck = { id: currentDeckBuilder.id || 'custom_' + Date.now(), hero: hero.id, faction: hero.faction, class: hero.class, name, cards: [...currentDeckBuilder.cards] };
+    const deck = { id: currentDeckBuilder.id || 'custom_' + Date.now(), hero: hero.id, faction: hero.faction, class: hero.class, name, cards: [...currentDeckBuilder.cards], ...(currentDeckBuilder.side.length ? { side: [...currentDeckBuilder.side] } : {}) };
     const i = list.findIndex(d => d.id === deck.id);
     if (i >= 0) list[i] = deck; else list.push(deck);
     if (!saveCustomDecks(list)) return null;
@@ -751,7 +785,7 @@ document.getElementById('db-io-ok').onclick = () => {
     if (!r.cards.length) { dbIoReport([{ bad: true, msg: tr('Keine Karten erkannt.') }, ...r.report]); return; }
     // Import = neues Deck: ohne neue Id überschrieb "Speichern" das zuvor geöffnete Deck
     currentDeckBuilder.id = null;
-    currentDeckBuilder.heroId = r.heroId; currentDeckBuilder.cards = r.cards;
+    currentDeckBuilder.heroId = r.heroId; currentDeckBuilder.cards = r.cards; currentDeckBuilder.side = [];
     currentDeckBuilder.name = r.name || ''; document.getElementById('db-name').value = currentDeckBuilder.name;
     if (CARDS[r.heroId]) DBF.cls = CARDS[r.heroId].class;
     document.getElementById('db-io-modal').style.display = 'none';
