@@ -70,13 +70,17 @@ EK.divStep = (s, a) => {
 };
 EK.divPut = (s, a, v) => { const it = s.chainPrep; it.extra.div[v] = (it.extra.div[v] || 0) + 1; q(s, { op: 'call', k: 'E:divStep', a: { ...a, left: a.left - 1 } }); };
 // Karte namens … (Benennen): alle Kartennamen, bekannte Karten des Gegners zuerst
+// Alle Karten nach Namen sortiert (statisch, einmal berechnet – localeCompare über alle Sets kostete in Simulationen ~8 % der Zeit)
+let NAME_SORTED = null;
 function nameOptions(s, pid, filter, aiFn) {
     const o = foe(s, pid); const known = new Set();
     [...o.graveyard, ...o.removed, ...alliesOf(o), ...o.hero.weapons, ...o.hero.armors, ...o.ongoing].forEach(c => { if (!c.isToken) known.add(c.name); });
     const seen = new Set(); const opts = [];
     const add = (c, k) => { if (seen.has(c.name) || c.isToken || c.type === 'Hero' || (filter && !filter(c))) return; seen.add(c.name); opts.push({ label: c.name + (k ? ' (bekannt)' : ''), v: c.name, ai: aiFn ? aiFn(c, k) : (k ? 2 + (c.cost || 0) * 0.1 : 0) }); };
     Object.values(CARDS).filter(c => known.has(c.name)).forEach(c => add(c, true));
-    Object.values(CARDS).sort((x, y) => x.name.localeCompare(y.name)).forEach(c => add(c, false));
+    const all = Object.values(CARDS);
+    if (!NAME_SORTED || NAME_SORTED.n !== all.length) NAME_SORTED = { n: all.length, list: all.sort((x, y) => x.name.localeCompare(y.name)) };
+    NAME_SORTED.list.forEach(c => add(c, false));
     return opts;
 }
 // Karten der Hand eines Spielers ansehen (Fenster mit Kartenbildern)

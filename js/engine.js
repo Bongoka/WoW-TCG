@@ -95,7 +95,11 @@ function locate(s, uid) {
     return null;
 }
 function findCharacter(s, uid) { const l = locate(s, uid); return l ? l.c : null; }
-function ctrlOf(s, c) { if (!c) return null; const l = locate(s, c.uid); return l ? l.pid : null; }
+function ctrlOf(s, c) {
+    if (!c) return null;
+    if (READ_SCOPE && READ_SCOPE.s === s) { const m = READ_SCOPE.ctrl; let v = m.get(c.uid); if (v === undefined) { const l = locate(s, c.uid); v = l ? l.pid : null; m.set(c.uid, v); } return v; }   // readScope: Zustand ändert sich nicht
+    const l = locate(s, c.uid); return l ? l.pid : null;
+}
 function ctrlP(s, c) { const id = ctrlOf(s, c); return id ? getPlayer(s, id) : null; }
 function isInPlayZone(z) { return z === 'hero' || z === 'party' || z === 'equip' || z === 'ongoing'; }
 function inPlayById(s, pid, id) { const p = getPlayer(s, pid); return inPlay(s).filter(e => e.pid === pid && e.c.id === id && active(s, e.c)).map(e => e.c); }
@@ -152,7 +156,7 @@ let AURA_IDS = null;
 let READ_SCOPE = null;
 function readScope(s, fn) {
     if (READ_SCOPE) return fn();
-    READ_SCOPE = { s, aura: null, act: new Map() };
+    READ_SCOPE = { s, aura: null, act: new Map(), ctrl: new Map() };
     try { return fn(); } finally { READ_SCOPE = null; }
 }
 function auraSrcs(s) {
@@ -989,7 +993,9 @@ EK.limitDestroy = (s, a, uid) => { const c = findCharacter(s, uid); if (c && c.t
 // "Cards everywhere are Unique" (Eitrigg, Set wrathgate): (s) => true
 const UNIQUE_ALL = [];
 const TAG_LIMIT_EXTRA = [];   // (s, pid, Tag) => zusätzliche Anzahl ohne Karte im Spiel
-function findLimitViolation(s, p) {
+// Nur lesend: in readScope (Dauereffekt-Quellen und Kontrolle je Karte einmal berechnet – lief bei jedem stateBased neu)
+function findLimitViolation(s, p) { return readScope(s, () => findLimitViolationNow(s, p)); }
+function findLimitViolationNow(s, p) {
     const all = [...p.allies, ...p.hero.weapons, ...p.hero.armors, ...(p.ongoing || [])];
     // Unique (414.3a)
     const uniq = {};
