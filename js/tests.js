@@ -351,6 +351,16 @@ function runRuleTests() {
         for (const d of [searchBestAction(s, 1, 'normal'), fastAiAction(s, 1)])
             assert(!d || d.action.type !== 'ACTIVATE', 'KI zerstört eine eigene Ressource: ' + (d && d.action.desc));
     });
+    test(267, 'KI: greift mit kleiner Waffe (1–2 ATK) und freiem Mana den Helden an (Dagger-Decks)', () => {
+        for (const wid of [333, 315]) {   // Scarlet Kris 1/0, Barman Shanker 2/2
+            const s = fresh('alliance_warrior', 'horde_warrior'); s.real = false;
+            for (const pid of [1, 2]) { const p = P(s, pid); p.hand = []; p.allies = []; p.hero.weapons = []; p.hero.armors = []; p.ongoing = []; p.resources = []; res(s, pid, 6); p.hero.damage = 5; }
+            put(s, 1, wid);
+            for (const d of [searchBestAction(s, 1, 'normal'), fastAiAction(s, 1)])
+                assert(d && d.action.type === 'ATTACK' && d.action.attackerUid === P(s, 1).hero.uid && d.action.defenderUid === P(s, 2).hero.uid,
+                    `${CARDS[wid].name}: KI greift nicht an (${d ? d.action.desc : 'Zug beenden'})`);
+        }
+    });
 
     // ---------------- Set 2 / Set 3 (Through the Dark Portal, Fires of Outland)
     // Zustand mit beliebigen Helden (Deck aus Set-1-Karten, nur als Füllung)

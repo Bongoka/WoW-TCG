@@ -69,6 +69,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-11-29', [
+            ['CPU greift mit Waffen an: Ein bereiter Held und eine bereite Waffe zählten bisher so viel, dass die CPU mit kleinen Waffen (1–2 ATK, z. B. Dolche) und freiem Mana oft gar nicht angriff. Jetzt zählt die bereite Waffe nur noch, wenn sie im Gegnerzug wirklich zurückschlagen kann',
+             'CPU attacks with weapons: a ready hero and ready weapon used to count so much that the CPU often didn\'t attack at all with small weapons (1–2 ATK, e.g. daggers) and spare mana. Now a ready weapon only counts when it can actually strike back during your turn'],
             ['Level Up des Dungeon-Bosses und neue Onyxia-Stufe: Die bisherige Karte erscheint groß in der Mitte, lädt sich mit Licht auf, dann schlägt die neue Stufe mit Lichtstoß und Druckwelle darüber ein – solange passiert sonst nichts',
              'Dungeon boss Level Up and new Onyxia stage: the current card appears large in the middle, charges up with light, then the new stage slams down over it with a flash and shockwave – nothing else happens meanwhile'],
             ['Dungeon: Die Wahl des MARKED-Helden ist jetzt ein eigener Moment – ein Licht springt mit Trommelwirbel über die Tafeln der Raider in der Mitte, wird langsamer und bleibt auf dem gewürfelten Helden stehen; dessen Tafel bleibt den Dungeon-Zug über rot markiert. Level Up, MARKED und aufgedeckte Karten erscheinen nacheinander statt gleichzeitig (Level Up größer und mit Klang), und aufgedeckte Allies und Fähigkeiten heißen nicht mehr „Event“',

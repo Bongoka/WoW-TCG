@@ -94,9 +94,43 @@ function evaluateStateNow(s, pid) {
     // (z. B. Gorebelly ohne Waffe), sinkt die Bewertung; genutzt wird er nur, wenn er mehr bringt
     if (heroFlipLeft(me.hero)) score += AI_FLIP_VALUE;
     if (heroFlipLeft(opp.hero)) score -= AI_FLIP_VALUE * 0.5;
-    // Ein bereiter Held ist etwas wert (Kräfte mit Erschöpfen, Angriff später im Zug) – ein Angriff ohne Schaden lohnt sich so nicht
-    if (!me.hero.exhausted) score += 1.5;
-    me.hero.weapons.forEach(w => { score += 3 + weaponAtk(s, w, {}) * 1.5; if (!w.exhausted) score += 2; });
+    if (aiOld(pid, 'readyw')) {
+        if (!me.hero.exhausted) score += 1.5;
+        me.hero.weapons.forEach(w => { score += 3 + weaponAtk(s, w, {}) * 1.5; if (!w.exhausted) score += 2; });
+    } else {
+        // Bereiter Held / bereite Waffe: nur ein kleiner Gleichstandsbrecher (ein Angriff ohne Schaden lohnt sich so nicht).
+        // Vorher +1,5 bzw. +2 fest – Held und Waffe werden erst im eigenen nächsten Zug wieder bereit, der Abzug blieb also
+        // auch nach dem Gegnerzug voll stehen: Waffen mit 1–2 ATK (Dagger-Decks) griffen einen gesunden Helden nie an.
+        // Echten Wert hat eine bereite Waffe im Gegnerzug nur zum Zurückschlagen (CR 303.2: Zuschlagen auch als Verteidiger) –
+        // also nur, wenn die Gegenseite angreifende Allies hat und die Schlagkosten bereitliegen. Es zählen die Schläge eines
+        // Kampfs wie in EK.strikeDo: ein Schlag, mit Dual Wield ein zweiter derselben Art, mit Sextuple Wield (Mother Misery)
+        // beliebig viele Nahkampfwaffen – solange das bereite Mana reicht.
+        if (!me.hero.exhausted) score += aw(pid, 'readyHero');
+        // Angreifer der Gegenseite im nächsten Zug (dann wieder bereit): Allies mit ATK – und der Held selbst mit ATK oder Waffe
+        // (im Waffen-Spiegelmatch der wichtigste: sonst schlug die CPU mit Mother Misery kaum noch zurück)
+        const foeAtk = alliesOf(opp).some(a => !a.isTotem && !doomed.has(a.uid) && atkOf(s, a, {}) > 0) || opp.hero.weapons.length > 0 || atkOf(s, opp.hero, {}) > 0;
+        me.hero.weapons.forEach(w => { score += 3 + weaponAtk(s, w, {}) * 1.5; if (!w.exhausted) score += aw(pid, 'readyWeapon'); });
+        let def = 0;
+        if (foeAtk && !cantStrike(s, pid)) {
+            const ws = me.hero.weapons.filter(w => !w.exhausted && !cantExhaust(s, w))
+                .map(w => ({ w, v: Math.min(aw(pid, 'strikeBackCap'), aw(pid, 'strikeBack') * weaponAtk(s, w, { defending: true })), c: strikeAltFor(s, pid, w) ? 0 : strikeCost(s, me, w) }))
+                .sort((x, y) => y.v - x.v);
+            let mana = getReadyRes(me), first = null, n = 0;
+            for (const x of ws) {
+                if (x.c > mana || x.v <= 0) continue;
+                if (first) {
+                    const more = x.w.slot === first.slot && ((x.w.slot === 'Melee' && (sextupleWield(s, pid) || (n < 2 && hasDualWield(s, pid)))) || (x.w.slot === 'Ranged' && n < 2 && hasRangedDualWield(s, pid)));
+                    if (!more) continue;
+                } else first = x.w;
+                mana -= x.c; def += x.v; n++;
+            }
+        }
+        // Raid / 2 gegen 2: der Gegner greift nur einen der Mitspieler an – im Mittel trifft es mich nur anteilig;
+        // greift er einen anderen an, sind Waffe und dafür aufgehobenes Mana für diesen Zug verschenkt
+        const mates = s.pids ? Math.max(1, livePids(s).filter(i => !isFoePid(s, pid, i)).length) : 1;
+        score += def / mates;
+    }
+
     // Rüstungen und Gegenstände mit eigener Wirkung (Schaden verstärken, Karten ziehen, Kräfte …) sind mehr wert als ihr DEF –
     // sonst spielt die KI z. B. Chromatic Cloak (0 DEF, +1 Fähigkeitsschaden) nie aus
     me.hero.armors.forEach(a => { score += 2 + defOf(s, a) * 1.2 + aiFxWorth(a, 0.9); if (!a.exhausted) score += 0.5; });
@@ -154,7 +188,8 @@ function aiDoomed(s) { const out = new Set(); for (const f of AI_DOOM) for (cons
 const AI_HP_W = { me: 1.0, opp: 1.6 };
 // Gewichte der Bewertung, je Spieler überschreibbar (AI_W[pid] = { hpOpp: 1.2, … }) – zum Nachjustieren per Selbstspiel
 // (bin/aicompare.js --w): eine Variante spielt gegen die Standard-CPU, ausgewertet Partie für Partie gegen den Nulllauf
-const AI_W_DEF = { hpMe: AI_HP_W.me, hpOpp: AI_HP_W.opp, atkMine: 2.2, atkOpp: 2.6, hpAllyMine: 1.5, hpAllyOpp: 1.6, lethal: 50, oppCard: 2.5, res: 7, card: 2.6, low: 1 };
+const AI_W_DEF = { hpMe: AI_HP_W.me, hpOpp: AI_HP_W.opp, atkMine: 2.2, atkOpp: 2.6, hpAllyMine: 1.5, hpAllyOpp: 1.6, lethal: 50, oppCard: 2.5, res: 7, card: 2.6, low: 1,
+    readyHero: 0.3, readyWeapon: 0.3, strikeBack: 0.6, strikeBackCap: 2 };   // bereiter Held/Waffe, Zurückschlagen je ATK (höchstens Cap je Waffe)
 const AI_W = { 1: null, 2: null };
 const aw = (pid, k) => (AI_W[pid] && AI_W[pid][k] !== undefined ? AI_W[pid][k] : AI_W_DEF[k]);
 // Gewicht mit dem Deck-Plan des Spielers (p.aiPlan, aiDeckPlan): ein Aggro-Deck wertet gegnerisches Leben höher, eigenes
