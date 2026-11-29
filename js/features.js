@@ -267,6 +267,38 @@ function renderDBPool() {
     const sentinel = document.createElement('div'); sentinel.className = 'db-pool-more';
     poolBox.onscroll = () => { if (DB_POOL.shown < DB_POOL.list.length && poolBox.scrollTop + poolBox.clientHeight > poolBox.scrollHeight - poolBox.clientHeight * 1.5) dbPoolMore(poolBox, sentinel); };
     dbPoolMore(poolBox, sentinel);
+    dbPoolFx(poolBox);
+}
+// Pool-Optik: Hintergrund-Ebenen wandern beim Scrollen langsamer mit (Parallax), Karten neigen sich zur Maus (3D).
+// Beides rechnet nur, solange gescrollt bzw. die Maus bewegt wird – im Ruhezustand kein neues Bild (CLAUDE.md Regel 5).
+function dbPoolFx(poolBox) {
+    if (poolBox._fx) return; poolBox._fx = 1;
+    const pool = poolBox.closest('.db-pool'), far = pool?.querySelector('.db-bg-far'), near = pool?.querySelector('.db-bg-near');
+    let plxQ = 0;
+    poolBox.addEventListener('scroll', () => {
+        if (plxQ || !far) return; plxQ = requestAnimationFrame(() => {
+            plxQ = 0; const st = poolBox.scrollTop;
+            far.style.transform = `translate3d(0,${-(st * 0.25 % 96)}px,0)`;
+            near.style.transform = `translate3d(0,${-(st * 0.55 % 320)}px,0)`;
+        });
+    }, { passive: true });
+    if (!matchMedia('(pointer: fine)').matches || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let cur = null, tiltQ = 0, ev = null;
+    const drop = () => { if (cur) { cur.classList.remove('tilt'); cur = null; } };
+    poolBox.addEventListener('pointermove', e => {
+        if (e.pointerType !== 'mouse') return; ev = e;
+        if (tiltQ) return; tiltQ = requestAnimationFrame(() => {
+            tiltQ = 0; const t = ev.target.closest?.('.db-tile');
+            if (t !== cur) { drop(); if (!t) return; cur = t; t.classList.add('tilt'); }
+            const r = t.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width, y = (ev.clientY - r.top) / r.height;
+            t.style.setProperty('--ry', ((x - .5) * 16).toFixed(1) + 'deg');
+            t.style.setProperty('--rx', ((.5 - y) * 16).toFixed(1) + 'deg');
+            t.style.setProperty('--gx', (x * 100).toFixed(0) + '%');
+            t.style.setProperty('--gy', (y * 100).toFixed(0) + '%');
+        });
+    });
+    poolBox.addEventListener('pointerleave', drop);
+    poolBox.addEventListener('scroll', drop, { passive: true });
 }
 const DB_POOL = { list: [], shown: 0 };
 const DB_POOL_BATCH = 60;
