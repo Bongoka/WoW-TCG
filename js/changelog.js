@@ -69,6 +69,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-11-29', [
+            ['Angriffe: Der Angreifer fliegt beim Ansagen nicht mehr zum Ziel – es gibt nur noch einen Hieb bzw. Schuss beim Kampfschaden statt scheinbar zwei. Kann der Gegner gar nichts tun (keine Antwort, keine Kraft, kein Helden-Flip, kein Protector), greifen die CPU-Allies kurz hintereinander an, fast gleichzeitig',
+             'Attacks: the attacker no longer flies to its target when the attack is declared – there is now a single strike or shot at combat damage instead of what looked like two. When the opponent can\'t do anything at all (no response, no power, no hero flip, no Protector), the CPU\'s allies attack in quick succession, almost at once'],
             ['CPU greift mit Waffen an: Ein bereiter Held und eine bereite Waffe zählten bisher so viel, dass die CPU mit kleinen Waffen (1–2 ATK, z. B. Dolche) und freiem Mana oft gar nicht angriff. Jetzt zählt die bereite Waffe nur noch, wenn sie im Gegnerzug wirklich zurückschlagen kann',
              'CPU attacks with weapons: a ready hero and ready weapon used to count so much that the CPU often didn\'t attack at all with small weapons (1–2 ATK, e.g. daggers) and spare mana. Now a ready weapon only counts when it can actually strike back during your turn'],
             ['Level Up des Dungeon-Bosses und neue Onyxia-Stufe: Die bisherige Karte erscheint groß in der Mitte, lädt sich mit Licht auf, dann schlägt die neue Stufe mit Lichtstoß und Druckwelle darüber ein – solange passiert sonst nichts',

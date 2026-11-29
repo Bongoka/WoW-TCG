@@ -550,12 +550,25 @@ async function cpuThinkRun() {
 
 // Online: CPU-Plätze (2 gegen 2, Raid, übernommene Plätze) rechnet der Host, sobald alle Starthände gewählt sind
 function netCpuHere() { return typeof NET !== 'undefined' && NET.role === 'host' && !!G && G.online && netAllReady(); }
+// Kann bei diesem Angriff kein Gegner etwas tun? Keine Antwort (Instant, Kraft, Helden-Flip, Quest – getPriorityActions)
+// und kein Protector, der blocken dürfte (protectorsFor). Nur für die Optik (Angriffswelle in driveCpu), auf einer Kopie.
+function foesIdle(s, pid, act) {
+    try {
+        const c = cloneState(s); c.real = false; c.humans = [];
+        const def = findCharacter(c, act.defenderUid);
+        if (!def || !findCharacter(c, act.attackerUid)) return false;
+        c.battle = { att: act.attackerUid, def: act.defenderUid, apid: pid, dpid: ctrlOf(c, def) };
+        if (protectorsFor(c).length) return false;
+        c.battle = null;
+        return foePids(c, pid).every(f => !getPriorityActions(c, f).length);
+    } catch (e) { return false; }
+}
 // CPU steuern: läuft, solange die CPU am Zug ist und keine Entscheidung des Menschen offen ist
 let _cpuRunning = false;
 async function driveCpu() {
     if (_cpuRunning || !G || G.gameOver || (G.online && !netCpuHere())) return;            // online: CPU-Plätze steuert nur der Host (nach allen Starthänden)
     _cpuRunning = true;
-    let steps = 0, announced = false, turnOf = null;
+    let steps = 0, announced = false, turnOf = null, rush = false;
     const game = G;
     try {
         while (!G.gameOver && G === game) {
@@ -567,12 +580,12 @@ async function driveCpu() {
             if (!isIdle(G)) { process(G); render(); if (G.pending || !isIdle(G)) break; }
             const pid = G.activePlayer;                               // CPU gegen CPU: beide Seiten, sonst nur Spieler 2
             if (isHuman(G, pid)) break;
-            if (turnOf !== G.turn) { turnOf = G.turn; steps = 0; announced = false; }
+            if (turnOf !== G.turn) { turnOf = G.turn; steps = 0; announced = false; rush = false; }
             if (!announced) { announced = true; CPU_SKIP.on = false; showTurnBanner(G.raid ? tr`${getPlayer(G, pid).hero.name} ist am Zug!` : G.spectate ? tr`Spieler ${pid} ist am Zug!` : tr("CPU ist am Zug!")); UI.busy = true; render(); await cpuSleep(700); if (pid === 2) cpuSay('turn', 0.35); }
             updateCpuStatus(true, tr("CPU analysiert..."));
-            await cpuSleep(250);
-            // Ab und zu eine Denkpause mit Sprechblase
-            if (steps > 0 && cpuSpeed() === 'normal' && !CPU_SKIP.on && Math.random() < 0.25 && pid === 2) { cpuSay('think'); await cpuSleep(900 + Math.random() * 900); }
+            if (!rush) await cpuSleep(250);
+            // Ab und zu eine Denkpause mit Sprechblase (nicht mitten in einer Angriffswelle)
+            if (!rush && steps > 0 && cpuSpeed() === 'normal' && !CPU_SKIP.on && Math.random() < 0.25 && pid === 2) { cpuSay('think'); await cpuSleep(900 + Math.random() * 900); }
             const g0 = G;
             const tutA = typeof TUT !== 'undefined' && TUT.active ? tutCpuAction(G) : undefined;   // Tutorial: festes Drehbuch statt KI
             const dec = tutA !== undefined ? (tutA ? { action: tutA, reason: tutA.type === 'PLACE_RESOURCE' ? tr('Ressource') : G.p2.hand[tutA.handIdx].name } : null)
@@ -597,9 +610,14 @@ async function driveCpu() {
             else if (pid === 2 && played && (played.cost || 0) >= 5) cpuSay('big', 0.6);
             // Gespielte Karte groß in der Mitte zeigen, Angriffe mit Pfeil ankündigen
             let show = null;
+            // Angriffswelle: kann kein Gegner irgendetwas tun (foesIdle), laufen die Angriffe optisch fast gleichzeitig –
+            // nur kurzer Pfeil, keine Pausen; die Engine handelt sie wie immer einzeln nacheinander ab
+            const quick = dec.action.type === 'ATTACK' && !dec.action.sabotage && foesIdle(G, pid, dec.action);
             if (played) { show = await showcaseCpuCard(played, dec.action.handIdx, pid); await cpuSleep(950); }
-            else await cpuSleep(500);
-            if (dec.action.type === 'ATTACK') { await flashArrow(dec.action.attackerUid, dec.action.defenderUid); await animateAttack(dec.action.attackerUid, dec.action.defenderUid); }
+            else if (!quick) await cpuSleep(rush ? 250 : 500);
+            if (quick) await flashArrow(dec.action.attackerUid, dec.action.defenderUid, 260);
+            else if (dec.action.type === 'ATTACK') { await flashArrow(dec.action.attackerUid, dec.action.defenderUid); await animateAttack(dec.action.attackerUid, dec.action.defenderUid); }
+            rush = quick;
             const dmgBefore = G.p2.hero.damage;
             applyAction(G, dec.action, false, pid);
             steps++;
@@ -607,7 +625,7 @@ async function driveCpu() {
             if (show) { await landShowcase(show, played.uid); if ((played.cost || 0) >= 7) screenShake(1.2); }
             playEventAnimations();
             if (pid === 2) cpuReact(dmgBefore);
-            await cpuSleep(350);
+            await cpuSleep(rush ? 80 : 350);
         }
     } catch (e) {
         console.error("CPU-Fehler:", e);

@@ -2329,17 +2329,13 @@ function clearDragHighlights() {
 }
 
 // ---------------------------------------------------------------- Kampf-Animationen
+// Angriff angesagt: der Angreifer hebt sich nur kurz an Ort und Stelle (kein Flug zum Ziel, kein Treffer) – der eigentliche
+// Hieb/Schuss mit Ausfallschritt kommt einmal beim Kampfschaden (spxCombatFx), sonst sah es wie zwei Angriffe aus
 function animateAttack(attUid, defUid) {
-    return new Promise(resolve => {
-        const aEl = document.querySelector(`#arena [data-uid="${attUid}"]`), dEl = document.querySelector(`#arena [data-uid="${defUid}"]`);
-        if (!aEl || !dEl) return resolve();
-        const aRect = aEl.getBoundingClientRect(), dRect = dEl.getBoundingClientRect();
-        const dx = dRect.left - aRect.left, dy = dRect.top - aRect.top;
-        sfx.play('hit');                                                                 // Vibration
-        if (typeof spxPlaySnd === 'function') spxPlaySnd('swing', 60, 0.35);             // Angriff angesagt: Ausholen (der Treffer klingt beim Kampfschaden)
-        aEl.animate([{ transform: `translate(0px, 0px) scale(1)` }, { transform: `translate(${dx * 0.7}px, ${dy * 0.7}px) scale(1.2)`, offset: 0.5 }, { transform: `translate(0px, 0px) scale(1)` }], { duration: 400, easing: 'ease-in-out' });
-        setTimeout(() => { triggerShake(dEl); showFloatingText(dRect.left + dRect.width / 2, dRect.top + dRect.height / 2, ``, 'hit'); setTimeout(resolve, 250); }, 200);
-    });
+    const aEl = document.querySelector(`#arena [data-uid="${attUid}"]`);
+    if (!aEl || !aEl.animate) return Promise.resolve();
+    try { aEl.animate([{ scale: '1' }, { scale: '1.08', offset: 0.45 }, { scale: '1' }], { duration: 240, easing: 'ease-out' }); } catch (e) { }
+    return sleep(160);
 }
 // weaponUid: Angriff über eine Waffe (gezogen oder gewählt) – der Held greift an und schlägt mit dieser Waffe zu,
 // sobald das Spiel nach dem Schlag fragt (CR 602.1: erst Angreifer, dann Schlag)
