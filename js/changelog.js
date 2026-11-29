@@ -69,6 +69,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-11-29', [
+            ['Level Up des Dungeon-Bosses und neue Onyxia-Stufe: Die bisherige Karte erscheint groß in der Mitte, lädt sich mit Licht auf, dann schlägt die neue Stufe mit Lichtstoß und Druckwelle darüber ein – solange passiert sonst nichts',
+             'Dungeon boss Level Up and new Onyxia stage: the current card appears large in the middle, charges up with light, then the new stage slams down over it with a flash and shockwave – nothing else happens meanwhile'],
             ['Dungeon: Die Wahl des MARKED-Helden ist jetzt ein eigener Moment – ein Licht springt mit Trommelwirbel über die Tafeln der Raider in der Mitte, wird langsamer und bleibt auf dem gewürfelten Helden stehen; dessen Tafel bleibt den Dungeon-Zug über rot markiert. Level Up, MARKED und aufgedeckte Karten erscheinen nacheinander statt gleichzeitig (Level Up größer und mit Klang), und aufgedeckte Allies und Fähigkeiten heißen nicht mehr „Event“',
              'Dungeon: choosing the MARKED hero is now its own moment – a light jumps across the Raiders’ panels in the middle with a drum roll, slows down and stops on the rolled hero; that panel stays marked red for the Dungeon turn. Level Up, MARKED and flipped cards now appear one after another instead of at once (Level Up bigger and with sound), and flipped allies and abilities are no longer labelled “Event”'],
             ['Dungeon Scholomance (Custom): Darkmaster Gandling Level 1–4, Schüler und Lehrer der Scholomance (Rattlegore, Jandice Barov, Instructor Chillheart, Professor Slate, Lilian Voss), Lich\'s Phylactery, Schwierigkeit Story/Normal/Heroic/Mythic/Mythic+; Raider dürfen Dungeon-Deck und -Friedhof nicht nutzen',

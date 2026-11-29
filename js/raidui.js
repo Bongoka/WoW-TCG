@@ -272,6 +272,44 @@ function raidCoinSplash(e) {
     el.innerHTML = `<div class="rs-ev rs-coin-box"><small>${esc(e.title || tr('Münzwurf'))}</small>
         <div class="rs-coin-why">${esc(tr`${e.who || ''} greift an – der Münzwurf entscheidet`)}</div>
         <div class="rs-coin-stage"><div class="rs-coin ${e.heads ? 'heads' : 'tails'}"><div class="rs-coin-face a"><b>🌿</b><span>${esc(e.a)}</span></div><div class="rs-coin-face b"><b>❄</b><span>${esc(e.b)}</span></div></div></div>
+// Level Up / neue Stufe (Dungeon-Held, Onyxia): die bisherige Karte erscheint groß in der Mitte, lädt sich mit Licht auf, dann schlägt die
+// neue Stufe mit Lichtstoß und Druckwelle darüber ein; darunter die neue Stufe. Bühne belegt (raidSeq) – solange passiert sonst nichts.
+// Klang: sounds/levelup.ogg (eigene Datei, leise), ohne Datei ein eigener Fanfaren-Klang (raidSnd 'level').
+const RAID_LVL_MS = 4600;
+let RAID_LVL_SND = null;
+function raidLevelSound() {
+    if (typeof sfx === 'undefined' || sfx.muted) return;
+    try {
+        sfx.init(); if (!sfx.ctx) return;
+        RAID_LVL_SND = RAID_LVL_SND || fetch('sounds/levelup.ogg').then(r => r.ok ? r.arrayBuffer() : null).then(ab => ab && sfx.ctx.decodeAudioData(ab)).catch(() => null);
+        RAID_LVL_SND.then(b => {
+            if (!b) { raidSnd('level'); return; }
+            const s = sfx.ctx.createBufferSource(), g = sfx.ctx.createGain(); g.gain.value = 0.45; s.buffer = b; s.connect(g); g.connect(sfx.bus || sfx.ctx.destination); s.start();
+        });
+    } catch (x) { /* ohne Ton */ }
+}
+function raidLevelSplash(e, label) {
+    const D = raidDef(G), newId = D.bossHero(e.stage), oldId = D.bossHero(Math.max(1, e.stage - 1));
+    const nw = CARDS[newId], old = CARDS[oldId]; if (!nw) return;
+    document.querySelectorAll('.raid-lvl-splash').forEach(o => o.remove());
+    const el = document.createElement('div'); el.className = 'raid-lvl-splash';
+    el.innerHTML = `<div class="rl-stage"><div class="rl-rays"></div><div class="rl-card rl-old"></div><div class="rl-card rl-new"></div><div class="rl-flash"></div><div class="rl-ring"></div></div>
+        <div class="rl-txt"><small>${esc(label)}</small><b>${esc(e.name || nw.name)}</b></div>`;
+    const put = (c, sel) => { if (!c) return; const n = createCardDOM({ ...c, uid: 'lvl_' + sel + '_' + Date.now(), damage: 0, exhausted: false }, false); n.style.setProperty('--cw', '100%'); n.classList.add('no-fx'); el.querySelector(sel).appendChild(n); };
+    put(old !== nw ? old : null, '.rl-old'); put(nw, '.rl-new');
+    document.body.appendChild(el);
+    raidHoldFor(RAID_LVL_MS + 250);
+    const T = [];
+    let done = false;
+    const close = () => { if (done) return; done = true; T.forEach(clearTimeout); raidSeqSkip(); el.classList.add('in', 'charge', 'swap', 'out'); setTimeout(() => el.remove(), 700); };
+    el.onclick = close;
+    void el.offsetWidth;
+    T.push(setTimeout(() => el.classList.add('in'), 20));
+    T.push(setTimeout(() => el.classList.add('charge'), 1000));                          // alte Karte lädt sich auf
+    T.push(setTimeout(() => { el.classList.add('swap'); raidLevelSound(); if (typeof screenShake === 'function') screenShake(2); }, 1900));   // Einschlag der neuen Stufe
+    T.push(setTimeout(() => el.classList.add('txt'), 2300));
+    T.push(setTimeout(close, RAID_LVL_MS));
+}
         <div class="rs-coin-legend"><span class="${e.heads ? 'on' : ''}">🌿 ${esc(e.a)}: ${esc(e.aHint || '')}</span><span class="${e.heads ? '' : 'on'}">❄ ${esc(e.b)}: ${esc(e.bHint || '')}</span></div>
         <div class="rs-coin-result">${esc(e.text || '')}</div><div class="rs-ev-timer" style="--t:${RAID_COIN_MS}ms"></div></div>`;
     document.body.appendChild(el);
@@ -295,11 +333,11 @@ function raidFxScan() {
             if (typeof SHOWCASED !== 'undefined') SHOWCASED.add(e.uid);                    // die Event-Karte nicht noch einmal als „ausgespielt“ zeigen
             raidSeq(RAID_EVENT_MS + 300, () => { raidEventSplash(e.id); const c = CARDS[e.id]; raidArtBg(c && raidArtUrl(c.name)); if (c) raidCardSay(c.name); });
         }
-        else if (e.t === 'raidStage' && e.name && raidDef(G).dungeon && !e.down)          // Dungeon-Level-Up: eigene, längere Bühne mit Klang
-            raidSeq(4000, () => { raidTitle(e.name, tr`⬆ Level Up · Level ${e.stage}`, true); raidSnd('level'); raidArtBg(raidArtUrl(e.name), true);
-                setTimeout(() => { if (typeof screenShake === 'function') screenShake(2); }, 700); setTimeout(() => cpuSay('greet'), 50); });
+        else if (e.t === 'raidStage' && e.name && raidDef(G).dungeon && !e.down)          // Dungeon-Level-Up: alte Karte groß, neue Stufe legt sich darüber
+            raidSeq(RAID_LVL_MS + 300, () => { raidLevelSplash(e, tr`⬆ Level Up · Level ${e.stage}`); raidArtBg(raidArtUrl(e.name), true);
+                setTimeout(() => cpuSay('greet'), RAID_LVL_MS); });
         else if (e.t === 'raidStage' && e.name) raidSeq(2600, () => { raidTitle(e.name, e.down ? tr('Besiegt') : tr`Boss ${e.stage}`); if (!e.down) { raidArtBg(raidArtUrl(e.name), true); if (typeof screenShake === 'function') screenShake(1.6); setTimeout(() => cpuSay('greet'), 50); } });
-        else if (e.t === 'raidStage') raidSeq(2600, () => { raidTitle(tr`Stufe ${e.stage}`, raidDef(G).bossName); raidArtBg(raidArtUrl('Stage ' + e.stage), true); if (typeof screenShake === 'function') screenShake(1.6);
+        else if (e.t === 'raidStage') raidSeq(RAID_LVL_MS + 300, () => { raidLevelSplash(e, tr`Stufe ${e.stage}`); raidArtBg(raidArtUrl('Stage ' + e.stage), true);   // Onyxia: gleicher Übergang
             const st = raidVoiceSet().stage; if (st && st.length) raidSpeak(st[Math.min(st.length - 1, Math.max(0, e.stage - 2))], raidSpeaker() + '/stage' + e.stage); });
         else if (e.t === 'play' && isBoss(G, e.pid)) { const c = findCharacter(G, e.uid) || (G.chain || []).map(x => x.card).find(x => x && x.uid === e.uid); if (!RAID_ART_SHOWN.delete(e.uid)) raidArtBg(c && raidArtUrl(c.name)); if (c) raidCardSay(c.name); }
         // Musik: Stufenwechsel / neuer Boss / Ragnaros, teure Karte des Bosses (Kosten + X)

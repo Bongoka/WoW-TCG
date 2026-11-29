@@ -284,3 +284,42 @@ body.cam-cut-bot .bottom-row > *, body.cam-cut-bot #bot-allies > *, body.cam-cut
     background: radial-gradient(circle, rgba(255, 200, 110, .55), rgba(255, 110, 30, .18) 40%, transparent 68%); opacity: 0; scale: .2; }
 .raid-title.big.in::before { animation: dgLvlBurst 1.6s .6s ease-out forwards; }
 @keyframes dgLvlBurst { 0% { opacity: 0; scale: .2; } 25% { opacity: 1; } 100% { opacity: 0; scale: 1.4; } }
+
+/* Level Up / neue Stufe: alte Karte groß in der Mitte → lädt sich auf → neue Stufe schlägt mit Lichtstoß und Druckwelle darüber ein */
+.raid-lvl-splash { position: fixed; inset: 0; z-index: 9750; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; cursor: pointer;
+    background: radial-gradient(ellipse at 50% 48%, rgba(30, 18, 6, .55), rgba(0, 0, 0, .82) 70%); opacity: 0; transition: opacity .45s ease-out; }
+.raid-lvl-splash.in { opacity: 1; }
+.raid-lvl-splash.out { opacity: 0; transition: opacity .6s ease-in; }
+.raid-lvl-splash .rl-stage { position: relative; width: min(320px, 44vh); aspect-ratio: 1 / 1.3966; }
+.raid-lvl-splash .rl-card { position: absolute; inset: 0; }
+.raid-lvl-splash .rl-old { opacity: 0; transform: scale(.82) translateY(20px); filter: blur(4px);
+    transition: opacity .5s ease-out, transform .7s cubic-bezier(.2, .8, .2, 1), filter .5s; }
+.raid-lvl-splash.in .rl-old { opacity: 1; transform: none; filter: none; }
+.raid-lvl-splash.charge .rl-old { animation: rlCharge .9s ease-in forwards; }
+.raid-lvl-splash.swap .rl-old { animation: none; opacity: 0; transform: scale(1.12); filter: brightness(3) blur(6px); transition: opacity .35s ease-out, transform .4s ease-out, filter .3s; }
+.raid-lvl-splash .rl-new { opacity: 0; transform: scale(1.7) translateY(-40px) rotate(-4deg); filter: brightness(2.5) blur(8px); }
+.raid-lvl-splash.swap .rl-new { opacity: 1; transform: none; filter: none;
+    transition: opacity .18s ease-out, transform .5s cubic-bezier(.3, 1.5, .5, 1), filter .7s ease-out; animation: rlFloat 3s 1s ease-in-out infinite; }
+.raid-lvl-splash .rl-rays { position: absolute; left: 50%; top: 50%; width: 260%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; pointer-events: none; opacity: 0;
+    background: repeating-conic-gradient(from 0deg, rgba(255, 214, 120, .38) 0 6deg, transparent 6deg 18deg);
+    -webkit-mask: radial-gradient(circle, #000 12%, transparent 62%); mask: radial-gradient(circle, #000 12%, transparent 62%); transition: opacity .8s; }
+.raid-lvl-splash.charge .rl-rays { opacity: .55; animation: rlRays 8s linear infinite; }
+.raid-lvl-splash.swap .rl-rays { opacity: 1; }
+.raid-lvl-splash .rl-flash { position: absolute; left: 50%; top: 50%; width: 320%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; pointer-events: none; opacity: 0;
+    background: radial-gradient(circle, rgba(255, 252, 235, 1), rgba(255, 210, 110, .7) 18%, rgba(255, 130, 30, .2) 38%, transparent 60%); }
+.raid-lvl-splash.swap .rl-flash { animation: rlFlash .9s ease-out forwards; }
+.raid-lvl-splash .rl-ring { position: absolute; left: 50%; top: 50%; width: 60%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; pointer-events: none; opacity: 0;
+    border: 3px solid #ffe3a0; box-shadow: 0 0 24px 6px rgba(255, 190, 80, .8), inset 0 0 24px 6px rgba(255, 190, 80, .6); }
+.raid-lvl-splash.swap .rl-ring { animation: rlRing .9s .05s cubic-bezier(.1, .7, .3, 1) forwards; }
+.raid-lvl-splash .rl-txt { text-align: center; opacity: 0; transform: translateY(10px); transition: opacity .5s, transform .6s cubic-bezier(.2, .8, .2, 1); pointer-events: none; }
+.raid-lvl-splash.txt .rl-txt { opacity: 1; transform: none; }
+.raid-lvl-splash .rl-txt small { display: block; font: 700 15px Georgia, serif; letter-spacing: .36em; text-transform: uppercase; color: #ffd98a; text-shadow: 0 0 10px #000; }
+.raid-lvl-splash .rl-txt b { display: block; font: 700 clamp(28px, 4.6vh, 46px) / 1.1 Georgia, serif;
+    background: linear-gradient(180deg, #fff3cf 10%, #f3c766 52%, #b5702a 92%); -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .9)) drop-shadow(0 0 18px rgba(255, 120, 40, .5)); }
+@keyframes rlCharge { 0% { filter: brightness(1); } 60% { filter: brightness(1.6) drop-shadow(0 0 18px rgba(255, 200, 90, .9)); transform: scale(1.02) rotate(-.6deg); }
+    80% { transform: scale(1.03) rotate(.7deg); } 100% { filter: brightness(2.2) drop-shadow(0 0 34px rgba(255, 220, 130, 1)); transform: scale(1.05) rotate(0); } }
+@keyframes rlRays { to { rotate: 360deg; } }
+@keyframes rlFlash { 0% { opacity: 0; scale: .3; } 15% { opacity: 1; } 100% { opacity: 0; scale: 1.1; } }
+@keyframes rlRing { 0% { opacity: 1; scale: .6; } 100% { opacity: 0; scale: 3.2; } }
+@keyframes rlFloat { 50% { transform: translateY(-6px); } }
