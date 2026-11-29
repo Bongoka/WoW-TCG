@@ -289,7 +289,8 @@ function dbPoolFx(poolBox) {
         if (e.pointerType !== 'mouse') return; ev = e;
         if (tiltQ) return; tiltQ = requestAnimationFrame(() => {
             tiltQ = 0; const t = ev.target.closest?.('.db-tile');
-            if (t !== cur) { drop(); if (!t) return; cur = t; t.classList.add('tilt'); }
+            if (!t) { drop(); return; }
+            if (t !== cur) { drop(); cur = t; t.classList.add('tilt'); }
             const r = t.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width, y = (ev.clientY - r.top) / r.height;
             t.style.setProperty('--ry', ((x - .5) * 16).toFixed(1) + 'deg');
             t.style.setProperty('--rx', ((.5 - y) * 16).toFixed(1) + 'deg');
