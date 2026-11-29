@@ -3364,6 +3364,116 @@ function runRuleTests() {
         removeFromGame(o, mg); wcRun(o);
         assert(!bo.allies.includes(z1) && !bo.allies.includes(z2), 'Trouble at the Docks: übernommene Karten nicht entfernt');
     });
+    // ---------------------------------------------------------------- Dungeon: Scholomance (dungeon_scholo.js, Custom-Dungeon)
+    // Startflip fest auf Touch of the Tomb (17934, nur Assault für den Dungeon-Helden) – sonst wäre der erste Flip zufällig
+    const tscRaid = (mode = 'experienced', top = []) => {
+        const s = newRaidState('scholo', ['alliance_hunter', 'alliance_mage', 'alliance_priest'].map(deck), 0, { mode }); s.real = false;
+        const b = P(s, s.raid.boss); for (const id of top.slice().reverse()) { const i = b.deck.indexOf(id); if (i >= 0) b.deck.splice(i, 1); b.deck.push(id); }
+        return s;
+    };
+    const tscStart = (top = [17934], mode = 'experienced') => { const s = tscRaid(mode, top); dealOpeningHands(s); s.pids.filter(i => i !== s.raid.boss).forEach(i => { P(s, i).hand = []; }); raidBegin(s); autoResolve(s); return s; };
+    const tscDmg = (s, pids) => pids.map(i => P(s, i).hero.damage || 0);
+    if (RAIDS.scholo) test(268, 'Dungeon Scholomance: 60-Karten-Deck nach Deckliste, Kosten (Allies 4, Bosse 8, Tokens 0/4), Gandling Level 1 (Flip 1, Assault 5), 0-ATK-Allies greifen nicht an, Mythic+ spielt im ersten Zug einen zufälligen Boss statt zu flippen, Raider können den Dungeon-Friedhof nicht nutzen', () => {
+        const D = RAIDS.scholo.mainDeck, N = id => D.filter(x => x === id).length;
+        assert(D.length === 60 && N(17912) === 7 && N(17916) === 5 && N(17913) === 4 && N(17926) === 2 && N(17911) === 1 && N(17908) === 1 && !N(17901) && !N(17937), 'Deckliste falsch');
+        assert(CARDS[17912].cost === 4 && CARDS[17906].cost === 8 && CARDS[17939].cost === 0 && CARDS[17938].cost === 4 && CARDS[17938].dgBoss && !CARDS[17905].dgBoss, 'Kosten/Boss falsch');
+        assert(Object.keys(RAIDS.scholo.modes).join() === 'novice,experienced,heroic,legendary,mythicplus', 'Schwierigkeitsstufen falsch');
+        const s = tscStart(), B = s.raid.boss, b = P(s, B);
+        assert(s.activePlayer === B && b.hero.id === 17901 && b.deck.length === 59 && b.graveyard.some(c => c.id === 17934), 'Flip 1 / Start falsch');
+        assert(atkOf(s, b.hero) === 10, 'Assault 5 + Touch of the Tomb 5 fehlt: ' + atkOf(s, b.hero));
+        const bw = put(s, B, 17912, { joined: 0 }), fh = put(s, B, 17914, { joined: 0 });
+        assert(!canAttackNow(s, bw, b) && canAttackNow(s, fh, b), 'Boneweaver (0 ATK) greift an / Flesh Horror nicht');
+        s.resolvingPl = dgRaiders(s)[0]; const locked = gyLocked(s, B); s.resolvingPl = null;
+        assert(locked, 'Dungeon-Friedhof für Raider-Effekte nicht gesperrt');
+        const m = tscRaid('mythicplus'); dealOpeningHands(m); m.pids.filter(i => i !== m.raid.boss).forEach(i => { P(m, i).hand = []; }); raidBegin(m); autoResolve(m);
+        const bm = P(m, m.raid.boss);
+        assert(bm.hero.id === 17903 && m.raid.scMP && bm.allies.some(a => a.dgBoss) && !bm.graveyard.length, 'Mythic+: kein zufälliger Boss statt Flip (Level 3)');
+    });
+    if (RAIDS.scholo) test(269, 'Scholomance Allies: Boneweaver 4 Skeleton Servitor (Ferocity); Reanimated Corpse; Krastinovian Carver je Schaden ein Token; Rattlegore 6 + 2 je Boneweaver; Scholomance Acolyte bis zum Boss; Jandice Illusionen ab 4 Schaden; Slate Assault 6 + Smash; Lilian Voss zum MARKED-Spieler + Flip; Shadow Shiv; Frost Wave am Ende des nächsten Dungeon-Zuges', () => {
+        const v = wcVan(), s = tscStart(), B = s.raid.boss, b = P(s, B), m = P(s, s.raid.marked), r = dgRaiders(s);
+        wcFlip(s, 17912); const sk = b.allies.filter(a => a.id === 17939);
+        assert(sk.length === 4 && sk.every(a => kwHas(s, a, 'ferocity')), 'Boneweaver: keine 4 Skeleton Servitor mit Ferocity');
+        const ma = put(s, m.id, v.big), h0 = m.hero.damage || 0; wcFlip(s, 17916);
+        assert(m.hero.damage === h0 + 1 && ma.damage === 1, 'Reanimated Corpse: 1 Natur an der MARKED-Party fehlt');
+        const ca = put(s, B, 17915); dealDamage(s, { src: ca.uid, tgt: P(s, r[0]).hero.uid, amt: 3, dt: 'Melee', ability: true }); wcRun(s);
+        assert(b.allies.filter(a => a.id === 17937).length === 3, 'Carver: nicht 3 Expired Test Subjects');
+        const sum = () => r.reduce((k, i) => k + (P(s, i).hero.damage || 0), 0), d0 = sum(); wcFlip(s, 17907);
+        assert(sum() === d0 + 8, 'Rattlegore: nicht 6 + 2 (ein Boneweaver): ' + (sum() - d0));
+        b.deck.push(17909, 17934, 17921); wcFlip(s, 17918);
+        assert(b.allies.some(a => a.id === 17909) && b.deck[0] !== undefined && [17934, 17921].includes(b.deck[0]) && [17934, 17921].includes(b.deck[1]), 'Acolyte: Boss nicht im Spiel / Rest nicht unten');
+        const ja = b.allies.find(a => a.id === 17909); dealDamage(s, { src: P(s, r[0]).hero.uid, tgt: ja.uid, amt: 4, dt: 'Fire', ability: true }); wcRun(s);
+        assert(b.allies.filter(a => a.id === 17938).length === 2, 'Phantasmal Images: keine 2 Illusionen');
+        const sl = put(s, B, 17910), a0 = atkOf(s, sl); sl.damage = 4;
+        assert(atkOf(s, sl) === a0 + 6 && kwHas(s, sl, 'smash'), 'Potion of Brutish Force fehlt');
+        const so = put(s, B, 17906), ds = tscDmg(s, r); EK.scShiv(s, { uid: so.uid }); wcRun(s);
+        assert(tscDmg(s, r).every((x, k) => x === ds[k] + 1), 'Shadow Shiv: nicht 1 an jedem Raider-Helden');
+        const t = tscStart(), Bt = t.raid.boss, mt = t.raid.marked; P(t, Bt).deck.push(17934); const n0 = P(t, Bt).deck.length; wcFlip(t, 17905);
+        assert(P(t, mt).allies.some(a => a.id === 17905) && P(t, Bt).deck.length === n0 - 1, 'Lilian Voss: nicht beim MARKED-Spieler / keine weitere Karte');
+        const u = tscStart(), Bu = u.raid.boss, ru = dgRaiders(u); ru.forEach(i => put(u, i, v.small)); wcFlip(u, 17908);
+        evt(u, 'endOfTurn', { pid: Bu }); wcRun(u);
+        assert(ru.every(i => P(u, i).allies.length === 1), 'Frost Wave schon am Ende des eigenen Zuges');
+        u.turn += 2; evt(u, 'endOfTurn', { pid: Bu }); wcRun(u);
+        assert(ru.every(i => !P(u, i).allies.length) && !u.raid.scFrost.length, 'Frost Wave: Raider-Allies nicht zerstört');
+    });
+    if (RAIDS.scholo) test(270, 'Scholomance Gandling: Level 2 1 Feuer an der MARKED-Party bei jeder geflippten Dungeon-Fähigkeit (auch ohne Ongoing); Level 3 der MARKED-Spieler entfernt je Dungeon-Ally-Karte (nicht je Token) einen eigenen Ally; Level 4 vor dem ersten Flip 5 Feuer an der MARKED-Party; Immolation 5 + 2 zu Beginn des Dungeon-Zuges', () => {
+        const v = wcVan(), s = tscStart(), B = s.raid.boss, m = P(s, s.raid.marked); dgSwapHero(s, 2, true);
+        const al = put(s, m.id, v.big), h0 = m.hero.damage || 0; wcFlip(s, 17927);
+        assert(m.hero.damage === h0 + 6 && al.damage === 1, 'Level 2 + Immolation: nicht 5 + 1 am Helden / 1 am Ally: ' + (m.hero.damage - h0));
+        const im = P(s, B).ongoing.find(o => o.id === 17927); assert(im && im.attachedTo === m.hero.uid, 'Immolation nicht am MARKED-Helden');
+        evt(s, 'startOfTurn', { pid: B }); wcRun(s); assert(m.hero.damage === h0 + 8, 'Immolation: keine 2 Feuer zu Beginn des Dungeon-Zuges');
+        wcFlip(s, 17928); assert(m.hero.damage === h0 + 19 && al.damage === 2, 'Level 2 + Incinerate: nicht 10 + 1 am Helden / 1 am Ally: ' + (m.hero.damage - h0));
+        const t = tscStart(), mt = P(t, t.raid.marked); dgSwapHero(t, 3, true); put(t, mt.id, v.small); put(t, mt.id, v.big); wcFlip(t, 17913);
+        assert(mt.allies.length === 1 && !mt.graveyard.some(c => c.id === v.small || c.id === v.big), 'Level 3: kein Ally aus dem Spiel entfernt');
+        [v.small, v.big, v.small].forEach(id => put(t, mt.id, id)); wcFlip(t, 17912);
+        assert(mt.allies.length === 3 && P(t, t.raid.boss).allies.filter(a => a.id === 17939).length === 4, 'Level 3 + Boneweaver: nicht genau 1 Ally entfernt (Tokens zählen nicht): ' + mt.allies.length);
+        const u = tscStart(), Bu = u.raid.boss, bu = P(u, Bu), mu = P(u, u.raid.marked); dgSwapHero(u, 4, true);
+        const ua = put(u, mu.id, v.big), u0 = mu.hero.damage || 0, g0 = bu.graveyard.length;
+        u.raid.scPre = null; u.raid.flipLeft = 1; bu.deck.push(17934); u.queue.push({ op: 'turn', step: 'dgFlip' }); wcRun(u);
+        assert(mu.hero.damage === u0 + 5 && ua.damage === 5 && bu.graveyard.length === g0 + 1, 'Level 4: nicht 5 Feuer an der MARKED-Party vor dem Flip: ' + (mu.hero.damage - u0));
+    });
+    if (RAIDS.scholo) test(271, "Scholomance Fähigkeiten: Concentrated Anger; Touch of the Tomb (Chillheart); Cutlass; Dark Inferno; Death Grip; Frigid Hug; Gravitational Fluctuation; Hard Lesson; Icy Wrath; Incinerate; Oxidation; Servitor's Raised; Shadow Line; Soul Flame; Torture the Soul; Unbridled Anxiety; Wonderful Speed; Lich's Phylactery", () => {
+        const v = wcVan(), S = () => { const s = tscStart(); return { s, B: s.raid.boss, b: P(s, s.raid.boss), m: P(s, s.raid.marked), r: dgRaiders(s) }; };
+        let { s, B, b, m, r } = S();
+        wcFlip(s, 17919); assert(hasStealth(s, b.hero) && atkOf(s, b.hero) === 15, 'Concentrated Anger: Stealth/Assault fehlt');
+        put(s, B, 17908); wcFlip(s, 17934); assert(atkOf(s, b.hero) === 25, 'Touch of the Tomb mit Chillheart: nicht +10: ' + atkOf(s, b.hero));
+        ({ s, B, b, m, r } = S()); exhaust(s, P(s, r[0]).hero); let d0 = tscDmg(s, r); wcFlip(s, 17920);
+        assert(tscDmg(s, r).every((x, k) => x === d0[k] + (k === 0 ? 3 : 0)), 'Cutlass: nur erschöpfte Helden');
+        put(s, B, 17906); d0 = tscDmg(s, r); wcFlip(s, 17920); assert(tscDmg(s, r).every((x, k) => x === d0[k] + 3), 'Cutlass mit Soul: alle Helden');
+        ({ s, B, b, m, r } = S()); [put(s, m.id, v.small), put(s, m.id, v.big)].forEach(a => exhaust(s, a)); let h0 = m.hero.damage || 0; wcFlip(s, 17921);
+        assert(m.hero.damage === h0 + 4, 'Dark Inferno: nicht 2 je erschöpftem Ally');
+        put(s, B, 17906); d0 = tscDmg(s, r); wcFlip(s, 17922);
+        assert(r.every(i => P(s, i).hero.exhausted) && tscDmg(s, r).every((x, k) => x === d0[k] + 1), 'Death Grip falsch');
+        ({ s, B, b, m, r } = S()); let a = put(s, r[0], v.big); d0 = tscDmg(s, r); wcFlip(s, 17923);
+        assert(tscDmg(s, r).every((x, k) => x === d0[k] + 2) && a.damage === 2, 'Frigid Hug: nicht 2 Frost');
+        put(s, B, 17908); wcFlip(s, 17923); assert(a.damage === 6, 'Frigid Hug mit Chillheart: nicht 4');
+        ({ s, B, b, m, r } = S()); a = put(s, r[0], v.big); put(s, B, 17909); const bw = put(s, B, 17912); exhaust(s, bw); wcFlip(s, 17924);
+        assert(a.exhausted && a.damage === 1 && bw.damage === 1, 'Gravitational Fluctuation falsch');
+        ({ s, B, b, m, r } = S()); [5, 2, 7].forEach((x, k) => { P(s, r[k]).hero.damage = x; }); wcFlip(s, 17925);
+        assert(s.skip && s.skip[r[1]] === 1 && !s.skip[r[0]], 'Hard Lesson: falscher Held setzt aus');
+        ({ s, B, b, m, r } = S()); a = put(s, m.id, v.big); wcFlip(s, 17926);
+        assert(m.hero.exhausted && a.exhausted, 'Icy Wrath: Party nicht erschöpft'); readyCard(s, a); assert(a.exhausted, 'Icy Wrath: Ally wurde bereit');
+        s.activePlayer = m.id; s.turn++; readyCard(s, a); assert(!a.exhausted, 'Icy Wrath: im Zug des MARKED-Spielers nicht bereit');
+        ({ s, B, b, m, r } = S()); h0 = m.hero.damage || 0; wcFlip(s, 17928); assert(m.hero.damage === h0 + 10, 'Incinerate: nicht 10');
+        ({ s, B, b, m, r } = S()); wcFlip(s, 17929); const fr = put(s, B, 17913, { joined: s.turn }); assert(!kwHas(s, fr, 'ferocity'), 'Oxidation: Ferocity zu früh');
+        dealDamage(s, { src: b.hero.uid, tgt: m.hero.uid, amt: 1, dt: 'Fire', ability: true }); wcRun(s); assert(kwHas(s, fr, 'ferocity'), 'Oxidation: keine Ferocity');
+        ({ s, B, b, m, r } = S()); wcFlip(s, 17930); const us = b.allies.filter(x => x.id === 17940);
+        assert(us.length === 4 && b.ongoing.some(o => o.id === 17930), "Servitor's Raised: Tokens/Ongoing fehlen");
+        dealDamage(s, { src: P(s, r[0]).hero.uid, tgt: b.hero.uid, amt: 5, dt: 'Fire', ability: true }); wcRun(s); assert(b.hero.damage === 2, "Servitor's Raised: Schaden nicht halbiert: " + b.hero.damage);
+        us.forEach(x => destroy(s, x)); wcRun(s); assert(!b.ongoing.some(o => o.id === 17930), "Servitor's Raised: ohne Undead Servitor nicht zerstört");
+        ({ s, B, b, m, r } = S()); put(s, B, 17911); d0 = tscDmg(s, r); wcFlip(s, 17931); assert(tscDmg(s, r).every((x, k) => x === d0[k] + 3), 'Shadow Line mit Phylactery: nicht alle Helden 3');
+        ({ s, B, b, m, r } = S()); d0 = tscDmg(s, r); wcFlip(s, 17932); assert(r.every((i, k) => P(s, i).hero.damage === d0[k] + (i === m.id ? 0 : 10)), 'Soul Flame falsch');
+        ({ s, B, b, m, r } = S()); b.graveyard.push(makeCardInst(17912, false, B), makeCardInst(17912, false, B)); a = put(s, r[0], v.big); d0 = tscDmg(s, r); wcFlip(s, 17933);
+        assert(tscDmg(s, r).every((x, k) => x === d0[k] + 4) && a.damage === 4, 'Torture the Soul: nicht 2 je Boneweaver');
+        ({ s, B, b, m, r } = S()); a = put(s, r[0], v.big); wcFlip(s, 17935); dealDamage(s, { src: b.hero.uid, tgt: P(s, r[0]).hero.uid, amt: 1, dt: 'Fire', ability: true }); wcRun(s);
+        assert(a.damage === 2, 'Unbridled Anxiety: keine 2 Feuer an den Allies');
+        ({ s, B, b, m, r } = S()); put(s, B, 17909); d0 = tscDmg(s, r); wcFlip(s, 17936); assert(tscDmg(s, r).every((x, k) => x === d0[k] + 3), 'Wonderful Speed mit Jandice: nicht alle Helden 3');
+        ({ s, B, b, m, r } = S()); wcFlip(s, 17911); assert(b.hero.armors.some(e => e.id === 17911), "Lich's Phylactery nicht am Dungeon-Helden");
+        exhaust(s, P(s, r[0]).hero); exhaust(s, P(s, r[1]).hero); s.raid.scPre = null; evt(s, 'startOfTurn', { pid: B }); wcRun(s);
+        const g0 = b.graveyard.length; s.raid.flipLeft = 1; b.deck.push(17934, 17934, 17934); s.queue.push({ op: 'turn', step: 'dgFlip' }); wcRun(s);
+        assert(b.graveyard.length >= g0 + 3, "Lich's Phylactery: keine 2 Zusatz-Flips: " + (b.graveyard.length - g0));
+        dealDamage(s, { src: P(s, r[0]).hero.uid, tgt: b.hero.uid, amt: 8, dt: 'Fire', ability: true }); wcRun(s);
+        assert(!b.hero.armors.some(e => e.id === 17911), "Lich's Phylactery: bei 8 Schaden nicht zerstört");
+    });
     // Online: jeder bekommt seine eigene Sicht (online.js netViewFor/netRedact) – nichts Verdecktes im Datenstrom
     if (typeof netViewFor === 'function') test(241, 'Online: eigene Sicht je Spieler – fremde Hand, verdeckte Ressourcen, Deck-Reihenfolge und fremde Wahl verdeckt; Zuschauer ohne Hand; Wahl über die Position', () => {
         const s = fresh('alliance_mage', 'alliance_hunter'); res(s, 2, 2); hand(s, 2, 33); res(s, 1, 1);

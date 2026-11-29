@@ -8,6 +8,8 @@
 // ============================================================================
 const CHANGELOG = {
     top: [
+        ['2026-11-29', 'Neuer Custom-Dungeon: Scholomance – Darkmaster Gandling in vier Stufen, Rattlegore, Jandice Barov, Instructor Chillheart und Lilian Voss, 36 Karten plus Tokens, fünf Schwierigkeitsstufen bis Mythic+',
+                       'New custom dungeon: Scholomance – Darkmaster Gandling in four levels, Rattlegore, Jandice Barov, Instructor Chillheart and Lilian Voss, 36 cards plus tokens, five difficulty modes up to Mythic+'],
         ['2026-11-28', 'Neuer Custom-Dungeon: Wailing Caverns – Lord Serpentis, Mutanus der Verschlinger und Naralex, 40 Karten plus Tokens, fünf Schwierigkeitsstufen bis Mythic+',
                        'New custom dungeon: Wailing Caverns – Lord Serpentis, Mutanus the Devourer and Naralex, 40 cards plus tokens, five difficulty modes up to Mythic+'],
         ['2026-11-28', 'Neues „Spielen“: ein Bildschirm für alles – 1 gegen 1, 2 gegen 2, Raid und Dungeon, am Gerät oder online (Lobbys im selben Fenster); 2 gegen 2 jetzt auch gegen die CPU',
@@ -66,6 +68,10 @@ const CHANGELOG = {
                        'First version: Heroes of Azeroth against the CPU'],
     ],
     days: [
+        ['2026-11-29', [
+            ['Dungeon Scholomance (Custom): Darkmaster Gandling Level 1–4, Schüler und Lehrer der Scholomance (Rattlegore, Jandice Barov, Instructor Chillheart, Professor Slate, Lilian Voss), Lich\'s Phylactery, Schwierigkeit Story/Normal/Heroic/Mythic/Mythic+; Raider dürfen Dungeon-Deck und -Friedhof nicht nutzen',
+             'Scholomance dungeon (custom): Darkmaster Gandling levels 1–4, the students and teachers of Scholomance (Rattlegore, Jandice Barov, Instructor Chillheart, Professor Slate, Lilian Voss), Lich’s Phylactery, difficulty Story/Normal/Heroic/Mythic/Mythic+; Raiders can’t interact with the Dungeon deck and graveyard'],
+        ]],
         ['2026-11-28', [
             ['Dungeon-Musik: Wie im Raid kurze Passagen aus dem WoW-Soundtrack – zum Start, beim Level Up auf den nächsten Boss (eigenes Stück für den letzten Boss), bei teuren Dungeon-Karten, wenn ein Held unter 30 % fällt und bei Sieg/Niederlage; je Dungeon eigene Stücke (Westfall und Pirate Tavern in den Deadmines, Duskwood und Karazhan in Shadowfang Keep, Sacred und Stratholme im Scarlet Monastery, Barrens in Wailing Caverns)', 'Dungeon music: like in raids, short passages from the WoW soundtrack – at the start, on Level Up to the next boss (its own piece for the final boss), for expensive dungeon cards, when a hero drops below 30 % and on victory/defeat; each dungeon has its own pieces (Westfall and Pirate Tavern in the Deadmines, Duskwood and Karazhan in Shadowfang Keep, Sacred and Stratholme in Scarlet Monastery, Barrens in Wailing Caverns)'],
             ['Raid und 2 gegen 2 auf Handy/Tablet: Wischen quer über die untere bzw. obere Spielfeldhälfte wechselt zum nächsten (nach links) bzw. vorigen Spieler (nach rechts) dieser Seite', 'Raid and 2 vs 2 on phone/tablet: swipe across the lower or upper half of the board to switch to the next (left) or previous (right) player on that side'],

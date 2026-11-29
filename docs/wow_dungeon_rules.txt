@@ -79,3 +79,36 @@ Kartenbildern und Box-Banner – Banner in "box art/WailingCavernsDungeonDeckBan
   Angriffe und Schaden "an den MARKED-Helden" diesen Ally, Effekte, die einen Helden brauchen (Druid's Slumber, Thorns Aura),
   den Helden seines Controllers; Naralex's Nightmare Level 3: Zahlung von (2) macht den Ally sofort bereit; Trouble at the Docks
   übernimmt Allies, Ausrüstung und Ongoing-Fähigkeiten (keine Helden, keine Ressourcen); Toxin zählt alle Venom-Counter im Spiel.
+
+Scholomance (Custom-Dungeon, js/dungeon_scholo.js; Quelle: Google-Drive-Ordner des Nutzers mit "Rules and Decklist.txt",
+Kartenbildern und Box-Banner – Banner in "box art/ScholomanceDungeonDeckBanner.png"):
+- Zusatzregeln und Schwierigkeitsstufen wie Wailing Caverns (Story / Normal / Heroic / Mythic / Mythic+; Dungeon-Deck und -Friedhof
+  für Raider gesperrt; 0-ATK-Charaktere greifen ohne Assault nicht an; Kosten Allies 4, Boss-Allies 8, Tokens bis 3/3 0, größer 4).
+- Helden: Darkmaster Gandling Level 1–4 (Flip 1/2/2/3, Assault 5/5/10/10, Long-Range, Level Up 10 / 20 / Dead), je 50 Gesundheit,
+  Feuer. Dungeon-Deck 60 Karten (Deckliste der Datei). Bosse: Soul of Lilian Voss, Rattlegore, Instructor Chillheart, Jandice Barov,
+  Professor Slate; Ausrüstung Lich's Phylactery; Tokens Expired Test Subject, Jandice's Illusion (Boss, Kosten 4), Skeleton Servitor,
+  Undead Servitor.
+- Auslegungen (Kartentext nicht eindeutig):
+  * "When a Dungeon ability enters play" (Gandling Level 2): jede geflippte (gespielte) Dungeon-Fähigkeit löst aus, nicht nur
+    Ongoing-Fähigkeiten – Absicht des Designers: sonst hätte Level 2 bei nur zwei Ongoing-Karten im Deck kaum Wirkung
+    (bewusst anders als Scarlet Monastery / Wailing Caverns, die beim CR-Glossar bleiben).
+  * Gandling Level 3 löst nur für Dungeon-Ally-Karten aus, nicht für Tokens: die Regeldatei trennt "Dungeon tokens" und "Dungeon
+    allies" ("… cost 4 as well"), und derselbe Satz bei Lord Serpentis Level 3 (Wailing Caverns) meint nur Karten. Der MARKED-Spieler
+    wählt den Ally selbst.
+  * Gandling Level 4 "At the start of the Dungeon turn … MARKED hero's party": der MARKED-Held dieses Zuges steht erst nach dem Würfeln
+    fest – der Schaden kommt deshalb direkt nach dem MARKED-Wurf, vor dem ersten Flip (auch im Zug des Level Ups auf Level 4).
+  * Lich's Phylactery: Zusatz-Flips je erschöpftem Raider-Helden/-Ally, gezählt beim Auflösen zu Beginn des Dungeon-Zuges.
+    "Instructor Chillheart's Phylactery" (Shadow Line) = Lich's Phylactery (die einzige Phylactery im Deck).
+  * Instructor Chillheart, Frost Wave: einmal je Chillheart, am Ende des ersten Dungeon-Zuges nach dem Zug seines Eintretens,
+    solange er noch im Spiel ist.
+  * Jandice Barov, Phantasmal Images: einmal je Jandice, sobald sie 4 oder mehr Schaden hat.
+  * Immolation "deal 2 fire damage" ohne Quelle: der Dungeon-Held ist die Quelle (wie bei den übrigen Dungeon-Fähigkeiten).
+  * Frigid Hug mit Chillheart "4 damage … instead": nur die Menge ändert sich, es bleibt Frostschaden.
+  * Gravitational Fluctuation "all exhausted allies": auch erschöpfte Dungeon-Allies.
+  * Hard Lesson: bei Gleichstand (wenigster Schaden) entscheidet der Zufall.
+  * Icy Wrath: "cards in the MARKED hero's party" = Held, Allies, Ausrüstung und Ongoing-Fähigkeiten (CR 415.8a); sie werden im
+    Ready-Step des nächsten eigenen Zuges wieder bereit, vorher macht sie kein Effekt bereit.
+  * Oxidation: ab dem ersten Schaden des Dungeon-Helden an einem Raider-Helden in diesem Zug haben alle Dungeon-Allies Ferocity
+    (auch später ins Spiel kommende) bis Zugende.
+  * Servitor's Raised: Halbierung als Ersatzeffekt beim Schaden am Dungeon-Helden; ohne Undead Servitor im Spiel wird die Fähigkeit
+    zerstört.

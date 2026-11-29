@@ -309,6 +309,14 @@ const RAID_MUSIC = {
         low: [['dungeon/magic', 72, 18], ['dustwallow', 14, 16]],
         win: [['legends', 1, 22]], lose: [['haunted', 1, 20]],
     },
+    scholo: {                                                                                     // Nekromantenschule in Caer Darrow – vorhandene Stücke (Untote, Spuk)
+        start: [['dungeon/spooky', 0, 22], ['haunted', 1, 20]],
+        boss: [['dungeon/undercity', 181, 24], ['naxxramas', 2, 22], ['frostwyrm_lair', 59, 22]],
+        final: [['dungeon/stratholme_end', 7, 28], ['dungeon/karazhan', 108, 26]],
+        big: [['dungeon/stratholme', 12, 16], ['battlegrounds', 56, 14]],
+        low: [['naxxramas', 2, 16], ['dungeon/duskwood', 79, 18]],
+        win: [['legends', 1, 22]], lose: [['haunted', 1, 20]],
+    },
 };
 const RM_LVL = { win: 3, lose: 3, start: 2, boss: 2, final: 2, rag: 2, stage2: 2, stage3: 2, big: 1, low: 1 };
 const RM_VOL = 0.4, RM_IN = 0.8, RM_OUT = 3.5, RM_GAP = 20000, RM_BIG = 5;   // Lautstärke, Ein-/Ausblenden (s), Pause vor Nebenanlässen (ms), „teure“ Karte ab
