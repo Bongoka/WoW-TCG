@@ -69,6 +69,14 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-11-29', [
+            ['CPU greift deutlich mutiger an: lief ihre Bedenkzeit ab, sah „Zug beenden“ fälschlich am sichersten aus (der Gegnerzug dazu wurde nur halb durchgerechnet) – jetzt rechnet sie jede Option gleich weit',
+             'CPU attacks much more boldly: when its thinking time ran out, “end turn” wrongly looked safest (the opponent’s turn after it was only half simulated) – now every option is looked at equally far'],
+            ['Raid-Boss spielt gezielter: er wählt ein Hauptziel (wenig Leben, gefährliche Klasse – Priest und Mage zuerst, dann Heiler) und bündelt Angriffe und Zauber darauf, statt den Schaden auf alle Raider zu verteilen',
+             'Raid boss plays more focused: it picks a main target (low health, dangerous class – Priest and Mage first, then healers) and concentrates attacks and spells on it instead of spreading damage across all raiders'],
+            ['2 gegen 2: CPU zählt jeden Gegner voll (vorher zählte Schaden an einem Gegner nur halb) – sie greift an, statt bis zum leeren Deck zu warten',
+             '2 vs 2: the CPU counts each opponent fully (damage to one opponent used to count only half) – it attacks instead of waiting until the decks run out'],
+            ['CPU legt Quests und Locations auch mit 6–7 Ressourcen noch als Ressource und achtet auf ein fast leeres Deck (zieht dann nicht mehr bis zum letzten Blatt)',
+             'CPU still places quests and locations as resources at 6–7 resources and watches for a nearly empty deck (no longer draws down to the last card)'],
             ['Zuschauen (nur CPU-Spieler): die Hand des oberen Spielers liegt offen', 'Spectating (CPU players only): the top player’s hand is shown face up'],
             ['Deck-Builder: „Anzahlen optimieren“ spielt etwa 13-mal so viele Partien je Minute (CPU dort ohne Zug-Vorausschau in Antwortfenstern – laut Messung gleich stark)',
              'Deck builder: "Optimize counts" plays about 13 times as many games per minute (the CPU there skips the turn lookahead in response windows – measured equally strong)'],

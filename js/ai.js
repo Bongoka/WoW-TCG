@@ -11,8 +11,16 @@ function evaluateStateNow(s, pid) {
     if (s.pids && !s._evalFoe) {
         const f = foePids(s, pid);
         if (f.length > 1) {
-            const old = s.focus; let sum = 0; s._evalFoe = true;
-            try { for (const i of f) { s.focus = { ...(old || {}), [pid]: i }; sum += evaluateStateNow(s, pid); } } finally { s.focus = old; s._evalFoe = false; }
+            // 2 gegen 2 (nicht Raid): das Team gewinnt erst, wenn beide Gegner gefallen sind – jeder Gegner zählt voll. Im Mittel zählte
+            // Schaden an einem Gegner (Leben, Allies, Karten) nur halb, eigene Verluste aber voll: die CPU griff kaum an, Partien liefen
+            // ~95 Züge bis zum leeren Deck. Darum die Gegnerposten je Bewertung mal Anzahl Gegner (s._foeK) – im Mittel = eigene Posten
+            // + Summe der Gegnerposten.
+            // Raid-Boss genauso (jeder Raider voll) und dazu ein Fokusziel (aiBossFocus): Schaden auf alle zu verteilen bringt nichts,
+            // ein ausgeschalteter Raider dagegen viel – die Posten des Ziels zählen AI_FOCUS_W-fach, so bündelt der Boss Angriffe und Zauber
+            const old = s.focus, oldK = s._foeK; let sum = 0; s._evalFoe = true;
+            const raidNew = s.raid && isBoss(s, pid) && !aiOld(pid, 'bossfocus'), focus = raidNew ? aiBossFocus(s, f) : null;
+            const k0 = (s.team && !s.raid && !aiOld(pid, 'teamsum')) || raidNew ? f.length : 1;
+            try { for (const i of f) { s.focus = { ...(old || {}), [pid]: i }; s._foeK = k0 * (i === focus ? AI_FOCUS_W : 1); sum += evaluateStateNow(s, pid); } } finally { s.focus = old; s._evalFoe = false; s._foeK = oldK; }
             return sum / f.length;
         }
     }
@@ -27,11 +35,12 @@ function evaluateStateNow(s, pid) {
     if (doomed.has(me.hero.uid) && !isIndestructible(s, me.hero)) return AI_LOSS + 1;
     if (doomed.has(opp.hero.uid) && !isIndestructible(s, opp.hero)) return AI_WIN - 1;
     let score = 0;
-    score += myHp * awp(s, pid, 'hpMe') - oppHp * awp(s, pid, 'hpOpp');
+    const kF = s._evalFoe && s._foeK || 1;   // Gewicht der Gegnerposten (2 gegen 2: Anzahl Gegner, s. oben)
+    score += myHp * awp(s, pid, 'hpMe') - oppHp * awp(s, pid, 'hpOpp') * kF;
     if (myHp <= 6) score -= (7 - myHp) * 14; else if (myHp <= 12) score -= (13 - myHp) * 3;
     // Zuschlag für einen fast besiegten Gegner – beim Aggro-Deck (Deck-Plan) stärker, beim Control-Deck schwächer
     const low = awp(s, pid, 'low');
-    if (oppHp <= 6) score += (7 - oppHp) * 16 * low; else if (oppHp <= 12) score += (13 - oppHp) * 3 * low;
+    if (oppHp <= 6) score += (7 - oppHp) * 16 * low * kF; else if (oppHp <= 12) score += (13 - oppHp) * 3 * low * kF;
     // Lage je Seite für die Schlüsselwörter: Angreifer, Protectors, mittlere ATK, Handkarten der Gegenseite
     const sideInfo = p => { const al = alliesOf(p).filter(a => !a.isTotem && !doomed.has(a.uid)); let atk = 0, n = 0, prot = 0;
         for (const a of al) { const x = atkOf(s, a, {}); if (x > 0) { n++; atk += x; } if (hasProtector(s, a) && !a.exhausted) prot++; }
@@ -49,7 +58,11 @@ function evaluateStateNow(s, pid) {
         // Stealth je Protector, Long-Range nach der ATK der Verteidiger, Untargetable nach den Handkarten (mögliche Entfernung)
         const o = mine ? infoOpp : infoMe;
         // Erschöpfte eigene Protectors schützen im Gegnerzug nicht (erst im eigenen Zug wieder bereit)
-        if (hasProtector(s, a)) { const pv = 1.5 + 1.5 * o.attackers; v += mine ? (a.exhausted ? pv / 3 : pv) : (a.exhausted ? pv / 4 : pv + 0.5); }
+        // Blatt der Vorausschau nach dem Gegnerzug (s._readyNext): eigene erschöpfte Allies werden als Nächstes bereit (CR 501.2) – den
+        // Schutz, der im Gegnerzug fehlte, hat die Simulation dort schon ausgespielt; ihn am Blatt noch einmal abzuziehen, bestrafte
+        // jeden Angriff doppelt (die CPU griff mit Protectors kaum noch an)
+        const exh = a.exhausted && !(mine && s._readyNext === pid && !(a.tm || []).some(m => m.k === 'noReady'));
+        if (hasProtector(s, a)) { const pv = 1.5 + 1.5 * o.attackers; v += mine ? (exh ? pv / 3 : pv) : (a.exhausted ? pv / 4 : pv + 0.5); }
         if (hasElusive(s, a)) v += (mine ? 1 : 1.3) + 0.8 * o.attackers;
         // Nach Forge (Magic-KI, CreatureEvaluator): Evasion je Angriffspunkt (Flying +10 je Power bei 15 je Power selbst),
         // Schutz vor Entfernung anteilig zum Kartenwert (Hexproof +35 bei rund 190 für einen 3/3 ≈ 18 %)
@@ -57,15 +70,19 @@ function evaluateStateNow(s, pid) {
         if (atk > 0 && kwHas(s, a, 'stealth')) v += kwNew ? atk * (0.4 + 0.5 * o.protectors) : 0.5 + 1.5 * o.protectors;
         if (atk > 0 && kwHas(s, a, 'longRange')) v += 0.3 * o.avgAtk;
         if (kwHas(s, a, 'untargetable')) v += kwNew ? (3.5 + atk * 2.2 + rem * 1.5) * (o.hand ? 0.12 : 0.04) : 0.25 * o.hand;
-        if (mine && !a.exhausted) v += 0.6;
+        if (mine && !exh) v += 0.6;
         // Bleibt im nächsten Bereitmachen erschöpft (Leeroy Jenkins, Gouge, Hammer of Justice …): greift im nächsten
         // eigenen Zug nicht an und schützt bis dahin nicht
         if (a.exhausted && (a.tm || []).some(m => m.k === 'noReady')) v -= atk * (mine ? 1.4 : 1.6) + (hasProtector(s, a) ? 2.5 : 0);
         return v;
     };
     const hits = [];
-    alliesOf(me).forEach(a => { if (!doomed.has(a.uid)) score += allyVal(a, true); });
-    alliesOf(opp).forEach(a => { if (doomed.has(a.uid)) return; score -= allyVal(a, false); if (!a.isTotem && (!a.exhausted || hasFerocity(s, a))) hits.push(atkOf(s, a, { attacking: true })); });
+    // allyMine/allyOpp: Gesamtwert eigener bzw. gegnerischer Allies (Regler für Selbstspiel: Tauschen und Zerstören höher/niedriger)
+    // Messung 11/2026 (echte Suche, 400 ms, eigene Decks, je ~176 Partien gegen Standard): allyOpp 0,75/1,3/1,6 → 48/50/51 %,
+    // allyMine 0,75/1,25 → 47/51 % – alles im Rauschen (± 7,4); die Zurückhaltung kam vom Zeitbudget der Finalisten, nicht vom Ally-Wert
+    const wMine = aw(pid, 'allyMine'), wOpp = aw(pid, 'allyOpp');
+    alliesOf(me).forEach(a => { if (!doomed.has(a.uid)) score += allyVal(a, true) * wMine; });
+    alliesOf(opp).forEach(a => { if (doomed.has(a.uid)) return; score -= allyVal(a, false) * kF * wOpp; if (!a.isTotem && (!a.exhausted || hasFerocity(s, a))) hits.push(atkOf(s, a, { attacking: true })); });
     const ow = opp.hero.weapons.find(w => !w.exhausted);
     if (ow) hits.push(weaponAtk(s, ow, { attacking: true }));
     // Eigene bereite Protectors fangen je einen Angreifer ab (die stärksten; Stealth-Angreifer bleiben unberücksichtigt) –
@@ -84,14 +101,18 @@ function evaluateStateNow(s, pid) {
         const hv = me.hand.map(c => handCardValue(s, me, c)).sort((x, y) => y - x), max = maxHandSize(s, me);
         hv.forEach((v, k) => score += k < max ? v : v * AI_TEAM_OVER);
     } else me.hand.forEach(c => score += handCardValue(s, me, c));
-    score -= opp.hand.length * awp(s, pid, 'oppCard');
+    score -= opp.hand.length * awp(s, pid, 'oppCard') * kF;
+    // Leeres Deck: wer ziehen muss und nicht kann, verliert (CR 410.6b). Vorher kein Posten – die CPU zog mit Quests und
+    // "Draw a card" bis zum letzten Blatt und schied im 2 gegen 2 mit vollem Leben aus. Ab wenigen Karten kostet jede gezogene
+    // mehr, als sie auf der Hand bringt; die Gegenseite genauso (zählt für mich)
+    if (!aiOld(pid, 'deckout')) score -= aiDeckRisk(s, me) - aiDeckRisk(s, opp) * kF;
     // Ressourcen sind bis 8 sehr wertvoll – jede verlorene kostet dauerhaft Tempo (z. B. Twig of the World Tree);
     // darüber hinaus kaum noch. Eigene Ressourcen zu zerstören lohnt sich so nur für sehr viel Wirkung.
     const nRes = me.resources.length;
     score += Math.min(nRes, 8) * aw(pid, 'res') + Math.max(0, nRes - 8) * 1;
     // Gegnerische Ressourcen genauso – vorher kein Posten: gegnerische Ressourcen zu zerstören (Band of Vile Aggression,
     // Caddrick Von Styler) war für die KI wirkungslos
-    if (!aiOld(pid, 'oppres')) { const oRes = opp.resources.length; score -= Math.min(oRes, 8) * aw(pid, 'res') + Math.max(0, oRes - 8) * 1; }
+    if (!aiOld(pid, 'oppres')) { const oRes = opp.resources.length; score -= (Math.min(oRes, 8) * aw(pid, 'res') + Math.max(0, oRes - 8) * 1) * kF; }
     // Ungenutztes Mana ist nichts wert – außer man hält es im eigenen Zug für ein Instant im gegnerischen Zug bereit
     // (nicht in den Vergleichen der Antworten im Gegnerzug: deren Endpunkt ist der eigene Zugbeginn, die Karte zählte sonst doppelt –
     // Cat Form "+1 ATK while attacking" war auf der Hand 5,4 mehr wert als im Spiel)
@@ -104,7 +125,7 @@ function evaluateStateNow(s, pid) {
     // Ein noch nicht genutzter Helden-Flip (einmal pro Spiel) ist etwas wert – verschwendet man ihn ohne Wirkung
     // (z. B. Gorebelly ohne Waffe), sinkt die Bewertung; genutzt wird er nur, wenn er mehr bringt
     if (heroFlipLeft(me.hero)) score += AI_FLIP_VALUE;
-    if (heroFlipLeft(opp.hero)) score -= AI_FLIP_VALUE * 0.5;
+    if (heroFlipLeft(opp.hero)) score -= AI_FLIP_VALUE * 0.5 * kF;
     if (aiOld(pid, 'readyw')) {
         if (!me.hero.exhausted) score += 1.5;
         me.hero.weapons.forEach(w => { score += 3 + weaponAtk(s, w, {}) * 1.5; if (!w.exhausted) score += 2; });
@@ -144,12 +165,12 @@ function evaluateStateNow(s, pid) {
     // Rüstungen und Gegenstände mit eigener Wirkung (Schaden verstärken, Karten ziehen, Kräfte …) sind mehr wert als ihr DEF –
     // sonst spielt die KI z. B. Chromatic Cloak (0 DEF, +1 Fähigkeitsschaden) nie aus
     me.hero.armors.forEach(a => { score += 2 + defOf(s, a) * 1.2 + aiFxWorth(a, 0.9); if (!a.exhausted) score += 0.5; });
-    opp.hero.weapons.forEach(w => { score -= 3.5 + weaponAtk(s, w, {}) * 1.8; });
-    opp.hero.armors.forEach(a => { score -= 2 + defOf(s, a) * 1.2 + aiFxWorth(a, 0.9); });
+    opp.hero.weapons.forEach(w => { score -= (3.5 + weaponAtk(s, w, {}) * 1.8) * kF; });
+    opp.hero.armors.forEach(a => { score -= (2 + defOf(s, a) * 1.2 + aiFxWorth(a, 0.9)) * kF; });
     // Laufende Fähigkeiten zählen für ihren Controller (mit eigener Wirkung etwas mehr)
     // Defensive Reaktionskarten (Power Word: Shield, Vanish …) wirken nur gegen Angriffe: im Spiel so viel wert wie die Angreifer der Gegenseite
     (me.ongoing || []).forEach(o => score += aiDefensive(o) ? 1 + 1.2 * infoOpp.attackers : 2.5 + (o.cost || 0) * 0.6 + aiFxWorth(o, 0.3));
-    (opp.ongoing || []).forEach(o => score -= aiDefensive(o) ? 1 + 1.2 * infoMe.attackers : 2.5 + (o.cost || 0) * 0.6 + aiFxWorth(o, 0.3));
+    (opp.ongoing || []).forEach(o => score -= (aiDefensive(o) ? 1 + 1.2 * infoMe.attackers : 2.5 + (o.cost || 0) * 0.6 + aiFxWorth(o, 0.3)) * kF);
     if (!aiOld(pid, 'cold')) score += aiColdTerm(s, pid, myHp, oppHp);
     // Raid: Mitspieler (gleiches Team) zählen mit – Leben, Allies, Ausscheiden. Ohne diesen Posten traf die Raider-KI
     // Mitspieler mit verteiltem Schaden ohne Abzug (Gok Stormhammer, Cleave) und half ihnen nie (Heilung, Schutz)
@@ -184,6 +205,27 @@ function evaluateStateNow(s, pid) {
         alliesOf(t).forEach(a => { if (!doomed.has(a.uid)) score += wa * allyVal(a, true); });
     }
     return score;
+}
+// Fokusziel des Raid-Bosses: der Raider, der am leichtesten und lohnendsten auszuschalten ist – wenig Leben (inkl. Rüstung nicht,
+// die schützt nur einmal) abzüglich der Gefahr seiner Klasse (offen sichtbar am Helden): Priest (Heilung, Discard) und Mage
+// (Counterspells, wenig Leben) zuerst, dann Heiler (Shaman, Druid, Paladin). Ein angeschlagener Raider bleibt so das Ziel
+const AI_FOCUS_W = 1.6, AI_FOCUS_CLASS = { Priest: 4, Mage: 4, Shaman: 2, Druid: 2, Paladin: 1, Warlock: 1 };
+function aiBossFocus(s, f) {
+    let best = null, bv = Infinity;
+    for (const i of f) {
+        const p = getPlayer(s, i), hp = hpOf(s, p.hero) - p.hero.damage;
+        const v = hp - (AI_FOCUS_CLASS[p.className] || 0);
+        if (v < bv || (v === bv && i < best)) { bv = v; best = i; }
+    }
+    return best;
+}
+// Abzug für ein fast leeres Deck: (N − Karten)² · W, bei 0 Karten zusätzlich AI_DECK_EMPTY (der nächste Zug zieht ins Leere).
+// Ab 3 Karten ist eine gezogene Karte so mehr Verlust als Gewinn. Raid-Boss (leeres Deck verliert nicht / wird neu gemischt): 0
+const AI_DECK_N = 6, AI_DECK_W = 0.8, AI_DECK_EMPTY = 25;
+function aiDeckRisk(s, p) {
+    const d = p.deck.length; if (d >= AI_DECK_N || p.out) return 0;
+    if (NO_DECKOUT.some(f => f(s, p)) || DECK_REFILL.some(f => f(s, p))) return 0;
+    return (AI_DECK_N - d) * (AI_DECK_N - d) * AI_DECK_W + (d ? 0 : AI_DECK_EMPTY);
 }
 // Mitspieler: Gewicht für Leben/Allies/Ressourcen, Ausscheiden, Handkarten (fast wie eigene – das Team nutzt sie), eigene Karten über dem Handlimit
 const AI_TEAM_W = 0.6, AI_TEAM_OUT = 150, AI_TEAM_HAND = 0.9, AI_TEAM_OVER = 0.25, AI_TEAM_ALLY = 0.9;
@@ -224,7 +266,7 @@ const AI_HP_W = { me: 1.0, opp: 1.6 };
 // Gewichte der Bewertung, je Spieler überschreibbar (AI_W[pid] = { hpOpp: 1.2, … }) – zum Nachjustieren per Selbstspiel
 // (bin/aicompare.js --w): eine Variante spielt gegen die Standard-CPU, ausgewertet Partie für Partie gegen den Nulllauf
 const AI_W_DEF = { hpMe: AI_HP_W.me, hpOpp: AI_HP_W.opp, atkMine: 2.2, atkOpp: 2.6, hpAllyMine: 1.5, hpAllyOpp: 1.6, lethal: 50, oppCard: 2.5, res: 7, card: 2.6, low: 1,
-    readyHero: 0.3, readyWeapon: 0.3, strikeBack: 0.6, strikeBackCap: 2 };   // bereiter Held/Waffe, Zurückschlagen je ATK (höchstens Cap je Waffe)
+    readyHero: 0.3, readyWeapon: 0.3, strikeBack: 0.6, strikeBackCap: 2, allyMine: 1, allyOpp: 1 };   // bereiter Held/Waffe, Zurückschlagen je ATK (höchstens Cap je Waffe)
 const AI_W = { 1: null, 2: null };
 const aw = (pid, k) => (AI_W[pid] && AI_W[pid][k] !== undefined ? AI_W[pid][k] : AI_W_DEF[k]);
 // Gewicht mit dem Deck-Plan des Spielers (p.aiPlan, aiDeckPlan): ein Aggro-Deck wertet gegnerisches Leben höher, eigenes
@@ -379,8 +421,20 @@ function resourceKeepValue(s, p, c) {
 function chooseResourceAction(s, pid, legal) {
     const p = getPlayer(s, pid);
     const res = legal.filter(a => a.type === 'PLACE_RESOURCE');
-    if (!res.length || !wantResource(s, p)) return null;
+    if (!res.length) return null;
     const qUp = res.find(a => a.faceUp && (p.hand[a.handIdx].type === 'Location' ? !locsOf(p).length : (p.hand[a.handIdx].questCost || 0) <= p.resources.length + 1));   // Location offen nur, wenn noch keine offen liegt
+    // Quests und Locations können nur als Ressource gelegt werden (CR 306.1) – auf der Hand nützen sie nichts. Offen gelegt bringen
+    // sie eine Ressource und ihre Wirkung (Belohnung, Kraft) und kosten keine andere Karte: immer legen, auch wenn die Ressourcen
+    // schon für die teuerste Karte reichen (die Grenze wantResource gilt nur für verdeckte – die kosten eine Handkarte), auch eine
+    // zweite Location und Quests, die noch nicht abschließbar sind. Vorher blieb die CPU bei 6–7 Ressourcen stehen, Quests auf der
+    // Hand (Holy Combo 2). Vorrang: was jetzt abschließbar ist (qUp), sonst die günstigste Quest, dann Locations
+    if (!aiOld(pid, 'questres')) {
+        const up = res.filter(a => a.faceUp && ['Quest', 'Location'].includes(p.hand[a.handIdx].type));
+        const rank = a => { const c = p.hand[a.handIdx]; return c.type === 'Quest' ? (c.questCost || 0) : 50 + locsOf(p).length; };
+        if (qUp) return qUp;
+        if (up.length) return up.sort((a, b) => rank(a) - rank(b))[0];
+    }
+    if (!wantResource(s, p)) return null;
     if (qUp) return qUp;
     const down = res.filter(a => !a.faceUp);
     if (!down.length) return res[0];
@@ -389,7 +443,7 @@ function chooseResourceAction(s, pid, legal) {
 }
 // Schneller Vorab-Wert einer Aktion (für die Reihenfolge in der Suche): ein Schritt simulieren und bewerten
 // Zeitbudget der Suche (ms): danach die einfachere Variante (erste Aktionen, nur Einzel-Gegenaktionen)
-const AI_BUDGET = { hard: 2500, normal: 1200 };
+const AI_BUDGET = { hard: 2500, normal: 1200 }, AI_FINAL_MS = 4000;   // AI_FINAL_MS: Notbremse für die Gegnerzüge der Finalisten
 let _aiDeadline = Infinity;
 const aiTimeLeft = () => performance.now() < _aiDeadline;
 function quickOrder(s, pid, acts, keep) {
@@ -569,6 +623,10 @@ function searchBestActionCore(state, playerId, difficulty = 'normal') {
     }
     let best = null; const results = [];
     if (!beam.slice(0, finalists).some(b => !b.firstAction)) beam.splice(Math.min(beam.length, finalists - 1), 0, stay());   // Nichtstun immer als Vergleich
+    // Gleiche Vorausschau für alle Finalisten: lief das Zeitbudget hier ab, bekam der zuletzt geprüfte (meist "Zug beenden") nur einen
+    // abgebrochenen Gegnerzug – sah harmlos aus und gewann. So passte die CPU mit 5 bereiten Angreifern (Holy Combo 2: Nichtstun +7,9
+    // statt −12,0 bei voller Rechnung). Der Gegnerzug ist auf simulateOppTurn-Schritte begrenzt; AI_FINAL_MS nur als Notbremse
+    if (!aiOld(playerId, 'fairfinal')) _aiDeadline = performance.now() + AI_FINAL_MS;
     for (const it of beam.slice(0, finalists)) {
         const s = cloneState(it.state);
         if (!s.gameOver) advanceTurn(s, true);
@@ -577,9 +635,11 @@ function searchBestActionCore(state, playerId, difficulty = 'normal') {
         else {
             // Gegnerzug: (a) ein ganzer gieriger Zug mit mehreren Aktionen, (b) die schlimmste Einzelaktion – das Schlechtere zählt
             const turn = simulateOppTurn(cloneState(s), oppPid);
-            let worst = evaluateState(turn, playerId);
+            // Blatt: kommt danach mein Zug (1 gegen 1), sind meine Allies dann wieder bereit (allyVal, s._readyNext)
+            const leaf = st => { if (aiOld(playerId, 'leafready') || nextPid(st, oppPid) !== playerId) return evaluateState(st, playerId); st._readyNext = playerId; try { return evaluateState(st, playerId); } finally { delete st._readyNext; } };
+            let worst = leaf(turn);
             const threat = aiDistinct(s, getLegalActions(s, oppPid)).filter(a => a.type === 'ATTACK' || a.type === 'PLAY_CARD').slice(0, threatN);
-            for (const oa of threat) { const os = simApply(s, oa, oppPid); if (!os) continue; const v = evaluateState(os, playerId); if (v < worst) worst = v; }
+            for (const oa of threat) { const os = simApply(s, oa, oppPid); if (!os) continue; const v = leaf(os); if (v < worst) worst = v; }
             score = worst;
         }
         results.push({ action: it.firstAction, score, now: it.score, reason: it.firstAction ? it.firstAction.desc : tr('Zug beenden') });

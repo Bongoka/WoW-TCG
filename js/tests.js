@@ -566,6 +566,46 @@ function runRuleTests() {
         assert(pick(6, [cheap.id, mid.id]) === cheap.id, 'Spät nicht die billige Karte als Ressource');
         assert(pick(5, [cheap.id, cheap.id], [cheap.id, cheap.id, cheap.id]) === null, 'Ressource gelegt, obwohl nur noch billige Karten kommen');
     });
+    test(276, 'KI-Ressourcen: Quest wird offen gelegt, auch wenn die Ressourcen schon für alles reichen (CR 306.1)', () => {
+        const s = fresh('alliance_mage', 'horde_warrior'); s.real = false; s.placedResource = false; res(s, 1, 8); const p = P(s, 1);
+        const q = Object.values(CARDS).find(c => c.type === 'Quest' && !c.set && (c.faction === 'Neutral' || c.faction === 'Alliance') && c.questCost <= 6 && cardMatchesPlayer(c, p));
+        const cheap = Object.values(CARDS).find(c => !c.set && c.type === 'Ability' && c.cost === 1 && cardMatchesPlayer(c, p));
+        assert(q && cheap, 'Testaufbau: Karten fehlen');
+        p.hand = []; hand(s, 1, cheap.id); hand(s, 1, q.id); p.deck = [cheap.id, cheap.id];
+        assert(!wantResource(s, p), 'Testaufbau: verdeckte Ressource wäre ohnehin gewollt');
+        const a = chooseResourceAction(s, 1, getLegalActions(s, 1));
+        assert(a && a.faceUp && p.hand[a.handIdx].id === q.id, `Quest nicht gelegt (${a ? a.desc : 'nichts'})`);
+        // auch eine zweite Location (eine liegt schon offen)
+        const loc = Object.values(CARDS).find(c => c.type === 'Location' && !CARD_ISSUES[c.id] && cardMatchesPlayer(c, p));
+        assert(loc, 'Testaufbau: Location fehlt');
+        p.resources.push({ card: makeCardInst(loc.id, false, 1), faceUp: true, exhausted: false });
+        p.hand = []; hand(s, 1, cheap.id); hand(s, 1, loc.id);
+        const b = chooseResourceAction(s, 1, getLegalActions(s, 1));
+        assert(b && b.faceUp && p.hand[b.handIdx].id === loc.id, `Zweite Location nicht gelegt (${b ? b.desc : 'nichts'})`);
+    });
+    test(277, 'KI: fast leeres Deck zählt als Gefahr (CR 410.6b) – Ziehen bei 2 Karten lohnt nicht mehr', () => {
+        const s = fresh('alliance_mage', 'horde_warrior'); s.real = false; const p = P(s, 1);
+        const at = n => { p.deck = p.deck.slice(0, 0).concat(Array(n).fill(192)); return evaluateState(s, 1); };
+        const full = at(20), two = at(2), zero = at(0);
+        assert(full - two > 10 && two - zero > 20, `Deck 20/2/0: ${full.toFixed(1)} / ${two.toFixed(1)} / ${zero.toFixed(1)}`);
+        at(3); const before = evaluateState(s, 1); p.deck.pop(); hand(s, 1, 192); const after = evaluateState(s, 1);
+        assert(after < before, `Ziehen bei 3 Karten im Deck bewertet als Gewinn (${before.toFixed(1)} → ${after.toFixed(1)})`);
+    });
+    test(278, 'KI-Suche: alle Finalisten bekommen den vollen Gegnerzug, auch wenn das Zeitbudget abgelaufen ist', () => {
+        const s = fresh('alliance_hunter', 'horde_warrior'); s.real = false;
+        put(s, 1, 1159); put(s, 2, 1198); res(s, 1, 4); res(s, 2, 4);
+        const orig = simulateOppTurn, oldB = AI_BUDGET.normal, seen = [];
+        globalThis.simulateOppTurn = (...a) => { seen.push(aiTimeLeft()); return orig(...a); };
+        try { AI_BUDGET.normal = 1e-6; searchBestAction(s, 1, 'normal'); } finally { globalThis.simulateOppTurn = orig; AI_BUDGET.normal = oldB; }
+        assert(seen.length >= 2 && seen.every(x => x), `Gegnerzüge: ${seen.length}, davon ohne Zeit ${seen.filter(x => !x).length}`);
+    });
+    test(279, 'KI 2 gegen 2: Schaden an einem Gegner zählt voll (nicht nur zur Hälfte im Mittel über beide Gegner)', () => {
+        const d = ['alliance_mage', 'horde_warrior', 'alliance_hunter', 'horde_shaman'].map(k => deck(k));
+        const { s } = newTeamState(d, ['A', 'B', 'A', 'B'], 0); s.real = false; s.humans = [];
+        const foe = allPl(s).find(p => s.team[p.id] !== s.team[1]);
+        const before = evaluateState(s, 1); foe.hero.damage = 4; const after = evaluateState(s, 1), want = 4 * awp(s, 1, 'hpOpp');
+        assert(Math.abs((after - before) - want) < 0.5, `4 Schaden am Gegner: Bewertung +${(after - before).toFixed(2)} statt +${want.toFixed(2)}`);
+    });
     test(76, 'KI: gleichwertige Angriffe (identische Token) werden nur einmal geprüft', () => {
         const s = fresh('alliance_mage', 'horde_warrior'); s.real = false;
         const vanilla = Object.values(CARDS).find(c => c.type === 'Ally' && !c.set && !c.text && !c.totem && c.atk > 0);
@@ -2617,6 +2657,15 @@ function runRuleTests() {
         s.turn = 6; s.activePlayer = 1; s.lastTurnOf = { 2: 5, 1: 6 }; s.placedResource = true; s.phase = 'main';
         return s;
     };
+    test(280, 'Raid-Boss: jeder Raider zählt voll, das Fokusziel (Mage: wenig Leben, Counterspells) mehr', () => {
+        const s = raid(3), B = s.raid.boss, mage = allPl(s).find(p => p.className === 'Mage'), hunter = allPl(s).find(p => p.className === 'Hunter');
+        assert(mage && hunter, 'Testaufbau: Mage/Hunter fehlen');
+        assert(aiBossFocus(s, foePids(s, B)) === mage.id, `Fokus auf Spieler ${aiBossFocus(s, foePids(s, B))} statt Mage ${mage.id}`);
+        const base = evaluateState(s, B), gain = p => { p.hero.damage = 3; const v = evaluateState(s, B) - base; p.hero.damage = 0; return v; };
+        const gh = gain(hunter), gm = gain(mage), want = 3 * awp(s, B, 'hpOpp');
+        assert(Math.abs(gh - want) < 0.5, `3 Schaden am Hunter: +${gh.toFixed(2)} statt +${want.toFixed(2)} (voll, nicht geteilt)`);
+        assert(Math.abs(gm - want * AI_FOCUS_W) < 0.5, `3 Schaden am Fokusziel: +${gm.toFixed(2)} statt +${(want * AI_FOCUS_W).toFixed(2)}`);
+    });
     // Ergebnisbildschirm mit mehreren Spielern (matchresult.js): Statistik je Spieler (engine.js ms*) und Auswahl der Errungenschaften
     if (typeof partyAchievements === 'function') test(225, 'Spiel-Statistik je Spieler (nur echte Partien) und Errungenschaften: nur klar führende Werte, kein Gleichstand, höchstens 2 je Spieler', () => {
         const q0 = raid(3); dealDamage(q0, { src: P(q0, 1).hero.uid, tgt: P(q0, 2).hero.uid, amt: 3 }); process(q0); autoResolve(q0);
