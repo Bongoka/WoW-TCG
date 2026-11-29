@@ -579,7 +579,7 @@ function render() {
         wrapper.className = "opp-hand-card-wrapper";
         wrapper.style.transform = `translateY(${Math.abs(offset) * 10}px) rotate(calc(${offset} * var(--opp-fan-ang, 5deg)))`;
         wrapper.style.zIndex = i;
-        if (G.gameOver || (typeof handRevealed === 'function' && handRevealed(G, top.id))) {   // Mind Vision: Hand offen; Spielende: Gegnerhand aufdecken
+        if (G.gameOver || (G.spectate && !(G.humans && G.humans.length)) || (typeof handRevealed === 'function' && handRevealed(G, top.id))) {   // Mind Vision: Hand offen; Spielende und Zuschauen (nur CPU): Gegnerhand aufdecken
             const node = createCardDOM(top.hand[i], false); node.classList.add('opp-hand-card-img'); wrapper.appendChild(node);
         } else { const img = document.createElement("img"); img.src = "cards/Card Back.png"; img.className = "opp-hand-card-img"; wrapper.appendChild(img); }
         th.appendChild(wrapper);

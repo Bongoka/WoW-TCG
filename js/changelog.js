@@ -69,6 +69,7 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-11-29', [
+            ['Zuschauen (nur CPU-Spieler): die Hand des oberen Spielers liegt offen', 'Spectating (CPU players only): the top player'''s hand is shown face up'],
             ['Deck-Builder: „Anzahlen optimieren“ spielt etwa 13-mal so viele Partien je Minute (CPU dort ohne Zug-Vorausschau in Antwortfenstern – laut Messung gleich stark)',
              'Deck builder: "Optimize counts" plays about 13 times as many games per minute (the CPU there skips the turn lookahead in response windows – measured equally strong)'],
             ['Deck-Builder: Sideboard je Deck – ganz unten in der Deckliste, ohne Limit, zählt nicht zum Deck. „S“ beim Überfahren einer Zeile legt die Karte dorthin, „M“ holt sie zurück ins Deck. Beim Übernehmen von „Anzahlen optimieren“ landen ganz weggelassene Karten im Sideboard statt zu verschwinden',
