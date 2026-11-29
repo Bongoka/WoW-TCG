@@ -5,7 +5,7 @@
 // spielt der Mensch den Boss, ist der Boss Spieler 1 und die Raider 2 … 6 (daher immer s.raid.boss, RAID_BOSS nur beim Aufbau).
 // Ein Raid ist ein Eintrag in RAIDS: Decks, Startaufbau, Boss-Stufen. Neue Raids/Dungeons: weiterer Eintrag + Karten-FX.
 // ============================================================================
-const RAIDS = {};
+const RAIDS = {};   // Eintrag je Raid/Dungeon; für den Spielen-Bildschirm: order (Reihenfolge in der Auswahl, je Gruppe Dungeons/Raids), Box-Bilder raidart/box/<id>-front|side|top.webp (sonst box: false)
 const RAID_BOSS = 2;
 function isBoss(s, pid) { return !!(s && s.raid && pid === s.raid.boss); }
 function raidDef(s) { return s && s.raid ? RAIDS[s.raid.id] : null; }
@@ -180,7 +180,7 @@ const destroyIn = (s, u) => { const c = findCharacter(s, u); if (c) destroy(s, c
 // Statuszeile für die Oberfläche (Mitspieler-Leiste)
 function raidStatus(s) { const R = raidDef(s); return R.status ? R.status(s) : tr`${R.bossName} · Stufe ${s.raid.stage}/${R.stages}` + (s.raid.events ? ` · ${tr`${s.raid.events.length} Events`}` : ''); }
 RAIDS.onyxia = {
-    id: 'onyxia', name: "Onyxia's Lair", bossMulligan: true, bossName: 'Onyxia', stages: 3, stageDraw: true, eventPhase: true,
+    id: 'onyxia', name: "Onyxia's Lair", bossMulligan: true, bossName: 'Onyxia', order: 1, stages: 3, stageDraw: true, eventPhase: true,
     bg: "Onyxia's Lair Raid Deck.webp", minRaiders: 1, maxRaiders: 5, recRaiders: 4,
     bossHero: st => 17000 + st,
     get mainDeck() { return ONYXIA_MAIN_DECK; }, get eventDeck() { return ONYXIA_EVENT_DECK; },

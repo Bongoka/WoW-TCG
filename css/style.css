@@ -1631,8 +1631,15 @@ body:has(#decision-modal.peek[style*="flex"]) #bot-hand { transform: translate(c
 /* Ressourcen ablegen: beim Ziehen einer Handkarte deutlich größere Ablagefläche (freie Ecke unten links bis zur Hand),
    sichtbar als gestrichelte grüne Fläche */
 .bottom-row #bot-resource-tray.dropzone-active { outline: none; background: none; }
-.bottom-row #bot-resource-tray.dropzone-active::before { content: ''; position: absolute; left: -10px; bottom: -8px; width: calc(100% + min(280px, 17vw)); height: calc(100% + min(150px, 22vh));
-    border: 2px dashed #22c55e; border-radius: 10px; background: rgba(34,197,94,.10); box-shadow: inset 0 0 24px rgba(34,197,94,.18); z-index: -1; }
+.bottom-row #bot-resource-tray.dropzone-active::before { content: ''; position: absolute; left: -10px; bottom: -8px; width: var(--rz-w, calc(100% + min(280px, 17vw))); height: var(--rz-h, calc(100% + min(150px, 22vh)));
+    border: 2px dashed #22c55e; border-radius: 10px; background: rgba(34,197,94,.10); box-shadow: inset 0 0 24px rgba(34,197,94,.18); z-index: -1; pointer-events: none; transition: background .15s, box-shadow .15s; }
+/* Ressourcen-Tipp im normalen Spiel (Tutorial-Hinweis mit Empfehlung) */
+#tut-box.res-hint .res-hint-pick { margin: 0 0 10px; padding: 6px 10px; border-left: 3px solid #fde047; background: rgba(253,224,71,.08); color: #fde68a; font-weight: 600; }
+/* Angriff ziehen: gegnerischer Held kommt dem Angreifer entgegen (Position setzt heroApproachStart per translate) */
+.hero-with-hp.hero-approach { position: relative; z-index: 50; transition: translate .28s cubic-bezier(.2,.8,.2,1); }
+.hero-with-hp.hero-approach .card-wrapper { filter: drop-shadow(0 10px 22px rgba(0,0,0,.8)); }
+/* Karte über der Ablage: Fläche leuchtet kräftiger (Loslassen legt die Ressource) */
+.bottom-row #bot-resource-tray.dropzone-active.res-hot::before { border-style: solid; background: rgba(34,197,94,.2); box-shadow: inset 0 0 34px rgba(34,197,94,.35), 0 0 18px rgba(34,197,94,.35); }
 /* Lern-Menü: Play-Symbol im YouTube-Knopf */
 .learn-play::before { content: ''; margin-left: 4px; border-style: solid; border-width: 9px 0 9px 15px; border-color: transparent transparent transparent #fff; }
 /* Beim Ziehen einer Handkarte (Ressource möglich): Hand rückt nach rechts und enger zusammen – Platz für die Ablage links */
@@ -1853,3 +1860,11 @@ body:has(#decision-modal.peek[style*="flex"]) #bot-hand { transform: translate(c
 .match-loading small { display: block; margin-bottom: 12px; font: 700 13px Georgia, serif; letter-spacing: .2em; text-transform: uppercase; color: rgba(255, 214, 150, .9); }
 .match-loading i { display: block; width: min(320px, 70vw); height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .12); overflow: hidden; }
 .match-loading b { display: block; width: 0; height: 100%; background: linear-gradient(90deg, #b8792a, #ffd27a); transition: width .2s ease-out; }
+
+/* Scrollleisten im ganzen Spiel: dünn und dunkel-gold – nie die weiße System-Leiste (eigene Regeln einzelner Bereiche gehen vor) */
+* { scrollbar-width: thin; scrollbar-color: rgba(201,168,76,.45) transparent; }
+::-webkit-scrollbar { width: 8px; height: 8px; background: transparent; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+::-webkit-scrollbar-thumb { background: rgba(201,168,76,.45); border-radius: 8px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(201,168,76,.75); }

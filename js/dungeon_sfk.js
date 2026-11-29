@@ -81,7 +81,7 @@ for (let n = 5; n <= 40; n++) for (let i = 0; i < (SFK_COPIES[n] || 1); i++) SFK
 
 // ---------------------------------------------------------------- Dungeon-Eintrag
 RAIDS.sfk = {
-    id: 'sfk', name: 'Shadowfang Keep', bossName: 'Lord Godfrey', dungeon: true, stages: 4, stageDraw: false, eventPhase: false, afterDraw: 'dgLevel',
+    id: 'sfk', name: 'Shadowfang Keep', bossName: 'Lord Godfrey', dungeon: true, order: 3, stages: 4, stageDraw: false, eventPhase: false, afterDraw: 'dgLevel',
     bg: 'Hallow\'s End Headless Horseman.webp', minRaiders: 1, maxRaiders: 5, recRaiders: 3, bossMulligan: false, noHumanBoss: true,
     intro: 'Dungeon: Es gibt keinen Boss-Spieler – Shadowfang Keep spielt sich selbst. Jeden Dungeon-Zug wird ein Held zufällig MARKIERT, der Dungeon deckt Karten auf und führt sie aus, dann greifen Lord Godfrey und seine Allies den markierten Helden an. Boss-Allies schützen Godfrey vor Angriffen.',
     bossHero: st => sfkId(Math.min(4, st || 1)),

@@ -191,20 +191,49 @@ function renderResourceTray(player, containerId, isHuman) {
     box.appendChild(manaBadge(player));
     // Quests nebeneinander bzw. überlappend: Breiten setzt layoutBar (nach dem Zeichnen der Hand)
     animateResources(player, shown);
-    if (isHuman) {
-        // Drop-Ziel: Karte als Ressource legen (Quest offen, sonst verdeckt)
-        box.ondragover = (e) => { if (UI.drag && UI.drag.kind === 'hand' && canMain() && !G.placedResource) { e.preventDefault(); box.classList.add('dropzone-active'); } };
-        box.ondragleave = () => box.classList.remove('dropzone-active');
-        box.ondrop = (e) => {
-            e.preventDefault(); box.classList.remove('dropzone-active');
-            // Die vergrößerte Ablage liegt teils über Karten: ein gültiges Ziel unter dem Zeiger hat Vorrang
-            const under = document.elementsFromPoint(e.clientX, e.clientY).map(x => x.closest && x.closest('[data-uid].target-drop-valid')).find(Boolean);
-            if (under) { dropOn(under.dataset.uid); return; }
-            const d = UI.drag; UI.drag = null;
-            if (d && d.kind === 'hand') humanAct({ type: 'PLACE_RESOURCE', handIdx: d.idx, faceUp: d.card.type === 'Quest' || d.card.type === 'Location' });
-        };
-    }
+    // Drop-Ziel „Karte als Ressource legen“: die ganze freie Fläche unten links (resZone, Ereignisse am document)
 }
+
+// ---------------------------------------------------------------- Ressourcen-Ablage beim Ziehen
+// Beim Ziehen einer Handkarte (Ressource in diesem Zug noch möglich) ist die ganze freie Fläche unten links die Ablage:
+// vom linken Rand bis kurz vor die (dabei zur Seite gerückte) Hand, gut ein Viertel des Bildschirms hoch. Sie wird über
+// die Ereignisse am document erkannt – nicht über das Element unter dem Zeiger –, damit Hand und Ally-Reihe sie nicht
+// verdecken. Eine Handkarte direkt unter dem Zeiger (Umsortieren) und ein gültiges Ziel (Fähigkeit auf eigenen Ally) gehen vor.
+const resDragOk = () => !!(G && UI.drag && UI.drag.kind === 'hand' && canMain() && !G.placedResource && viewP('bot').id === 1);
+function resZone() {
+    const tray = document.getElementById('bot-resource-tray');
+    if (!tray || !document.body.classList.contains('res-drag')) return null;
+    const t = tray.getBoundingClientRect(); if (!t.width) return null;
+    const slots = [...document.querySelectorAll('#bot-hand .hand-card-slot')].map(s => s.getBoundingClientRect().left);
+    const handL = slots.length ? Math.min(...slots) : innerWidth;
+    const base = t.right + Math.min(280, innerWidth * 0.17);                             // Mindestbreite (wie bisher)
+    const right = Math.max(base, Math.min(handL - 12, t.left + innerWidth * 0.42));
+    return { left: t.left - 10, right, top: t.top - Math.min(210, innerHeight * 0.25), bottom: innerHeight, tray: t };
+}
+function inResZone(e) {
+    const z = resZone(); if (!z || e.clientX > z.right || e.clientY < z.top) return false;
+    const under = document.elementsFromPoint(e.clientX, e.clientY);
+    return !under.some(x => x.closest && (x.closest('#bot-hand .hand-card-slot') || x.closest('[data-uid].target-drop-valid')));
+}
+// Grüne Fläche (::before der Ablage) an die Zone anpassen – die Hand gleitet beim Ziehen zur Seite, daher laufend
+function resZoneVis() {
+    const tray = document.getElementById('bot-resource-tray'), z = resZone(); if (!tray || !z) return;
+    tray.style.setProperty('--rz-w', Math.round(z.right - z.left) + 'px');
+    tray.style.setProperty('--rz-h', Math.round(z.tray.bottom + 8 - z.top) + 'px');
+}
+document.addEventListener('dragover', (e) => {
+    if (!resDragOk()) return;
+    resZoneVis();
+    const hot = inResZone(e), tray = document.getElementById('bot-resource-tray');
+    if (tray) tray.classList.toggle('res-hot', hot);
+    if (hot) { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'; }
+}, true);
+document.addEventListener('drop', (e) => {
+    if (!resDragOk() || !inResZone(e)) return;
+    e.preventDefault(); e.stopPropagation();
+    const d = UI.drag; UI.drag = null; clearDragHighlights();
+    humanAct({ type: 'PLACE_RESOURCE', handIdx: d.idx, faceUp: d.card.type === 'Quest' || d.card.type === 'Location' });
+}, true);
 
 // Mana-Juwel über den Ressourcen (Gegner: darunter): noch verfügbare Ressourcen in diesem Zug.
 // Ändert sich die Zahl, zählt sie sichtbar hoch/runter und das Juwel pulsiert (rot beim Bezahlen, golden beim Auffüllen).
@@ -935,9 +964,11 @@ function showGameOver() {
     const won = G.team ? G.winnerTeam === G.team[1] : G.winner === 1, draw = !G.winner;        // Teams (Raid, 2 gegen 2): alle Raider gewinnen oder verlieren gemeinsam (auch Hotseat); spielt der Mensch den Boss, aus seiner Sicht
     const raidVs = G.raid && G.humans && new Set(G.humans.map(p => G.team[p])).size > 1;            // Hotseat Boss gegen Raider: ein Gewinner, kein Verlierer am Gerät
     const bossWin = G.raid ? bossP(G).hero.name : '';                                             // Niederlage: der Boss im Spiel (Molten Core: Lucifron, Magmadar … statt immer Ragnaros)
+    const teamVs = G.team && !G.raid && (G.spectate || (G.humans && new Set(G.humans.map(p => G.team[p])).size > 1));   // 2 gegen 2: beide Teams am Gerät (oder zuschauen)
     const title = document.getElementById('go-title');
-    title.textContent = draw ? tr('UNENTSCHIEDEN') : raidVs ? (G.winnerTeam === 'raid' ? tr('DER RAID GEWINNT!') : tr`${bossWin.toUpperCase()} GEWINNT!`) : !G.raid && (G.hotseat || G.spectate) ? tr`SPIELER ${seatOf(G.winner)} GEWINNT!` : (won ? tr('SIEG!') : tr('NIEDERLAGE'));
-    title.className = draw ? '' : (won || raidVs || !G.raid && (G.hotseat || G.spectate) ? 'win' : 'lose');       // Hotseat / CPU gegen CPU: ein Gewinner, kein Verlierer am Gerät
+    title.textContent = draw ? tr('UNENTSCHIEDEN') : raidVs ? (G.winnerTeam === 'raid' ? tr('DER RAID GEWINNT!') : tr`${bossWin.toUpperCase()} GEWINNT!`) : teamVs ? tr`TEAM ${G.winnerTeam} GEWINNT!`
+        : !G.raid && !G.team && (G.hotseat || G.spectate) ? tr`SPIELER ${seatOf(G.winner)} GEWINNT!` : (won ? tr('SIEG!') : tr('NIEDERLAGE'));
+    title.className = draw ? '' : (won || raidVs || teamVs || !G.raid && !G.team && (G.hotseat || G.spectate) ? 'win' : 'lose');       // Hotseat / CPU gegen CPU: ein Gewinner, kein Verlierer am Gerät
     const winner = draw ? null : getPlayer(G, G.winner), loser = draw ? null : getOpponent(G, G.winner);
     document.getElementById('go-sub').textContent = draw ? tr('Beide Helden sind gefallen.') : G.raid ? (G.winnerTeam === 'raid' ? tr`Der Raid besiegt ${raidDef(G).bossName} in Zug ${G.turn}.` : tr`${bossWin} vernichtet den Raid in Zug ${G.turn}.`) : G.team ? tr`Team ${G.winnerTeam} gewinnt in Zug ${G.turn}.` : tr`${winner.hero.name} besiegt ${loser.hero.name} in Zug ${G.turn}.`;
     const box = document.getElementById('go-card'), cap = document.getElementById('go-caption');
@@ -1787,11 +1818,22 @@ function handSortStart(slot) {
     const box = slot.parentNode, kids = [...box.children];
     const rs = kids.map(k => k.getBoundingClientRect());
     HSORT.slot = slot; HSORT.box = box; HSORT.orig = kids; HSORT.cur = null; HSORT.done = false;
-    HSORT.pos = rs.map(r => r.left + r.width / 2);                                      // Mitte jedes Platzes (bleibt beim Umsortieren gleich)
+    handSortMeasure(rs);
+}
+// Mitte jedes Platzes (bleibt beim Umsortieren gleich) und Hand-Bereich. Neu messen, solange die Hand noch gleitet
+// (beim Ziehen mit möglicher Ressource rückt sie zur Seite) – sonst gälten Plätze und Bereich von vor dem Rücken.
+function handSortMeasure(rs) {
+    const list = HSORT.cur || HSORT.orig; if (!list) return;
+    rs = rs || list.map(k => k.getBoundingClientRect());
+    HSORT.pos = rs.map(r => r.left + r.width / 2).sort((a, b) => a - b);
     const top = Math.min(...rs.map(r => r.top));
     HSORT.zone = { left: Math.min(...rs.map(r => r.left)) - 40, right: Math.max(...rs.map(r => r.right)) + 40, top: top - 20, bottom: window.innerHeight + 10 };
+    HSORT.at = performance.now();
 }
-const inHandZone = e => { const z = HSORT.zone; return !!z && e.clientX >= z.left && e.clientX <= z.right && e.clientY >= z.top && e.clientY <= z.bottom; };
+const inHandZone = e => {
+    if (HSORT.box && performance.now() - HSORT.at > 80) handSortMeasure();
+    const z = HSORT.zone; return !!z && !inResZone(e) && e.clientX >= z.left && e.clientX <= z.right && e.clientY >= z.top && e.clientY <= z.bottom;
+};
 function handSortApply(list) {
     const box = HSORT.box; if (!box || !HSORT.slot || !HSORT.slot.isConnected) return;
     const cur = HSORT.cur || HSORT.orig;
@@ -1827,7 +1869,7 @@ function handSortDrop(e) {
 function handSortEnd() {
     const was = HSORT.slot, done = HSORT.done;
     if (was && was.isConnected && !done) handSortApply(HSORT.orig);
-    Object.assign(HSORT, { slot: null, box: null, orig: null, cur: null, pos: [], zone: null, done: false });
+    Object.assign(HSORT, { slot: null, box: null, orig: null, cur: null, pos: [], zone: null, done: false, at: 0 });
     if (was && was.isConnected && done) render();                                      // Fächer, Breiten und Flug-Winkel neu
 }
 document.addEventListener('dragover', handSortOver);
@@ -2242,11 +2284,45 @@ function markDropTargets() {
     const d = UI.drag; if (!d) return;
     if (d.kind === 'hand') {
         // Ressource legen geht mit jeder Karte – auch mit einer, die man gerade nicht bezahlen kann
-        if (!G.placedResource && canMain()) { document.getElementById("bot-resource-tray").classList.add("dropzone-active"); document.body.classList.add("res-drag"); }
+        if (resDragOk()) { document.getElementById("bot-resource-tray").classList.add("dropzone-active"); document.body.classList.add("res-drag"); resZoneVis(); }
         if (!handPlayable(d.card) || d.card.type === 'Quest') return;
         document.getElementById("bot-allies").classList.add("dropzone-active");
     }
     document.querySelectorAll("#arena [data-uid]").forEach(el => { if (dropAllowedOn(el.dataset.uid)) el.classList.add("target-drop-valid"); });
+    if (d.kind === 'attack') heroApproachStart(d.uid);
+}
+// Angriff ziehen: der gegnerische Held (falls angreifbar) kommt dem Angreifer entgegen – auf einen freien Platz zwischen
+// beiden, der keine anderen möglichen Ziele (Allies …), den Angreifer und die eigene Hand verdeckt. Reine Anzeige:
+// verschoben wird nur die Heldentafel (per translate), Drop und Hervorhebung bleiben an der echten Karte.
+function heroApproachStart(attUid) {
+    const hero = viewP('top').hero, card = hero && document.querySelector(`#arena .card-wrapper[data-uid="${CSS.escape(hero.uid)}"]`);
+    const box = card && card.closest('.hero-with-hp'), att = document.querySelector(`#arena [data-uid="${CSS.escape(attUid)}"]`);
+    if (!box || !att || !card.classList.contains('target-drop-valid')) return;
+    const h = box.getBoundingClientRect(), a = att.getBoundingClientRect();
+    const hc = { x: h.left + h.width / 2, y: h.top + h.height / 2 }, ac = { x: a.left + a.width / 2, y: a.top + a.height / 2 };
+    const pad = 12, grow = (r, p) => ({ l: r.left - p, t: r.top - p, r: r.right + p, b: r.bottom + p });
+    const area = (p, q) => Math.max(0, Math.min(p.r, q.r) - Math.max(p.l, q.l)) * Math.max(0, Math.min(p.b, q.b) - Math.max(p.t, q.t));
+    // Nicht verdecken: andere gültige Ziele, Angreifer (mit Abstand, damit man noch ein Stück zieht), Hand, Ressourcen
+    const hard = [...document.querySelectorAll('#arena .target-drop-valid')].filter(el => !box.contains(el)).map(el => grow(el.getBoundingClientRect(), pad))
+        .concat([grow(a, Math.max(40, h.height * 0.25))], ['#bot-hand', '#bot-resource-tray', '#bot-dock'].map(s => document.querySelector(s)).filter(Boolean).map(el => grow(el.getBoundingClientRect(), 4)));
+    // Möglichst nicht verdecken: übrige Karten auf dem Feld
+    const soft = [...document.querySelectorAll('#arena .card-wrapper')].filter(el => !box.contains(el) && !att.contains(el) && !el.classList.contains('target-drop-valid')).map(el => grow(el.getBoundingClientRect(), 4));
+    let best = null;
+    for (let t = 0.85; t >= 0.15; t -= 0.05) {                                             // t: Anteil des Wegs Held → Angreifer
+        for (const off of [0, -0.5, 0.5, -1, 1, -1.6, 1.6, -2.3, 2.3]) {                 // quer zur Linie in Kartenbreiten ausweichen
+            const x = hc.x + (ac.x - hc.x) * t + off * h.width, y = hc.y + (ac.y - hc.y) * t;
+            const r = { l: x - h.width / 2, t: y - h.height / 2, r: x + h.width / 2, b: y + h.height / 2 };
+            if (r.l < 6 || r.t < 6 || r.r > innerWidth - 6 || r.b > innerHeight - 6 || hard.some(q => area(r, q) > 0)) continue;
+            const score = t * 100 - Math.abs(off) * 6 - soft.reduce((s, q) => s + area(r, q), 0) / (h.width * h.height) * 40;
+            if (!best || score > best.score) best = { score, dx: x - hc.x, dy: y - hc.y };
+        }
+    }
+    if (!best || Math.hypot(best.dx, best.dy) < h.height * 0.5) return;                  // kein freier Platz oder schon nah genug
+    box.classList.add('hero-approach');
+    box.style.translate = `${Math.round(best.dx)}px ${Math.round(best.dy)}px`;
+}
+function heroApproachEnd() {
+    document.querySelectorAll('.hero-approach').forEach(b => { b.style.translate = ''; setTimeout(() => { if (!b.style.translate) b.classList.remove('hero-approach'); }, 300); });
 }
 // Beim Angreifen/Schützen ersetzt der Pfeil das Ziehbild
 const _noDragImg = new Image(); _noDragImg.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
@@ -2328,6 +2404,8 @@ const TOUCH_DRAG = { src: null, x0: 0, y0: 0, active: false, dt: null, ghost: nu
 function clearDragHighlights() {
     stopDragAim();
     document.body.classList.remove("res-drag");
+    heroApproachEnd();
+    document.querySelectorAll(".res-hot").forEach(el => el.classList.remove("res-hot"));
     document.querySelectorAll(".dropzone-active").forEach(el => el.classList.remove("dropzone-active"));
     document.querySelectorAll(".target-drop-valid").forEach(el => el.classList.remove("target-drop-valid"));
 }

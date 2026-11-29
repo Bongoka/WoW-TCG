@@ -23,7 +23,7 @@ const MC_ONLY_HEROES = { 17301: [1, 1], 17302: [1, 1], 17303: [1, 1], 17304: [1,
 const mcSide = (h, tab) => (tab[h.id] || [0, 0])[h.flipped ? 1 : 0];
 
 RAIDS.mc = {
-    id: 'mc', name: 'Molten Core', bossName: 'Ragnaros', stages: 1, stageDraw: false, eventPhase: false, afterDraw: 'mcNewBoss',
+    id: 'mc', name: 'Molten Core', bossName: 'Ragnaros', order: 2, stages: 1, stageDraw: false, eventPhase: false, afterDraw: 'mcNewBoss',
     bg: 'Fires of Outlands.webp', minRaiders: 1, maxRaiders: 5, recRaiders: 4,
     intro: 'Kämpft euch durch den Geschmolzenen Kern: Lucifron, drei zufällige Rune-Bosse und Majordomo Executus – dann erwacht Ragnaros. Jeder besiegte Boss lässt seine Minions als Allies frei, die Runen bezahlen seine Kosten.',
     bossHero: () => MC.LUCIFRON,

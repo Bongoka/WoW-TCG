@@ -141,7 +141,6 @@ function evaluateStateNow(s, pid) {
         const mates = s.pids ? Math.max(1, livePids(s).filter(i => !isFoePid(s, pid, i)).length) : 1;
         score += def / mates;
     }
-
     // Rüstungen und Gegenstände mit eigener Wirkung (Schaden verstärken, Karten ziehen, Kräfte …) sind mehr wert als ihr DEF –
     // sonst spielt die KI z. B. Chromatic Cloak (0 DEF, +1 Fähigkeitsschaden) nie aus
     me.hero.armors.forEach(a => { score += 2 + defOf(s, a) * 1.2 + aiFxWorth(a, 0.9); if (!a.exhausted) score += 0.5; });

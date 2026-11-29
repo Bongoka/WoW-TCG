@@ -5,13 +5,15 @@
 .gbox.raid { --w: 88px; --h: 119px; --d: 20px; }                                             /* Raid-Umschlag: Front 649 × 878, Rücken ≈ 0,23 der Breite */
 .gbox.big { --w: 112px; --h: 147px; --d: 36px; perspective: 900px; }
 .gbox.raid.big { --w: 112px; --h: 152px; --d: 26px; }
-.gbox .dbox-front { background: var(--bf) center / 100% 100% no-repeat, #000; border-radius: 2px;
+/* Bilder stehen direkt an den Flächen (raidBoxHTML, Inline-background-image, möglichst Blob-URL) – nicht in CSS-Variablen: sonst lädt
+   Chrome sie bei jeder Neuberechnung (Maus-Neigung, Blättern) neu, wenn der Server nicht cachen lässt */
+.gbox .dbox-f { background-color: #000; background-position: center; background-size: 100% 100%; background-repeat: no-repeat; }
+.gbox .dbox-front { border-radius: 2px;
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1), inset 0 0 14px rgba(0, 0, 0, .35); }
-.gbox .dbox-side { border-radius: 1px; background: linear-gradient(90deg, rgba(0, 0, 0, .42), rgba(0, 0, 0, .18) 45%, rgba(0, 0, 0, .5)), var(--bs) center / 100% 100% no-repeat, #000;
+.gbox .dbox-side { border-radius: 1px;
     box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .55); }
-.gbox .dbox-top { border-radius: 2px; background: linear-gradient(rgba(255, 255, 255, .14), rgba(0, 0, 0, .12)), var(--bt) center / 100% 100% no-repeat, #000;
+.gbox .dbox-top { border-radius: 2px;
     box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .55); }
-.gbox.raid .dbox-top { background: linear-gradient(rgba(0, 0, 0, .25), rgba(0, 0, 0, .45)), var(--bt) center / 100% 100% no-repeat, #000; }
 .rsu-raids { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 4px 8px; align-items: end; }
 .rsu-raid { --tx: 0; --ty: 0; position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px 10px; border: 0; border-radius: 10px;
     background: none; color: #f3e6c8; cursor: pointer; text-align: center; min-width: 0; -webkit-tap-highlight-color: transparent;
@@ -37,9 +39,12 @@
 @keyframes gboxPick { 0% { transform: translateY(-9px) rotateX(-11deg) rotateY(-16deg) scale(1.06); } 45% { transform: translateY(-17px) rotateX(-6deg) rotateY(2deg) scale(1.16); } }
 .rsu-raid:active .dbox-3d { transform: translateY(-5px) rotateX(-12deg) rotateY(-14deg) scale(.97); transition-duration: .08s; }
 /* Boss-Platz: die Box des gewählten Raids dreht sich beim Wechsel herein */
-.ps-boss .gbox .dbox-3d { animation: gboxIn .6s cubic-bezier(.25, 1.3, .5, 1) both; }
-@keyframes gboxIn { from { opacity: 0; transform: translateY(10px) rotateX(-17deg) rotateY(-120deg) scale(.85); } }
-.ps-boss .mp-deckbox:hover .dbox-3d { transform: translateY(-6px) rotateX(-12deg) rotateY(-16deg) scale(1.04); transition-duration: .35s; }
+/* Drehung am 3D-Teil, Einblenden an der äußeren Box: Deckkraft < 1 am preserve-3d-Element würde die Box während der ganzen
+   Animation flach zeichnen (nur die Front). backwards: danach wirken Hover und Maus-Neigung. */
+.ps-boss .gbox .dbox-3d { animation: gboxIn .6s cubic-bezier(.25, 1.3, .5, 1) backwards; }
+.ps-boss .gbox { animation: gboxFade .25s ease-out backwards; }
+@keyframes gboxIn { from { transform: translateY(10px) rotateX(-17deg) rotateY(-120deg) scale(.85); } }
+@keyframes gboxFade { from { opacity: 0; } }
 .ps-boss .mp-deckbox:hover .dbox-gloss { animation: dboxGloss .9s ease-out; }
 @media (prefers-reduced-motion: reduce) { .rsu-raid, .rsu-raid .dbox-3d, .ps-boss .gbox .dbox-3d { animation: none !important; transition: none !important; } }
 
@@ -227,6 +232,7 @@ body.cam-cut-bot .bottom-row > *, body.cam-cut-bot #bot-allies > *, body.cam-cut
 .raid-ev-ghost .rs-ev-kind { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); white-space: nowrap; display: flex; align-items: center; gap: 12px;
     font: 700 13px Georgia, serif; letter-spacing: .38em; text-transform: uppercase; color: #ffd98a; text-shadow: 0 0 10px rgba(0, 0, 0, .9); transition: opacity .25s; }
 .raid-ev-ghost .rs-ev-kind::before, .raid-ev-ghost .rs-ev-kind::after { content: ''; width: 46px; height: 1px; background: linear-gradient(90deg, transparent, #e7b35c); }
+.raid-ev-ghost .rs-ev-kind::after { transform: scaleX(-1); }
 
 /* Raid-Hotseat: ein anderer Spieler kann reagieren – seine Tafel leuchtet in Signalfarbe und pocht wie ein Herz (Klick = zu ihm wechseln) */
 .rs-pl.react { --sig: #3ee8ff; filter: none; opacity: 1; z-index: 3; animation: rsHeart 1.2s ease-in-out infinite; }

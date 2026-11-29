@@ -17,19 +17,43 @@ try {
     if (o && Array.isArray(o.seats)) RAID_UI.seats = o.seats;
     else if (o && o.deck) RAID_UI.seats = [{ c: 'human', d: o.deck }, ...Array.from({ length: RAID_SEATS - 1 }, (_, i) => ({ c: i < (o.n || 3) ? 'cpu' : 'off', d: '' }))];   // alte Einstellung (ein Deck + Anzahl CPU)
 } catch (e) {}
-if (!RAID_UI.seats) RAID_UI.seats = [{ c: 'human', d: '' }, { c: 'cpu', d: '' }, { c: 'cpu', d: '' }, { c: 'cpu', d: '' }, { c: 'off', d: '' }];
+if (!RAID_UI.seats) RAID_UI.seats = [{ c: 'human', d: '' }, { c: 'cpu', d: '' }, { c: 'cpu', d: '' }, { c: 'off', d: '' }, { c: 'off', d: '' }];   // 3 Raider; „+“ im Spielen-Bildschirm nimmt weitere dazu
 RAID_UI.seats = Array.from({ length: RAID_SEATS }, (_, i) => { const x = RAID_UI.seats[i] || {}; return { c: ['human', 'cpu', 'off'].includes(x.c) ? x.c : 'off', d: x.d || '' }; });
 const raidSave = () => { try { localStorage.setItem('wow_tcg_raid', JSON.stringify({ raid: RAID_UI.raid, seats: RAID_UI.seats, boss: RAID_UI.boss, dgMode: RAID_UI.dgMode })); } catch (e) {} };
 const RAID_TILE_ART = { onyxia: 'raidart/onyxia/Stage 1.webp', mc: 'raidart/mc/Ragnaros.webp' };
 // Raid-/Dungeon-Deck als 3D-Box (Aufbau wie deckBoxHTML in features.js: Front, rechte Seite, Deckel, Schatten). Flächen aus den
 // Box-Bildern zugeschnitten (bin/boxart.js → raidart/box/<id>-front|side|top.webp). Ohne Box-Bild: Platzhalter mit dem Raid-Artwork.
-const RAID_BOXES = new Set(['onyxia', 'mc', 'deadmines', 'sfk', 'sm', 'wc']);
+// Jeder Eintrag in RAIDS hat eine Box, außer er sagt box: false. Fehlt ein Bild (neuer Raid ohne bin/boxart.js), merkt das der
+// Vorlader (RAID_BOX_MISS) und die Box fällt auf das Artwork zurück – nichts muss hier von Hand nachgetragen werden.
+const RAID_BOX_MISS = new Set();
+const raidHasBox = id => !!RAIDS[id] && RAIDS[id].box !== false && !RAID_BOX_MISS.has(id);
+// Box-Bilder aller Raids/Dungeons einmal laden, dekodieren und als Blob-URL behalten: Blättern und Maus-Neigung laden nie nach
+// (auch nicht, wenn der Server „no-store“ schickt). Ohne fetch/Blob (file://) bleiben die normalen Adressen.
+const RAID_BOX_IMG = {};                                                               // absolute Adresse → { url: Blob-URL, img }
+const raidBoxSrc = (id, f) => new URL(`raidart/box/${id}-${f}.webp`, location.href).href;
+function raidBoxPreload() {
+    if (raidBoxPreload.done || typeof fetch !== 'function' || typeof location === 'undefined' || location.protocol === 'file:' || !(URL && URL.createObjectURL)) return;
+    raidBoxPreload.done = true;
+    for (const id of Object.keys(RAIDS)) if (RAIDS[id].box !== false) for (const f of ['front', 'side', 'top']) {
+        const a = raidBoxSrc(id, f);
+        fetch(a).then(r => r.ok ? r.blob() : null).then(b => {
+            if (!b) { if (!RAID_BOX_MISS.has(id)) { RAID_BOX_MISS.add(id); if (typeof psRefresh === 'function') psRefresh(); } return; }
+            const img = new Image(), url = URL.createObjectURL(b); img.src = url;
+            return (img.decode ? img.decode() : Promise.resolve()).catch(() => {}).then(() => { RAID_BOX_IMG[a] = { url, img }; });
+        }).catch(() => {});
+    }
+}
+if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('load', () => setTimeout(raidBoxPreload, 1500));
 function raidBoxHTML(raidId, size = '') {
     const R = RAIDS[raidId];
-    if (!RAID_BOXES.has(raidId)) return `<div class="dbox-special rsu-bossart" style="background-image:url('${encodeURI(RAID_TILE_ART[R.id] || 'backgrounds/' + R.bg).replace(/'/g, '%27')}')"></div>`;
-    const u = f => `url('${new URL(`raidart/box/${raidId}-${f}.webp`, location.href).href}')`;   // absolut: url() in einer CSS-Variablen löst sonst relativ zu css/ auf
-    return `<div class="dbox gbox ${R.dungeon ? 'dungeon' : 'raid'}${size === 'big' ? ' big' : ''}" style="--bf:${u('front')};--bs:${u('side')};--bt:${u('top')}"><div class="dbox-3d">`
-        + `<div class="dbox-f dbox-front"><i class="dbox-gloss"></i></div><div class="dbox-f dbox-side"></div><div class="dbox-f dbox-top"></div>`
+    raidBoxPreload();
+    if (!raidHasBox(raidId)) return `<div class="dbox-special rsu-bossart" style="background-image:url('${encodeURI(RAID_TILE_ART[R.id] || 'backgrounds/' + R.bg).replace(/'/g, '%27')}')"></div>`;
+    const u = f => { const a = raidBoxSrc(raidId, f); return `url(&quot;${RAID_BOX_IMG[a] ? RAID_BOX_IMG[a].url : a}&quot;)`; };   // vorgeladen: Blob-URL
+    const sideG = 'linear-gradient(90deg, rgba(0, 0, 0, .42), rgba(0, 0, 0, .18) 45%, rgba(0, 0, 0, .5))';
+    const topG = R.dungeon ? 'linear-gradient(rgba(255, 255, 255, .14), rgba(0, 0, 0, .12))' : 'linear-gradient(rgba(0, 0, 0, .25), rgba(0, 0, 0, .45))';
+    return `<div class="dbox gbox ${R.dungeon ? 'dungeon' : 'raid'}${size === 'big' ? ' big' : ''}"><div class="dbox-3d">`
+        + `<div class="dbox-f dbox-front" style="background-image:${u('front')}"><i class="dbox-gloss"></i></div>`
+        + `<div class="dbox-f dbox-side" style="background-image:${sideG}, ${u('side')}"></div><div class="dbox-f dbox-top" style="background-image:${topG}, ${u('top')}"></div>`
         + `</div><div class="dbox-shadow"></div></div>`;
 }
 // Dungeon: kein Boss-Spieler – der Boss-Platz zeigt statt Spieler/CPU die Schwierigkeit (Regelheft "Dungeon Difficulty Modes")
@@ -68,6 +92,7 @@ function initRaid(raidId, seats) {
     hotseatHide();
     UNDO.stack = [];
     VIEW.on = false;                                                                  // Kamera neu einrichten (raidCamFollow)
+    RAID_SEQ.t = 0; DG_MARK_UI.spin = false;                                           // Bühnen-Folge der vorigen Partie verwerfen
     const R = RAIDS[raidId];
     if (typeof pickMatchBackgroundFrom === 'function') pickMatchBackgroundFrom([R.bg]);
     // Zufalls-Plätze: Fraktion der gewählten Decks, sonst eine zufällige
@@ -92,7 +117,6 @@ function initRaid(raidId, seats) {
     refreshDisplay(G);
     resetBanter();
     const go = () => {
-    RAID_SEQ.t = 0; DG_MARK_UI.spin = false;                                           // Bühnen-Folge der vorigen Partie verwerfen
         cpuSay('greet');                                                              // Boss begrüßt den Raid (vor dem ersten Event)
         raidMusic('start');
         raidBegin(G); refreshDisplay(G); render(); playEventAnimations();
@@ -135,8 +159,9 @@ function initRaid(raidId, seats) {
 //  - „Weiter“ (statt „Zug beenden“) tippen: der Mitspieler passt, Kette/Kampf/Phase laufen weiter.
 // (Ein Fenster gehört zu genau einem Moment: bevor weiter gehandelt werden kann, muss es schließen, CR 410.4.)
 // Pflicht-Entscheidungen (Wahl, Abwerfen …) holen weiterhin per Zwischenbildschirm den Spieler, der entscheiden muss.
+// Auch im 2 gegen 2 am Gerät, wenn ein Teamkamerad dessen, der das Gerät hat, reagieren kann (Gegner holen das Gerät per Zwischenbildschirm).
 function raidSoftWait(s = G) {
-    return !!(s && s.raid && s.hotseat && s.hotseat.go && !s.gameOver && s.pending && s.pending.kind === 'priority' && s.pending.pid !== 1
+    return !!(s && (s.raid || (s.team && s.pending && s.team[s.pending.pid] === s.team[1])) && s.hotseat && s.hotseat.go && !s.gameOver && s.pending && s.pending.kind === 'priority' && s.pending.pid !== 1
         && isHuman(s, s.pending.pid) && isHuman(s, 1));
 }
 function raidSoftPass(s = G) {
@@ -361,8 +386,6 @@ function raidCoinSplash(e) {
         <div class="rs-coin-result">${esc(e.text || '')}</div></div>`;
     document.body.appendChild(el);
     raidHoldFor(RAID_COIN_MS + 250);
-    // Dungeon-Flip: echte Kartenart (Dungeon Ally, Dungeon Ability …) statt „Event“ – Kartentext, nicht übersetzt
-    const kind = c.dungeonCard ? (c.dgBoss ? 'Dungeon Boss' : String(c.typeLine || c.type).split('—')[0].trim()) : tr('Event');
     if (typeof sfx !== 'undefined') try { sfx.play('click'); } catch (x) { /* ohne Ton */ }
     let done = false;
     const close = () => { if (done) return; done = true; raidSeqSkip(); el.classList.add('out'); setTimeout(() => el.remove(), 700); };

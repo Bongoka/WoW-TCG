@@ -11,7 +11,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm'), { execSync
 // Upload-Ordner außerhalb des Spielordners (sonst holt der Tablet-Sync ihn mit), gleiches Laufwerk für Hardlinks
 const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, '..', 'wowtcg-cfdeploy'), PROJECT = 'wowtcg';
 const GAME_PATHS = ['index.html', 'manifest.json', 'js/', 'css/', 'sounds/', 'music/', 'backgrounds/', 'booster/', 'icons/',
-    'Bottom Icons/', 'Class Icons/', 'Tokens/', 'Tokens small/', 'WoW Icon Pack/', 'Worlds Logo.png', 'Worlds Text ai.png', 'raidart/'];
+    'Bottom Icons/', 'Class Icons/', 'Tokens/', 'Tokens small/', 'WoW Icon Pack/', 'Worlds Logo.png', 'Worlds Text ai.png', 'raidart/', 'crests/'];
 process.chdir(ROOT);
 fs.rmSync(OUT, { recursive: true, force: true });
 let n = 0;

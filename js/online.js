@@ -78,9 +78,9 @@ const NET_MODES = {
             if (raiders.length > R.maxRaiders) return tr`Höchstens ${R.maxRaiders} Raider.`;
             return raidCheckParty(raiders.map(x => x.deck && x.deck.hero).filter(Boolean));   // R100.1
         },
-        build: (decks, me, opt, seats) => {
+        build: (decks, me, opt, seats, room) => {                                     // room.dg: Schwierigkeit eines Dungeons (Lobby des Hosts)
             const R = RAIDS[opt], idx = seats.map((x, i) => i).filter(i => !seats[i].boss && seats[i].kind !== 'off');
-            const s = newRaidState(opt, idx.map(i => decks[i]), seats[me].boss ? -1 : idx.indexOf(me));
+            const s = newRaidState(opt, idx.map(i => decks[i]), seats[me].boss ? -1 : idx.indexOf(me), R.dungeon ? { mode: dgModeKey(opt, room && room.dg) } : {});
             const pidOf = seats.map(() => 0);
             seats.forEach((x, i) => { if (x.boss) pidOf[i] = s.raid.boss; });
             for (const k of Object.keys(s.raidSeat)) pidOf[idx[s.raidSeat[k] - 1]] = +k;
@@ -253,7 +253,8 @@ function netOnRoomMsg(m) {
     if (m.t === 'srv:err') {
         NET.want = false;
         if (m.why === 'exists') netStatus(tr('Dieser Code ist schon vergeben – bitte neu erstellen.'));
-        else { netStatus(tr`Lobby ${NET.code} nicht gefunden.`); if (NET.role === 'guest' && NET.inGame) showToast(tr('Die Online-Partie ist beendet.'), true, 5000); }
+        else if (NET.role === 'guest' && NET.inGame) showToast(tr('Die Online-Partie ist beendet.'), true, 5000);
+        else showToast(tr`Lobby ${NET.code} nicht gefunden.`, true, 4000);                  // im Spielen-Bildschirm geht es gleich in der eigenen Lobby weiter
         netReset(); netShowMenu(); return;
     }
     if (m.t === 'srv:presence') return netOnPresence(m);
@@ -323,7 +324,8 @@ function netNewRoom(mode, raid) {
     const M = NET_MODES[mode], tpl = M.seats(raid), hs = M.hostSeat || 0, d = netMyDeck();
     const seats = tpl.map((t, i) => ({ ...t, kind: i === hs ? 'human' : (M.defaults ? M.defaults(raid, i) : 'open'), cid: i === hs ? NET.cid : null,
         name: i === hs ? netName() : '', deck: i === hs ? netDeckMsg(d) : null, ready: i === hs }));
-    return { code: NET.code, mode, raid: mode === 'raid' ? raid : null, status: 'lobby', seats };
+    const dg = mode === 'raid' && RAIDS[raid] && RAIDS[raid].dungeon && typeof RAID_UI !== 'undefined' ? dgModeKey(raid, RAID_UI.dgMode) : null;   // Dungeon: Schwierigkeit (wie am Gerät gemerkt)
+    return { code: NET.code, mode, raid: mode === 'raid' ? raid : null, dg, status: 'lobby', seats };
 }
 // Modus wechseln (nur in der Lobby): Mitspieler behalten ihre Decks und rutschen auf freie Plätze
 function netSetMode(mode, raid) {
@@ -464,7 +466,7 @@ function netStart() {
     if (typeof tutStop === 'function') tutStop();
     if (typeof hotseatHide === 'function') hotseatHide();
     UNDO.stack = []; hideGameOver();
-    const { s, pidOf } = M.build(decks, me, r.raid, seats);
+    const { s, pidOf } = M.build(decks, me, r.raid, seats, r);
     seats.forEach((x, i) => { x.pid = pidOf[i] || 0; if (x.kind === 'cpu' && !x.boss) x.deck = decks[i]; x.ready = false; x.away = 0; });
     G = s; G.real = true; G.online = true; G.netMode = r.mode;
     G.stopAllP = {};
@@ -928,8 +930,8 @@ function netVsStop() { NET_VS.stop(); }
 function netRenderVs() { NET_VS.render(); }
 function netRenderChat() {
     const box = document.getElementById('mp-chat'); if (!box) return;
-    // Fester Sicherheitshinweis oben im Chat (Chat ist nicht Ende-zu-Ende verschlüsselt)
-    box.innerHTML = `<div class="mp-sys mp-warn">${esc(tr('Hinweis: Der Chat ist nicht Ende-zu-Ende verschlüsselt. Teile hier keine Passwörter, persönlichen Daten oder Kontaktdaten und sei respektvoll zu anderen Spielern.'))}</div>` + NET.chat.slice(-60).map(l => l.sys ? `<div class="mp-sys">${esc(l.text)}</div>` : `<div class="${l.me ? 'me' : ''}"><b>${esc(l.name)}:</b> ${esc(l.text)}</div>`).join('');
+    // Fester Hinweis oben im Chat: Transport verschlüsselt (wss/TLS), der eigene Cloudflare-Server leitet nur weiter und speichert nichts (server/net)
+    box.innerHTML = `<div class="mp-sys mp-warn">${esc(tr('Hinweis: Der Chat ist verschlüsselt und läuft nur über unseren eigenen Server, der ihn nicht speichert. Teile trotzdem keine Passwörter oder persönlichen Daten und sei respektvoll zu anderen Spielern.'))}</div>` + NET.chat.slice(-60).map(l => l.sys ? `<div class="mp-sys">${esc(l.text)}</div>` : `<div class="${l.me ? 'me' : ''}"><b>${esc(l.name)}:</b> ${esc(l.text)}</div>`).join('');
     box.scrollTop = box.scrollHeight;
 }
 // Hinweis auf eine neue offene Lobby – mit direktem Beitritt (eine laufende CPU-Partie endet dabei)
@@ -940,7 +942,7 @@ function netPopup(l) {
     const join = document.createElement('button'); join.className = 'success'; join.textContent = tr('Beitreten');
     const x = document.createElement('button'); x.textContent = '×'; x.className = 'mp-pop-x';
     const close = () => { p.classList.add('out'); setTimeout(() => p.remove(), 300); };
-    join.onclick = () => { close(); openPlay({ where: 'online' }); netJoin(l.code); psRefresh(); };
+    join.onclick = () => { close(); openPlay({ join: l.code }); };
     x.onclick = close;
     p.append(join, x); document.body.appendChild(p);
     if (typeof sfx !== 'undefined') sfx.play('deal');

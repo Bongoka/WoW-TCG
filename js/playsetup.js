@@ -2,41 +2,45 @@
 // SPIELEN – ein Bildschirm für alle Modi: 1 gegen 1, 2 gegen 2, Raid, Dungeon – am Gerät oder online.
 // Oben der Modus und rechts „Am Gerät | Online“, bei Raid/Dungeon darunter die Begegnungen als Box, in der Mitte die
 // Plätze (Deck-Box + Steuerung, Seiten mit „VS“ dazwischen), unten eine Statuszeile und der Start-Knopf.
-// Online ohne Lobby: offene Lobbys (Beitreten, Code) und „Lobby erstellen“ für den gewählten Modus. In einer Lobby
-// zeigen dieselben Plätze den Raum (NET.room, online.js), dazu Code, Sichtbarkeit und Chat.
+// Online: „Online“ erstellt sofort eine eigene Lobby für den gewählten Modus (Code oben rechts); dieselben Plätze zeigen
+// den Raum (NET.room, online.js); einer anderen Lobby tritt man per Code bei (Chat und Lobby-Liste kommen später anders).
+// Das Fenster hat eine feste Größe; beim Umschalten wird nichts neu aufgebaut: psMorph gleicht das DOM nur ab (Bilder laden
+// nicht neu, Animationen laufen nicht erneut), Bereiche klappen weich auf/zu (.ps-fold), Plätze gleiten an ihre neue Stelle.
 // Regeln und Starts bleiben, wo sie sind: initGame (main.js), initRaid (raidui.js), netHost/netStart/netJoin (online.js);
-// hier nur die Oberfläche und der Start des 2 gegen 2 am Gerät (initTeam).
+// hier nur die Oberfläche und der Start des 2 gegen 2 am Gerät (initTeam, auch als Hotseat).
 // ============================================================================
 const PS_KEY = 'wow_tcg_play_ui';
 const PLAY_KEY = 'wow_tcg_play_setup';                                                 // 1 gegen 1 (Decks, Spieler/CPU) – wie bisher
-const PS_MODES = ['duel', 'team', 'raid', 'dungeon'];
-const PS_MODE_LABEL = { duel: () => tr('1 gegen 1'), team: () => tr('2 gegen 2'), raid: () => tr('Raid'), dungeon: () => tr('Dungeon') };
-const PS = { el: null, mode: 'duel', where: 'local', raid: 'onyxia', dungeon: 'deadmines', team: null, anim: false, h: [] };
+const PS_MODES = ['duel', 'team', 'raid'];                                                // Raids und Dungeons teilen sich einen Reiter
+const PS_MODE_LABEL = { duel: () => tr('1 gegen 1'), team: () => tr('2 gegen 2'), raid: () => tr('Raid & Dungeon') };
+const PS = { el: null, mode: 'duel', raid: 'onyxia', team: null, anim: false, h: [] };
 try {
     const o = JSON.parse(localStorage.getItem(PS_KEY) || 'null');
     if (o) {
         if (PS_MODES.includes(o.mode)) PS.mode = o.mode;
-        if (o.where === 'online') PS.where = 'online';
         if (typeof o.raid === 'string') PS.raid = o.raid;
-        if (typeof o.dungeon === 'string') PS.dungeon = o.dungeon;
+        if (o.mode === 'dungeon') { PS.mode = 'raid'; if (typeof o.dungeon === 'string') PS.raid = o.dungeon; }   // früher eigener Reiter „Dungeon“
         if (Array.isArray(o.team)) PS.team = o.team;
-    } else if (typeof RAID_UI !== 'undefined' && RAIDS[RAID_UI.raid]) PS[RAIDS[RAID_UI.raid].dungeon ? 'dungeon' : 'raid'] = RAID_UI.raid;   // alte Raid-Einstellung übernehmen
+    } else if (typeof RAID_UI !== 'undefined' && RAIDS[RAID_UI.raid]) PS.raid = RAID_UI.raid;   // alte Raid-Einstellung übernehmen
 } catch (e) {}
-PS.team = Array.from({ length: 4 }, (_, i) => { const x = (PS.team || [])[i] || {}; return { c: i === 0 ? (x.c === 'cpu' ? 'cpu' : 'human') : 'cpu', d: x.d || '' }; });
-const psSave = () => { try { localStorage.setItem(PS_KEY, JSON.stringify({ mode: PS.mode, where: PS.where, raid: PS.raid, dungeon: PS.dungeon, team: PS.team })); } catch (e) {} };
+PS.team = Array.from({ length: 4 }, (_, i) => { const x = (PS.team || [])[i] || {}; return { c: x.c === 'human' || (i === 0 && x.c !== 'cpu') ? 'human' : 'cpu', d: x.d || '' }; });
+const psSave = () => { try { localStorage.setItem(PS_KEY, JSON.stringify({ mode: PS.mode, raid: PS.raid, team: PS.team })); } catch (e) {} };
 const psClick = () => { if (typeof sfx !== 'undefined') sfx.play('click'); };
 
-// Begegnungen je Modus (Raid / Dungeon) und die gewählte
-const psEncs = mode => Object.values(RAIDS).filter(R => !!R.dungeon === (mode === 'dungeon'));
-function psEnc(mode = PS.mode) {
-    const l = psEncs(mode), k = mode === 'dungeon' ? 'dungeon' : 'raid';
-    if (!l.some(R => R.id === PS[k]) && l[0]) PS[k] = l[0].id;
-    return PS[k];
+// Alle Begegnungen und die gewählte: erst die Dungeons, dann die Raids, jeweils nach RAIDS[id].order, bei Gleichstand nach Namen.
+// Neue Einträge ordnen sich damit von selbst ein (ohne order: ans Ende ihrer Gruppe).
+const psOrd = R => typeof R.order === 'number' ? R.order : 999;
+const psEncs = () => Object.values(RAIDS).sort((a, b) => (!!a.dungeon === !!b.dungeon ? 0 : a.dungeon ? -1 : 1)
+    || psOrd(a) - psOrd(b) || String(a.name).localeCompare(String(b.name)));
+function psEnc() {
+    const l = psEncs();
+    if (!l.some(R => R.id === PS.raid) && l[0]) PS.raid = l[0].id;
+    return PS.raid;
 }
-const psRaidMode = (mode = PS.mode) => mode === 'raid' || mode === 'dungeon';
+const psRaidMode = (mode = PS.mode) => mode === 'raid';
 // Online-Modus (NET_MODES) zum Bildschirm-Modus und zurück
 const psNetSel = () => ({ mode: psRaidMode() ? 'raid' : PS.mode, raid: psRaidMode() ? psEnc() : (netModeSel().raid || 'onyxia') });
-const psModeOfRoom = r => r.mode === 'raid' ? ((RAIDS[r.raid] || {}).dungeon ? 'dungeon' : 'raid') : r.mode;
+const psModeOfRoom = r => r.mode;
 const psInRoom = () => !!(NET.role && NET.room);
 
 // ---------------------------------------------------------------- 1 gegen 1 am Gerät (Einstellung wie bisher)
@@ -55,30 +59,23 @@ function setPlaySetup(patch) {
 const PS_VS = vsSim(() => document.getElementById('ps-vs'), () => { const m = playSetup(); return [pickDeck(m.p), pickDeck(m.o)]; },
     () => tr('Wähle zuerst beide Decks (nicht Zufall).'));
 // Deck-Builder „Spielen“ mit einem Deck: 1 gegen 1 am Gerät mit diesem Deck auf Platz 1
-function openPlaySetup(patch) { if (patch) setPlaySetup(patch); if (!NET.role) PS.where = 'local'; openPlay({ mode: 'duel' }); }
+function openPlaySetup(patch) { if (patch) setPlaySetup(patch); openPlay({ mode: 'duel' }); }
 
 // ---------------------------------------------------------------- Fenster
+// Feste Größe (css/play.css). Kopf: Modus-Reiter, rechts ohne Lobby „Code + Beitreten“ und „Hosten“, in einer Lobby
+// Verbindung, Code, Sichtbarkeit und „Lobby schließen/verlassen“. Fuß: eigener Name (✎ ändern), Statuszeile, Start.
 function psBuild() {
     if (PS.el) return PS.el;
     const el = document.createElement('div'); el.id = 'play'; el.className = 'ps'; el.hidden = true;
     el.innerHTML = `<div class="ps-box">
         <button class="ps-x" title="${tr('Schließen')}">×</button>
-        <header class="ps-head"><nav class="ps-modes"></nav><span class="ps-where mp-vis-tog"></span></header>
-        <div class="ps-encs rsu-raids"></div>
-        <div class="ps-net">
-            <div class="ps-browsebar">
-                <label class="ps-field"><span>${tr('Dein Name')}</span><input class="ps-name" maxlength="20"></label>
-                <span class="ps-join"><input class="ps-code" maxlength="8" placeholder="${tr('Code')}"><button class="ps-join-go">${tr('Beitreten')}</button></span>
-            </div>
-            <div class="ps-roombar"></div>
-            <span id="mp-status"></span>
-        </div>
-        <div class="ps-main">
-            <div class="ps-board"></div>
-            <div class="ps-lobbies"></div>
-        </div>
-        <div class="ps-chat"><div id="mp-chat"></div><div class="mp-chat-in"><input id="mp-say" maxlength="300" placeholder="${tr('Nachricht …')}"><button id="mp-send">${tr('Senden')}</button></div></div>
-        <footer class="ps-foot"><button class="ps-leave danger"></button><p class="ps-status"></p><button class="ps-go success"></button></footer>
+        <header class="ps-head"><nav class="ps-modes"></nav>
+            <span class="ps-join"><input class="ps-code" maxlength="8" placeholder="${tr('Code')}"><button class="ps-join-go">${tr('Beitreten')}</button></span>
+            <span class="ps-online"></span></header>
+        <div class="ps-main"><div class="ps-board"></div></div>
+        <footer class="ps-foot">
+            <span class="ps-me"><span class="ps-me-n"></span><input class="ps-name" maxlength="20" hidden><button class="ps-me-edit" title="${tr('Namen ändern')}">✎</button></span>
+            <p class="ps-status"></p><button class="ps-go success"></button></footer>
     </div>`;
     document.body.appendChild(el);
     PS.el = el;
@@ -92,106 +89,196 @@ function psBuild() {
         const fn = PS.h[+b.dataset.h]; if (!fn) return;
         psClick(); fn(b);
     });
-    const name = el.querySelector('.ps-name');
-    name.onchange = () => { const v = name.value.trim().slice(0, 20); if (v) try { localStorage.setItem(NET_NAME_KEY, v); } catch (e) {} };
+    // Einmal-Animationen (Einblenden neuer Plätze, Hüpfer der gewählten Box) entfernen sich selbst
+    el.addEventListener('animationend', e => { if (e.target.classList) e.target.classList.remove('ps-new', 'pick'); });
+    // Deck-Boxen neigen sich zur Maus wie im Hauptmenü (--tx/--ty, css/play.css)
+    el.addEventListener('pointermove', e => {
+        const d = e.target.closest && e.target.closest('.ps-deck, .ps-encpick .rsu-raid'); if (!d) return;
+        const r = d.getBoundingClientRect();
+        d.style.setProperty('--tx', ((e.clientX - r.left) / r.width - .5).toFixed(3)); d.style.setProperty('--ty', ((e.clientY - r.top) / r.height - .5).toFixed(3));
+    });
+    // Name: Text mit ✎ – Klick macht daraus ein Eingabefeld (Enter/Verlassen speichert, Esc bricht ab)
+    const me = el.querySelector('.ps-me'), name = el.querySelector('.ps-name'), shown = el.querySelector('.ps-me-n');
+    const edit = on => { me.classList.toggle('edit', on); name.hidden = !on; shown.hidden = on; if (on) { name.value = netName(); name.focus(); name.select(); } };
+    const save = () => {
+        if (name.hidden) return;
+        const v = name.value.trim().slice(0, 20);
+        if (v && v !== netName()) {
+            try { localStorage.setItem(NET_NAME_KEY, v); } catch (e) {}
+            if (NET.role === 'host' && NET.room) { const i = netMySeat(); if (i >= 0) NET.room.seats[i].name = v; netAnnounce(true); netSyncRoom(); }   // eigener Platz in der eigenen Lobby
+        }
+        shown.textContent = netName(); edit(false);
+    };
+    el.querySelector('.ps-me-edit').onmousedown = e => { if (!name.hidden) e.preventDefault(); };   // Klick auf ✎ beim Bearbeiten: speichert (kein doppeltes blur)
+    el.querySelector('.ps-me-edit').onclick = () => { psClick(); if (name.hidden) edit(true); else save(); };
+    shown.onclick = () => edit(true);
+    name.onblur = save;
+    name.onkeydown = e => { if (e.key === 'Enter') save(); else if (e.key === 'Escape') { e.stopPropagation(); name.value = netName(); save(); } };
     const code = el.querySelector('.ps-code');
-    const join = () => { psClick(); netJoin(code.value); psRefresh(); };
+    const join = () => { if (!code.value.trim()) { code.focus(); return; } psClick(); const c = code.value; code.value = ''; netJoin(c); psRefresh(); };
     el.querySelector('.ps-join-go').onclick = join;
     code.onkeydown = e => { if (e.key === 'Enter') join(); };
-    const say = el.querySelector('#mp-say');
-    const send = () => { netSay(say.value); say.value = ''; };
-    el.querySelector('#mp-send').onclick = send; say.onkeydown = e => { if (e.key === 'Enter') send(); };
     return el;
 }
+// o.where: 'online' erstellt eine eigene Lobby (falls man in keiner ist), o.join: Code einer Lobby, der man beitritt
 function openPlay(o = {}) {
     const el = psBuild();
     if (PS_MODES.includes(o.mode)) PS.mode = o.mode;
-    if (o.where) PS.where = o.where;
-    if (NET.role) PS.where = 'online';                                                   // in einer Lobby: immer der Raum
-    if (PS.where === 'online') netLobbyConnect();
+    if (o.join) netJoin(o.join);
+    else if (o.where === 'online' && !NET.role) { psHost(); return; }                    // netHost öffnet den Raum selbst (netShowRoom)
     psSave();
-    el.querySelector('.ps-name').value = netName();
-    PS.anim = true; psRender(); netStatus(); netRenderChat();
+    el.querySelector('.ps-me-n').textContent = netName();
+    psCrestPreload();
+    psRender();
     if (!el.hidden) return;
     el.hidden = false; void el.offsetWidth; el.classList.add('in');
 }
 function closePlay() {
     if (!PS.el || PS.el.hidden) return;
-    PS_VS.stop(); netVsStop();
+    PS_VS.stop(); netVsStop(); psEncPickClose();
     PS.el.classList.remove('in'); PS.el.hidden = true;
 }
 const psOpen = () => !!(PS.el && !PS.el.hidden);
 function psRefresh() { if (psOpen()) psRender(); }
 
+// ---------------------------------------------------------------- DOM abgleichen statt neu aufbauen
+// Bestehende Knoten bleiben und werden nur angepasst (Bilder laden nicht neu, Einblend-Animationen laufen nicht erneut,
+// CSS-Übergänge wie der Reiter-Strich laufen weich). Geschwister mit data-key werden über den Schlüssel zugeordnet
+// (ein Platz bleibt derselbe, auch wenn er die Seite wechselt). Neue Plätze bekommen .ps-new (Einblenden).
+const PS_TRANSIENT = ['ps-new', 'pick'];
+function psMorph(el, html) {
+    const t = document.createElement('template'); t.innerHTML = html;
+    psMorphKids(el, t.content);
+}
+function psMorphKids(a, b) {
+    const keyed = new Map();
+    for (const n of a.childNodes) if (n.nodeType === 1 && n.dataset.key) keyed.set(n.dataset.key, n);
+    const news = [...b.childNodes];
+    news.forEach((nb, j) => {
+        const cur = a.childNodes[j] || null, key = nb.nodeType === 1 ? nb.dataset.key : null;
+        let m = null;
+        if (key) { m = keyed.get(key) || null; if (m && m.nodeName !== nb.nodeName) m = null; if (m) keyed.delete(key); }
+        else for (let c = cur; c; c = c.nextSibling) {                                    // ohne Schlüssel: nächstes Gegenstück gleicher Art (Tag + erste Klasse)
+            if (c.nodeType === nb.nodeType && c.nodeName === nb.nodeName && !(c.nodeType === 1 && (c.dataset.key || c.classList[0] !== nb.classList[0]))) { m = c; break; }
+            if (nb.nodeType !== 1) break;                                                // Text nur an gleicher Stelle
+        }
+        if (!m) {
+            if (nb.nodeType === 1) { if (nb.matches('.ps-seat')) nb.classList.add('ps-new'); nb.querySelectorAll('.ps-seat').forEach(s => s.classList.add('ps-new')); }
+            a.insertBefore(nb, cur); return;
+        }
+        if (m !== cur) a.insertBefore(m, cur);
+        psMorphNode(m, nb);
+    });
+    while (a.childNodes.length > news.length) a.lastChild.remove();
+}
+function psMorphNode(a, b) {
+    if (a.nodeType !== 1) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
+    for (const at of [...a.attributes]) if (!b.hasAttribute(at.name) && at.name !== 'style') a.removeAttribute(at.name);   // style ohne Vorgabe: gehört der Maus-Neigung
+    for (const at of b.attributes) {
+        let v = at.value;
+        if (at.name === 'class') { const keep = PS_TRANSIENT.filter(c => a.classList.contains(c) && !b.classList.contains(c)); if (keep.length) v = (v + ' ' + keep.join(' ')).trim(); }
+        if (a.getAttribute(at.name) !== v) a.setAttribute(at.name, v);
+    }
+    if ('disabled' in a && a.disabled !== b.disabled) a.disabled = b.disabled;
+    psMorphKids(a, b);
+}
+// Plätze gleiten an ihre neue Stelle (FLIP): Lage vorher merken, nach dem Abgleich vom alten Ort aus hinfahren
+function psFlip(root, change) {
+    const rect = n => n.getBoundingClientRect(), before = new Map();
+    root.querySelectorAll('[data-key]').forEach(n => { if (n.matches('.ps-seat, .ps-vs')) before.set(n, rect(n)); });
+    change();
+    if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    for (const [n, r0] of before) {
+        if (!n.isConnected || n.classList.contains('ps-new')) continue;
+        const r1 = rect(n), dx = r0.left - r1.left, dy = r0.top - r1.top, sx = r1.width ? r0.width / r1.width : 1;
+        if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(sx - 1) < 0.01) continue;
+        if (n.animate) n.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${sx})`, transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0' }], { duration: 380, easing: 'cubic-bezier(.2, .8, .3, 1)' });
+    }
+}
+
 // ---------------------------------------------------------------- Darstellung
 function psRender() {
     const el = PS.el; if (!el) return;
+    const online = !!NET.role;
     PS.h = [];
     const h = fn => PS.h.push(fn) - 1;
-    const room = psInRoom() ? NET.room : null, online = PS.where === 'online' || !!NET.role;
-    if (room) { PS.mode = psModeOfRoom(room); if (room.mode === 'raid' && RAIDS[room.raid]) PS[PS.mode] = room.raid; }
+    const room = psInRoom() ? NET.room : null;
+    if (room) { PS.mode = psModeOfRoom(room); if (room.mode === 'raid' && RAIDS[room.raid]) PS.raid = room.raid; }
     const host = NET.role === 'host', lobby = !room || room.status === 'lobby', canPick = !room || (host && lobby);
     const R = psRaidMode() ? RAIDS[psEnc()] : null;
     el.classList.toggle('online', online);
     el.dataset.mode = PS.mode;
-    // Modus und Ort
-    el.querySelector('.ps-modes').innerHTML = PS_MODES.map(k => `<button class="ps-mode${PS.mode === k ? ' on' : ''}" data-h="${h(() => psSetMode(k))}"${!canPick && PS.mode !== k ? ' disabled' : ''}>${esc(PS_MODE_LABEL[k]())}</button>`).join('');
-    el.querySelector('.ps-where').innerHTML = [['local', tr('Am Gerät')], ['online', tr('Online')]].map(([k, lab]) =>
-        `<button class="${(k === 'online') === online ? 'on' : ''}" data-h="${h(() => psSetWhere(k))}">${k === 'online' ? '<i class="ps-globe"></i>' : ''}${esc(lab)}</button>`).join('');
-    // Begegnungen (Raid / Dungeon)
-    const encs = el.querySelector('.ps-encs');
-    encs.hidden = !R;
-    if (R) encs.innerHTML = psEncs(PS.mode).map((x, i) => `<button class="rsu-raid${x.id === R.id ? ' on' : ''}" style="--i:${i}" data-h="${h(b => psSetEnc(x.id, b))}"${!canPick && x.id !== R.id ? ' disabled' : ''}
-            title="${esc(x.intro ? tr(x.intro) : '')}">${raidBoxHTML(x.id)}<b>${esc(x.name)}</b><small>${esc(x.bossName)}</small></button>`).join('');
+    psMorph(el.querySelector('.ps-modes'), PS_MODES.map(k => `<button class="ps-mode${PS.mode === k ? ' on' : ''}" data-h="${h(() => psSetMode(k))}"${!canPick && PS.mode !== k ? ' disabled' : ''}>${esc(PS_MODE_LABEL[k]())}</button>`).join(''));
+    // Rechts oben: ohne Lobby Beitreten per Code und „Hosten“; in der Lobby Verbindung, Code, Sichtbarkeit (Host), Schließen/Verlassen
+    el.querySelector('.ps-join').hidden = online;
+    const priv = netPrivate(), spect = room && room.spect || [];
+    psMorph(el.querySelector('.ps-online'), !online
+        ? `<button class="ps-host success" data-h="${h(psHost)}" title="${tr('Lobby erstellen')}"><i class="ps-globe"></i>${tr('Hosten')}</button>`
+        : (NET.code ? `<span class="ps-codebox"><span id="mp-status"></span><span>${tr('Lobby-Code')}</span><code>${esc(NET.code)}</code>`
+            + `<button class="ps-copy" title="${tr('Code kopieren')}" data-h="${h(() => { try { navigator.clipboard.writeText(NET.code); showToast(tr('Code kopiert'), false); } catch (e) {} })}">⧉</button></span>` : '')
+          + (host && lobby ? `<button class="ps-vis${priv ? ' priv' : ''}" data-h="${h(() => netSetPrivate(!priv))}" title="${priv ? tr('Nicht in der Liste – beitreten nur mit dem Code') : tr('In der Lobby-Liste sichtbar, jeder kann beitreten')}">${priv ? tr('Nur mit Code') : tr('Öffentlich')}</button>` : '')
+          + (spect.length ? `<span class="ps-spect" title="${esc(tr`Zuschauer: ${spect.join(', ')}`)}">👁 ${spect.length}</span>` : '')
+          + `<button class="ps-close danger" data-h="${h(psCloseLobby)}">${host ? tr('Lobby schließen') : !room ? tr('Abbrechen') : tr('Lobby verlassen')}</button>`);
+    PS.canPick = canPick;                                                                // Raid/Dungeon wählen: Pfeile am Boss-Platz (psEncNav)
     const box = el.querySelector('.ps-box');
     box.style.setProperty('--ps-bg', R ? `url('${new URL(encodeURI(RAID_TILE_ART[R.id] || 'backgrounds/' + R.bg), location.href).href.replace(/'/g, '%27')}')` : 'none');
-    // Online-Leiste: ohne Lobby Name + Code, in der Lobby Code + Sichtbarkeit
-    const browse = online && !NET.role, connecting = NET.role && !NET.room;
-    el.querySelector('.ps-net').hidden = !online;
-    el.querySelector('.ps-browsebar').hidden = !browse;
-    const rb = el.querySelector('.ps-roombar'); rb.hidden = !room;
-    if (room) rb.innerHTML = `<span class="ps-codebox">${tr('Lobby-Code')} <code>${esc(NET.code || '')}</code></span>`
-        + `<button class="ps-small" title="${tr('Code kopieren')}" data-h="${h(() => { try { navigator.clipboard.writeText(NET.code); showToast(tr('Code kopiert'), false); } catch (e) {} })}">${tr('Kopieren')}</button>`
-        + (host ? `<span class="mp-vis-tog"><button data-h="${h(() => netSetPrivate(false))}" class="${netPrivate() ? '' : 'on'}" title="${tr('In der Lobby-Liste sichtbar, jeder kann beitreten')}">${tr('Öffentlich')}</button>`
-            + `<button data-h="${h(() => netSetPrivate(true))}" class="${netPrivate() ? 'on' : ''}" title="${tr('Nicht in der Liste – beitreten nur mit dem Code')}">${tr('Nur mit Code')}</button></span>` : '')
-        + ((room.spect || []).length ? `<span class="ps-spect">${esc(tr`Zuschauer: ${room.spect.join(', ')}`)}</span>` : '');
-    // Mitte: Plätze oder Lobby-Liste
-    const board = el.querySelector('.ps-board'), list = el.querySelector('.ps-lobbies');
-    board.hidden = browse; list.hidden = !browse;
+    // Mitte: Plätze (Am Gerät, eigene oder fremde Lobby)
+    const board = el.querySelector('.ps-board'), connecting = NET.role && !NET.room;
     let foot;
-    if (browse) { psRenderList(list, h); foot = { status: '', go: tr('Lobby erstellen'), fn: psHost }; }
-    else if (connecting) { board.innerHTML = `<div class="ps-wait">${esc(tr`Verbinde mit Lobby ${NET.code} …`)}</div>`; foot = { leave: tr('Abbrechen'), go: tr('Beitreten'), dis: true }; }
-    else if (room) foot = psRenderRoom(board, h, room, R);
-    else foot = psRenderLocal(board, h, R);
-    if (PS.anim) { PS.anim = false; board.classList.add('anim'); clearTimeout(PS.animT); PS.animT = setTimeout(() => board.classList.remove('anim'), 700); }
-    el.querySelector('.ps-chat').hidden = !room;
-    // Fuß: Verlassen, Statuszeile, Start
-    const leave = el.querySelector('.ps-leave'), go = el.querySelector('.ps-go'), st = el.querySelector('.ps-status');
-    leave.hidden = !foot.leave; leave.textContent = foot.leave || ''; leave.dataset.h = h(() => netLeave(false));
+    psFlip(board, () => {
+        psSetN(board, 0);                                                               // Standard je Modus (css), Raid setzt es selbst
+        if (connecting) { psMorph(board, `<div class="ps-wait">${esc(tr`Verbinde mit Lobby ${NET.code} …`)}</div>`); foot = { go: tr('Beitreten'), dis: true }; }
+        else if (room) foot = psRenderRoom(board, h, room, R);
+        else foot = psRenderLocal(board, h, R);
+    });
+    // Fuß: Statuszeile, Start
+    const go = el.querySelector('.ps-go'), st = el.querySelector('.ps-status');
     st.textContent = foot.err || foot.status || ''; st.classList.toggle('err', !!foot.err);
-    go.textContent = foot.go; go.disabled = !!foot.dis || !!foot.err; go.classList.toggle('on', !!foot.on);
+    if (go.textContent !== foot.go) go.textContent = foot.go;
+    go.disabled = !!foot.dis || !!foot.err; go.classList.toggle('on', !!foot.on);
     go.dataset.h = h(() => foot.fn && foot.fn());
-    if (PS.mode === 'duel' && !room && !browse) PS_VS.render();
+    if (PS.mode === 'duel' && !room) PS_VS.render();
     if (room) netRenderVs();
+    netStatus();
 }
 // Ein Platz: Kopf, Deck-Box, Name, Unterzeile, Steuerung (Umschalter) und einzelne Knöpfe
-// x = { cls, head, box, boxH (Klick-Handler-Nr.), name, sub, tag, seg: [{label, on, h, dis, title}], btns: [{label, cls, h}] }
+// x = { key, cls, head, box, boxKey, boxH (Klick-Handler-Nr.), name, sub, tag, seg: [{label, on, h, dis, title}], btns: [{label, cls, h}] }
+// key: derselbe Platz bleibt beim Umschalten erhalten (psMorph); boxKey: neue Box (mit Einblenden) nur bei anderem Deck/Boss
+// nav: { prev, next, prevT, nextT } – Pfeile links/rechts der Box (Raid/Dungeon blättern, psEncNav)
+// step: { label, title, prev, next, prevT, nextT, dis } – „‹ Stufe ›“ unter der Box (Dungeon-Schwierigkeit, psDgStep)
 function psSeat(x, k) {
-    const box = x.boxH !== undefined ? `<button class="mp-deckbox ps-deck" data-h="${x.boxH}" title="${esc(x.boxTitle || tr('Deck wählen'))}">${x.box}</button>`
-        : `<div class="mp-deckbox ps-deck">${x.box}</div>`;
-    return `<div class="ps-seat ${x.cls || ''}" style="--k:${k}">
-        <b class="ps-head-n">${esc(x.head)}</b>${box}
+    const bk = esc(String(x.boxKey || '-'));
+    const inner = (x.crest ? `<i class="ps-crest" style="background-image:url('${esc(x.crest)}')"></i>` : '') + x.box;
+    const box = x.boxH !== undefined ? `<button class="mp-deckbox ps-deck" data-key="${bk}" data-h="${x.boxH}" title="${esc(x.boxTitle || tr('Deck wählen'))}">${inner}</button>`
+        : `<div class="mp-deckbox ps-deck" data-key="${bk}">${inner}</div>`;
+    return `<div class="ps-seat ${x.cls || ''}" data-key="${esc(x.key || 'k' + k)}" style="--k:${k}">
+        ${x.head ? `<b class="ps-head-n">${esc(x.head)}</b>` : ''}${x.nav ? `<div class="ps-pick"><button class="ps-arr prev" data-h="${x.nav.prev}" title="${esc(x.nav.prevT)}" aria-label="${esc(x.nav.prevT)}"><i></i></button>${box}<button class="ps-arr next" data-h="${x.nav.next}" title="${esc(x.nav.nextT)}" aria-label="${esc(x.nav.nextT)}"><i></i></button></div>` : box}
         <span class="ps-name-d">${esc(x.name || '')}</span><small class="ps-sub">${x.tag || esc(x.sub || '')}</small>
+        ${x.step ? `<span class="ps-step${x.step.dis ? ' dis' : ''}">${x.step.dis ? '' : `<button class="ps-sarr prev" data-h="${x.step.prev}" title="${esc(x.step.prevT)}" aria-label="${esc(x.step.prevT)}"><i></i></button>`}`
+            + `<b title="${esc(x.step.title)}">${esc(x.step.label)}</b>${x.step.dis ? '' : `<button class="ps-sarr next" data-h="${x.step.next}" title="${esc(x.step.nextT)}" aria-label="${esc(x.step.nextT)}"><i></i></button>`}</span>` : ''}
         ${x.seg && x.seg.length ? `<span class="mp-vis-tog ps-seg">${x.seg.map(s => `<button class="${s.on ? 'on' : ''}" data-h="${s.h}"${s.dis ? ' disabled' : ''}${s.title ? ` title="${esc(s.title)}"` : ''}>${esc(s.label)}</button>`).join('')}</span>` : ''}
         ${(x.btns || []).map(b => `<button class="ps-small ${b.cls || ''}" data-h="${b.h}">${esc(b.label)}</button>`).join('')}</div>`;
 }
-// Seiten mit „VS“ dazwischen; groups = [{ title, cls, seats: [x …] }]
+// Seiten mit „VS“ dazwischen; groups = [{ title, cls, seats: [x …], add: HTML am Ende (z. B. „+“ für einen weiteren Raid-Platz) }]
+// „+“-Knopf: nächsten ausgeschalteten Raid-Platz wieder dazunehmen (Handler-Nr. h)
+const psAddBtn = h => `<button class="ps-add" data-key="add" data-h="${h}" title="${esc(tr('Platz hinzufügen'))}">+</button>`;
+// Plätze nebeneinander (für die Boxgröße, css/play.css --n): Raid mit Boss, sichtbaren Raidern und ggf. „+“
+const psSetN = (board, n) => { if (n) board.style.setProperty('--n', n.toFixed(2)); else board.style.removeProperty('--n'); };
 function psBoard(groups, vs) {
     let k = 0;
-    return `<div class="ps-sides n${groups.length}">` + groups.map((g, i) => (i ? `<div class="ps-vs">${vs || '<span class="ps-vs-t">VS</span>'}</div>` : '')
-        + `<div class="ps-side ${g.cls || ''}">${g.title ? `<div class="ps-side-h">${esc(g.title)}</div>` : ''}<div class="ps-side-seats">${g.seats.map(x => psSeat(x, k++)).join('')}</div></div>`).join('') + '</div>';
+    return `<div class="ps-sides n${groups.length}">` + groups.map((g, i) => (i ? `<div class="ps-vs" data-key="vs${i}">${vs || '<span class="ps-vs-t">VS</span>'}</div>` : '')
+        + `<div class="ps-side ${g.cls || ''}" data-key="${esc(g.key || 'side' + i)}">${g.title ? `<div class="ps-side-h">${esc(g.title)}</div>` : ''}<div class="ps-side-seats">${g.seats.map(x => psSeat(x, k++)).join('')}${g.add || ''}</div></div>`).join('') + '</div>';
 }
-const psDeckBox = d => d && CARDS[d.hero] ? deckBoxHTML(d, 'big') : '<div class="dbox-special">?</div>';
+// Zufallsdeck: dieselbe 3D-Box (neutral), mit Fragezeichen auf Front, Medaillon und Deckel
+const PS_RND_BOX = '<div class="dbox neutral big ps-rnd"><div class="dbox-3d"><div class="dbox-f dbox-front"><div class="dbox-art"><b>?</b></div>'
+    + '<div class="dbox-flap"><span class="dbox-medal">?</span></div><i class="dbox-gloss"></i></div>'
+    + '<div class="dbox-f dbox-side"></div><div class="dbox-f dbox-top"><b>?</b></div></div><div class="dbox-shadow"></div></div>';
+const psDeckBox = d => d && CARDS[d.hero] ? deckBoxHTML(d, 'big') : PS_RND_BOX;
+// 1 gegen 1: Wappen des Volks hinter der Deck-Box (crests/<volk>.webp); Helden ohne eigenes Wappen zeigen das ihrer Fraktion
+const PS_CREST = { Human: 'human', Dwarf: 'dwarf', Gnome: 'gnome', 'Night Elf': 'nightelf', Draenei: 'draenei', Worgen: 'worgen',
+    Orc: 'orc', Troll: 'troll', Tauren: 'tauren', Undead: 'undead', 'Blood Elf': 'bloodelf', Goblin: 'goblin', Alliance: 'alliance', Horde: 'horde' };
+const psCrest = d => { const H = d && CARDS[d.hero]; const k = H && (PS_CREST[H.race] || PS_CREST[H.faction]); return k ? `crests/${k}.webp` : null; };
+function psCrestPreload() { if (psCrestPreload.done || typeof Image === 'undefined') return; psCrestPreload.done = new Set(Object.values(PS_CREST)).forEach(k => { new Image().src = `crests/${k}.webp`; }) || true; }
 const psHero = d => d && CARDS[d.hero] ? CARDS[d.hero].name : '';
 
 // Am Gerät
@@ -200,11 +287,11 @@ function psRenderLocal(board, h, R) {
         const m = playSetup();
         const seat = n => {
             const key = n === 1 ? 'p' : 'o', ck = n === 1 ? 'c1' : 'c2', d = pickDeck(m[key]);
-            return { cls: 'c-' + m[ck], head: tr`Spieler ${n}`, box: psDeckBox(d), name: d ? d.name : tr('Zufall'), sub: psHero(d),
+            return { key: 't' + (n - 1), boxKey: d ? d.id : 'rnd', cls: 'c-' + m[ck], box: psDeckBox(d), crest: psCrest(d), name: d ? d.name : tr('Zufall'), sub: psHero(d),
                 boxH: h(() => openDeckOverview({ title: tr`Deck für Spieler ${n}`, random: true, current: m[key], pick: deck => setPlaySetup({ [key]: deck ? deck.id : '' }) })),
                 seg: [['human', tr('Spieler')], ['cpu', 'CPU']].map(([v, label]) => ({ label, on: m[ck] === v, h: h(() => setPlaySetup({ [ck]: v })) })) };
         };
-        board.innerHTML = psBoard([{ seats: [seat(1)] }, { seats: [seat(2)] }], `<button class="mp-vs" id="ps-vs" data-h="${h(() => PS_VS.toggle())}"></button>`);
+        psMorph(board, psBoard([{ key: 'A', seats: [seat(1)] }, { key: 'B', seats: [seat(2)] }], `<button class="mp-vs" id="ps-vs" data-h="${h(() => PS_VS.toggle())}"></button>`));
         const both = m.c1 === 'human' && m.c2 === 'human', none = m.c1 === 'cpu' && m.c2 === 'cpu';
         return { status: both ? tr('Hotseat: Ihr wechselt euch an diesem Gerät ab.') : none ? tr('CPU gegen CPU: zum Zuschauen.') : tr('Du gegen die CPU.'), go: tr('Spiel starten'), fn: psStartDuel };
     }
@@ -212,48 +299,47 @@ function psRenderLocal(board, h, R) {
         const s = PS.team;
         const seat = i => {
             const x = s[i], d = x.d ? pickDeck(x.d) : null;
-            return { cls: 'c-' + x.c, head: tr`Platz ${i + 1}`, box: psDeckBox(d), name: d ? d.name : tr('Zufall'), sub: psHero(d),
+            return { key: 't' + i, boxKey: d ? d.id : 'rnd', cls: 'c-' + x.c, box: psDeckBox(d), name: d ? d.name : tr('Zufall'), sub: psHero(d),
                 boxH: h(() => openDeckOverview({ title: tr`Deck für Platz ${i + 1}`, random: true, current: x.d, pick: deck => { x.d = deck ? deck.id : ''; psSave(); psRefresh(); } })),
-                seg: i === 0 ? [['human', tr('Spieler')], ['cpu', 'CPU']].map(([v, label]) => ({ label, on: x.c === v, h: h(() => { x.c = v; psSave(); psRefresh(); }) })) : null,
-                tag: i === 0 ? null : `<i class="ps-cpu">CPU</i>${d ? ' · ' + esc(psHero(d)) : ''}` };
+                seg: [['human', tr('Spieler')], ['cpu', 'CPU']].map(([v, label]) => ({ label, on: x.c === v, h: h(() => { x.c = v; psSave(); psRefresh(); }) })) };
         };
-        board.innerHTML = psBoard([{ title: tr`Team ${'A'}`, seats: [seat(0), seat(2)] }, { title: tr`Team ${'B'}`, seats: [seat(1), seat(3)] }]);
-        return { status: s[0].c === 'human' ? tr('Du und ein CPU-Partner gegen zwei CPU-Gegner.') : tr('Nur CPU: zum Zuschauen.'), go: tr('Spiel starten'), fn: psStartTeam };
+        psMorph(board, psBoard([{ key: 'A', seats: [seat(0), seat(2)] }, { key: 'B', seats: [seat(1), seat(3)] }]));   // Teams = die beiden Seiten um das VS
+        // Mehrere Spieler am Gerät (Hotseat): Teamkameraden wechseln per Kamera, zwischen den Teams kommt der Zwischenbildschirm
+        const hum = [0, 1, 2, 3].filter(i => s[i].c === 'human'), inA = hum.filter(i => i % 2 === 0).length, inB = hum.length - inA;
+        const status = !hum.length ? tr('Nur CPU: zum Zuschauen.')
+            : hum.length === 1 ? tr('Du und ein CPU-Partner gegen zwei CPU-Gegner.')
+            : inA && inB ? tr`Hotseat: ${hum.length} Spieler wechseln sich an diesem Gerät ab – vor jedem Wechsel zum anderen Team ein Zwischenbildschirm.`
+            : tr`Hotseat: ${hum.length} Spieler wechseln sich an diesem Gerät ab – die Kamera fährt jeweils zu dem, der dran ist.`;
+        return { status, go: tr('Spiel starten'), fn: psStartTeam };
     }
     // Raid / Dungeon: Boss-Platz gegen die Raider
     RAID_UI.raid = R.id;
-    const seats = RAID_UI.seats, lab = { human: tr('Spieler'), cpu: 'CPU', off: tr('Frei') };
+    const seats = RAID_UI.seats, lab = { human: tr('Spieler'), cpu: 'CPU', off: tr('Aus') };
     const DGM = R.dungeon ? dgModesOf(R.id) : DG_MODES, dgm = R.dungeon ? dgModeKey(R.id, RAID_UI.dgMode) : 'novice';
-    const boss = { cls: 'ps-boss c-' + (R.dungeon ? 'cpu' : RAID_UI.boss), head: R.dungeon ? tr('Dungeon') : tr('Boss'), box: raidBoxHTML(R.id, 'big'), name: R.bossName,
-        sub: R.dungeon ? tr(DGM[dgm].hint || DG_MODE_HINT[dgm]) : tr('Raid-Deck'),
-        seg: R.dungeon ? Object.keys(DGM).map(v => ({ label: tr(DGM[v].label), title: tr(DGM[v].hint || DG_MODE_HINT[v]), on: dgm === v, h: h(() => { RAID_UI.dgMode = v; raidSave(); psRefresh(); }) }))
+    const boss = { key: 'boss', boxKey: 'b-' + R.id, cls: 'ps-boss c-' + (R.dungeon ? 'cpu' : RAID_UI.boss), box: raidBoxHTML(R.id, 'big'), name: R.name,
+        sub: R.dungeon ? tr(DGM[dgm].hint || DG_MODE_HINT[dgm]) : R.bossName, boxH: h(psEncPick), boxTitle: tr('Raid oder Dungeon wählen'), nav: psEncNav(h, R),
+        step: R.dungeon ? psDgStep(h, R, dgm, v => { RAID_UI.dgMode = v; raidSave(); psRefresh(); }) : null,
+        seg: R.dungeon ? null
             : [['human', tr('Spieler')], ['cpu', 'CPU']].map(([v, label]) => ({ label, on: RAID_UI.boss === v, h: h(() => { RAID_UI.boss = v; raidSave(); psRefresh(); }) })) };
     const raider = i => {
         const x = seats[i], d = x.c !== 'off' && x.d ? pickDeck(x.d) : null;
-        return { cls: 'c-' + x.c, head: tr`Platz ${i + 1}`, box: x.c === 'off' ? '<div class="dbox-special ps-empty">+</div>' : psDeckBox(d),
+        return { key: 'r' + i, boxKey: x.c === 'off' ? 'off' : d ? d.id : 'rnd', cls: 'c-' + x.c, box: x.c === 'off' ? '<div class="dbox-special ps-empty">+</div>' : psDeckBox(d),
             name: x.c === 'off' ? tr('Platz frei') : d ? d.name : tr('Zufall'), sub: x.c === 'off' ? '' : d ? psHero(d) : tr('Deck derselben Fraktion'),
             boxTitle: x.c === 'off' ? tr('Platz belegen') : null,
             boxH: h(() => { if (x.c === 'off') { x.c = 'cpu'; raidSave(); psRefresh(); return; }
                 openDeckOverview({ title: tr`Deck für Platz ${i + 1}`, random: true, current: x.d, pick: deck => { x.d = deck ? deck.id : ''; raidSave(); psRefresh(); } }); }),
             seg: ['human', 'cpu', 'off'].map(v => ({ label: lab[v], on: x.c === v, h: h(() => { x.c = v; raidSave(); psRefresh(); }) })) };
     };
-    board.innerHTML = psBoard([{ cls: 'ps-bossside', seats: [boss] }, { cls: 'ps-raidside', seats: seats.map((_, i) => raider(i)) }]);
+    // Ausgeschaltete Plätze werden nicht gezeigt (mehr Platz für die Boxen); „+“ nimmt den nächsten wieder dazu (als CPU)
+    const shown = seats.map((x, i) => i).filter(i => seats[i].c !== 'off'), off = seats.findIndex(x => x.c === 'off');
+    const add = off >= 0 ? psAddBtn(h(() => { seats[off].c = 'cpu'; raidSave(); psRefresh(); })) : '';
+    psSetN(board, shown.length + 1.55 + (add ? .35 : 0));                         // + Pfeile am Boss-Platz
+    psMorph(board, psBoard([{ key: 'boss', cls: 'ps-bossside', seats: [boss] }, { key: 'raid', cls: 'ps-raidside', seats: shown.map(raider), add }]));
     const chk = raidSeatCheck(R.id, seats), humans = chk.used.filter(x => x.c === 'human').length, n = chk.used.length;
     const status = raidBossHuman(R.id) ? (humans ? tr`Hotseat: Du spielst den Boss gegen ${n} Raider (${humans} davon Spieler) – vor jedem Wechsel ein Zwischenbildschirm.` : tr`Du spielst den Boss gegen ${n} CPU-Raider.`)
         : humans > 1 ? tr`Hotseat: ${humans} Spieler wechseln sich an diesem Gerät ab – die Kamera fährt jeweils zu dem, der dran ist.`
         : humans === 1 ? (n > 1 ? tr`Du und ${n - 1} CPU-Mitspieler.` : tr('Du allein gegen den Boss.')) : tr('Nur CPU: zum Zuschauen.');
     return { status, err: chk.err, go: R.dungeon ? tr('Dungeon starten') : tr('Raid starten'), fn: psStartRaid };
-}
-// Online: Liste offener Lobbys und laufender Partien
-function psRenderList(list, h) {
-    const ls = netOpenLobbies();
-    list.innerHTML = `<div class="ps-list-h">${tr('Offene Lobbys und laufende Partien')}</div>` + (ls.length ? ls.map(l => {
-        const who = (l.players || []).map(p => p.k === 'h' ? esc(p.n) : p.k === 'c' ? 'CPU' : '·').join(', ');
-        const label = l.status === 'playing' ? (l.free > 0 ? tr('Mitspielen') : tr('Zuschauen')) : tr('Beitreten');
-        return `<div class="ps-lobby${l.status === 'playing' ? ' playing' : ''}"><b>${esc(l.name)}</b>
-            <span><i class="mp-tag">${esc(l.modeName || '')}${l.mode === 'raid' && l.sub ? ' · ' + esc(l.sub) : ''}</i>${l.status === 'playing' ? ` <i class="mp-tag live">${tr('läuft')}</i>` : ''} ${who}</span>
-            <button class="success" data-h="${h(() => { netJoin(l.code); psRefresh(); })}"${l.status === 'playing' ? ` title="${esc(tr('Du schaust zuerst zu und kannst dann einen CPU-Platz übernehmen.'))}"` : ''}>${label}</button></div>`;
-    }).join('') : `<div class="ps-empty-l">${tr('Gerade keine offene Lobby – erstelle eine!')}</div>`);
 }
 // Online: Plätze des Raums (Host stellt offen / CPU / aus ein, jeder setzt sich auf freie Plätze, eigenes Deck wählen)
 function psRenderRoom(board, h, r, R) {
@@ -263,11 +349,12 @@ function psRenderRoom(board, h, r, R) {
     const seat = (x, i) => {
         const d = i === mine && lobby ? netDeckMsg(netMyDeck()) : x.deck;
         const n = x.boss ? 0 : ++raiderNo;
-        const o = { cls: 'k-' + x.kind + (x.kind === 'human' ? ' c-human' : x.kind === 'off' ? ' c-off' : '') + (i === mine ? ' me' : '') + (x.boss ? ' ps-boss' : ''),
-            head: x.kind === 'human' ? x.name : x.boss ? (R && R.dungeon ? tr('Dungeon') : tr('Boss')) : tr`Platz ${n}`,
+        const o = { key: x.boss ? 'boss' : r.mode === 'raid' ? 'r' + (i - 1) : 't' + i, boxKey: x.boss ? 'b-' + r.raid : x.kind === 'off' ? 'off' : d ? (d.hero + '|' + (d.name || '')) : 'rnd', cls: 'k-' + x.kind + (x.kind === 'human' ? ' c-human' : x.kind === 'off' ? ' c-off' : '') + (i === mine ? ' me' : '') + (x.boss ? ' ps-boss' : ''),
+            head: x.kind === 'human' && !x.boss ? x.name : '',                                // nur Spielernamen (online), keine Platz-Nummern
             box: x.boss ? raidBoxHTML(r.raid, 'big') : x.kind === 'off' ? '<div class="dbox-special ps-empty">+</div>' : psDeckBox(d),
-            name: x.boss ? (R ? R.bossName : x.label || 'Boss') : d ? d.name || '' : x.kind === 'cpu' ? tr('Zufallsdeck') : x.kind === 'open' ? tr('Frei') : tr('Aus'),
-            sub: x.boss ? (x.kind === 'human' ? x.name : 'CPU') : psHero(d), seg: [], btns: [] };
+            name: x.boss ? (R ? R.name : x.label || 'Boss') : d ? d.name || '' : x.kind === 'cpu' ? tr('Zufallsdeck') : x.kind === 'open' ? tr('Frei') : tr('Aus'),
+            sub: x.boss ? (x.kind === 'human' ? x.name : 'CPU') : psHero(d), seg: [], btns: [], crest: r.mode === 'duel' ? psCrest(d) : null };
+        if (x.boss && R && host && lobby) { o.boxH = h(psEncPick); o.boxTitle = tr('Raid oder Dungeon wählen'); o.nav = psEncNav(h, R); }   // Host wählt die Begegnung über die Box
         if (x.kind === 'human' && !x.boss) o.tag = x.away ? `<em class="away">${tr('getrennt')}</em>` : lobby && i !== mine ? `<em class="${x.ready ? 'on' : ''}">${x.ready ? tr('✓ bereit') : tr('nicht bereit')}</em>` : null;
         if (i === mine && lobby && !x.boss) o.boxH = h(() => openDeckOverview({ title: tr('Dein Deck'), current: NET.me.deck, pick: dd => {
             NET.me.deck = dd.id; try { localStorage.setItem(NET_DECK_KEY, dd.id); } catch (e) {}
@@ -275,7 +362,15 @@ function psRenderRoom(board, h, r, R) {
         if (host && lobby && i !== mine) {
             const kinds = x.boss ? (R && R.noHumanBoss ? [] : ['open', 'cpu']) : M.noOff ? ['open', 'cpu'] : ['open', 'cpu', 'off'];
             o.seg = kinds.map(k => ({ label: kindLab[k], on: x.kind === k, h: h(() => netHostSeatKind(i, k)) }));
+            if (x.boss && R && R.dungeon) o.seg = [];                                       // Dungeon: statt Frei/CPU die Schwierigkeit (unten)
             if (x.kind === 'cpu' && !x.boss) o.boxH = h(() => openDeckOverview({ title: tr('Deck der CPU'), current: null, pick: dd => { r.seats[i].deck = netDeckMsg(dd); netSyncRoom(); } }));
+        }
+        // Dungeon: Schwierigkeit am Dungeon-Platz – der Host stellt sie ein, Mitspieler sehen sie (room.dg, NET_MODES.raid.build)
+        if (x.boss && R && R.dungeon) {
+            const DGM = dgModesOf(R.id), dg = dgModeKey(R.id, r.dg);
+            o.sub = tr(DGM[dg].hint || DG_MODE_HINT[dg]);
+            o.seg = [];
+            o.step = psDgStep(h, R, dg, v => { r.dg = v; RAID_UI.dgMode = v; raidSave(); netAnnounce(); netSyncRoom(); }, !(host && lobby));
         }
         if (lobby && x.kind === 'open' && i !== mine) o.btns.push({ label: tr('Hierher setzen'), cls: 'success', h: h(() => host ? netHostSeat(NET.cid, i) : netSend('host', { t: 'seat', i })) });
         if (!lobby && x.kind === 'cpu' && x.pid && mine < 0) o.btns.push({ label: tr('Platz übernehmen'), cls: 'success', h: h(() => netSend('host', { t: 'seat', i })) });
@@ -284,44 +379,94 @@ function psRenderRoom(board, h, r, R) {
     };
     // Seiten nach Team in Sitzreihenfolge
     const teams = [];
-    r.seats.forEach((x, i) => { let t = teams.find(t => t.team === x.team); if (!t) teams.push(t = { team: x.team, seats: [] }); t.seats.push(seat(x, i)); });
-    const groups = teams.map(t => ({ title: r.mode === 'team' ? tr`Team ${t.team}` : '', cls: t.team === 'boss' ? 'ps-bossside' : t.team === 'raid' ? 'ps-raidside' : '', seats: t.seats }));
-    board.innerHTML = psBoard(groups, r.mode === 'duel' && lobby ? `<button class="mp-vs" id="mp-vs" title="${tr('Simulation: beide Decks spielen im Hintergrund gegeneinander')}" data-h="${h(() => NET_VS.toggle())}"></button>` : '');
-    if (!lobby) return { leave: tr('Lobby verlassen'), status: mine < 0 ? tr('Du schaust zu.') : '', go: tr('Zur Partie'), fn: () => { closePlay(); if (typeof mmVisible === 'function' && mmVisible()) mmHide(); } };
-    if (host) { const why = netStartProblem(); return { leave: tr('Lobby verlassen'), status: why || '', go: tr('Spiel starten'), dis: !!why, fn: netStart }; }
-    return { leave: tr('Lobby verlassen'), status: mine < 0 ? tr('Wähle einen freien Platz.') : '', go: NET.me.ready ? tr('✓ Bereit') : tr('Bereit'), dis: mine < 0, on: NET.me.ready,
+    // Raid: ausgeschaltete Plätze ausgeblendet, der Host nimmt sie mit „+“ wieder dazu (als offenen Platz)
+    const hideOff = r.mode === 'raid', offI = hideOff && host && lobby ? r.seats.findIndex(x => x.kind === 'off' && !x.boss) : -1;
+    r.seats.forEach((x, i) => { if (hideOff && x.kind === 'off' && !x.boss) return; let t = teams.find(t => t.team === x.team); if (!t) teams.push(t = { team: x.team, seats: [] }); t.seats.push(seat(x, i)); });
+    const groups = teams.map((t, k) => ({ key: t.team === 'boss' ? 'boss' : t.team === 'raid' ? 'raid' : 'AB'[k] || 'g' + k, title: '',
+        cls: t.team === 'boss' ? 'ps-bossside' : t.team === 'raid' ? 'ps-raidside' : '', seats: t.seats,
+        add: t.team === 'raid' && offI >= 0 ? psAddBtn(h(() => netHostSeatKind(offI, 'open'))) : '' }));
+    psSetN(board, hideOff ? r.seats.filter(x => x.kind !== 'off' || x.boss).length + .2 + (offI >= 0 ? .35 : 0) + (host && lobby ? .35 : 0) : 0);
+    psMorph(board, psBoard(groups, r.mode === 'duel' && lobby ? `<button class="mp-vs" id="mp-vs" title="${tr('Simulation: beide Decks spielen im Hintergrund gegeneinander')}" data-h="${h(() => NET_VS.toggle())}"></button>` : ''));
+    if (!lobby) return { status: mine < 0 ? tr('Du schaust zu.') : '', go: tr('Zur Partie'), fn: () => { closePlay(); if (typeof mmVisible === 'function' && mmVisible()) mmHide(); } };
+    // Eigene Lobby: kein „Verlassen“ (zurück geht es mit „Am Gerät“); Mitspieler verlassen eine fremde Lobby und sind wieder in ihrer eigenen
+    if (host) { const why = netStartProblem(); return { status: why || '', go: tr('Spiel starten'), dis: !!why, fn: netStart }; }
+    return { status: mine < 0 ? tr('Wähle einen freien Platz.') : '', go: NET.me.ready ? tr('✓ Bereit') : tr('Bereit'), dis: mine < 0, on: NET.me.ready,
         fn: () => { NET.me.ready = !NET.me.ready; netSend('host', { t: 'ready', on: NET.me.ready, prio: typeof prioManual === 'function' ? prioManual() : false }); psRefresh(); } };
 }
 
 // ---------------------------------------------------------------- Bedienung
 function psSetMode(k) {
     if (PS.mode === k) return;
-    PS.mode = k; PS.anim = true; psSave();
+    PS.mode = k; psSave();
     if (psInRoom()) { const s = psNetSel(); netSetMode(s.mode, s.raid); }
     psRender();
 }
-function psSetEnc(id, btn) {
-    const k = RAIDS[id].dungeon ? 'dungeon' : 'raid';
-    if (PS[k] === id) return;
-    PS[k] = id; psSave();
+// Klick auf die Boss-Box: Auswahl aller Raids und Dungeons als 3D-Boxen über dem Fenster (eine Liste, Raids zuerst).
+// Klick auf eine Box wählt sie, Klick daneben, × oder Esc schließt. Die neue Box am Boss-Platz dreht sich herein (raid.css).
+function psEncPick() {
+    if (!PS.canPick) return;
+    const box = PS.el.querySelector('.ps-box');
+    let p = box.querySelector('.ps-encpick');
+    if (!p) {
+        p = document.createElement('div'); p.className = 'ps-encpick';
+        p.addEventListener('click', e => {
+            if (p.classList.contains('picking')) return;
+            const b = e.target.closest('.rsu-raid');
+            if (b) {                                                                 // gewählte Box springt hoch, die anderen treten zurück, dann zu
+                if (typeof sfx !== 'undefined') sfx.play('flip');
+                b.classList.add('chosen'); p.classList.add('picking');
+                clearTimeout(PS.pickT); PS.pickT = setTimeout(() => { psEncPickClose(); psSetEnc(b.dataset.id); }, 300);
+                return;
+            }
+            if (e.target === p || e.target === p.firstElementChild || e.target.closest('.ps-encpick-x')) { psClick(); psEncPickClose(); }
+        });
+        box.appendChild(p);
+    }
+    const cur = psEnc(), l = psEncs();
+    let k = 0;
+    const tile = x => `<button class="rsu-raid${x.id === cur ? ' on' : ''}" data-id="${esc(x.id)}" style="--i:${k++}" title="${esc(x.intro ? tr(x.intro) : '')}">`
+        + `${raidBoxHTML(x.id, 'big')}<b>${esc(x.name)}</b></button>`;   // nur der Name (Boss steht am Platz)
+    const grp = (title, xs) => xs.length ? `<div class="ps-encgrp"><div class="ps-encgrp-h">${title}</div><div class="ps-encgrp-l">${xs.map(tile).join('')}</div></div>` : '';
+    p.innerHTML = `<div class="ps-encpick-in"><button class="ps-encpick-x" title="${tr('Schließen')}">×</button><div class="ps-encpick-h">${tr('Raid oder Dungeon wählen')}</div>`
+        + `<div class="ps-encgrps">${grp(tr('Dungeons'), l.filter(x => x.dungeon))}${grp(tr('Raids'), l.filter(x => !x.dungeon))}</div></div>`;
+    // Eine Reihe (Dungeons | Raids), wenn alle Kacheln hineinpassen – sonst Gruppen untereinander mit Umbruch
+    p.classList.remove('picking', 'stack');
+    const inner = p.firstElementChild, tw = parseFloat(getComputedStyle(p).getPropertyValue('--tw')) || 158;
+    if (l.length * tw + (p.querySelectorAll('.ps-encgrp').length - 1) * 37 > inner.clientWidth - 8) p.classList.add('stack');
+    void p.offsetWidth; p.classList.add('in');
+    PS.pickEsc = e => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); psEncPickClose(); } };
+    document.addEventListener('keydown', PS.pickEsc, true);
+}
+function psEncPickClose() {
+    const p = PS.el && PS.el.querySelector('.ps-encpick'); if (p) p.classList.remove('in');
+    if (PS.pickEsc) { document.removeEventListener('keydown', PS.pickEsc, true); PS.pickEsc = null; }
+}
+// Dungeon-Schwierigkeit als „‹ Stufe ›“: blättert im Kreis durch die Stufen des Dungeons (dgModesOf); dis = nur anzeigen
+function psDgStep(h, R, cur, set, dis) {
+    const M = dgModesOf(R.id), ks = Object.keys(M), i = Math.max(0, ks.indexOf(cur)), at = k => ks[(i + k + ks.length) % ks.length];
+    const lab = k => tr(M[k].label);
+    return { label: lab(ks[i]), title: tr(M[ks[i]].hint || DG_MODE_HINT[ks[i]]), prev: h(() => set(at(-1))), next: h(() => set(at(1))), prevT: lab(at(-1)), nextT: lab(at(1)), dis: !!dis };
+}
+// Pfeile am Boss-Platz: vorheriger/nächster Raid bzw. Dungeon in der Reihenfolge der Auswahl (im Kreis)
+function psEncNav(h, R) {
+    const l = psEncs(), i = Math.max(0, l.findIndex(x => x.id === R.id)), at = k => l[(i + k + l.length) % l.length];
+    return { prev: h(() => psSetEnc(at(-1).id)), next: h(() => psSetEnc(at(1).id)), prevT: at(-1).name, nextT: at(1).name };
+}
+function psSetEnc(id) {
+    if (!RAIDS[id] || PS.raid === id) return;
+    PS.raid = id; psSave();
     if (psInRoom()) netSetMode('raid', id);
     psRender();
-    const b = PS.el.querySelector(`.ps-encs .rsu-raid.on`); if (b) { b.classList.remove('pick'); void b.offsetWidth; b.classList.add('pick'); }   // Box springt beim Wählen kurz hoch
 }
-function psSetWhere(k) {
-    const online = PS.where === 'online' || !!NET.role;
-    if ((k === 'online') === online) return;
-    if (k === 'local' && NET.role) {                                                     // Lobby verlassen (mit Rückfrage, wenn andere da sind)
-        const others = NET.room && NET.room.seats.some(x => x.kind === 'human' && x.cid !== NET.cid);
-        const go = () => { netLeave(true); PS.where = 'local'; psSave(); PS.anim = true; psRender(); };
-        if (others) uiConfirm(tr('Lobby verlassen?'), tr('Deine Mitspieler bleiben in der Lobby zurück.'), tr('Lobby verlassen'), go); else go();
-        return;
-    }
-    PS.where = k; psSave(); PS.anim = true;
-    if (k === 'online') { netLobbyConnect(); netStatus(); }
-    psRender();
+// Lobby schließen (Host) bzw. verlassen (Mitspieler, auch während des Verbindens) – zurück zum Spiel am Gerät.
+// Sind andere Spieler da, fragt der Host vorher nach.
+function psCloseLobby() {
+    if (!NET.role) return;
+    const others = NET.role === 'host' && NET.room && NET.room.seats.some(x => x.kind === 'human' && x.cid !== NET.cid);
+    const go = () => { netLeave(true); psRender(); };
+    if (others) uiConfirm(tr('Lobby verlassen?'), tr('Deine Mitspieler bleiben in der Lobby zurück.'), tr('Lobby schließen'), go); else go();
 }
-function psHost() { netModeSave(psNetSel()); netHost(); }
+function psHost() { netLobbyConnect(); netModeSave(psNetSel()); netHost(); }
 function psStartDuel() {
     const m = playSetup();
     confirmLeaveGame(() => { closePlay(); document.getElementById('log-area').innerHTML = ''; initGame(m.p || null, m.o || null, { 1: m.c1, 2: m.c2 }); });
@@ -334,8 +479,9 @@ function psStartRaid() {
 function psStartTeam() { confirmLeaveGame(() => { closePlay(); document.getElementById('log-area').innerHTML = ''; initTeam(PS.team.map(x => ({ ...x }))); }); }
 
 // ---------------------------------------------------------------- 2 gegen 2 am Gerät
-// Plätze in Sitzreihenfolge A, B, A, B (newTeamState, online.js); Platz 1 = du (oder CPU: zuschauen), die anderen spielt die CPU.
-// Mehrere Menschen am Gerät gibt es im 2 gegen 2 (noch) nicht – dafür ist das Online-Spiel da.
+// Plätze in Sitzreihenfolge A, B, A, B (newTeamState, online.js). Der erste Mensch wird Spieler 1 (unten); mehrere Menschen
+// spielen per Hotseat wie im Raid (G.hotseat, hotseatSwap in main.js: wer handelt, sitzt unten; G.raidSeat = Platz je Spieler-ID).
+// Teamkameraden wechseln per Kamera, zwischen Gegnern kommt der Zwischenbildschirm (hotseatCoop). Ohne Menschen: zuschauen.
 function initTeam(seats) {
     if (typeof mmHide === 'function') mmHide();
     if (typeof netLeaveGame === 'function') netLeaveGame();
@@ -350,11 +496,14 @@ function initTeam(seats) {
         const free = pool.filter(d => !used.has(d.id)), l = free.length ? free : pool, d = l[Math.floor(Math.random() * l.length)];
         used.add(d.id); decks[i] = pickDeck(d.id) || d;
     }
-    const human = seats[0].c === 'human';
+    const humanIdx = seats.map((x, i) => x.c === 'human' ? i : -1).filter(i => i >= 0);
     hideGameOver();
-    G = newTeamState(decks, ['A', 'B', 'A', 'B'], 0).s;
-    G.real = true; G.humans = human ? [1] : [];
-    if (!human) G.spectate = true;
+    const t = newTeamState(decks, ['A', 'B', 'A', 'B'], humanIdx.length ? humanIdx[0] : 0);
+    G = t.s;
+    G.real = true; G.humans = humanIdx.map(i => t.pidOf[i]);
+    G.raidSeat = {}; t.pidOf.forEach((pid, i) => { G.raidSeat[pid] = i + 1; });          // Platz 1–4 je Spieler-ID (Hotseat-Bildschirm, Ergebnis)
+    if (G.humans.length > 1) G.hotseat = { seat: G.raidSeat[1] };
+    if (!G.humans.length) G.spectate = true;
     UI.reset(); UI.handOrder = null;
     dealOpeningHands(G);
     for (const pid of G.pids) if (!isHuman(G, pid) && aiWantsMulligan(G, pid)) doMulligan(G, pid);
@@ -362,18 +511,28 @@ function initTeam(seats) {
     resetBanter();
     const go = () => {
         render(); playEventAnimations();
-        if (isHuman(G, G.activePlayer) && isIdle(G)) showTurnBanner(tr('Dein Zug!'));
-        else { showTurnBanner(tr`${getPlayer(G, G.activePlayer).hero.name} ist am Zug!`); setTimeout(driveCpu, 900); }
+        if (G.hotseat) { G.hotseat.go = true; render(); }                                 // Hotseat: ab jetzt Wechsel zu dem, der handeln muss
+        if (G.activePlayer === 1 && isIdle(G) && isHuman(G, 1)) { showTurnBanner(tr('Dein Zug!')); return; }
+        if (!isHuman(G, G.activePlayer)) { showTurnBanner(tr`${getPlayer(G, G.activePlayer).hero.name} ist am Zug!`); setTimeout(driveCpu, 900); }
     };
     render();
     whenImagesReady(G, () => {
         if (G.spectate) { go(); return; }
-        if (mulliganMode() === 'hs') { UI.handSeen = new Set(G.p1.hand.map(c => c.uid)); render(); openHsMulligan(go); return; }
-        render();
-        openDecisionModal(tr('Starthand'), tr('Möchtest du deine Starthand behalten oder einmal neu ziehen (Mulligan)?'), [
-            { label: tr('Behalten'), cls: 'success', action: go },
-            { label: 'Mulligan', action: () => { doMulligan(G, 1); refreshDisplay(G); go(); } }
-        ]);
-        document.getElementById('decision-modal').classList.add('peek');
+        // Starthand: jeder Mensch nacheinander (Hotseat: vorher Wechsel), gemerkt über die Plätze – die Spieler-IDs tauschen bei jedem Wechsel
+        const mull = left => {
+            if (mulliganMode() === 'hs') { UI.handSeen = new Set(G.p1.hand.map(c => c.uid)); render(); openHsMulligan(() => next(left)); return; }
+            render();
+            openDecisionModal(tr('Starthand'), tr('Möchtest du deine Starthand behalten oder einmal neu ziehen (Mulligan)?'), [
+                { label: tr('Behalten'), cls: 'success', action: () => next(left) },
+                { label: 'Mulligan', action: () => { doMulligan(G, 1); refreshDisplay(G); next(left); } }
+            ]);
+            document.getElementById('decision-modal').classList.add('peek');
+        };
+        const next = left => {
+            if (!left.length) { go(); return; }
+            const pid = +Object.keys(G.raidSeat).find(k => G.raidSeat[k] === left[0]);
+            hotseatHandoff(tr('Starthand'), () => mull(left.slice(1)), pid);
+        };
+        mull(G.humans.slice(1).map(pid => G.raidSeat[pid]));
     });
 }

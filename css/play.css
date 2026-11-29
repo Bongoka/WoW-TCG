@@ -4,7 +4,8 @@
     background: rgba(0, 0, 0, .62); backdrop-filter: blur(4px); opacity: 0; transition: opacity .25s; }
 .ps.in { opacity: 1; }
 .ps[hidden], .ps [hidden] { display: none !important; }
-.ps-box { position: relative; width: min(1080px, 100%); max-height: calc(100dvh - 20px); overflow-y: auto; box-sizing: border-box; padding: 14px 26px 16px;
+/* Feste Größe: die Mitte (.ps-main) scrollt notfalls selbst */
+.ps-box { position: relative; width: min(1240px, 100%); height: min(640px, calc(100dvh - 20px)); display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box; padding: 14px 26px 16px;
     border: 1px solid #8a6a2c; border-radius: 12px; color: #f3e6c8;
     background: radial-gradient(ellipse at 50% -10%, rgba(255, 190, 90, .10), transparent 60%), linear-gradient(rgba(18, 11, 6, .86), rgba(10, 6, 3, .96)), var(--ps-bg, none) center 30% / cover, #0d0805;
     box-shadow: 0 18px 60px rgba(0, 0, 0, .6), 0 0 40px rgba(255, 120, 30, .14), inset 0 0 0 1px rgba(255, 207, 107, .06);
@@ -24,34 +25,36 @@
 .ps-mode.on { color: #ffe2a0; text-shadow: 0 0 14px rgba(255, 190, 80, .35); }
 .ps-mode.on::after { transform: none; }
 .ps-mode[disabled] { opacity: .3; cursor: default; }
-.ps-where { margin-left: auto; flex: 0 0 auto; }
-.ps-where button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; font-size: 13px; }
+/* Rechts oben: ohne Lobby „Code + Beitreten“ und „Hosten“, in der Lobby Verbindung · Code · Sichtbarkeit · Schließen */
+.ps-join { margin-left: auto; flex: 0 0 auto; display: flex; gap: 6px; }
+.ps-code { width: 96px; background: #0a0705; border: 1px solid var(--border); color: var(--text-main); padding: 6px 9px; border-radius: 5px; font: 13px monospace; letter-spacing: 2px; text-transform: uppercase; }
+.ps-code::placeholder { letter-spacing: 1px; text-transform: none; font-family: inherit; }
+.ps-join-go, .ps-small { padding: 5px 12px; font-size: 12px; }
+.ps-online { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; }
+.ps.online .ps-online { margin-left: auto; }
+.ps-host { display: inline-flex; align-items: center; gap: 7px; padding: 6px 16px; font-size: 13px; font-weight: bold; }
 .ps-globe { display: inline-block; position: relative; width: 11px; height: 11px; border: 1.5px solid currentColor; border-radius: 50%; box-sizing: border-box; }
 .ps-globe::before { content: ''; position: absolute; left: 50%; top: -1.5px; bottom: -1.5px; width: 4px; transform: translateX(-50%); border: 1.5px solid currentColor; border-top: 0; border-bottom: 0; border-radius: 50%; }
+.ps-codebox { display: flex; align-items: center; gap: 7px; white-space: nowrap; font-size: 11px; color: #b9a27a; }
+.ps-codebox code { font: bold 18px monospace; letter-spacing: 3px; color: var(--gold-light); padding: 1px 8px; border: 1px dashed var(--gold-dark); border-radius: 5px; user-select: all; }
+.ps-copy { width: 28px; height: 28px; padding: 0; font-size: 14px; line-height: 1; }
+.ps #mp-status { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: #6b6253; font-size: 0; overflow: hidden; }   /* Verbindung als Punkt */
+.ps #mp-status.ok { background: #6ee7b7; box-shadow: 0 0 6px #6ee7b7; } .ps #mp-status.err { background: #f87171; }
+.ps-vis, .ps-close { padding: 5px 11px; font-size: 12px; white-space: nowrap; }
+.ps-vis.priv { color: #b9a27a; }
+.ps-spect { font-size: 12px; color: var(--text-dim); cursor: default; }
 
-/* Begegnungen (Raid / Dungeon) */
-.ps-encs.rsu-raids { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 22px; margin: 10px 0 0; }
-.ps-encs .rsu-raid { width: 150px; }
-.ps-encs .rsu-raid[disabled] { opacity: .35; cursor: default; }
+/* Unten links: eigener Name mit ✎ */
+.ps:not(.online) .ps-me { visibility: hidden; }                                          /* Name nur online (Platz bleibt: Fuß verschiebt sich nicht) */
+.ps-me { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; font-size: 13px; color: #e8dcc0; }
+.ps-me-n { max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: text; }
+.ps-name { width: 150px; background: #0a0705; border: 1px solid var(--border); color: var(--text-main); padding: 5px 8px; border-radius: 5px; font-size: 13px; }
+.ps-me-edit { width: 26px; height: 26px; padding: 0; border: 0; background: none; color: #b9a27a; font-size: 15px; cursor: pointer; border-radius: 50%; }
+.ps-me-edit:hover, .ps-me.edit .ps-me-edit { color: #ffe2a0; background: rgba(255, 255, 255, .06); }
 
-/* Online-Leiste: Name + Code (ohne Lobby) bzw. Lobby-Code + Sichtbarkeit (im Raum) */
-.ps-net { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; margin-top: 12px; padding: 8px 12px; border: 1px solid rgba(138, 106, 44, .35); border-radius: 8px; background: rgba(0, 0, 0, .32); }
-.ps-browsebar, .ps-roombar { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; flex: 1; min-width: 0; }
-.ps-field { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #b9a27a; }
-.ps-net input { background: #0a0705; border: 1px solid var(--border); color: var(--text-main); padding: 6px 9px; border-radius: 5px; font-size: 13px; min-width: 0; }
-.ps-name { width: 150px; }
-.ps-join { display: flex; gap: 6px; margin-left: auto; }
-.ps-code { width: 110px; text-transform: uppercase; letter-spacing: 2px; font-family: monospace; }
-.ps-join-go, .ps-small { padding: 5px 12px; font-size: 12px; }
-.ps-codebox { font-size: 12px; color: #b9a27a; display: flex; align-items: center; gap: 8px; }
-.ps-codebox code { font: bold 20px monospace; letter-spacing: 3px; color: var(--gold-light); padding: 1px 10px; border: 1px dashed var(--gold-dark); border-radius: 5px; user-select: all; }
-.ps-spect { font-size: 11px; color: var(--text-dim); }
-.ps #mp-status { margin-left: auto; font-size: 11px; color: var(--text-dim); white-space: nowrap; }
-.ps #mp-status.ok { color: #6ee7b7; } .ps #mp-status.err { color: #f87171; white-space: normal; }
-
-/* Mitte: Plätze (Seiten mit VS) oder Lobby-Liste */
-.ps-main { margin-top: 14px; min-height: 236px; display: flex; align-items: center; justify-content: center; }
-.ps-board, .ps-lobbies { width: 100%; }
+/* Mitte: Plätze (Seiten mit VS); nimmt den übrigen Platz ein, mittig (margin: auto schneidet bei Überlauf nichts ab) */
+.ps-main { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; margin-top: 14px; display: flex; }
+.ps-board { width: 100%; margin: auto; }
 .ps-sides { display: flex; align-items: stretch; justify-content: center; gap: 14px; }
 .ps-side { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .ps-side-h { text-align: center; font: bold 11px/16px Georgia, serif; letter-spacing: 2px; text-transform: uppercase; color: var(--gold); }
@@ -61,15 +64,12 @@
 .ps-vs-t { font: 900 28px/1 Georgia, serif; color: var(--gold-light); text-shadow: 0 2px 8px #000, 0 0 18px rgba(255, 180, 70, .3); }
 
 .ps-seat { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 156px; min-width: 0; box-sizing: border-box; padding: 10px 8px 12px;
-    border: 1px solid rgba(138, 106, 44, .35); border-radius: 10px; background: rgba(0, 0, 0, .38); text-align: center;
-    transition: opacity .2s, border-color .2s, background .2s, box-shadow .2s; }
+    text-align: center; transition: opacity .2s; }                                                 /* ohne Kasten: die Deck-Box steht frei */
 .ps-raidside .ps-seat { flex: 1 1 0; width: auto; max-width: 150px; }
-.ps-seat.c-human { border-color: rgba(255, 207, 107, .7); background: linear-gradient(rgba(255, 190, 80, .1), rgba(0, 0, 0, .38)); }
-.ps-seat.me { box-shadow: 0 0 16px rgba(255, 200, 90, .22); }
-.ps-seat.c-off { opacity: .55; border-style: dashed; } .ps-seat.c-off:hover { opacity: .8; }
-.ps-seat.k-open { border-style: dashed; border-color: rgba(110, 231, 183, .45); }
-.ps-seat.ps-boss { border-color: rgba(200, 70, 40, .55); background: linear-gradient(rgba(150, 30, 10, .22), rgba(0, 0, 0, .42)); }
-.ps-seat.ps-boss.c-human { border-color: rgba(255, 120, 70, .85); box-shadow: 0 0 14px rgba(255, 90, 40, .3); }
+.ps-seat.c-cpu .ps-head-n, .ps-seat.k-cpu .ps-head-n { color: #c9b48a; }                         /* Spieler gold, CPU gedämpft */
+.ps-seat.me .ps-head-n { text-shadow: 0 0 12px rgba(255, 200, 90, .55); }
+.ps-seat.c-off { opacity: .55; } .ps-seat.c-off:hover { opacity: .8; }
+.ps-seat.k-open .ps-head-n { color: #6ee7b7; }
 .ps-seat.ps-boss .ps-head-n { color: #ff9a70; }
 .ps-head-n { font: bold 14px Georgia, serif; color: #ffcf6b; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ps-seat.c-off .ps-head-n { color: #b9a27a; }
@@ -81,35 +81,15 @@
 .ps-seg button { padding: 4px 9px; font-size: 12px; min-width: 0; }
 .ps-seg button[disabled] { opacity: .5; }
 .ps-raidside .ps-seg button { padding: 4px 6px; font-size: 11px; }
-.ps-bossside .ps-seat { width: 150px; }
-.ps-bossside .ps-seg { display: grid; grid-template-columns: repeat(2, auto); }                  /* Dungeon: 4 Schwierigkeiten in 2 × 2 */
 .ps-seat .ps-small { margin-top: 4px; }
 .ps-empty { font-size: 40px !important; opacity: .5; border-style: dotted !important; }
-.ps-raidside .dbox.big { --w: 92px; --h: 126px; --d: 36px; }
-.ps-raidside .mp-deckbox .dbox-special { width: 92px; height: 126px; margin: 22px 18px 6px 0; }
-.ps-board.anim .ps-seat { animation: psIn .35s calc(var(--k) * 45ms) both cubic-bezier(.2, .8, .3, 1); }
-@keyframes psIn { from { opacity: 0; transform: translateY(8px); } }
+.ps-seat.ps-new { animation: psIn .4s calc(var(--k) * 45ms) both cubic-bezier(.2, .8, .3, 1); }        /* neue Plätze blenden ein, bestehende gleiten (psFlip) */
+@keyframes psIn { from { opacity: 0; transform: translateY(10px) scale(.94); } }
 .ps-wait { text-align: center; color: #b9a27a; font-size: 14px; padding: 60px 0; animation: psPulse 1.4s ease-in-out infinite; }
 @keyframes psPulse { 50% { opacity: .45; } }
 
-/* Lobby-Liste */
-.ps-list-h { font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-dim); border-bottom: 1px solid rgba(201, 168, 76, .2); padding-bottom: 4px; margin-bottom: 8px; }
-.ps-lobbies { align-self: flex-start; max-height: 300px; overflow-y: auto; }
-.ps-lobby { display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin-bottom: 6px; border: 1px solid rgba(138, 106, 44, .35); border-radius: 7px; background: rgba(0, 0, 0, .3); }
-.ps-lobby.playing { border-color: rgba(16, 185, 129, .35); }
-.ps-lobby b { flex: 0 1 auto; max-width: 35%; color: #f4ecdc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ps-lobby span { flex: 1; min-width: 0; font-size: 12px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ps-lobby button { flex: 0 0 auto; padding: 5px 14px; font-size: 12px; }
-.ps-empty-l { text-align: center; color: var(--text-dim); font-style: italic; font-size: 13px; padding: 48px 0; }
-
-/* Chat im Raum */
-.ps-chat { margin-top: 12px; }
-.ps-chat #mp-chat { height: 96px; }
-.ps-chat .mp-chat-in { margin-top: 6px; }
-
 /* Fuß: Verlassen, Statuszeile, Start */
 .ps-foot { display: flex; align-items: center; gap: 14px; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(201, 168, 76, .18); }
-.ps-leave { flex: 0 0 auto; padding: 8px 16px; font-size: 13px; }
 .ps-status { flex: 1; margin: 0; text-align: center; font-size: 13.5px; color: #e8dcc0; min-height: 1.3em; }
 .ps-status.err { color: #ff8a7a; font-weight: bold; }
 .ps-go { flex: 0 0 auto; margin-left: auto; min-width: 190px; padding: 11px 30px; font-size: 18px; font-weight: bold; border-radius: 6px; }
@@ -126,7 +106,6 @@
     .ps-seat { width: 136px; }
     .ps-raidside .ps-seat { padding-left: 4px; padding-right: 4px; }
     .ps-raidside .ps-seg button { padding: 3px 4px; font-size: 10.5px; }
-    .ps-join { margin-left: 0; }
     .ps-go { min-width: 0; padding: 10px 22px; font-size: 16px; }
 }
 /* Hochformat (schmal): Boss über den Raidern, Teams untereinander */
@@ -145,26 +124,158 @@
 }
 /* Handy quer (wenig Höhe): alles kompakter, kleinere Boxen */
 @media (max-height: 560px) {
-    .ps-box { padding: 8px 14px 10px; max-height: calc(100dvh - 12px); }
+    .ps-box { padding: 8px 14px 10px; height: calc(100dvh - 12px); }
     .ps { padding: 6px; }
     .ps-mode { font-size: 15px; padding: 6px 10px 8px; }
-    .ps-where button { padding: 4px 10px; font-size: 12px; }
+    .ps-host, .ps-vis, .ps-close { padding: 4px 10px; font-size: 12px; }
     .ps-x { top: 4px; width: 30px; height: 30px; }
-    .ps-encs.rsu-raids { margin-top: 4px; }
-    .ps-encs .rsu-raid { width: 104px; padding: 2px 4px 4px; }
-    .ps-net { margin-top: 6px; padding: 5px 10px; }
-    .ps-main { margin-top: 8px; min-height: 0; }
+    .ps-main { margin-top: 8px; }
     .ps-seat { width: 124px; padding: 6px 6px 8px; gap: 2px; }
     .ps-raidside .ps-seat { max-width: 124px; }
-    .ps-seat .dbox.big, .ps-raidside .dbox.big { --w: 64px; --h: 88px; --d: 24px; }
-    .ps-seat .gbox.big { --w: 64px; --h: 84px; --d: 20px; } .ps-seat .gbox.raid.big { --w: 64px; --h: 87px; --d: 15px; }
-    .ps-seat .mp-deckbox .dbox-special { width: 64px; height: 88px; margin: 15px 12px 4px 0; font-size: 32px; }
     .ps-seg { margin-top: 3px; } .ps-seg button { padding: 3px 7px; font-size: 11px; }
     .ps .mp-vs { width: 76px; height: 76px; } .ps .mp-vs-t { font-size: 24px; }
-    .ps-chat { margin-top: 6px; } .ps-chat #mp-chat { height: 60px; }
-    .ps-foot { position: sticky; bottom: -10px; z-index: 2; margin: 8px -14px -10px; padding: 8px 14px 10px; background: rgba(12, 7, 4, .97); }   /* Start bleibt sichtbar, auch wenn gescrollt wird */
-    .ps-encs .rsu-raid > b { margin-top: 0; }
+    .ps-codebox code { font-size: 15px; letter-spacing: 2px; } .ps-copy { width: 26px; height: 26px; }
+    .ps-foot { margin-top: 8px; padding-top: 8px; }
     .ps-go { padding: 8px 22px; font-size: 16px; }
-    .ps-wait, .ps-empty-l { padding: 24px 0; }
+    .ps-wait { padding: 24px 0; }
 }
-@media (prefers-reduced-motion: reduce) { .ps-board.anim .ps-seat, .ps-wait { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .ps-seat.ps-new, .ps-wait { animation: none !important; } }
+
+/* Zufallsdeck als 3D-Box mit Fragezeichen (PS_RND_BOX, playsetup.js) */
+.ps-rnd .dbox-art { display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 45%, rgba(255, 200, 90, .22), rgba(40, 30, 16, .9) 70%), #1a140c; }
+.ps-rnd .dbox-art b { font: 900 64px/1 Georgia, serif; color: #ffd77a; text-shadow: 0 0 18px rgba(255, 180, 60, .7), 0 3px 4px #000; }
+.ps-rnd .dbox-medal { font: 900 14px/1 Georgia, serif; color: #ffd77a; }
+.ps-rnd .dbox-top b { font: 900 20px/1 Georgia, serif; color: #ffd77a; text-shadow: 0 1px 2px #000; }
+/* Deck-Boxen mittig im Platz: der Rand rechts (Platz für die 3D-Seite) auch links */
+.ps-seat .dbox, .ps-seat .gbox { margin-left: calc(var(--d) * .5); }
+
+/* Raid/Dungeon wählen: Klick auf die Boss-Box öffnet alle Raids und Dungeons als 3D-Boxen über dem Fenster (psEncPick, playsetup.js).
+   Deckender Hintergrund (das Brett scheint nicht durch). Alle Kacheln gleich breit (--tw). Passen alle in eine Reihe, stehen
+   Dungeons | Raids nebeneinander (Trenner dazwischen); sonst – ab vielen Einträgen – stehen die Gruppen untereinander, brechen um
+   und die Auswahl scrollt (.stack, beim Öffnen gemessen). */
+.ps-encpick { --tw: 158px; position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; padding: 16px 22px; border-radius: 12px;
+    background: radial-gradient(ellipse at 50% 30%, rgba(60, 38, 14, .97), rgba(12, 8, 4, .985) 70%), #0b0704;
+    opacity: 0; pointer-events: none; transition: opacity .2s ease-out; }
+.ps-encpick.in { opacity: 1; pointer-events: auto; }
+.ps-encpick-in { position: relative; width: 100%; max-height: 100%; overflow-y: auto; overflow-x: hidden; padding: 0 4px 6px; box-sizing: border-box; }
+.ps-encpick-h { text-align: center; font: bold 20px Georgia, serif; color: #ffe2a0; letter-spacing: .4px; margin: 2px 0 10px; text-shadow: 0 0 16px rgba(255, 170, 60, .35), 0 2px 4px #000;
+    transform: translateY(-6px); opacity: 0; transition: transform .35s cubic-bezier(.2, .8, .3, 1), opacity .3s; }
+.ps-encpick.in .ps-encpick-h { transform: none; opacity: 1; }
+.ps-encpick-x { position: absolute; top: 0; right: 0; z-index: 1; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #b9a27a; font-size: 24px; cursor: pointer; transition: color .2s, background .2s, transform .2s; }
+.ps-encpick-x:hover { color: #ffe2a0; background: rgba(255, 255, 255, .07); transform: rotate(90deg); }
+
+.ps-encgrps { display: flex; justify-content: center; align-items: stretch; }
+.ps-encgrp { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.ps-encgrp + .ps-encgrp { margin-left: 18px; padding-left: 18px; border-left: 1px solid transparent;
+    border-image: linear-gradient(transparent, rgba(201, 168, 76, .45) 25%, rgba(201, 168, 76, .45) 75%, transparent) 1; }
+/* Gruppen-Titel mit feinen Linien links und rechts */
+.ps-encgrp-h { display: flex; align-items: center; gap: 10px; width: 100%; font: bold 11px/16px Georgia, serif; letter-spacing: 3px; text-transform: uppercase; color: var(--gold); }
+.ps-encgrp-h::before, .ps-encgrp-h::after { content: ''; flex: 1; height: 1px; min-width: 18px; background: linear-gradient(90deg, transparent, rgba(201, 168, 76, .5)); }
+.ps-encgrp-h::after { background: linear-gradient(90deg, rgba(201, 168, 76, .5), transparent); }
+.ps-encgrp-l { flex: 1; display: flex; justify-content: center; align-items: flex-end; padding-top: 24px; }
+
+/* Kachel: Box, Name, Boss, Stufe – feste Breite, Boxen unten bündig */
+.ps-encpick .rsu-raid { flex: 0 0 var(--tw); width: var(--tw); padding: 8px 4px 10px; animation-fill-mode: backwards; transition: opacity .25s, transform .25s, filter .25s; }
+.ps-encpick .gbox.big { --w: 128px; --h: 168px; --d: 40px; } .ps-encpick .gbox.raid.big { --w: 124px; --h: 168px; --d: 28px; }
+.ps-encpick .rsu-raid > b { margin-top: 10px; font-size: 15px; }
+.ps-encpick .rsu-raid > small { opacity: .8; }
+/* Gewählt: angehoben mit Goldrand – aber gleich groß und gleich gedreht wie die anderen (kein flaches Riesen-Bild) */
+.ps-encpick .rsu-raid.on .dbox-3d { transform: translateY(-8px) rotateX(-14deg) rotateY(-26deg); }
+.ps-encpick .rsu-raid.on > b { color: #ffe2a0; }
+.ps-encpick .rsu-raid.on .dbox-front { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12), 0 0 24px rgba(255, 160, 50, .55); }   /* Leuchten statt Goldrahmen: der Rahmen ließ die Box flach wirken */
+.ps-encpick .rsu-raid.on::after { content: ''; position: absolute; left: 50%; bottom: 0; width: 22px; height: 3px; border-radius: 2px; transform: translateX(-50%);
+    background: linear-gradient(90deg, #9b7425, #ffd77a, #9b7425); box-shadow: 0 0 8px rgba(255, 200, 90, .7); }
+/* Hover: hebt sich und neigt sich zur Maus (--tx/--ty, pointermove in playsetup.js), Glanz läuft drüber */
+.ps-encpick .rsu-raid:hover .dbox-3d { transform: translateY(-16px) rotateX(calc(-10deg - var(--ty) * 18deg)) rotateY(calc(-14deg + var(--tx) * 32deg)) scale(1.08); transition-duration: .3s; }
+.ps-encpick .rsu-raid:active .dbox-3d { transform: translateY(-6px) rotateX(-12deg) rotateY(-14deg) scale(.96); transition-duration: .08s; }
+/* Wählen: die gewählte Box springt hoch und leuchtet, die anderen treten zurück – dann schließt die Auswahl */
+.ps-encpick.picking { pointer-events: none; }
+.ps-encpick.picking .rsu-raid:not(.chosen) { opacity: .25; transform: scale(.94); filter: saturate(.4); }
+.ps-encpick .rsu-raid.chosen .dbox-3d { animation: psEncChosen .34s cubic-bezier(.3, 1.6, .5, 1) forwards; }
+.ps-encpick .rsu-raid.chosen .dbox-front { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2), 0 0 0 2px #ffcf6b, 0 0 34px rgba(255, 170, 60, .95); }
+@keyframes psEncChosen { to { transform: translateY(-22px) rotateX(-8deg) rotateY(-6deg) scale(1.14); } }
+
+/* Viele Einträge: Gruppen untereinander, Kacheln brechen um */
+.ps-encpick.stack .ps-encgrps { flex-direction: column; align-items: stretch; gap: 6px; }
+.ps-encpick.stack .ps-encgrp + .ps-encgrp { margin: 0; padding: 0; border: 0; }
+.ps-encpick.stack .ps-encgrp-l { flex-wrap: wrap; row-gap: 6px; padding-top: 22px; }
+@media (max-width: 860px) { .ps-encpick { --tw: 112px; } .ps-encpick .gbox.big, .ps-encpick .gbox.raid.big { --w: 86px; --h: 114px; --d: 24px; } .ps-encpick .gbox.raid.big { --d: 18px; } }
+@media (max-height: 560px) { .ps-encpick { --tw: 104px; padding: 8px 14px; } .ps-encpick .gbox.big, .ps-encpick .gbox.raid.big { --w: 72px; --h: 96px; --d: 20px; } .ps-encpick .gbox.raid.big { --d: 15px; } .ps-encgrp-l { padding-top: 14px; } .ps-encpick-h { font-size: 16px; margin-bottom: 4px; } }
+@media (prefers-reduced-motion: reduce) { .ps-encpick .rsu-raid.chosen .dbox-3d { animation: none; } .ps-encpick-h { transition: none; } }
+
+/* 1 gegen 1: viel Platz – größere Boxen und VS */
+.ps[data-mode=duel] .ps-sides { gap: 40px; }
+.ps[data-mode=duel] .ps-head-n { font-size: 17px; } .ps[data-mode=duel] .ps-name-d { font-size: 15px; }
+
+/* Deck-, Raid- und Dungeon-Boxen der Plätze: heben sich und neigen sich zur Maus wie im Hauptmenü (--tx/--ty per pointermove) */
+.ps-seat .ps-deck { --tx: 0; --ty: 0; }
+.ps .ps-seat .ps-deck:hover .dbox-3d { transform: translateY(-12px) rotateX(calc(-10deg - var(--ty) * 18deg)) rotateY(calc(-12deg + var(--tx) * 30deg)) scale(1.07); transition-duration: .35s; }
+.ps .ps-seat .ps-deck:hover .dbox-shadow { transform: scale(.75) translateY(6px); opacity: .5; }
+.ps .ps-seat .ps-deck:hover .dbox-gloss { animation: dboxGloss .9s ease-out; }
+.ps .ps-seat .ps-deck:hover .dbox-front { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14), 0 0 0 2px var(--gold), 0 0 26px var(--glow); }
+.ps .ps-seat .ps-deck:active .dbox-3d { transform: translateY(-6px) rotateX(-12deg) rotateY(-12deg) scale(.96); transition-duration: .08s; }
+/* Ohne Platz-Überschriften ist mehr Höhe da: größere Boxen in Raid/Dungeon und 2 gegen 2 */
+
+/* Boxen so groß wie möglich: die Mitte (.ps-main) ist ein Container, die Boxhöhe --bh ergibt sich aus ihrer Höhe (Platz für Name,
+   Unterzeile und Umschalter abgezogen) und ihrer Breite geteilt durch die Plätze nebeneinander (--n, mit Platz fürs VS).
+   Breite und Tiefe folgen dem Verhältnis der jeweiligen Box (Deck, Dungeon, Raid-Hülle). Kein Pixelwert je Modus oder Gerät. */
+.ps-main { container-type: size; }
+.ps-board { --n: 2.7; --bh: clamp(64px, min(calc((100cqh - 112px) / 1.2), calc(100cqw / var(--n) - 30px)), 300px); }
+.ps[data-mode=team] .ps-board { --n: 4.15; }
+.ps[data-mode=raid] .ps-board { --n: 6.2; }
+.ps .ps-board .ps-seat { width: calc(var(--bh) * 1.02 + 8px); min-width: 112px; max-width: none; flex: 0 0 auto; padding: 0 4px; }
+.ps .ps-board .ps-seat .dbox.big { --h: var(--bh); --w: calc(var(--bh) * .73); --d: calc(var(--bh) * .27); }
+.ps .ps-board .ps-seat .gbox.big { --h: var(--bh); --w: calc(var(--bh) * .76); --d: calc(var(--bh) * .24); }
+.ps .ps-board .ps-seat .gbox.raid.big { --w: calc(var(--bh) * .74); --d: calc(var(--bh) * .17); }
+.ps .ps-board .ps-seat .mp-deckbox .dbox-special { width: calc(var(--bh) * .73); height: var(--bh); margin: calc(var(--bh) * .17) calc(var(--bh) * .135) 6px; font-size: calc(var(--bh) * .3); }
+.ps .ps-board .ps-rnd .dbox-art b { font-size: calc(var(--bh) * .42); }
+.ps .ps-board .ps-rnd .dbox-top b { font-size: calc(var(--bh) * .12); }
+.ps .ps-board .ps-rnd .dbox-medal { font-size: calc(var(--bh) * .075); }
+.ps .ps-board .ps-seat .dbox-n { font-size: clamp(9px, calc(var(--bh) * .065), 14px); }
+/* „+“: weiteren Raid-Platz dazunehmen – klein, auf Höhe der Boxen */
+.ps-add { align-self: flex-start; flex: 0 0 auto; width: 44px; height: 44px; margin-top: calc(var(--bh) * .17 + var(--bh) / 2 - 22px); padding: 0; border: 1.5px dashed rgba(201, 168, 76, .55); border-radius: 50%;
+    background: radial-gradient(circle, rgba(201, 168, 76, .14), transparent 70%); color: var(--gold); font: 300 26px/1 Georgia, serif; cursor: pointer;
+    transition: transform .25s cubic-bezier(.34, 1.56, .64, 1), border-color .2s, color .2s, box-shadow .25s; }
+.ps-add:hover { transform: scale(1.15) rotate(90deg); border-color: #ffcf6b; color: #ffe2a0; box-shadow: 0 0 16px rgba(255, 190, 80, .45); }
+.ps-add:active { transform: scale(.92); }
+.ps-add.ps-new, .ps-side-seats > .ps-add { animation: psIn .35s both cubic-bezier(.2, .8, .3, 1); }
+/* 1 gegen 1: Wappen des Volks hinter der Deck-Box (psCrest) – groß, halbtransparent, warm leuchtend; blendet beim Deckwechsel
+   mit leichter Drehung ein, bewegt sich gegen die Maus (Parallaxe, --tx/--ty) und leuchtet beim Überfahren auf */
+.ps-seat .ps-deck { position: relative; z-index: 0; }
+.ps-crest { position: absolute; z-index: -1; left: 50%; top: calc(var(--bh) * .17 + var(--bh) * .5); width: calc(var(--bh) * 1.7); height: calc(var(--bh) * 1.7);
+    background: center / contain no-repeat; pointer-events: none; opacity: .5;
+    transform: translate(-50%, -50%) translate(calc(var(--tx) * -22px), calc(var(--ty) * -14px));
+    filter: drop-shadow(0 0 26px rgba(255, 160, 60, .28)) saturate(.95);
+    -webkit-mask-image: linear-gradient(#000 58%, transparent 80%); mask-image: linear-gradient(#000 58%, transparent 80%);   /* unten weich aus, bevor Name und Umschalter kommen */
+    transition: transform .4s cubic-bezier(.2, .8, .3, 1), opacity .35s, scale .4s cubic-bezier(.2, .8, .3, 1);
+    animation: psCrestIn .7s cubic-bezier(.2, .9, .3, 1.15) backwards; }
+.ps-deck:hover .ps-crest { opacity: .62; scale: 1.05; }
+@keyframes psCrestIn { from { opacity: 0; scale: .78; rotate: -6deg; } }
+@media (prefers-reduced-motion: reduce) { .ps-crest { animation: none; transition: none; } }
+.ps[data-mode=duel] .ps-main { overflow: hidden; }                                       /* Wappen ragen über den Rand – nie eine Scrollleiste dafür */
+/* Name, Held und Umschalter unter der Box: lesbar auch über Hintergrund und Wappen */
+.ps-board .ps-name-d { color: #f6ead0; text-shadow: 0 1px 2px #000, 0 0 10px rgba(0, 0, 0, .9); }
+.ps-board .ps-sub { color: #cdb88d; text-shadow: 0 1px 2px #000, 0 0 8px rgba(0, 0, 0, .9); }
+.ps-board .ps-seg { background: rgba(10, 6, 3, .85); border-radius: 6px; box-shadow: 0 2px 8px rgba(0, 0, 0, .6); }
+/* Pfeile am Boss-Platz: dezenter Winkel, aber große Trefferfläche (44 px breit, so hoch wie die Box) – gut für Finger */
+.ps-pick { display: flex; align-items: center; justify-content: center; }
+.ps-arr { flex: 0 0 44px; position: relative; width: 44px; min-width: 44px; height: calc(var(--bh) * .9); min-height: 64px; margin: calc(var(--bh) * .17) -4px 0; padding: 0; border: 0; border-radius: 10px;
+    background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: background .2s; }
+.ps-arr i { position: absolute; left: 50%; top: 50%; width: 13px; height: 13px; border: solid #c9a85a; border-width: 0 0 3px 3px; border-radius: 2px;
+    transform: translate(-30%, -50%) rotate(45deg); filter: drop-shadow(0 1px 2px #000); transition: border-color .2s, transform .25s cubic-bezier(.34, 1.56, .64, 1); }
+.ps-arr.next i { transform: translate(-70%, -50%) rotate(-135deg); }
+.ps-arr:hover { background: radial-gradient(closest-side, rgba(255, 200, 90, .12), transparent); }
+.ps-arr:hover i { border-color: #ffe2a0; transform: translate(-55%, -50%) rotate(45deg); }
+.ps-arr.next:hover i { transform: translate(-45%, -50%) rotate(-135deg); }
+.ps-arr:active i { transform: translate(-30%, -50%) rotate(45deg) scale(.8); } .ps-arr.next:active i { transform: translate(-70%, -50%) rotate(-135deg) scale(.8); }
+.ps .ps-board .ps-seat:has(.ps-pick) { width: calc(var(--bh) * 1.02 + 88px); }
+/* Dungeon-Schwierigkeit: „‹ Story ›“ – schmal, aber jeder Pfeil 40 × 36 px Trefferfläche (Finger) */
+.ps-step { display: inline-flex; align-items: center; margin-top: 5px; border-radius: 6px; background: rgba(10, 6, 3, .85); box-shadow: 0 2px 8px rgba(0, 0, 0, .6), inset 0 0 0 1px rgba(138, 106, 44, .5); }
+.ps-step b { min-width: 74px; padding: 0 2px; text-align: center; font: bold 13px/36px Georgia, serif; color: #ffe2a0; letter-spacing: .3px; text-shadow: 0 1px 2px #000; cursor: default; }
+.ps-step.dis b { padding: 0 14px; }
+.ps-sarr { position: relative; flex: 0 0 40px; width: 40px; height: 36px; padding: 0; border: 0; border-radius: 6px; background: transparent; cursor: pointer;
+    -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: background .2s; }
+.ps-sarr i { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; border: solid #c9a85a; border-width: 0 0 2px 2px; transform: translate(-30%, -50%) rotate(45deg); transition: border-color .2s, transform .25s cubic-bezier(.34, 1.56, .64, 1); }
+.ps-sarr.next i { transform: translate(-70%, -50%) rotate(-135deg); }
+.ps-sarr:hover { background: rgba(255, 200, 90, .1); } .ps-sarr:hover i { border-color: #ffe2a0; }
+.ps-sarr:active i { transform: translate(-30%, -50%) rotate(45deg) scale(.75); } .ps-sarr.next:active i { transform: translate(-70%, -50%) rotate(-135deg) scale(.75); }

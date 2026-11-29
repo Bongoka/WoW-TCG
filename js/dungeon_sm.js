@@ -80,7 +80,7 @@ for (let n = 5; n <= 40; n++) for (let i = 0; i < (SM_COUNTS[n] || 1); i++) SM_D
 // ---------------------------------------------------------------- Dungeon-Eintrag
 RAIDS.sm = {
     ...RAIDS.deadmines,
-    id: 'sm', name: 'Scarlet Monastery', bossName: 'Scarlet Commander Mograine', bg: 'Crusade Engineer Spitzpatrick Judge.webp',
+    id: 'sm', name: 'Scarlet Monastery', bossName: 'Scarlet Commander Mograine', order: 4, bg: 'Crusade Engineer Spitzpatrick Judge.webp',
     intro: 'Dungeon: Es gibt keinen Boss-Spieler – das Scharlachrote Kloster spielt sich selbst. Jeden Dungeon-Zug wird ein Held zufällig MARKIERT, der Dungeon deckt Karten auf und führt sie aus, dann greifen Mograine und seine Allies den markierten Helden an. Boss-Allies schützen Mograine vor Angriffen.',
     bossHero: st => smId(Math.min(4, st || 1)),
     get mainDeck() { return SM_DECK; },

@@ -346,6 +346,8 @@ function hotseatActor(s) {
     if (s.gameOver) return 0;
     if (s.pending) {
         if (s.raid && s.pending.kind === 'priority') return isHuman(s, s.activePlayer) ? s.activePlayer : isHuman(s, 1) ? 1 : s.pending.pid;
+        // 2 gegen 2: kann ein Teamkamerad dessen, der das Gerät hat, reagieren, bleibt es dort (weiche Tafel wie im Raid, raidSoftWait)
+        if (s.team && s.pending.kind === 'priority' && isHuman(s, 1) && s.team[s.pending.pid] === s.team[1]) return 1;
         return s.pending.pid;
     }
     return isIdle(s) ? s.activePlayer : 0;

@@ -3570,6 +3570,26 @@ function runRuleTests() {
         { const s = mk([13, 12, 14]), A = s.activePlayer, B = s.pids.find(i => i !== A && !isBoss(s, i)); res(s, A, 4); hand(s, A, 120); put(s, B, 221); put(s, s.raid.boss, 17511);
           const t = best(s, A, 120), l = locate(s, t); assert(l && isBoss(s, l.pid), 'Corruption nicht auf eine Dungeon-Karte: ' + (l && l.c.name)); }
     });
+    // Online-Dungeon: die Schwierigkeit der Lobby (room.dg) gilt im Spiel (NET_MODES.raid.build) – vorher immer die erste Stufe
+    if (typeof NET_MODES !== 'undefined' && RAIDS.deadmines) test(265, 'Online-Dungeon: Schwierigkeit aus der Lobby kommt im Spiel an (Standard: erste Stufe)', () => {
+        const seats = NET_MODES.raid.seats('deadmines').map((x, i) => ({ ...x, kind: x.boss ? 'cpu' : i <= 3 ? 'cpu' : 'off' }));
+        const decks = seats.map(x => x.boss || x.kind === 'off' ? null : { hero: GAME_DECKS[0].hero, cards: GAME_DECKS[0].cards });
+        for (const dg of Object.keys(dgModesOf('deadmines'))) {
+            const { s } = NET_MODES.raid.build(decks, 1, 'deadmines', seats, { dg });
+            assert(s.raid.mode === dg, `Schwierigkeit ${dg} kommt nicht an (${s.raid.mode})`);
+        }
+        const { s } = NET_MODES.raid.build(decks, 1, 'deadmines', seats, {});
+        assert(s.raid.mode === Object.keys(dgModesOf('deadmines'))[0], 'Ohne Angabe nicht die erste Stufe');
+    });
+    // Spielen-Bildschirm: jeder Raid/Dungeon braucht order (Reihenfolge der Auswahl) und seine drei Box-Bilder (oder box: false)
+    if (typeof RAIDS !== 'undefined') test(266, 'Raids/Dungeons: jeder Eintrag hat order (Reihenfolge der Auswahl) und Box-Bilder raidart/box/<id>-front|side|top.webp (oder box: false)', () => {
+        let fs = null; try { fs = typeof require === 'function' ? require('fs') : null; } catch (e) {}
+        for (const R of Object.values(RAIDS)) {
+            assert(typeof R.order === 'number', `${R.id}: order fehlt (Reihenfolge im Spielen-Bildschirm)`);
+            if (fs && R.box !== false) for (const f of ['front', 'side', 'top'])
+                assert(fs.existsSync(`raidart/box/${R.id}-${f}.webp`), `${R.id}: Box-Bild raidart/box/${R.id}-${f}.webp fehlt (bin/boxart.js) – oder box: false setzen`);
+        }
+    });
     // Online: jeder bekommt seine eigene Sicht (online.js netViewFor/netRedact) – nichts Verdecktes im Datenstrom
     if (typeof netViewFor === 'function') test(241, 'Online: eigene Sicht je Spieler – fremde Hand, verdeckte Ressourcen, Deck-Reihenfolge und fremde Wahl verdeckt; Zuschauer ohne Hand; Wahl über die Position', () => {
         const s = fresh('alliance_mage', 'alliance_hunter'); res(s, 2, 2); hand(s, 2, 33); res(s, 1, 1);

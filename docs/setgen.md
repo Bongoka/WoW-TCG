@@ -62,3 +62,13 @@ bzw. `genFx` (bin/setgen.js) ergänzen und mit `--verify-fx` gegen vorhandene Ka
 - `--verify`-Abweichungen = Fehler in alten Daten: *Phase Hound* (`allowedClasses ["HuLo"]` statt Hunter/Warlock),
   *Vengeful Gladiator's Felshroud* (Warrior statt Warlock), *Sigil of the Vengeful Heart* (ohne Klasse statt Death Knight),
   Master Heroes *Highlord Tirion Fordring*/*Spirit of Redemption* mit uneinheitlichem `class`.
+
+## Neuer Raid oder Dungeon: Spielen-Bildschirm
+
+Der Spielen-Bildschirm (Reiter „Raid & Dungeon“) liest alles aus dem `RAIDS`-Eintrag – nichts muss in `playsetup.js`
+oder `raidui.js` nachgetragen werden:
+
+- `order: Zahl` – Reihenfolge in der Auswahl; sie zeigt erst die Dungeons, dann die Raids, jeweils danach sortiert.
+- Box-Bilder `raidart/box/<id>-front.webp`, `-side.webp`, `-top.webp` (zugeschnitten mit `bin/boxart.js`). Ohne Bilder
+  `box: false` setzen; fehlt eines doch, zeigt die Box ersatzweise das Artwork (`R.bg`).
+- Regeltest #266 meldet fehlende `order` und Box-Bilder.

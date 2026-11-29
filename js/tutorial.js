@@ -79,6 +79,7 @@ function tutAllows(a) {
 // ---------------------------------------------------------------- Start / Ende
 function startTutorial() {
     if (typeof mmHide === 'function') mmHide();
+    resHintHide();                                                                        // Ressourcen-Tipp nutzt dieselben Elemente
     tutStop();
     hideGameOver();
     if (typeof pickMatchBackground === 'function') pickMatchBackground();
@@ -138,9 +139,7 @@ function tutTick() {
     document.getElementById('tut-step').textContent = tr`Tutorial · Schritt ${TUT.i + 1} von ${total}`;
     const txt = st.text(); const tEl = document.getElementById('tut-text'); if (tEl.textContent !== txt) tEl.textContent = txt;
     // Ziele: Leuchtrahmen (kein Abdunkeln – das Spielfeld bleibt normal sichtbar)
-    const pad = 6;
-    const rects = (st.spots ? st.spots() : []).filter(Boolean).map(e => { const r = e.getBoundingClientRect(); return { x1: r.left - pad, y1: r.top - pad, x2: r.right + pad, y2: r.bottom + pad }; }).filter(r => r.x2 > r.x1 && r.y2 > r.y1);
-    rings.innerHTML = rects.map(r => `<div class="tut-ring" style="left:${r.x1}px;top:${r.y1}px;width:${r.x2 - r.x1}px;height:${r.y2 - r.y1}px"></div>`).join('');
+    const rects = tutRings(rings, st.spots ? st.spots() : []);
     // Am Anfang: Schilder „Dein Held“ / „Gegnerischer Held“ an den beiden Helden
     const labels = document.getElementById('tut-labels');
     if (labels) {
@@ -148,20 +147,34 @@ function tutTick() {
         labels.innerHTML = TUT.i <= 1 ? lab(tutEl('#bot-dock .card-wrapper'), tr('Dein Held'), false) + lab(tutOppHero(), tr('Held des Gegners'), true) : '';
     }
     // Pfeil für die Zugbewegung (Karte → Ziel), leicht gebogen
-    const ar = st.arrow ? st.arrow() : null;
-    if (ar && ar[0] && ar[1]) {
-        const a = ar[0].getBoundingClientRect(), b = ar[1].getBoundingClientRect();
-        const ax = a.left + a.width / 2, ay = a.top + a.height / 2, bx = b.left + b.width / 2, by = b.top + b.height / 2;
-        const cx = (ax + bx) / 2, cy = Math.min(ay, by) - Math.max(60, Math.abs(ax - bx) * 0.25);
-        const d = `M${Math.round(ax)},${Math.round(ay)} Q${Math.round(cx)},${Math.round(cy)} ${Math.round(bx)},${Math.round(by)}`;
-        svg.innerHTML = `<defs><marker id="tut-head" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 L2.5,5 z" fill="#fde047"/></marker></defs>
-            <path class="tut-path" d="${d}" marker-end="url(#tut-head)"/>`;
-        // Hand fliegt immer wieder von der Karte zum Ziel (nur Pfad neu setzen, wenn er sich ändert – sonst springt die Animation)
-        const hand = document.getElementById('tut-hand');
-        if (hand) { hand.style.display = st.hand ? 'block' : 'none'; if (st.hand && hand.dataset.d !== d) { hand.dataset.d = d; hand.style.offsetPath = `path('${d}')`; } }
-    } else { svg.innerHTML = ''; const hand = document.getElementById('tut-hand'); if (hand) hand.style.display = 'none'; }
+    tutArrow(svg, st.arrow ? st.arrow() : null, st.hand);
     // Textbox: über oder unter den Zielen, sonst oben in der Mitte
     box.className = st.passive ? 'tut-passive' : '';
+    tutPlaceBox(box, rects);
+}
+addEventListener('resize', () => { if (TUT.active) tutTick(); });
+// Leuchtrahmen um die Ziele; gibt die Rechtecke zurück (für die Lage der Textbox)
+function tutRings(rings, els) {
+    const pad = 6;
+    const rects = els.filter(Boolean).map(e => { const r = e.getBoundingClientRect(); return { x1: r.left - pad, y1: r.top - pad, x2: r.right + pad, y2: r.bottom + pad }; }).filter(r => r.x2 > r.x1 && r.y2 > r.y1);
+    rings.innerHTML = rects.map(r => `<div class="tut-ring" style="left:${r.x1}px;top:${r.y1}px;width:${r.x2 - r.x1}px;height:${r.y2 - r.y1}px"></div>`).join('');
+    return rects;
+}
+// Gebogener Pfeil Karte → Ziel; showHand: die Hand fliegt immer wieder von der Karte zum Ziel
+function tutArrow(svg, ar, showHand) {
+    const hand = document.getElementById('tut-hand');
+    if (!ar || !ar[0] || !ar[1]) { svg.innerHTML = ''; if (hand) hand.style.display = 'none'; return; }
+    const a = ar[0].getBoundingClientRect(), b = ar[1].getBoundingClientRect();
+    const ax = a.left + a.width / 2, ay = a.top + a.height / 2, bx = b.left + b.width / 2, by = b.top + b.height / 2;
+    const cx = (ax + bx) / 2, cy = Math.min(ay, by) - Math.max(60, Math.abs(ax - bx) * 0.25);
+    const d = `M${Math.round(ax)},${Math.round(ay)} Q${Math.round(cx)},${Math.round(cy)} ${Math.round(bx)},${Math.round(by)}`;
+    svg.innerHTML = `<defs><marker id="tut-head" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 L2.5,5 z" fill="#fde047"/></marker></defs>
+        <path class="tut-path" d="${d}" marker-end="url(#tut-head)"/>`;
+    // Nur Pfad neu setzen, wenn er sich ändert – sonst springt die Animation der Hand
+    if (hand) { hand.style.display = showHand ? 'block' : 'none'; if (showHand && hand.dataset.d !== d) { hand.dataset.d = d; hand.style.offsetPath = `path('${d}')`; } }
+}
+// Textbox über oder unter den Zielen, sonst oben in der Mitte
+function tutPlaceBox(box, rects) {
     if (!rects.length) { box.style.left = '50%'; box.style.top = '14%'; box.style.transform = 'translate(-50%, 0)'; return; }
     const U = rects.reduce((u, r) => ({ x1: Math.min(u.x1, r.x1), y1: Math.min(u.y1, r.y1), x2: Math.max(u.x2, r.x2), y2: Math.max(u.y2, r.y2) }));
     const bw = Math.min(440, innerWidth - 24), bh = box.offsetHeight || 140, cxu = (U.x1 + U.x2) / 2;
@@ -171,5 +184,91 @@ function tutTick() {
     box.style.left = Math.max(12, Math.min(innerWidth - bw - 12, cxu - bw / 2)) + 'px';
     box.style.top = top + 'px';
 }
-addEventListener('resize', () => { if (TUT.active) tutTick(); });
+
+// ---------------------------------------------------------------- Ressourcen-Tipp im normalen Spiel
+// Neue Spieler ohne Quest auf der Hand wissen oft nicht weiter. Liegt im eigenen Zug nach ein paar Sekunden ohne
+// Aktion noch keine Ressource (und braucht man noch Mana, wantResource wie die CPU), erscheint der Tutorial-Hinweis
+// „Karte auf die Ressourcen ziehen“ – mit der Karte, die man am ehesten entbehren kann: eine Quest (offen), sonst
+// eine unspielbare, doppelte (gleiche Karte oder gleicher Rüstungs-/Waffenplatz) oder noch zu teure Karte.
+// Höchstens zweimal pro Zug; jede Eingabe blendet ihn aus; „Nicht mehr zeigen“ schaltet ihn dauerhaft ab.
+const RES_HINT = { since: 0, input: 0, key: '', shown: 0, on: false, pick: null };
+const RES_HINT_OFF_KEY = 'wow_tcg_res_hint_off', RES_HINT_WAIT = 6000;
+const resHintOff = () => { try { return localStorage.getItem(RES_HINT_OFF_KEY) === '1'; } catch (e) { return false; } };
+function resHintOk() {
+    if (!G || !G.real || TUT.active || G.gameOver || G.spectate || G.hotseat || resHintOff()) return false;
+    if (G.activePlayer !== 1 || !(G.humans || []).includes(1) || viewP('bot').id !== 1) return false;
+    if (G.placedResource || !isIdle(G) || !canMain() || UI.drag || _cpuRunning) return false;
+    if (/\b(mull-open|mm-open)\b/.test(document.body.className)) return false;
+    const dm = document.getElementById('decision-modal'); if (dm && dm.style.display === 'flex') return false;
+    return typeof wantResource !== 'function' || wantResource(G, G.p1);
+}
+// Empfehlung: { i, c, why } – die Karte mit dem geringsten Nutzen auf der Hand (resourceKeepValue der CPU)
+function resHintPick() {
+    const p = G.p1, R = p.resources.length;
+    const ok = p.hand.map((c, i) => ({ c, i })).filter(x => !validateAction(G, { type: 'PLACE_RESOURCE', handIdx: x.i, faceUp: x.c.type === 'Quest' || x.c.type === 'Location' }, 1));
+    if (!ok.length) return null;
+    const q = ok.filter(x => x.c.type === 'Quest').sort((a, b) => (a.c.questCost || 0) - (b.c.questCost || 0))[0];
+    if (q) return { ...q, why: 'quest' };
+    const loc = !locsOf(p).length && ok.find(x => x.c.type === 'Location');
+    if (loc) return { ...loc, why: 'location' };
+    // Doppelt: gleiche Karte auf der Hand; bei Ausrüstung auch gleicher Platz (Legs, Melee …) auf der Hand oder schon im Spiel.
+    // Doppelte Allies sind oft gewollt – sie zählen schwächer als doppelte Ausrüstung.
+    const gear = c => c.type === 'Armor' || c.type === 'Weapon' || c.type === 'Item';
+    const idTwin = c => p.hand.some(x => x !== c && x.id === c.id);
+    const slotTwin = c => gear(c) && !!c.slot && p.hand.concat(p.allies).some(x => x !== c && x.id !== c.id && x.type === c.type && x.slot === c.slot);
+    const val = c => resourceKeepValue(G, p, c) + (idTwin(c) && !gear(c) ? 1 : 0) - (gear(c) && (idTwin(c) || slotTwin(c)) ? 2 : 0);
+    const best = ok.filter(x => x.c.type !== 'Quest' && x.c.type !== 'Location').sort((a, b) => val(a.c) - val(b.c))[0] || ok[0];
+    const c = best.c, cost = c.xCost ? 4 : (c.cost || 0);
+    const why = !cardMatchesPlayer(c, p) || !talentReqOk(c, p.hero) ? 'unplayable' : idTwin(c) ? 'twin' : slotTwin(c) ? 'slot' : cost > R + 2 ? 'expensive' : 'least';
+    return { ...best, why };
+}
+function resHintText(pk) {
+    const n = pk.c.name;
+    const tip = pk.why === 'quest' ? tr`Am besten die Quest ${n}: Quests liegen offen und lassen sich später abschließen.`
+        : pk.why === 'location' ? tr`Am besten ${n} – die Location liegt offen bei deinen Ressourcen.`
+        : pk.why === 'unplayable' ? tr`Empfehlung: ${n} – die kann dein Held nicht spielen.`
+        : pk.why === 'twin' ? tr`Empfehlung: ${n} – davon hast du mehr als eine auf der Hand.`
+        : pk.why === 'slot' ? tr`Empfehlung: ${n} – für diesen Platz (${pk.c.slot}) hast du schon eine andere Karte.`
+        : pk.why === 'expensive' ? tr`Empfehlung: ${n} – die ist noch zu teuer und wird erst später gebraucht.`
+        : tr`Empfehlung: ${n} – die brauchst du gerade am wenigsten.`;
+    return [tr('Für Karten brauchst du Mana. Einmal pro Zug darfst du eine Handkarte als Ressource legen: Ziehe sie nach unten links auf deine Ressourcen. Jede Karte geht, auch ohne Quest (sie liegt dann verdeckt).'), tip];
+}
+function resHintShow(pk) {
+    const add = (id, tag = 'div') => { let e = document.getElementById(id); if (e) return e; e = document.createElementNS(tag === 'svg' ? 'http://www.w3.org/2000/svg' : 'http://www.w3.org/1999/xhtml', tag); e.id = id; document.body.appendChild(e); return e; };
+    const rings = add('tut-rings'), svg = add('tut-arrow', 'svg'), hand = add('tut-hand'), box = add('tut-box');
+    hand.textContent = '\u{1F446}';
+    if (!RES_HINT.on || RES_HINT.pick !== pk.c.uid) {
+        const [main, tip] = resHintText(pk);
+        box.className = 'res-hint';
+        box.innerHTML = `<div id="tut-step">${esc(tr('Tipp: Ressource legen'))}</div><p id="tut-text">${esc(main)}</p><p class="res-hint-pick">${esc(tip)}</p>
+            <div class="tut-actions"><button id="res-hint-off">${esc(tr('Nicht mehr zeigen'))}</button></div>`;
+        document.getElementById('res-hint-off').onclick = () => { try { localStorage.setItem(RES_HINT_OFF_KEY, '1'); } catch (e) {} resHintHide(); };
+        RES_HINT.pick = pk.c.uid;
+    }
+    if (!RES_HINT.on) { RES_HINT.on = true; RES_HINT.shown++; }
+    const cardEl = tutCard(pk.c.uid), tray = tutEl('#bot-resource-tray');
+    tutPlaceBox(box, tutRings(rings, [cardEl, tray]));
+    tutArrow(svg, [cardEl, tray], true);
+}
+function resHintHide() {
+    if (!RES_HINT.on) return;
+    RES_HINT.on = false; RES_HINT.pick = null;
+    const box = document.getElementById('tut-box'); if (!box || !box.classList.contains('res-hint')) return;   // sonst gehören die Teile dem Tutorial
+    ['tut-rings', 'tut-arrow', 'tut-hand', 'tut-box'].forEach(id => { const e = document.getElementById(id); if (e) e.remove(); });
+}
+function resHintTick() {
+    const now = performance.now();
+    if (!resHintOk()) { RES_HINT.since = now; resHintHide(); return; }
+    const key = G.turn + ':' + G.activePlayer;
+    if (key !== RES_HINT.key) { RES_HINT.key = key; RES_HINT.shown = 0; RES_HINT.since = now; }
+    if (RES_HINT.on) { const pk = resHintPick(); if (pk) resHintShow(pk); else resHintHide(); return; }
+    if (RES_HINT.shown >= 2 || now - Math.max(RES_HINT.since, RES_HINT.input) < RES_HINT_WAIT) return;
+    const pk = resHintPick(); if (pk) resHintShow(pk);
+}
+// Eingaben (nicht bloßes Bewegen der Maus) zählen als Aktion: Tipp ausblenden, Wartezeit neu starten
+['pointerdown', 'keydown', 'dragstart', 'wheel'].forEach(t => document.addEventListener(t, (e) => {
+    RES_HINT.input = performance.now();
+    if (RES_HINT.on && !(e.target && e.target.closest && e.target.closest('#tut-box'))) resHintHide();
+}, { capture: true, passive: true }));
+setInterval(resHintTick, 300);
 
