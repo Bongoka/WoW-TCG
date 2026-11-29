@@ -247,31 +247,6 @@ function dgMarkSpin(e) {
     for (let k = 1; k <= S; k++) { tt += 50 + 290 * Math.pow(k / S, 2.3); setTimeout(() => { i = (i + 1) % n; lit(i); raidSnd('tick', k); }, tt); }
     setTimeout(land, tt + 380);
 }
-// Event des Bosses: die Karte groß und lesbar; ein feiner Balken zeigt, wann es weitergeht. Klick auf die Karte: sofort weiter.
-const RAID_EVENT_MS = 5000;
-function raidEventSplash(id) {
-    const c = CARDS[id]; if (!c) return;
-    document.querySelectorAll('.raid-ev-splash').forEach(o => o.remove());
-    const el = document.createElement('div'); el.className = 'raid-ev-splash';
-    el.innerHTML = `<div class="rs-ev"><small>${esc(kind)}</small><div class="rs-ev-card"></div><div class="rs-ev-timer" style="--t:${RAID_EVENT_MS}ms"></div></div>`;
-    const node = createCardDOM({ ...c, uid: 'ev_splash_' + id + '_' + Date.now(), damage: 0, exhausted: false }, false); node.style.setProperty('--cw', '100%'); node.classList.add('no-fx');
-    el.querySelector('.rs-ev-card').appendChild(node);
-    document.body.appendChild(el);
-    raidHoldFor(RAID_EVENT_MS + 250);
-    let done = false;
-    const close = () => { if (done) return; done = true; raidSeqSkip(); el.classList.add('out'); setTimeout(() => el.remove(), 700); };
-    el.querySelector('.rs-ev').onclick = close;
-    void el.offsetWidth; setTimeout(() => el.classList.add('in'), 20);
-    setTimeout(close, RAID_EVENT_MS);
-}
-// Dungeon-Münzwurf (Lord Walden, Mystery Toxin): Münze dreht sich und landet auf der gewürfelten Seite, darunter Grund und Folge
-const RAID_COIN_MS = 4200;
-function raidCoinSplash(e) {
-    document.querySelectorAll('.raid-coin-splash').forEach(o => o.remove());
-    const el = document.createElement('div'); el.className = 'raid-ev-splash raid-coin-splash';
-    el.innerHTML = `<div class="rs-ev rs-coin-box"><small>${esc(e.title || tr('Münzwurf'))}</small>
-        <div class="rs-coin-why">${esc(tr`${e.who || ''} greift an – der Münzwurf entscheidet`)}</div>
-        <div class="rs-coin-stage"><div class="rs-coin ${e.heads ? 'heads' : 'tails'}"><div class="rs-coin-face a"><b>🌿</b><span>${esc(e.a)}</span></div><div class="rs-coin-face b"><b>❄</b><span>${esc(e.b)}</span></div></div></div>
 // Level Up / neue Stufe (Dungeon-Held, Onyxia): die bisherige Karte erscheint groß in der Mitte, lädt sich mit Licht auf, dann schlägt die
 // neue Stufe mit Lichtstoß und Druckwelle darüber ein; darunter die neue Stufe. Bühne belegt (raidSeq) – solange passiert sonst nichts.
 // Klang: sounds/levelup.ogg (eigene Datei, leise), ohne Datei ein eigener Fanfaren-Klang (raidSnd 'level').
@@ -310,6 +285,31 @@ function raidLevelSplash(e, label) {
     T.push(setTimeout(() => el.classList.add('txt'), 2300));
     T.push(setTimeout(close, RAID_LVL_MS));
 }
+// Event des Bosses: die Karte groß und lesbar; ein feiner Balken zeigt, wann es weitergeht. Klick auf die Karte: sofort weiter.
+const RAID_EVENT_MS = 5000;
+function raidEventSplash(id) {
+    const c = CARDS[id]; if (!c) return;
+    document.querySelectorAll('.raid-ev-splash').forEach(o => o.remove());
+    const el = document.createElement('div'); el.className = 'raid-ev-splash';
+    el.innerHTML = `<div class="rs-ev"><small>${esc(kind)}</small><div class="rs-ev-card"></div><div class="rs-ev-timer" style="--t:${RAID_EVENT_MS}ms"></div></div>`;
+    const node = createCardDOM({ ...c, uid: 'ev_splash_' + id + '_' + Date.now(), damage: 0, exhausted: false }, false); node.style.setProperty('--cw', '100%'); node.classList.add('no-fx');
+    el.querySelector('.rs-ev-card').appendChild(node);
+    document.body.appendChild(el);
+    raidHoldFor(RAID_EVENT_MS + 250);
+    let done = false;
+    const close = () => { if (done) return; done = true; raidSeqSkip(); el.classList.add('out'); setTimeout(() => el.remove(), 700); };
+    el.querySelector('.rs-ev').onclick = close;
+    void el.offsetWidth; setTimeout(() => el.classList.add('in'), 20);
+    setTimeout(close, RAID_EVENT_MS);
+}
+// Dungeon-Münzwurf (Lord Walden, Mystery Toxin): Münze dreht sich und landet auf der gewürfelten Seite, darunter Grund und Folge
+const RAID_COIN_MS = 4200;
+function raidCoinSplash(e) {
+    document.querySelectorAll('.raid-coin-splash').forEach(o => o.remove());
+    const el = document.createElement('div'); el.className = 'raid-ev-splash raid-coin-splash';
+    el.innerHTML = `<div class="rs-ev rs-coin-box"><small>${esc(e.title || tr('Münzwurf'))}</small>
+        <div class="rs-coin-why">${esc(tr`${e.who || ''} greift an – der Münzwurf entscheidet`)}</div>
+        <div class="rs-coin-stage"><div class="rs-coin ${e.heads ? 'heads' : 'tails'}"><div class="rs-coin-face a"><b>🌿</b><span>${esc(e.a)}</span></div><div class="rs-coin-face b"><b>❄</b><span>${esc(e.b)}</span></div></div></div>
         <div class="rs-coin-legend"><span class="${e.heads ? 'on' : ''}">🌿 ${esc(e.a)}: ${esc(e.aHint || '')}</span><span class="${e.heads ? '' : 'on'}">❄ ${esc(e.b)}: ${esc(e.bHint || '')}</span></div>
         <div class="rs-coin-result">${esc(e.text || '')}</div><div class="rs-ev-timer" style="--t:${RAID_COIN_MS}ms"></div></div>`;
     document.body.appendChild(el);
