@@ -253,7 +253,7 @@
         if (!D.on || S.live) return;
         const c = demoCard(); if (!c) return;
         const pv = ensurePreview();
-        const node = createCardDOM(c, false, null, { imageMode: c.type === 'Hero' ? 'full' : 'eaBig' });
+        const node = createCardDOM(c, false, null, { imageMode: c.type === 'Hero' || (typeof useScans === 'function' && useScans()) ? 'full' : 'eaBig' });   // 'eaBig' ignoriert Scans
         pv.firstChild.replaceChildren(node.querySelector('.cfx-tilt'));
         const W = zoomW(), H = Math.round(W * 1.4);
         pv.style.setProperty('--cw', W + 'px');
@@ -428,7 +428,10 @@
             if (!CARDS[cardId] || !anchor) return;
             // Zuerst das kleine Bild – dasselbe wie im Zeilen-Ausschnitt der Deckliste, also meist schon geladen und dekodiert:
             // die Zoom-Karte steht sofort, das große Bild ersetzt es, sobald es dekodiert ist (enter)
-            const node = createCardDOM({ ...CARDS[cardId], uid: 'pv_' + cardId }, false, null, { previewMode: 'ea', imgQ: 'small' });
+            // Mit Original-Scans keine Extended Art erzwingen ('ea' → 'eaBig' ignoriert die Einstellung): die Vorschau
+            // folgt dann dem tatsächlich geladenen Bild (Scan → großer Scan)
+            const scans = typeof useScans === 'function' && useScans();
+            const node = createCardDOM({ ...CARDS[cardId], uid: 'pv_' + cardId }, false, null, { previewMode: scans ? null : 'ea', imgQ: 'small' });
             enter(node, anchor);
         },
         hide() { if (S.live && S.live.anchor) release(); }

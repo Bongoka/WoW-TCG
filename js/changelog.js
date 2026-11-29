@@ -69,6 +69,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-11-29', [
+            ['Deck-Builder: Mit „Original-Scans“ zeigt die große Vorschau beim Überfahren der Deckliste jetzt auch den Scan statt der Extended Art (lädt keine unnötigen Bilder mehr)',
+             'Deck builder: with "original scans" the large preview when hovering the deck list now shows the scan instead of the extended art (no more needless image downloads)'],
             ['Deck-Builder: Die Karten liegen auf einem beleuchteten Spieltisch statt auf Schwarz und werfen einen Schatten; der Hintergrund wandert beim Scrollen in Ebenen mit (Parallax), und Karten neigen sich mit Lichtreflex zur Maus',
              'Deck builder: cards lie on a lit game table instead of black and cast a shadow; the background moves in layers as you scroll (parallax), and cards tilt towards the mouse with a light glare'],
             ['Raid & Dungeon: Events und Dungeon-Flips fliegen wie jede CPU-Karte vom Deck in die Mitte, sind kurz groß zu sehen und fliegen dann an ihren Platz – sie liegen nicht mehr schon vorher doppelt auf dem Feld. Der ablaufende Zeitbalken unter der Karte (und beim Münzwurf) ist weg',
