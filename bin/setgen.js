@@ -232,7 +232,7 @@ function genCard(e, id, setNo, codeEntry) {
         src = `It(${id},${name},${cost},${m[3] ? `'${m[3]}'` : 'null'},${m[4] || 0},${Q1(clsList(e.who) || null)},${J(text)},${extraSrc(head, ex)});`;
     } else if (/^Quest(—Battleground)?$/.test(t)) {
         delete ex.scourge;
-        const pay = text.match(/pay \((\d+)\)/i);
+        const pay = text.match(/pay \((\d+)\)(?! less)/i);   // nicht "You pay (1) less to complete this quest …" (A Question of Gluttony: Pay (7))
         if (cl) ex.allowedClasses = [cl];
         src = `Q(${id},${name},${Q1(fac || 'Neutral')},${pay ? pay[1] : 0},${J(text)},${extraSrc(head, ex)});`;
     } else if ((m = t.match(/^Location(?:—(\w+)(?: \((\d+)\))?)?(?: \((\d+)\))?$/))) {

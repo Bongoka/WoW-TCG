@@ -422,15 +422,15 @@ function chooseResourceAction(s, pid, legal) {
     const p = getPlayer(s, pid);
     const res = legal.filter(a => a.type === 'PLACE_RESOURCE');
     if (!res.length) return null;
-    const qUp = res.find(a => a.faceUp && (p.hand[a.handIdx].type === 'Location' ? !locsOf(p).length : (p.hand[a.handIdx].questCost || 0) <= p.resources.length + 1));   // Location offen nur, wenn noch keine offen liegt
+    const qUp = res.find(a => a.faceUp && (p.hand[a.handIdx].type === 'Location' ? !locsOf(p).length : questCostOf(s, p, p.hand[a.handIdx]) <= p.resources.length + 1));   // Location offen nur, wenn noch keine offen liegt
     // Quests und Locations können nur als Ressource gelegt werden (CR 306.1) – auf der Hand nützen sie nichts. Offen gelegt bringen
     // sie eine Ressource und ihre Wirkung (Belohnung, Kraft) und kosten keine andere Karte: immer legen, auch wenn die Ressourcen
     // schon für die teuerste Karte reichen (die Grenze wantResource gilt nur für verdeckte – die kosten eine Handkarte), auch eine
     // zweite Location und Quests, die noch nicht abschließbar sind. Vorher blieb die CPU bei 6–7 Ressourcen stehen, Quests auf der
-    // Hand (Holy Combo 2). Vorrang: was jetzt abschließbar ist (qUp), sonst die günstigste Quest, dann Locations
+    // Hand (Holy Combo 2). Vorrang: was jetzt abschließbar ist (qUp), sonst die günstigste Quest, dann Locations. Kosten mit Rabatt (questCostOf: A Question of Gluttony je Handkarte)
     if (!aiOld(pid, 'questres')) {
         const up = res.filter(a => a.faceUp && ['Quest', 'Location'].includes(p.hand[a.handIdx].type));
-        const rank = a => { const c = p.hand[a.handIdx]; return c.type === 'Quest' ? (c.questCost || 0) : 50 + locsOf(p).length; };
+        const rank = a => { const c = p.hand[a.handIdx]; return c.type === 'Quest' ? questCostOf(s, p, c) : 50 + locsOf(p).length; };
         if (qUp) return qUp;
         if (up.length) return up.sort((a, b) => rank(a) - rank(b))[0];
     }

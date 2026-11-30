@@ -136,7 +136,21 @@ FX[2046] = { slots: (s, pid) => [{ label: tr('Bis zu 3 Ziele'), cands: targetCan
 FX[2047] = { slots: slotAlly('Ziel-Ally', false), resolve: (s, it) => { it.attachTo = T(it)[0]; },
     aura: { atk: (s, src, sp, c) => c.uid === src.attachedTo ? 1 : 0, hp: (s, src, sp, c) => c.uid === src.attachedTo ? 1 : 0 },
     on: { exhausted: (s, c, d, pid) => { if (d.uid === c.attachedTo) heroHeal(s, pid, d.uid, 1); } } };
-FX[2048] = { resolve: (s, it) => { addPE(s, it.pl, { k: 'abilitiesLessMin1', v: 1 }); drawCards(s, me(s, it.pl), 1); } };
+// Divine Illumination: die CPU spielt sie nur als Combo-Start – wenn sie danach in diesem Zug noch Fähigkeiten spielen kann, die
+// zusammen mindestens (2) billiger werden (sonst kostet sie mehr, als sie spart). Vorher spielte die CPU sie schon in Runde 1 als
+// bloßes "Draw a card". Nur KI-Hinweis: der Mensch darf sie jederzeit spielen.
+function divineIllumSaving(s, pid, c) {
+    const p = me(s, pid);
+    let mana = getReadyRes(p) - getPlayCost(s, p, c);
+    const costs = p.hand.filter(h => h !== c && h.type === 'Ability' && cardMatchesPlayer(h, p) && talentReqOk(h, p.hero))
+        .map(h => { const cur = getPlayCost(s, p, h); return { now: cur > 1 ? cur - 1 : cur, save: cur > 1 ? 1 : 0 }; })
+        .sort((a, b) => a.now - b.now || b.save - a.save);
+    let saved = 0;
+    for (const x of costs) { if (x.now > mana) break; mana -= x.now; saved += x.save; }
+    return saved;
+}
+FX[2048] = { aiSkip: (s, pid, c) => !isHuman(s, pid) && divineIllumSaving(s, pid, c) < 2,
+    resolve: (s, it) => { addPE(s, it.pl, { k: 'abilitiesLessMin1', v: 1 }); drawCards(s, me(s, it.pl), 1); } };
 FX[2049] = { slots: slotAlly('Ziel-Ally', false), resolve: (s, it) => { const t = T1(s, it); if (t) addTM(t, { k: 'shield', v: 3, turn: s.turn }); } };
 FX[2050] = { slots: (s, pid) => [{ label: tr('Angreifer'), cands: targetCands(s, pid, { char: true, filter: c => isAttackerNow(s, c) }), harm: true }],
     resolve: (s, it) => { const t = T(it)[0]; if (t) heroDmg(s, it.pl, t, 3, 'Holy', { unprev: true }); } };

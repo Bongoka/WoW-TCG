@@ -225,7 +225,21 @@ FX[7042] = { powers: [{ key: 'transfigure', label: tr('Ziel-Waffe: ATK = [Strike
 const hasTargetSlots = (s, pid, f, card, targets) => { if (targets && targets.flat().length) return true; try { return !!(f && f.slots && targetSlots(s, pid, f, card, {}).length); } catch (e) { return false; } };
 FX[7043] = { aura: { cost: (s, src, sp, pid, card, targets) => pid === sp && hasTargetSlots(s, pid, FX[card.id], card, targets) ? { min1: 1 } : 0,
     powerCost: (s, src, sp, pid, pw) => pid === sp && pw.slots ? { min1: 1 } : 0 } };
-FX[7044] = { slots: slotAlly(tr('Ziel-Ally'), false), resolve: (s, it) => { const t = T(it)[0]; if (!t) return; it.attachTo = t; it.card.trial = s.turn; },
+// Blessing of Trials wirkt nur, wenn das Ziel in diesem Zug noch von einem gegnerischen Helden/Ally Schaden bekommt (sonst bleibt
+// es ein Anhang ohne Marken). Die CPU spielt sie darum nur, wenn das schon feststeht: das Ziel kämpft gegen einen gegnerischen
+// Charakter mit ATK, oder ein gegnerisches Kettenglied zielt auf es bzw. macht Schaden ohne Ziel. Vorher hängte sie die Karte
+// irgendwann an einen Ally (der Anhang zählte in der Bewertung als Plus). Nur KI-Hinweis.
+function trialsUseful(s, pid, t) {
+    if (!t) return false;
+    const foeChar = u => { const x = u && findCharacter(s, u); return x && isFoePid(s, pid, ctrlOf(s, x)) ? x : null; };
+    if (s.battle && (s.battle.att === t.uid || s.battle.def === t.uid)) {
+        const o = foeChar(s.battle.att === t.uid ? s.battle.def : s.battle.att);
+        if (o && atkOf(s, o, s.battle.att === o.uid ? { attacking: true } : { defending: true }) > 0) return true;
+    }
+    return (s.chain || []).some(it => isFoePid(s, pid, it.pl) && it.kind !== 'resource' && ((it.targets || []).flat().includes(t.uid) ||
+        (it.kind === 'card' && it.card && !(it.targets || []).flat().length && /\bdamage\b/i.test((CARDS[it.card.id] || {}).text || ''))));
+}
+FX[7044] = { slots: slotAlly(tr('Ziel-Ally'), false), aiSkip: (s, pid, c, o) => !isHuman(s, pid) && !trialsUseful(s, pid, o.targets && o.targets[0] && findCharacter(s, o.targets[0][0])), resolve: (s, it) => { const t = T(it)[0]; if (!t) return; it.attachTo = t; it.card.trial = s.turn; },
     aura: { prevent: (s, src, sp, t, from, o, amt) => { if (t.uid !== src.attachedTo || src.trial !== s.turn || src.trialUsed || !from || !isChar(from) || ctrlOf(s, from) === sp || amt <= 0) return 0;
             src.trialUsed = true; addCounter(s, src, 'strength', amt); return amt; },
         atk: (s, src, sp, c) => c.uid === src.attachedTo ? ((src.counters || {}).strength || 0) : 0, hp: (s, src, sp, c) => c.uid === src.attachedTo ? ((src.counters || {}).strength || 0) : 0 } };

@@ -181,10 +181,14 @@ FX[4056] = { resolve: (s, it) => { addTM(heroOf(s, it.pl), { k: 'protector', tur
 const isDemonOrUndead = (c, s) => !!c && ((s && isDemonS7(s, c)) || (c.allyTypes || []).some(t => t === 'Demon' || t === 'Undead') || /\b(Demon|Undead)\b/.test(c.race || ''));
 FX[4057] = { slots: (s, pid) => slotAlly(tr('Dämon oder Untoter'), true, { filter: c => isDemonOrUndead(c, s) })(s, pid), resolve: (s, it) => { const t = T1(s, it); if (t && isDemonOrUndead(t, s)) destroy(s, t); } };
 // Judgement of Light / Wisdom: "When a friendly hero or ally deals combat damage to attached character, …"
+// Judgement of Light/Wisdom: die CPU hängt sie an den gegnerischen Helden – der wird viel öfter angegriffen als ein Ally, und mit
+// einem zerstörten Ally wäre auch die Karte weg. Einen Ally nimmt sie nur, wenn kein gegnerischer Held Ziel sein kann (Untargetable).
+const judgementAiSkip = (s, pid, c, o) => { if (isHuman(s, pid)) return false; const t = o.targets && o.targets[0] && findCharacter(s, o.targets[0][0]);
+    return !t || (t.type !== 'Hero' && targetCands(s, pid, { char: true, side: 'enemy' }).some(u => { const x = findCharacter(s, u); return x && x.type === 'Hero'; })); };
 const judgementOn = (k) => ({ dmg: (s, c, d, pid) => { if (d.combat && d.tgt === c.attachedTo && d.src && isFriendPid(s, d.spid, pid)) trig(s, { id: k === 'light' ? 4058 : 4059, k, a: { pid, src: d.src } }); } });
-FX[4058] = { slots: slotChar(tr('Gegnerisches Ziel'), true, { side: 'enemy' }), resolve: (s, it) => { it.attachTo = T(it)[0]; }, on: judgementOn('light'),
+FX[4058] = { slots: slotChar(tr('Gegnerisches Ziel'), true, { side: 'enemy' }), aiSkip: judgementAiSkip, resolve: (s, it) => { it.attachTo = T(it)[0]; }, on: judgementOn('light'),
     k: { light: (s, a) => { const c = findCharacter(s, a.src); if (c && isInPlayZone((locate(s, c.uid) || {}).zone)) heal(s, c.uid, c.uid, 2); } } };
-FX[4059] = { slots: slotChar(tr('Gegnerisches Ziel'), true, { side: 'enemy' }), resolve: (s, it) => { it.attachTo = T(it)[0]; }, on: judgementOn('wisdom'),
+FX[4059] = { slots: slotChar(tr('Gegnerisches Ziel'), true, { side: 'enemy' }), aiSkip: judgementAiSkip, resolve: (s, it) => { it.attachTo = T(it)[0]; }, on: judgementOn('wisdom'),
     k: { wisdom: (s, a) => { const c = findCharacter(s, a.src); drawCards(s, me(s, (c && ctrlOf(s, c)) || a.pid), 1); } } };
 FX[4060] = { powers: [{ key: 'largess', label: tr('Zerstören: Heile 6'), selfCost: selfDestroyThen, slots: slotChar(tr('Ziel'), false), resolve: (s, it) => { const t = T(it)[0]; if (t) heal(s, heroOf(s, it.pl).uid, t, 6); } }] };
 // Martyr's Mending: beliebig viel Schaden von anderen eigenen Helden/Allies heilen, so viel kommt auf den eigenen Helden

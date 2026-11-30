@@ -3678,6 +3678,36 @@ function runRuleTests() {
         eliminate(t, foes[0]); assert(!t.gameOver, 'Spiel endet schon nach dem ersten Helden');
         eliminate(t, foes[1]); assert(t.gameOver && t.winnerTeam === t.team[1], 'Team gewinnt nicht');
     });
+    test(281, 'Holy Combo: A Question of Gluttony kostet (7) − Handkarten (auch Scourge Tactics, Locked Away …); CPU spielt Divine Illumination nur als Combo, Blessing of Trials nur gegen anstehenden Schaden, Judgement of Wisdom auf den gegnerischen Helden', () => {
+        // Kartentext "You pay (1) less … Pay (7) to complete this quest": vorher stand das erste "(1)" als Abschlusskosten
+        for (const [id, c] of [[8193, 7], [11260, 5], [12214, 3], [7246, 3], [14262, 5]]) assert(CARDS[id].questCost === c, `${CARDS[id].name}: Kosten ${CARDS[id].questCost} statt ${c}`);
+        const s = newGameState(8016, deck('alliance_paladin').cards, deck('horde_warrior').hero, deck('horde_warrior').cards);
+        s.turn = 6; s.activePlayer = 1; s.lastTurnOf = { 1: 6, 2: 5 }; s.placedResource = true; s.phase = 'main'; s.real = false; s.humans = [];
+        const p = P(s, 1), q = { card: makeCardInst(8193, false, 1), faceUp: true, exhausted: false };
+        p.hand = []; p.resources = []; res(s, 1, 3); p.resources.push(q);   // 4 bereit (Quest zählt mit)
+        hand(s, 1, 192); hand(s, 1, 192);
+        assert(questCostOf(s, p, q.card) === 5 && checkQuestCondition(s, p, q), 'Gluttony mit 2 Handkarten: ' + questCostOf(s, p, q.card));
+        for (let i = 0; i < 5; i++) hand(s, 1, 192);
+        assert(questCostOf(s, p, q.card) === 0 && !checkQuestCondition(s, p, q), 'Gluttony mit 7 Handkarten: ' + questCostOf(s, p, q.card));
+        // Divine Illumination: mit 2 Ressourcen (danach nur eine (2)er-Fähigkeit für (1)) nicht, mit 5 (zwei weitere billiger) schon
+        const di = (n, human) => { p.hand = []; p.resources = []; res(s, 1, n); s.humans = human ? [1] : []; const i = hand(s, 1, 2048); hand(s, 1, 1060); hand(s, 1, 1060); hand(s, 1, 6061);
+            return playVariants(s, 1, p.hand[i], i, false).length > 0; };
+        assert(!di(2) && di(2, true) && di(5), 'Divine Illumination: CPU in Runde 2 / Mensch / Combo-Zug falsch');
+        assert(!di(1), 'Divine Illumination: CPU in Runde 1');
+        // Blessing of Trials: ohne Kampf nicht, wenn der eigene Ally gegen einen gegnerischen Angreifer verteidigt schon
+        s.humans = []; p.hand = []; p.resources = []; res(s, 1, 3);
+        const al = put(s, 1, 262), foeAl = put(s, 2, 262), bi = hand(s, 1, 7044);
+        assert(!playVariants(s, 1, p.hand[bi], bi, false).length, 'Blessing of Trials ohne anstehenden Schaden');
+        s.battle = { att: foeAl.uid, def: al.uid, step: 'damage' }; s.win = { prio: 1, passes: 0, reason: 'combat' };
+        const bv = playVariants(s, 1, p.hand[bi], bi, true);
+        assert(bv.length && bv.every(a => a.targets[0][0] === al.uid), 'Blessing of Trials im Kampf: ' + bv.map(a => a.desc).join(' | '));
+        s.battle = null; s.win = null;
+        // Judgement of Wisdom: CPU nur auf den gegnerischen Helden, der Mensch darf auch Allies wählen
+        p.hand = []; p.resources = []; res(s, 1, 5); const ji = hand(s, 1, 4059);
+        const jv = playVariants(s, 1, p.hand[ji], ji, false);
+        assert(jv.length && jv.every(a => a.targets[0][0] === P(s, 2).hero.uid), 'Judgement of Wisdom (CPU): ' + jv.map(a => a.desc).join(' | '));
+        s.humans = [1]; assert(playVariants(s, 1, p.hand[ji], ji, false).some(a => a.targets[0][0] === foeAl.uid), 'Judgement of Wisdom (Mensch): Ally nicht wählbar');
+    });
     return results;
 }
 

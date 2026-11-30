@@ -68,6 +68,12 @@ const CHANGELOG = {
                        'First version: Heroes of Azeroth against the CPU'],
     ],
     days: [
+        ['2026-11-30', [
+            ['A Question of Gluttony, Scourge Tactics, Return to Angrathar, Corruption of Earth and Seed und Locked Away kosten wieder den Betrag aus dem Kartentext (z. B. (7) minus 1 je Handkarte) – vorher fast immer (0)',
+             'A Question of Gluttony, Scourge Tactics, Return to Angrathar, Corruption of Earth and Seed and Locked Away cost the amount printed on the card again (e.g. (7) minus 1 per card in hand) – before they were almost always (0)'],
+            ['CPU spielt Holy-Paladin klüger: Divine Illumination nur als Combo für mehrere Fähigkeiten im selben Zug, Blessing of Trials nur gegen anstehenden Schaden (Kampf oder Zauber), Judgement of Wisdom/Light auf den gegnerischen Helden statt auf Allies',
+             'CPU plays Holy Paladin smarter: Divine Illumination only as a combo for several abilities in the same turn, Blessing of Trials only against incoming damage (combat or spell), Judgement of Wisdom/Light on the opposing hero instead of allies'],
+        ]],
         ['2026-11-29', [
             ['CPU greift deutlich mutiger an: lief ihre Bedenkzeit ab, sah „Zug beenden“ fälschlich am sichersten aus (der Gegnerzug dazu wurde nur halb durchgerechnet) – jetzt rechnet sie jede Option gleich weit',
              'CPU attacks much more boldly: when its thinking time ran out, “end turn” wrongly looked safest (the opponent’s turn after it was only half simulated) – now every option is looked at equally far'],
