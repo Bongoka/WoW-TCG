@@ -3708,6 +3708,31 @@ function runRuleTests() {
         assert(jv.length && jv.every(a => a.targets[0][0] === P(s, 2).hero.uid), 'Judgement of Wisdom (CPU): ' + jv.map(a => a.desc).join(' | '));
         s.humans = [1]; assert(playVariants(s, 1, p.hand[ji], ji, false).some(a => a.targets[0][0] === foeAl.uid), 'Judgement of Wisdom (Mensch): Ally nicht wählbar');
     });
+    test(282, "Thud! (\"Exhaust target card in play\"): auch Ressourcen sind Ziele (CR 415.8a); die Ressource readyt im nächsten Ready-Schritt ihres Besitzers nicht, im übernächsten wieder", () => {
+        const s = fresh('alliance_paladin', 'horde_warrior', 1); s.real = false;
+        P(s, 2).resources = []; res(s, 2, 2); const r = P(s, 2).resources[0], r2 = P(s, 2).resources[1];
+        const cands = FX[7107].slots(s, 1)[0].cands;
+        assert(cands.includes(r.card.uid), 'Thud!: gegnerische Ressource nicht wählbar');
+        FX[7107].resolve(s, { pl: 1, targets: [[r.card.uid]] }); process(s); autoResolve(s);
+        assert(r.exhausted, 'Thud!: Ressource nicht erschöpft');
+        r2.exhausted = true; s.activePlayer = 2;
+        s.queue.push({ op: 'turn', step: 'ready' }); process(s); autoResolve(s);
+        assert(r.exhausted && !r2.exhausted, 'Thud!: Ressource im nächsten Ready-Schritt bereit (oder andere nicht)');
+        s.queue.push({ op: 'turn', step: 'ready' }); process(s); autoResolve(s);
+        assert(!r.exhausted, 'Thud!: Ressource auch im übernächsten Ready-Schritt nicht bereit');
+    });
+    test(283, 'Quest-Leuchten: Belohnung ohne Wirkung (Finkle Einhorn ohne Ally mit Kosten ≤ 2 im Friedhof) erkannt, Abschließen bleibt erlaubt', () => {
+        const s = fresh(); res(s, 1, 4); res(s, 1, 1, 1316); P(s, 1).graveyard = [];
+        const q = P(s, 1).resources.find(r => r.card.id === 1316);
+        const big = Object.values(CARDS).find(c => c.type === 'Ally' && !c.isToken && c.cost >= 4);
+        const small = Object.values(CARDS).find(c => c.type === 'Ally' && !c.isToken && c.cost === 2);
+        P(s, 1).graveyard.push(makeCardInst(big.id, false, 1));
+        assert(!checkQuestCondition(s, P(s, 1), q) && questRewardIdle(s, 1, q), 'Finkle: nur teurer Ally im Friedhof – Belohnung müsste wirkungslos sein');
+        P(s, 1).graveyard.push(makeCardInst(small.id, false, 1));
+        assert(!questRewardIdle(s, 1, q), 'Finkle: Ally mit Kosten 2 im Friedhof – Belohnung wirkt');
+        const s2 = fresh(); res(s2, 1, 4); res(s2, 1, 1, 342);                             // Kartenzug wirkt immer
+        assert(!questRewardIdle(s2, 1, P(s2, 1).resources.find(r => r.card.id === 342)), 'Quest mit Kartenzug als wirkungslos erkannt');
+    });
     return results;
 }
 

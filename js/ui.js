@@ -153,7 +153,8 @@ function renderResourceTray(player, containerId, isHuman) {
             const canDone = isHuman && (canMain() || canInstant()) && !validateAction(G, { type: 'COMPLETE_QUEST', resIdx: idx }, 1);
             const pows = isHuman && r.card.type !== 'Location' ? cardActions(r.card) : [];
             if (canDone || pows.length) {
-                wrap.classList.add("quest-ready"); cardNode.classList.add("can-act");   // Rand sitzt auf der Karte und dreht beim Erschöpfen mit
+                // Leuchten nur, wenn es etwas bringt: Belohnung ohne Wirkung (Finkle Einhorn ohne passenden Ally) bleibt klickbar, leuchtet aber nicht
+                if (pows.length || !questRewardIdle(G, player.id, r)) { wrap.classList.add("quest-ready"); cardNode.classList.add("can-act"); }   // Rand sitzt auf der Karte und dreht beim Erschöpfen mit
                 if (canDone && qc && qc.costNow < qc.costBase) cardNode.classList.add('cost-down');   // verbilligte Quest: grün wie günstigere Handkarten
                 const opts = [...(canDone ? [{ label: tr('Quest abschließen'), cls: 'success', run: () => humanAct({ type: 'COMPLETE_QUEST', resIdx: idx }) }] : []), ...pows];
                 wrap.title = opts.length === 1 ? (canDone ? tr("Klicken: Quest abschließen") : opts[0].label) : tr("Klicken: Quest abschließen oder Kraft nutzen");
@@ -1294,32 +1295,91 @@ function heroFlipAnim(node, r, e) {
 function stashFlipAnim(node, r, e) {
     const l = locate(G, e.uid); const c = l && l.res && l.res.card; if (!c) return;
     const from = createCardDOM(c, false, null, { imageMode: 'full' });
-    const to = document.createElement('img'); to.src = 'cards/Card Back.png'; to.alt = ''; to.draggable = false; to.style.borderRadius = '6%';
-    // Der Slot ist in der überlappenden Reihe oft nur 8px breit – Maße vom Kartenbild darin (ungedreht, auch wenn erschöpft)
-    const img = node.querySelector('img');
-    if (img && img.offsetWidth) { const b = img.getBoundingClientRect(), w = img.offsetWidth, h = img.offsetHeight, cx = b.left + b.width / 2, cy = b.top + b.height / 2;
-        r = { left: cx - w / 2, top: cy - h / 2, width: w, height: h }; }
-    flipShowAnim(node, r, e.uid, from, to, 74);
+    flipShowAnim(node, resSlotRect(node, r), e.uid, from, cardBackImg(), 74);
+}
+function cardBackImg() { const to = document.createElement('img'); to.src = 'cards/Card Back.png'; to.alt = ''; to.draggable = false; to.style.borderRadius = '6%'; return to; }
+// Der Slot einer verdeckten Ressource ist in der überlappenden Reihe oft nur 8px breit – Maße vom Kartenbild darin (ungedreht, auch wenn erschöpft)
+function resSlotRect(node, r) {
+    const img = node && node.classList.contains('res-card') && node.querySelector('img');
+    if (!img || !img.offsetWidth) return r;
+    const b = img.getBoundingClientRect(), w = img.offsetWidth, h = img.offsetHeight, cx = b.left + b.width / 2, cy = b.top + b.height / 2;
+    return { left: cx - w / 2, top: cy - h / 2, width: w, height: h };
+}
+
+// ---------------------------------------------------------------- Quest-Belohnung löst auf (fxEvent 'reward' aus resolveTop)
+// Einstufung nach dem gedruckten Belohnungstext (alles hinter "Reward:"): groß, sobald ein Baustein das Spielfeld
+// verändert – Schaden/Heilung, Zerstören, etwas ins Spiel bringen (Ally, Token), Gegner wirft ab, Bereitmachen/Erschöpfen,
+// Karten verdeckt drehen, Ressourcen dazu, Schlüsselwörter/ATK verleihen, Kräfte nehmen, "can't …".
+// Alles andere (Karten ziehen, aus Deck/Friedhof auf die Hand, Deck ordnen, Rabatte) ist klein.
+const REWARD_BIG = [/\b(deals?|heals?|prevent)\b[^.]*\bdamage\b|\bput damage\b/i, /\bdestroys?\b/i, /\binto play\b/i, /\b(opponent|player|he)\b[^.]*\bdiscards?\b/i,
+    /\bready (a|an|all|target)\b/i, /\bexhaust target\b/i, /\bface down\b/i, /\bresource rows?\b/i, /\bcan't\b/i, /\bprevent\b/i, /\bunpreventable\b/i,
+    /\b(has|have)\s+(\+|[A-Z])/, /\+\d+ ATK\b/i, /\bbecomes?\b/i, /\bloses\b/i, /\bremove (your deck|target ally)\b/i, /\broll\b/i];
+function rewardText(id) { const t = String((CARDS[id] && CARDS[id].text) || '').split(/Reward:/i); return t.length < 2 ? '' : t[t.length - 1].split(/<p>/i)[0].trim(); }
+function rewardIsBig(id) { const t = rewardText(id); return !!t && REWARD_BIG.some(p => p.test(t)); }
+// Rückgabe: ms, nach denen die Wirkungen der Belohnung gezeigt werden sollen (große Stufe), sonst 0
+function rewardFx(e, prevRects) {
+    const card = CARDS[e.id]; if (!card) return 0;
+    const node = document.querySelector(`#arena [data-uid="${e.uid}"]`);
+    let r = node ? node.getBoundingClientRect() : prevRects.get(e.uid);
+    if (!r || !r.width) {                                                                  // Quest nicht (mehr) zu sehen: an der Ressourcenreihe ihrer Seite
+        const tray = document.getElementById(isHuman(G, e.pid) ? 'bot-resource-tray' : 'top-resource-tray'), b = tray && tray.getBoundingClientRect();
+        r = b && b.width ? { left: b.left + b.width / 2 - 40, top: b.top, width: 80, height: 112 } : { left: innerWidth / 2 - 40, top: 10, width: 80, height: 112 };
+    } else r = resSlotRect(node, r);
+    // Eigene Quests des Menschen am Gerät: er hat sie gerade selbst abgeschlossen – immer nur der kleine Hinweis
+    if (isHuman(G, e.pid) || !rewardIsBig(e.id)) { rewardHint(r, card, e.uid); return 0; }
+    const face = createCardDOM({ ...card, uid: 'rwfx_' + e.uid }, false, null, { imageMode: 'full' });
+    const banner = rewardBanner(e.id, r.width); face.appendChild(banner);
+    const to = node && !node.classList.contains('res-card') ? createCardDOM({ ...card, uid: 'rwfx2_' + e.uid }, false, null, { imageMode: 'full' }) : cardBackImg();
+    flipShowAnim(node || document.createElement('div'), r, e.uid, face, to, 0, { ms: REWARD_MS, glowNode: banner.firstChild });
+    return Math.round(REWARD_MS * (FLIP_AT.back + 0.04));                                  // Wirkungen, wenn die Karte fast wieder an ihrem Platz ist
+}
+const REWARD_MS = 4200;
+// Belohnungstext lesbar unten auf der groß gezeigten Quest (Kartentext bleibt englisch), golden leuchtend;
+// Schrift relativ zur Kartenbreite (die Karte wird erst per transform groß)
+function rewardBanner(id, w) {
+    const t = rewardText(id), b = document.createElement('div'); b.className = 'rw-banner';
+    b.style.fontSize = (w * (t.length > 150 ? 0.046 : t.length > 90 ? 0.054 : 0.064)) + 'px';
+    b.innerHTML = `<div class="rw-banner-glow"></div><b>Reward:</b> ${esc(t)}`;
+    return b;
+}
+// Kleine Belohnung: die Quest springt kurz offen aus ihrem Platz (Richtung Spielfeldmitte), leuchtet auf und verblasst
+function rewardHint(r, card, uid) {
+    const w = Math.max(64, Math.min(r.width, 120)), h = w * 1.4, cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const box = document.createElement('div'); box.className = 'rw-hint';
+    box.style.cssText = `left:${cx - w / 2}px;top:${cy - h / 2}px;width:${w}px;height:${h}px;`;
+    const n = createCardDOM({ ...card, uid: 'rwh_' + uid }, false, null, { imageMode: 'full' }); n.classList.add('no-fx'); n.style.setProperty('--cw', w + 'px');
+    const glow = document.createElement('div'); glow.className = 'rw-hint-glow';
+    const cap = document.createElement('div'); cap.className = 'rw-hint-cap'; cap.textContent = tr('Quest erfüllt');
+    box.append(glow, n, cap); document.body.appendChild(box);
+    const dir = cy < innerHeight / 2 ? 1 : -1, up = `translateY(${dir * h * 0.55}px) scale(1.25)`;
+    box.animate([{ transform: 'scale(.7)', opacity: 0 }, { transform: up, opacity: 1, offset: 0.15 }, { transform: up, opacity: 1, offset: 0.8 }, { transform: `translateY(${dir * h * 0.65}px) scale(1.2)`, opacity: 0 }],
+        { duration: 2000, easing: 'ease-out' }).finished.catch(() => {}).then(() => box.remove());
+    glow.animate([{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 0.35, offset: 0.5 }, { opacity: 0.9, offset: 0.7 }, { opacity: 0 }], { duration: 2000 });
+    if (typeof sfx !== 'undefined') sfx.play('draw');
 }
 // Gemeinsamer Ablauf: Karte groß in die Mitte, Leuchten über dem Textfeld ab glowTop (% der Kartenhöhe), umdrehen, zurück.
-function flipShowAnim(node, r, uid, from, to, glowTop) {
-    const T = FLIP_AT;
+// o.ms: Gesamtdauer; o.glowNode: eigenes Element, das statt des Standard-Leuchtens aufleuchtet (Quest-Belohnung)
+function flipShowAnim(node, r, uid, from, to, glowTop, o = {}) {
+    const T = FLIP_AT, MS = o.ms || FLIP_MS;
     [from, to].forEach(d => { d.style.cssText += ';position:absolute;inset:0;width:100%;height:100%;margin:0;backface-visibility:hidden;'; });
     const box = document.createElement('div');
     box.style.cssText = `position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;z-index:99000;pointer-events:none;perspective:1200px;`;
     const card = document.createElement('div'); card.style.cssText = 'position:absolute;inset:0;transform-style:preserve-3d;';
     to.style.transform = 'rotateY(180deg)';
     // Leuchten über dem Textfeld der Seite, deren Kraft gerade benutzt wird
-    const glow = document.createElement('div');
-    glow.style.cssText = `position:absolute;left:5%;right:5%;top:${glowTop}%;bottom:8%;border-radius:6%;pointer-events:none;opacity:0;mix-blend-mode:screen;`
-        + 'background:radial-gradient(ellipse at center, rgba(255,226,120,.55), rgba(255,190,60,.18) 60%, transparent 80%);box-shadow:0 0 22px 8px rgba(255,200,80,.75), inset 0 0 14px 4px rgba(255,236,170,.6);';
-    from.appendChild(glow);
+    let glow = o.glowNode;
+    if (!glow) {
+        glow = document.createElement('div');
+        glow.style.cssText = `position:absolute;left:5%;right:5%;top:${glowTop}%;bottom:8%;border-radius:6%;pointer-events:none;opacity:0;mix-blend-mode:screen;`
+            + 'background:radial-gradient(ellipse at center, rgba(255,226,120,.55), rgba(255,190,60,.18) 60%, transparent 80%);box-shadow:0 0 22px 8px rgba(255,200,80,.75), inset 0 0 14px 4px rgba(255,236,170,.6);';
+        from.appendChild(glow);
+    }
     card.append(from, to); box.appendChild(card); document.body.appendChild(box);
     node.style.visibility = 'hidden'; UI.flipHide = uid;
     const sc = Math.min(2.6, (innerHeight * 0.5) / r.height);
     const dx = innerWidth / 2 - (r.left + r.width / 2), dy = innerHeight / 2 - (r.top + r.height / 2);
     const mid = `translate(${dx}px, ${dy}px) scale(${sc})`;
-    const opt = { duration: FLIP_MS, fill: 'both' };
+    const opt = { duration: MS, fill: 'both' };
     box.animate([{ transform: 'none', filter: 'none' }, { transform: mid, filter: 'none', offset: T.mid },
         { transform: mid, filter: 'drop-shadow(0 0 18px rgba(255,200,80,.9))', offset: (T.mid + T.glow) / 2 }, { transform: mid, filter: 'none', offset: T.turned },
         { transform: mid, filter: 'none', offset: T.back }, { transform: 'none', filter: 'none' }], { ...opt, easing: 'cubic-bezier(.3,.7,.3,1)' });
@@ -1327,17 +1387,25 @@ function flipShowAnim(node, r, uid, from, to, glowTop) {
         { opacity: 1, offset: T.glow - 0.06 }, { opacity: 0, offset: T.glow + 0.04 }, { opacity: 0 }], opt);
     UI.flipWait = card.animate([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(0deg)', offset: T.glow }, { transform: 'rotateY(180deg)', offset: T.turned }, { transform: 'rotateY(180deg)' }],
         { ...opt, easing: 'ease-in-out' }).finished.catch(() => {}).then(() => { box.remove(); UI.flipHide = null; UI.flipWait = null; document.querySelectorAll(`#arena [data-uid="${uid}"]`).forEach(n => { n.style.visibility = ''; }); });
-    if (typeof sfx !== 'undefined') setTimeout(() => sfx.play('flip'), FLIP_MS * T.glow);
+    if (typeof sfx !== 'undefined') setTimeout(() => sfx.play('flip'), MS * T.glow);
 }
 function playFxEvents(prevRects) {
     const evs = G.fxq; if (!evs || !evs.length) return;
     G.fxq = [];
+    playFxList(evs, prevRects);
+}
+function playFxList(evs, prevRects) {
     const deaths = deathPlan(evs), hitAt = {};                                              // Tod-Animation je nach tödlichem Treffer (deathAnim)
     let k = 0, spellAt = null;                                                           // spellAt: Zahlen erst beim Einschlag des Zaubers (spellfx.js)
     let occ = {}, bolts = 0, spellSrc = null;                                                           // Treffer je Ziel / Geschosse ohne Zauber (spxDmgBolt)
     for (let i = 0; i < evs.length; i++) {
         const e = evs[i];
         if (e.t === 'spell') { spellAt = typeof playSpellFx === 'function' ? playSpellFx(e, evs.slice(i), prevRects) : null; spellSrc = e.src; k = 0; occ = {}; continue; }
+        if (e.t === 'reward') {                                                             // Quest-Belohnung: große Stufe zeigt die Quest erst, dann ihre Wirkungen
+            const wait = rewardFx(e, prevRects), rest = evs.slice(i + 1);
+            if (wait && rest.length) { setTimeout(() => playFxList(rest, prevRects), wait); return; }
+            continue;
+        }
         if (e.t === 'play') {
             if (e.pid === 1 && e.cost >= 7) screenShake(1.2);                                   // CPU-Karten wackeln beim Landen (landShowcase)
             else if (e.pid === 2 && !SHOWCASED.has(e.uid)) showcasePlayed(e.uid, e.cost);       // Online-Gegner, CPU-Reaktionen im eigenen Zug

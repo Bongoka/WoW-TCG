@@ -398,7 +398,9 @@ FX[7105] = { slots: (s, pid) => [{ label: tr('Fähigkeit mit einem Ziel'), cands
 FX[7106] = { slots: slotAlly(tr('Ziel-Ally'), false), resolve: (s, it) => { it.attachTo = T(it)[0]; },
     aura: { prevent: (s, src, sp, t, from, o, amt) => t.uid === src.attachedTo ? amt : 0 },
     on: { startOfTurn: (s, c) => trig(s, { id: 7106, k: 'die', a: { uid: c.uid } }) }, k: { die: (s, a) => { const c = findCharacter(s, a.uid); if (c) destroy(s, c); } } };
-FX[7107] = { slots: (s, pid) => [{ label: tr('Karte im Spiel'), cands: targetCands(s, pid, { char: true, ability: true, equipment: true }), harm: true }], resolve: (s, it) => lockNext(s, T(it)[0]) };
+FX[7107] = { slots: (s, pid) => [{ label: tr('Karte im Spiel'), cands: [...targetCands(s, pid, { char: true, ability: true, equipment: true }), ...allResCands(s)], harm: true,   // "target card in play": auch Ressourcen (CR 415.8a)
+        ai: (u, s2) => { const l = locate(s2, u) || {}; if (l.zone !== 'resource') return aiTargetValue(s2, pid, u, true); return isFoePid(s2, pid, l.pid) ? (l.res.exhausted ? 1 : 2) : -5; } }],
+    resolve: (s, it) => { const u = T(it)[0], l = u && locate(s, u); if (!l) return; if (l.zone === 'resource') { l.res.exhausted = true; addTM(l.c, { k: 'noReady', once: true }); } else lockNext(s, u); } };
 FX[7108] = { slots: (s, pid) => [{ label: tr('Ally, der deinen Helden angreift'), cands: s.battle && s.battle.def === heroOf(s, pid).uid ? targetCands(s, pid, { ally: true, filter: c => c.uid === s.battle.att }) : [], harm: true }],
     resolve: (s, it) => { const t = T1(s, it); if (t && s.battle && s.battle.att === t.uid && s.battle.def === heroOf(s, it.pl).uid) destroy(s, t); } };
 FX[7109] = { slots: slotAlly(tr('Ziel-Ally'), true), resolve: (s, it) => { const t = T1(s, it); if (!t) return; const name = t.name, owner = me(s, t.owner || ctrlOf(s, t)); removeFromGame(s, t);

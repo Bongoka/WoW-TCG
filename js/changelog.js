@@ -69,6 +69,12 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-11-30', [
+            ['Quests leuchten nur noch, wenn ihre Belohnung gerade etwas bewirkt (z. B. Finkle Einhorn nur mit passendem Ally im Friedhof) – abschließen kann man sie weiterhin',
+             'Quests only glow when their reward would actually do something right now (e.g. Finkle Einhorn only with a fitting ally in your graveyard) – you can still complete them'],
+            ['Quest-Belohnungen sieht man jetzt: Schließt der Gegner eine Quest ab, deren Belohnung das Spielfeld verändert (Schaden, Heilung, Zerstören, Allies/Tokens ins Spiel, Abwerfen, Bereitmachen, Schlüsselwörter …), fliegt die Quest groß in die Mitte und ihr Belohnungstext leuchtet auf, erst danach wirkt sie; reine Karten-Belohnungen (z. B. „Draw a card“) und eigene Quests zeigen einen kurzen Hinweis an der Quest',
+             'Quest rewards are now visible: when the opponent completes a quest whose reward changes the board (damage, healing, destroying, allies/tokens into play, discards, readying, keywords …), the quest flies to the center and its reward text lights up before it takes effect; pure card rewards (e.g. "Draw a card") and your own quests show a short hint at the quest'],
+            ['Thud! kann auch Ressourcen erschöpfen („target card in play“) – die Ressource wird im nächsten Ready-Schritt ihres Besitzers nicht bereit',
+             'Thud! can now also exhaust resources ("target card in play") – the resource doesn\'t ready during its controller\'s next ready step'],
             ['Angriff auf den gegnerischen Helden: statt dass der Held dem Angreifer entgegenspringt, liegt beim Ziehen eine große rote Zielfläche um ihn – sie überdeckt keine Allies oder anderen Ziele',
              'Attacking the enemy hero: instead of the hero jumping towards your attacker, a large red target area now surrounds it while you drag – it never covers allies or other targets'],
             ['A Question of Gluttony, Scourge Tactics, Return to Angrathar, Corruption of Earth and Seed und Locked Away kosten wieder den Betrag aus dem Kartentext (z. B. (7) minus 1 je Handkarte) – vorher fast immer (0)',

@@ -806,6 +806,7 @@ var I18N_EN = {
     'Purloin: Wähle eine Fähigkeit oder Ausrüstung – der Gegner wirft sie ab': 'Purloin: Choose an ability or equipment – the opponent discards it',
     'Quelle nicht gefunden': 'Source not found',
     'Quest abschließen': 'Complete quest',
+    'Quest erfüllt': 'Quest completed',
     'Ra\'chee: Heile 2 Schaden von Ziel': 'Ra\'chee: Heal 2 damage from target',
     'Radak: Welches Pet zerstören (X = seine Kosten)?': 'Radak: Which Pet to destroy (X = its cost)?',
     'Rain of Fire: (4) bezahlen, sonst wird es zerstört': 'Rain of Fire: Pay (4), or it is destroyed',

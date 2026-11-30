@@ -2016,6 +2016,7 @@ function resolveTop(s) {
         if (it.interrupted) { L(s, tr`✖ ${chainDesc(s, it)} wurde unterbrochen.`, "log-hit"); return; }
         const f = FX[it.srcId] || {};
         const r = p.resources.find(x => x.card && x.card.uid === it.src) || { card: { ...CARDS[it.srcId], uid: it.src }, faceUp: false };
+        fxEvent(s, { t: 'reward', uid: it.src, id: it.srcId, pid: it.pl });                 // Anzeige: Belohnung löst auf (ui.js rewardFx), vor ihren Wirkungen
         if (f.reward) f.reward(s, p.id, r);
         return;
     }
@@ -2817,6 +2818,30 @@ function checkQuestCondition(s, p, r) {
     if (getReadyRes(p) < cost) return tr`Braucht (${cost})`;
     return null;
 }
+// Anzeige (ui.js): Würde die Belohnung gerade gar nichts bewirken? (Finkle Einhorn ohne Ally mit Kosten ≤ 2 im Friedhof.)
+// Abschließen bleibt erlaubt (CR 702.2 verlangt keine Wirkung) – die Quest leuchtet nur nicht. Probe auf einer Kopie: Belohnung
+// auflösen, Warteschlange bis zur ersten Frage abarbeiten; keine Frage und kein Unterschied in Zonen/Effekten → bewirkt nichts.
+function questRewardIdle(s, pid, r) {
+    // Zusatzkosten beim Abschließen (questExtra: "paid this way", Ally zerstören, Karten aufdecken …) bestimmen die Belohnung erst – nicht beurteilen
+    const f = FX[r.card.id]; if (!f || !f.reward || f.questExtra) return false;
+    const fp = c => JSON.stringify([allPl(c).map(p => { const { stats, aiPlan, ...rest } = p; return rest; }), c.pe, c.delayed, c.waitTrig, c.chain.length, c.queue.length]);
+    try {
+        const c = cloneState(s), p = getPlayer(c, pid);
+        c.humans = [pid];                                                                  // eigene Wahl (auch "may"-Ziele) = es gibt etwas zu tun
+        const rc = p.resources.find(x => x.card.uid === r.card.uid) || { ...r, card: { ...r.card } };
+        if (!f.questNoPay) payRes(p, questCostOf(c, p, rc.card));                          // wie EK.questPay: erst zahlen, Quest verdeckt (Pride of the Fel Horde)
+        rc.faceUp = false;
+        c._batch = []; c.queue = []; const before = fp(c);
+        f.reward(c, pid, rc); flushBatch(c);
+        for (let g = 0; g < 300; g++) {
+            if (c.pending || c.gameOver) return false;
+            if (!c.queue.length) break;
+            execStep(c, c.queue.shift());
+        }
+        if (c.pending) return false;
+        return fp(c) === before;
+    } catch (e) { return false; }
+}
 // Kam'pah (Set illidan): "Opponents can't place quests face up."
 function questFaceUpBlocked(s, pid) { return alliesOf(getOpponent(s, pid)).some(a => (a.id === 6159 || a.id === 14133) && active(s, a)); }   // Arisa Sarum (Set worldbreaker)
 function blockedQuests(s, pid) { return !!auraAny(s, 'noQuest', pid); }   // Greefer: "Opponents can't complete quests."
@@ -3328,7 +3353,8 @@ function turnStep(s, step) {
         }
         { // Upstanding Spaulders (Set wrathgate): "Each player can't ready more than three resources during his ready step." – offene Locations zuerst, dann verdeckte, dann Quests
           const cap = auraAny(s, 'resReadyCap', p.id) ? 3 : Infinity; let n = 0; const pr = r => r.faceUp && r.card.type === 'Location' ? 0 : !r.faceUp ? 1 : 2;
-          [...p.resources].sort((a, b) => pr(a) - pr(b)).forEach(r => { if (!r.exhausted || n >= cap) return; if (auraAny(s, 'noReady', r.card) || READY_BLOCK.some(f => f(s, r.card))) return; r.exhausted = false; n++; }); }   // Immobilize (Set drums): auch Ressourcen
+          [...p.resources].sort((a, b) => pr(a) - pr(b)).forEach(r => { const once = (r.card.tm || []).find(m => m.k === 'noReady'); if (once) r.card.tm = r.card.tm.filter(m => m !== once);   // Thud!: "can't ready during its controller's next ready step" – auch für Ressourcen
+            if (!r.exhausted || once || n >= cap) return; if (auraAny(s, 'noReady', r.card) || READY_BLOCK.some(f => f(s, r.card))) return; r.exhausted = false; n++; }); }   // Immobilize (Set drums): auch Ressourcen
         helwens.forEach(u => q(s, { op: 'call', k: 'E:helwenReady', a: { uid: u } }));
         for (const i of turnOrder(s).slice(1)) q(s, { op: 'call', k: 'E:inspire', a: { pid: i, done: [] } });   // jeder andere Spieler (CR-Glossar Inspire)                // Inspire (CR 501.1b): der andere Spieler readyt gleichzeitig
         flushBatch(s);
