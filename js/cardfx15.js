@@ -86,7 +86,7 @@ FX[3204] = { powers: [actPow('liar', tr('Kartentyp nennen, Karte verdeckt entfer
             ask(s, { pid: op.id, prompt: tr`Liar's Tongue Gloves: Hat die verdeckte Karte den Typ „${tr(TYPE_DE15[a.t])}“?`, src: "Liar's Tongue Gloves",
                 opts: [{ label: tr('Ja'), v: 1, ai: share }, { label: tr('Nein'), v: 0, ai: 1 - share }], k: '3204:guess', a: { ...a, uid: c.uid } }); },
         guess: (s, a, v) => { const p = me(s, a.pid); const i = p.removed.findIndex(c => c.uid === a.uid); if (i < 0) return; const c = p.removed[i]; const has = hasType15(c.id, a.t), right = !!v === has;
-            L(s, tr`Liar's Tongue Gloves: Die Karte ist ${c.name} – ${right ? tr('richtig geraten') : tr('falsch geraten')}.`, '', a.pid);
+            L(s, tr`Liar's Tongue Gloves: Die Karte ist ${c.name} – ${right ? tr('richtig geraten') : tr('falsch geraten')}.`, '', a.pid); fxReveal(s, a.pid, c, "Liar's Tongue Gloves");
             p.removed.splice(i, 1); resetInst(c);
             if (right) me(s, c.owner || a.pid).graveyard.push(c); else { p.hand.push(c); drawCards(s, p, 2); } } } };
 // Soul-Eater's Handwraps: "When an ability, ally, equipment, or hero readies, its controller puts the top card of his deck into his graveyard."
@@ -132,7 +132,7 @@ FX[3217] = { canPlay: (s, pid) => weaponsOf(s, pid).length > 0 || tr('Du brauchs
     k: { att: (s, a, v) => { const c = findCharacter(s, a.uid); if (c && v) c.attachedTo = v; },
         ask: (s, a) => yesNo(s, a.pid, tr('Superior Mana Oil: Oberste Karte aufdecken?'), 'Superior Mana Oil', '3217:rev', a, true),
         rev: (s, a, v) => { if (!v) return; const p = me(s, a.pid); if (!p.deck.length) return; const id = p.deck.pop(); const c = makeCardInst(id, false, p.deckOwner || a.pid);
-            L(s, tr`Superior Mana Oil deckt auf: ${c.name}`, '', a.pid); if (CARDS[id].type === 'Ability') { p.hand.push(c); } else p.graveyard.push(c); } } };
+            L(s, tr`Superior Mana Oil deckt auf: ${c.name}`, '', a.pid); fxReveal(s, a.pid, c, 'Superior Mana Oil', 'reveal', { to: CARDS[id].type === 'Ability' ? 'hand' : null }); if (CARDS[id].type === 'Ability') { p.hand.push(c); } else p.graveyard.push(c); } } };
 // Crystalheart Pulse-Staff: "On your turn: (2), [Activate] >>> Remove a friendly ally from the game. If you do, its owner puts it into play at the end of your turn."
 FX[3218] = { powers: [actPow('pulse', tr('Eigenen Ally entfernen, am Zugende zurück'), { cost: 2, myTurn: true,
     resolve: (s, it) => { const l = friendAllies(s, it.pl); if (l.length) mustPick(s, it.pl, tr('Crystalheart Pulse-Staff: Welchen eigenen Ally entfernen?'), 'Crystalheart Pulse-Staff', l.map(c => c.uid), '3218:rm', { pid: it.pl }, u => { const c = findCharacter(s, u); return c && c.damage ? 3 : 1; }); } })],
@@ -273,7 +273,7 @@ FX[3418] = { on: { endOfTurn: (s, c, d, pid) => { if (d.pid === pid && gyAlliesA
 // Torn Web Wrapping: "(1), [Activate] >>> Reveal a random face-down resource you control. If it's a location or quest, turn it face up. Otherwise, put it into its owner's hand."
 FX[3419] = { powers: [actPow('web', tr('Zufällige verdeckte Ressource aufdecken'), { cost: 1, canUse: (s, pid) => me(s, pid).resources.some(r => !r.faceUp) || tr('Keine verdeckte Ressource'),
     resolve: (s, it) => { const p = me(s, it.pl); const l = p.resources.filter(r => !r.faceUp); if (!l.length) return; const r = l[Math.floor(Math.random() * l.length)]; s._hidden = true;
-        L(s, tr`Torn Web Wrapping deckt auf: ${r.card.name}`, '', it.pl);
+        L(s, tr`Torn Web Wrapping deckt auf: ${r.card.name}`, '', it.pl); fxReveal(s, it.pl, r.card, 'Torn Web Wrapping');
         if (r.card.type === 'Location' || r.card.type === 'Quest') { r.faceUp = true; return; }
         p.resources.splice(p.resources.indexOf(r), 1); const c = r.card; resetInst(c); me(s, c.owner || it.pl).hand.push(c); evt(s, 'resDestroyed', { pid: it.pl, uid: c.uid, left: true }); } })] };
 // Voice of Reason: "Your hero has Mend 2 for each 5 damage on it. <p> Your hero has Protector while you control no damaged allies."
@@ -636,6 +636,7 @@ FX[3802] = { enter: (s, c, pid) => ask(s, { pid, prompt: tr('Tankatronic Goggles
 // Goblin Rocket Launcher: "Engineering Hero Required <p> [Activate] >>> Remove the top card of your deck from the game. Your hero deals ranged damage equal to that card's cost to target ally."
 FX[3803] = { powers: [actPow('rocket', tr('Oberste Deckkarte entfernen: Fernkampfschaden in Höhe ihrer Kosten'), { slots: slotAlly(tr('Ziel-Ally'), true),
     resolve: (s, it) => { const p = me(s, it.pl); if (!p.deck.length) return; const c = makeCardInst(p.deck.pop(), false, p.deckOwner || p.id); p.removed.push(c); L(s, tr`${c.name} wird aus dem Spiel entfernt.`, '', it.pl);
+        fxReveal(s, c.owner, c, 'Goblin Rocket Launcher', 'removed');                           // CR 415.7a/b: entfernte Karte wird aufgedeckt und ist öffentlich
         const t = T(it)[0]; const n = c.cost || 0; if (t && n > 0) heroDmg(s, it.pl, t, n, 'Ranged', { ability: false }); } })] };
 
 // ============================================================================
@@ -687,7 +688,7 @@ FX[3910] = { aura: { kw: (s, src, sp, c, k) => k === 'stealth' && c.uid === hero
 // Alchemist's Stone: "Alchemy Hero Required <p> [Activate] >>> Reveal the top card of your deck. You may discard a card with a different type. If you do, put that revealed card into your hand."
 const cardType17 = c => isEquip(c) ? 'Equipment' : c.type;   // CR: Waffe, Rüstung und Gegenstand sind alle "Equipment"
 FX[3911] = { powers: [actPow('alch', tr('Oberste Karte aufdecken, Handkarte anderen Typs abwerfen: aufgedeckte nehmen'), {
-    resolve: (s, it) => { const p = me(s, it.pl); if (!p.deck.length) return; const top = p.deck[p.deck.length - 1]; L(s, tr`👁 ${p.hero.name} deckt auf: ${CARDS[top].name}`);
+    resolve: (s, it) => { const p = me(s, it.pl); if (!p.deck.length) return; const top = p.deck[p.deck.length - 1]; L(s, tr`👁 ${p.hero.name} deckt auf: ${CARDS[top].name}`); fxReveal(s, it.pl, top, "Alchemist's Stone", 'reveal', { to: 'deck' });
         const l = p.hand.filter(c => cardType17(c) !== cardType17(CARDS[top])).map(c => c.uid); if (!l.length) return;
         mayPick(s, it.pl, tr`Alchemist's Stone: Karte abwerfen, um ${CARDS[top].name} auf die Hand zu nehmen?`, "Alchemist's Stone", l, '3911:go', { pid: it.pl, top },
             u => { const c = p.hand.find(x => x.uid === u); return (CARDS[top].cost || 0) - (c ? c.cost || 0 : 0) - 1; }); } })],
@@ -862,7 +863,7 @@ CARD_ISSUES[3982] = '"All allies also have that type": Ein zusätzlicher Typ fü
 function dmfRemoveTop(s, pid, src) {
     const o = foe(s, pid); if (!o.deck.length) return null;
     const c = makeCardInst(o.deck.pop(), false, o.deckOwner || o.id); o.removed.push(c); s._hidden = true;
-    L(s, tr`🎪 ${src}: ${c.name} wird aus dem Spiel entfernt.`, '', pid); return c;
+    L(s, tr`🎪 ${src}: ${c.name} wird aus dem Spiel entfernt.`, '', pid); fxReveal(s, o.id, c, src, 'removed'); return c;
 }
 const dmfKind = c => c.type === 'Ability' ? 'ability' : c.type === 'Ally' ? 'ally' : ['Weapon', 'Armor', 'Item'].includes(c.type) ? 'equipment' : null;
 // Blastenheimer 5000 Ultra Cannon: "Ongoing: (3), [Activate] >>> You may put an ally from your hand into play. If you do, destroy it at the start of the next turn."

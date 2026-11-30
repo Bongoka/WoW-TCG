@@ -210,7 +210,7 @@ FX[2069] = { slots: (s, pid) => [{ label: tr('Erstes Ziel (3 Nahkampf)'), cands:
     resolve: (s, it) => { const a = T(it, 0)[0], b = T(it, 1)[0]; if (a) heroDmg(s, it.pl, a, 3, 'Melee'); if (b && me(s, it.pl).hero.weapons.some(w => w.wsub === 'Dagger')) heroDmg(s, it.pl, b, 3, 'Melee'); } };
 FX[2070] = { slots: slotChar(tr('Ziel'), true), resolve: (s, it) => { const t = T(it)[0]; const n = me(s, it.pl).hero.weapons.filter(w => w.wsub === 'Dagger').reduce((x, w) => x + weaponAtk(s, w), 0); if (t) heroDmg(s, it.pl, t, 1 + n, 'Melee'); } };
 FX[2071] = { modes: (s, pid) => [{ label: tr('Gegner'), v: oppId(s, pid), plFoe: true, ai: 1 }], resolve: (s, it) => ask(s, { pid: it.pl, prompt: tr('Pick Pocket: Benenne eine Karte'), src: 'Pick Pocket', opts: nameOptions(s, it.pl), k: '2071:named', a: { pid: it.pl, opp: it.mode }, auto: false }),
-    k: { named: (s, a, name) => { const p = me(s, a.opp); s._hidden = true; L(s, tr`👁 ${p.hero.name} deckt seine Hand auf: ${p.hand.map(c => c.name).join(', ') || '–'}`); p.hand.filter(c => c.name === name).forEach(c => EK.discardDo(s, {}, c.uid)); } } };
+    k: { named: (s, a, name) => { const p = me(s, a.opp); s._hidden = true; L(s, tr`👁 ${p.hero.name} deckt seine Hand auf: ${p.hand.map(c => c.name).join(', ') || '–'}`); fxReveal(s, p.id, p.hand, 'Pick Pocket', 'hand', { to: 'hand' }); p.hand.filter(c => c.name === name).forEach(c => EK.discardDo(s, {}, c.uid)); } } };
 FX[2072] = { aura: { watk: (s, src, sp, w) => w.slot === 'Melee' && ctrlOf(s, w) === sp ? 1 : 0, unprev: (s, src, sp, from, t, o) => o.combat && from && from.uid === heroOf(s, sp).uid } };
 
 // ============================================================================
@@ -482,7 +482,7 @@ FX[2208] = { on: { attacks: (s, c, d, pid) => { if (d.att === heroOf(s, pid).uid
 FX[2209] = { aura: { strike: (s, src, sp, pid) => pid === sp ? -me(s, sp).hero.weapons.length : 0 } };
 FX[2210] = { powers: [{ key: 'burst', label: tr('Auf die Hand: nächste Karte (2) billiger'), cost: 1, selfCost: (s, it, src) => leavePlay(s, src, 'hand', { destroyed: false }), resolve: (s, it) => addPE(s, it.pl, { k: 'nextCardLess', v: 2 }), aiSkip: () => true }] };
 FX[2211] = { powers: [{ key: 'choker', label: tr('Oberste Karte eines Decks aufdecken'), act: true, modes: playerModes(0, 1),
-    resolve: (s, it) => { const p = me(s, it.mode); if (!p.deck.length) return; const id = p.deck[p.deck.length - 1]; L(s, tr`👁 Oberste Karte von ${p.hero.name}: ${CARDS[id].name}`);
+    resolve: (s, it) => { const p = me(s, it.mode); if (!p.deck.length) return; const id = p.deck[p.deck.length - 1]; L(s, tr`👁 Oberste Karte von ${p.hero.name}: ${CARDS[id].name}`); fxReveal(s, p.id, id, 'Choker of Fluid Thought', 'reveal', { skip: it.pl, to: 'deck' });
         ask(s, { pid: it.pl, prompt: tr`Choker of Fluid Thought: ${CARDS[id].name} aus dem Spiel entfernen?`, src: 'Choker of Fluid Thought', show: [id], opts: [{ label: tr('Entfernen'), v: 1, ai: it.mode === it.pl ? -1 : 1 }, { label: tr('Liegen lassen'), v: 0, ai: 0 }], k: '2211:do', a: { pid: it.mode }, auto: false }); } }],
     k: { do: (s, a, v) => { const p = me(s, a.pid); if (v && p.deck.length) { p.removed.push(makeCardInst(p.deck.pop(), false, p.id)); L(s, tr('Die Karte wird aus dem Spiel entfernt.')); } } } };
 FX[2212] = { powers: [{ key: 'band', label: tr('Fähigkeit abwerfen: 2 Feuerschaden'), act: true, cost: 1, slots: slotChar(tr('Ziel'), true),

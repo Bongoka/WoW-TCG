@@ -265,7 +265,7 @@ FX[12078] = { slots: slotAlly(tr('Ziel-Ally'), false), resolve: (s, it) => { con
 FX[12079] = { slots: slotAlly(tr('Gegnerischer Ally'), true, { side: 'enemy' }), resolve: (s, it) => { it.attachTo = T(it)[0]; },
     on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid && c.attachedTo) trig(s, { id: 12079, k: 'go', a: { pid, host: c.attachedTo } }); } },
     k: { go: (s, a) => { const h = findCharacter(s, a.host); if (!h || !destroy(s, h)) return; const p = me(s, a.pid), X = p.resources.length, n = Math.min(X, p.deck.length);
-            const ids = p.deck.splice(p.deck.length - n, n).reverse(); L(s, tr`👁 ${p.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ') || '–'}`);
+            const ids = p.deck.splice(p.deck.length - n, n).reverse(); L(s, tr`👁 ${p.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ') || '–'}`); fxReveal(s, a.pid, ids, 'Curse of Doom');
             const ok = ids.filter(id => isAllyCard(CARDS[id]) && isDemon8(s, CARDS[id]) && (CARDS[id].cost || 0) <= X);
             if (!ok.length) { p.deck.push(...ids); shuffleInPlace(p); return; }
             p.looking = ids; ask(s, { pid: a.pid, prompt: tr('Curse of Doom: Welchen Demon ins Spiel bringen?'), src: 'Curse of Doom', opts: [...[...new Set(ok)].map(id => ({ label: CARDS[id].name, v: id, card: id, ai: CARDS[id].cost || 0 })), { label: tr('Keinen'), v: 0, ai: -1 }], k: '12079:put', a, auto: false }); },
@@ -386,7 +386,7 @@ FX[12131] = { aura: { atk: (s, src, sp, c, ctx) => isAllyLike(c) && s.battle && 
 FX[12132] = fxMix(onEnter(12132, 'go'), { k: { go: (s, a) => ask(s, { pid: a.pid, prompt: tr('Cedric Darwin: Wessen Deck durchsuchen?'), src: 'Cedric Darwin', opts: [{ label: tr('Gegner'), v: oppPid(s, a.pid), plFoe: true, ai: 3 }, { label: tr('Eigenes'), v: a.pid, plSelf: true, ai: -1 }, { label: tr('Keins'), v: 0, ai: 0 }], k: '12132:who', a, auto: false }),
     who: (s, a, v) => { if (!v) return; const p = me(s, v); s._hidden = true; const seen = new Set(); const opts = p.deck.filter(id => !seen.has(id) && seen.add(id)).map(id => ({ label: CARDS[id].name, v: id, card: id, ai: v === a.pid ? -1 : CARDS[id].cost || 0 }));
         if (!opts.length) return; ask(s, { pid: a.pid, prompt: tr('Cedric Darwin: Welche Karte wird entfernt?'), src: 'Cedric Darwin', opts, k: '12132:rm', a: { ...a, t: v } }); },
-    rm: (s, a, id) => { const p = me(s, a.t); const i = p.deck.indexOf(id); if (i >= 0) { p.deck.splice(i, 1); p.removed.push(makeCardInst(id, false, a.t)); L(s, tr`${CARDS[id].name} wird aus dem Deck entfernt.`, '', a.pid); } shuffleInPlace(p); } } });
+    rm: (s, a, id) => { const p = me(s, a.t); const i = p.deck.indexOf(id); if (i >= 0) { p.deck.splice(i, 1); p.removed.push(makeCardInst(id, false, a.t)); L(s, tr`${CARDS[id].name} wird aus dem Deck entfernt.`, '', a.pid); fxReveal(s, a.t, id, 'Cedric Darwin', 'removed', { skip: a.pid }); } shuffleInPlace(p); } } });
 FX[12133] = fxMix(onEnter(12133, 'go'), { k: { go: (s, a) => { const l = targetCands(s, a.pid, { char: true, side: 'enemy', filter: c => isClassChar(c, 'Priest') }); if (!l.length) return; q(s, { op: 'call', k: 'E:divide13', a: { pid: a.pid, src: a.uid, n: 3, cands: l, dt: 'Nature', name: 'Conqueror Hashkon' } }); } } });
 // 3 Schaden verteilen (ausgelöst): je Punkt ein Ziel wählen
 EK.divide13 = (s, a) => { if (a.n <= 0) return; const l = a.cands.filter(u => findCharacter(s, u)); if (!l.length) return; mustPick(s, a.pid, tr`${a.name}: 1 Schaden zuweisen (noch ${a.n})`, a.name, l, 'E:divide13Do', a); };
@@ -549,14 +549,14 @@ FX[12198] = { entered: (s, c, pid) => { const n = me(s, pid).hand.length; if (n)
         slots: slotAlly(tr('Ziel-Ally'), true), resolve: (s, it) => { const t = T1(s, it); if (t) exhaust(s, t); } }] };
 FX[12199] = { powers: [{ key: 'torch', label: tr('Held erschöpfen: zufällige Handkarte aufdecken'), cost: 1, canUse: (s, pid) => firstErr((!heroOf(s, pid).exhausted || tr('Held ist erschöpft')), (me(s, pid).hand.length > 0 || tr('Keine Handkarte'))),
     payExtra: (s, it) => { exhaust(s, heroOf(s, it.pl)); finishPrep(s); }, slots: slotChar(tr('Ziel'), true),
-    resolve: (s, it) => { const h = me(s, it.pl).hand; if (!h.length) return; const c = h[Math.floor(Math.random() * h.length)]; L(s, tr`Torch of Holy Fire deckt auf: ${c.name}`, '', it.pl);
+    resolve: (s, it) => { const h = me(s, it.pl).hand; if (!h.length) return; const c = h[Math.floor(Math.random() * h.length)]; L(s, tr`Torch of Holy Fire deckt auf: ${c.name}`, '', it.pl); fxReveal(s, it.pl, c, 'Torch of Holy Fire', 'reveal', { to: 'hand' });
         const holy = c.atkType === 'Holy' || c.dmgType === 'Holy'; const t = T(it)[0]; if (holy && t) { heroDmg(s, it.pl, t, 2, 'Holy', { unprev: true, ability: false }); heroHeal(s, it.pl, heroOf(s, it.pl).uid, 2); } } }] };
 FX[12200] = { on: { strike: (s, c, d, pid) => { if (d.weapon === c.uid && s.battle && s.battle.def === heroOf(s, pid).uid) trig(s, { id: 12200, k: 'go', a: { pid } }); } }, k: { go: (s, a) => heroHeal(s, a.pid, heroOf(s, a.pid).uid, 4) } };
 
 // ============================================================================
 // QUESTS (201–217)
 // ============================================================================
-FX[12201] = { questCond: myTurnQ12, reward: (s, pid) => { const p = me(s, pid); if (!p.deck.length) return; const id = p.deck.pop(); const c = makeCardInst(id, false, pid); L(s, tr`👁 ${p.hero.name} deckt auf: ${c.name}`, '', pid);
+FX[12201] = { questCond: myTurnQ12, reward: (s, pid) => { const p = me(s, pid); if (!p.deck.length) return; const id = p.deck.pop(); const c = makeCardInst(id, false, pid); L(s, tr`👁 ${p.hero.name} deckt auf: ${c.name}`, '', pid); fxReveal(s, pid, c, 'No Mere Dream');
     p.resources.push({ card: c, faceUp: false, exhausted: true }); if (c.type === 'Location' || c.type === 'Quest') yesNo(s, pid, tr`No Mere Dream: ${c.name} offen umdrehen?`, 'No Mere Dream', '12201:up', { uid: c.uid }, true); },
     k: { up: (s, a, v) => { const l = locate(s, a.uid); if (v && l && l.res) { l.res.faceUp = true; evt(s, 'resEnters', { pid: l.pid, faceUp: true, uid: a.uid, id: l.c.id }); } } } };
 FX[12202] = { reward: (s, pid) => mustPick(s, pid, tr('Paladin Training: eigenes Ziel erhält Protector'), 'Paladin Training', targetCands(s, pid, { char: true, side: 'friendly' }), '12202:do', { pid }),
@@ -580,7 +580,7 @@ FX[12209] = { questCond: (s, pid) => (s.holy13 || {})[pid] === s.turn ? null : t
 onEvt('dmg', (s, d) => { if (d.amt <= 0) return; const t = findCharacter(s, d.tgt); if (!t || t.type !== 'Hero') return; const m = s.heroDmg13 || (s.heroDmg13 = {}); const k = d.tpid || ctrlOf(s, t); if (!m[k] || m[k].turn !== s.turn) m[k] = { turn: s.turn, n: 0 }; m[k].n += d.amt; });
 FX[12210] = { questCond: (s, pid) => { const m = (s.heroDmg13 || {})[pid]; return m && m.turn === s.turn && m.n >= 5 ? null : tr('Dein Held muss in diesem Zug 5 Schaden erlitten haben'); }, reward: (s, pid) => drawCards(s, me(s, pid), 1) };
 FX[12211] = { questCond: myTurnQ12, reward: (s, pid) => makeToken(s, 12506, pid) };
-FX[12212] = { reward: (s, pid) => { const p = me(s, pid); const n = Math.min(2, p.deck.length); if (!n) return; const ids = p.deck.splice(p.deck.length - n, n).reverse(); L(s, tr`👁 ${p.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ')}`);
+FX[12212] = { reward: (s, pid) => { const p = me(s, pid); const n = Math.min(2, p.deck.length); if (!n) return; const ids = p.deck.splice(p.deck.length - n, n).reverse(); L(s, tr`👁 ${p.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ')}`); fxReveal(s, pid, ids, 'Planning for the Future', 'reveal', { skip: oppId(s, pid) });
     if (n === 1) { p.hand.push(makeCardInst(ids[0], false, pid)); return; } p.looking = ids;
     ask(s, { pid: oppPid(s, pid), prompt: tr('Planning for the Future: Welche Karte kommt auf seine Hand?'), src: 'Planning for the Future', opts: ids.map((id, i) => ({ label: CARDS[id].name, v: i, card: id, ai: -(CARDS[id].cost || 0) })), k: '12212:do', a: { pid } }); },
     k: { do: (s, a, i) => { const p = me(s, a.pid); const ids = p.looking || []; p.looking = null; ids.forEach((id, j) => { if (j === i) p.hand.push(makeCardInst(id, false, a.pid)); else p.graveyard.push(makeCardInst(id, false, a.pid)); }); } } };
@@ -593,7 +593,7 @@ FX[12213] = { ...exhaustQuest(12213, 10), reward: (s, pid) => drawCards(s, me(s,
 FX[12214] = { questSelfLess: (s, pid) => alliesOf(me(s, pid)).filter(c => c.scourge || (CARDS[c.id] && CARDS[c.id].scourge) || scourgeAlly(s, c)).length, reward: (s, pid) => drawCards(s, me(s, pid), 1) };
 const scourgeAlly = (s, c) => !!c && isAllyLike(c) && ((CARDS[c.id] && CARDS[c.id].scourge) || (typeof LICHKING_SCOURGE !== 'undefined' && LICHKING_SCOURGE(s, c)));
 FX[12215] = { ...exhaustQuest(12215, 7), reward: (s, pid) => drawCards(s, me(s, pid), 2) };
-FX[12216] = { reward: (s, pid) => { const p = me(s, pid); if (!p.deck.length) return; const id = p.deck.pop(); const c = makeCardInst(id, false, pid); p.hand.push(c); L(s, tr`👁 ${p.hero.name} deckt auf und nimmt: ${c.name}`, '', pid); if (c.cost) heroHeal(s, pid, p.hero.uid, c.cost); } };
+FX[12216] = { reward: (s, pid) => { const p = me(s, pid); if (!p.deck.length) return; const id = p.deck.pop(); const c = makeCardInst(id, false, pid); p.hand.push(c); L(s, tr`👁 ${p.hero.name} deckt auf und nimmt: ${c.name}`, '', pid); fxReveal(s, pid, c, 'A Tale of Valor', 'reveal', { to: 'hand' }); if (c.cost) heroHeal(s, pid, p.hero.uid, c.cost); } };
 FX[12217] = { ...exhaustQuest(12217, 4), reward: (s, pid) => drawCards(s, me(s, pid), 1) };
 
 // ============================================================================

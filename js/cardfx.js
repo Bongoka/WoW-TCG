@@ -82,23 +82,34 @@ EK.lookPick = (s, a) => {
     const costOk = c => (a.minCost === undefined || (c.cost || 0) >= a.minCost) && (a.maxCost === undefined || (c.cost || 0) <= a.maxCost);
     const ok = ids.map((id, i) => ({ id, i })).filter(x => costOk(CARDS[x.id]) && (!a.pred || (PRED[a.pred] && PRED[a.pred](CARDS[x.id], a))) && (!a.type || (a.type === 'Equipment' ? ['Weapon', 'Armor', 'Item'].includes(CARDS[x.id].type) : CARDS[x.id].type === a.type)));
     const opts = ok.map(x => ({ label: CARDS[x.id].name, v: x.i, card: x.id, ai: (CARDS[x.id].cost || 0) + 1 }));
+    // Anzeige (nur echte Partie, ui.js lookFx): alle angesehenen Karten, unpassende ausgegraut. Wählt der Mensch zwischen mehreren,
+    // kommt das Ereignis jetzt (danach das Auswahlfenster mit allen Karten), sonst erst in lookPickDo mit der genommenen Karte.
+    const chooser = a.chooser || a.pid, seen = a.reveal || (!s.online && (isHuman(s, a.pid) || isHuman(s, chooser)));   // nur angesehen: online nicht an den Gegner schicken
+    const okIdx = ok.map(x => x.i);
+    if (seen && isReal(s)) {
+        if (isHuman(s, chooser) && (opts.length > 1 || a.optional)) fxEvent(s, { t: 'look', pid: a.pid, ids: ids.slice(), ok: okIdx, src: a.src, pick: true });
+        else a = { ...a, lookOk: okIdx };
+    }
     if (!opts.length) { EK.lookPickDo(s, a, -1); return; }
     if (a.optional) opts.push({ label: tr('Keine nehmen'), v: -1, ai: 0 });
-    ask(s, { pid: a.chooser || a.pid, prompt: tr`${a.src}: Wähle eine Karte für die Hand (${ids.map(id => CARDS[id].name).join(', ')})`, src: a.src, opts, k: 'E:lookPickDo', a, auto: !a.optional });
+    ask(s, { pid: chooser, prompt: tr`${a.src}: Wähle eine Karte für die Hand (${ids.map(id => CARDS[id].name).join(', ')})`, src: a.src, opts, look: ids.slice(), k: 'E:lookPickDo', a, auto: !a.optional });
 };
 EK.lookPickDo = (s, a, idx) => {
     const p = me(s, a.pid); const ids = p.looking || []; p.looking = null;
-    if (idx >= 0) { const id = ids.splice(idx, 1)[0]; p.hand.push(makeCardInst(id, false, p.id)); L(s, tr`${p.hero.name} nimmt ${a.reveal || a.showTaken ? CARDS[id].name : tr(tr(tr(tr('eine Karte'))))} auf die Hand.`); }
+    if (a.lookOk) fxEvent(s, { t: 'look', pid: a.pid, ids: ids.slice(), ok: a.lookOk, src: a.src, taken: idx });
+    if (idx >= 0) { const id = ids.splice(idx, 1)[0]; p.hand.push(makeCardInst(id, false, p.id)); L(s, tr`${p.hero.name} nimmt ${a.reveal || a.showTaken ? CARDS[id].name : tr('eine Karte')} auf die Hand.`); }
     // Rest unter das Deck (Reihenfolge bleibt)
     putBottom(s, p.id, ids);
 };
 // Deck durchsuchen (danach mischen)
+// Deck durchsucht, nichts Passendes: der Mensch sieht es (ui.js searchMissFx); Suchen der CPU zeigt das Log
+function searchMiss(s, pid, src) { L(s, tr`🔎 ${src}: keine passende Karte im Deck.`, '', pid); if (isHuman(s, pid)) fxEvent(s, { t: 'searchMiss', pid, src }); }
 EK.search = (s, a) => {
     const p = me(s, a.pid);
     const seen = new Set();
     const opts = [];
     p.deck.forEach(id => { const c = CARDS[id]; if (!a.pred(c)) return; if (seen.has(id)) return; seen.add(id); opts.push({ label: c.name, v: id, card: id, ai: (c.cost || 0) }); });
-    if (!opts.length) { shuffleInPlace(p); s._hidden = true; return; }
+    if (!opts.length) { searchMiss(s, a.pid, a.src); shuffleInPlace(p); s._hidden = true; return; }
     opts.push({ label: tr('Nichts nehmen'), v: 0, ai: -1 });
     ask(s, { pid: p.id, prompt: tr`${a.src}: Wähle eine Karte aus deinem Deck`, src: a.src, opts, k: 'E:searchDo', a: { ...a, pred: undefined }, auto: false });
 };
@@ -114,20 +125,24 @@ EK.searchStep = (s, a) => {
     const seen = new Set(); const opts = [];
     p.deck.forEach(id => { const c = CARDS[id]; if (!pred(c) || seen.has(id)) return; seen.add(id); opts.push({ label: c.name, v: id, card: id, ai: (c.cost || 0) }); });
     s._hidden = true;
+    if (!opts.length && a.n > 0 && !a.took) searchMiss(s, a.pid, a.src);
     if (!opts.length || a.n <= 0) { if (a.dest !== 'top') { shuffleInPlace(p); } return; }
     opts.push({ label: tr('Nichts (mehr) nehmen'), v: 0, ai: -1 });
     ask(s, { pid: p.id, prompt: tr`${a.src}: Wähle aus deinem Deck`, src: a.src, opts, k: 'E:searchDo', a, auto: false });
 };
+// Sagt die suchende Karte "reveal"? Nur dann ist die gefundene Karte öffentlich (Meeting Stone, Anduin Wrynn: nicht)
+const searchReveals = name => { const c = Object.values(CARDS).find(x => x.name === name && !x.isToken); return !!c && /\breveal/i.test(c.text || ''); };
 EK.searchDo = (s, a, id) => {
     const p = me(s, a.pid);
     if (!id) { shuffleInPlace(p); return; }
     const i = p.deck.indexOf(id); if (i < 0) return;
     p.deck.splice(i, 1);
     L(s, tr`🔎 ${p.hero.name} sucht und zeigt ${CARDS[id].name}.`);
+    if (isReal(s) && searchReveals(a.src)) fxReveal(s, p.id, id, a.src, 'reveal', { skip: p.id, to: a.dest === 'top' ? 'deck' : 'hand' });   // "… reveal it" (Keys to the Armory …): öffentlich
     if (a.dest === 'top') { shuffleInPlace(p); p.deck.push(id); return; }
     if (a.dest === 'play') { shuffleInPlace(p); putIntoPlay(s, makeCardInst(id, false, p.id), p.id); return; }   // Meeting Stone (Set 6)
     p.hand.push(makeCardInst(id, false, p.id));
-    if (a.n > 1) { q(s, { op: 'call', k: 'E:searchStep', a: { ...a, n: a.n - 1 } }); return; }
+    if (a.n > 1) { q(s, { op: 'call', k: 'E:searchStep', a: { ...a, n: a.n - 1, took: true } }); return; }
     shuffleInPlace(p);
 };
 // Mehrfachauswahl "beliebig viele" -> nacheinander mit "Fertig"

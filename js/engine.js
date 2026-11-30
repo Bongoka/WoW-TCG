@@ -500,6 +500,15 @@ const READY_BLOCK = [];
 function readyCard(s, c) { if (c && c.exhausted) { if (READY_BLOCK.some(f => f(s, c))) return; c.exhausted = false; evt(s, 'readied', { uid: c.uid }); } }
 // Anzeige-Ereignisse für die Oberfläche (Schadenszahlen, Tod) – nur in echten Partien, ohne Einfluss auf die Regeln
 function fxEvent(s, e) { if (isReal(s)) (s.fxq || (s.fxq = [])).push(e); }
+// Aufgedeckte Karten zeigen (ui.js revealFx): "reveal" macht Karten für alle Spieler öffentlich, ebenso das offene Entfernen aus dem
+// Spiel (CR 415.7a/b). Nur für Karten aus verborgenen Zonen (Deck, Hand) – nie für bloß angesehene ("look at") oder verdeckt entfernte.
+// cards: Karten-ids oder -Instanzen; pid: Besitzer (dort fliegen sie her); kind: 'reveal' | 'removed' | 'hand' (Hand aufgedeckt);
+// o.to: wohin danach ('hand', 'deck', sonst die Ablage); o.skip: Spieler, der sie ohnehin im Auswahlfenster sieht (keine zweite Anzeige)
+function fxReveal(s, pid, cards, src, kind = 'reveal', o = {}) {
+    if (!isReal(s)) return;
+    const ids = [].concat(cards || []).map(c => c && typeof c === 'object' ? c.id : c).filter(id => CARDS[id]);
+    if (ids.length) fxEvent(s, { t: 'reveal', ids, pid, src, kind, to: o.to || null, skip: o.skip || null });
+}
 // Wert je Karte für den Siegbildschirm (nur echte Partien): Schaden, Heilung, besiegte gegnerische Allies.
 // Schaden/Heilung "durch den Helden" aus einer gerade aufgelösten Fähigkeit zählt für diese Fähigkeit,
 // Kampfschaden mit Waffe für die Waffe.
@@ -885,7 +894,12 @@ function execStep(s, st) {
             const d = st.dec;
             d.opts = expandPlayerOpts(s, d.pid, (d.opts || []).filter(Boolean));
             if (!d.opts.length) { if (d.none !== undefined) callK(s, d.k, d.a, d.none); break; }
-            if (d.opts.length === 1 && d.auto !== false && !d.keep) { callK(s, d.k, d.a, d.opts[0].v); break; }
+            if (d.opts.length === 1 && d.auto !== false && !d.keep) {
+                // Einzige Möglichkeit: der Mensch soll sehen, was gewählt wurde (ui.js autoPickFx, Fadenkreuz rastet ein) – nicht beim Waffenschlag (jeder Angriff)
+                const o = d.opts[0], uid = o.heroUid || (typeof o.v === 'string' ? o.v : null);
+                if (uid && isReal(s) && isHuman(s, d.pid) && d.k !== 'E:strikeDo' && locate(s, uid)) fxEvent(s, { t: 'auto', uid, pid: d.pid });
+                callK(s, d.k, d.a, o.v); break;
+            }
             if (isHuman(s, d.pid)) {
                 if (d.cancel && !d.opts.some(o => o.v === '__cancel')) d.opts.push({ label: tr('Abbrechen'), v: '__cancel', ai: -1e9 });
                 s.pending = { kind: 'choose', ...d }; break;
@@ -1524,18 +1538,23 @@ function strikeCost(s, p, w) {
 }
 
 // ---------------------------------------------------------------- Karten spielen
+// Held, mit dem das Deck gebaut wurde: Klassen-/Fraktions-Icons und "[Trait] Hero Required" sind Deckbau-Regeln (CR 100.2a/b).
+// Nach einem Master Hero (CR 301.4a, z. B. Kel'Thuzad: klassenlos, neutral) zählt weiter der Starthelden – sonst wären Puncture,
+// Pummel, Death Wish & Co. danach unspielbar. "[Trait] Hero: …"-Kräfte (CR 206.1c) prüfen dagegen den aktuellen Helden.
+function deckHeroOf(p) { const h = p && p.hero; if (!h || !h.masterHero) return h; return (p.removed || []).find(c => c.uid === p.startHeroUid) || h; }
 function cardMatchesPlayer(card, player) {
     if (!card || !player) return false;
-    const hero0 = player.hero || player;
+    const dh = player.hero && player.hero.masterHero ? deckHeroOf(player) : null;
+    const hero0 = dh || player.hero || player;
     if (typeof HERO_DECK_RULES !== 'undefined' && hero0 && HERO_DECK_RULES[hero0.id]) return HERO_DECK_RULES[hero0.id](card, hero0);   // Dämonen-Helden (Set illidan): eigene Deckbau-Regel
-    const fac = player.faction || (player.hero && player.hero.faction);
-    const klass = player.className || player.class || (player.hero && player.hero.class);
+    const fac = dh ? dh.faction : player.faction || (player.hero && player.hero.faction);
+    const klass = dh ? dh.class : player.className || player.class || (player.hero && player.hero.class);
     if (card.allowedFactions && card.allowedFactions.length && !card.allowedFactions.includes(fac)) return false;
     if (card.allowedClasses && card.allowedClasses.length && !card.allowedClasses.includes(klass)) return false;
-    if (!heroReqOk(player.hero || player, card)) return false;                            // "<Race>/<Faction> Hero Required" (Deckbau)
+    if (!heroReqOk(hero0, card)) return false;                                            // "<Race>/<Faction> Hero Required" (Deckbau)
     return true;
 }
-function talentOk(p, card) { return talentReqOk(card, p.hero); }
+function talentOk(p, card) { return talentReqOk(card, deckHeroOf(p)); }
 // "<Talent> Hero Required"; Obliveron (Set illidan) darf "any Traitor cards" spielen
 function talentReqOk(card, hero) { return !card.talentReq || card.talentReq === hero.talent || (card.talentReq === 'Traitor' && !!hero.traitorCards); }
 // "<Race> Hero Required" / "<Faction> Hero Required" (Set 2/3)
@@ -1622,7 +1641,7 @@ function canPlayCard(s, pid, card, opts = {}) {
     if (!card || card.type === 'Quest' || card.type === 'Location' || card.type === 'Hero') return tr('Diese Karte kann nicht gespielt werden');
     if (!cardMatchesPlayer(card, p)) return tr`Karte passt nicht zu ${p.hero.name}`;
     if (cantPlayCards(s, pid)) return tr('Du kannst in diesem Zug keine Karten spielen (Fang of the Crystal Spider)');
-    if (!heroReqOk(p.hero, card)) return `${card.raceReq || card.factionReq} Hero Required`;
+    if (!heroReqOk(deckHeroOf(p), card)) return `${card.raceReq || card.factionReq} Hero Required`;
     const blk = playBlocked(s, pid, card); if (blk) return blk;
     const inst = isInstantFor(s, p, card);
     if (!inst && !canActMain(s, pid)) return tr('Nur in deiner Aktionsphase bei leerer Kette');

@@ -432,7 +432,7 @@ FX[5202] = { leave: onDestroyed(5202),
 FX[5203] = { sabotage: 'Equipment', on: { sabotages: (s, c, d, pid) => { if (d.att === c.uid) trig(s, { id: 5203, k: 'take', a: { pid, uid: d.tgt } }); } },
     k: { take: (s, a) => { const t = findCharacter(s, a.uid), l = locate(s, a.uid); if (!t || !l || l.zone !== 'equip') return; const from = me(s, l.pid).hero, to = me(s, a.pid).hero; const arr = t.type === 'Weapon' ? 'weapons' : 'armors'; from[arr].splice(from[arr].indexOf(t), 1); to[arr].push(t); L(s, tr`Retainer Cara übernimmt ${t.name}.`, '', a.pid); } } };
 FX[5206] = { aura: { atk: (s, src, sp, c) => c.uid === src.uid ? -allPl(s).flatMap(p => partyOf(p)).filter(x => hasProtector(s, x)).length : 0, hp: (s, src, sp, c) => c.uid === src.uid ? -allPl(s).flatMap(p => partyOf(p)).filter(x => hasProtector(s, x)).length : 0 } };
-FX[5208] = { leave: onDestroyed(5208), k: { died: (s, a) => { const p = me(s, a.pid); if (!p.deck.length) return; const id = p.deck[p.deck.length - 1]; L(s, tr`Coilfang Myrmidon deckt auf: ${CARDS[id].name}`); if (CARDS[id].name === 'Coilfang Myrmidon') drawCards(s, p, 1); } } };
+FX[5208] = { leave: onDestroyed(5208), k: { died: (s, a) => { const p = me(s, a.pid); if (!p.deck.length) return; const id = p.deck[p.deck.length - 1]; L(s, tr`Coilfang Myrmidon deckt auf: ${CARDS[id].name}`); fxReveal(s, p.id, id, 'Coilfang Myrmidon', 'reveal', { to: CARDS[id].name === 'Coilfang Myrmidon' ? 'hand' : 'deck' }); if (CARDS[id].name === 'Coilfang Myrmidon') drawCards(s, p, 1); } } };
 FX[5210] = { on: { endOfTurn: (s, c, d, pid) => trig(s, { id: 5210, k: 'roll', a: { pid } }) }, k: { roll: (s, a) => rollD6(s, 'Lady Vashj', '5210:apply', a, { [a.pid]: 6 }), apply: (s, a) => { const n = a.roll; L(s, tr`Lady Vashj: Wurf ${n}`); for (let i = 0; i < n; i++) makeToken(s, 9603, a.pid); } } };
 // Millhouse Manastorm: drei Monolog-Marken; greift nicht an, solange er welche hat; jeder Satz nur einmal pro Spiel
 const millSay = (key, cost, line) => ({ key, label: tr`Sagen: „${line}“`, cost, canUse: (s, pid, src) => (((src.counters || {}).said || {})[key] ? tr('Schon gesagt') : ((src.counters || {}).mono || 0) > 0 || tr('Keine Monolog-Marke')),
@@ -490,7 +490,7 @@ FX[5240] = { powers: [{ key: 'shadowstaff', label: tr('Zerstören: Gegner gibt d
     k: { do: (s, a, v) => { const c = v && findCharacter(s, v); if (c) changeControl(s, c, a.pid); } } };
 FX[5241] = { alt: { label: tr('Gift von der Hand aus dem Spiel entfernen'), ai: 1.5, can: (s, pid) => me(s, pid).hand.some(c => (c.subtypes || []).includes('Poison')),
     pay: (s, it) => { const p = me(s, it.pl); ask(s, { pid: it.pl, prompt: tr('Vileblade of the Betrayer: Welches Gift aus dem Spiel entfernen?'), src: 'Vileblade of the Betrayer', opts: p.hand.filter(c => (c.subtypes || []).includes('Poison')).map(c => ({ label: c.name, v: c.uid, ai: -cardHandValue(s, p, c) })), k: '5241:pay', a: {} }); } },
-    k: { pay: (s, a, v) => { const l = locate(s, v); if (l && l.zone === 'hand') { const p = me(s, l.pid); p.hand.splice(p.hand.indexOf(l.c), 1); p.removed.push(l.c); } altDone(s); } } };
+    k: { pay: (s, a, v) => { const l = locate(s, v); if (l && l.zone === 'hand') { const p = me(s, l.pid); p.hand.splice(p.hand.indexOf(l.c), 1); p.removed.push(l.c); fxReveal(s, p.id, l.c, 'Vileblade of the Betrayer', 'removed'); } altDone(s); } } };
 FX[5242] = { on: { dmg: (s, c, d) => { const t = findCharacter(s, d.tgt); if (d.combat && (d.weapon === c.uid || (d.weapons || []).includes(c.uid)) && t && t.type === 'Hero') addPE(s, d.tpid, { k: 'skipDraw' }); } } };
 FX[5243] = { on: { dmg: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); if (d.ability && d.src === heroOf(s, pid).uid && t && t.type === 'Hero' && d.amt > 0) trig(s, { id: 5243, k: 'go', a: { pid, n: d.amt } }); } }, k: { go: (s, a) => divideDamage(s, a.pid, null, null, a.n, 'Nature', { ally: true }, 'Wand of the Seer') } };
 FX[5244] = { on: { ...strikeLongRange, allyEnters: (s, c, d, pid) => { if (isFoePid(s, pid, d.pid)) trig(s, { id: 5244, k: 'shot', a: { pid, uid: d.uid } }); } }, k: { shot: (s, a) => { if (findCharacter(s, a.uid)) heroDmg(s, a.pid, a.uid, 1, 'Ranged', { ability: false }); } } };
@@ -513,7 +513,7 @@ FX[5252] = { questCond: (s, pid) => s.activePlayer === pid ? null : tr('Nur in d
             if (!ids.length) return; if (ids.length === 1) { p.deck.push(ids[0]); return; }
             ask(s, { pid: a.pid, prompt: tr('Information Gathering: Welche Karte oben auf das Deck? (die andere kommt darunter)'), src: 'Information Gathering', show: ids, opts: ids.map((id, j) => ({ label: CARDS[id].name, v: j, card: id, ai: CARDS[id].cost || 0 })), k: '5252:top', a: { pid: a.pid, ids }, auto: false }); },
         top: (s, a, j) => { const p = me(s, a.pid); p.deck.unshift(a.ids[1 - j]); p.deck.push(a.ids[j]); } } };
-FX[5253] = { reward: (s, pid) => { const p = me(s, pid); const n = Math.min(5, p.deck.length); const ids = p.deck.splice(p.deck.length - n, n).reverse(); L(s, tr`${p.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ') || '–'}`);
+FX[5253] = { reward: (s, pid) => { const p = me(s, pid); const n = Math.min(5, p.deck.length); const ids = p.deck.splice(p.deck.length - n, n).reverse(); L(s, tr`${p.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ') || '–'}`); fxReveal(s, pid, ids, "Kim'jael Indeed!");
         const names = new Set([p.hero, ...p.allies, ...p.hero.weapons, ...p.hero.armors, ...(p.ongoing || [])].map(c => c.name)); const ok = ids.map((id, i) => ({ id, i })).filter(x => names.has(CARDS[x.id].name));
         if (!ok.length) { putBottom(s, pid, ids); return; } p.looking = ids;
         ask(s, { pid, prompt: tr("Kim'jael Indeed!: Welche Karte auf die Hand?"), src: "Kim'jael Indeed!", opts: ok.map(x => ({ label: CARDS[x.id].name, v: x.i, card: x.id, ai: CARDS[x.id].cost || 0 })), k: 'E:lookPickDo', a: { pid, reveal: true } }); } };
@@ -692,7 +692,7 @@ FX[5158] = { powers: [
 // Pathaleon the Calculator: "(2), Remove this ally from the game >>> Put any number of cards from your hand on the bottom of your deck, then draw that many cards.
 // You can use this power if this ally is in your hand or under your control."
 const pathaleonPow = fromHand => ({ key: fromHand ? 'swapH' : 'swap', fromHand, label: tr('Entfernen: Handkarten unter das Deck, gleich viele ziehen'), cost: 2,
-    payExtra: (s, it, src) => { const l = locate(s, src.uid); if (l && l.zone === 'hand') { const p = me(s, l.pid); p.hand.splice(p.hand.indexOf(src), 1); p.removed.push(src); } else removeFromGame(s, src); finishPrep(s); },
+    payExtra: (s, it, src) => { const l = locate(s, src.uid); if (l && l.zone === 'hand') { const p = me(s, l.pid); p.hand.splice(p.hand.indexOf(src), 1); p.removed.push(src); fxReveal(s, l.pid, src, src.name, 'removed'); } else removeFromGame(s, src); finishPrep(s); },
     resolve: (s, it) => { const p = me(s, it.pl); if (!p.hand.length) return;
         ask(s, { pid: it.pl, prompt: tr('Pathaleon: Welche Handkarten unter das Deck legen?'), src: 'Pathaleon the Calculator', opts: [...p.hand.map(c => ({ label: c.name, v: c.uid, card: c.id, ai: (c.cost || 0) >= 6 ? 1 : -1 })), { label: tr('Fertig'), v: '__done', ai: 0 }], k: '5212:pick', a: { pid: it.pl, list: [] }, auto: false }); } });
 FX[5212] = { powers: [pathaleonPow(false), pathaleonPow(true)],
@@ -727,7 +727,7 @@ FX[5237] = { powers: [{ key: 'ready', label: tr('Rüstung oder Waffe erschöpfen
 // Quantum Blade: "Remove the top ten cards of your deck from the game >>> You pay (5) less the next time you strike with this weapon this turn."
 FX[5238] = { powers: [{ key: 'q', label: tr('Obere 10 Deckkarten entfernen: nächster Schlag (5) billiger'), cost: 0,
     canUse: (s, pid) => me(s, pid).deck.length >= 10 || tr('Weniger als 10 Karten im Deck'),
-    payExtra: (s, it) => { const p = me(s, it.pl); for (let i = 0; i < 10; i++) { const id = p.deck.pop(); p.removed.push(makeCardInst(id, false, p.id)); } L(s, tr('Quantum Blade: obere zehn Karten aus dem Spiel entfernt.'), '', it.pl); finishPrep(s); },
+    payExtra: (s, it) => { const p = me(s, it.pl); for (let i = 0; i < 10; i++) { const id = p.deck.pop(); p.removed.push(makeCardInst(id, false, p.id)); } L(s, tr('Quantum Blade: obere zehn Karten aus dem Spiel entfernt.'), '', it.pl); fxReveal(s, p.id, p.removed.slice(-10), 'Quantum Blade', 'removed'); finishPrep(s); },
     resolve: (s, it) => { const w = findCharacter(s, it.src); if (w) addTM(w, { k: 'strikeLess', v: 5, turn: s.turn }); } }] };
 
 // Preparing for War: "Pay (X) to complete this quest. Reward: Shuffle X target cards from any number of graveyards into their owners' decks."
@@ -778,6 +778,6 @@ FX[5205] = { sabotage: 'Player', on: { sabotages: (s, c, d, pid) => { if (d.att 
 // Spymaster Thalodien: "When this ally sabotages a deck, reveal cards from the top until you reveal a non-quest. Remove that card from the game and put the rest on the bottom. You may play that card without paying its cost this turn. (If it has X in its cost, X is 0.)"
 FX[5207] = { sabotage: 'Deck', on: { sabotages: (s, c, d, pid) => { if (d.att === c.uid) trig(s, { id: 5207, k: 'go', a: { pid, opp: sabotagedPid(s, d) } }); } },
     k: { go: (s, a) => { const o = me(s, a.opp); const rev = []; let hit = null; while (o.deck.length) { const id = o.deck.pop(); if (CARDS[id].type === 'Quest') { rev.push(id); continue; } hit = id; break; }
-        L(s, tr`👁 Spymaster Thalodien deckt auf: ${[...rev, hit].filter(Boolean).map(id => CARDS[id].name).join(', ') || '–'}`, '', a.pid); putBottom(s, o.id, rev);
+        L(s, tr`👁 Spymaster Thalodien deckt auf: ${[...rev, hit].filter(Boolean).map(id => CARDS[id].name).join(', ') || '–'}`, '', a.pid); fxReveal(s, o.id, [...rev, hit].filter(Boolean), 'Spymaster Thalodien', hit ? 'removed' : 'reveal'); putBottom(s, o.id, rev);
         if (!hit) return; const c = makeCardInst(hit, false, o.id); o.removed.push(c); addPE(s, a.pid, { k: 'rfgPlayUid', uid: c.uid }); addPE(s, a.pid, { k: 'freePlayUid', uid: c.uid }); } } };
 COST_MODS.push((s, pid, card) => card.uid && pes(s, pid, 'freePlayUid').some(m => m.uid === card.uid) ? -(card.cost || 0) : 0);

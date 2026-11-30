@@ -153,7 +153,7 @@ FX[8039] = { slots: slotChar(tr('Ziel'), true), resolve: (s, it) => { const t = 
         do: (s, a, v) => { if (v) taxInterrupt(s, v, a.dealt, 'The Taste of Arcana'); } } };
 FX[8040] = { slots: slotChar(tr('Ziel'), true), resolve: (s, it) => { const t = T1(s, it); if (t) addTM(t, { k: 'noDmgOut', turn: s.turn }); } };
 FX[8041] = { powers: [{ key: 'favor', label: tr('Oberste X Karten entfernen: Heile X'), act: true, xRange: (s, pid) => ({ min: 0, max: me(s, pid).deck.length }), xValues: (s, pid) => [2, 4, 6].filter(x => x <= me(s, pid).deck.length),
-    slots: slotChar(tr('Ziel'), false), selfCost: (s, it) => { const p = me(s, it.pl); for (let i = 0; i < (it.x || 0) && p.deck.length; i++) p.removed.push(makeCardInst(p.deck.pop(), false, p.id)); },
+    slots: slotChar(tr('Ziel'), false), selfCost: (s, it) => { const p = me(s, it.pl); for (let i = 0; i < (it.x || 0) && p.deck.length; i++) p.removed.push(makeCardInst(p.deck.pop(), false, p.id)); fxReveal(s, p.id, p.removed.slice(p.removed.length - Math.min(it.x || 0, p.removed.length)), 'Divine Favor', 'removed'); },
     resolve: (s, it) => { const t = T(it)[0]; if (t && it.x > 0) heroHeal(s, it.pl, t, it.x); } }] };
 FX[8042] = { slots: (s, pid) => [{ label: tr('Bereiter gegnerischer Ally'), cands: targetCands(s, pid, { ally: true, side: 'enemy', filter: c => !c.exhausted }), harm: true }],
     resolve: (s, it) => { const t = T1(s, it); if (!t || t.exhausted) return; exhaust(s, t); if (!t.exhausted) return; q(s, { op: 'call', k: '8042:ask', a: { pid: it.pl, uid: t.uid } }); },
@@ -422,7 +422,7 @@ FX[8153] = { aura: { atk: (s, src, sp, c) => c.uid === src.uid ? controlledCards
 FX[8154] = fxMix(onEnter(8154, 'search'), { k: { search: (s, a) => { const p = me(s, a.pid); const seen = new Set(), opts = [];
         p.deck.forEach(id => { const c = CARDS[id]; if (!isEquip(c) || seen.has(id)) return; seen.add(id); opts.push({ label: c.name + (c.arena ? ' (Arena)' : ''), v: id, card: id, ai: (c.arena ? 5 : 0) + (c.cost || 0) * 0.1 }); });
         if (!opts.length) { p.deck = shuffleDeck(p.deck); return; } ask(s, { pid: a.pid, prompt: tr('Short John Mithril: Ausrüstung suchen'), src: 'Short John Mithril', opts, k: '8154:do', a }); },
-    do: (s, a, v) => { const p = me(s, a.pid), i = p.deck.lastIndexOf(v); if (i < 0) return; p.deck.splice(i, 1); p.deck = shuffleDeck(p.deck); L(s, tr`Short John Mithril deckt ${CARDS[v].name} auf.`, '', a.pid);
+    do: (s, a, v) => { const p = me(s, a.pid), i = p.deck.lastIndexOf(v); if (i < 0) return; p.deck.splice(i, 1); p.deck = shuffleDeck(p.deck); L(s, tr`Short John Mithril deckt ${CARDS[v].name} auf.`, '', a.pid); fxReveal(s, a.pid, v, 'Short John Mithril', 'reveal', { skip: a.pid });
         if (CARDS[v].arena) p.hand.push(makeCardInst(v, false, p.id)); else p.deck.push(v); } } });
 FX[8155] = { aura: { prevent: (s, src, sp, t, from, o, amt) => t.uid === src.uid && from && isAllyLike(from) && isArena(s, from) ? amt : 0 } };
 

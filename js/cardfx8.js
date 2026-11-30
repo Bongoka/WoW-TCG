@@ -614,7 +614,7 @@ FX[6238] = { questNoPay: true, questCond: (s, pid) => getReadyRes(me(s, pid)) >=
         ask(s, { pid, prompt: tr('Battle of the Crimson Watch: Wie viel bezahlen?'), src: 'Battle of the Crimson Watch', opts, k: '6238:pay', a: { pid } }); },
     reward: (s, pid) => { const m = pes(s, pid, 'crimson').pop(); if (m && m.v >= 3) drawCards(s, me(s, pid), Math.floor(m.v / 3)); },
     k: { pay: (s, a, v) => { if (!payRes(me(s, a.pid), v)) return; addPE(s, a.pid, { k: 'crimson', v }); EK.questPay(s, {}); } } };
-FX[6239] = { reward: (s, pid) => { const p = me(s, pid); const n = Math.min(2, p.deck.length); if (!n) return; const ids = p.deck.splice(p.deck.length - n, n); L(s, tr`${p.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ')}`);
+FX[6239] = { reward: (s, pid) => { const p = me(s, pid); const n = Math.min(2, p.deck.length); if (!n) return; const ids = p.deck.splice(p.deck.length - n, n); L(s, tr`${p.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ')}`); fxReveal(s, pid, ids, 'The Cipher of Damnation');
     if (n === 2 && CARDS[ids[0]].type !== CARDS[ids[1]].type) ids.forEach(id => p.hand.push(makeCardInst(id, false, pid))); else p.deck.unshift(...ids); } };
 FX[6240] = { questCond: (s, pid) => me(s, pid).graveyard.filter(c => isEquip(c)).length >= 3 ? null : tr('Braucht drei Ausrüstungen im Friedhof'),
     questExtra: (s, pid) => pickN(s, pid, tr('The Deathforge: Ausrüstung aus dem Friedhof entfernen'), 'The Deathforge', gyCands(s, pid, c => isEquip(c)), 3, '6240:pay', { pid }),
@@ -665,7 +665,7 @@ KW_LOST.push((s, c) => { const o = c.owner || ctrlOf(s, c); return !!o && alasho
 NO_ASSAULT_MEND.push((s, c) => kwLostAll(s, c));
 // Gloves of the High Magus: "[Activate], Remove the top card of your deck from the game >>> If it's an ability, ally, or equipment, you may play it this turn if able. If it's a quest, you may place it this turn if able."
 FX[6209] = { powers: [actPow('magus', tr('Oberste Deckkarte entfernen: in diesem Zug spielen bzw. als Quest legen'), { canUse: (s, pid) => me(s, pid).deck.length > 0 || tr('Dein Deck ist leer'),
-    payExtra: (s, it) => { const p = me(s, it.pl); const c = makeCardInst(p.deck.pop(), false, p.deckOwner || p.id); p.removed.push(c); it.extra.g8 = c.uid; L(s, tr`${c.name} wird aus dem Spiel entfernt.`, '', it.pl); finishPrep(s); },
+    payExtra: (s, it) => { const p = me(s, it.pl); const c = makeCardInst(p.deck.pop(), false, p.deckOwner || p.id); p.removed.push(c); it.extra.g8 = c.uid; L(s, tr`${c.name} wird aus dem Spiel entfernt.`, '', it.pl); fxReveal(s, p.id, c, 'Gloves of the High Magus', 'removed'); finishPrep(s); },
     resolve: (s, it) => { const p = me(s, it.pl); const c = (p.removed || []).find(x => x.uid === it.extra.g8); if (!c) return;
         if (c.type === 'Quest') { if (s.activePlayer === it.pl && !s.placedResource) yesNo(s, it.pl, tr`Gloves of the High Magus: ${c.name} als Quest legen?`, 'Gloves of the High Magus', '6209:q', { pid: it.pl, uid: c.uid }, true); return; }
         addPE(s, it.pl, { k: 'rfgPlayUid', uid: c.uid }); } })],

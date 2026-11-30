@@ -240,7 +240,7 @@ EK.scAcolyte = (s) => {
     if (!isSC(s)) return;
     const p = dgP(s), rest = []; let boss = null;
     while (p.deck.length) { const id = p.deck.pop(); if ((CARDS[id] || {}).type === 'Ally' && CARDS[id].dgBoss) { boss = id; break; } rest.push(id); }
-    L(s, tr`Scholomance Acolyte deckt auf: ${[...rest, ...(boss ? [boss] : [])].map(id => CARDS[id].name).join(', ') || '–'}`, '', p.id);
+    L(s, tr`Scholomance Acolyte deckt auf: ${[...rest, ...(boss ? [boss] : [])].map(id => CARDS[id].name).join(', ') || '–'}`, '', p.id); fxReveal(s, p.id, [...rest, ...(boss ? [boss] : [])], 'Scholomance Acolyte');
     p.deck.unshift(...shuffleDeck(rest));
     if (boss) putIntoPlay(s, makeCardInst(boss, false, p.id), p.id);
 };

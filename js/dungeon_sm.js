@@ -307,8 +307,8 @@ FX[smId(30)] = { resolve: (s, it) => { dgAllyBuff(s, 0, 'ferocity', 'Onslaught')
 FX[smId(31)] = { resolve: (s, it) => { addPE(s, dgPid(s), { k: 'smPray' }); L(s, tr('Pray for Death: Schaden der angreifenden Dungeon-Allies heilt Mograine in diesem Zug.'), '', it.pl); } };
 // Punish the Wicked
 FX[smId(32)] = { resolve: (s, it) => { const p = dgP(s); dgRefill(s); if (!p.deck.length) return;
-        const did = p.deck.pop(); L(s, tr`Punish the Wicked: Der Dungeon deckt ${CARDS[did].name} auf.`, '', p.id);
-        for (const r of smRaiderPls(s)) { if (!r.deck.length) continue; const id = r.deck.pop(); L(s, tr`Punish the Wicked: ${r.hero.name} deckt ${CARDS[id].name} auf.`, '', r.id);
+        const did = p.deck.pop(); L(s, tr`Punish the Wicked: Der Dungeon deckt ${CARDS[did].name} auf.`, '', p.id); fxReveal(s, p.id, did, 'Punish the Wicked');
+        for (const r of smRaiderPls(s)) { if (!r.deck.length) continue; const id = r.deck.pop(); L(s, tr`Punish the Wicked: ${r.hero.name} deckt ${CARDS[id].name} auf.`, '', r.id); fxReveal(s, r.id, id, 'Punish the Wicked');
             if (smType(id) === smType(did)) smHolyUnprev(s, r.hero.uid, 5); r.deck.unshift(id); }
         p.deck.unshift(did); } };
 // Reinforcements: zehn Scarlet Trainees; Raider-Karten erhalten "(1), [Activate] >>> Destroy target Scarlet Trainee."

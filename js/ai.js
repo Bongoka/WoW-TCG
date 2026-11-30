@@ -373,7 +373,7 @@ function handCardValue(s, p, c) {
     if (!c) return 0;
     if (c.type === 'Quest') return 2.5;
     if (c.type === 'Location') return locsOf(p).length ? 1.2 : 2.6;              // Location (Set drums): eine offene lohnt, weitere kaum
-    if (!cardMatchesPlayer(c, p) || !talentReqOk(c, p.hero)) return 0.5;
+    if (!cardMatchesPlayer(c, p) || !talentReqOk(c, deckHeroOf(p))) return 0.5;
     const R = p.resources.length, cost = c.xCost ? 4 : (c.cost || 0);
     let v = awp(s, p.id, 'card') + Math.min(cost, 8) * 0.18;
     // Noch nicht spielbar: je Zug Wartezeit 15 % weniger (ab dem nächsten Zug mit einer Ressource mehr). Vorher zog die KI erst
@@ -409,7 +409,7 @@ function wantResource(s, p) {
 // früh sind sehr teure Karten (7–8 bei 2–3 Ressourcen) nutzlos, spät (ab 5 Ressourcen) billige Karten.
 function resourceKeepValue(s, p, c) {
     if (!c) return 0;
-    if (!cardMatchesPlayer(c, p) || !talentReqOk(c, p.hero)) return -10;   // unspielbar: zuerst weg
+    if (!cardMatchesPlayer(c, p) || !talentReqOk(c, deckHeroOf(p))) return -10;   // unspielbar: zuerst weg
     const R = p.resources.length + 1, cost = c.xCost ? 4 : (c.cost || 0);
     let v = 5 + cost * 0.3 + (c.type === 'Ally' ? 0.8 : 0);
     if (cost > R + 2) v -= (cost - R - 2) * 1.5;                         // zu teuer für die nächsten Züge

@@ -82,7 +82,7 @@ const heirlooms16 = c => (c && c.counters && c.counters.heirloom) || 0;
 // Die Karte kommt als Ressource auf die Kette; Quests/Locations dürfen offen gelegt werden (Kosten fürs offene Legen wie üblich).
 function extraRes16(s, pid, o = {}) {
     const p = me(s, pid); if (!p.deck.length) return;
-    const id = p.deck[p.deck.length - 1]; L(s, tr`👁 ${p.hero.name} deckt auf: ${CARDS[id].name}`, '', pid);
+    const id = p.deck[p.deck.length - 1]; L(s, tr`👁 ${p.hero.name} deckt auf: ${CARDS[id].name}`, '', pid); fxReveal(s, pid, id, o.src || CARDS[id].name);
     const a = { pid, id, exh: !!o.exhausted, src: o.src || '' };
     if (o.may) yesNo(s, pid, tr`${a.src}: ${CARDS[id].name} als zusätzliche Ressource legen?`, a.src, 'E:extraRes16', a, true);
     else q(s, { op: 'call', k: 'E:extraRes16', a, v: 1 });
@@ -738,7 +738,7 @@ FX[14205] = {};
 QUEST_COST_MODS.push((s, p) => { const n = alliesOf(p).filter(c => c.id === 14205 && active(s, c) && ctrlOf(s, c) === p.id).length; if (!n) return 0; return n * partyOf(p).filter(c => ctrlOf(s, c) === p.id && (isClassChar(c, 'Druid') || isClassChar(c, 'Hunter'))).length; });
 // Emerald Lifewarden: "You can place an additional resource on each of your turns. <p> Stash: Reveal the top card of your deck. If it's a quest, put it into your hand."
 FX[14206] = fxMix({ aura: { resAllow: (s, src, sp, pid) => pid === sp ? 1 : 0 } }, stash16(tr('Oberste Karte aufdecken: Quest auf die Hand'), (s, a) => { const p = me(s, a.pid); if (!p.deck.length) return; const id = p.deck[p.deck.length - 1];
-    L(s, tr`👁 ${p.hero.name} deckt auf: ${CARDS[id].name}`, '', a.pid); if (CARDS[id].type === 'Quest') { p.deck.pop(); p.hand.push(makeCardInst(id, false, p.deckOwner || a.pid)); } }));
+    L(s, tr`👁 ${p.hero.name} deckt auf: ${CARDS[id].name}`, '', a.pid); fxReveal(s, a.pid, id, 'Emerald Lifewarden', 'reveal', { to: CARDS[id].type === 'Quest' ? 'hand' : 'deck' }); if (CARDS[id].type === 'Quest') { p.deck.pop(); p.hand.push(makeCardInst(id, false, p.deckOwner || a.pid)); } }));
 // Emerald Soldier: "… this ally heals 2 damage from target hero or ally."
 FX[14207] = fxMix(resDown16(14207, 'go'), { k: { go: (s, a) => mustPick(s, a.pid, tr('Emerald Soldier: heile 2'), 'Emerald Soldier', targetCands(s, a.pid, { char: true }), '14207:do', a, u => ctrlOf(s, findCharacter(s, u)) === a.pid ? findCharacter(s, u).damage : -3),
     do: (s, a, v) => { if (v && findCharacter(s, a.uid)) heal(s, a.uid, v, 2); } } });
@@ -872,7 +872,7 @@ FX[14250] = { on: { dmg: (s, c, d, pid) => { if (d.amt > 0 && (d.weapons || []).
 // QUESTS (251–268) und LOCATIONS (269–270)
 // ============================================================================
 // "Reward: Reveal the top five cards of your deck. Put a revealed <X> into your hand and the rest on the bottom of your deck."
-const reveal5_16 = (id, pred, label) => ({ reward: (s, pid) => { const p = me(s, pid), top = topN16(p, 5); if (!top.length) return; L(s, tr`👁 ${p.hero.name} deckt auf: ${top.map(x => CARDS[x].name).join(', ')}`, '', pid);
+const reveal5_16 = (id, pred, label) => ({ reward: (s, pid) => { const p = me(s, pid), top = topN16(p, 5); if (!top.length) return; L(s, tr`👁 ${p.hero.name} deckt auf: ${top.map(x => CARDS[x].name).join(', ')}`, '', pid); fxReveal(s, pid, top, CARDS[id].name, 'reveal', { skip: pid });
         const opts = top.map((x, i) => ({ x, i })).filter(e => pred(CARDS[e.x])).map(e => ({ label: CARDS[e.x].name, v: e.i, card: e.x, ai: CARDS[e.x].cost || 0 }));
         if (!opts.length) { q(s, { op: 'call', k: 'E:reveal5_16', a: { pid, n: top.length }, v: -1 }); return; }
         ask(s, { pid, prompt: tr`${CARDS[id].name}: Welche Karte (${label}) auf die Hand?`, src: CARDS[id].name, show: top, opts, k: 'E:reveal5_16', a: { pid, n: top.length } }); } });

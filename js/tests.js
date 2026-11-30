@@ -3721,6 +3721,64 @@ function runRuleTests() {
         s.queue.push({ op: 'turn', step: 'ready' }); process(s); autoResolve(s);
         assert(!r.exhausted, 'Thud!: Ressource auch im übernächsten Ready-Schritt nicht bereit');
     });
+    test(284, "Master Hero (CR 100.2a/b, 301.4a): nach Kel'Thuzad bleiben Krieger-/Fury-Karten spielbar; Goblin Rocket Launcher: Schaden = Kosten der entfernten Karte, Holy Shock verhindert 4, Blessing of Trials alles, mit Lionheart Helm nichts", () => {
+        const s = newGameState(8016, [192], 7002, [192]); s.turn = 6; s.activePlayer = 2; s.lastTurnOf = { 1: 5, 2: 6 }; s.placedResource = true; s.phase = 'main'; s.real = false; s.humans = [];
+        const p = P(s, 2); p.hand = []; p.resources = []; res(s, 2, 10); P(s, 1).allies = [];
+        const kt = makeCardInst(11021, false, 2); becomeHero(s, p, kt); process(s); autoResolve(s); refreshDisplay(s);
+        assert(p.hero.name === "Kel'Thuzad", 'Held ist nicht Kel\'Thuzad');
+        for (const id of [10078, 11104, 4118]) { const e = canPlayCard(s, 2, makeCardInst(id, false, 2)); assert(!e || !/match|passt/.test(e), `${CARDS[id].name} nach Kel'Thuzad: ${e}`); }
+        // Rocket Launcher gegen Holy Combo
+        const shot = (top, o = {}) => {
+            const g = newGameState(8016, [192], 7002, [192]); g.turn = 6; g.activePlayer = 2; g.real = false; g.humans = [];
+            const al = put(g, 1, 6147); const rl = put(g, 2, 3803); P(g, 2).deck = [top];
+            if (o.helm) put(g, 2, 297);
+            if (o.shock) addTM(al, { k: 'shield', v: 4, turn: g.turn });
+            if (o.trials) { const b = put(g, 1, 7044, { attachedTo: al.uid }); b.trial = g.turn; }
+            FX[3803].powers[0].resolve(g, { pl: 2, targets: [[al.uid]] }); process(g); autoResolve(g);
+            assert(P(g, 2).removed.some(c => c.id === top), 'Rocket Launcher: Karte nicht entfernt');
+            const a = P(g, 1).allies.find(x => x.uid === al.uid); return a ? a.damage || 0 : 'tot';
+        };
+        assert(shot(4118) === 'tot', 'Rocket Launcher (Kosten 3) gegen Kyria (3 Leben)');
+        assert(shot(4118, { shock: true }) === 0, 'Holy Shock verhindert 3 von 3 nicht');
+        assert(shot(10177, { shock: true }) === 'tot', 'Holy Shock verhindert mehr als 4 (Kosten 7)');
+        assert(shot(10177, { trials: true }) === 0, 'Blessing of Trials verhindert Rocket-Schaden nicht');
+        assert(shot(4118, { shock: true, helm: true }) === 'tot', 'Lionheart Helm: Rocket-Schaden trotzdem verhindert');
+    });
+    test(285, 'Aufdecken sichtbar (CR 415.7a/b, "reveal"): echte Partie meldet aufgedeckte und offen entfernte Karten an die Anzeige (fxReveal), Simulation nicht; verdeckt Entferntes und bloß Angesehenes nicht', () => {
+        const mk = real => { const s = newGameState(8016, [192], 7002, [192]); s.turn = 6; s.activePlayer = 1; s.phase = 'main'; s.real = real; s.humans = []; s.fxq = [];
+            P(s, 1).deck = [192, 4118, 10177]; P(s, 2).deck = [192, 6109, 11104]; return s; };
+        const revs = s => (s.fxq || []).filter(e => e.t === 'reveal');
+        const log0 = addLog; globalThis.addLog = () => {};                                // echte Partie schreibt ins Log (DOM) – hier stumm
+        try {
+        // Goblin Rocket Launcher: offen entfernt, vor dem Schaden
+        let s = mk(true); const al = put(s, 2, 6147);
+        FX[3803].powers[0].resolve(s, { pl: 1, targets: [[al.uid]] }); process(s); autoResolve(s);
+        let r = revs(s); assert(r.length === 1 && r[0].kind === 'removed' && r[0].ids[0] === 10177, 'Rocket Launcher: ' + JSON.stringify(r));
+        const iR = s.fxq.indexOf(r[0]), iD = s.fxq.findIndex(e => e.t === 'dmg');
+        assert(iD < 0 || iR < iD, 'Rocket Launcher: Anzeige erst nach dem Schaden');
+        // Simulation / KI-Kopie: keine Anzeige-Ereignisse
+        s = mk(false); FX[3803].powers[0].resolve(s, { pl: 1, targets: [[put(s, 2, 6147).uid]] }); process(s); autoResolve(s);
+        assert(!revs(s).length, 'Rocket Launcher in der Simulation meldet Anzeige');
+        // Pick Pocket: Hand des Gegners aufgedeckt
+        s = mk(true); P(s, 2).hand = []; hand(s, 2, 6109); hand(s, 2, 4118);
+        FX[2071].k.named(s, { pid: 1, opp: 2 }, 'Pummel'); process(s); autoResolve(s);
+        r = revs(s); assert(r.length === 1 && r[0].kind === 'hand' && r[0].pid === 2 && r[0].ids.length === 2, 'Pick Pocket: ' + JSON.stringify(r));
+        // Sayge / Darkmoon Card: Madness (dmfRemoveTop): oberste Karte des Gegners offen entfernt
+        s = mk(true); dmfRemoveTop(s, 1, 'Sayge'); r = revs(s);
+        assert(r.length === 1 && r[0].pid === 2 && r[0].ids[0] === 11104 && r[0].kind === 'removed', 'Sayge: ' + JSON.stringify(r));
+        // Keys to the Armory: sagt "reveal it" → Anzeige; Meeting Stone ("search", ohne reveal) → keine
+        s = mk(true); P(s, 1).deck = [297, 192]; EK.searchDo(s, { pid: 1, src: 'Keys to the Armory', n: 1, dest: 'hand' }, 297);
+        r = revs(s); assert(r.length === 1 && r[0].ids[0] === 297 && r[0].skip === 1, 'Keys to the Armory: ' + JSON.stringify(r));
+        s = mk(true); P(s, 1).deck = [297, 192]; EK.searchDo(s, { pid: 1, src: 'Meeting Stone', n: 1, dest: 'hand' }, 297);
+        assert(!revs(s).length, 'Meeting Stone (ohne reveal) meldet Anzeige');
+        // Liar's Tongue Gloves: verdeckt entfernt → erst beim Aufdecken nach dem Raten
+        s = mk(true); P(s, 1).hand = []; const lc = P(s, 1).hand[hand(s, 1, 4118)];
+        FX[3204].k.rm(s, { pid: 1, t: 'Ability' }, lc.uid);
+        assert(!revs(s).length, "Liar's Tongue Gloves: verdeckt entfernte Karte angezeigt");
+        FX[3204].k.guess(s, { pid: 1, t: 'Ability', uid: lc.uid }, 1); process(s); autoResolve(s);
+        r = revs(s); assert(r.length === 1 && r[0].ids[0] === 4118, "Liar's Tongue Gloves: nach dem Raten nicht aufgedeckt " + JSON.stringify(r));
+        } finally { globalThis.addLog = log0; }
+    });
     test(283, 'Quest-Leuchten: Belohnung ohne Wirkung (Finkle Einhorn ohne Ally mit Kosten ≤ 2 im Friedhof) erkannt, Abschließen bleibt erlaubt', () => {
         const s = fresh(); res(s, 1, 4); res(s, 1, 1, 1316); P(s, 1).graveyard = [];
         const q = P(s, 1).resources.find(r => r.card.id === 1316);

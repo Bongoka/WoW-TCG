@@ -283,7 +283,7 @@ FX[13079] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid && c.type
         hit: (s, a, v) => { if (v) heroDmg(s, a.pid, v, a.n, 'Shadow', { ability: false }); } } };
 FX[13080] = { resolve: (s, it) => { const p = me(s, it.pl); const types = ['Felhunter', 'Imp', 'Succubus', 'Voidwalker']; const got = [];
     for (const t of types) { const i = p.deck.findIndex(id => isAllyCard(CARDS[id]) && hasType(CARDS[id], t)); if (i >= 0) got.push(p.deck.splice(i, 1)[0]); }
-    s._hidden = true; L(s, tr`Nether Rift deckt auf: ${got.map(id => CARDS[id].name).join(', ') || '–'}`, '', it.pl);
+    s._hidden = true; L(s, tr`Nether Rift deckt auf: ${got.map(id => CARDS[id].name).join(', ') || '–'}`, '', it.pl); fxReveal(s, it.pl, got, 'Nether Rift', 'reveal', { to: got.length === 4 ? 'hand' : 'deck' });
     if (got.length === 4) got.forEach(id => p.hand.push(makeCardInst(id, false, it.pl))); else p.deck.push(...got); shuffleInPlace(p); } };
 
 // ============================================================================
@@ -360,7 +360,7 @@ EK.lookTop14 = (s, a, v) => { if (!v) return; const p = me(s, v); if (!p.deck.le
     ask(s, { pid: a.pid, prompt: tr`${a.src}: oberste Karte ist ${CARDS[id].name} – in den Friedhof legen?`, src: a.src, show: [id], opts: [{ label: tr('In den Friedhof'), v: 1, ai: v === a.pid ? ((CARDS[id].cost || 0) >= 5 ? 1 : -1) : (CARDS[id].cost || 0) }, { label: tr('Liegen lassen'), v: 0, ai: 0 }], k: 'E:lookTop14Do', a: { t: v }, auto: false }); };
 EK.lookTop14Do = (s, a, v) => { if (v) millN(s, a.t, 1); };
 FX[13112] = fxMix({ on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 13112, k: 'look', a: { pid } }); } }, k: { look: lookTopMill(13112, 'any') } },
-    deathRattle((s, a) => { const tops = allPl(s).filter(p => p.deck.length).map(p => ({ pid: p.id, id: p.deck[p.deck.length - 1] })); L(s, tr`Pathfinder Fansal deckt auf: ${tops.map(t => CARDS[t.id].name).join(', ') || '–'}`, '', a.pid);
+    deathRattle((s, a) => { const tops = allPl(s).filter(p => p.deck.length).map(p => ({ pid: p.id, id: p.deck[p.deck.length - 1] })); L(s, tr`Pathfinder Fansal deckt auf: ${tops.map(t => CARDS[t.id].name).join(', ') || '–'}`, '', a.pid); tops.forEach(t => fxReveal(s, t.pid, t.id, 'Pathfinder Fansal', 'reveal', { to: 'deck' }));
         tops.forEach(t => yesNo(s, a.pid, tr`Pathfinder Fansal: ${CARDS[t.id].name} in den Friedhof legen?`, 'Pathfinder Fansal', 'E:fansal14', { t: t.pid, id: t.id }, t.pid !== a.pid)); }));
 EK.fansal14 = (s, a, v) => { const p = me(s, a.t); if (v && p.deck.length && p.deck[p.deck.length - 1] === a.id) millN(s, a.t, 1); };
 INSTANT_EXTRA.push((s, p, card) => p.hand.includes(card) && (isClassCardData(card, 'Mage') || (card.allowedClasses || []).includes('Mage') || (card.type === 'Master Hero' && card.class === 'Mage')) && alliesOf(p).some(a => a.id === 13115 && active(s, a)));

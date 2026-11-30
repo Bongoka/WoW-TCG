@@ -131,7 +131,7 @@ FX[10031] = { resolve: (s, it) => { readyCard(s, heroOf(s, it.pl)); const l = me
     k: { do: (s, a, v) => { const w = findCharacter(s, v); if (!w) return; readyCard(s, w); if (!w.exhausted) addTM(w, { k: 'strikeLess', v: 10, turn: s.turn }); } } };
 FX[10032] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 10032, k: 'ask', a: { pid } }); } },
     k: { ask: (s, a) => { const o = foe(s, a.pid); if (o.deck.length) yesNo(s, a.pid, tr('Track Hidden: Gegner deckt die oberste Karte auf?'), 'Track Hidden', '10032:rev', a, true); },
-        rev: (s, a, v) => { if (!v) return; const o = foe(s, a.pid), id = o.deck[o.deck.length - 1]; if (!id) return; L(s, tr`Track Hidden: ${CARDS[id].name} aufgedeckt.`, '', a.pid);
+        rev: (s, a, v) => { if (!v) return; const o = foe(s, a.pid), id = o.deck[o.deck.length - 1]; if (!id) return; L(s, tr`Track Hidden: ${CARDS[id].name} aufgedeckt.`, '', a.pid); fxReveal(s, o.id, id, 'Track Hidden', 'reveal', { skip: a.pid, to: 'deck' });
             ask(s, { pid: a.pid, prompt: tr`Track Hidden: ${CARDS[id].name} unter sein Deck legen?`, src: 'Track Hidden', opts: [{ label: tr('Unter das Deck'), v: 1, card: id, ai: CARDS[id].cost || 1 }, { label: tr('Oben lassen'), v: 0, card: id, ai: 1 }], k: '10032:do', a }); },
         do: (s, a, v) => { const o = foe(s, a.pid); if (v && o.deck.length) o.deck.unshift(o.deck.pop()); } } };
 FX[10033] = { enterTrig: (s, c, pid) => mayPick(s, pid, tr('Brittilize: Ziel-Rüstung zerstören?'), 'Brittilize', targetCands(s, pid, { armor: true }), 'E:optDestroy', {}, u => ctrlOf(s, findCharacter(s, u)) === pid ? -5 : 3),
@@ -500,7 +500,7 @@ FX[10186] = staffKill(10186, 'Alliance', ['Frost']);
 // QUESTS (187–201)
 // ============================================================================
 FX[10187] = { reward: (s, pid) => { drawCards(s, me(s, pid), 1); addPE(s, pid, { k: 'questLess', v: 4 }); addHonorMay(s, pid); } };
-FX[10188] = { reward: (s, pid) => { const p = me(s, pid); const n = Math.min(3, p.deck.length); const ids = p.deck.splice(p.deck.length - n, n).reverse(); L(s, tr`👁 ${p.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ') || '–'}`);
+FX[10188] = { reward: (s, pid) => { const p = me(s, pid); const n = Math.min(3, p.deck.length); const ids = p.deck.splice(p.deck.length - n, n).reverse(); L(s, tr`👁 ${p.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ') || '–'}`); fxReveal(s, pid, ids, 'Call to Arms: Arathi Basin');
         const take = ids.filter(id => { const c = CARDS[id]; return c.type === 'Ability' || isAllyCard(c) || isEquip(c); }); take.forEach(id => p.hand.push(makeCardInst(id, false, p.id))); putBottom(s, p.id, ids.filter(id => !take.includes(id))); addHonorMay(s, pid); } };
 FX[10189] = { questCond: myTurnQuest, reward: (s, pid) => { drawCards(s, me(s, pid), 1); q(s, { op: 'call', k: '10189:ask', a: { pid } }); },
     k: { ask: (s, a) => { mustPick(s, a.pid, tr('Eye of the Storm: Ziel kann im nächsten Bereitmachen nicht bereit werden'), 'Call to Arms: Eye of the Storm', targetCands(s, a.pid, { char: true }), '10189:do', a); addHonorMay(s, a.pid); },

@@ -452,7 +452,39 @@ button.danger { color: #e6a3a3; border-color: #7a2d2d; }
 /* Mehrfachauswahl (pickMany): markiert = grün, Zähler über den Karten */
 .cm-card.cm-sel .card-visual { box-shadow: 0 0 0 0.9cqw #22c55e, 0 0 4cqw rgba(34,197,94,.8); }
 .cm-card.cm-sel { transform: translateY(-6px); }
+.cm-card.cm-dim { cursor: default; opacity: .45; filter: grayscale(1); }
+.cm-card.cm-dim:hover { transform: none; }
+.cm-card.cm-dim:hover .card-visual { box-shadow: none; }
+/* Oberste Karten aufdecken (ui.js lookFx): Reihe in der Mitte, unpassende grau und kleiner, passende mit Schein (einmalig, kein Dauerleuchten) */
+.look-fx { position: fixed; left: 0; right: 0; z-index: 9750; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.look-fx-row { display: flex; gap: 14px; justify-content: center; perspective: 900px; }
+.look-fx-card { position: relative; width: var(--lw); transition: opacity .45s, filter .45s, scale .45s; filter: drop-shadow(0 14px 30px rgba(0,0,0,.8)); }
+.look-fx-card .card-wrapper { width: 100%; }
+.look-fx-card.look-no { opacity: .35; filter: grayscale(1) brightness(.7); scale: .86; }
+.look-fx-card.look-ok { scale: 1.06; }
+.look-fx-glow { position: absolute; inset: -6px; border-radius: 8%; opacity: 0; transition: opacity .45s; box-shadow: 0 0 0 3px #facc15, 0 0 26px 8px rgba(250,204,21,.7); }
+.look-fx-card.look-ok .look-fx-glow { opacity: 1; }
+.look-fx-cap { padding: 4px 14px; border-radius: 12px; background: rgba(10,8,6,.85); border: 1px solid var(--gold-dark); color: var(--gold); font-weight: 700; font-size: 15px; white-space: nowrap; }
+.look-fx-cap { transition: opacity .3s; }
+/* Einzige Möglichkeit (ui.js autoPickFx): vier goldene Ecken rasten auf der Karte ein, kurzer Lichtblitz – einmalig */
+.auto-lock { position: fixed; z-index: 9760; pointer-events: none; }
+.auto-lock i { position: absolute; width: 26%; height: 20%; border: 0 solid #fde047; filter: drop-shadow(0 0 6px rgba(250,204,21,.9)); }
+.auto-lock .al-tl { left: 0; top: 0; border-left-width: 4px; border-top-width: 4px; border-top-left-radius: 10px; }
+.auto-lock .al-tr { right: 0; top: 0; border-right-width: 4px; border-top-width: 4px; border-top-right-radius: 10px; }
+.auto-lock .al-bl { left: 0; bottom: 0; border-left-width: 4px; border-bottom-width: 4px; border-bottom-left-radius: 10px; }
+.auto-lock .al-br { right: 0; bottom: 0; border-right-width: 4px; border-bottom-width: 4px; border-bottom-right-radius: 10px; }
+.auto-lock-flash { position: absolute; inset: 6px; border-radius: 7%; opacity: 0; mix-blend-mode: screen;
+  background: radial-gradient(ellipse at center, rgba(255,240,170,.55), rgba(250,204,21,.15) 65%, transparent 85%); box-shadow: 0 0 0 3px #fde047, 0 0 28px 10px rgba(250,204,21,.75); }
 .cm-multi-count { margin-top: 6px; font-weight: 700; color: #86efac; }
+/* Karte benennen: Suchfeld, Treffer als Kartenbilder */
+.cm-name-search { margin-top: 10px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.cm-name-search input { width: min(320px, 80vw); padding: 7px 12px; border-radius: 8px; border: 1px solid var(--gold-dark); background: rgba(0,0,0,.5); color: #f5e6c0; font-size: 15px; }
+.cm-name-results { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-height: 46vh; overflow-y: auto; }
+.cm-name-results .card-wrapper { --cw: clamp(80px, 7vw, 120px); }
+.cm-name-none { color: #a8a29e; font-style: italic; }
+/* Schaden verteilen: zugeteilter Schaden auf dem Ziel */
+.div-badge { position: absolute; right: 6%; top: 4%; z-index: 30; min-width: 30px; height: 30px; padding: 0 6px; border-radius: 15px; display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 35% 30%, #f87171, #b91c1c); border: 2px solid #fecaca; color: #fff; font-weight: 900; font-size: 16px; box-shadow: 0 0 10px rgba(239,68,68,.8); pointer-events: none; }
 /* Mehrfachauswahl auf dem Spielfeld: markierte Karten grün (statt des gelben Zielrands) */
 .multi-picked .card-visual, .multi-picked.card-visual { box-shadow: 0 0 0 3px #22c55e, 0 0 14px rgba(34,197,94,.9) !important; }
 .multi-picked { transform: translateY(-4px); }

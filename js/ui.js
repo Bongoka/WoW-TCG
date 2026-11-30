@@ -1357,6 +1357,136 @@ function rewardHint(r, card, uid) {
     glow.animate([{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 0.35, offset: 0.5 }, { opacity: 0.9, offset: 0.7 }, { opacity: 0 }], { duration: 2000 });
     if (typeof sfx !== 'undefined') sfx.play('draw');
 }
+// Aufgedeckte Karten (engine.js fxReveal – "reveal", offen aus dem Spiel entfernt CR 415.7a, Hand aufgedeckt): fliegen von der
+// Ablage ihres Besitzers in eine Reihe in der Mitte (Layout wie lookFx), Quelle als Beschriftung, danach zur Hand / zurück.
+// Wer sie schon im Auswahlfenster sieht (e.skip, Mensch an diesem Gerät), bekommt keine zweite Anzeige. Rückgabe: Wartezeit bis zu den Wirkungen.
+const REVEAL_IN = 520, REVEAL_HOLD = 1300, REVEAL_MAX = 8;
+function revealFx(e) {
+    const all = (e.ids || [e.id]).filter(id => CARDS[id]); if (!all.length) return 0;
+    if (e.skip && isHuman(G, e.skip) && !G.hotseat) return 0;
+    const ids = all.slice(0, REVEAL_MAX), mine = e.pid === 1;
+    const pile = document.getElementById(`p${mine ? 1 : 2}-deck-stack`), pr = pile && pile.getBoundingClientRect();
+    const from = pr && pr.width ? pr : { left: innerWidth / 2 - 50, top: mine ? innerHeight + 20 : -160, width: 100, height: 140 };
+    const w = Math.round(Math.max(60, Math.min(ids.length === 1 ? 300 : 200, innerHeight * (ids.length === 1 ? 0.46 : 0.36) / 1.4, (innerWidth - 32) / ids.length - 14)));
+    const box = document.createElement('div'); box.className = 'look-fx';
+    box.style.cssText = `top:${Math.round(innerHeight * 0.42 - w * 0.7)}px;--lw:${w}px;`;
+    const cap = document.createElement('div'); cap.className = 'look-fx-cap';
+    const more = all.length > ids.length ? ` (+${all.length - ids.length})` : '';
+    cap.textContent = (e.kind === 'removed' ? tr`${e.src}: aus dem Spiel entfernt` : e.kind === 'hand' ? tr`${e.src}: Hand aufgedeckt`
+        : all.length > 1 ? tr`${e.src}: ${all.length} Karten aufgedeckt` : tr`${e.src}: aufgedeckt`) + more;
+    const row = document.createElement('div'); row.className = 'look-fx-row';
+    const nodes = ids.map((id, i) => {
+        const slot = document.createElement('div'); slot.className = 'look-fx-card';
+        const n = createCardDOM({ ...CARDS[id], uid: 'rvfx_' + i + '_' + id, damage: 0, exhausted: false }, false); n.classList.add('no-fx'); n.style.setProperty('--cw', w + 'px');
+        slot.appendChild(n); row.appendChild(slot); return slot;
+    });
+    box.append(cap, row); document.body.appendChild(box);
+    if (typeof sfx !== 'undefined') sfx.play('draw');
+    const toward = (el, t) => { const r = el.getBoundingClientRect(); return `translate(${t.left + t.width / 2 - (r.left + r.width / 2)}px, ${t.top + t.height / 2 - (r.top + r.height / 2)}px) scale(${Math.max(0.15, Math.min(0.45, t.width / r.width))})`; };
+    nodes.forEach((el, i) => el.animate([{ transform: `${toward(el, from)} rotateY(90deg)`, opacity: 0.3 }, { transform: 'none', opacity: 1 }],
+        { duration: REVEAL_IN, delay: i * 70, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }));
+    const tOut = REVEAL_IN + ids.length * 70 + REVEAL_HOLD;
+    setTimeout(() => {                                                                     // danach zur Hand (aufgedeckt und genommen) bzw. zurück zur Ablage/zum Deck
+        const hand = e.to === 'hand' && document.getElementById(mine ? 'bot-hand' : 'top-hand'), hr = hand && hand.getBoundingClientRect();
+        const dest = hr && hr.width ? hr : from;
+        cap.style.opacity = '0';
+        nodes.forEach(el => el.animate([{ transform: 'none', opacity: 1 }, { transform: toward(el, dest), opacity: 0.3 }], { duration: 450, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' }));
+        setTimeout(() => box.remove(), 500);
+    }, tOut);
+    return tOut;
+}
+// Oberste Karten ansehen/aufdecken und eine nehmen (EK.lookPick): alle Karten fliegen vom Deck in eine Reihe, kurz alle zeigen,
+// dann werden die unpassenden grau, die passenden leuchten. e.pick: der Mensch wählt danach selbst (das Auswahlfenster wartet so
+// lange, UI.lookHold); sonst e.taken = genommene Karte (Index, −1 = keine) – sie fliegt zur Hand, der Rest unter das Deck.
+const LOOK_IN = 480, LOOK_ALL = 900, LOOK_SORT = 650, LOOK_OUT = 1100;
+function lookFx(e) {
+    const ids = e.ids || []; if (!ids.length) return 0;
+    const ok = new Set(e.ok || []), mine = e.pid === 1;
+    const pile = document.getElementById(`p${mine ? 1 : 2}-deck-stack`), pr = pile && pile.getBoundingClientRect();
+    const from = pr && pr.width ? pr : { left: innerWidth / 2 - 50, top: mine ? innerHeight + 20 : -160, width: 100, height: 140 };
+    const w = Math.round(Math.max(60, Math.min(200, innerHeight * 0.36 / 1.4, (innerWidth - 32) / ids.length - 14)));
+    const box = document.createElement('div'); box.className = 'look-fx';
+    box.style.cssText = `top:${Math.round(innerHeight * 0.42 - w * 0.7)}px;--lw:${w}px;`;
+    const cap = document.createElement('div'); cap.className = 'look-fx-cap';
+    cap.textContent = tr`${e.src}: ${ids.length} Karten aufgedeckt`;
+    const row = document.createElement('div'); row.className = 'look-fx-row';
+    const nodes = ids.map((id, i) => {
+        const slot = document.createElement('div'); slot.className = 'look-fx-card';
+        const n = createCardDOM({ ...CARDS[id], uid: 'lkfx_' + i + '_' + id, damage: 0, exhausted: false }, false); n.classList.add('no-fx'); n.style.setProperty('--cw', w + 'px');
+        const glow = document.createElement('div'); glow.className = 'look-fx-glow';
+        slot.append(glow, n); row.appendChild(slot); return slot;
+    });
+    box.append(cap, row); document.body.appendChild(box);
+    if (e.pick) UI.lookHold = true;
+    if (typeof sfx !== 'undefined') sfx.play('draw');
+    const away = el => { const r = el.getBoundingClientRect(); return `translate(${from.left + from.width / 2 - (r.left + r.width / 2)}px, ${from.top + from.height / 2 - (r.top + r.height / 2)}px) scale(${Math.max(0.15, from.width / r.width)})`; };
+    nodes.forEach((el, i) => el.animate([{ transform: `${away(el)} rotateY(90deg)`, opacity: 0.3 }, { transform: 'none', opacity: 1 }],
+        { duration: LOOK_IN, delay: i * 70, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }));
+    const tSort = LOOK_IN + ids.length * 70 + LOOK_ALL;
+    setTimeout(() => {                                                                     // aussortieren: unpassende grau, passende leuchten
+        if (!ok.size) cap.textContent = tr`${e.src}: keine passende Karte`;
+        else if (e.pick) cap.textContent = tr`${e.src}: Wähle eine Karte`;
+        nodes.forEach((el, i) => el.classList.add(ok.has(i) ? 'look-ok' : 'look-no'));
+    }, tSort);
+    if (e.pick) {                                                                          // Mensch wählt: das Auswahlfenster übernimmt (zeigt dieselben Karten)
+        setTimeout(() => { box.remove(); UI.lookHold = false; if (G) renderPendingPanel(); }, tSort + LOOK_SORT + 250);
+        return 0;
+    }
+    const tOut = tSort + LOOK_SORT + (ok.size ? 500 : 250);
+    setTimeout(() => {                                                                     // genommene Karte zur Hand, der Rest unter das Deck
+        const hand = document.getElementById(mine ? 'bot-hand' : 'top-hand'), hr = hand && hand.getBoundingClientRect();
+        if (e.taken >= 0 && ids[e.taken] !== undefined) cap.textContent = tr`${CARDS[ids[e.taken]].name} → Hand`;
+        else if (ok.size) cap.textContent = tr`${e.src}: keine Karte genommen`;
+        nodes.forEach((el, i) => {
+            const r = el.getBoundingClientRect(), take = i === e.taken;
+            const to = take && hr && hr.width ? `translate(${hr.left + hr.width / 2 - (r.left + r.width / 2)}px, ${hr.top + hr.height / 2 - (r.top + r.height / 2)}px) scale(.45)` : away(el);
+            el.animate([{ transform: 'none', opacity: 1 }, { transform: to, opacity: take ? 0.9 : 0.25 }],
+                { duration: 520, delay: take ? 0 : 160, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' });
+        });
+        setTimeout(() => box.remove(), LOOK_OUT);
+    }, tOut);
+    return tOut + 400;
+}
+// Einzige Möglichkeit (Engine wählt sie selbst, fxEvent 'auto'): ohne Text – ein goldenes Fadenkreuz aus vier Ecken zieht sich
+// von außen auf die Karte zusammen und rastet ein (kurzes Nachfedern), dazu ein Lichtblitz auf der Karte. Nur transform/opacity, einmalig.
+function autoPickFx(e, prevRects) {
+    const node = document.querySelector(`#arena [data-uid="${e.uid}"]`);
+    let r = node ? node.getBoundingClientRect() : prevRects.get(e.uid);
+    if (!r || !r.width) return 0;
+    r = resSlotRect(node, r);
+    const box = document.createElement('div'); box.className = 'auto-lock';
+    box.style.cssText = `left:${r.left - 6}px;top:${r.top - 6}px;width:${r.width + 12}px;height:${r.height + 12}px;`;
+    ['tl', 'tr', 'bl', 'br'].forEach(c => { const k = document.createElement('i'); k.className = 'al-' + c; box.appendChild(k); });
+    const flash = document.createElement('div'); flash.className = 'auto-lock-flash'; box.appendChild(flash);
+    document.body.appendChild(box);
+    const snap = 'cubic-bezier(.2,.8,.3,1)';                                                // Kurve je Abschnitt (über die ganze Animation verblasste das Kreuz zu früh)
+    box.animate([{ transform: 'scale(1.75) rotate(-12deg)', opacity: 0, easing: snap }, { transform: 'scale(.93) rotate(0deg)', opacity: 1, offset: 0.3, easing: 'ease-out' },
+        { transform: 'scale(1.03)', opacity: 1, offset: 0.4, easing: 'ease-in-out' }, { transform: 'scale(1)', opacity: 1, offset: 0.5 }, { transform: 'scale(1)', opacity: 1, offset: 0.8, easing: 'ease-in' },
+        { transform: 'scale(1.06)', opacity: 0 }], { duration: 1200 }).finished.catch(() => {}).then(() => box.remove());
+    flash.animate([{ opacity: 0 }, { opacity: 0, offset: 0.28 }, { opacity: 1, offset: 0.36 }, { opacity: 0, offset: 0.7 }, { opacity: 0 }], { duration: 1200 });
+    if (node) node.animate([{ transform: 'none' }, { transform: 'scale(1.07)', offset: 0.34 }, { transform: 'none', offset: 0.6 }, { transform: 'none' }], { duration: 1200, composite: 'add' });
+    if (typeof sfx !== 'undefined') setTimeout(() => sfx.play('click'), 360);
+    return 480;                                                                            // Wirkungen erst, wenn das Kreuz eingerastet ist
+}
+// Deck durchsucht, nichts Passendes (fxEvent 'searchMiss'): Kartenrücken fliegt vom Deck in die Mitte, wird grau, zurück aufs Deck
+function searchMissFx(e) {
+    const mine = e.pid === 1, pile = document.getElementById(`p${mine ? 1 : 2}-deck-stack`), pr = pile && pile.getBoundingClientRect();
+    const from = pr && pr.width ? pr : { left: innerWidth / 2 - 50, top: mine ? innerHeight + 20 : -160, width: 100, height: 140 };
+    const w = Math.round(Math.min(150, innerHeight * 0.3 / 1.4));
+    const box = document.createElement('div'); box.className = 'look-fx'; box.style.cssText = `top:${Math.round(innerHeight * 0.42 - w * 0.7)}px;--lw:${w}px;`;
+    const cap = document.createElement('div'); cap.className = 'look-fx-cap'; cap.textContent = tr`${e.src}: keine passende Karte im Deck`;
+    const row = document.createElement('div'); row.className = 'look-fx-row';
+    const slot = document.createElement('div'); slot.className = 'look-fx-card'; slot.style.aspectRatio = '5 / 7';
+    const img = cardBackImg(); img.style.width = '100%'; img.style.height = '100%'; slot.appendChild(img); row.appendChild(slot);
+    box.append(cap, row); document.body.appendChild(box);
+    const r = slot.getBoundingClientRect();
+    const away = `translate(${from.left + from.width / 2 - (r.left + r.width / 2)}px, ${from.top + from.height / 2 - (r.top + r.height / 2)}px) scale(${Math.max(0.15, from.width / r.width)})`;
+    slot.animate([{ transform: away, opacity: 0.3 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    setTimeout(() => slot.classList.add('look-no'), 700);
+    setTimeout(() => { cap.style.opacity = '0'; slot.animate([{ transform: 'none', opacity: 0.35 }, { transform: away, opacity: 0.2 }], { duration: 450, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' })
+        .finished.catch(() => {}).then(() => box.remove()); }, 1900);
+    return 0;
+}
 // Gemeinsamer Ablauf: Karte groß in die Mitte, Leuchten über dem Textfeld ab glowTop (% der Kartenhöhe), umdrehen, zurück.
 // o.ms: Gesamtdauer; o.glowNode: eigenes Element, das statt des Standard-Leuchtens aufleuchtet (Quest-Belohnung)
 function flipShowAnim(node, r, uid, from, to, glowTop, o = {}) {
@@ -1401,8 +1531,13 @@ function playFxList(evs, prevRects) {
     for (let i = 0; i < evs.length; i++) {
         const e = evs[i];
         if (e.t === 'spell') { spellAt = typeof playSpellFx === 'function' ? playSpellFx(e, evs.slice(i), prevRects) : null; spellSrc = e.src; k = 0; occ = {}; continue; }
-        if (e.t === 'reward') {                                                             // Quest-Belohnung: große Stufe zeigt die Quest erst, dann ihre Wirkungen
-            const wait = rewardFx(e, prevRects), rest = evs.slice(i + 1);
+        if (e.t === 'auto' || e.t === 'searchMiss') {                                       // Einzige Möglichkeit / Suche ohne Treffer: erst zeigen
+            const wait = e.t === 'auto' ? autoPickFx(e, prevRects) : searchMissFx(e), rest = evs.slice(i + 1);
+            if (wait && rest.length) { setTimeout(() => playFxList(rest, prevRects), wait); return; }
+            continue;
+        }
+        if (e.t === 'reward' || e.t === 'reveal' || e.t === 'look') {                       // Quest-Belohnung / aufgedeckte Karte(n): erst zeigen, dann die Wirkungen
+            const wait = e.t === 'reward' ? rewardFx(e, prevRects) : e.t === 'look' ? lookFx(e) : revealFx(e), rest = evs.slice(i + 1);
             if (wait && rest.length) { setTimeout(() => playFxList(rest, prevRects), wait); return; }
             continue;
         }
@@ -2614,7 +2749,16 @@ function addUndoButton(d, add) {
 }
 // Zielmodus: gespielte Karte fliegt in die Mitte, darunter "Wähle ein Ziel!", Warnungen und Knöpfe (Abbrechen, Kein Ziel …);
 // der Pfeil geht von ihr (bzw. der Kraft-Quelle auf dem Feld) zum Mauszeiger. Klicks gehen durch auf das Feld.
+// Schaden verteilen (EK.divStep): bisher zugeteilter Schaden als Zahl auf jedem Ziel
+function renderDivBadges(d) {
+    document.querySelectorAll('.div-badge').forEach(n => n.remove());
+    const div = d && d.div !== undefined && G.chainPrep && G.chainPrep.extra && G.chainPrep.extra.div; if (!div) return;
+    Object.entries(div).forEach(([uid, n]) => document.querySelectorAll(`#arena [data-uid="${uid}"]`).forEach(node => {
+        const b = document.createElement('div'); b.className = 'div-badge'; b.textContent = n; node.appendChild(b);
+    }));
+}
 function renderAimBanner(d) {
+    renderDivBadges(d);
     let el = document.getElementById('aim-banner');
     if (!d) { if (el) el.classList.remove('show'); UI.bannerSrc = null; return; }
     if (!el) {
@@ -2631,7 +2775,8 @@ function renderAimBanner(d) {
         slot.appendChild(node); slot.classList.remove('fly-in'); void slot.offsetWidth; slot.classList.add('fly-in');
     }
     el.querySelector('.ab-title').textContent = d.limit ? (d.limit.keep === 1 ? tr('Welche Karte willst du behalten?') : tr('Welche Karte willst du zerstören?'))
-        : d.destroy ? tr('Wähle die Karte, die zerstört wird!') : d.protect ? tr('Protector einsetzen?') : d.target ? tr('Wähle ein Ziel!') : tr('Wähle eine Karte!');
+        : d.destroy ? tr('Wähle die Karte, die zerstört wird!') : d.protect ? tr('Protector einsetzen?') : d.target ? tr('Wähle ein Ziel!')
+        : d.div !== undefined ? tr`Verteile den Schaden: noch ${d.div} – klicke ein Ziel für +1` : tr('Wähle eine Karte!');
     el.querySelector('.ab-prompt').textContent = (d.limit ? d.limit.rule : d.multi ? d.prompt.replace(/\s*\(\d+\/\d+\)$/, '') : d.prompt) || '';
     if (d.multi) { el.querySelector('.ab-title').textContent = tr`Markiere bis zu ${d.multi.max - d.multi.picked} Karten!`;
         const cnt = document.createElement('div'); cnt.className = 'cm-multi-count'; cnt.textContent = tr`${d.multi.picked + multiSel(d).length}/${d.multi.max} gewählt`; el.querySelector('.ab-prompt').appendChild(cnt); }
@@ -2679,7 +2824,10 @@ function cardByName(name) {
     if (!name) return null;
     const e = inPlay(G).find(x => x.c.name === name); if (e) return e.c;
     const id = Object.keys(CARDS).find(k => CARDS[k].name === name);
-    return id ? cardOfRef(Number(id)) : null;
+    if (id) return cardOfRef(Number(id));
+    // Kurzname als Quelle (Ja/Nein-Fragen von Helden: "Landro", "Radak" …): Karte im Spiel, deren Name damit beginnt
+    const pre = n => n.startsWith(name + ' ') || n.startsWith(name + ',');
+    const e2 = inPlay(G).find(x => pre(x.c.name)); return e2 ? e2.c : null;
 }
 function cardNode(card, cls, caption) {
     const box = document.createElement("div"); box.className = cls;
@@ -2753,7 +2901,7 @@ function multiConfirm() {
 }
 function renderChoiceModal(d) {
     const m = document.getElementById("choice-modal"); if (!m) return;
-    if (!d || UI.busy) { m.style.display = 'none'; return; }
+    if (!d || UI.busy || UI.lookHold) { m.style.display = 'none'; return; }
     m.style.display = 'flex';
     const title = document.getElementById("cm-title"), ctx = document.getElementById("cm-context"), prompt = document.getElementById("cm-prompt"),
         cards = document.getElementById("cm-cards"), btns = document.getElementById("cm-buttons");
@@ -2810,6 +2958,39 @@ function renderChoiceModal(d) {
             else addButton((sel.includes(o.v) ? '✔ ' : '') + o.label, '', toggle);
         });
         addButton(sel.length ? tr`Bestätigen (${sel.length})` : tr('Keine wählen'), 'success', multiConfirm);
+        addUndoButton(d, addButton);
+        return;
+    }
+    // Karte benennen (nameOptions): bekannte Karten des Gegners als Bilder, dazu ein Suchfeld – Treffer ebenfalls als Bilder
+    if (d.opts.some(o => o.nm)) {
+        const known = d.opts.filter(o => o.nm && o.known), rest = d.opts.filter(o => !o.nm);
+        const pickName = o => chooseV(o.v);
+        known.forEach(o => addChoice(cardOfRef(o.nm), tr('bekannt'), () => pickName(o)));
+        const wrap = document.createElement('div'); wrap.className = 'cm-name-search';
+        const inp = document.createElement('input'); inp.type = 'search'; inp.placeholder = tr('Kartenname suchen …'); inp.value = UI.nameQ || '';
+        const res = document.createElement('div'); res.className = 'cm-name-results';
+        const fill = () => {
+            UI.nameQ = inp.value; res.innerHTML = '';
+            const q = inp.value.trim().toLowerCase(); if (q.length < 2) return;
+            const hits = d.opts.filter(o => o.nm && !o.known && o.v.toLowerCase().includes(q))
+                .sort((a, b) => (b.v.toLowerCase().startsWith(q) ? 1 : 0) - (a.v.toLowerCase().startsWith(q) ? 1 : 0)).slice(0, 12);
+            hits.forEach(o => { const n = cardNode(cardOfRef(o.nm), 'cm-card'); n.onclick = (ev) => { ev.stopPropagation(); UI.nameQ = ''; pickName(o); }; res.appendChild(n); });
+            if (!hits.length) { const x = document.createElement('div'); x.className = 'cm-name-none'; x.textContent = tr('Keine Karte gefunden'); res.appendChild(x); }
+        };
+        inp.oninput = fill; wrap.append(inp, res); prompt.appendChild(wrap); fill();
+        setTimeout(() => { if (document.activeElement !== inp && matchMedia('(pointer: fine)').matches) inp.focus(); }, 0);
+        rest.forEach(o => addButton(o.label, o.v === '__cancel' ? 'danger' : '', () => chooseV(o.v)));
+        addUndoButton(d, addButton);
+        return;
+    }
+    // Oberste Karten (EK.lookPick): alle angesehenen Karten in Deckreihenfolge, unpassende ausgegraut, wählbare leuchten
+    if (d.look) {
+        d.look.forEach((id, i) => {
+            const o = d.opts.find(x => x.v === i);
+            if (o) addChoice(CARDS[id], '', () => chooseV(o.v), 'cm-play');
+            else cards.appendChild(cardNode(CARDS[id], 'cm-card cm-dim', tr('passt nicht')));
+        });
+        d.opts.filter(o => o.v < 0).forEach(o => addButton(o.label, '', () => chooseV(o.v)));
         addUndoButton(d, addButton);
         return;
     }

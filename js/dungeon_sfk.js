@@ -200,7 +200,7 @@ FX[sfkId(20)] = { resolve: (s, it) => q(s, { op: 'call', k: `${sfkId(20)}:ask`, 
                 opts: [{ label: tr('Aufdecken'), v: 1, ai: -10 * f }, { label: tr('5 Schaden nehmen'), v: 0, ai: -5 }], k: `${sfkId(20)}:ans`, a }); },
          ans: (s, a, v) => {
             const pid = a.pids[a.i], p = getPlayer(s, pid), res = { ...a.res };
-            if (v) { const id = p.deck[p.deck.length - 1]; res[pid] = CARDS[id].type === 'Ally' ? 'ally' : 'rev'; L(s, tr`Dangerous Gambit: ${p.hero.name} deckt ${CARDS[id].name} auf.`, '', pid); }
+            if (v) { const id = p.deck[p.deck.length - 1]; res[pid] = CARDS[id].type === 'Ally' ? 'ally' : 'rev'; L(s, tr`Dangerous Gambit: ${p.hero.name} deckt ${CARDS[id].name} auf.`, '', pid); fxReveal(s, pid, id, 'Dangerous Gambit', 'reveal', { to: 'deck' }); }
             else res[pid] = 'no';
             q(s, { op: 'call', k: `${sfkId(20)}:ask`, a: { ...a, i: a.i + 1, res } }); },
          hit: (s, a) => {

@@ -44,10 +44,10 @@ function interruptUid(s, u) { const x = (s.chain || []).find(i => i.card && i.ca
 const chainAbilitySlot = (label, pred = () => true) => (s, pid) => [{ label, cands: chainCards(s, c => c.type === 'Ability' && pred(c)), harm: true, ai: u => { const it = s.chain.find(i => i.card && i.card.uid === u); return it && isFoePid(s, pid, it.pl) ? 5 : -10; } }];
 // "Choose one: …; or draw a card. If your hero is a <Race>, you may choose both." (Quest-Belohnungen)
 function raceChoice(race, a /* {label, ai(s,pid), run(s,pid)} */) {
-    return (s, pid) => {
+    return (s, pid, r) => {
         const opts = [{ label: a.label, v: 'a', ai: a.ai ? a.ai(s, pid) : 2 }, { label: tr('Ziehe eine Karte'), v: 'b', ai: 2.5 }];
         if (heroOf(s, pid).race === race) opts.push({ label: tr`Beides (${race})`, v: 'ab', ai: 6 });
-        ask(s, { pid, prompt: tr('Belohnung: Wähle'), src: 'Quest', opts, k: 'E:raceChoiceDo', a: { pid, run: a.key }, auto: false });
+        ask(s, { pid, prompt: tr('Belohnung: Wähle'), src: r && r.card ? r.card.name : 'Quest', opts, k: 'E:raceChoiceDo', a: { pid, run: a.key }, auto: false });
     };
 }
 const RACE_CHOICE = {};
@@ -66,7 +66,7 @@ EK.divStep = (s, a) => {
     if (a.left <= 0 || T(it).length <= 1) { if (T(it).length === 1) it.extra.div[T(it)[0]] += Math.max(0, a.left); if (a.next) { q(s, { op: 'call', k: a.next, a: {} }); return; } finishPrep(s); return; }
     const opts = T(it).map(u => { const c = findCharacter(s, u); const left = c ? hpOf(s, c) - (c.damage || 0) - it.extra.div[u] : 0;
         return { label: tr`+1 an ${nameOf(s, u)} (bisher ${it.extra.div[u]})`, v: u, ai: (ctrlOf(s, c) === it.pl ? -10 : 1) + (left === 1 ? 5 : left > 0 ? 1 : -2) }; });
-    ask(s, { pid: it.pl, prompt: tr`Schaden verteilen: noch ${a.left}`, src: it.card ? it.card.name : tr('Verteilen'), opts, k: 'E:divPut', a, keep: true });
+    ask(s, { pid: it.pl, prompt: tr`Schaden verteilen: noch ${a.left}`, src: it.card ? it.card.name : tr('Verteilen'), opts, k: 'E:divPut', a, keep: true, div: a.left });   // div: Zähler auf den Zielen (ui.js)
 };
 EK.divPut = (s, a, v) => { const it = s.chainPrep; it.extra.div[v] = (it.extra.div[v] || 0) + 1; q(s, { op: 'call', k: 'E:divStep', a: { ...a, left: a.left - 1 } }); };
 // Karte namens … (Benennen): alle Kartennamen, bekannte Karten des Gegners zuerst
@@ -76,7 +76,7 @@ function nameOptions(s, pid, filter, aiFn) {
     const o = foe(s, pid); const known = new Set();
     [...o.graveyard, ...o.removed, ...alliesOf(o), ...o.hero.weapons, ...o.hero.armors, ...o.ongoing].forEach(c => { if (!c.isToken) known.add(c.name); });
     const seen = new Set(); const opts = [];
-    const add = (c, k) => { if (seen.has(c.name) || c.isToken || c.type === 'Hero' || (filter && !filter(c))) return; seen.add(c.name); opts.push({ label: c.name + (k ? ' (bekannt)' : ''), v: c.name, ai: aiFn ? aiFn(c, k) : (k ? 2 + (c.cost || 0) * 0.1 : 0) }); };
+    const add = (c, k) => { if (seen.has(c.name) || c.isToken || c.type === 'Hero' || (filter && !filter(c))) return; seen.add(c.name); opts.push({ label: c.name + (k ? tr(' (bekannt)') : ''), v: c.name, nm: c.id, known: k, ai: aiFn ? aiFn(c, k) : (k ? 2 + (c.cost || 0) * 0.1 : 0) }); };
     Object.values(CARDS).filter(c => known.has(c.name)).forEach(c => add(c, true));
     const all = Object.values(CARDS);
     if (!NAME_SORTED || NAME_SORTED.n !== all.length) NAME_SORTED = { n: all.length, list: all.sort((x, y) => x.name.localeCompare(y.name)) };
@@ -357,7 +357,7 @@ FX[1104] = { enter: (s, c, pid) => trig(s, { id: 1104, k: 'rand', a: { uid: c.ui
 FX[1105] = { modes: (s, pid) => [{ label: tr('Gegner'), v: oppId(s, pid), plFoe: true, ai: 1 }], resolve: (s, it) => q(s, { op: 'call', k: '1105:pick', a: { pid: it.pl, opp: it.mode } }),
     k: { pick: (s, a) => { const h = me(s, a.opp).hand; s._hidden = true; if (!h.length) { showHand(s, a.pid, a.opp, 'Eye of Kilrogg'); return; }
             ask(s, { pid: a.pid, prompt: tr('Eye of Kilrogg: Wähle eine Karte – sie wird aus dem Spiel entfernt'), src: 'Eye of Kilrogg', show: h.map(c => c.id), opts: h.map(c => ({ label: c.name, v: c.uid, card: c.id, ai: c.cost || 0 })), k: '1105:do', a }); },
-        do: (s, a, v) => { const p = me(s, a.opp); const c = p.hand.find(x => x.uid === v); if (!c) return; p.hand.splice(p.hand.indexOf(c), 1); p.removed.push(c); L(s, tr`${c.name} wird aus dem Spiel entfernt.`); evt(s, 'handLeft', { pid: p.id, uid: c.uid }); } } };
+        do: (s, a, v) => { const p = me(s, a.opp); const c = p.hand.find(x => x.uid === v); if (!c) return; p.hand.splice(p.hand.indexOf(c), 1); p.removed.push(c); L(s, tr`${c.name} wird aus dem Spiel entfernt.`); fxReveal(s, p.id, c, 'Eye of Kilrogg', 'removed', { skip: a.pid }); evt(s, 'handLeft', { pid: p.id, uid: c.uid }); } } };
 FX[1106] = { aura: { dmgOut: (s, src, sp, from, t, o) => from && from.uid === heroOf(s, sp).uid && o.ability ? 2 : 0,
     heal: (s, src, sp, healer, t) => healer && isChar(healer) && t.uid === heroOf(s, sp).uid ? 2 : 0 } };
 FX[1107] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 1107, k: 'add', a: { uid: c.uid } }); } },
@@ -455,7 +455,7 @@ FX[1138] = { powers: [
         resolve: (s, it) => (it.extra.list || []).forEach(u => { for (const p of allPl(s)) { const c = p.removed.find(x => x.uid === u); if (c) { p.removed.splice(p.removed.indexOf(c), 1); putIntoPlay(s, c, it.pl); } } }) }],
     k: { rem: (s, a, v) => { const c = findCharacter(s, v); const b = findCharacter(s, a.uid); if (!c) return; if (removeFromGame(s, c) && b) { b.counters = b.counters || {}; b.counters.boat = [...(b.counters.boat || []), v]; } } } };
 FX[1139] = { slots: slotChar(tr('Ziel'), false), resolve: (s, it) => { const t = T1(s, it); if (t) addTM(t, { k: 'shield', v: 2, turn: s.turn }); } };
-FX[1140] = { resolve: (s, it) => { for (const p of allPl(s)) { const ids = p.deck.slice(); L(s, tr`👁 ${p.hero.name} deckt sein Deck auf.`); const al = ids.filter(id => isAllyCard(CARDS[id]) && CARDS[id].type === 'Ally');
+FX[1140] = { resolve: (s, it) => { for (const p of allPl(s)) { const ids = p.deck.slice(); L(s, tr`👁 ${p.hero.name} deckt sein Deck auf.`); fxReveal(s, p.id, ids, 'Echoes of the Shifting Sands', 'reveal', { to: 'deck' }); const al = ids.filter(id => isAllyCard(CARDS[id]) && CARDS[id].type === 'Ally');
         p.deck = ids.filter(id => !(isAllyCard(CARDS[id]) && CARDS[id].type === 'Ally')); al.forEach(id => putIntoPlay(s, makeCardInst(id, false, p.id), p.id)); shuffleInPlace(p); } s._hidden = true; } };
 FX[1141] = { slots: (s, pid) => [{ label: tr('Schützender Ally'), cands: targetCands(s, pid, { ally: true, filter: c => !!s.battle && s.battle.protecting === c.uid }), harm: true }], resolve: (s, it) => { const t = T1(s, it); if (t) destroy(s, t); } };
 FX[1142] = { slots: slotChar(tr('3 Nahkampfschaden'), true), resolve: (s, it) => { const t = T(it)[0]; if (t) heroDmg(s, it.pl, t, 3, 'Melee'); } };
@@ -666,7 +666,7 @@ FX[1248] = { on: { exhausted: (s, c, d, pid) => { if (d.uid === c.uid) trig(s, {
     k: { ask: (s, a) => mayPick(s, a.pid, tr('Argent Defender: Karte in einem Friedhof aus dem Spiel entfernen?'), 'Argent Defender', allPl(s).flatMap(p => p.graveyard).map(c => c.uid), 'E:optRemoveGy', a, u => locate(s, u).pid === a.pid ? -1 : 1) } };
 FX[1249] = { enter: (s, c, pid) => trig(s, { id: 1249, k: 'go', a: { pid } }),
     k: { go: (s, a) => { const p = me(s, a.pid); const n = Math.min(3, p.deck.length); const ids = p.deck.splice(p.deck.length - n, n).reverse(); s._hidden = true;
-        L(s, tr`👁 ${p.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ') || '–'}`);
+        L(s, tr`👁 ${p.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ') || '–'}`); fxReveal(s, a.pid, ids, 'Belt of the Archmage');
         ids.filter(id => CARDS[id].type === 'Ability').forEach(id => p.hand.push(makeCardInst(id, false, p.id)));
         putBottom(s, p.id, ids.filter(id => CARDS[id].type !== 'Ability')); } } };
 FX[1250] = { powers: [{ key: 'eclipse', label: tr('Deck entfernen, Friedhof wird das Deck'), cost: 1, aiSkip: () => true,
@@ -753,7 +753,7 @@ FX[1290] = { questCond: onMyTurnQ, reward: raceChoice('Draenei', { key: 'allyToH
 RACE_CHOICE.manhunt = (s, pid) => ask(s, { pid, prompt: tr('Manhunt: Benenne einen Ally'), src: 'Manhunt', opts: nameOptions(s, pid, c => c.type === 'Ally'), k: '1291:named', a: { pid }, auto: false });
 FX[1291] = { questCond: onMyTurnQ, reward: raceChoice('Human', { key: 'manhunt', label: tr('Ally benennen – Ziel-Spieler wirft ihn ab'), ai: () => 1 }),
     k: { named: (s, a, name) => ask(s, { pid: a.pid, prompt: tr`Manhunt: Welcher Spieler deckt seine Hand auf? („${name}“)`, src: 'Manhunt', opts: [{ label: tr('Gegner'), v: oppId(s, a.pid), plFoe: true, ai: 1 }, { label: tr('Du selbst'), v: a.pid, plSelf: true, ai: -1 }], k: '1291:tgt', a: { ...a, name } }),
-        tgt: (s, a, v) => { const p = me(s, v); L(s, tr`👁 ${p.hero.name} deckt seine Hand auf: ${p.hand.map(c => c.name).join(', ') || '–'}`); s._hidden = true; const c = p.hand.find(x => x.name === a.name); if (c) EK.discardDo(s, {}, c.uid); } } };
+        tgt: (s, a, v) => { const p = me(s, v); L(s, tr`👁 ${p.hero.name} deckt seine Hand auf: ${p.hand.map(c => c.name).join(', ') || '–'}`); s._hidden = true; fxReveal(s, p.id, p.hand, 'Manhunt', 'hand', { to: 'hand' }); const c = p.hand.find(x => x.name === a.name); if (c) EK.discardDo(s, {}, c.uid); } } };
 FX[1292] = { reward: (s, pid) => addPE(s, pid, { k: 'recomb' }) };
 onEvt('died', (s, d) => { const sn = d.snap; if (!isAllyCard(CARDS[sn.id]) || sn.isToken) return; for (const pid of [1, 2]) { if (sn.wasCtrl === pid) continue; pes(s, pid, 'recomb').forEach(() => pushTrig(s, pid, 1292, [{ op: 'trig', id: 1292, k: 'ask', a: { pid } }])); } });
 FX[1292].k = { ask: (s, a) => mayPick(s, a.pid, tr('Operation Recombobulation: Ally aus deinem Friedhof auf die Hand?'), 'Operation Recombobulation', gyCands(s, a.pid, c => isAllyCard(c)), '1292:do', a, u => findCharacter(s, u).cost || 0),
@@ -808,7 +808,7 @@ FX[1313] = { questCond: (s, pid) => foe(s, pid).resources.length > me(s, pid).re
 FX[1314] = { reward: (s, pid) => { drawCards(s, me(s, pid), 2); q(s, { op: 'call', k: 'E:discard', a: { pid, n: 2, src: 'A Donation of Silk' } }); } };
 FX[1315] = { reward: (s, pid) => q(s, { op: 'call', k: '1315:go', a: { pid } }),
     k: { go: (s, a) => { const p = me(s, a.pid); const n = Math.min(2, p.deck.length); const ids = p.deck.splice(p.deck.length - n, n).reverse(); s._hidden = true;
-            L(s, tr`👁 ${p.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ') || '–'}`);
+            L(s, tr`👁 ${p.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ') || '–'}`); fxReveal(s, a.pid, ids, 'The Dying Balance', 'reveal', { skip: ids.length === 2 && CARDS[ids[0]].type !== CARDS[ids[1]].type ? a.pid : null, to: 'deck' });
             ids.forEach(id => { if (FX[id] && FX[id].revealedByQuest) pushTrig(s, a.pid, id, [{ op: 'call', k: 'E:drawOne', a: { pid: a.pid } }]); });
             if (ids.length === 2 && CARDS[ids[0]].type !== CARDS[ids[1]].type) { p.looking = ids; ask(s, { pid: a.pid, prompt: tr('The Dying Balance: Welche Karte auf die Hand?'), src: 'The Dying Balance', opts: ids.map((id, i) => ({ label: CARDS[id].name, v: i, card: id, ai: CARDS[id].cost || 0 })), k: 'E:lookPickDo', a: { pid: a.pid, reveal: true } }); return; }
             putBottom(s, p.id, ids); } } };
@@ -816,7 +816,7 @@ FX[1316] = { questCond: onMyTurnQ, reward: (s, pid) => mayPick(s, pid, tr('Finkl
     k: { do: (s, a, v) => { if (v) fromGyToPlay(s, v, a.pid); } } };
 FX[1317] = { reward: (s, pid) => q(s, { op: 'call', k: '1317:go', a: { pid } }),
     k: { go: (s, a) => { const p = me(s, a.pid); const n = Math.min(3, p.deck.length); const ids = p.deck.splice(p.deck.length - n, n).reverse(); s._hidden = true;
-            L(s, tr`👁 ${p.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ') || '–'}`);
+            L(s, tr`👁 ${p.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ') || '–'}`); fxReveal(s, a.pid, ids, 'The Green Hills of Stranglethorn');
             ids.forEach(id => { if (FX[id] && FX[id].revealedByQuest) pushTrig(s, a.pid, id, [{ op: 'call', k: 'E:drawOne', a: { pid: a.pid } }]); });
             ids.filter(id => CARDS[id].name === 'The Green Hills of Stranglethorn').forEach(id => p.hand.push(makeCardInst(id, false, p.id)));
             putBottom(s, p.id, ids.filter(id => CARDS[id].name !== 'The Green Hills of Stranglethorn')); } } };
