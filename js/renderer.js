@@ -41,14 +41,25 @@
                 // NEU: 0 ATK -> opacity 0
                 if (finalAtk <= 0) atkEl.style.opacity = '0';
                 atkEl.innerHTML = `<img src="Bottom Icons/${atkIcon}" alt="ATK"><span>${finalAtk}</span>`;
-                if (card.type !== 'Hero' && card.b && finalAtk > (card.b.atk || 0)) atkEl.classList.add('buffed');   // erhöhter Wert: grün
+                if (card.type !== 'Hero' && card.b) {                                         // erhöhter Wert grün, verringerter rot
+                    if (finalAtk > (card.b.atk || 0)) atkEl.classList.add('buffed');
+                    else if (finalAtk < (card.b.atk || 0)) atkEl.classList.add('debuffed');
+                }
                 statsBar.appendChild(atkEl);
-                
+
                 const hpEl = el('div', 'cfx-stat-badge hp-badge');
                 hpEl.id = 'hp-badge-' + card.uid;
                 // Schaden über dem Tod hinaus (Gift of Nature u. a.) als negativer Wert, damit Heilung sichtbar bleibt
-                const hpLeft = (card.hp || 0) - (card.damage || 0);
-                hpEl.innerHTML = `<img src="Bottom Icons/Health.png" alt="HP"><span>${hpLeft}</span>`;
+                const maxHp = card.hp || 0, dmg = card.damage || 0, hpLeft = maxHp - dmg;
+                const baseHp = card.b && card.b.hp !== undefined ? card.b.hp : maxHp;
+                if (dmg > 0 && maxHp > baseHp) {                                               // Schaden + Extra-Leben: aktuell (rot) / Maximum (grün)
+                    hpEl.classList.add('split');
+                    hpEl.innerHTML = `<img src="Bottom Icons/Health.png" alt="HP"><span><b class="hp-cur">${hpLeft}</b><b class="hp-max">/${maxHp}</b></span>`;
+                } else {
+                    hpEl.innerHTML = `<img src="Bottom Icons/Health.png" alt="HP"><span>${hpLeft}</span>`;
+                    if (dmg > 0 || maxHp < baseHp) hpEl.classList.add('debuffed');           // Schaden oder verringertes Leben: rot
+                    else if (maxHp > baseHp) hpEl.classList.add('buffed');                    // erhöhtes Leben: grün
+                }
                 if (hpLeft < 0) hpEl.classList.add('overkill');
                 statsBar.appendChild(hpEl);
             } else if (card.type === 'Weapon') {

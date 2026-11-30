@@ -69,6 +69,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-11-30', [
+            ['Leben und Angriff auf Karten eindeutiger: erhöhte Werte grün, verringerte Werte und Schaden rot; hat ein Ally Schaden und gleichzeitig Extra-Leben, steht dort „aktuell/maximal“ (z. B. 3/6)',
+             'Health and attack on cards are clearer: increased values green, reduced values and damage red; if an ally has damage and extra health at the same time, it shows "current/maximum" (e.g. 3/6)'],
             ['Quests leuchten nur noch, wenn ihre Belohnung gerade etwas bewirkt (z. B. Finkle Einhorn nur mit passendem Ally im Friedhof) – abschließen kann man sie weiterhin',
              'Quests only glow when their reward would actually do something right now (e.g. Finkle Einhorn only with a fitting ally in your graveyard) – you can still complete them'],
             ['Quest-Belohnungen sieht man jetzt: Schließt der Gegner eine Quest ab, deren Belohnung das Spielfeld verändert (Schaden, Heilung, Zerstören, Allies/Tokens ins Spiel, Abwerfen, Bereitmachen, Schlüsselwörter …), fliegt die Quest groß in die Mitte und ihr Belohnungstext leuchtet auf, erst danach wirkt sie; reine Karten-Belohnungen (z. B. „Draw a card“) und eigene Quests zeigen einen kurzen Hinweis an der Quest',
