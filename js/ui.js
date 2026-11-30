@@ -2289,41 +2289,73 @@ function markDropTargets() {
         document.getElementById("bot-allies").classList.add("dropzone-active");
     }
     document.querySelectorAll("#arena [data-uid]").forEach(el => { if (dropAllowedOn(el.dataset.uid)) el.classList.add("target-drop-valid"); });
-    if (d.kind === 'attack') heroApproachStart(d.uid);
+    if (d.kind === 'attack') heroZoneStart(d.uid);
 }
-// Angriff ziehen: der gegnerische Held (falls angreifbar) kommt dem Angreifer entgegen – auf einen freien Platz zwischen
-// beiden, der keine anderen möglichen Ziele (Allies …), den Angreifer und die eigene Hand verdeckt. Reine Anzeige:
-// verschoben wird nur die Heldentafel (per translate), Drop und Hervorhebung bleiben an der echten Karte.
-function heroApproachStart(attUid) {
+// Angriff ziehen: um den gegnerischen Helden (falls angreifbar) liegt eine große rote Zielfläche – Loslassen dort greift
+// den Helden an. Sie wird so beschnitten, dass sie keine anderen Karten (gegnerische Allies, andere Ziele …), den Angreifer,
+// die Hand und die Ressourcen überdeckt; erkannt wird sie über die Ereignisse am document (wie die Ressourcen-Ablage).
+const HERO_ZONE = { uid: null, r: null };
+function heroZoneStart(attUid) {
     const hero = viewP('top').hero, card = hero && document.querySelector(`#arena .card-wrapper[data-uid="${CSS.escape(hero.uid)}"]`);
     const box = card && card.closest('.hero-with-hp'), att = document.querySelector(`#arena [data-uid="${CSS.escape(attUid)}"]`);
     if (!box || !att || !card.classList.contains('target-drop-valid')) return;
-    const h = box.getBoundingClientRect(), a = att.getBoundingClientRect();
-    const hc = { x: h.left + h.width / 2, y: h.top + h.height / 2 }, ac = { x: a.left + a.width / 2, y: a.top + a.height / 2 };
-    const pad = 12, grow = (r, p) => ({ l: r.left - p, t: r.top - p, r: r.right + p, b: r.bottom + p });
-    const area = (p, q) => Math.max(0, Math.min(p.r, q.r) - Math.max(p.l, q.l)) * Math.max(0, Math.min(p.b, q.b) - Math.max(p.t, q.t));
-    // Nicht verdecken: andere gültige Ziele, Angreifer (mit Abstand, damit man noch ein Stück zieht), Hand, Ressourcen
-    const hard = [...document.querySelectorAll('#arena .target-drop-valid')].filter(el => !box.contains(el)).map(el => grow(el.getBoundingClientRect(), pad))
-        .concat([grow(a, Math.max(40, h.height * 0.25))], ['#bot-hand', '#bot-resource-tray', '#bot-dock'].map(s => document.querySelector(s)).filter(Boolean).map(el => grow(el.getBoundingClientRect(), 4)));
-    // Möglichst nicht verdecken: übrige Karten auf dem Feld
-    const soft = [...document.querySelectorAll('#arena .card-wrapper')].filter(el => !box.contains(el) && !att.contains(el) && !el.classList.contains('target-drop-valid')).map(el => grow(el.getBoundingClientRect(), 4));
-    let best = null;
-    for (let t = 0.85; t >= 0.15; t -= 0.05) {                                             // t: Anteil des Wegs Held → Angreifer
-        for (const off of [0, -0.5, 0.5, -1, 1, -1.6, 1.6, -2.3, 2.3]) {                 // quer zur Linie in Kartenbreiten ausweichen
-            const x = hc.x + (ac.x - hc.x) * t + off * h.width, y = hc.y + (ac.y - hc.y) * t;
-            const r = { l: x - h.width / 2, t: y - h.height / 2, r: x + h.width / 2, b: y + h.height / 2 };
-            if (r.l < 6 || r.t < 6 || r.r > innerWidth - 6 || r.b > innerHeight - 6 || hard.some(q => area(r, q) > 0)) continue;
-            const score = t * 100 - Math.abs(off) * 6 - soft.reduce((s, q) => s + area(r, q), 0) / (h.width * h.height) * 40;
-            if (!best || score > best.score) best = { score, dx: x - hc.x, dy: y - hc.y };
+    const hr = box.getBoundingClientRect(), h = { l: hr.left, t: hr.top, r: hr.right, b: hr.bottom };
+    const grow = (x, p) => ({ l: x.left - p, t: x.top - p, r: x.right + p, b: x.bottom + p });
+    const gx = Math.max(260, hr.width * 2);
+    let R = { l: Math.max(4, h.l - gx), r: Math.min(innerWidth - 4, h.r + gx), t: Math.max(4, h.t - hr.height * 0.5), b: Math.min(innerHeight - 4, h.b + hr.height * 0.9) };
+    // Hindernisse: alle anderen gültigen Ziele, alle Allies auf dem Feld, Angreifer (mit Abstand), eigene Hand, Ressourcen, eigener Held.
+    // Nicht Angreifbares (Abilities, Ausrüstung, Friedhof, Deck, Handrücken, Ressourcen) darf überdeckt werden. Die Lage der Allies
+    // wird bei jedem Ziehen neu gemessen – liegen weniger Abilities/Ausrüstung aus, rücken Allies nach und die Zone wird kleiner.
+    const isAlly = el => { const l = locate(G, el.dataset.uid); return !!l && l.zone === 'party'; };
+    const obs = [...document.querySelectorAll('#arena [data-uid]')].filter(el => !box.contains(el) && !el.contains(box) && (el.classList.contains('target-drop-valid') || isAlly(el))).map(el => grow(el.getBoundingClientRect(), 8))
+        .concat([grow(att.getBoundingClientRect(), Math.max(30, hr.height * 0.2))], ['#bot-hand', '#bot-resource-tray', '#bot-dock'].map(sel => document.querySelector(sel)).filter(Boolean).map(el => grow(el.getBoundingClientRect(), 4)))
+        .filter(o => o.r > o.l && o.b > o.t);
+    const cx = (h.l + h.r) / 2, cy = (h.t + h.b) / 2;
+    obs.sort((p, q) => Math.hypot((p.l + p.r) / 2 - cx, (p.t + p.b) / 2 - cy) - Math.hypot((q.l + q.r) / 2 - cx, (q.t + q.b) / 2 - cy));
+    // Überlappt ein Hindernis, wird eine Seite gekappt. Die Zone darf dabei bis zu 30 % in die Heldentafel hineinreichen
+    // (Karten liegen oft direkt an ihr an); der Held selbst bleibt ohnehin Ziel. Mehrere Kapp-Vorlieben durchprobieren, größte Fläche gewinnt.
+    const kx = hr.width * 0.3, ky = hr.height * 0.3, size = q => (q.r - q.l) * (q.b - q.t);
+    const fit = (pref) => {
+        let Q = { ...R };
+        for (const o of obs) {
+            if (o.r <= Q.l || o.l >= Q.r || o.b <= Q.t || o.t >= Q.b) continue;
+            const opts = {};
+            if (o.r <= h.l + kx) opts.l = { ...Q, l: o.r }; if (o.l >= h.r - kx) opts.r = { ...Q, r: o.l };
+            if (o.b <= h.t + ky) opts.t = { ...Q, t: o.b }; if (o.t >= h.b - ky) opts.b = { ...Q, b: o.t };
+            const list = pref ? pref.filter(d => opts[d]).map(d => opts[d]) : Object.values(opts).sort((x, y) => size(y) - size(x));
+            if (list.length) Q = list[0];                                                 // sonst liegt es auf dem Helden selbst – nichts zu kappen
         }
-    }
-    if (!best || Math.hypot(best.dx, best.dy) < h.height * 0.5) return;                  // kein freier Platz oder schon nah genug
-    box.classList.add('hero-approach');
-    box.style.translate = `${Math.round(best.dx)}px ${Math.round(best.dy)}px`;
+        return Q;
+    };
+    R = [null, ['b', 't', 'l', 'r'], ['b', 't', 'r', 'l'], ['l', 'r', 'b', 't'], ['r', 'l', 'b', 't']].map(fit).reduce((x, y) => size(y) > size(x) ? y : x);
+    HERO_ZONE.uid = hero.uid; HERO_ZONE.r = R;
+    let z = document.getElementById('hero-atk-zone');
+    if (!z) { z = document.createElement('div'); z.id = 'hero-atk-zone'; document.body.appendChild(z); }
+    Object.assign(z.style, { left: R.l + 'px', top: R.t + 'px', width: (R.r - R.l) + 'px', height: (R.b - R.t) + 'px' });
+    z.classList.remove('hot'); z.hidden = false;
 }
-function heroApproachEnd() {
-    document.querySelectorAll('.hero-approach').forEach(b => { b.style.translate = ''; setTimeout(() => { if (!b.style.translate) b.classList.remove('hero-approach'); }, 300); });
+function heroZoneEnd() {
+    HERO_ZONE.uid = null; HERO_ZONE.r = null;
+    const z = document.getElementById('hero-atk-zone'); if (z) { z.hidden = true; z.classList.remove('hot'); }
 }
+function inHeroZone(e) {
+    const R = HERO_ZONE.r; if (!R || !UI.drag || UI.drag.kind !== 'attack') return false;
+    if (e.clientX < R.l || e.clientX > R.r || e.clientY < R.t || e.clientY > R.b) return false;
+    // ein anderes gültiges Ziel direkt unter dem Zeiger geht vor
+    return !document.elementsFromPoint(e.clientX, e.clientY).some(x => { const t = x.closest && x.closest('[data-uid].target-drop-valid'); return t && t.dataset.uid !== HERO_ZONE.uid; });
+}
+document.addEventListener('dragover', (e) => {
+    if (!HERO_ZONE.r) return;
+    const hot = inHeroZone(e), z = document.getElementById('hero-atk-zone');
+    if (z) z.classList.toggle('hot', hot);
+    if (hot) { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'; }
+}, true);
+document.addEventListener('drop', (e) => {
+    if (!inHeroZone(e)) return;
+    const uid = HERO_ZONE.uid; if (!dropAllowedOn(uid)) return;
+    e.preventDefault(); e.stopPropagation();
+    dropOn(uid);
+}, true);
 // Beim Angreifen/Schützen ersetzt der Pfeil das Ziehbild
 const _noDragImg = new Image(); _noDragImg.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 function hideDragImage(e) { try { e.dataTransfer.setDragImage(_noDragImg, 0, 0); } catch (err) {} }
@@ -2404,7 +2436,7 @@ const TOUCH_DRAG = { src: null, x0: 0, y0: 0, active: false, dt: null, ghost: nu
 function clearDragHighlights() {
     stopDragAim();
     document.body.classList.remove("res-drag");
-    heroApproachEnd();
+    heroZoneEnd();
     document.querySelectorAll(".res-hot").forEach(el => el.classList.remove("res-hot"));
     document.querySelectorAll(".dropzone-active").forEach(el => el.classList.remove("dropzone-active"));
     document.querySelectorAll(".target-drop-valid").forEach(el => el.classList.remove("target-drop-valid"));

@@ -69,6 +69,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-11-30', [
+            ['Angriff auf den gegnerischen Helden: statt dass der Held dem Angreifer entgegenspringt, liegt beim Ziehen eine große rote Zielfläche um ihn – sie überdeckt keine Allies oder anderen Ziele',
+             'Attacking the enemy hero: instead of the hero jumping towards your attacker, a large red target area now surrounds it while you drag – it never covers allies or other targets'],
             ['A Question of Gluttony, Scourge Tactics, Return to Angrathar, Corruption of Earth and Seed und Locked Away kosten wieder den Betrag aus dem Kartentext (z. B. (7) minus 1 je Handkarte) – vorher fast immer (0)',
              'A Question of Gluttony, Scourge Tactics, Return to Angrathar, Corruption of Earth and Seed and Locked Away cost the amount printed on the card again (e.g. (7) minus 1 per card in hand) – before they were almost always (0)'],
             ['CPU spielt Holy-Paladin klüger: Divine Illumination nur als Combo für mehrere Fähigkeiten im selben Zug, Blessing of Trials nur gegen anstehenden Schaden (Kampf oder Zauber), Judgement of Wisdom/Light auf den gegnerischen Helden statt auf Allies',
