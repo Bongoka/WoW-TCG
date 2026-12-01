@@ -11,7 +11,8 @@ const TYPE_WORDS = '(?:(?:Arena|Scourge|Instant|Master|Monster|Basic)\\s+)*(?:He
 const CODE_PART = /^([A-Z][A-Za-z'’ ]*?)\s*-?\s*(\d+)\s*(EA|[A-Z])?$/;
 const parseCodes = inner => {
     const out = [];
-    for (const p of inner.split(/,\s*/).map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean)) {
+    // fehlendes Komma zwischen zwei Codes ("Alliance Hunter-2C Azeroth-36C")
+    for (const p of inner.replace(/(-\s*\d+(?:\s*EA|[A-Z])?)\s+(?=[A-Z][a-z])/g, '$1, ').split(/,\s*/).map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean)) {
         const m = p.match(CODE_PART); if (!m) return null;
         if (m[3] === 'EA') continue;                                    // Extended Art = gleiche Karte
         out.push(`${m[1].trim()}-${m[2]}${m[3] || ''}`);
@@ -29,6 +30,20 @@ for (let i = 0; i < lines.length; i++) {
     while (bal(l) > 0 && i + 1 < lines.length && bal(l) + bal(lines[i + 1]) >= 0 && !/\)\s*$/.test(l)) l += ' ' + lines[++i];
     merged.push(l);
 }
+// Zwei Karten in einer Zeile ("… hero or ally. Shock of the Elements, 2, Shaman (Throne-73C) Instant Ability--…"): nach Satzende bzw.
+// Typzeile trennen, wenn dort ein gültiger Kopf (Name ohne Klammern/Symbole, gültige Codes) mit Typzeile beginnt
+const MID_HEAD = new RegExp(`^([A-Z"][^()\\[\\]<>:—]{0,80}?)\\s*\\(([^()]*\\d[^()]*)\\)\\s*(?:${TYPE_WORDS}|See\\s)`);
+for (let i = 0; i < merged.length; i++) {
+    const l = merged[i], re = /(?:[.)"\]!?]|\bHealth|\bStrike|\bDEF) (?=[A-Z"])/g; let m;
+    const own = l.match(MID_HEAD); if (own && parseCodes(own[2])) re.lastIndex = own[0].length;   // nie im eigenen Kopf ("Backstab" Bindo, Lt. Commander)
+    while ((m = re.exec(l))) {
+        const at = m.index + m[0].length, h = l.slice(at).match(MID_HEAD);
+        if (h && /, /.test(h[1]) && !/--/.test(h[1]) && parseCodes(h[2])) { merged.splice(i, 1, l.slice(0, at).trim(), l.slice(at)); break; }
+    }
+}
+// Kopfzeile allein, Typzeile erst in der nächsten Zeile ("Primal Strike, 1, Shaman (…, Twilight-83C)" / "Instant Ability--Enhancement …")
+const HEAD_ONLY = /^(.+?)\s*\(([^()]*\d[^()]*)\)\s*$/, TYPE_START = new RegExp(`^${TYPE_WORDS}`);
+for (let i = merged.length - 2; i >= 0; i--) { const m = merged[i].match(HEAD_ONLY); if (m && parseCodes(m[2]) && TYPE_START.test(merged[i + 1])) merged.splice(i, 2, merged[i] + ' ' + merged[i + 1]); }
 const START = new RegExp(`^(.+?)\\s*\\(([^()]*\\d[^()]*)\\)\\s*(${TYPE_WORDS}|See\\s)`);
 const isStart = l => { const m = l.match(START); return m && parseCodes(m[2]); };
 const entries = [];

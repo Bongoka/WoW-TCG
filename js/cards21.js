@@ -131,6 +131,7 @@ A(20134,"Dagax the Butcher",2,5,'Melee',1,'Horde',"Goblin","Rogue","Ferocity, St
 A(20135,"Falixia Frizzleblast",5,4,'Arcane',4,'Horde',"Goblin","Mage","Elusive (This ally can't be attacked.)",{set:56,num:135,rarity:'Common',allyTypes:["Goblin","Mage"],elusive:true});
 A(20136,"Flamebringer Gaxix",6,6,'Fire',5,'Horde',"Goblin","Mage","This ally has +2 / +2 while you control another [Fire] card.",{set:56,num:136,rarity:'Uncommon',allyTypes:["Goblin","Mage"]});
 A(20137,"Gavin Haverston",1,1,'Fire',2,'Horde',"Undead","Hunter","This ally has Ferocity and Long-Range while an opponent controls more allies than you. (This ally can attack immediately, and when he attacks, defenders deal no combat damage to him.)",{set:56,num:137,rarity:'Common',allyTypes:["Undead","Hunter"]});
+A(20138,"Gerwixicks",2,2,'Fire',2,'Horde',"Goblin","Shaman","When an ally you control deals fire ([Fire]) damage, your hero has Assault 1 this turn.",{set:56,num:138,rarity:'Common',allyTypes:["Goblin","Shaman"]});
 A(20139,"Gollom Skybang",2,3,'Fire',2,'Horde',"Goblin","Hunter","When this ally is destroyed, you may turn target face-up resource face down.",{set:56,num:139,rarity:'Common',allyTypes:["Goblin","Hunter"]});
 A(20140,"Gordash Firetooth",5,9,'Fire',1,'Horde',"Orc","Mage","",{set:56,num:140,rarity:'Common',allyTypes:["Orc","Mage"]});
 A(20141,"High Chieftain Baine Bloodhoof",7,7,'Melee',7,'Horde',"Tauren High Chieftain","","Protector <p> Prevent all damage that would be dealt to this ally while you control another [Horde] ally.",{set:56,num:141,rarity:'Epic',allyTypes:["Tauren","High","Chieftain"],protector:true});
@@ -344,6 +345,7 @@ const OCR21_twilight = {
 20135:["Ally—Goblin Mage, 4 [Arcane] / 4 Health","Elusive (This ally can't be attacked.)"],
 20136:["Ally—Goblin Mage, 6 [Fire] / 5 Health","This ally has +2 / +2 while you control another [Fire] card."],
 20137:["Ally—Undead Hunter, 1 [Fire] / 2 Health","This ally has Ferocity and Long-Range while an opponent controls more allies than you. (This ally can attack immediately, and when he attacks, defenders deal no combat damage to him.)"],
+20138:["Ally—Goblin Shaman, 2 [Fire] / 2 Health","When an ally you control deals fire ([Fire]) damage, your hero has Assault 1 this turn."],
 20139:["Ally—Goblin Hunter, 3 [Fire] / 2 Health","When this ally is destroyed, you may turn target face-up resource face down."],
 20140:["Ally—Orc Mage, 9 [Fire] / 1 Health",""],
 20141:["Ally—Tauren High Chieftain, Baine (1), 7 [Melee] / 7 Health","Protector <p> Prevent all damage that would be dealt to this ally while you control another [Horde] ally."],

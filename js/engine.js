@@ -1563,11 +1563,13 @@ function cardMatchesPlayer(card, player) {
 }
 function talentOk(p, card) { return talentReqOk(card, deckHeroOf(p)); }
 // "<Talent> Hero Required"; Obliveron (Set illidan) darf "any Traitor cards" spielen
-function talentReqOk(card, hero) { return (!card.talentReq || card.talentReq === hero.talent || (card.talentReq === 'Traitor' && !!hero.traitorCards)) && talentSpecOk(card, hero); }
+function talentReqOk(card, hero) { return (card.talentReq !== 'Traitor' || hero.talent === 'Traitor' || !!hero.traitorCards) && talentSpecOk(card, hero); }
 // CR 100.2c "[Talent Spec] Talent" (Card Reference 2013, card.talentSpec): nur mit Helden dieses Talents; Helden ohne Talent dürfen
-// Talente nur einer Richtung im Deck haben (talentMixErr), Traitor-Helden gar keine
-function talentSpecOk(card, hero) { return !card.talentSpec || (!hero.traitorCards && (!hero.talent || hero.talent === card.talentSpec)); }
-function talentMixErr(hero, ids) { if (!hero || hero.talent) return null; const sp = [...new Set(ids.map(id => CARDS[id] && CARDS[id].talentSpec).filter(Boolean))]; return sp.length > 1 ? sp : null; }
+// Talente nur einer Richtung im Deck haben (talentMixErr), Traitor-Helden gar keine.
+// CR 100.2b: ältere "<Talent Spec> Hero Required"-Karten (card.talentReq) gelten als "[Talent Spec] Talent"
+function cardTalentSpec(card) { return card.talentSpec || (card.talentReq && card.talentReq !== 'Traitor' ? card.talentReq : null); }
+function talentSpecOk(card, hero) { const sp = cardTalentSpec(card); return !sp || (!hero.traitorCards && (!hero.talent || hero.talent === sp)); }
+function talentMixErr(hero, ids) { if (!hero || hero.talent) return null; const sp = [...new Set(ids.map(id => CARDS[id] && cardTalentSpec(CARDS[id])).filter(Boolean))]; return sp.length > 1 ? sp : null; }
 // "<Race> Hero Required" / "<Faction> Hero Required" (Set 2/3)
 function heroReqOk(hero, card) {
     if (!card || !hero) return true;

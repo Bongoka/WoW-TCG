@@ -1030,7 +1030,7 @@ FX[20005] = flip16(20005, 4, { ...startBack21(20005, 'go'),
             u => { const l = locate(s, u) || {}; return isFoePid(s, a.pid, l.pid) ? ((l.zone === 'resource' ? l.res.exhausted : (l.c || {}).exhausted) ? 0 : 2) : -5; }),
         do: (s, a, v) => { const l = v && locate(s, v); if (!l) return; if (l.zone === 'resource') l.res.exhausted = true; else { const c = findCharacter(s, v); if (c) exhaust(s, c); } } } });
 // Nomak the Blazingclaw: "When Nomak deals fire damage for the first time on each of your turns, allies you control have Assault 1 this turn. This power triggers only once per turn."
-FX[20006] = flip16(20006, 4, { on: { dmg: (s, c, d, pid) => { if (!back16(c) || d.src !== c.uid || d.dt !== 'Fire' || !(d.amt > 0) || s.activePlayer !== pid || c.nomak21 === s.turn) return; c.nomak21 = s.turn; trig(s, { id: 20006, k: 'go', a: { pid } }); } },
+FX[20006] = flip16(20006, 4, { on: { dmg: (s, c, d, pid) => { if (!back16(c) || d.src !== c.uid || !dtHas(d, 'Fire') || !(d.amt > 0) || s.activePlayer !== pid || c.nomak21 === s.turn) return; c.nomak21 = s.turn; trig(s, { id: 20006, k: 'go', a: { pid } }); } },
     k: { go: (s, a) => ownAllies20(s, a.pid).forEach(x => addTM(x, { k: 'assault', v: 1, turn: s.turn })) } });
 // Soul-Eater Morgania: "When an opposing ally is destroyed, Morgania heals 1 damage from herself."
 FX[20007] = flip16(20007, 2, { on: { died: (s, c, d, pid) => { if (back16(c) && foeAllyDied21(s, d, pid)) trig(s, { id: 20007, k: 'go', a: { pid, uid: c.uid } }); } },
@@ -1283,8 +1283,12 @@ DMG_PRE.push((s, o) => { if (o.dt !== 'Fire' || !o.src) return; const c = findCh
 // Lord Darius Crowley: "Aberration <p> When this ally enters play, you may howl. If you do, put three 1 [Melee] / 1 [Health] Worgen ally tokens into play with Ferocity."
 FX[20118] = fxMix(ABERR16, onEnter(20118, 'go'), { k: { go: (s, a) => yesNo(s, a.pid, tr('Lord Darius Crowley: Heulst du? (Dann drei Worgen-Tokens)'), 'Lord Darius Crowley', '20118:do', a, true), do: (s, a, v) => { if (v) { L(s, tr('🐺 Aaaauuuuu!'), '', a.pid); tok21(s, a.pid, 'worgen', 3); } } } });
 // Brel Blazebeard: "Elusive <p> When your hero or another ally you control deals fire damage, this ally has Assault 2 this turn."
-FX[20107] = { on: { dmg: (s, c, d, pid) => { if (d.dt !== 'Fire' || !(d.amt > 0) || !d.src || d.src === c.uid) return; const x = findCharacter(s, d.src); if (x && (x.type === 'Hero' || isAllyLike(x)) && ctrlOf(s, x) === pid) trig(s, { id: 20107, k: 'go', a: { uid: c.uid } }); } },
+FX[20107] = { on: { dmg: (s, c, d, pid) => { if (!dtHas(d, 'Fire') || !(d.amt > 0) || !d.src || d.src === c.uid) return; const x = findCharacter(s, d.src); if (x && (x.type === 'Hero' || isAllyLike(x)) && ctrlOf(s, x) === pid) trig(s, { id: 20107, k: 'go', a: { uid: c.uid } }); } },
     k: { go: (s, a) => { const c = findCharacter(s, a.uid); if (c) addTM(c, { k: 'assault', v: 2, turn: s.turn }); } } };
+// Gerwixicks (Twilight-138, fehlte wegen verschmolzener Zeile in docs/wow_ocr_130305.txt):
+// "When an ally you control deals fire ([Fire]) damage, your hero has Assault 1 this turn." – jede Ally, auch er selbst; zweite Schadensart zählt mit (dtHas)
+FX[20138] = { on: { dmg: (s, c, d, pid) => { if (!dtHas(d, 'Fire') || !(d.amt > 0) || !d.src) return; const x = findCharacter(s, d.src); if (x && isAllyLike(x) && ctrlOf(s, x) === pid) trig(s, { id: 20138, k: 'go', a: { pid } }); } },
+    k: { go: (s, a) => { const h = heroOf(s, a.pid); if (h) addTM(h, { k: 'assault', v: 1, turn: s.turn }); } } };
 [20149, 20129, 20119, 20118, 20107].forEach(id => delete CARD_ISSUES[id]);
 
 // ---------------------------------------------------------------- Kartenarten (CR 2xx: Ability, Ally, Equipment, Quest, Location, Hero; Totem = Ability und Ally)

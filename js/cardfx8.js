@@ -30,7 +30,7 @@ const resist = dt => ({ aura: { prevent: (s, src, sp, t, from, o, amt) => t.uid 
 // ---------------------------------------------------------------- Deckbau der Dämonen-Helden
 // "You can include only neutral quests, … You can't include cards with reputation or text restrictions (like Fire Hero Required)."
 // Textauflagen: "<Talent>/<Volk>/<Fraktion>/Loyal/[Klasse]/Scourge/<Beruf> Hero Required"
-const noTextReq = (c, talentOk) => (!c.talentReq || c.talentReq === talentOk) && !c.raceReq && !c.factionReq && !c.loyalReq && !c.classReq && !c.scourgeReq && !c.profReq && !c.reputation;
+const noTextReq = (c, talentOk) => (!c.talentReq || c.talentReq === talentOk) && !c.talentSpec && !c.raceReq && !c.factionReq && !c.loyalReq && !c.classReq && !c.scourgeReq && !c.profReq && !c.reputation;
 const neutralQuest = c => c.type === 'Quest' && (!c.allowedFactions || !c.allowedFactions.length) && (!c.faction || c.faction === 'Neutral');
 const HERO_DECK_RULES = {
     6021: c => noTextReq(c) && (neutralQuest(c) || (c.type === 'Ability' && /\bfire damage\b/i.test(c.text || '')) || (c.type === 'Ally' && c.atkType === 'Fire')),       // Imp Lord Pinprik

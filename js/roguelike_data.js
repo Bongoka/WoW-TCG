@@ -560,7 +560,7 @@
     R.heroFits = function (hero) {
         const t = hero.talent, txt = hero.text || '';
         const syn = HERO_SYN.filter(([re]) => re.test(txt)).map(([, f]) => f);
-        return cd => (t && (cd.school === t || cd.talentReq === t)) || syn.some(f => { try { return f(cd); } catch (e) { return false; } });
+        return cd => (t && (cd.school === t || cardTalentSpec(cd) === t)) || syn.some(f => { try { return f(cd); } catch (e) { return false; } });
     };
     // Schritt 1: je Talentbaum ein Held (Allianz oder Horde zufällig), dazu 1 seltene + 2 passende Karten
     R.draftHeroOffers = function (clsKey) {

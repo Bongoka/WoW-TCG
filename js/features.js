@@ -33,7 +33,13 @@ const dbClassOk = (c, cls) => !c.allowedClasses || !c.allowedClasses.length || c
 function loadCustomDecks() { try { return JSON.parse(localStorage.getItem(DB_KEY) || '[]'); } catch (e) { return []; } }
 function saveCustomDecks(list) { try { localStorage.setItem(DB_KEY, JSON.stringify(list)); return true; } catch (e) { alert(tr('Speichern fehlgeschlagen: ') + e.message); return false; } }
 const dbHero = () => CARDS[currentDeckBuilder.heroId];
-const dbLegal = (card, hero = dbHero()) => !!hero && cardMatchesPlayer(card, hero) && talentReqOk(card, hero);
+// CR 100.2c: Held ohne Talent – die Talent-Richtung mit den meisten Karten im Deck legt fest, Talente anderer Richtungen sind unzulässig
+function dbDeckSpec(hero) {
+    if (!hero || hero.talent || !currentDeckBuilder) return null;
+    const n = {}; for (const id of currentDeckBuilder.cards) { const sp = CARDS[id] && cardTalentSpec(CARDS[id]); if (sp) n[sp] = (n[sp] || 0) + 1; }
+    return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || null;
+}
+const dbLegal = (card, hero = dbHero(), spec = dbDeckSpec(hero)) => !!hero && cardMatchesPlayer(card, hero) && talentReqOk(card, hero) && (!spec || !cardTalentSpec(card) || cardTalentSpec(card) === spec);
 const dbMax = card => card.unlimited ? Infinity : 4;
 const dbCount = id => currentDeckBuilder.cards.filter(x => x === id).length;
 // Set-Auswahl, kompakt: Hauptsets einzeln, kleine Sets zusammengefasst (Filter und Sortierung „Set“ folgen dieser Reihenfolge).
@@ -243,10 +249,11 @@ function renderDBPool() {
     const set = document.getElementById("db-set-filter").value, sort = document.getElementById("db-sort").value;
     const poolBox = document.getElementById("db-pool-cards"); poolBox.innerHTML = "";
     dbNeutralSync();
+    const spec = dbDeckSpec(hero);
     const base = Object.values(CARDS).filter(card => {
         if (card.type === 'Hero' || card.isToken) return false;
         if (!DBF.neutralAb && card.type === 'Ability' && !(card.allowedClasses || []).length) return false;   // neutrale Fähigkeiten
-        if (hero ? !dbLegal(card, hero) : DBF.cls && !dbClassOk(card, DBF.cls)) return false;   // Held > Klasse > alle Karten
+        if (hero ? !dbLegal(card, hero, spec) : DBF.cls && !dbClassOk(card, DBF.cls)) return false;   // Held > Klasse > alle Karten
         if (DBF.type !== 'All' && dbTypeOf(card).k !== DBF.type) return false;
         if (DBF.cost !== 'all') { const c = card.type === 'Quest' || card.type === 'Location' ? -1 : (card.cost || 0); if (DBF.cost === '7' ? c < 7 : c !== +DBF.cost) return false; }
         if (set !== 'all' && !set.split(',').includes(String(card.set || 1))) return false;
@@ -342,11 +349,16 @@ function dbAdd(id) {
     if (rep) { dbFlash(tr`${card.name}: Ein Deck darf keine Karten mit ${rep}-Reputation und ${card.reputation}-Reputation mischen`); return; }   // CR 100.2d
     { const h = dbHero(), f = card.allowedFactions && card.allowedFactions.length === 1 ? card.allowedFactions[0] : null;   // "either [Alliance] or [Horde] cards" (Set icecrown)
       if (h && h.factionEither && f && currentDeckBuilder.cards.some(x => CARDS[x] && (CARDS[x].allowedFactions || []).length === 1 && CARDS[x].allowedFactions[0] !== f)) { dbFlash(tr`${card.name}: ${h.name} erlaubt entweder Allianz- oder Horde-Karten, nicht beides`); return; } }
+    const h = dbHero(), sp = cardTalentSpec(card), cur = dbDeckSpec(h);   // CR 100.2c: Held ohne Talent – nur eine Talent-Richtung
+    if (sp && cur && cur !== sp) { dbFlash(tr`${card.name}: ${h.name} hat kein Talent – im Deck sind schon ${cur}-Talente, andere Richtungen sind nicht erlaubt`); return; }
     currentDeckBuilder.cards.push(id); dbUpdateTile(id); renderDBDeck(id);
+    if (sp && dbDeckSpec(h) !== cur) renderDBPool();   // erste Talentkarte: andere Richtungen aus der Auswahl nehmen
 }
 function dbRemove(id) {
     const i = currentDeckBuilder.cards.lastIndexOf(id); if (i < 0) return;
+    const cur = cardTalentSpec(CARDS[id]) && dbDeckSpec(dbHero());
     currentDeckBuilder.cards.splice(i, 1); dbUpdateTile(id); renderDBDeck();
+    if (cur && dbDeckSpec(dbHero()) !== cur) renderDBPool();   // letzte Talentkarte weg: Richtung wieder frei
 }
 // Sideboard (jede Karte einmal, ohne Anzahl): S nimmt die Karte ganz aus dem Deck und legt sie ins Sideboard,
 // M legt sie mit einer Kopie zurück ins Deck (Deck-Regeln von dbAdd; nicht erlaubt → bleibt im Sideboard)
@@ -383,6 +395,9 @@ function renderDBDeck(highlightId) {
     // Warnungen: Karten, die der gewählte Held nicht spielen kann
     const warn = document.getElementById('db-warnings'); warn.querySelectorAll('.db-warn').forEach(x => x.remove());
     const bad = hero ? [...new Set(cards)].filter(id => !dbLegal(CARDS[id], hero)) : [];
+    const mix = talentMixErr(hero, cards);   // CR 100.2c: Held ohne Talent, Talente mehrerer Richtungen
+    if (mix) { const w = document.createElement('div'); w.className = 'db-warn';
+        w.textContent = tr`⚠ Talente mehrerer Richtungen (${mix.join(', ')}) – ${hero.name} hat kein Talent und darf nur Talente einer Richtung im Deck haben`; warn.appendChild(w); }
     if (bad.length) { const w = document.createElement('div'); w.className = 'db-warn';
         w.innerHTML = tr`⚠ ${bad.length} Karte(n) passen nicht zu ${esc(hero ? hero.name : '?')} <button id="db-fix-btn">entfernen</button>`; warn.appendChild(w);
         w.querySelector('button').onclick = () => { currentDeckBuilder.cards = currentDeckBuilder.cards.filter(id => dbLegal(CARDS[id])); renderDBAll(); }; }
@@ -1687,7 +1702,7 @@ function loadQuickTest() {
 function loadDeathTest() {
     loadQuickTest();
     const p = G.p1, o = G.p2;
-    const free = c => { c.allowedClasses = null; c.allowedFactions = null; c.heroReq = null; c.talentReq = null; c.raceReq = null; return c; };
+    const free = c => { c.allowedClasses = null; c.allowedFactions = null; c.heroReq = null; c.talentReq = null; c.talentSpec = null; c.raceReq = null; return c; };
     const ally = (id, pid) => Object.assign(makeCardInst(id, false, pid), { joinedTurn: 0 });
     p.resources = Array.from({ length: 150 }, () => ({ card: makeCardInst(192, false, 1), faceUp: false, exhausted: false }));
     p.hand = [33, 52, 56, 113, 31, 7101, 7101, 171].filter(id => CARDS[id]).map(id => free(makeCardInst(id, false, 1)));   // 1 … 6 Schaden, Vanquish
@@ -1705,7 +1720,7 @@ function loadDeathTest() {
 function loadFxTest() {
     loadQuickTest();
     const p = G.p1, o = G.p2;
-    const free = c => { c.allowedClasses = null; c.allowedFactions = null; c.heroReq = null; c.talentReq = null; c.raceReq = null; return c; };
+    const free = c => { c.allowedClasses = null; c.allowedFactions = null; c.heroReq = null; c.talentReq = null; c.talentSpec = null; c.raceReq = null; return c; };
     const byName = n => Object.values(CARDS).find(c => c.name === n && c.type === 'Ability' && !c.isToken);
     p.resources = Array.from({ length: 150 }, () => ({ card: makeCardInst(192, false, 1), faceUp: false, exhausted: false }));   // reicht für alle Karten (neu laden = wieder voll)
     p.hand = [];

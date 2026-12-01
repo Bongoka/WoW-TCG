@@ -1165,8 +1165,8 @@ Bash and Slash, 4 (Crown-69R)
 Ability
 Empower Rogue: If you control a Rogue hero or ally, target ally has +3 ATK and Stealth this turn. <p> Empower Warrior: If you control a Warrior hero or ally, if target ally would deal combat damage this turn, it deals double that much instead.
 Bastion of Defense, 3, Warrior (Betrayal-54R)
-Basic Ability—Protection
-Attachment Protection Talent (You can't put Arms Talents or Fury Talents in your deck.) <p> Attach to target ally. <p> Ongoing: Attached ally has +4 / +4, Protector, and "At the end of your turn, you may ready this ally."
+Basic Ability—Protection Attachment
+Protection Talent (You can't put Arms Talents or Fury Talents in your deck.) <p> Attach to target ally. <p> Ongoing: Attached ally has +4 / +4, Protector, and "At the end of your turn, you may ready this ally."
 Bath'rah the Windwatcher, 5 (Champ Promo-2E, Icecrown-166E)
 Ally—Troll Shaman, Unique, 5 [Nature] / 5 Health
 When each Shaman you control exhausts for the first time each turn, you may ready it.
@@ -1543,8 +1543,8 @@ Blessed Protector, 1, Paladin (Legion-56C)
 Instant Ability—Protection
 Your hero has Protector this turn. Draw a card.
 Blessing of Cenarius, 1, Druid (Horde Druid-2C, Scourgewar-33C)
-Instant Ability—Restoration
-Attachment Attach to target ally. <p> Ongoing: Attached ally has +1 / +1. <p> When attached ally is destroyed, you may draw a card.
+Instant Ability—Restoration Attachment
+Attach to target ally. <p> Ongoing: Attached ally has +1 / +1. <p> When attached ally is destroyed, you may draw a card.
 Blessing of Defense, 1, Paladin (Citadel Raid-52C, Worldbreaker-63C)
 Instant Ability—Protection Blessing
 Attach to target ally. <p> Ongoing: Attached ally has +5 ATK while defending.
@@ -1567,8 +1567,8 @@ Blessing of Liberty, 3, Paladin (Scourgewar-59U)
 Instant Ability—Protection Blessing
 Attach to target friendly non-hero card. <p> Ongoing: Attached card has Untargetable. <p> Death Rattle (When this ability enters your graveyard from anywhere): Target friendly nonhero card has Untargetable this turn.
 Blessing of Might, 2, Paladin (Alliance Paladin-2U, Azeroth-62U, Horde Paladin-3U, Horde Paladin-2U, Twilight-55U)
-Instant Ability—Retribution Blessing
-Attachment Attach to target hero or ally. <p> Ongoing: Attached character has +1 ATK while attacking.
+Instant Ability—Retribution Blessing Attachment
+Attach to target hero or ally. <p> Ongoing: Attached character has +1 ATK while attacking.
 Blessing of Protection, 2, Paladin (Azeroth-63U, Class-58U)
 Instant Ability—Protection Blessing
 Attach to target hero or ally you control. <p> Ongoing: Prevent all damage that would be dealt to and dealt by attached character. <p> At end of turn, destroy this ability.
@@ -1603,8 +1603,8 @@ Blessing of the Old God, 2, DkDrHuMaPaPrRoShLoWa (Throne-228C)
 Equipment—Item
 When this item enters play, draw a card. <p> [Activate], Name a class and destroy this item >>> Target ally you control has that class and loses all other classes this turn.
 Blessing of the Pure, 2, Paladin (Betrayal-26C)
-Basic Ability—Holy Blessing
-Attachment Attach to target ally you control. <p> Ongoing: When this ability enters play, you may destroy target ability. <p> Attached ally has +2 / +2.
+Basic Ability—Holy Blessing Attachment
+Attach to target ally you control. <p> Ongoing: When this ability enters play, you may destroy target ability. <p> Attached ally has +2 / +2.
 Blessing of the Righteous, 3, Paladin (Throne-54U)
 Instant Ability—Protection Blessing
 Attach to target ally you control. <p> Ongoing: Attached ally has +3 / +3 and Protector. <p> When attached ally is destroyed, it heals 6 damage from your hero.
@@ -1615,14 +1615,14 @@ Blessing of Trials, 3, Paladin (Citadel Raid-53U, Drums-44U)
 Instant Ability—Protection Blessing
 Attach to target ally. The next time it would be dealt damage by an opposing hero or ally this turn, prevent that damage and add that many strength counters. <p> Ongoing: Attached ally has +1 / +1 for each strength counter.
 Blessing of Vigilance, 2, Paladin (Ancients-29U)
-Basic Ability—Protection Blessing
-Attachment Attach to target ally you control. <p> Ongoing: Attached ally has +5 [Health] and Protector.
+Basic Ability—Protection Blessing Attachment
+Attach to target ally you control. <p> Ongoing: Attached ally has +5 [Health] and Protector.
 Blessing of Virtue, 3, Paladin (Worldbreaker-65U)
 Instant Ability—Retribution Blessing
 Attach to target ally. <p> Ongoing: Attached ally has +2 / +2, and damage that it would deal is unpreventable. <p> Stash (As this enters your resource row, you may have it enter face up. Immediately turn it face down.): Damage that allies you control would deal is unpreventable this turn.
 Blessing of Wisdom, 5, Paladin (Azeroth-64R, Class-59R, Horde Paladin-3R)
-Instant Ability—Holy Blessing
-Attachment Attach to target hero or ally. <p> Ongoing: Attached character has "[Activate] >>> Draw a card."
+Instant Ability—Holy Blessing Attachment
+Attach to target hero or ally. <p> Ongoing: Attached character has "[Activate] >>> Draw a card."
 Blight Bringers, 1, Death Knight (Elements-23C, Horde DK-2C)
 Basic Ability—Unholy
 Up to three target allies have -3 ATK this turn.
@@ -1633,8 +1633,8 @@ Blind Faith, 3, Priest (Honor-47R)
 Ability—Discipline
 Ongoing: At the start of your turn, you may discard your hand. If you do, reveal the top three cards of your deck. Put a revealed ability into your hand and the rest on the bottom of your deck.
 Blind Rage, 2, Warrior (Ancients-64U)
-Basic Ability—Fury
-Attachment Attach to target ally. <p> Ongoing: Attached ally has +3 / +3, attacks opposing heroes and allies at random, and must attack each turn if able.
+Basic Ability—Fury Attachment
+Attach to target ally. <p> Ongoing: Attached ally has +3 / +3, attacks opposing heroes and allies at random, and must attack each turn if able.
 Bling, 1 (Legion-127R)
 Ability
 Ongoing: You can control up to ten Rings.
@@ -1721,7 +1721,10 @@ Ability—Traitor
 Traitor Hero Required <p> Ongoing: (1), Destroy an ally you control >>> Put a +1 ATK counter on each weapon you control.
 Bloodblade, 4, Horde (Class-170C, Horde Rogue-13C, Legion-175C)
 Ally—Orc Rogue, 5 [Melee] / 5 Health
-This ally can attack only heroes. Bloodclaw, 1, Hunter (Alliance Hunter-3C, Alliance Hunter-2C Azeroth-36C, Class-38C) Ally—Raptor, Pet (1), 3 [Melee] / 1 Health
+This ally can attack only heroes.
+Bloodclaw, 1, Hunter (Alliance Hunter-3C, Alliance Hunter-2C, Azeroth-36C, Class-38C)
+Ally—Raptor, Pet (1), 3 [Melee] / 1 Health
+
 Bloodeye, 7, Horde (Legion-176C)
 Ally—Orc Hunter, 8 [Ranged] / 8 Health
 This ally can attack only heroes.
@@ -1769,7 +1772,10 @@ Ability—Fury
 Fury Talent (You can't put Arms Talents or Protection Talents in your deck.) <p> Ongoing: If a hero would deal damage, it deals double that much instead.
 Bloodsurge, Kel'Thuzad's Blade of Agony, 4, MaPaLo (Citadel-18R)
 Equipment—1H Weapon—Sword, Melee (1), 1 [Melee], 3 Strike
-Once per turn: Put 2 damage on your hero >>> If your hero would deal magical damage (Arcane ([Arcane]), Fire ([Fire]), Frost ([Frost]), Holy ([Holy]), Nature ([Nature]), or Shadow ([Shadow])) this turn, it deals that much +2 instead. Bloodthirsty Shout, 3, Warrior (Ancients-65C, Horde Warrior-2C) Basic Ability—Fury Shout Heroes and allies you control have +2 ATK this turn.
+Once per turn: Put 2 damage on your hero >>> If your hero would deal magical damage (Arcane ([Arcane]), Fire ([Fire]), Frost ([Frost]), Holy ([Holy]), Nature ([Nature]), or Shadow ([Shadow])) this turn, it deals that much +2 instead.
+Bloodthirsty Shout, 3, Warrior (Ancients-65C, Horde Warrior-2C)
+Basic Ability—Fury Shout
+Heroes and allies you control have +2 ATK this turn.
 Bloodtusk, Horde (Betrayer-34)
 Hero—Troll Priest (Traitor), Herbalism/Alchemy, 26 Health
 On your turn: (5), Flip Bloodtusk >>> Discard your hand. Each opponent discards a card for each card you discarded this way.
@@ -2000,7 +2006,10 @@ Ability—Balance
 Eternal (When this enters your graveyard from anywhere, you may shuffle it back into your deck.) <p> For each resource you control, put a 1 [Melee] / 1 [Health] Treant ally token into play.
 Boundless Winter, 4, Death Knight (Tomb-11R)
 Ability—Frost
-Eternal (When this enters your graveyard from anywhere, you may shuffle it into your deck.) <p> Your hero has +1 ATK this turn for each resource you control. Brace or Mace, 1, Druid (Illidan-25U) Instant Ability—Restoration Choose one: Your hero heals 4 damage from target hero; or attach to target ally. <p> Ongoing: Attached ally has +1 / +1.
+Eternal (When this enters your graveyard from anywhere, you may shuffle it into your deck.) <p> Your hero has +1 ATK this turn for each resource you control.
+Brace or Mace, 1, Druid (Illidan-25U)
+Instant Ability—Restoration
+Choose one: Your hero heals 4 damage from target hero; or attach to target ally. <p> Ongoing: Attached ally has +1 / +1.
 Bracers of the Eclipse, 2, DrRo (Dark Portal-250R)
 Equipment—Armor—Leather, Wrist (1), 1 DEF
 (1), Remove this armor from the game >>> Remove your deck from the game. Shuffle your graveyard face down. It is now your deck.
@@ -2036,7 +2045,10 @@ Equipment—Weapon—Dagger, Melee (1), 2 [Melee] / 0 Strike
 Dual Wield <p> When your hero strikes with this weapon, target ally has Stealth this turn.
 Brainwash, 5, Priest (Dark Portal-67R)
 Instant Ability—Shadow
-Gain control of target attacking ally. Branch of Nordrassil, 6, DrMaPrShLo (Crown179R, Elderlimb-24R) Equipment—2H Weapon—Staff, Melee (1), 1 [Nature] / 5 Strike When you draw a card, you may put a 1 [Melee] / 1 [Health] Treant ally token into play.
+Gain control of target attacking ally.
+Branch of Nordrassil, 6, DrMaPrShLo (Crown-179R, Elderlimb-24R)
+Equipment—2H Weapon—Staff, Melee (1), 1 [Nature] / 5 Strike
+When you draw a card, you may put a 1 [Melee] / 1 [Health] Treant ally token into play.
 Branu Wildbloom, 5, Horde (Dark Portal-202C)
 Ally—Tauren Druid, 2 [Nature] / 3 Health
 When this ally enters play, put the top card of your deck into your resource row face down and exhausted.
@@ -2173,8 +2185,8 @@ Brutal Gladiator's Greatsword, 5, Paladin (Grand Melee-6R)
 Arena Equipment—2H Weapon—Sword, Melee (1), 5 [Melee], 3 Strike
 Preparation (On your first turn, you may play this card without paying its cost.)
 Brutal Steel, 5, Warrior (Betrayal-55R)
-Basic Ability—Arms
-Attachment Attach to target weapon. <p> Ongoing: Attached weapon has +10 ATK.
+Basic Ability—Arms Attachment
+Attach to target weapon. <p> Ongoing: Attached weapon has +10 ATK.
 Brutal Strike, 1, Warrior (Crown-54C, Hogger-2C)
 Ability—Fury
 Choose one: Your hero deals 1 melee damage to target ally; or destroy target damage ally.
@@ -2945,7 +2957,10 @@ Ability—Protection
 Draw a card. <p> Ongoing: Your hero has Protector.
 Cover of the Light, 1 (Dungeon Treasure-2C)
 Ability
-Ongoing: When a Paladin ally enters play under your control or a friendly player's control, it heals 3 damage from target hero or ally. Cover of Silence, 2, DrRo (Naxxramas-12R) Equipment—Armor—Leather, Head (1), 1 DEF Your hero has Stealth. <p> Opponents can't play cards on your turn.
+Ongoing: When a Paladin ally enters play under your control or a friendly player's control, it heals 3 damage from target hero or ally.
+Cover of Silence, 2, DrRo (Naxxramas-12R)
+Equipment—Armor—Leather, Head (1), 1 DEF
+Your hero has Stealth. <p> Opponents can't play cards on your turn.
 Cower, 2, Druid (Drums-21U)
 Instant Ability—Feral Cat Form, Form (1)
 If your hero is in combat, remove it from combat and ready it. <p> Ongoing: Your hero has Cat Form. (+1 ATK while attacking. Destroy this card when you strike with a weapon or play a nonFeral ability.)
@@ -3169,8 +3184,8 @@ Curse of the Elements, 7, Warlock (Honor-70R)
 Ability—Affliction Curse
 Attach to target hero. <p> Ongoing: If attached hero would be dealt fire, frost, or nature damage, it's dealt that much +3 instead.
 Curse of the Fel, 3, Warlock (Betrayal-48R)
-Basic Ability—Affliction Curse
-Attachment Attach to target opposing hero. <p> Ongoing: At the start of your turn, your hero deals 2 shadow damage to attached hero. Then, if attached hero has 15 or more damage on it, destroy this ability. If you do, put a 5 [Melee] / 5 [Health] Felguard Demon Monster ally token into play with Ferocity.
+Basic Ability—Affliction Curse Attachment
+Attach to target opposing hero. <p> Ongoing: At the start of your turn, your hero deals 2 shadow damage to attached hero. Then, if attached hero has 15 or more damage on it, destroy this ability. If you do, put a 5 [Melee] / 5 [Health] Felguard Demon Monster ally token into play with Ferocity.
 Curse of the Void, 2, Warlock (Aspects Treasure-26C)
 Ability—Affliction Curse
 Attach to target opposing hero. <p> Ongoing: At the start of your turn, your hero deals 1 shadow damage to attached hero, or 2 if that hero has 15 or more damage on it.
@@ -3295,8 +3310,8 @@ Dark Simulacrum, 4, Death Knight (Twilight-23R)
 Ability—Blood
 Play target ability in an opposing graveyard immediately without paying its cost.
 Dark Transformation, 5, Death Knight (Crown-7R, Horde DK-3R)
-Basic Ability—Unholy
-Attachment Unholy Talent (You can't put Blood Talents or Frost Talents in your deck.) <p> Attach to target Ghoul. <p> Ongoing: Attached Ghoul has +7 / +7. <p> When attached Ghoul deals damage to an opposing hero, destroy target opposing ally.
+Basic Ability—Unholy Attachment
+Unholy Talent (You can't put Blood Talents or Frost Talents in your deck.) <p> Attach to target Ghoul. <p> Ongoing: Attached Ghoul has +7 / +7. <p> When attached Ghoul deals damage to an opposing hero, destroy target opposing ally.
 The Darkeater, 8, Alliance (Legion-145R)
 Ally—Human Warlock, 7 [Shadow] / 7 Health
 Other [Shadow] allies have +2 / +2. <p> Non[Shadow] allies have -2 / -2.
@@ -3641,7 +3656,10 @@ Equipment—Armor—Leather, Shoulder (1), 1 DEF
 [Activate] >>> Weapons you control have +1 ATK this turn. <p> [Activate] >>> Armor you control have +1 [DEF] this turn.
 Demon Hunter's Aspect, 2, DkDrHuMaPaPrRoShLoWa (Ancients-214U, Ancients Loot-2L)
 Equipment—Item
-Your hero has +1 ATK while attacking heroes, or +2 ATK while attacking Demon heroes. Demonblood Eviscerator, 5, RoShWa (Legion280R) Instant Equipment—1H Weapon—Fist, Melee (1), 4 [Melee], 1 Strike Your hero has Dual Wield. (Can control a second one-handed Melee weapon instead of an Off-Hand equipment. Can strike with a second Melee weapon during the same combat.)
+Your hero has +1 ATK while attacking heroes, or +2 ATK while attacking Demon heroes.
+Demonblood Eviscerator, 5, RoShWa (Legion-280R)
+Instant Equipment—1H Weapon—Fist, Melee (1), 4 [Melee], 1 Strike
+Your hero has Dual Wield. (Can control a second one-handed Melee weapon instead of an Off-Hand equipment. Can strike with a second Melee weapon during the same combat.)
 Demonfang Ritual Helm, 6, MaPrLo (Jaina-22R, Legion-258R)
 Equipment—Armor—Cloth, Head (1), 1 DEF
 When an ally you control is destroyed, each other player destroys an ally he controls.
@@ -3655,8 +3673,8 @@ Demonic Corruption, 3, Warlock (Twilight-87R)
 Instant Ability—Demonology
 When the next opposing ally enters play this turn, put a token copy of that ally into play under your control. That copy is also a Demon.
 Demonic Infusion, 1, Warlock (Ancients-58U)
-Basic Ability—Demonology
-Attachment Attach to target ally. <p> Ongoing: Attached ally has +3 / -1, loses all races, and becomes a Monster Demon.
+Basic Ability—Demonology Attachment
+Attach to target ally. <p> Ongoing: Attached ally has +3 / -1, loses all races, and becomes a Monster Demon.
 Demonic Knowledge, 2, Warlock (Betrayer-110R)
 Ability—Demonology
 Demonology Talent (You can't put Affliction Talents or Destruction Talents in your deck.) <p> Ongoing: [Activate], Destroy a Demon you control >>> Draw two cards.
@@ -4231,8 +4249,8 @@ Earthen Crusher, 3 (Ancients-207C)
 Ally—Earthen Warrior, 1 [Melee] / 5 Health
 (1) >>> This ally has +1 ATK this turn.
 Earthen Embrace, 2, Shaman (Alliance Shaman-3C, Worldbreaker-96C)
-Instant Ability—Enhancement
-Attachment Attach to target ally, and your hero heals all damage from it. <p> Ongoing: Attached ally has +2 ATK.
+Instant Ability—Enhancement Attachment
+Attach to target ally, and your hero heals all damage from it. <p> Ongoing: Attached ally has +2 ATK.
 Earthen Flurry, 5, Shaman (Honor-62C)
 Ability—Enhancement
 Target a hero or ally, and you may target an additional character for each Totem you control. Your hero deals 4 melee damage to each target.
@@ -4264,8 +4282,8 @@ Earthshaper Javuun, 4, Alliance (Scourgewar-130C)
 Ally—Draenei Shaman, 2 [Nature] / 6 Health
 Shadow Resistance (Prevent all shadow ([Shadow]) damage that this ally would be dealt.) <p> Mend 2 (At the start of your turn, this ally may heal 2 damage from target hero or ally.)
 Ebon Plague, 4, Death Knight (Ancients-6R)
-Basic Ability—Unholy Disease
-Attachment Unholy Talent (You can't put Blood Talents or Frost Talents in your deck.) <p> Attach to target hero. <p> Ongoing: At the start of your turn, put the top card of attached hero's controller's deck into his graveyard. If it's an ability, ally, or equipment, put a number of additional cards from the top of his deck into his graveyard equal to that card's cost.
+Basic Ability—Unholy Disease Attachment
+Unholy Talent (You can't put Blood Talents or Frost Talents in your deck.) <p> Attach to target hero. <p> Ongoing: At the start of your turn, put the top card of attached hero's controller's deck into his graveyard. If it's an ability, ally, or equipment, put a number of additional cards from the top of his deck into his graveyard equal to that card's cost.
 Ebonweave Robe, 4, MaPrLo (Scourgewar Crafted-2E)
 Equipment—Armor—Cloth, Chest (1), 1 DEF
 Allies you control have Shadow Resistance. <p> If an opposing ally would deal any type of damage, it deals shadow damage instead.
@@ -4360,8 +4378,8 @@ Elemental Balance, 3, Shaman (Aspects Treasure-23)
 Ability—Elemental
 Choose one: Your hero deals 5 nature damage to each hero; or hero heals 5 damage from each hero.
 Elemental Echo, 6, Shaman (Ancients-50R)
-Basic Ability—Elemental
-Attachment Attach to target ally you control. <p> Ongoing: When attached ally deals combat damage to a defending hero, put a token copy of that ally into play exhausted.
+Basic Ability—Elemental Attachment
+Attach to target ally you control. <p> Ongoing: When attached ally deals combat damage to a defending hero, put a token copy of that ally into play exhausted.
 Elemental Energy (Elements-208C)
 Quest
 Pay (5) to complete this quest. <p> Reward: Draw a card, or two cards if you control an Elemental.
@@ -4546,8 +4564,8 @@ Enslaved Red Dragon, 4 (Betrayal-137U)
 Monster Ally—Red Dragonkin, 3 [Fire] / 3 Health
 While an opponent controls an [Alliance] hero, this ally has +2 ATK and Spellshield.
 Entangling Growth, 3, Druid (Horde Druid-3C, Worldbreaker-34C)
-Instant Ability—Balance
-Attachment Attach to target opposing ally and exhaust it. <p> Ongoing: Attached ally can't ready during its controller's ready step.
+Instant Ability—Balance Attachment
+Attach to target opposing ally and exhaust it. <p> Ongoing: Attached ally can't ready during its controller's ready step.
 Entangling Roots, 2, Druid (Alliance Druid-3C, Azeroth-20C, Class-28C, Elderlimb-2C, Horde Druid-6C)
 Ability—Balance
 Attach to target ally and exhaust it. <p> Ongoing: Attached ally can't ready during its controller's ready step.
@@ -4948,8 +4966,8 @@ Farseer Nobundo, 5 (Crown-167R)
 Ally—Draenei Shaman, Nobundo (1), 3 [Nature] / 8 Health
 You may look at the top card of any opponent's deck at any time. <p> At the start of your turn, guess whether the top card of your deck has a higher or lower cost than the top card of target opponent's deck. Then, both players reveal the top card of their deck. If you guessed correctly, draw a card.
 Fast-Acting Poison, 0, Rogue (Betrayal-38U)
-Instant Ability—Assassination Poison
-Attachment Attach to target hero or ally that was dealt combat damage by your hero this turn. <p> Ongoing: At the start of your turn, your hero deals 1 nature damage to attached character.
+Instant Ability—Assassination Poison Attachment
+Attach to target hero or ally that was dealt combat damage by your hero this turn. <p> Ongoing: At the start of your turn, your hero deals 1 nature damage to attached character.
 Fa'tafi, 6, Horde (Azeroth-236C)
 Ally—Troll Warrior, 3 [Melee] / 6 Health
 Protector <p> At the start of each turn, this ally heals 1 damage from herself.
@@ -5146,8 +5164,8 @@ Ferociousness, 1, Druid (Illidan-28C)
 Instant Ability—Feral Bear Form, Form (1)
 Ongoing: When your hero protects, draw a card. <p> Your hero has Bear Form. (Has Protector. Destroy this card when you strike with a weapon or play a non-Feral ability.)
 Festering Disease, 1, Death Knight (Horde DK-6U, Ancients-7U)
-Basic Ability—Unholy Disease
-Attachment Attach to target opposing hero. <p> Ongoing: At the start of your turn, put the top card of attached hero's controller's deck into his graveyard. If it's an ally, your hero heals 1 damage from itself.
+Basic Ability—Unholy Disease Attachment
+Attach to target opposing hero. <p> Ongoing: At the start of your turn, put the top card of attached hero's controller's deck into his graveyard. If it's an ally, your hero heals 1 damage from itself.
 Fianna Spellbinder, 3, Horde (Azeroth-237E)
 Ally—Blood Elf Mage, 3 [Frost] / 2 Health
 (1), Remove this ally from the game >>> Players can't draw cards this turn.
@@ -5207,7 +5225,10 @@ Quest
 On your turn: Pay (3) to complete this quest. <p> Reward: Put an ally with cost 2 or less from your graveyard into play.
 Finkle's Lava Dredger, 4, DrPa (Molten Core-22R)
 Equipment—2H Weapon—Mace, Melee (1), 1 [Melee], 3 Strike
-At the end of your turn, if an opponent controls more resources than you, you may put the top card of your deck into your resource row face down and exhausted. Fire and Brimstone, 4, Warlock (Crown-47R) Ability—Destruction Destruction Talent (You can't put Affliction Talents or Demonology Talents in your deck.) <p> Destroy target ability, ally, or equipment.
+At the end of your turn, if an opponent controls more resources than you, you may put the top card of your deck into your resource row face down and exhausted.
+Fire and Brimstone, 4, Warlock (Crown-47R)
+Ability—Destruction
+Destruction Talent (You can't put Affliction Talents or Demonology Talents in your deck.) <p> Destroy target ability, ally, or equipment.
 Fire and Ice, 3, MaSh (Drums-98C)
 Instant Ability—Fire Frost Elemental
 Your hero may deal 2 fire damage to target hero or ally, and it may deal 1 frost damage to a second target hero or ally. A character dealt frost damage this way can't attack this turn.
@@ -5230,8 +5251,8 @@ Fire the Cannon (Twilight-211C)
 Quest
 Pay (3) to complete this quest. <p> Reward: Reveal the top five cards of your deck. Put a revealed [Fire] card into your hand and the rest on the bottom of your deck. (A [Fire] card is a card with [Fire] in its lower-left corner.)
 Fireball, 4, Mage (Alliance Mage-6U, Azeroth-53U, Citadel Raid-45U, Class-50U, Horde Mage-7U, Horde Mage-6U, Twilight-48U)
-Basic Ability—Fire
-Attachment Attach to target hero or ally, and your hero deals 4 fire damage to it. <p> Ongoing: At the start of your turn, your hero deals 1 fire damage to attached character.
+Basic Ability—Fire Attachment
+Attach to target hero or ally, and your hero deals 4 fire damage to it. <p> Ongoing: At the start of your turn, your hero deals 1 fire damage to attached character.
 Firelands (Elements-219R)
 Location
 On your turn, if a hero or ally you controlled dealt fire ([Fire]) damage this turn: (2), [Activate] >>> Put a 2 [Fire] / 1 [Health] Fire Elemental ally token into play. <p> When a Fire Elemental enters play under your control, remove the top two cards of target player's deck from the game.
@@ -5306,7 +5327,10 @@ Equipment—2H Weapon—Polearm, Melee (1), 2 [Melee], 3 Strike
 When your hero deals combat damage with this weapon, your hero deals 1 fire damage to each opposing hero and ally.
 Flamebringer Gaxix, 6, Horde (Twilight-136U)
 Ally—Goblin Mage, 6 [Fire] / 5 Health
-This ally has +2 / +2 while you control another [Fire] card. Flamesinger Zara, 3, Alliance (Crown-83C) Ally—Draenei Mage, 2 [Fire] / 4 Health Elusive (This ally can't be attacked.)
+This ally has +2 / +2 while you control another [Fire] card.
+Flamesinger Zara, 3, Alliance (Crown-83C)
+Ally—Draenei Mage, 2 [Fire] / 4 Health
+Elusive (This ally can't be attacked.)
 Flamestrike, 7, Mage (Azeroth-54R, Horde Mage-7R)
 Basic Ability—Fire
 Your hero deals 3 fire damage to each opposing hero and ally.
@@ -5587,8 +5611,8 @@ Frost Shock, 2, Shaman (Alliance Shaman-7C, Azeroth-109C, Class-96C, Horde Shama
 Instant Ability—Elemental
 Your hero deals 2 frost damage to target hero or ally. A character dealt damage this way can't attack or protect this turn.
 Frost Stasis, 3, Mage (Betrayal-23R)
-Basic Ability—Frost
-Attachment Attach to target opposing ally. <p> Ongoing: Attached ally can't attack or exhaust. <p> When attached ally is dealt damage, destroy it and put three 2 [Frost] / 1 [Health] Water Elemental ally tokens into play.
+Basic Ability—Frost Attachment
+Attach to target opposing ally. <p> Ongoing: Attached ally can't attack or exhaust. <p> When attached ally is dealt damage, destroy it and put three 2 [Frost] / 1 [Health] Water Elemental ally tokens into play.
 Frost Strike, 3, Death Knight (Icecrown-22R)
 Instant Ability—Frost
 Frost Talent (You can't put Blood Talents or Unholy Talents in your deck.) <p> Your hero deals frost damage to target hero or ally equal to the ATK of a weapon you control. <p> Up to X target opposing cards can't attack or exhaust this turn, where X is the ATK of a weapon you control.
@@ -5849,7 +5873,10 @@ Ally—Human Warlock, 4 [Shadow] / 4 Health
 When this ally enters play, he deals 4 shadow damage to your hero. <p> When another ally you control is destroyed, this ally heals 4 damage from your hero.
 Gertha, The Old Crone, 3, Alliance (Dark Portal-164U)
 Ally—Gnome Warlock, 1 [Shadow] / 3 Health
-(1), [Activate], Destroy an ally you control >>> Destroy target ally. Gerwixicks, 2, Horde ( Horde Mage-15C Twilight-138C) Ally—Goblin Shaman, 2 [Fire] / 2 Health When an ally you control deals fire ([Fire]) damage, your hero has Assault 1 this turn.
+(1), [Activate], Destroy an ally you control >>> Destroy target ally.
+Gerwixicks, 2, Horde (Horde Mage-15C, Twilight-138C)
+Ally—Goblin Shaman, 2 [Fire] / 2 Health
+When an ally you control deals fire ([Fire]) damage, your hero has Assault 1 this turn.
 Ghank, 4, Horde (Dark Portal-210C)
 Ally—Orc Rogue, 3 [Melee] / 3 Health
 Stealth (This ally can't be protected against.) <p> When this ally enters play, you may destroy target damaged exhausted ally.
@@ -6265,8 +6292,8 @@ Grim Reach, 3, Warlock (Gladiators-71R)
 Ability—Affliction
 Affliction Talent (You can't put Demonology Talents or Destruction Talents in your deck.) <p> Opposing heroes and allies have -1 [Health] this turn for each ability you control.
 Grim Touch, 5, Death Knight (Betrayal-4R)
-Basic Ability—Frost
-Attachment Attach to target ally you control. <p> Ongoing: Attached ally has Assault 1 for each card in opposing graveyards. <p> When attached ally attacks, target opponent puts the top three cards of his deck into his graveyard.
+Basic Ability—Frost Attachment
+Attach to target ally you control. <p> Ongoing: Attached ally has Assault 1 for each card in opposing graveyards. <p> When attached ally attacks, target opponent puts the top three cards of his deck into his graveyard.
 Grimdron, 1, Warlock (Azeroth-125U, Elements-91U)
 Ally—Imp Demon, Pet (1), 0 [Fire] / 1 Health
 Elusive (This ally can't be attacked.) <p> (1), [Activate] >>> This ally deals 1 fire damage to target hero or ally.
@@ -6379,8 +6406,8 @@ Guardian's Plate Bracers, 3, Warrior (Grand Melee-11R)
 Arena Equipment—Armor—Plate, Wrist (1), 3 DEF
 Preparation (On your first turn, you may play this card without paying its cost.)
 Guise of the Stalker, 3, Rogue (Ancients-44U)
-Basic Ability—Subtlety
-Attachment Attach to target ally. <p> Ongoing: Attached ally has +3 ATK, Stealth, and Spellshield. (It can't be targeted by opponents.)
+Basic Ability—Subtlety Attachment
+Attach to target ally. <p> Ongoing: Attached ally has +3 ATK, Stealth, and Spellshield. (It can't be targeted by opponents.)
 Gul'dan, Horde (Timewalkers-15)
 Hero—Orc Warlock, 28 Health
 [Front]: Gul'dan's Darkness <p> [Basic] (5), Put 2 damage on Gul'dan, flip Gul'dan >>> Draw two cards. [Back]: Gul'dan's Summoning <p> Once per game: [Basic] (6) >>> Put an X [Fire] / X [Health] Demon Monster ally token into play, where X is the number of cards in your hand as it enters play.
@@ -6949,8 +6976,8 @@ Holy Vengeance, 2, Paladin (Elements-57R)
 Ability—Retribution
 Ongoing: When an ally you control is destroyed, you may pay (1). If you do, your hero deals 2 unpreventable holy damage to target hero.
 Holy Word: Hope, 2, Priest (Alliance Priest-3U, Betrayal-33U)
-Instant Ability—Holy
-Attachment Attach to target ally. <p> Ongoing: Attached ally has +3 [Health]. <p> When attached ally is dealt damage while defending, your hero heals 3 damage from itself.
+Instant Ability—Holy Attachment
+Attach to target ally. <p> Ongoing: Attached ally has +3 [Health]. <p> When attached ally is dealt damage while defending, your hero heals 3 damage from itself.
 Holy Wrath, 6, Paladin (Elements-58R)
 Ability—Holy
 Your hero deals 4 unpreventable holy damage to each opposing hero and ally, plus an additional 4 if that character is a Demon, Dragonkin, or Elemental.
@@ -7132,8 +7159,8 @@ Ice Nova, 4, Mage (Wrathgate-47U)
 Instant Ability—Frost
 Play only on an opponent's turn. <p> His abilities, allies, equipment, and hero can't attack or exhaust this turn.
 Ice Prison, 5, Mage (Ancients-26C)
-Basic Ability—Frost
-Attachment Attach to target opposing ally. Draw a card. <p> Ongoing: Attached ally can't ready.
+Basic Ability—Frost Attachment
+Attach to target opposing ally. Draw a card. <p> Ongoing: Attached ally can't ready.
 Ice Trap, 4, Hunter (Illidan-37C)
 Instant Ability—Survival
 Trap (You may exhaust your defending hero rather than pay this card's cost.) <p> Your hero deals 3 frost damage to target attacker. Remove a character dealt damage this way from combat.
@@ -7877,7 +7904,10 @@ Hero—Troll Druid, 27 Health
 [Front]: (3) >>> Flip Kanga face down. [Back]: You pay (1) less to play Feral abilities, to a minimum of (1).
 Kaniya the Steadfast, Horde (Honor-14)
 Hero—Tauren Warrior (Arms), Enchanting/Engineering, 31 Health
-(3), Flip Kaniya >>> Heroes and allies you control have Protector this turn. Kara Vesstal, 2, Alliance (Jaina-16C, Throne116C) Ally—Human Mage, 3 [Arcane] / 2 Health
+(3), Flip Kaniya >>> Heroes and allies you control have Protector this turn.
+Kara Vesstal, 2, Alliance (Jaina-16C, Throne-116C)
+Ally—Human Mage, 3 [Arcane] / 2 Health
+
 Karaborian Talisman, 1, DrMaPrShLo (Magtheridon-12R)
 Equipment—Item, Off-Hand (1)
 When you complete a quest, you may destroy this item. If you do, turn that quest face up.
@@ -8333,7 +8363,10 @@ Ally—Human Paladin, 4 [Holy] / 5 Health
 At the end of each turn, this ally heals all damage from all allies.
 Lady Katrana Prestor, 5 (Betrayer-209E)
 Ally—Black Dragon Traitor, Unique, 4 [Fire] / 5 Health
-Traitor Hero Required <p> (15) >>> Remove all of your cards in all zones from the game and start an Onyxia Raid. Lady Naz'jar, 6 (Throne-206E) Monster Ally—Naga Sea Witch, Naz'jar (1), 5 [Frost] / 7 Health (3), Exhaust two Naga heroes and/or allies you control >>> Naz'jar deals 5 frost damage to target hero or ally. A character dealt damage this way can't attack or exhaust this turn.
+Traitor Hero Required <p> (15) >>> Remove all of your cards in all zones from the game and start an Onyxia Raid.
+Lady Naz'jar, 6 (Throne-206E)
+Monster Ally—Naga Sea Witch, Naz'jar (1), 5 [Frost] / 7 Health
+(3), Exhaust two Naga heroes and/or allies you control >>> Naz'jar deals 5 frost damage to target hero or ally. A character dealt damage this way can't attack or exhaust this turn.
 Lady Sira'kess (Throne-23)
 Monster Hero—Naga Mage, 25 Health
 [Front]: (8) >>> Flip Sira'kess face down. <p> You pay (8) less to flip Sira'kess if you played three or more Frost and/or [Frost] cards this turn. [Back]: [Activate] >>> Sira'kess deals 1 frost damage to target hero or ally. <p> (2) >>> Exhaust target hero or ally that was dealt frost ([Frost]) damage this turn. Deckbuilding: You can't put [Horde] or [Alliance] cards in your deck.
@@ -8345,7 +8378,10 @@ Monster Hero—Night Elf Priest, 26 Health
 [Front]: Vashj's Obedience <p> [Basic] (5), Flip Vashj >>> Vashj deals 3 shadow damage to target hero or ally. Remove the top card of that character's controller's deck from the game for each damage dealt this way. [Back]: Vashj's Intent <p> Once per game: [Basic] (8) >>> Vashj deals 1 shadow damage to target ally for each opposing card that's removed from the game.
 Lady Voltaire, 3, Alliance (Betrayal-77R)
 Ally—Human Death Knight, 0 [Frost] / 9 Health
-Unity: While you control three or more Human allies, if another Human ally you control would be dealt damage, you may have it be dealt to this ally instead. Laenthor Shademoon, 2, Alliance (Alliance Druid-19C, Alliance Hunter-17C, Alliance Mage20C, Alliance Rogue-16C, Alliance Warlock-18C, Alliance Warrior-12C, Alliance Hunter-18C Worldbreaker-148C) Ally—Night Elf Mage, 2 [Arcane] / 3 Health
+Unity: While you control three or more Human allies, if another Human ally you control would be dealt damage, you may have it be dealt to this ally instead.
+Laenthor Shademoon, 2, Alliance (Alliance Druid-19C, Alliance Hunter-17C, Alliance Mage-20C, Alliance Rogue-16C, Alliance Warlock-18C, Alliance Warrior-12C, Alliance Hunter-18C, Worldbreaker-148C)
+Ally—Night Elf Mage, 2 [Arcane] / 3 Health
+
 Laetho Moonbranch, 2, Alliance (Throne-118C)
 Ally—Night Elf Druid, 2 [Nature] / 1 Health
 When this ally enters play, you may put a 1 [Melee] / 1 [Health] Treant ally token into play.
@@ -8644,8 +8680,8 @@ Life-Staff of the Web Lair, 3, DrMaPrShLo (Scourgewar-239R)
 Equipment—2H Weapon—Staff, Melee (1), 1 [Melee], 5 Strike
 Nerubian Reputation <p> Nerubian allies you control have +1 / +1. <p> [Activate] >>> Your hero deals nature damage to target hero or ally equal to the number of Nerubian allies you control.
 Light of Dawn, 2, Paladin (Betrayal-29R)
-Instant Ability—Holy
-Attachment Holy Talent (You can't put Protection Talents or Retribution Talents in your deck.) <p> Attach to target ally, and your hero heals all damage from it. Add a holy counter to this ability for each damage healed this way. <p> Ongoing: Attached ally has +1 / +1 for each holy counter on this ability. <p> Attached ally has Absorb.
+Instant Ability—Holy Attachment
+Holy Talent (You can't put Protection Talents or Retribution Talents in your deck.) <p> Attach to target ally, and your hero heals all damage from it. Add a holy counter to this ability for each damage healed this way. <p> Ongoing: Attached ally has +1 / +1 for each holy counter on this ability. <p> Attached ally has Absorb.
 Light of Reckoning, 1, Paladin (Elements-60C)
 Instant Ability—Protection
 Your hero has +3 ATK while defending this combat.
@@ -8734,8 +8770,8 @@ Living Roots, 1, Druid (Twilight-32C)
 Ability—Balance
 Attach to target ally. <p> Ongoing: Attached ally can't attack or exhaust unless its controller pays (2).
 Living Seed, 2, Druid (Betrayal-10R)
-Basic Ability—Restoration
-Attachment Restoration Talent (You can't put Balance Talents or Feral Talents in your deck.) <p> Attach to your hero. <p> Ongoing: At the start of your turn, add a growth counter to this ability, and your hero heals 1 damage from itself for each growth counter. Then, if there are four or more growth counters on this ability, destroy it. If you do, put a 4 [Nature] / 4 [Health] Ancient Monster ally token into play with Protector.
+Basic Ability—Restoration Attachment
+Restoration Talent (You can't put Balance Talents or Feral Talents in your deck.) <p> Attach to your hero. <p> Ongoing: At the start of your turn, add a growth counter to this ability, and your hero heals 1 damage from itself for each growth counter. Then, if there are four or more growth counters on this ability, destroy it. If you do, put a 4 [Nature] / 4 [Health] Ancient Monster ally token into play with Protector.
 Llyras Keeneye, 2, Alliance (Betrayer-142C)
 Ally—Night Elf Hunter, 3 [Ranged] / 1 Health
 Elusive (This ally can't be attacked.) <p> This ally has +1 / +1 for each ally you control with cost 3 or more.
@@ -9119,7 +9155,10 @@ Quest
 Scryer Reputation (You can't put cards with other reputations in your deck.) <p> Pay (2) to complete this quest. <p> Reward: Exhaust target ally.
 Manaspark Gloves, 3, MaPrLo (Legion-265R)
 Equipment—Armor—Cloth, Hands (1), 0 DEF
-At the start of your turn, if a player has fewer cards in his hand than each other player, he draws a card. Mandible of Beth'tilac, 3, DkPaWa (Crown-186C, Horde Warrior-20C) Equipment—1H Weapon—Sword, Melee (1), 2 [Melee] / 1 Strike
+At the start of your turn, if a player has fewer cards in his hand than each other player, he draws a card.
+Mandible of Beth'tilac, 3, DkPaWa (Crown-186C, Horde Warrior-20C)
+Equipment—1H Weapon—Sword, Melee (1), 2 [Melee] / 1 Strike
+
 Mandokir's Tribute, 6, Hunter (Crown-187U)
 Equipment—Weapon—Bow, Ranged (1), 2 [Ranged] / 0 Strike
 Longe-Range (When you strike with this weapon on your turn, defenders deal no combat damage to the attacker.) <p> This weapon has +3 ATK for each Pet you control.
@@ -9163,17 +9202,17 @@ Mark of Elderlimb, 2, Druid (Crown-13U)
 Ability—Balance
 Attach to target ally. <p> Ongoing: When attached ally deals damage to an opposing hero, put two 1 [Melee] / 1 [Health] Treant ally tokens into play.
 Mark of Goldrinn, 5, Druid (Elderlimb-6C, Horde Druid-5C, Throne-35C)
-Basic Ability—Restoration
-Attachment Attach to target ally. <p> Ongoing: Attached ally has +5 / +5.
+Basic Ability—Restoration Attachment
+Attach to target ally. <p> Ongoing: Attached ally has +5 / +5.
 Mark of Growth, 4, Druid (Ancients-12U)
-Basic Ability—Restoration
-Attachment Attach to target hero. <p> Ongoing: Attached hero has Mend 3.
+Basic Ability—Restoration Attachment
+Attach to target hero. <p> Ongoing: Attached hero has Mend 3.
 Mark of Life, 3, Druid (Horde Druid-6C, Icecrown-27C)
-Instant Ability—Restoration
-Attachment Attach to target ally. <p> Ongoing: Attached ally has +2 / +2 and Mend 1. (At the start of your turn, this ally may heal 1 damage from target hero or ally.)
+Instant Ability—Restoration Attachment
+Attach to target ally. <p> Ongoing: Attached ally has +2 / +2 and Mend 1. (At the start of your turn, this ally may heal 1 damage from target hero or ally.)
 Mark of Malorne, 2, Druid (Ancients-13C, Horde Warrior-26C)
-Basic Ability—Restoration
-Attachment Attach to target ally. <p> Ongoing: Attached ally has +2 / +3.
+Basic Ability—Restoration Attachment
+Attach to target ally. <p> Ongoing: Attached ally has +2 / +3.
 Mark of Restoration, 2, Druid (Tomb-15U)
 Ability—Restoration
 Attach to target friendly ally. <p> Ongoing: Attached ally has +2 / +2. <p> When attached ally attacks, it heals damage equal to its ATK from each other friendly hero and ally.
@@ -11074,17 +11113,17 @@ Power Word: Shield, 1, Priest (Class-75C, Dark Portal-76C)
 Instant Ability—Discipline
 Attach to target hero or ally. <p> Ongoing: Prevent all damage that would be dealt to attached character. When damage is prevented this way, destroy this ability.
 Power Word: Spirit, 2, Priest (Betrayal-34R)
-Basic Ability—Discipline
-Attachment Attach to target ally you control. <p> Ongoing: When attached ally deals combat damage to a hero, put a 2 [Holy] / 2 [Health] Spirit ally token into play with Absorb.
+Basic Ability—Discipline Attachment
+Attach to target ally you control. <p> Ongoing: When attached ally deals combat damage to a hero, put a 2 [Holy] / 2 [Health] Spirit ally token into play with Absorb.
 Power Word: Tenacity, 3, Priest (Alliance Priest-4R, Ancients-39R)
-Instant Ability—Discipline
-Attachment Attach to target ally. <p> Ongoing: Attached ally has +10 [Health].
+Instant Ability—Discipline Attachment
+Attach to target ally. <p> Ongoing: Attached ally has +10 [Health].
 Power Word: Vigor, 2, Priest (Alliance Priest-8C, Horde Priest-9C, Scourgewar-74C)
 Instant Ability—Discipline
 Attach to target ally. <p> Ongoing: Attached ally has +5 [Health].
 Power Word: Vitality, 0, Priest (Alliance Priest-5C, Throne-62U)
-Basic Ability—Discipline
-Attachment Attach to target ally you control. <p> Ongoing: Attached ally has +3 [Health].
+Basic Ability—Discipline Attachment
+Attach to target ally you control. <p> Ongoing: Attached ally has +3 [Health].
 Prayer of Fortitude, 6, Priest (Horde Priest-10R, Legion-74R)
 Ability—Discipline
 Ongoing: Heroes and allies you control have +5 [Health].
@@ -11162,7 +11201,10 @@ Instant Ability—Feral, Form (1)
 Feral Talent (You can't put Balance Talents or Restoration Talents in your deck.) <p> Ongoing: Your hero has Assault 3, Mend 3, Protector and Stealth. <p> At the end of your turn, you may ready your hero.
 Primal Mending, 1, Druid (Azeroth-30U)
 Instant Ability—Restoration
-Attach to target ally, and your hero heals 2 damage from it. <p> Ongoing: At the end of each turn, your hero heals 1 damage from attached ally. Primal Strike, 1, Shaman (Alliance Shaman-10C, Alliance Shaman-7C, Twilight-83C) Instant Ability—Enhancement Target ally or weapon has +3 ATK this turn.
+Attach to target ally, and your hero heals 2 damage from it. <p> Ongoing: At the end of each turn, your hero heals 1 damage from attached ally.
+Primal Strike, 1, Shaman (Alliance Shaman-10C, Alliance Shaman-7C, Twilight-83C)
+Instant Ability—Enhancement
+Target ally or weapon has +3 ATK this turn.
 Primal Taming, 1, HuSh (Icecrown-95U)
 Ability—Survival Restoration
 Attach to target ally or weapon. <p> Ongoing: Attached card has -X ATK, where X is the highest cost among Hunter and Shaman allies you control.
@@ -11293,8 +11335,8 @@ Pyroblast, 8, Mage (Azeroth-59R)
 Ability—Fire
 Fire Talent (You can't put Arcane Talents or Frost Talents in your deck.) <p> Attach to target hero or ally, and your hero deals 6 fire damage to it. <p> Ongoing: At the start of your turn, your hero deals 2 fire damage to attached character.
 Pyroclastic Consumption, 5, Mage (Drums-39R, Horde Mage-9R)
-Basic Ability—Fire
-Attachment Attach to target hero. <p> Ongoing: When attached hero is dealt fire or [Fire] damage, add an inferno counter. <p> At the start of your turn, your hero deals 1 fire damage to attached hero for each inferno counter.
+Basic Ability—Fire Attachment
+Attach to target hero. <p> Ongoing: When attached hero is dealt fire or [Fire] damage, add an inferno counter. <p> At the start of your turn, your hero deals 1 fire damage to attached hero for each inferno counter.
 Pyromancer Davins, 6, Alliance (Worldbreaker-156R)
 Ally—Worgen Warlock, 5 [Fire] / 7 Health
 Aberration <p> (1) >>> Target friendly ally has +2 / -2 this turn. <p> Stash (As this enters your resource row, you may have it enter face up. Immediately turn it face down.): Target friendly ally has +2 / -2 this turn.
@@ -12158,7 +12200,10 @@ Ally—Tauren Shaman, 5 [Nature] / 5 Health
 Mend 2 (At the start of your turn, this ally may heal 2 damage from target hero or ally.)
 Rupture, 4, Rogue (Honor-59U)
 Instant Ability—Assassination
-Finishing Move (To play, remove X Combos in your graveyard from the game, where X is 5 or less.) <p> Attach to target hero or ally, and add X bleed counters. <p> Ongoing: At the start of your turn, your hero deals 1 melee damage to attached character for each bleed counter. Ruthless Execution, 2, Warrior (Ancients-69U, Horde Warrior-7U) Basic Ability—Fury Destroy target damaged ally. Draw a card.
+Finishing Move (To play, remove X Combos in your graveyard from the game, where X is 5 or less.) <p> Attach to target hero or ally, and add X bleed counters. <p> Ongoing: At the start of your turn, your hero deals 1 melee damage to attached character for each bleed counter.
+Ruthless Execution, 2, Warrior (Ancients-69U, Horde Warrior-7U)
+Basic Ability—Fury
+Destroy target damaged ally. Draw a card.
 Ruthless Gladiator's Decapitator, 7, DkPaWa (Tomb-192R)
 Equipment—2H Weapon—Axe, Melee (1), 0 [Melee], 1 Strike
 When you strike with this weapon, you may remove target ally in a graveyard from the game. If you do, this weapon has +ATK this turn equal to the ATK of that removed ally.
@@ -12350,7 +12395,10 @@ Ally—Human Warlock, 2 [Shadow] / 1 Health
 (2), Destroy this ally >>> Draw a card.
 Scarlet Commander Renault Mograine, 5 (Dungeon Treasure-32E)
 Ally—Human Paladin, Renault (1), 5 [Holy] / 5 Health
-Protector <p> If Renault would be dealt damage while defending, you may have any amount of it dealt to your hero instead. Scarlet Kris, 2, HuRoShWa (Alliance Rogue-23U, Alliance Rogue-19U Azeroth-333U, Class- 221U, Horde Rogue-25U) Equipment—1H Weapon—Dagger, Melee (1), 1 [Melee], 0 Strike
+Protector <p> If Renault would be dealt damage while defending, you may have any amount of it dealt to your hero instead.
+Scarlet Kris, 2, HuRoShWa (Alliance Rogue-23U, Alliance Rogue-19U, Azeroth-333U, Class-221U, Horde Rogue-25U)
+Equipment—1H Weapon—Dagger, Melee (1), 1 [Melee], 0 Strike
+
 Scarlet Monastery (Dungeon Treasure-59R)
 Location
 (1), [Activate] >>> Target hero or ally that was healed this turn has Assault 2 this turn.
@@ -12670,8 +12718,8 @@ Shadow Word: Despair, 1, Priest (Crown-33U)
 Instant Ability—Shadow
 Your hero deals 2 shadow damage to target ally. Remove the top two cards of that ally's controller's deck from the game.
 Shadow Word: Devour, 4, Priest (Ancients-41R)
-Basic Ability—Shadow
-Attachment Attach to target opposing hero. <p> Ongoing: At the start of your turn, add a death counter to this ability. Then, your hero deals 1 shadow damage to attached hero for each death counter on this ability and heals 1 damage from itself for each death counter on this ability.
+Basic Ability—Shadow Attachment
+Attach to target opposing hero. <p> Ongoing: At the start of your turn, add a death counter to this ability. Then, your hero deals 1 shadow damage to attached hero for each death counter on this ability and heals 1 damage from itself for each death counter on this ability.
 Shadow Word: Pain, 3, Priest (Azeroth-87U)
 Instant Ability—Shadow
 Attach to target hero or ally, and its controller discards a card. <p> Ongoing: At the start of your turn, your hero deals 1 shadow damage to attached character.
@@ -12872,7 +12920,10 @@ Monster Ally—Murloc Priest, 3 [Holy] / 4 Health
 When this or another Murloc ally you control deals damage to an opposing hero, this ally heals that much damage from your hero.
 Shock and Soothe, 4, Shaman (Dark Portal-100C)
 Instant Ability—Elemental
-Your hero deals 3 nature damage to target hero or ally and heals 3 damage from a second target hero or ally. Shock of the Elements, 2, Shaman (Throne-73U) Instant Ability—Elemental As an additional cost to play this ability, you may exhaust two allies you control. <p> Your hero deals 2 nature damage to target hero or ally, or 6 if you paid the additional cost.
+Your hero deals 3 nature damage to target hero or ally and heals 3 damage from a second target hero or ally.
+Shock of the Elements, 2, Shaman (Throne-73U)
+Instant Ability—Elemental
+As an additional cost to play this ability, you may exhaust two allies you control. <p> Your hero deals 2 nature damage to target hero or ally, or 6 if you paid the additional cost.
 Shockburst, 1, Warrior (Aspects Treasure-31C)
 Instant Ability—Protection
 Opposing allies enter play exhausted this turn.
@@ -13006,8 +13057,8 @@ Sinthya Flabberghast, Horde (Drums-15)
 Hero—Undead Rogue (Combat), Engineering/Jewelcrafting, 27 Health
 (3), Flip Sinthya >>> When Sinthya next deals combat damage to a hero or ally this turn, she also deals that much melee damage to a second target hero or ally.
 Siphon Life, 5, Warlock (Alliance Warlock-5R, Horde Warlock-12R, Legion-110R)
-Instant Ability—Affliction
-Attachment Affliction Talent (You can't put Demonology Talents or Destruction Talents in your deck.) <p> Attach to target hero or ally. <p> Ongoing: At the start of your turn, your hero deals 2 shadow damage to attached character and heals 1 damage from itself for each damage dealt this way.
+Instant Ability—Affliction Attachment
+Affliction Talent (You can't put Demonology Talents or Destruction Talents in your deck.) <p> Attach to target hero or ally. <p> Ongoing: At the start of your turn, your hero deals 2 shadow damage to attached character and heals 1 damage from itself for each damage dealt this way.
 Siphon of Undeath, 4, Death Knight (Horde DK-9U, Tomb-14U)
 Basic Ability—Unholy
 Destroy target ally. If you control a Ghoul, your hero heals 5 damage from itself.
@@ -13169,7 +13220,10 @@ Ability—Fire Arcane
 Choose one: Your hero deals 3 fire damage to target hero; or attach to target ally. <p> Ongoing: Attached ally can't attack or protect, loses and can't have powers, and is also a Frog.
 Smoldering Blast, 1, Mage (Scourgewar-58C)
 Ability—Fire
-Ongoing: Destroy this ability >>> Your hero deals 3 fire damage to target ally. Snaggle, 1 (Worldbreaker Crafted-10E) Monster Ally—Gnoll Warrior, 1 [Melee], 1 Health This ally has Assault 1 for each other Monster hero and ally you control.
+Ongoing: Destroy this ability >>> Your hero deals 3 fire damage to target ally.
+Snaggle, 1 (Worldbreaker Crafted-10E)
+Monster Ally—Gnoll Warrior, 1 [Melee], 1 Health
+This ally has Assault 1 for each other Monster hero and ally you control.
 Snake Trap, 6, Hunter (Betrayer-55U)
 Instant Ability—Survival
 Trap (You may exhaust your defending hero rather than pay this card's cost.) <p> Put X 1 [Nature] / 1 [Health] Snake ally tokens into play, where X is target opposing attacker's cost.
@@ -13252,8 +13306,8 @@ Soul of the Dead, 2, DkPr (Icecrown-185R)
 Equipment—Item, Trinket (2)
 Your hero has +1 [Health] for each soul counter. <p> [Death Knight] Hero: Opposing allies everywhere have "Death Rattle: Add a soul counter to the item that granted this power." <p> [Priest] Hero: Opposing abilities everywhere have "Death Rattle: Add a soul counter to the item that granted this power."
 Soul Pox, 2, Death Knight (Betrayal-6U)
-Basic Ability—Unholy Disease
-Attachment Attach to target opposing hero. <p> Ongoing: At the start of your turn, your hero deals 1 shadow damage to attached hero. <p> When an opposing ally is destroyed, your hero heals 1 damage from itself.
+Basic Ability—Unholy Disease Attachment
+Attach to target opposing hero. <p> Ongoing: At the start of your turn, your hero deals 1 shadow damage to attached hero. <p> When an opposing ally is destroyed, your hero heals 1 damage from itself.
 Soul Rend, 2, Priest (Outland-62C)
 Ability—Shadow
 Target opponent puts an ally he controls into its owner's hand. If he does, that opponent discards a card.
@@ -13561,8 +13615,8 @@ Statia the Preserver, Alliance (Gladiators-9)
 Hero—Draenei Shaman (Restoration), Mining/Blacksmithing, 28 Health
 (2), Flip Statia >>> Prevent all damage that would be dealt to target Totem this turn.
 Static Shock, 1, Shaman (Betrayal-45R)
-Basic Ability—Enhancement
-Attachment Enhancement Talent (You can't put Elemental Talents or Restoration Talents in your deck.) <p> Attach to target ally or weapon you control. <p> Ongoing: When attached card exhausts, add a static counter to this ability. <p> Attached card has +1 ATK for each static counter on this ability. <p> When attached card is destroyed, your hero deals 1 nature damage to target opposing hero for each static counter on this ability.
+Basic Ability—Enhancement Attachment
+Enhancement Talent (You can't put Elemental Talents or Restoration Talents in your deck.) <p> Attach to target ally or weapon you control. <p> Ongoing: When attached card exhausts, add a static counter to this ability. <p> Attached card has +1 ATK for each static counter on this ability. <p> When attached card is destroyed, your hero deals 1 nature damage to target opposing hero for each static counter on this ability.
 Statue Generator, 3, DkDrHuMaPaPrRoShLoWa (Wrathgate-185R, Wrathgate Loot-2L)
 Equipment—Item
 When this item enters play, remove target ally from the game. If you do, add three marble counters, and that ally's owner puts it into play under his control when this item leaves play. <p> At the start of your turn, remove a marble counter. If none remain, destroy this item.
@@ -13841,7 +13895,10 @@ Instant Ability—Restoration
 Your hero heals 3 damage from target ally. You may ready that ally.
 Surge of Lightning, 5, Shaman (Scourgewar-91C)
 Ability—Elemental
-Choose one: Your hero deals 6 nature damage to target ally; or your hero deals 3, 2, and 1 nature damage to up to three target allies, respectively. Surge of Power, 3 (Throne-95R) Ability Ongoing: Token allies you control have +1 / +1.
+Choose one: Your hero deals 6 nature damage to target ally; or your hero deals 3, 2, and 1 nature damage to up to three target allies, respectively.
+Surge of Power, 3 (Throne-95R)
+Ability
+Ongoing: Token allies you control have +1 / +1.
 Surgical Strikes, 4, Rogue (Gladiators-59R)
 Ability—Subtlety
 Ongoing: When a hero or ally you control deals combat damage to a defending hero, its controller discards a card.
@@ -14284,8 +14341,8 @@ Thorns, 4, Druid (Alliance Druid-9R, Dark Portal-28R)
 Instant Ability—Balance
 Attach to target hero or ally. <p> Ongoing: When attached character is dealt combat damage, it deals 1 nature damage to the source of that combat damage.
 Thorns of Nordrassil, 1, Druid (Betrayal-12U)
-Basic Ability—Balance
-Attachment Attach to target hero or ally. <p> <Ongoing: At the start of your turn, your hero deals 1 nature damage to attached character, or 2 if you control another Ongoing ability.
+Basic Ability—Balance Attachment
+Attach to target hero or ally. <p> <Ongoing: At the start of your turn, your hero deals 1 nature damage to attached character, or 2 if you control another Ongoing ability.
 Thoros the Savior, Horde (Gladiators-16)
 Hero—Blood Elf Paladin (Holy), Alchemy/Engineering, 29 Health
 (4), Flip Thoros >>> Thoros heals 2 damage from target hero or ally. Draw a card.
@@ -14878,8 +14935,8 @@ Turn Aside, 3 (Dark Portal-150C)
 Instant Ability
 Prevent all combat damage that would be dealt by target ally this turn.
 Turn the Blade, 1, Hunter (Alliance Hunter-12C, Citadel Raid-42C, Drums-33C, Horde Hunter-13C, Sylvanas-6C)
-Basic Ability—Survival
-Attachment Attach to target ally or weapon. <p> Ongoing: Attached card has -3 ATK.
+Basic Ability—Survival Attachment
+Attach to target ally or weapon. <p> Ongoing: Attached card has -3 ATK.
 The Turning Tide, 3, MaPaLo (Naxxramas-38R)
 Equipment—1H Weapon—Sword, Melee (1), 1 [Melee], 3 Strike
 You pay (2) less to play allies while you control fewer allies than an opponent.
@@ -15103,8 +15160,8 @@ Unleash Elements, 3, Shaman (Elements-86R)
 Ability—Enhancement
 Put a copy of each token ally you control into play.
 Unleash Inferno, 3, Shaman (Alliance Shaman-8R, Crown-45R)
-Basic Ability—Enhancement
-Attachment Attach to target ally or weapon you control. <p> Ongoing: (1) >>> Attached card has +2 ATK this turn.
+Basic Ability—Enhancement Attachment
+Attach to target ally or weapon you control. <p> Ongoing: (1) >>> Attached card has +2 ATK this turn.
 Unleash the Swarm!, 4 (Murkdeep-7U, Throne-91U)
 Ability
 Reveal the top seven cards of your deck. Put all revealed Murloc allies with cost 1 or less into play and the rest on the bottom of your deck.
@@ -15595,8 +15652,8 @@ Voidwalkers Gone Wild (Outland-244U)
 Quest
 If your hero dealt combat damage to an ally this turn: Pay (1) to complete this quest. <p> Reward: Draw a card.
 Volatile Poison, 3, Rogue (Ancients-49U)
-Basic Ability—Assassination Poison
-Attachment Attach to target hero that was dealt combat damage by your hero this turn. <p> Ongoing: At the start of your turn, your hero deals 4 nature damage to attached hero.
+Basic Ability—Assassination Poison Attachment
+Attach to target hero that was dealt combat damage by your hero this turn. <p> Ongoing: At the start of your turn, your hero deals 4 nature damage to attached hero.
 Volatile Terrorfiend, 4 (Ancients-204U)
 Monster Ally—Terrorguard Demon, 3 [Fire] / 4 Health
 When an ally you control is destroyed for the first time on each of your turns, this ally has +3 ATK and Smash this turn.

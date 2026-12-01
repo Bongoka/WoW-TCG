@@ -73,6 +73,10 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-01', [
+            ['Talente nach Regel 100.2b/c: Ältere „<Talent> Hero Required“-Karten gelten als Talente – Helden ohne Talent dürfen sie spielen, aber nur Talente einer Richtung im Deck haben; der Deck-Builder zeigt nur noch die gewählte Richtung und warnt bei gemischten Decks, Zufalls- und Auto-Decks halten sich daran',
+             'Talents per rule 100.2b/c: older “<Talent> Hero Required” cards count as Talents – heroes without a talent spec may play them, but only Talents of one spec per deck; the deck builder only offers the chosen spec and warns about mixed decks, random and auto-filled decks follow the rule'],
+            ['Neue Karte: Gerwixicks (Twilight of the Dragons) fehlte bisher; Brel Blazebeard und Nomak zählen jetzt auch Frostfeuer/Schattenfeuer als Feuerschaden',
+             'New card: Gerwixicks (Twilight of the Dragons) was missing; Brel Blazebeard and Nomak now also count frostfire/shadowfire as fire damage'],
             ['Deathwing the Destroyer: Der eigene Held zählt zu „cards you control“ – wer nur noch Held und eine Karte hat, muss beim Zugbeginn-Effekt auch den Helden zerstören und verliert; „As this enters play“ (Shalug’doom, Proto-Handler’s Gauntlets, Amani Dragonhawk) wirkt auch, wenn die Karte direkt ins Spiel gebracht wird',
              'Deathwing the Destroyer: your own hero counts among “cards you control” – a player with only the hero and one other card must also destroy the hero at the start-of-turn effect and loses; “As this enters play” (Shalug’doom, Proto-Handler’s Gauntlets, Amani Dragonhawk) also applies when the card is put into play directly'],
             ['Schaden mit zwei Schadensarten: Schattenfeuer (Fel Flame) und Frostfeuer (Frostfire Bolt) zählen als beide Arten – für Erhöhungen, Resistenzen und Auslöser; Fel Flame, Frostfire Bolt und Tyrygosa („sofort ohne Kosten spielen“) jetzt voll spielbar',

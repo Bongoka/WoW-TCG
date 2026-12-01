@@ -829,7 +829,11 @@ function autoFillDeck(heroId, cardIds, size = 60) {
     const rep0 = (cardIds.map(id => CARDS[id] && CARDS[id].reputation).find(Boolean)) || null;   // Reputation (CR 100.2d): nur die schon gewählte, sonst keine
     // "either [Alliance] or [Horde] cards" (Set icecrown): die schon gewählte Fraktion, sonst die des Helden-Volks
     const fac0 = hero.factionEither ? ((cardIds.map(id => CARDS[id] && (CARDS[id].allowedFactions || []).length === 1 && CARDS[id].allowedFactions[0]).find(Boolean)) || (['Human', 'Dwarf', 'Gnome', 'Night Elf', 'Draenei', 'Worgen'].includes(hero.race) ? 'Alliance' : 'Horde')) : null;
-    const pool0 = Object.values(CARDS).filter(c => coachLegal(c, hero) && !CARD_ISSUES[c.id] && !c.isToken && (!c.reputation || c.reputation === rep0) && (!fac0 || !(c.allowedFactions || []).length || c.allowedFactions.includes(fac0)));
+    const pool00 = Object.values(CARDS).filter(c => coachLegal(c, hero) && !CARD_ISSUES[c.id] && !c.isToken && (!c.reputation || c.reputation === rep0) && (!fac0 || !(c.allowedFactions || []).length || c.allowedFactions.includes(fac0)));
+    // CR 100.2c: Held ohne Talent – nur eine Talent-Richtung: die im Deck häufigste, sonst die mit den meisten legalen Karten
+    const specN = (ids, n = {}) => { ids.forEach(c => { const sp = c && cardTalentSpec(c); if (sp) n[sp] = (n[sp] || 0) + 1; }); return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || null; };
+    const spec0 = hero.talent ? null : specN(cardIds.map(id => CARDS[id])) || specN(pool00);
+    const pool0 = spec0 ? pool00.filter(c => !cardTalentSpec(c) || cardTalentSpec(c) === spec0) : pool00;
     // Helden ohne legale Waffen (Obliveron): keine Karten, die eine Waffe brauchen
     const needW0 = /weapons? you control|with a weapon|Dagger you control|weapon you control/, noW0 = !pool0.some(c => c.type === 'Weapon');
     // Allies, die "few allies" wollen (Emelia Darkhand …), passen nicht in ein ally-lastiges Auto-Fill (Schwäche swarm-alone)

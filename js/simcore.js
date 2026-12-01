@@ -114,7 +114,10 @@ function randomLegalDeck(heroId, size = 60) {
     const legal = legalCardsFor(heroId), reps = [...new Set(legal.map(id => CARDS[id].reputation).filter(Boolean))];
     const rep = reps.length ? reps[Math.floor(Math.random() * reps.length)] : null;
     const fac = CARDS[heroId].factionEither ? (Math.random() < 0.5 ? 'Alliance' : 'Horde') : null;
-    const pool = legal.filter(id => (!CARDS[id].reputation || CARDS[id].reputation === rep) && (!fac || !(CARDS[id].allowedFactions || []).length || CARDS[id].allowedFactions.includes(fac)));
+    // CR 100.2c: Held ohne Talent – zufällig eine Talent-Richtung, Talente der anderen fallen weg
+    const specs = [...new Set(legal.map(id => cardTalentSpec(CARDS[id])).filter(Boolean))], spec = specs.length ? specs[Math.floor(Math.random() * specs.length)] : null;
+    const pool = legal.filter(id => (!CARDS[id].reputation || CARDS[id].reputation === rep) && (!fac || !(CARDS[id].allowedFactions || []).length || CARDS[id].allowedFactions.includes(fac)) &&
+        (!cardTalentSpec(CARDS[id]) || cardTalentSpec(CARDS[id]) === spec));
     const cards = [];
     const cnt = {};
     let guard = 0;

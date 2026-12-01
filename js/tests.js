@@ -3753,6 +3753,15 @@ function runRuleTests() {
         assert(!talentReqOk(rend, { talent: null, traitorCards: true }), 'Traitor-Held darf keine Talente');
         assert(talentMixErr(CARDS[19001], [19036, 19037]) === null && !!talentMixErr(CARDS[19001], [19036, 19068]), 'talentMixErr: Mischung zweier Richtungen nicht erkannt');
         assert(talentMixErr({ talent: 'Feral' }, [19036, 19068]) === null, 'talentMixErr gilt nur für Helden ohne Talent');
+        // CR 100.2b: ältere "<Talent Spec> Hero Required"-Karten gelten als "[Talent Spec] Talent"
+        const pred = CARDS[29];                                                           // Predatory Strikes: Feral Hero Required
+        assert(cardTalentSpec(pred) === 'Feral' && talentReqOk(pred, CARDS[19001]) && talentReqOk(pred, { talent: 'Feral' }), 'Hero Required: Held ohne Talent / gleiches Talent abgelehnt');
+        assert(!talentReqOk(pred, { talent: 'Balance' }) && !talentReqOk(pred, { talent: 'Traitor' }), 'Hero Required: falsches Talent / Traitor-Held erlaubt');
+        assert(talentMixErr(CARDS[19001], [29, 19036]) === null && !!talentMixErr(CARDS[19001], [29, 19068]), 'talentMixErr: ältere Talentkarten nicht berücksichtigt');
+        const trc = Object.values(CARDS).find(c => c.talentReq === 'Traitor' && !c.isToken);
+        assert(cardTalentSpec(trc) === null && talentReqOk(trc, { talent: 'Traitor' }) && !talentReqOk(trc, { talent: 'Feral' }) && !talentReqOk(trc, { talent: null }), 'Traitor Hero Required falsch');
+        for (const hid of Object.values(CARDS).filter(h => h.type === 'Hero' && !h.talent && !h.isToken).map(h => h.id))
+            assert(!talentMixErr(CARDS[hid], randomLegalDeck(hid).cards), `Zufallsdeck für ${CARDS[hid].name} mischt Talent-Richtungen`);
     });
     test(288, 'Elements-Engine: "becomes a Worgen" (addType) und Aberration für einen Zug (Rufus Claybourne), Blacksoul Polearm (kein Schlag im eigenen Zug), Wild Hammer (Two-Handed Dual Wield), Starburst (verdeckt und erschöpft in die Ressourcen)', () => {
         const s = fresh(); const a = put(s, 2, 262);
@@ -3903,6 +3912,19 @@ function runRuleTests() {
         const s3 = fresh(); const o3 = P(s3, 2); o3.allies = []; o3.ongoing = []; o3.resources = []; o3.hero.weapons = []; o3.hero.armors = []; put(s3, 2, 262); put(s3, 2, 262);
         q(s3, { op: 'call', k: '20021:his', a: { pid: 2, list: [] } }); process(s3); autoResolve(s3);
         assert(!s3.gameOver && !alliesOf(o3).length, 'Deathwing: KI zerstört den eigenen Helden statt zwei Allies');
+    });
+    test(304, 'Gerwixicks (Twilight-138): eigene Ally macht Feuerschaden (auch als zweite Schadensart, CR 408.3a) → Held hat Assault 1; Brel Blazebeard zählt Frostfeuer', () => {
+        const s = fresh(); const h = P(s, 1).hero; h.tm = []; const g = put(s, 1, 20138), foe = put(s, 2, 262), foeAlly = put(s, 2, 262);
+        const ass = () => (h.tm || []).filter(m => m.k === 'assault' && m.turn === s.turn).reduce((a, m) => a + m.v, 0);
+        dealDamage(s, { src: g.uid, tgt: foe.uid, amt: 1, dt: 'Frost' }); process(s); autoResolve(s);
+        assert(ass() === 0, 'Gerwixicks: Frostschaden löst aus');
+        dealDamage(s, { src: g.uid, tgt: P(s, 2).hero.uid, amt: 1, dt: 'Frost', dt2: 'Fire' }); process(s); autoResolve(s);
+        assert(ass() === 1, `Gerwixicks: Frostfeuer einer eigenen Ally gibt kein Assault 1 (${ass()})`);
+        dealDamage(s, { src: foeAlly.uid, tgt: g.uid, amt: 1, dt: 'Fire' }); process(s); autoResolve(s);
+        assert(ass() === 1, 'Gerwixicks: Feuerschaden einer gegnerischen Ally löst aus');
+        const s2 = fresh(); const b = put(s2, 1, 20107), ally = put(s2, 1, 262);
+        dealDamage(s2, { src: ally.uid, tgt: P(s2, 2).hero.uid, amt: 1, dt: 'Frost', dt2: 'Fire' }); process(s2); autoResolve(s2);
+        assert((b.tm || []).some(m => m.k === 'assault' && m.v === 2), 'Brel Blazebeard: Frostfeuer einer anderen Ally löst nicht aus');
     });
     test(291, 'Doppel-Schadensarten (CR 408.3a): Schattenfeuer/Frostfeuer zählen für Erhöhung, Resistenz und Auslöser beider Arten; Fel Flame, Frostfire Bolt, Tyrygosa (sofort ohne Kosten spielen, Warp-Ablauf)', () => {
         // Erhöhung: World in Flames verdoppelt Feuerschaden des Helden – auch Schattenfeuer

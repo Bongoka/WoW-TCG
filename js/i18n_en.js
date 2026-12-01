@@ -1169,6 +1169,8 @@ var I18N_EN = {
     '⚔ Schlag mit {0} (+{1} ATK, Kosten {2})': '⚔ Strike with {0} (+{1} ATK, cost {2})',
     '⚔ Zweiter Schlag mit {0} (+{1} ATK, Kosten {2})': '⚔ Second strike with {0} (+{1} ATK, cost {2})',
     '⚔ {0} schlägt mit {1} zu.': '⚔ {0} strikes with {1}.',
+    '⚠ Talente mehrerer Richtungen ({0}) – {1} hat kein Talent und darf nur Talente einer Richtung im Deck haben': '⚠ Talents of several specs ({0}) – {1} has no talent spec and may only have Talents of one spec in the deck',
+    '{0}: {1} hat kein Talent – im Deck sind schon {2}-Talente, andere Richtungen sind nicht erlaubt': '{0}: {1} has no talent spec – the deck already has {2} Talents, other specs are not allowed',
     '⚠ {0} Karte(n) passen nicht zu {1} <button id="db-fix-btn">entfernen</button>': '⚠ {0} card(s) don\'t match {1} <button id="db-fix-btn">remove</button>',
     '⚡ Late-Game-Test geladen: viele Ressourcen, Handkarten, Ausrüstung, Fähigkeiten, Allies und Friedhofskarten.': '⚡ Late-game test loaded: lots of resources, cards in hand, equipment, abilities, allies and graveyard cards.',
     '✖ Abbrechen': '✖ Cancel',
