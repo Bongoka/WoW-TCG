@@ -20,6 +20,7 @@ function mmBuild() {
                     <button class="mm-btn mm-primary" data-a="quick"><span>${tr('Spielen')}</span><small>${tr('1 gegen 1 · 2 gegen 2 · Raid · Dungeon · Online')}</small></button>
                     <div class="mm-sep"></div>
                     <button class="mm-btn" data-a="learn"><span>${tr('Regeln lernen')}</span></button>
+                    <button class="mm-btn mm-faq" data-a="faq"><span>FAQ</span></button>
                 </nav>
             </div>
             <div class="mm-props">
@@ -27,6 +28,7 @@ function mmBuild() {
                 <button class="mm-prop mm-boosters" data-a="booster" title="${tr('Booster öffnen')}"><div class="mm-pile"></div><span class="mm-plate">${tr('Booster öffnen')}</span></button>
             </div>
         </div>
+        <button class="mm-style-btn" title="${tr('Oberflächen-Stil: Modern oder Classic (alte Website)')}"><span class="mm-style-m">Modern</span><span class="mm-style-c">Classic</span></button>
         <button class="mm-gear-btn" title="${tr('Optionen')}">&#9881;&#xFE0E;</button>
         <button class="mm-news-btn" title="${tr('Neuigkeiten')}">${tr('Neuigkeiten')}<i></i></button>
         <div class="mm-options mm-news" hidden><div class="mm-opt-box mm-news-box"><h2>${tr('Neuigkeiten')}</h2>
@@ -44,6 +46,8 @@ function mmBuild() {
     el.querySelector('.mm-opt-close').onclick = mmCloseOptions;
     el.querySelector('.mm-news-btn').onclick = () => { if (typeof sfx !== 'undefined') sfx.play('click'); mmOpenNews(); };
     el.querySelector('.mm-gear-btn').onclick = () => { if (typeof sfx !== 'undefined') sfx.play('click'); mmOpenOptions(); };   // Zahnrad: Optionen auch, wenn die Knopfleiste nicht ganz passt (Handy)
+    el.querySelector('.mm-style-btn').onclick = () => { if (typeof sfx !== 'undefined') sfx.play('click'); clToggle(); };
+    if (typeof clChromeInit === 'function') clChromeInit(el);
     el.querySelector('.mm-news-close').onclick = mmCloseNews;
     el.querySelector('.mm-news').addEventListener('click', e => { if (e.target.classList.contains('mm-options')) mmCloseNews(); });
     el.querySelectorAll('.mm-news-tabs button').forEach(b => b.onclick = () => mmNewsTab(b.dataset.t));
@@ -73,8 +77,9 @@ function openMainMenu(boot) {
     void el.offsetWidth; el.classList.add('in');
     document.body.classList.remove('side-open', 'pf-game');                              // Menü: Hochformat-Hinweis wieder an
     try { if (document.fullscreenElement || document.webkitFullscreenElement) screen.orientation.lock('landscape').catch(() => {}); } catch (e) {}   // Menü: im Vollbild wieder Querformat
-    if (!G) mmBackground(true); else { clearInterval(MM.bgTimer); MM.bgTimer = 0; }
+    if (!G && !clOn()) mmBackground(true); else { clearInterval(MM.bgTimer); MM.bgTimer = 0; }   // Classic: keine Matten (alte Website)
     mmWatch(true); mmWake(800);
+    if (typeof clMenuShown === 'function') clMenuShown();
 }
 function mmHide() {
     if (!MM.el || MM.el.style.display === 'none') return;
@@ -89,7 +94,8 @@ function mmHide() {
 // Esc im Hauptmenü: offenes Unterfenster schließen, sonst zurück in die laufende Partie
 function mmEscape() {
     if (!MM.el) return;
-    if (typeof psOpen === 'function' && psOpen()) closePlay();
+    if (typeof clFaqOpen === 'function' && clFaqOpen()) clCloseFaq();
+    else if (typeof psOpen === 'function' && psOpen()) closePlay();
     else if (!MM.el.querySelector('.mm-opt').hidden) mmCloseOptions();
     else if (!MM.el.querySelector('.mm-news').hidden) mmCloseNews();
     else if (MM.el.classList.contains('has-game') && G && !G.gameOver) mmHide();
@@ -106,6 +112,8 @@ function mmAction(btn, a, e) {
         continue: () => mmHide(),
         quick: () => openPlay(),
         learn: () => openLearnMenu(),
+        faq: () => clOpenFaq(),
+        news: () => mmOpenNews(),
         decks: () => openDeckOverview(),
         booster: () => { MM.el.querySelector('.mm-boosters').classList.add('burst'); setTimeout(() => { MM.el.querySelector('.mm-boosters').classList.remove('burst'); bModal().style.display = "flex"; boosterPicker(); }, 260); },
     }[a];
@@ -295,7 +303,7 @@ function mmWake(ms) {
 function mmCoverCheck() {
     const c = mmCovered();
     if (c !== MM.covered) { MM.covered = c; MM.el.style.visibility = c ? 'hidden' : ''; }
-    mmSparksRun(!c);
+    mmSparksRun(!c && !clOn());                                                        // Classic: keine Glut (alte Website)
 }
 function mmWatch(on) {
     if (!on) { if (MM.obs) MM.obs.disconnect(); return; }

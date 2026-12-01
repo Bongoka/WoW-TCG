@@ -1536,6 +1536,18 @@ var I18N_EN = {
     'Alle Decks': 'All Decks',
     'Alle Decks ({0} eigene + {1} Turnier-Decks)': 'All Decks ({0} own + {1} tournament decks)',
     'Alle eigenen Decks und alle spielbaren Turnier-Decks gegeneinander': 'All your own decks and all playable tournament decks against each other',
+    // Deck-Rangliste (features.js: runNewDecksSimulation, drReport, deckBoxHTML)
+    'Neue Decks einordnen': 'Rate new decks',
+    'Nur neue oder geänderte Decks spielen gegen alle schon eingeordneten Decks – aktualisiert die Deck-Rangliste ohne kompletten Lauf': 'Only new or changed decks play against all decks already rated – updates the deck ranking without a full run',
+    'Wie viele Spiele gegen jedes Deck im Feld? (beide Reihenfolgen; Standard: 4)': 'How many games against each deck in the field? (both orders; default: 4)',
+    'Noch keine Rangliste – zuerst einmal „Alle Decks“ simulieren.': 'No ranking yet – simulate “All Decks” once first.',
+    'Alle Decks sind schon eingeordnet.': 'All decks are already rated.',
+    'Neue Decks einordnen ({0} neu, {1} im Feld)': 'Rate new decks ({0} new, {1} in the field)',
+    '<div style="color:#fbbf24;margin-bottom:8px;">Deck-Rangliste nicht geändert (Lauf abgebrochen).</div>': '<div style="color:#fbbf24;margin-bottom:8px;">Deck ranking unchanged (run aborted).</div>',
+    '<h3 style="color:var(--gold);">Deck-Rangliste (gegen alle {0} Decks)</h3><div style="font-size:11px;color:var(--text-dim);margin-bottom:6px;">Winrate = Mittel der Winrates gegen jedes Deck. ★ = Top {1} %, in den Deck-Boxen markiert. Gespeichert in reports/sim/deckstats.json.</div>': '<h3 style="color:var(--gold);">Deck ranking (against all {0} decks)</h3><div style="font-size:11px;color:var(--text-dim);margin-bottom:6px;">Win rate = average of the win rates against each deck. ★ = top {1} %, marked on the deck boxes. Saved in reports/sim/deckstats.json.</div>',
+    '<table><tr><th>#</th><th>Deck</th><th>Spiele</th><th>Siege</th><th>Winrate</th></tr>': '<table><tr><th>#</th><th>Deck</th><th>Games</th><th>Wins</th><th>Win rate</th></tr>',
+    ' <b style="color:#facc15">neu</b>': ' <b style="color:#facc15">new</b>',
+    'Top-Deck: Platz {0} der Rangliste, {1} % Winrate (CPU gegen CPU)': 'Top deck: rank {0} in the ranking, {1} % win rate (CPU vs CPU)',
     'Turnierdeck-Simulation ({0} Decks)': 'Tournament Deck Simulation ({0} decks)',
     'Umdrehen: ': 'Flip:',
     'Umdrehen: 3 Feuerschaden': 'Flip: 3 fire damage',
@@ -5861,4 +5873,7 @@ var I18N_EN = {
     "👁 {0} deckt auf: {1} – aus dem Spiel entfernt.": "👁 {0} reveals: {1} – removed from the game.",
     "Dark Simulacrum: {0} kann nicht gespielt werden.": "Dark Simulacrum: {0} can't be played.",
     "🥚 {0} wird zu einem 8/8 Twilight Dragonkin.": "🥚 {0} becomes an 8/8 Twilight Dragonkin.",
+    // Classic-Stil (js/classic.js, mainmenu.js)
+    "Oberflächen-Stil: Modern oder Classic (alte Website)": "Interface style: Modern or Classic (old website)",
+    "Nach oben": "Back to top",
 };

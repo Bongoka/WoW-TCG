@@ -1,0 +1,199 @@
+/* ============================================================================
+   CLASSIC-STIL (html.classic): Optik der alten Upper-Deck-WoW-TCG-Website (2007).
+   Layout, Aufbau, Abläufe und Animationen bleiben exakt wie im modernen Stil – hier ändern sich nur Bilder, Farben, Schriften.
+   Grundsatz: Grafiken nie verzerren. Rahmen = Original-Rahmenteile in Originalgröße (Ecken, gekachelte Kanten, wie auf
+   der FAQ-Seite), Knöpfe = alter Navigationsknopf als border-image (Kappen und Kanten scharf; große Knöpfe exakt 2×).
+   :where(html.classic) ersetzt nur die allgemeine Grundregel „button“ und lässt eigene Stile einzelner Elemente in Ruhe.
+   Akku-Regel (CLAUDE.md 5): keine Dauer-Animationen; das „langsame Laden“ ist ein kurzer, einmaliger Effekt.
+   ============================================================================ */
+
+/* FAQ-Knopf nur im Classic-Stil */
+.mm-faq { display: none !important; }
+
+/* ---------------------------------------------------------------- Umschalter Modern | Classic (beide Stile) */
+.mm-style-btn { position: absolute; right: 226px; bottom: 16px; z-index: 2; height: 44px; padding: 0 4px; display: flex; align-items: center; gap: 2px;
+    background: rgba(10,7,4,.45); border: 1px solid rgba(201,168,76,.25); border-radius: 4px; cursor: pointer; }
+.mm-style-btn span { padding: 7px 12px; border-radius: 3px; font: bold 14px Georgia, serif; color: #8d7b5a; letter-spacing: .5px; transition: background .2s, color .2s; }
+.mm-style-btn .mm-style-m { background: linear-gradient(180deg, #d8b45a, #9b7425); color: #1d1306; }
+.mm-style-btn:hover { border-color: rgba(201,168,76,.7); }
+.mm-style-btn:hover .mm-style-c { color: #e9d6a6; }
+@media (max-height: 520px) { .mm-style-btn { right: 196px; bottom: 10px; height: 38px; } .mm-style-btn span { padding: 5px 9px; font-size: 12px; } }
+@media (max-width: 700px) { .mm-style-btn { right: auto; left: 10px; } }
+
+/* ============================================================================ ab hier nur Classic */
+html.classic {
+    --gold: #f2c200; --gold-light: #ffdc4a; --gold-dark: #9c7a12;
+    --border: #5c4a14; --stone: #110c04; --stone-light: #2a2010;
+    --text-main: #e3a92b; --text-dim: #a98738; --bg-panel: #000; --bg-dark: #000; --bg-card: #000;
+    /* Knopf: 1× (24 px hoch) und 2× (48 px, für große Knöpfe) */
+    --cl-btn: url(../img/classic/btn_c.png) 6 13 3 23 fill / 6px 13px 3px 23px stretch;
+    --cl-btn-o: url(../img/classic/btn_c_o.png) 6 13 3 23 fill / 6px 13px 3px 23px stretch;
+    --cl-btn2: url(../img/classic/btn_c.png) 6 13 3 23 fill / 12px 26px 6px 46px stretch;
+    --cl-btn2-o: url(../img/classic/btn_c_o.png) 6 13 3 23 fill / 12px 26px 6px 46px stretch;
+    /* Großer Rahmen (Ranken in den Ecken, wie die FAQ) und schlichter Rahmen (Goldlinien) */
+    --cl-frame: url(../img/classic/fr_tl.png) left top no-repeat, url(../img/classic/fr_tr.png) right top no-repeat, url(../img/classic/fr_bl.png) left bottom no-repeat, url(../img/classic/fr_br.png) right bottom no-repeat, url(../img/classic/fr_t.png) left top repeat-x, url(../img/classic/fr_b.png) left bottom repeat-x, url(../img/classic/fr_l.png) left top repeat-y, url(../img/classic/fr_r.png) right top repeat-y, url(../img/classic/fr_mid.png) left top repeat, #000;
+    --cl-line: inset 0 0 0 1px #000, inset 0 0 0 2px #c9a43a, inset 0 0 0 4px #000, inset 0 0 0 5px #6b5414;
+}
+html.classic body { background: #000; }
+html.cl-busy, html.cl-busy * { cursor: progress !important; }
+html.classic .mm-faq { display: flex !important; }
+
+/* Gag: Bild baut sich zeilenweise auf (wie über ein 56k-Modem). Einmalig, dann entfernt (classic.js) */
+html.classic .cl-loading { animation: clLoad var(--cl-dur, 1s) steps(9, end) var(--cl-wait, 0s) both; }
+@keyframes clLoad { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+
+/* ---------------------------------------------------------------- Schrift, Links, Bildlaufleisten wie 2007 */
+html.classic :is(.modal-box, .mm-opt-box, .ps-box, #side-panel, #cl-faq, #pending-panel, .learn-box, #multi-target-ui, #gameover, #hs-mulligan, #tut-box, .db-hp-box, #db-filter-pop) {
+    font-family: Verdana, Tahoma, Arial, Helvetica, sans-serif; }
+html.classic :is(.card-wrapper, .dbox, .booster-card-wrapper) { font-family: Georgia, 'Times New Roman', serif; }
+html.classic a { color: #fc0; }
+html.classic a:hover { color: #fff; }
+html.classic :is(#deck-builder-modal, .rl-root, #log-area, .mm-opt-box, .modal-box, .learn-box, #cl-faq) { scrollbar-width: auto; scrollbar-color: auto; }
+html.classic ::-webkit-scrollbar, html.classic #deck-builder-modal ::-webkit-scrollbar, html.classic .rl-root ::-webkit-scrollbar { width: 17px; height: 17px; background: #000; }
+html.classic ::-webkit-scrollbar-track, html.classic #deck-builder-modal ::-webkit-scrollbar-track, html.classic .rl-root ::-webkit-scrollbar-track {
+    background: #0c0904; border-left: 1px solid #3a2e0c; border-right: 1px solid #3a2e0c; }
+html.classic ::-webkit-scrollbar-thumb, html.classic #deck-builder-modal ::-webkit-scrollbar-thumb, html.classic .rl-root ::-webkit-scrollbar-thumb {
+    border-radius: 0; min-height: 47px; border-style: solid; border-width: 8px 0; border-image: url(../img/classic/scroll_drag.gif) 8 0 fill / 8px 0 stretch; background: none; }
+html.classic ::-webkit-scrollbar-button:single-button:vertical, html.classic #deck-builder-modal ::-webkit-scrollbar-button:single-button:vertical, html.classic .rl-root ::-webkit-scrollbar-button:single-button:vertical {
+    display: block; width: 17px; height: 20px; background: url(../img/classic/scroll_up.gif) center no-repeat; }
+html.classic ::-webkit-scrollbar-button:single-button:vertical:increment, html.classic #deck-builder-modal ::-webkit-scrollbar-button:single-button:vertical:increment, html.classic .rl-root ::-webkit-scrollbar-button:single-button:vertical:increment {
+    background-image: url(../img/classic/scroll_down.gif); }
+html.classic ::-webkit-scrollbar-corner { background: #000; }
+/* Eingabefelder: Windows-XP-Standard wie im Login-Kasten der alten Seite */
+html.classic :is(input[type=text], input[type=search], input[type=number], input[type=password], input:not([type]), textarea, select) {
+    background: #fff !important; color: #000 !important; border: 2px inset #d4d0c8 !important; border-radius: 0 !important; box-shadow: none !important;
+    font-family: Verdana, Tahoma, Arial, sans-serif !important; font-size: 11px !important; }
+html.classic select option { background: #fff; color: #000; }
+html.classic ::placeholder { color: #808080 !important; }
+
+/* ---------------------------------------------------------------- Knöpfe */
+/* Allgemeine Knöpfe: nur schlichte (ohne eigene Klasse bzw. nur success/danger) – Knöpfe mit eigenem Aussehen (VS, Umschalter, Deck-Boxen …) bleiben */
+:where(html.classic) :is(button:not([class]), button[class="success"], button[class="danger"]):not(:has(.dbox, img, svg, canvas, .card-wrapper)) {
+    background: none; border: 0; border-radius: 0; box-shadow: none; border-image: var(--cl-btn); padding: 5px 12px 4px 23px; white-space: nowrap;
+    color: #f6d55c; font: bold 11px Verdana, Tahoma, Arial, sans-serif; letter-spacing: 0; text-shadow: 1px 1px 0 #000; }
+:where(html.classic) :is(button:not([class]), button[class="success"], button[class="danger"]):not(:has(.dbox, img, svg, canvas, .card-wrapper)):hover:not(:disabled) { border-image: var(--cl-btn-o); color: #fff4b8; }
+:where(html.classic) button:disabled { color: #6f6440; filter: grayscale(.9) brightness(.7); }
+:where(html.classic) button.success { color: #d8f59a; }
+:where(html.classic) button.danger { color: #ffb48c; }
+/* Gezielte Knöpfe, klein (1×) */
+html.classic :is(#btn-undo, #btn-cancel-action, #cm-buttons button, #pp-opts button, #mt-confirm-btn, #mt-cancel-btn, #booster-close-btn, #side-tab, #db-io-modal button, #sim-close-btn, #graveyard-close-btn, .mm-opt-close, .mm-news-close, #deck-overview-box .deck-ov-foot button, .ps-join-go, .ps-host, .db-toolbar > button, .db-dh-row > button, #booster-actions button, #decision-actions button) {
+    background: none !important; border: 0; border-radius: 0; box-shadow: none; border-image: var(--cl-btn); padding: 6px 16px 5px 26px; min-height: 26px;
+    color: #f6d55c; text-shadow: 1px 1px 0 #000; font-family: Georgia, 'Times New Roman', serif; font-variant: small-caps; font-weight: bold; letter-spacing: .3px; }
+html.classic :is(#btn-undo, #btn-cancel-action, #cm-buttons button, #pp-opts button, #mt-confirm-btn, #mt-cancel-btn, #booster-close-btn, #side-tab, #db-io-modal button, #sim-close-btn, #graveyard-close-btn, .mm-opt-close, .mm-news-close, #deck-overview-box .deck-ov-foot button, .ps-join-go, .ps-host, .db-toolbar > button, .db-dh-row > button, #booster-actions button, #decision-actions button):hover:not(:disabled) { border-image: var(--cl-btn-o); color: #fff4b8; }
+html.classic #pp-opts button { text-align: left; font-variant: normal; font-family: Verdana, Tahoma, sans-serif; font-size: 11px; }
+html.classic #side-tab { opacity: 1; padding: 6px 12px 5px 26px; }
+/* Gezielte Knöpfe, groß (exakt 2×, Pixel scharf) – Pulsieren, Einfliegen, Hover-Bewegung bleiben */
+html.classic :is(#btn-end-turn, #hs-mull-keep, #big-end-turn, #go-buttons button, .ps-go, #main-menu .mm-btn, #main-menu .mm-btn.mm-rl, .mm-news-btn, .mm-gear-btn, .mm-style-btn, #main-menu .mm-plate) {
+    background: none !important; border-width: 0 !important; border-radius: 0; box-shadow: none; border-image: var(--cl-btn2); image-rendering: pixelated;
+    color: #f2d35a; text-shadow: 1px 1px 0 #000, 0 0 3px #000; font-family: Georgia, 'Times New Roman', serif; font-variant: small-caps; font-weight: bold; letter-spacing: .4px; }
+html.classic :is(#btn-end-turn, #hs-mull-keep, #big-end-turn, #go-buttons button, .ps-go, #main-menu .mm-btn, #main-menu .mm-btn.mm-rl, .mm-news-btn, .mm-gear-btn, .mm-style-btn):hover:not(:disabled),
+html.classic #main-menu .mm-prop:hover .mm-plate { border-image: var(--cl-btn2-o); color: #fff6c4; box-shadow: none; }
+html.classic :is(#btn-end-turn, #hs-mull-keep, #big-end-turn, #go-buttons button, .ps-go) { min-height: 48px; padding: 0 30px 0 50px; }
+html.classic #btn-end-turn:disabled { color: #6f6440; }
+html.classic #btn-end-turn.success, html.classic #hs-mull-keep, html.classic .ps-go { color: #d8f59a; }
+html.classic #btn-end-turn.cpu-turn { color: #ffb48c; }
+html.classic #hs-mull-keep { min-width: 260px; font-size: clamp(16px, 2.3vh, 21px); }
+html.classic #hs-mull-keep.swap { color: #ffcf8a; }
+html.classic #big-end-turn { height: 60px; padding: 0 40px 0 60px; color: #ffe47a; font-size: 26px; }
+html.classic #big-end-turn::after { border-radius: 0; box-shadow: 0 0 40px rgba(255,204,0,.9); }
+html.classic .ps-go { font-size: 18px; }
+
+/* ---------------------------------------------------------------- Fenster: Rahmen der alten Seite in Originalgröße (wie die FAQ) */
+html.classic :is(.modal-box, .mm-opt-box, .ps-box, .learn-box, .db-hp-box) {
+    background: var(--cl-frame) !important; border: 0 !important; border-radius: 0 !important; box-shadow: 0 10px 40px #000 !important;
+    padding: 34px 30px 38px !important; color: var(--text-main); }
+html.classic :is(.modal-box, .mm-opt-box, .ps-box, .learn-box, .db-hp-box) :is(h1, h2, h3) {
+    font-family: Verdana, Tahoma, Arial, sans-serif; font-weight: bold; font-size: 15px; letter-spacing: 0; text-transform: none; color: #fc0; text-shadow: none; }
+html.classic :is(.modal-box, .mm-opt-box, .ps-box, .learn-box) :is(h1, h2) {
+    padding-bottom: 6px; background: url(../img/classic/hr-bg.gif) left bottom / 100% 8px no-repeat; }
+/* Kleine Kästen: schlichter Goldrahmen, Steintextur */
+html.classic :is(#pending-panel, #multi-target-ui, #tut-box, #db-filter-pop, #turn-banner, #game-toast, .cpu-indicator) {
+    border: 0 !important; border-radius: 0 !important; background: url(../img/classic/fr_mid.png) left top repeat, #000 !important; box-shadow: var(--cl-line), 0 8px 26px rgba(0,0,0,.85) !important; }
+html.classic :is(#pending-panel, #multi-target-ui, #tut-box, #db-filter-pop) { padding: 14px 16px !important; }
+html.classic #pp-title, html.classic #multi-target-ui h3, html.classic #cm-title { font-family: Verdana, Tahoma, sans-serif; font-size: 13px; color: #fc0; }
+html.classic :is(#pp-prompt, #cm-prompt, #decision-text, .mt-info) { font-family: Verdana, Tahoma, sans-serif; font-size: 12px !important; color: #e3a92b; }
+html.classic :is(#choice-modal, #decision-modal, #sim-modal, #deck-overview-modal, #graveyard-modal, #learn-modal) { backdrop-filter: none; }
+html.classic #tut-box :is(h3, b) { color: #fc0; font-family: Verdana, Tahoma, sans-serif; }
+
+/* ---------------------------------------------------------------- Hauptmenü: Layout wie Modern */
+html.classic #main-menu { background: url(../img/classic/hdr_tbl-tile.gif) 0 0 repeat-x, url(../img/classic/footer-bg.jpg) center bottom no-repeat, url(../img/classic/content-bg.jpg) center top repeat, #000; }
+html.classic #main-menu.has-board { background: url(../img/classic/hdr_tbl-tile.gif) 0 0 repeat-x, rgba(0,0,0,.78); }
+html.classic #main-menu :is(.mm-bg, .mm-sparks, .mm-shade) { display: none; }
+html.classic #main-menu .mm-nav { padding: 14px; gap: 6px; border: 0; background: url(../img/classic/nav_tile.jpg) left top repeat, #3a0505; box-shadow: var(--cl-line), 0 0 0 2px #000, 0 10px 30px #000; }
+html.classic #main-menu .mm-sep { height: 10px; background: none; }
+html.classic #main-menu .mm-btn { min-height: 48px; padding-left: 50px; }
+html.classic #main-menu .mm-btn::before { display: none; }
+html.classic #main-menu .mm-btn span { color: inherit; text-shadow: inherit; }
+html.classic #main-menu .mm-btn small { font: 10px Verdana, Tahoma, sans-serif; color: #e8c66a; opacity: 1; text-shadow: 1px 1px 0 #000; }
+html.classic #main-menu .mm-btn.mm-primary span { color: #ffe066; }
+html.classic #main-menu .mm-prop::before { display: none; }
+html.classic #main-menu .mm-plate { text-transform: none; padding: 12px 30px 10px 52px; font-size: 15px; }
+html.classic :is(.mm-news-btn, .mm-gear-btn, .mm-style-btn) { height: 48px; }
+html.classic .mm-news-btn { padding: 0 28px 0 50px; }
+html.classic .mm-gear-btn { width: 76px; padding: 0 22px 0 42px; font-size: 22px; font-variant: normal; }
+html.classic .mm-style-btn { padding: 0 26px 0 46px; }
+html.classic .mm-style-btn span { background: none; border-radius: 0; padding: 4px 6px; font: inherit; font-size: 14px; color: #8a7638; }
+html.classic .mm-style-btn .mm-style-m { background: none; color: #8a7638; }
+html.classic .mm-style-btn .mm-style-c { color: #ffe066; text-decoration: underline; }
+html.classic .mm-style-btn:hover .mm-style-m { color: #e8c66a; }
+html.classic #main-menu .mm-options { z-index: 5; background: rgba(0,0,0,.7); backdrop-filter: none; }
+html.classic .mm-news-tabs button { background: none; border-image: none; padding: 6px 12px; font: bold 12px Verdana, Tahoma, sans-serif; color: #a98738; border-bottom: 2px solid transparent; }
+html.classic .mm-news-tabs button.on { color: #fc0; border-bottom-color: #fc0; }
+html.classic .mm-news-day time, html.classic .mm-news-fun time { color: #fc0; font-family: Verdana, Arial, sans-serif; }
+html.classic .mm-news-body { font-size: 11px; line-height: 1.5; }
+html.classic .mm-news-body li { list-style-image: url(../img/classic/main_subnav_button.gif); }
+@media (max-height: 520px) { html.classic :is(.mm-news-btn, .mm-gear-btn, .mm-style-btn) { height: 40px; } html.classic #main-menu .mm-btn { min-height: 40px; } }
+
+/* ---------------------------------------------------------------- FAQ-Seite (Nachbau der alten FAQ) */
+#cl-faq { position: fixed; inset: 0; z-index: 99500; display: none; overflow-y: auto; background: url(../img/classic/hdr_tbl-tile.gif) 0 0 repeat-x, rgba(0,0,0,.92); }
+.cl-faq-page { width: 687px; margin: 24px auto 30px; }
+.cl-faq-banner { position: relative; display: block; height: 200px; background: url(../img/classic/header_products_faq.jpg) no-repeat; }
+.cl-faq-title { display: none; }
+.cl-faq-body { position: relative; padding: 18px 44px 10px; background: url(../img/classic/templateContentBg.jpg) center top repeat-y; color: #e3a92b; font: 11px/1.45 Verdana, Arial, sans-serif; }
+.cl-faq-foot { height: 139px; background: url(../img/classic/templateContentFooter.jpg) no-repeat; }
+html.classic .cl-faq-close { position: absolute; top: 10px; right: 44px; width: 61px; height: 22px; min-height: 0; padding: 0; border: 0; cursor: pointer;
+    background: url(../img/classic/preconlist_closebutton.jpg) no-repeat; }
+html.classic .cl-faq-close:hover { background: url(../img/classic/preconlist_closebutton2.jpg) no-repeat; }
+.cl-faq-body h3 { margin: 18px 0 12px; font: bold 13px Verdana, Arial, sans-serif; color: #f5c518; }
+.cl-faq-body h3:first-of-type { margin-top: 30px; }
+.cl-qa { margin: 0 0 22px; }
+.cl-qa p { margin: 0; text-align: justify; }
+.cl-q { font-weight: bold; color: #ffcc33; }
+.cl-q u { text-decoration: none; }
+.cl-qi, .cl-ai { display: inline-block; width: 22px; height: 20px; margin: 0 4px 0 0; vertical-align: -5px; background: url(../img/classic/faq_question.jpg) center / 100% 100% no-repeat; }
+.cl-ai { float: left; margin-top: 1px; background-image: url(../img/classic/faq_answer.jpg); }
+.cl-faq-top { text-align: right; margin: 10px 0 0; }
+.cl-faq-top a { color: #fc0; font-weight: bold; }
+
+/* ---------------------------------------------------------------- Spielfeld (Karten und Effekte bleiben unverändert) */
+html.classic #hs-mull-title { font: bold clamp(20px, 4vh, 40px)/1.1 Georgia, 'Times New Roman', serif; font-variant: small-caps; letter-spacing: .06em; text-transform: none; color: #fc0; text-shadow: 2px 2px 0 #000, 0 0 6px #000; }
+html.classic #hs-mull-title::before, html.classic #hs-mull-title::after { height: 8px; width: clamp(60px, 12vw, 220px); background: url(../img/classic/hr-bg.gif) center no-repeat; }
+html.classic #hs-mull-hint { font-family: Verdana, Tahoma, sans-serif; color: #e3a92b; opacity: 1; letter-spacing: 0; }
+html.classic #turn-indicator span { border-radius: 0; box-shadow: 0 0 0 1px #000, 0 0 0 2px var(--ti-c); color: #000; font: bold 11px Verdana, Tahoma, sans-serif; letter-spacing: 1px; text-transform: uppercase; }
+html.classic #turn-indicator.cpu span { color: #fff; }
+html.classic #turn-banner { color: #fc0; font-family: Georgia, 'Times New Roman', serif; font-variant: small-caps; text-shadow: 2px 2px 0 #000; }
+html.classic #game-toast { color: #fc0; font: bold 13px Verdana, Tahoma, sans-serif; }
+html.classic #game-toast.err { color: #ff9a7a; }
+html.classic .cpu-indicator { color: #fc0; font-family: Verdana, Tahoma, sans-serif; }
+html.classic #side-panel { background: url(../img/classic/nav_tile.jpg) left top repeat, #300; border-left: 0; box-shadow: var(--cl-line); font-size: 11px; }
+html.classic #side-panel :is(span, label, b, summary) { font-family: Verdana, Tahoma, sans-serif; }
+html.classic #turn-badge { border-radius: 0 !important; background: #000 !important; border-color: #a88418 !important; color: #fc0; }
+html.classic #log-area { background: #000; border: 2px inset #5c4a14; border-radius: 0; color: #e3a92b; font-family: Verdana, Tahoma, sans-serif; font-size: 10px; }
+html.classic #gameover { background: url(../img/classic/footer-bg.jpg) center bottom no-repeat, rgba(0,0,0,.94); }
+html.classic #go-title { font-family: Georgia, 'Times New Roman', serif; font-variant: small-caps; letter-spacing: 2px; color: #fc0; text-shadow: 3px 3px 0 #000, 0 0 12px #000; }
+html.classic #go-title.lose { color: #ff7a5a; }
+html.classic #go-sub { font-family: Verdana, Tahoma, sans-serif; font-size: 13px; color: #e3a92b; }
+
+/* ---------------------------------------------------------------- Deck-Builder, Spiel-Setup, Booster */
+html.classic #deck-builder-modal :is(.db-pool, .db-deck) { border: 0; border-radius: 0; box-shadow: var(--cl-line); }
+html.classic #deck-builder-modal .db-pool { background: url(../img/classic/content-bg.jpg) center top repeat, #000; }
+html.classic #deck-builder-modal .db-bg { display: none; }
+html.classic #deck-builder-modal .db-deck { background: url(../img/classic/fr_mid.png) left top repeat, #000; }
+html.classic #deck-builder-modal :is(.db-toolbar, .db-deck-head) { border-radius: 0; border-bottom: 0; background: url(../img/classic/nav_tile.jpg) left top repeat, #300; box-shadow: inset 0 -2px 0 #000, inset 0 -3px 0 #a88418; }
+html.classic :is(.db-chips button, .ps-mode) { font-family: Verdana, Tahoma, sans-serif; }
+html.classic .ps-mode { background: none; border-image: none; padding: 10px 14px 12px; font-size: 14px; color: #a98738; }
+html.classic .ps-mode.on { color: #fc0; text-shadow: none; }
+html.classic .ps-mode::after { border-radius: 0; height: 4px; background: url(../img/classic/hr-bg.gif) center no-repeat; }
+html.classic .ps-x { border-image: none; background: none; padding: 0; color: #fc0; }
+html.classic #booster-modal { background: url(../img/classic/hdr_tbl-tile.gif) 0 0 repeat-x, url(../img/classic/content-bg.jpg) center 56px repeat, #000 !important; }
+html.classic #booster-hint { font-family: Verdana, Tahoma, sans-serif; color: #fc0; text-shadow: 1px 1px 0 #000; }

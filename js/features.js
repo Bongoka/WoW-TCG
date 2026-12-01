@@ -1158,11 +1158,13 @@ function deckBoxHTML(deck, size = '') {                                      // 
         pos = `background-size: ${(z * 100).toFixed(0)}% auto; background-position: ${cl(px)}% ${cl(py)}%`;
     }
     const icon = CLASS_ICONS[cls] || '';
+    const top = deckTopInfo(deck);   // beste Decks der Rangliste: kleines Goldsiegel (dezent, ohne Animation)
+    const seal = top ? `<i class="dbox-best" title="${esc(tr`Top-Deck: Platz ${top.rank} der Rangliste, ${(top.wr * 100).toFixed(1)} % Winrate (CPU gegen CPU)`)}">★</i>` : '';
     // 3D-Box: Front (Klappe mit Klassen-Medaillon, Bildfenster, Kartenzahl, Glanz), rechte Seite, Deckel; darunter der Schatten
-    return `<div class="dbox ${esc(fac)}${mini ? ' mini' : size === 'big' ? ' big' : ''}"><div class="dbox-3d">`
+    return `<div class="dbox ${esc(fac)}${mini ? ' mini' : size === 'big' ? ' big' : ''}${top ? ' best' : ''}"><div class="dbox-3d">`
         + `<div class="dbox-f dbox-front"><div class="dbox-art" style='background-image:${imgs}; ${pos}'></div>`
         + `<div class="dbox-flap">${mini || !icon ? '' : `<span class="dbox-medal"><img src="${icon}" alt=""></span>`}</div>`
-        + (mini || !hero || !hero.talent ? '' : `<span class="dbox-n">${esc(hero.talent)}</span>`) + `<i class="dbox-gloss"></i></div>`   // Plättchen: Spezialisierung des Helden (z. B. Elemental)
+        + (mini || !hero || !hero.talent ? '' : `<span class="dbox-n">${esc(hero.talent)}</span>`) + seal + `<i class="dbox-gloss"></i></div>`   // Plättchen: Spezialisierung des Helden (z. B. Elemental)
         + `<div class="dbox-f dbox-side"></div><div class="dbox-f dbox-top">${mini || !icon ? '' : `<img src="${icon}" alt="">`}</div>`
         + `</div><div class="dbox-shadow"></div></div>`;
 }
@@ -1565,8 +1567,9 @@ function simProgressUI(title) {
 async function runSimulation(gamesPerMatchup, decks = GAME_DECKS, title = tr("CPU vs CPU – Deck-Simulation"), pairs = null, opts = {}) {
     if (SIM_STOP.running) { if (!SIM_STOP.quiet) simBadge().onclick(); showToast(tr('Es läuft schon eine Simulation.'), false, 3000); return false; }
     SIM_STOP.running = true; SIM_STOP.quiet = !!opts.quiet;
-    try { await runSimulationInner(gamesPerMatchup, decks, title, pairs, opts); } finally { SIM_STOP.running = false; SIM_STOP.quiet = false; }
-    return true;
+    let r;
+    try { r = await runSimulationInner(gamesPerMatchup, decks, title, pairs, opts); } finally { SIM_STOP.running = false; SIM_STOP.quiet = false; }
+    return r || true;   // { stopped, games, ui }
 }
 async function runSimulationInner(gamesPerMatchup, decks, title, pairs, opts = {}) {
     const nop = () => {};
@@ -1577,6 +1580,13 @@ async function runSimulationInner(gamesPerMatchup, decks, title, pairs, opts = {
     const matchups = pairs ? pairs.slice() : [];
     if (!pairs) for (const a of decks) for (const b of decks) matchups.push([a, b]);
     const totalPlanned = matchups.length * gamesPerMatchup;
+    // Deck-Schlüssel: ID (sonst Name); gleichnamige Decks bekommen in der Tabelle „(2)“, „(3)“ …
+    const deckKeys = new Map(), nameCount = {};
+    const deckKey = d => {
+        const id = d.id || d.name;
+        if (!deckKeys.has(id)) { const n = (nameCount[d.name] = (nameCount[d.name] || 0) + 1); deckKeys.set(id, n > 1 ? `${d.name} (${n})` : d.name); }
+        return deckKeys.get(id);
+    };
     const bump = (o, k, won) => { const e = o[k] || (o[k] = { games: 0, wins: 0 }); e.games++; if (won) e.wins++; };
     // Abbruch (Knopf/Schließen) oder unerwarteter Fehler: Schleife verlassen und das bisher Gesammelte auswerten
     let stopReason = null;
@@ -1596,7 +1606,7 @@ async function runSimulationInner(gamesPerMatchup, decks, title, pairs, opts = {
         if (res.winner === 1) firstWins++; else secondWins++;
         bump(factionStats, getDeckFaction(deckA), res.winner === 1); bump(factionStats, getDeckFaction(deckB), res.winner === 2);
         bump(classStats, getDeckClass(deckA), res.winner === 1); bump(classStats, getDeckClass(deckB), res.winner === 2);
-        bump(deckStats, deckA.name, res.winner === 1); bump(deckStats, deckB.name, res.winner === 2);
+        bump(deckStats, deckKey(deckA), res.winner === 1); bump(deckStats, deckKey(deckB), res.winner === 2);   // nach Deck, nicht Name: gleichnamige Decks getrennt
         recordCardStats(cardStats, deckA, 1, res); recordCardStats(cardStats, deckB, 2, res);
         ui.step(totalGames, totalPlanned);
         if (opts.onGame) try { opts.onGame(deckA, deckB, res); } catch (e) { console.error('onGame:', e); }
@@ -1630,7 +1640,7 @@ async function runSimulationInner(gamesPerMatchup, decks, title, pairs, opts = {
             await simYield();
         }
     } catch (e) { console.error("Simulation abgebrochen:", e); stopReason = tr`Fehler: ${e.message}`; }
-    if (opts.quiet) return;
+    if (opts.quiet) return { stopped: !!stopReason, games: totalGames };
     ui.done(stopReason ? tr('abgebrochen') : tr('fertig'));
     const pct = (n, d) => d > 0 ? ((100 * n) / d).toFixed(1) + "%" : "–";
     const secs = ((performance.now() - ui.t0) / 1000).toFixed(1), tmo = timeouts ? tr` (${timeouts} nach Zug-/Zeitlimit gewertet)` : '';
@@ -1654,6 +1664,16 @@ async function runSimulationInner(gamesPerMatchup, decks, title, pairs, opts = {
     } catch (e) { console.error("Auswertung abgebrochen:", e); html += tr`<div style="color:#f87171;">Fehler in der Auswertung: ${esc(e.message)} – angezeigt ist der Teil bis dahin.</div>`; }
     ui.content.innerHTML = (ui.warn || '') + html;
     addLog(tr`🧪 ${title}: ${totalGames} Spiele${stopReason ? ` (abgebrochen, ${pct(totalGames, totalPlanned)})` : ''}.`, "log-turn");
+    // Auswertung lokal ablegen (reports/sim/, nur mit dem lokalen Server .claude/serve.ps1)
+    try {
+        const tab = o => sorted(o).map(([k, v]) => ({ name: k, games: v.games, wins: v.wins, wr: +(v.wins / v.games).toFixed(4) }));
+        const A = analyzeCardStats(cardStats, Math.max(6, Math.floor(totalGames / 150)));
+        simSaveFile(`${simStamp()}_${title.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40)}.json`, {
+            title, date: new Date().toISOString(), games: totalGames, planned: totalPlanned, gamesPerMatchup, stopped: stopReason || null, timeouts, secs: +secs,
+            firstPlayer: { wins: firstWins, wr: +(firstWins / Math.max(1, totalGames)).toFixed(4) },
+            decks: tab(deckStats), factions: tab(factionStats), classes: tab(classStats), cards: { byCost: A.byCost, quests: A.quests } });
+    } catch (e) { console.warn('Auswertung nicht gespeichert:', e); }
+    return { stopped: !!stopReason, games: totalGames, ui };
 }
 // Turnier-Decks (js/tourneydecks.js) für die Simulation: direkt aus den Listen, unabhängig von "Deine Decks"
 function tourneySimDecks() {
@@ -1668,10 +1688,176 @@ function tourneySimDecks() {
 }
 // Alle eigenen Decks und alle spielbaren Turnier-Decks gegeneinander
 async function runAllDecksSimulation(gamesPerMatchup) {
-    const own = loadCustomDecks().filter(d => d && CARDS[d.hero] && d.cards && d.cards.length && !isTourneyDeck(d));
-    const decks = [...own, ...tourneySimDecks()];
-    await runSimulation(gamesPerMatchup, decks, tr`Alle Decks (${own.length} eigene + ${decks.length - own.length} Turnier-Decks)`);
+    const decks = drAllDecks(), nOwn = decks.filter(d => !String(d.id).startsWith('tourney_sim_')).length;
+    const pr = {};
+    const r = await runSimulation(gamesPerMatchup, decks, tr`Alle Decks (${nOwn} eigene + ${decks.length - nOwn} Turnier-Decks)`, null, { onGame: (a, b, res) => drPairAdd(pr, a, b, res) });
+    if (r && r.ui) drReport(r.ui, r.stopped ? null : drFromFullRun(decks, pr));
 }
+
+// --- DECK-RANGLISTE (Winrate CPU gegen CPU) ---
+// Grundlage ist ein Lauf „Alle Decks“. Neue oder geänderte Decks spielen danach nur gegen das bestehende Feld
+// (runNewDecksSimulation) statt alle gegen alle. Gespeichert in localStorage und – mit dem lokalen Server – in
+// reports/sim/deckstats.json (die neuere Fassung gewinnt, Ports haben getrennte localStorage).
+// decks[key] = { name, g, w, wr, n, h }: wr = Mittel der Winrates gegen n Gegner (Spiegel zählt 50 %), g/w = Spiele/Siege,
+// h = Fingerabdruck der Liste (anders → Deck gilt als neu). pairs['A|B'] (A < B) = { g, w } aus Sicht von A.
+const DECK_RATING_KEY = 'wow_tcg_deck_ratings';
+const DR = { data: null, rev: 0, best: null, bestRev: -1, tsim: null };
+const DR_TOP = 0.1;                                                     // markiert: die besten 10 % der Rangliste
+function drLoad() {
+    if (!DR.data) { try { DR.data = JSON.parse(localStorage.getItem(DECK_RATING_KEY) || 'null'); } catch (e) {} }
+    if (!DR.data || !DR.data.decks) DR.data = { v: 1, decks: {}, pairs: {} };
+    if (!DR.data.pairs) DR.data.pairs = {};
+    return DR.data;
+}
+function drStore(toFile) {
+    DR.rev++;
+    try { localStorage.setItem(DECK_RATING_KEY, JSON.stringify(DR.data)); } catch (e) { console.warn('Deck-Rangliste nicht gespeichert:', e); }
+    if (toFile) simSaveFile('deckstats.json', DR.data);
+}
+// Beim Start: Datei vom lokalen Server übernehmen, wenn sie neuer ist
+function drSyncFromFile() {
+    if (!/^https?:$/.test(location.protocol)) return;
+    fetch('reports/sim/deckstats.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(f => {
+        if (!f || !f.decks) return;
+        const cur = drLoad();
+        if (Object.keys(cur.decks).length && (cur.updated || '') >= (f.updated || '')) return;
+        DR.data = f; drLoad(); drStore(false);
+        if (typeof MM !== 'undefined' && MM.el && typeof mmFillProps === 'function') try { mmFillProps(); } catch (e) {}
+    }).catch(() => {});
+}
+// Fingerabdruck einer Liste: Held + sortierte Karten
+function drHash(d) {
+    const s = d.hero + ':' + d.cards.map(String).sort().join(',');
+    let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+    return h.toString(36);
+}
+function drTourney() {
+    if (!DR.tsim) { DR.tsim = {}; try { tourneySimDecks().forEach(d => DR.tsim[+d.id.replace('tourney_sim_', '')] = d); } catch (e) {} }
+    return DR.tsim;
+}
+// Schlüssel: Turnier-Decks (übernommen custom_tourney_N oder Simulation tourney_sim_N) über den Simulationsnamen, eigene über die ID
+function drKey(d) {
+    const id = String(d.id || ''), m = id.match(/^(?:custom_tourney|tourney_sim)_(\d+)$/);
+    if (m) { const t = drTourney()[+m[1]]; return t ? 'T:' + t.name : null; }
+    return id ? 'O:' + id : null;
+}
+// Eintrag eines Decks, wenn er zu dessen aktueller Liste passt (sonst null). Alte Einträge nur mit Namen ('N:', aus den
+// ersten Screenshots) gehen beim ersten Treffer auf die Deck-ID über; ein Eintrag ohne Fingerabdruck übernimmt den aktuellen.
+function drEntry(d, data = drLoad()) {
+    if (!d || !d.cards || !CARDS[d.hero]) return null;
+    const k = drKey(d); if (!k) return null;
+    let e = data.decks[k];
+    const nk = !e && k.startsWith('O:') && Object.keys(data.decks).find(x => x.startsWith('N:') && x.slice(2).replace(/\s+/g, ' ') === d.name.replace(/\s+/g, ' '));
+    if (nk) { e = data.decks[k] = data.decks[nk]; delete data.decks[nk]; DR.rev++; }
+    if (!e) return null;
+    const ref = k.startsWith('T:') ? drTourney()[+String(d.id).replace(/\D+/g, '')] : d;   // Turnier: die Original-Liste zählt
+    if (!e.h) { e.h = drHash(ref); DR.rev++; }
+    return e.h === drHash(d) ? e : null;
+}
+// Die besten Decks (oberste DR_TOP der Rangliste): Schlüssel → Platz
+function drBest() {
+    const data = drLoad();
+    if (DR.bestRev !== DR.rev || !DR.best) {
+        const list = Object.entries(data.decks).sort((a, b) => b[1].wr - a[1].wr);
+        DR.best = new Map(list.slice(0, Math.ceil(list.length * DR_TOP)).map(([k], i) => [k, i + 1])); DR.bestRev = DR.rev;
+    }
+    return DR.best;
+}
+// Für die Deck-Box: { rank, wr } bei einem Top-Deck, sonst null
+function deckTopInfo(d) {
+    try { const e = drEntry(d); if (!e) return null; const r = drBest().get(drKey(d)); return r ? { rank: r, wr: e.wr } : null; } catch (err) { return null; }
+}
+// Alle Decks des Felds: eigene (ohne übernommene Turnier-Decks) und alle spielbaren Turnier-Listen.
+// Doppelte IDs (gleiche ID, andere Liste – kommt in alten Deck-Listen vor) nur einmal, sonst wäre das Deck jedes Mal „neu“.
+function drAllDecks() {
+    const own = loadCustomDecks().filter(d => d && CARDS[d.hero] && d.cards && d.cards.length && !isTourneyDeck(d));
+    const seen = new Set();
+    return [...own, ...tourneySimDecks()].filter(d => { const k = drKey(d) || d.id; if (seen.has(k)) return false; seen.add(k); return true; });
+}
+const drPairKey = (a, b) => a < b ? a + '|' + b : b + '|' + a;
+function drPairGet(pairs, a, b) { const p = pairs[drPairKey(a, b)]; return p && (a < b ? p : { g: p.g, w: p.g - p.w }); }
+function drPairAdd(pr, deckA, deckB, res) {
+    const a = drKey(deckA), b = drKey(deckB); if (!a || !b || a === b) return;   // Spiegel zählt fest 50 %
+    const p = pr[drPairKey(a, b)] || (pr[drPairKey(a, b)] = { g: 0, w: 0 });
+    p.g++; if ((res.winner === 1) === (a < b)) p.w++;
+}
+// Voller Lauf: Rangliste neu
+function drFromFullRun(decks, pr) {
+    const keys = [...new Set(decks.map(drKey).filter(Boolean))], out = {};
+    for (const k of keys) {
+        let s = 0, n = 0, g = 0, w = 0;
+        for (const o of keys) { if (o === k) continue; const p = drPairGet(pr, k, o); if (!p || !p.g) continue; s += p.w / p.g; n++; g += p.g; w += p.w; }
+        const d = decks.find(x => drKey(x) === k);
+        if (n) out[k] = { name: d.name, g, w, wr: +((s + .5) / (n + 1)).toFixed(5), n: n + 1, h: drHash(d) };
+    }
+    DR.data = { v: 1, field: keys.length, updated: new Date().toISOString(), source: tr('Alle Decks'), decks: out, pairs: pr };
+    drStore(true);
+    return { full: true, keys };
+}
+// Eintrag samt Paarungen herausnehmen; die Winrate der Gegner ohne ihn neu mitteln (ohne Paarungsdaten: geschätzt aus seiner Gesamt-Winrate)
+function drRemove(data, k) {
+    const e = data.decks[k]; if (!e) return;
+    delete data.decks[k];
+    for (const [o, x] of Object.entries(data.decks)) {
+        const p = drPairGet(data.pairs, o, k), r = p && p.g ? p.w / p.g : 1 - e.wr;
+        if (x.n > 1) { x.wr = +((x.wr * x.n - r) / (x.n - 1)).toFixed(5); x.n--; }
+        if (p) { x.g -= p.g; x.w -= p.w; }
+        delete data.pairs[drPairKey(o, k)];
+    }
+}
+// Neue/geänderte Decks spielen gegen alle eingeordneten (und untereinander), je Gegner gamesPerOpp Spiele (beide Reihenfolgen).
+async function runNewDecksSimulation(gamesPerOpp) {
+    const all = drAllDecks(), data = drLoad();
+    if (!Object.keys(data.decks).length) { showToast(tr('Noch keine Rangliste – zuerst einmal „Alle Decks“ simulieren.'), false, 4000); return; }
+    const fresh = all.filter(d => !drEntry(d, data)), field = all.filter(d => drEntry(d, data));
+    if (!fresh.length) { showToast(tr('Alle Decks sind schon eingeordnet.'), false, 3000); return; }
+    const pairs = [];
+    fresh.forEach((d, i) => {
+        for (const o of field) pairs.push([d, o], [o, d]);
+        for (const o of fresh.slice(i + 1)) pairs.push([d, o], [o, d]);
+    });
+    const pr = {};
+    const r = await runSimulation(Math.max(1, Math.ceil(gamesPerOpp / 2)), [], tr`Neue Decks einordnen (${fresh.length} neu, ${field.length} im Feld)`, pairs,
+        { onGame: (a, b, res) => drPairAdd(pr, a, b, res) });
+    if (!r || !r.ui) return;
+    if (r.stopped) { drReport(r.ui, null); return; }
+    // Alte Fassungen geänderter Decks heraus. Einträge fehlender Decks bleiben: auf einem anderen Port (eigener localStorage)
+    // fehlen sonst alle eigenen Decks – ein gelöschtes Deck verschiebt die übrigen nur um ~1/n seiner Paarung.
+    for (const d of fresh) drRemove(data, drKey(d));
+    const fieldKeys = field.map(drKey), freshKeys = fresh.map(drKey);
+    for (const d of fresh) {
+        const k = drKey(d); let s = 0, n = 0, g = 0, w = 0;
+        for (const o of [...fieldKeys, ...freshKeys]) { if (o === k) continue; const p = drPairGet(pr, k, o); if (!p || !p.g) continue; s += p.w / p.g; n++; g += p.g; w += p.w; }
+        data.decks[k] = { name: d.name, g, w, wr: +((s + .5) / (n + 1)).toFixed(5), n: n + 1, h: drHash(d), added: new Date().toISOString() };
+    }
+    for (const o of fieldKeys) {
+        const x = data.decks[o]; if (!x) continue;
+        for (const k of freshKeys) { const p = drPairGet(pr, o, k); if (!p || !p.g) continue; x.wr = +((x.wr * x.n + p.w / p.g) / (x.n + 1)).toFixed(5); x.n++; x.g += p.g; x.w += p.w; }
+    }
+    Object.assign(data.pairs, pr);
+    data.field = Object.keys(data.decks).length; data.updated = new Date().toISOString();
+    drStore(true);
+    drReport(r.ui, { keys: freshKeys });
+}
+// Rangliste unter die Auswertung des Laufs (neue Decks hervorgehoben)
+function drReport(ui, res) {
+    if (!res) { ui.content.insertAdjacentHTML('afterbegin', tr`<div style="color:#fbbf24;margin-bottom:8px;">Deck-Rangliste nicht geändert (Lauf abgebrochen).</div>`); return; }
+    const data = drLoad(), list = Object.entries(data.decks).sort((a, b) => b[1].wr - a[1].wr), best = drBest(), hi = new Set(res.full ? [] : res.keys);
+    let h = tr`<h3 style="color:var(--gold);">Deck-Rangliste (gegen alle ${list.length} Decks)</h3><div style="font-size:11px;color:var(--text-dim);margin-bottom:6px;">Winrate = Mittel der Winrates gegen jedes Deck. ★ = Top ${Math.round(DR_TOP * 100)} %, in den Deck-Boxen markiert. Gespeichert in reports/sim/deckstats.json.</div>`;
+    h += tr`<table><tr><th>#</th><th>Deck</th><th>Spiele</th><th>Siege</th><th>Winrate</th></tr>`;
+    list.forEach(([k, e], i) => {
+        const col = e.wr >= .5 ? '#4ade80' : '#f87171';
+        h += `<tr${hi.has(k) ? ' style="background:rgba(250,204,21,.13)"' : ''}><td>${i + 1}</td><td>${best.has(k) ? '★ ' : ''}${esc(e.name)}${hi.has(k) ? tr` <b style="color:#facc15">neu</b>` : ''}</td><td>${e.g}</td><td>${e.w}</td><td style="color:${col};font-weight:bold;">${(e.wr * 100).toFixed(1)}%</td></tr>`;
+    });
+    ui.content.insertAdjacentHTML('afterbegin', h + '</table>');
+}
+// Lokale Dateien (reports/sim/) über den Spiel-Server .claude/serve.ps1 – anderswo (Cloudflare, file://) still ohne
+function simSaveFile(name, obj) {
+    if (!/^https?:$/.test(location.protocol) || !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return Promise.resolve(false);
+    return fetch('__save/' + name, { method: 'POST', body: JSON.stringify(obj, null, 1) }).then(r => r.ok, () => false);
+}
+function simStamp() { const d = new Date(), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}`; }
+if (typeof window !== 'undefined' && typeof fetch === 'function') setTimeout(drSyncFromFile, 0);
 async function runTourneySimulation(gamesPerMatchup) {
     const decks = tourneySimDecks();
     await runSimulation(gamesPerMatchup, decks, tr`Turnierdeck-Simulation (${decks.length} Decks)`);

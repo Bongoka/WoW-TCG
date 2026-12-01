@@ -9,6 +9,16 @@ while ($l.IsListening) {
     $ctx = $l.GetContext()
     try {
         $rel = [Uri]::UnescapeDataString($ctx.Request.Url.AbsolutePath.TrimStart('/')); if (-not $rel) { $rel = 'index.html' }
+        # Simulations-Auswertungen speichern (nur reports/sim/<name>.json, sonst nichts schreibbar)
+        if ($ctx.Request.HttpMethod -eq 'POST') {
+            if ($rel -match '^__save/([A-Za-z0-9_.-]+\.json)$') {
+                $dir = Join-Path $root 'reports\sim'; [void][IO.Directory]::CreateDirectory($dir)
+                $sr = [IO.StreamReader]::new($ctx.Request.InputStream, [Text.Encoding]::UTF8); $body = $sr.ReadToEnd(); $sr.Close()
+                [IO.File]::WriteAllText((Join-Path $dir $Matches[1]), $body, [Text.UTF8Encoding]::new($false))
+                $ctx.Response.StatusCode = 204
+            } else { $ctx.Response.StatusCode = 403 }
+            continue
+        }
         $path = [IO.Path]::GetFullPath((Join-Path $root $rel))
         if ($path.StartsWith($root) -and (Test-Path $path -PathType Leaf)) {
             $bytes = [IO.File]::ReadAllBytes($path)

@@ -1300,6 +1300,12 @@ body.side-open #side-tab { opacity: 0; pointer-events: none; }
 .dbox-n { position: absolute; left: 50%; bottom: 2px; transform: translateX(-50%); font: bold 9px/1 Georgia, serif; padding: 2px 5px 1px; border-radius: 3px;
     background: linear-gradient(#1b1610, #070605); border: 1px solid var(--tr); color: var(--tr); letter-spacing: .5px; box-shadow: 0 1px 3px #000; }
 .dbox-n.under { color: #facc15; } .dbox-n.over { color: #f87171; }
+/* Top-Deck der Rangliste (deckTopInfo, .dbox-top ist der Deckel): kleines Goldsiegel oben rechts im Bildfenster, ruhig (keine Animation) */
+.dbox-best { position: absolute; right: 9%; top: 29%; width: calc(var(--w) * .2); aspect-ratio: 1; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font: normal calc(var(--w) * .13)/1 Georgia, serif; font-style: normal; color: #3a2606; text-shadow: 0 1px 0 rgba(255,240,190,.6);
+    background: radial-gradient(circle at 35% 30%, #fff1b8, #e9b948 45%, #9c6a12 100%); border: 1px solid #5a3b07;
+    box-shadow: 0 1px 3px rgba(0,0,0,.8), inset 0 0 0 1px rgba(255,236,170,.45); pointer-events: auto; }
+.dbox.mini .dbox-best { width: calc(var(--w) * .26); font-size: calc(var(--w) * .17); }
 .dbox-gloss { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.26) 46%, rgba(255,255,255,.05) 54%, transparent 64%);
     background-size: 260% 100%; background-position: 110% 0; mix-blend-mode: screen; }
 /* Seite und Deckel: Fraktionsfarbe, Goldkanten, dunkler (abgewandt vom Licht) */

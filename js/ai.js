@@ -101,6 +101,10 @@ function evaluateStateNow(s, pid) {
         const hv = me.hand.map(c => handCardValue(s, me, c)).sort((x, y) => y - x), max = maxHandSize(s, me);
         hv.forEach((v, k) => score += k < max ? v : v * AI_TEAM_OVER);
     } else me.hand.forEach(c => score += handCardValue(s, me, c));
+    // Invocation: "This turn, resources you control have '[Activate] >>> Draw a card.'" – jede bereite Ressource ist diesen Zug
+    // eine Karte. Vorher zählte nur, was bis zur nächsten Entscheidung geschah (2 bezahlt, Karte zerstört, nichts gezogen):
+    // die KI aktivierte Invocation praktisch nie. Etwas unter dem Wert einer gezogenen Karte, damit sie danach auch zieht.
+    if (!aiOld(pid, 'invoc') && pes(s, pid, 'invoc5062').length) score += aiResDrawValue(s, me) * Math.min(getReadyRes(me), me.deck.length);
     score -= opp.hand.length * awp(s, pid, 'oppCard') * kF;
     // Leeres Deck: wer ziehen muss und nicht kann, verliert (CR 410.6b). Vorher kein Posten – die CPU zog mit Quests und
     // "Draw a card" bis zum letzten Blatt und schied im 2 gegen 2 mit vollem Leben aus. Ab wenigen Karten kostet jede gezogene
@@ -365,6 +369,13 @@ function aiHoldValue(s, p) {
         best = Math.max(best, aiOld(p.id, 'holddef') ? 3 + cost * 1.2 : 1.5 + cost * 0.8);
     }
     return best;
+}
+
+// Erwarteter Wert einer noch zu ziehenden Karte (Invocation): Durchschnitt der Handkartenwerte der obersten Deckkarten – die Ziehreihenfolge
+// ist für die KI verdeckt, als Stichprobe gelten die obersten acht. Etwas abgeschlagen (0,8), damit das echte Ziehen danach mehr wert ist.
+function aiResDrawValue(s, p) {
+    const ids = p.deck.slice(-8); if (!ids.length) return 0;
+    return 0.8 * ids.reduce((x, id) => x + handCardValue(s, p, makeCardInst(id, false, p.id)), 0) / ids.length;
 }
 
 // ---------------------------------------------------------------- Handkarten und Ressourcen

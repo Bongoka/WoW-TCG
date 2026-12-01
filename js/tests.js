@@ -4027,6 +4027,17 @@ function runRuleTests() {
         const s2 = fresh(); res(s2, 1, 4); res(s2, 1, 1, 342);                             // Kartenzug wirkt immer
         assert(!questRewardIdle(s2, 1, P(s2, 1).resources.find(r => r.card.id === 342)), 'Quest mit Kartenzug als wirkungslos erkannt');
     });
+    test(305, 'Invocation (Betrayer): KI aktiviert sie am gegnerischen Zugende und zieht mit jeder übrigen bereiten Ressource (vorher nie genutzt – Turnierdecks Pagorek/Markoff)', () => {
+        const s = fresh('alliance_hunter', 'alliance_mage'); s.real = false; const p = P(s, 2);
+        res(s, 2, 7); put(s, 2, 5062); p.hand = []; P(s, 1).allies = []; p.allies = []; p.hero.flipped = true;
+        act(s, { type: 'END_TURN' }, 1);
+        assert(!p.ongoing.some(c => c.id === 5062), 'Invocation nicht aktiviert');
+        assert(p.hand.length === 1 + 5, `${p.hand.length} Handkarten statt 6 (5 über Ressourcen + normaler Zug)`);
+        const s2 = fresh('alliance_hunter', 'alliance_mage'); s2.real = false; const q = P(s2, 2);   // mit nur 3 Ressourcen: 2 zahlen für 1 Karte lohnt nicht
+        res(s2, 2, 3); put(s2, 2, 5062); q.hand = []; P(s2, 1).allies = []; q.allies = []; q.hero.flipped = true;
+        act(s2, { type: 'END_TURN' }, 1);
+        assert(q.ongoing.some(c => c.id === 5062), 'Invocation mit 3 Ressourcen verschwendet');
+    });
     return results;
 }
 

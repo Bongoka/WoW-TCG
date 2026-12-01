@@ -839,6 +839,8 @@ function bootGame() {
         const n0 = loadCustomDecks().filter(d => d && CARDS[d.hero] && d.cards && d.cards.length && !isTourneyDeck(d)).length + tourneySimDecks().length;
         uiAskNumber(tr('Alle Decks'), tr`Wie viele Spiele pro Deck-Paar? (${n0} Decks = ${n0 * n0} Paarungen; Standard: 1)`, 1, 1, n => simRun(() => runAllDecksSimulation(n)));
     };
+    const newBtn = document.getElementById("btn-simulate-newdecks");
+    if (newBtn) newBtn.onclick = () => uiAskNumber(tr('Neue Decks einordnen'), tr('Wie viele Spiele gegen jedes Deck im Feld? (beide Reihenfolgen; Standard: 4)'), 4, 2, n => simRun(() => runNewDecksSimulation(n)));
     document.getElementById("btn-simulate-all").onclick = () =>
         uiAskNumber(tr('All-Cards Test'), tr("Wie viele All-Cards-Spiele? (Standard: 100)"), 100, 10, n => simRun(() => runSimulationAllCards(n)));
 

@@ -8,6 +8,8 @@
 // ============================================================================
 const CHANGELOG = {
     top: [
+        ['2026-12-01', 'Neu: Classic-Stil – die ganze Oberfläche im Look der alten offiziellen WoW-TCG-Website von 2007, mit FAQ-Seite. Umschalten unten rechts im Hauptmenü (Modern | Classic)',
+                       'New: Classic style – the whole interface in the look of the old official WoW TCG website from 2007, with an FAQ page. Switch in the bottom right of the main menu (Modern | Classic)'],
         ['2026-12-01', 'Neues Set: Twilight of the Dragons (210 Karten) – Deathwing the Destroyer, Dragonkin-Farben, Elementar-Aszendenten, „Twisted“-Karten mit Zerstören als Zusatzkosten und die drei Loot-Karten',
                        'New set: Twilight of the Dragons (210 cards) – Deathwing the Destroyer, Dragonkin colors, Elemental Ascendants, “Twisted” cards with destroying as an additional cost and the three loot cards'],
         ['2026-12-01', 'Neues Set: War of the Elements (211 Karten) – Elementarfürsten, Helden mit Rückseite, Stash, Aberration, Time is Money und die drei Loot-Karten',
@@ -73,6 +75,11 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-01', [
+            ['Deck-Rangliste: die besten 10 % der Decks (CPU gegen CPU) tragen ein kleines Goldsiegel an der Deck-Box; neue Decks lassen sich mit „Neue Decks einordnen“ gegen das bestehende Feld einstufen, ohne kompletten Lauf',
+             'Deck ranking: the best 10 % of decks (CPU vs CPU) carry a small gold seal on their deck box; new decks can be rated against the existing field with “Rate new decks”, without a full run'],
+            ['CPU nutzt Invocation: aktiviert sie mit genug Ressourcen und zieht dann mit jeder übrigen Ressource (vorher praktisch nie genutzt)',
+             'CPU uses Invocation: activates it with enough resources and then draws with each remaining resource (previously almost never used)'],
+            ['Classic-Stil (alte Website von 2007) für alle Menüs und das Spielfeld, Umschalter Modern | Classic im Hauptmenü, FAQ-Seite im alten Stil', 'Classic style (old 2007 website) for all menus and the board, Modern | Classic switch in the main menu, FAQ page in the old style'],
             ['Talente nach Regel 100.2b/c: Ältere „<Talent> Hero Required“-Karten gelten als Talente – Helden ohne Talent dürfen sie spielen, aber nur Talente einer Richtung im Deck haben; der Deck-Builder zeigt nur noch die gewählte Richtung und warnt bei gemischten Decks, Zufalls- und Auto-Decks halten sich daran',
              'Talents per rule 100.2b/c: older “<Talent> Hero Required” cards count as Talents – heroes without a talent spec may play them, but only Talents of one spec per deck; the deck builder only offers the chosen spec and warns about mixed decks, random and auto-filled decks follow the rule'],
             ['Neue Karte: Gerwixicks (Twilight of the Dragons) fehlte bisher; Brel Blazebeard und Nomak zählen jetzt auch Frostfeuer/Schattenfeuer als Feuerschaden',

@@ -1090,6 +1090,10 @@ function priorityStep(s) {
     if (s.look && !isHuman(s, pid)) {
         // Ausspielen des Gegnerzugs (respondPlayout): an späteren Gelegenheiten anhalten, um die Antwort dort zu probieren
         if (_respondHalt && _respondHalt.s === s && _respondHalt.pid === pid && respondHaltAt(s, pid)) { s.pending = { kind: 'priority', pid, halt: true }; return false; }
+        // Invocation ("This turn, resources you control have '[Activate] >>> Draw a card.'"): wer sie aktiviert hat, zieht danach mit
+        // jeder bereiten Ressource – auch in der Vorausschau, sonst endete der Zug dort ungenutzt und die KI aktivierte sie nie
+        const inv = typeof aiOld === 'function' && !aiOld(pid, 'invoc') && pes(s, pid, 'invoc5062').length && getPriorityActions(s, pid).find(a => a.type === 'ACTIVATE' && a.key === 'invoc5062');
+        if (inv) { doAction(s, inv, pid); return true; }
         passPriority(s); return true;
     }
     // Kartentests (stopAll): der Mensch hält in jedem Fenster an, in dem er etwas tun kann
