@@ -3804,6 +3804,41 @@ function runRuleTests() {
         assert(os && os.attachedTo === P(s2, 2).hero.uid, `Slow nicht am Gegnerhelden (${os && os.attachedTo})`);
         assert(!p2.graveyard.some(c => c.id === 8033 || c.id === 2045), 'Fähigkeiten wieder im Friedhof');
     });
+    test(292, '"Put into play" (CR 710.1) für alle Kartentypen: Mensch wählt den Wirt eines Anhangs selbst (400.3), Ausrüstung in die Heldenreihe, "enters play"-Auslöser auf die Kette (710.1e), kein "played" (707.1f); Banish to the Nether gibt Anhänge zurück', () => {
+        // Mensch: Flickers holt Slow zurück – P1 wird gefragt und darf auch den eigenen Helden wählen ("choose", nicht "target")
+        const s = fresh('alliance_mage', 'horde_warrior'); res(s, 1, 7); s.humans = [1]; const p = P(s, 1); p.graveyard = []; p.ongoing = [];
+        const sl = makeCardInst(2045, false, 1); p.graveyard.push(sl);
+        applyAction(s, { type: 'PLAY_CARD', handIdx: hand(s, 1, 6049), targets: [[sl.uid]], actorId: 1 }, true, 1);
+        let asked = null;
+        for (let n = 0; s.pending && n < 60; n++) { const d = s.pending;
+            if (d.kind === 'choose' && d.pid === 1 && d.k === 'E:attachChosen') { asked = d.opts.map(o => o.v); applyAction(s, { type: 'CHOOSE', v: p.hero.uid, actorId: 1 }, true, 1); continue; }
+            applyAction(s, d.kind === 'priority' ? { type: 'PASS', actorId: d.pid } : { type: 'CHOOSE', v: aiPick(s, d), actorId: d.pid }, true, d.pid); }
+        assert(asked && asked.includes(p.hero.uid) && asked.includes(P(s, 2).hero.uid), 'Mensch nicht nach dem Wirt gefragt: ' + JSON.stringify(asked));
+        const os = p.ongoing.find(c => c.id === 2045); assert(os && os.attachedTo === p.hero.uid, 'Slow nicht am gewählten Helden');
+        // Ausrüstung aus dem Friedhof (Reconstruct) kommt in die Heldenreihe, nicht in die Ally-Reihe
+        const s2 = fresh('horde_warrior', 'alliance_hunter'); res(s2, 1, 5); const q2 = P(s2, 1); q2.graveyard = []; q2.hero.weapons = [];
+        const w = Object.values(CARDS).find(c => c.type === 'Weapon' && !c.isToken && (c.cost || 0) <= 5 && !(FX[c.id] || {}).enter);
+        const wc = makeCardInst(w.id, false, 1); q2.graveyard.push(wc);
+        assert(applyAction(s2, { type: 'PLAY_CARD', handIdx: hand(s2, 1, 11110), targets: [[wc.uid]], actorId: 1 }, true, 1), 'Reconstruct nicht spielbar'); autoResolve(s2);
+        assert(q2.hero.weapons.some(c => c.uid === wc.uid) && !q2.allies.some(c => c.uid === wc.uid), 'Waffe nicht in der Heldenreihe');
+        // Ally mit "When this ally enters play": Auslöser wartet auf die Kette, zählt nicht als gespielt
+        const s3 = fresh(); const q3 = P(s3, 1); q3.graveyard = []; const hb = makeCardInst(2163, false, 1); q3.graveyard.push(hb);   // Hurlorn Battlechaser
+        const played = pes(s3, 1, 'playedCard').length;
+        fromGyToPlay(s3, hb.uid, 1);
+        assert(q3.allies.some(c => c.uid === hb.uid), 'Hurlorn nicht im Spiel');
+        assert((s3.waitTrig || []).some(w => w.src === hb.uid), '"When this ally enters play" nicht als ausgelöster Effekt');
+        assert(pes(s3, 1, 'playedCard').length === played, 'Ins Spiel gebracht zählt als gespielt');
+        // Banish to the Nether: entfernter Anhang kommt zurück, wenn Banish das Spiel verlässt (Wirt wählt sein Besitzer)
+        const s4 = fresh('alliance_mage', 'horde_warrior'); const q4 = P(s4, 1), o4 = P(s4, 2); q4.ongoing = []; o4.ongoing = [];
+        const sw = makeCardInst(2045, false, 1); sw.joinedTurn = 1; sw.attachedTo = o4.hero.uid; q4.ongoing.push(sw);
+        const bn = makeCardInst(5108, false, 2); bn.joinedTurn = 1; o4.ongoing.push(bn);
+        removeFromGame(s4, sw); banish(s4, bn.uid, sw.uid);
+        assert(q4.removed.some(c => c.uid === sw.uid), 'Slow nicht entfernt');
+        destroy(s4, bn); flushBatch(s4); process(s4); autoResolve(s4);
+        const back = q4.ongoing.find(c => c.uid === sw.uid);
+        assert(back && back.attachedTo, 'Slow nach Banish to the Nether nicht wieder angehängt im Spiel');
+    });
+    // ---------------- Twilight of the Dragons (cards21.js / cardfx21.js)
     test(291, 'Doppel-Schadensarten (CR 408.3a): Schattenfeuer/Frostfeuer zählen für Erhöhung, Resistenz und Auslöser beider Arten; Fel Flame, Frostfire Bolt, Tyrygosa (sofort ohne Kosten spielen, Warp-Ablauf)', () => {
         // Erhöhung: World in Flames verdoppelt Feuerschaden des Helden – auch Schattenfeuer
         const s = fresh('horde_warlock', 'horde_warrior'); const p = P(s, 1); p.ongoing = []; put(s, 1, 61);

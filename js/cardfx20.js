@@ -795,8 +795,7 @@ FX[19027] = { on: { endOfTurn: (s, c, d, pid) => { if (d.pid === pid && !(c.dama
 FX[19088] = fxMix({ slots: tgtHero16(tr('Gegnerischer Held'), true, { side: 'enemy' }), resolve: attachTo16 }, attachTick16(19088, 1, 'Shadow', true),
     { k: { after: (s, a) => { if (a.dealt > 0 && findCharacter(s, a.h) && me(s, a.pid).deck.includes(19088)) yesNo(s, a.pid, tr('Everlasting Affliction: eine weitere Everlasting Affliction aus dem Deck anhängen?'), 'Everlasting Affliction', '19088:more', a, true); },
         more: (s, a, v) => { const p = me(s, a.pid), h = findCharacter(s, a.h); if (!v) return; const i = p.deck.indexOf(19088); if (i < 0 || !h) { shuffleInPlace(p); return; } p.deck.splice(i, 1); shuffleInPlace(p);
-            const c = makeCardInst(19088, false, a.pid); c.owner = a.pid; c.attachedTo = h.uid; c.attachTs = s.attachSeq = (s.attachSeq || 0) + 1; p.ongoing.push(c);
-            L(s, tr`Everlasting Affliction wird an ${h.name} angehängt.`, '', a.pid); evt(s, 'entersPlay', { uid: c.uid, pid: a.pid }); } } });
+            putIntoPlay(s, makeCardInst(19088, false, a.pid), a.pid, { host: h.uid }); } } });
 // Flash Freeze: "Attach to target ally. <p> Ongoing: Attached ally can't attack or exhaust."
 FX[19052] = { slots: slotAlly(tr('Ziel-Ally'), true), resolve: attachTo16, aura: { ...attachedKw16('cantAttack'), cantExhaust: (s, src, sp, c) => !!src.attachedTo && c.uid === src.attachedTo } };
 // Blessing of Faith: "Attach to target friendly ally. <p> Ongoing: Attached ally has +1 / +1. <p> (2), Destroy this ability >>> Destroy target ability."
@@ -878,17 +877,7 @@ FX[19201] = { aura: { kw: (s, src, sp, c, k) => k === 'titanGrip' && heroIs20(s,
 // Leap of Faith: "Remove target ability, ally, or equipment you own from the game. Then, put it into play under your control. (It enters play ready and undamaged.)"
 FX[19067] = { slots: (s, pid) => [{ label: tr('Eigene Fähigkeit, Ally oder Ausrüstung'), cands: targetCands(s, pid, { ally: true, ability: true, equipment: true, filter: c => (c.owner || ctrlOf(s, c)) === pid }), harm: false }],
     resolve: (s, it) => { const t = T1(s, it); if (!t) return; removeFromGame(s, t); const l = locate(s, t.uid); if (!l || l.zone !== 'removed') return; const p = me(s, l.pid); p.removed.splice(p.removed.indexOf(t), 1); resetInst(t); t.damage = 0; t.exhausted = false;
-        if (isEquip(t)) equipIntoPlay16(s, it.pl, t); else if (isAllyCard(CARDS[t.id])) putIntoPlay(s, t, it.pl); else q(s, { op: 'call', k: '19067:abil', a: { pid: it.pl, uid: t.uid } }); },
-    // Fähigkeit: ohne Anhängen in die Heldenreihe (CR 305.2c); Anhang: Controller wählt eine passende Karte (CR 400.3), sonst Friedhof
-    k: { abil: (s, a) => { const p = me(s, a.pid), c = p.removed.find(x => x.uid === a.uid) || allPl(s).flatMap(x => x.removed).find(x => x.uid === a.uid); if (!c) return; const f = FX[c.id] || {};
-            if (!c.attach) { q(s, { op: 'call', k: '19067:put', a, v: 0 }); return; }
-            const l = f.slots ? (f.slots(s, a.pid, c) [0] || {}).cands || [] : []; if (!l.length) { q(s, { op: 'call', k: '19067:put', a, v: -1 }); return; }
-            ask(s, { pid: a.pid, prompt: tr`Leap of Faith: Woran wird ${c.name} angehängt?`, src: 'Leap of Faith', opts: l.map(u => ({ label: targetLabel(s, u, a.pid), v: u, ai: 0 })), k: '19067:put', a }); },
-        put: (s, a, v) => { const o = allPl(s).find(x => x.removed.some(y => y.uid === a.uid)); if (!o) return; const c = o.removed.find(y => y.uid === a.uid); o.removed.splice(o.removed.indexOf(c), 1); resetInst(c);
-            if (v === -1 || (c.attach && !findCharacter(s, v))) { me(s, c.owner || a.pid).graveyard.push(c); return; }
-            if (c.attach) { c.attachedTo = v; c.attachTs = s.attachSeq = (s.attachSeq || 0) + 1; }
-            const p = me(s, a.pid); c.owner = c.owner || a.pid; c.joinedTurn = s.turn; p.ongoing.push(c); L(s, tr`✨ ${c.name}`, '', a.pid); const f = fx(c);
-            if (f.enterCounters) c.counters = { ...(c.counters || {}), ...f.enterCounters }; if (f.entered) f.entered(s, c, a.pid, null); evt(s, 'entersPlay', { uid: c.uid, pid: a.pid }); if (f.enterTrig) asTrigger(s, c, a.pid, () => f.enterTrig(s, c, a.pid, null)); } } };
+        putIntoPlay(s, t, it.pl); } };   // Fähigkeit ohne Anhängen in die Heldenreihe (CR 305.2c), Anhang: Controller wählt den Wirt (CR 400.3)
 // War Party Hitching Post: "You can control any number of Mounts."
 FX[19189] = { aura: { tagLimit: (s, src, sp, pid, t) => pid === sp && t === 'Mount' ? 99 : 0 } };
 // Blacksoul Polearm: "You can't strike with this weapon on your turn." (engine.js strikeOptions: FX.noStrike)

@@ -705,7 +705,7 @@ FX[11189] = { on: { damaged: (s, c, d, pid) => { const t = findCharacter(s, d.tg
     k: { go: (s, a) => { const l = me(s, a.pid).hand.filter(c => (c.subtypes || []).includes('Poison')); if (!l.length) return;
             ask(s, { pid: a.pid, prompt: tr("Sindo'zur: Gift aus der Hand an den Helden anhängen?"), src: "Sindo'zur the Toxifier", opts: [...l.map(c => ({ label: c.name, v: c.uid, card: c.id, ai: 3 })), { label: tr('Nein'), v: 0, ai: 0 }], k: '11189:put', a, auto: false }); },
         put: (s, a, v) => { if (!v) return; const p = me(s, a.pid), c = p.hand.find(x => x.uid === v); if (!c || !findCharacter(s, a.h)) return; p.hand.splice(p.hand.indexOf(c), 1); evt(s, 'handLeft', { pid: a.pid, uid: c.uid });
-            resetInst(c); c.attachedTo = a.h; c.joinedTurn = s.turn; p.ongoing.push(c); L(s, tr`${c.name} wird an ${findCharacter(s, a.h).name} angehängt.`, '', a.pid); evt(s, 'entersPlay', { uid: c.uid, pid: a.pid }); } } };
+            resetInst(c); putIntoPlay(s, c, a.pid, { host: a.h }); } } };
 FX[11190] = fxMix(mountFx(11190, 'go'), { k: { go: (s, a) => heroHeal(s, a.pid, heroOf(s, a.pid).uid, 2) } });
 FX[11191] = { assaultN: (s, c) => alliesOf(foe(s, ctrlOf(s, c))).some(x => (x.cost || 0) >= 4) ? 2 : 0 };
 FX[11192] = fxMix(resist('Shadow'), { powers: [{ key: 'draw', label: tr('Aus dem Spiel entfernen: Ziehe eine Karte'), cost: 1, selfCost: (s, it, src) => removeFromGame(s, src), resolve: (s, it) => drawCards(s, me(s, it.pl), 1) }] });

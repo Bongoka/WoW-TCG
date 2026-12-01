@@ -316,7 +316,7 @@ FX[4104] = { slots: slotAlly(tr('Ziel-Ally'), true), resolve: (s, it) => { it.at
     k: { ask: (s, a) => { const l = locate(s, a.uid); if (!l || l.zone !== 'graveyard') return;
             mayPick(s, a.pid, tr('Curse of Contagion: an einen anderen Ally anhängen?'), 'Curse of Contagion', targetCands(s, a.pid, { ally: true }), '4104:do', a); },
         do: (s, a, v) => { if (!v) return; const l = locate(s, a.uid); if (!l || l.zone !== 'graveyard' || !findCharacter(s, v)) return;
-            const p = me(s, l.pid); p.graveyard.splice(p.graveyard.indexOf(l.c), 1); resetInst(l.c); l.c.attachedTo = v; l.c.joinedTurn = s.turn; l.c.exhausted = false; me(s, a.pid).ongoing.push(l.c); L(s, tr`${l.c.name} wird an ${nameOf(s, v)} angehängt.`, '', a.pid); } } };
+            const p = me(s, l.pid); p.graveyard.splice(p.graveyard.indexOf(l.c), 1); resetInst(l.c); putIntoPlay(s, l.c, a.pid, { host: v }); } } };
 FX[4105] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 4105, k: 'upkeep', a: { pid, uid: c.uid } }); },
         endOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 4105, k: 'drain', a: { pid } }); } },
     k: { upkeep: (s, a) => { const c = findCharacter(s, a.uid); if (!c) return; const p = me(s, a.pid);

@@ -65,11 +65,7 @@ FX[18013] = { on: { endOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { 
             if (cd.type === 'Weapon') ask(s, { pid: a.pid, prompt: tr`Lieutenant Horatio Laine: ${cd.name} unter deiner Kontrolle ins Spiel bringen?`, src: 'Lieutenant Horatio Laine', k: '18013:take', a: { pid: a.pid, from: o.id, id }, auto: false,
                 opts: [{ label: tr('Ja'), v: 1, ai: 1 + (cd.atk || 0) / 5 }, { label: tr('Nein'), v: 0, ai: 0.5 }] }); },
         take: (s, a, v) => { const o = me(s, a.from); if (!v || !o.deck.length || o.deck[o.deck.length - 1] !== a.id) return;
-            const c = makeCardInst(o.deck.pop(), false, o.deckOwner || o.id), p = me(s, a.pid), f = fx(c);
-            c.joinedTurn = s.turn; c.exhausted = !!f.entersExhausted; equipEnterCounters(c); p.hero.weapons.push(c);
-            L(s, tr`✨ ${c.name} kommt für ${p.hero.name} ins Spiel.`, '', a.pid);
-            evt(s, 'entersPlay', { uid: c.uid, pid: a.pid });
-            if (f.enter) asTrigger(s, c, a.pid, () => f.enter(s, c, a.pid, null)); } } };
+            equipIntoPlay(s, makeCardInst(o.deck.pop(), false, o.deckOwner || o.id), a.pid); } } };
 // Packleader Ivar Bloodfang: "Aberration <p> Once per turn: Growl >>> Allies you control have Assault 2 this turn."
 FX[18014] = fxMix(ABERR16, { powers: [{ key: 'growl', label: tr('Eigene Allies erhalten Assault 2'), once: 'turn', resolve: (s, it) => alliesOf(me(s, it.pl)).forEach(a => addTM(a, { k: 'assault', v: 2, turn: s.turn })) }] });   // Growl = Text ohne Kosten
 // Scarlet Renegade: "This ally has Assault 1 for each Scarlet Renegade you and other friendly players control (including himself)."

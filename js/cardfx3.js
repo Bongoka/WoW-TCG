@@ -198,7 +198,7 @@ FX[2065] = { resolve: (s, it) => q(s, { op: 'call', k: '2065:pick', a: { pid: it
             if (!po.length) { shuffleInPlace(me(s, a.pid)); return; }
             ask(s, { pid: a.pid, prompt: tr('Deadly Brew: Wähle ein angehängtes Gift'), src: 'Deadly Brew', opts: po.map(o => ({ label: `${o.name} an ${nameOf(s, o.attachedTo)}`, v: o.uid, ai: ctrlOf(s, findCharacter(s, o.attachedTo)) !== a.pid ? 2 : -2 })), k: '2065:do', a }); },
         do: (s, a, v) => { const o = findCharacter(s, v); const p = me(s, a.pid); s._hidden = true; if (!o) { shuffleInPlace(p); return; } const i = p.deck.findIndex(id => CARDS[id].name === o.name);
-            if (i >= 0) { const c = makeCardInst(p.deck.splice(i, 1)[0], false, p.id); c.attachedTo = o.attachedTo; c.joinedTurn = s.turn; p.ongoing.push(c); L(s, tr`🔎 ${c.name} wird an ${nameOf(s, o.attachedTo)} angehängt.`); } shuffleInPlace(p); } } };
+            if (i >= 0) { const c = makeCardInst(p.deck.splice(i, 1)[0], false, p.id); putIntoPlay(s, c, a.pid, { host: o.attachedTo }); } shuffleInPlace(p); } } };
 FX[2066] = { xRange: (s, pid) => ({ min: 0, max: Math.min(5, combosInGy(s, pid).length) }), slots: slotChar(tr('Ziel'), true),
     addCost: (s, it) => removeCombos(s, it),
     resolve: (s, it) => { const t = T(it)[0]; if (!t) return; const poisoned = attachedTo(s, t).some(o => (o.subtypes || []).includes('Poison')); heroDmg(s, it.pl, t, (it.x || 0) * (poisoned ? 2 : 1), 'Nature'); } };
@@ -361,8 +361,7 @@ FX[2141] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) mustPick(
 FX[2142] = { aura: { atk: (s, src, sp, c) => c === src && hasForm(s, sp) ? 2 : 0 } };
 FX[2143] = { aura: { hp: (s, src, sp, c) => c.isPet && friendOf(s, c, sp) ? 2 : 0 } };
 FX[2144] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) mayPick(s, pid, tr('Tinkmaster Overspark: Ausrüstung aus deinem Friedhof ins Spiel?'), 'Tinkmaster', gyCands(s, pid, isEquip), '2144:do', { pid }, u => findCharacter(s, u).cost || 0); } },
-    k: { do: (s, a, v) => { if (!v) return; const l = gyCard(s, v); if (!l) return; const p = me(s, l.pid); p.graveyard.splice(p.graveyard.indexOf(l.c), 1); resetInst(l.c); const h = me(s, a.pid).hero;
-        (l.c.type === 'Weapon' ? h.weapons : h.armors).push(l.c); l.c.exhausted = false; L(s, tr`✨ ${l.c.name} kommt für ${h.name} ins Spiel.`); evt(s, 'entersPlay', { uid: l.c.uid, pid: a.pid }); const f = FX[l.c.id]; if (f && f.enter) asTrigger(s, l.c, a.pid, () => f.enter(s, l.c, a.pid, null)); } } };
+    k: { do: (s, a, v) => { if (v) fromGyToPlay(s, v, a.pid); } } };
 FX[2145] = { aura: { dmgOut: (s, src, sp, from, t, o) => from && from.uid === heroOf(s, sp).uid && o.ability ? 1 : 0 } };
 FX[2146] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) mayPick(s, pid, tr('Trogun Smith: Ziel-Rüstung erschöpfen?'), 'Trogun Smith', targetCands(s, pid, { armor: true, filter: x => x.type === 'Armor' && !x.exhausted }), 'E:optExhaust', {}, u => ctrlOf(s, findCharacter(s, u)) === pid ? -5 : 5); } } };
 FX[2149] = { powers: [{ key: 'unen', label: tr('Zerstören: Held und alle Waffen bereit'), cost: 2, selfCost: selfDestroyCost, resolve: (s, it) => { const p = me(s, it.pl); readyCard(s, p.hero); p.hero.weapons.forEach(w => readyCard(s, w)); },

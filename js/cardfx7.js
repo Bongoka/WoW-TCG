@@ -181,7 +181,7 @@ FX[5083] = { slots: slotAlly(tr('Eigener Ally'), false, { side: 'friendly' }), r
     on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid && c.attachedTo) heal(s, heroOf(s, pid).uid, c.attachedTo, 3); } },
     leave: (s, snap, dest, info) => { if (dest === 'graveyard' && info && info.cause === 'hostLeft') pushTrig(s, snap.wasCtrl, 5083, [{ op: 'trig', id: 5083, k: 'ask', a: { pid: snap.wasCtrl, uid: snap.uid } }]); },
     k: { ask: (s, a) => { const l = locate(s, a.uid); if (!l || l.zone !== 'graveyard') return; mustPick(s, a.pid, tr('Prayer of Mending: an einen eigenen Ally anhängen'), 'Prayer of Mending', targetCands(s, a.pid, { ally: true, side: 'friendly' }), '5083:do', a, u => 1); },
-        do: (s, a, v) => { const l = locate(s, a.uid); if (!v || !l || l.zone !== 'graveyard' || gyLocked(s, l.pid)) return; const p = me(s, l.pid); p.graveyard.splice(p.graveyard.indexOf(l.c), 1); resetInst(l.c); l.c.attachedTo = v; l.c.joinedTurn = s.turn; me(s, a.pid).ongoing.push(l.c); } } };
+        do: (s, a, v) => { const l = locate(s, a.uid); if (!v || !l || l.zone !== 'graveyard' || gyLocked(s, l.pid)) return; const p = me(s, l.pid); p.graveyard.splice(p.graveyard.indexOf(l.c), 1); resetInst(l.c); putIntoPlay(s, l.c, a.pid, { host: v }); } } };
 // Salvation: 8 Heilung beliebig verteilt (je 1 nacheinander)
 FX[5084] = { resolve: (s, it) => q(s, { op: 'call', k: '5084:step', a: { pid: it.pl, left: 8 } }),
     k: { step: (s, a) => { if (a.left <= 0) return; const c = targetCands(s, a.pid, { char: true }).filter(u => (findCharacter(s, u).damage || 0) > 0); if (!c.length) return;
@@ -651,13 +651,8 @@ function returnRemoved(s, uids) {
     for (const u of uids || []) {
         for (const p of allPl(s)) {
             const i = (p.removed || []).findIndex(c => c.uid === u); if (i < 0) continue;
-            const c = p.removed.splice(i, 1)[0]; resetInst(c); c.joinedTurn = s.turn;
-            if (c.type === 'Ally' || c.totem) putIntoPlay(s, c, p.id);
-            else if (c.type === 'Weapon') { equipEnterCounters(c); p.hero.weapons.push(c); evt(s, 'entersPlay', { uid: c.uid, pid: p.id }); }
-            else if (c.type === 'Armor' || c.type === 'Item') { equipEnterCounters(c); p.hero.armors.push(c); evt(s, 'entersPlay', { uid: c.uid, pid: p.id }); }
-            else if (c.type === 'Ability' && c.ongoing && !c.attach) { p.ongoing.push(c); evt(s, 'entersPlay', { uid: c.uid, pid: p.id }); }
-            else { p.removed.push(c); continue; }   // Anhang ohne Ziel bzw. Fähigkeit ohne Ongoing: bleibt entfernt
-            L(s, tr`${c.name} kommt zurück ins Spiel.`, '', p.id);
+            const c = p.removed.splice(i, 1)[0]; resetInst(c);
+            L(s, tr`${c.name} kommt zurück ins Spiel.`, '', p.id); putIntoPlay(s, c, p.id);   // Anhänge: der Besitzer wählt den Wirt (CR 400.3)
         }
     }
 }

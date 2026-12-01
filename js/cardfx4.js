@@ -16,15 +16,7 @@ function mayPay(s, pid, n, prompt, src, k, a, ai = 1) {
 }
 EK.mayPayDo = (s, a, v) => { if (!v || !payRes(me(s, a.pid), a.n)) return; q(s, { op: 'call', k: a.k, a: a.a }); };
 // Ausrüstung aus dem Friedhof ins Spiel (Benediction ↔ Anathema)
-function equipFromGy(s, uid, pid) {
-    const l = gyCard(s, uid); if (!l) return;
-    const p = me(s, pid), c = l.c, f = fx(c);
-    me(s, l.pid).graveyard.splice(me(s, l.pid).graveyard.indexOf(c), 1); resetInst(c); c.owner = c.owner || l.pid;
-    (c.type === 'Weapon' ? p.hero.weapons : p.hero.armors).push(c); c.exhausted = !!f.entersExhausted;
-    L(s, tr`✨ ${c.name} kommt aus dem Friedhof für ${p.hero.name} ins Spiel.`);
-    evt(s, 'entersPlay', { uid: c.uid, pid });
-    if (f.enter) asTrigger(s, c, pid, () => f.enter(s, c, pid, null));
-}
+function equipFromGy(s, uid, pid) { fromGyToPlay(s, uid, pid); }
 const ownHeroDmg = (s, pid, tgt, amt, dt) => heroDmg(s, pid, tgt, amt, dt, { ability: false });   // Schaden aus Ausrüstungs-Kräften (keine Fähigkeit)
 
 // ============================================================================

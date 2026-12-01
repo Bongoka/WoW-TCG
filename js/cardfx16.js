@@ -203,12 +203,7 @@ FX[14022] = { selfCost: (s, pid) => -faceDownRes(me(s, pid)),
 PRED.disease16 = c => isDisease(c);
 PRED.nature16 = c => natureCard16(c);
 // Ausrüstung ohne Bezahlen ins Spiel (wie Girdle of Razuvious, cardfx15.js)
-function equipIntoPlay16(s, pid, c) {
-    const p = me(s, pid), f = fx(c); c.owner = c.owner || pid; c.joinedTurn = s.turn;
-    equipEnterCounters(c); (c.type === 'Weapon' ? p.hero.weapons : p.hero.armors).push(c); c.exhausted = !!f.entersExhausted;
-    L(s, tr`✨ ${c.name} kommt ins Spiel.`, '', pid); evt(s, 'entersPlay', { uid: c.uid, pid });
-    if (f.enter) asTrigger(s, c, pid, () => f.enter(s, c, pid, null));
-}
+function equipIntoPlay16(s, pid, c) { equipIntoPlay(s, c, pid); }   // "put into play" (engine.js putIntoPlay, CR 710.1)
 // Kampfschaden durch einen Helden in diesem Zug (Contagious/Draining Poison), Schaden mit/durch Karten (Repentance), Naturschaden (Corrosion Prevention)
 onEvt('dmg', (s, d) => { if (!(d.amt > 0)) return; const src = d.src && findCharacter(s, d.src);
     const m = s.w16 = s.w16 && s.w16.turn === s.turn ? s.w16 : { turn: s.turn, heroHit: {}, used: [], nature: {} };

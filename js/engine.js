@@ -2817,7 +2817,15 @@ EK.circleDo = (s, a, v) => {
     putIntoPlay(s, c, p.id, { exhausted: true });
 };
 // Ally direkt ins Spiel bringen (nicht "gespielt")
+// Karte ins Spiel bringen, ohne sie zu spielen ("put into play", CR 710.1). Anders als beim Spielen (707): keine Kosten, kein
+// "played"/"when you play"-Auslöser (707.1f, Ereignis cardPlayed), keine Ziele und keine Wirkung des Spieltexts.
+// Wie beim Spielen: "as enters play" (710.1a/b: enterDamage, enterCounters, entersExhausted, entered) und
+// "when … enters play"-Auslöser (710.1e) – die kommen als ausgelöster Effekt auf die Kette, Ziele werden dort gewählt.
+// Je Kartentyp an die richtige Stelle (710.1c): Allies in die Ally-Reihe, Ausrüstung und Fähigkeiten ohne Anhängen in die Heldenreihe,
+// Anhänge an eine Karte im Spiel – o.host, wenn der Kartentext sie vorgibt ("attached to target ally"), sonst wählt der Controller (400.3).
 function putIntoPlay(s, c, pid, o = {}) {
+    if (c.type === 'Weapon' || c.type === 'Armor' || c.type === 'Item') { equipIntoPlay(s, c, pid, o); return; }
+    if (c.type === 'Ability' && !c.totem) { abilityIntoPlay(s, c, pid, o); return; }
     const p = getPlayer(s, pid);
     c.owner = c.owner || pid;
     if (c.totem) { c.isTotem = true; c.b = c.b || {}; c.b.hp = c.totemHp; c.b.atk = 0; c.hp = c.totemHp; c.atk = 0; }
@@ -2826,9 +2834,52 @@ function putIntoPlay(s, c, pid, o = {}) {
     if (pf.enterCounters) c.counters = { ...(c.counters || {}), ...pf.enterCounters };
     p.allies.push(c);
     L(s, tr`✨ ${c.name}`, '', p.id);
+    const f = fx(c);
+    if (f.entered) f.entered(s, c, pid, null);
     evt(s, 'allyEnters', { uid: c.uid, pid });
-    const f = fx(c); if (f.enter) f.enter(s, c, pid, null);
+    if (f.enter) asTrigger(s, c, pid, () => f.enter(s, c, pid, null));
 }
+function equipIntoPlay(s, c, pid, o = {}) {
+    const p = getPlayer(s, pid), f = fx(c); c.owner = c.owner || pid; c.joinedTurn = s.turn;
+    equipEnterCounters(c); (c.type === 'Weapon' ? p.hero.weapons : p.hero.armors).push(c); c.exhausted = !!(o.exhausted || f.entersExhausted);
+    L(s, tr`✨ ${c.name}`, '', pid);
+    if (f.entered) f.entered(s, c, pid, null);
+    evt(s, 'entersPlay', { uid: c.uid, pid });
+    if (f.enter) asTrigger(s, c, pid, () => f.enter(s, c, pid, null));
+}
+// Fähigkeit ins Spiel: nur Ongoing-Fähigkeiten haben einen Platz im Spiel (CR 305.2); eine andere bleibt, wo sie ist, und kommt in den Friedhof.
+// Anhang ohne vorgegebenen Wirt: der Controller wählt beim Ins-Spiel-Kommen eine Karte, die zur Anhänge-Beschreibung passt (CR 400.3 –
+// gewählt, nicht anvisiert); gibt es keine, kommt die Karte in den Friedhof ihres Besitzers statt ins Spiel.
+function abilityIntoPlay(s, c, pid, o = {}) {
+    c.owner = c.owner || pid;
+    const toGy = () => { getPlayer(s, c.owner).graveyard.push(c); };
+    if (!c.ongoing) { toGy(); return; }
+    if (c.attach && !o.host) { q(s, { op: 'call', k: 'E:attachChoose', a: { c, pid } }); return; }
+    if (c.attach) { const h = locate(s, o.host); if (!h || !(isInPlayZone(h.zone) || h.zone === 'resource')) { L(s, tr`${c.name}: Keine passende Karte zum Anhängen – kommt in den Friedhof.`, '', pid); toGy(); return; }
+        c.attachedTo = o.host; c.attachTs = s.attachSeq = (s.attachSeq || 0) + 1; }   // Zeitstempel des Anhängens (CR 718.2b)
+    const p = getPlayer(s, pid), f = fx(c);
+    c.joinedTurn = s.turn; c.exhausted = false; p.ongoing.push(c);
+    L(s, c.attachedTo ? tr`✨ ${c.name} wird an ${nameOf(s, c.attachedTo)} angehängt.` : tr`✨ ${c.name}`, '', pid);
+    if (f.enterCounters) c.counters = { ...(c.counters || {}), ...f.enterCounters };   // "This ability enters play with N … counters"
+    if (f.entered) f.entered(s, c, pid, null);
+    evt(s, 'entersPlay', { uid: c.uid, pid });
+    if (f.enterTrig) asTrigger(s, c, pid, () => f.enterTrig(s, c, pid, null));        // "When this ability enters play, …"
+}
+// Passende Wirte eines Anhangs (Anhänge-Beschreibung = Ziel-Beschreibung beim Spielen, CR 400.1/400.6). Karten mit Anhänge-Modus und
+// anderem Modus sind immer Anhänge (CR 305.2d): die Beschreibung kommt aus dem Anhänge-Modus.
+function attachChoices(s, pid, c) {
+    const f = FX[c.id] || {}; if (!f.slots) return { cands: [] };
+    let ctx = {}; if (f.modes) { const ms = f.modes(s, pid, c) || []; const m = ms.find(x => /anhäng|attach/i.test(x.label || '')) || ms[ms.length - 1]; ctx = { mode: m && m.v }; }
+    CHOOSE_NOT_TARGET = true;
+    try { const sl = (f.slots(s, pid, c, ctx) || [])[0]; if (!sl) return { cands: [] };
+        return { sl, cands: sl.cands.filter(u => { const l = locate(s, u); return l && u !== c.uid && (isInPlayZone(l.zone) || l.zone === 'resource'); }) }; }
+    finally { CHOOSE_NOT_TARGET = false; }
+}
+EK.attachChoose = (s, a) => { const c = a.c, ch = attachChoices(s, a.pid, c);
+    if (!ch.cands.length) { abilityIntoPlay(s, c, a.pid, { host: 'none' }); return; }
+    const aiV = u => { if (ch.sl.ai) return ch.sl.ai(u); const lu = locate(s, u), foe = lu && isFoePid(s, a.pid, lu.pid); return (ch.sl.harm ? foe : !foe) ? 3 : -3; };
+    ask(s, { pid: a.pid, prompt: tr`${c.name}: Woran anhängen?`, src: c.name, opts: ch.cands.map(u => ({ label: targetLabel(s, u, a.pid), v: u, ai: aiV(u) })), k: 'E:attachChosen', a }); };
+EK.attachChosen = (s, a, v) => abilityIntoPlay(s, a.c, a.pid, { host: v || 'none' });
 function makeToken(s, tokenId, pid, extra = {}) {
     const c = makeCardInst(tokenId, true, pid);
     Object.assign(c, extra);

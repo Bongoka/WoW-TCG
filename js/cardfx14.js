@@ -105,7 +105,7 @@ FX[13023] = { slots: (s, pid) => [{ label: tr('Eigener Nicht-Token-Ally'), cands
     on: { destroyed: (s, c, d, pid) => { if (d.snap.uid === c.attachedTo) trig(s, { id: 13023, k: 'go', a: { pid, uid: c.uid } }); } },
     k: { go: (s, a) => { ghoul(s, a.pid); q(s, { op: 'trig', id: 13023, k: 'move', a }); },
         move: (s, a) => { const l = gyCard(s, a.uid); if (!l) return; mustPick(s, a.pid, tr('Mark of Undeath: an eigenen Nicht-Token-Ally anhängen'), 'Mark of Undeath', targetCands(s, a.pid, { ally: true, side: 'friendly', filter: c => !c.isToken }), '13023:att', a, () => 1); },
-        att: (s, a, v) => { const l = gyCard(s, a.uid); if (!l || !v || !findCharacter(s, v) || gyLocked(s, l.pid)) return; const p = me(s, l.pid); p.graveyard.splice(p.graveyard.indexOf(l.c), 1); resetInst(l.c); l.c.attachedTo = v; l.c.joinedTurn = s.turn; me(s, a.pid).ongoing.push(l.c); L(s, tr`Mark of Undeath wird an ${findCharacter(s, v).name} angehängt.`, '', a.pid); evt(s, 'entersPlay', { uid: l.c.uid, pid: a.pid }); } } };
+        att: (s, a, v) => { const l = gyCard(s, a.uid); if (!l || !v || !findCharacter(s, v) || gyLocked(s, l.pid)) return; const p = me(s, l.pid); p.graveyard.splice(p.graveyard.indexOf(l.c), 1); resetInst(l.c); putIntoPlay(s, l.c, a.pid, { host: v }); } } };
 const ctrlRune = (s, pid) => me(s, pid).ongoing.some(o => o.limitTags && o.limitTags.Rune !== undefined);
 FX[13024] = { slots: slotAlly(tr('Ziel-Ally'), true), resolve: (s, it) => { const t = T1(s, it); if (!t) return; if (ctrlRune(s, it.pl)) leavePlay(s, t, 'deckBottom', { destroyed: false }); else heroDmg(s, it.pl, t.uid, 3, 'Melee'); } };
 
