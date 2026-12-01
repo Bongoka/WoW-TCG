@@ -86,7 +86,7 @@ FX[10010] = { powers: [flipPow(tr('Gewählte Resistenz in diesem Zug'), 3, { mod
     resolve: (s, it) => addTM(heroOf(s, it.pl), { k: 'resist10', dt: it.mode, turn: s.turn }) })] };
 // Resistenz "this turn" als TM (Silvermoon City, Addisyn the Untouchable): allgemein über DMG-Verhinderung
 FX[10010].backAura = true;
-FX[10010].aura = { prevent: (s, src, sp, t, from, o, amt) => (t.tm || []).some(m => m.k === 'resist10' && m.turn === s.turn && m.dt === o.dt) && t.uid === src.uid && !resistLost(s, t) ? amt : 0 };
+FX[10010].aura = { prevent: (s, src, sp, t, from, o, amt) => (t.tm || []).some(m => m.k === 'resist10' && m.turn === s.turn && dtHas(o, m.dt)) && t.uid === src.uid && !resistLost(s, t) ? amt : 0 };
 FX[10011] = { powers: [flipPow(tr('Ziel-Ally erhält Ferocity'), 3, { slots: slotAlly(tr('Ziel-Ally'), false), resolve: (s, it) => { const t = T1(s, it); if (t) addTM(t, { k: 'ferocity', turn: s.turn }); } })] };
 FX[10012] = { powers: [flipPow(tr('Heile 2 an jedem eigenen Charakter'), 2, { resolve: (s, it) => friendParty(s, it.pl).forEach(c => heroHeal(s, it.pl, c.uid, 2)) })] };
 FX[10013] = { powers: [flipPow(tr('Du und Ziel-Gegner werft je eine Karte ab'), 0, { myTurn: true, modes: (s, pid) => [{ label: tr('Gegner'), v: oppPid(s, pid), plFoe: true, ai: 2 }],
@@ -241,7 +241,7 @@ FX[10068] = { powers: [actPow('backlash', tr('Ziehe 1, falls ein Gegner deinem H
 FX[10069] = { slots: slotChar(tr('Ziel'), true), resolve: (s, it) => { const t = T1(s, it); if (!t) return; if (t.type !== 'Hero') addPE(s, it.pl, { k: 'cremate11', uid: t.uid }); heroDmg(s, it.pl, t.uid, 2, 'Fire'); } };
 GY_REPLACE_UID.push((s, c) => pes(s, null, 'cremate11').some(m => m.uid === c.uid));
 FX[10070] = { slots: (s, pid) => [{ label: tr('Ziel-Held'), cands: targetCands(s, pid, { hero: true }), harm: true }], resolve: (s, it) => { it.attachTo = T(it)[0]; },
-    aura: { dmgIn: (s, src, sp, t, from, o) => t.uid === src.attachedTo && ['Fire', 'Frost', 'Nature'].includes(o.dt) ? 3 : 0 } };
+    aura: { dmgIn: (s, src, sp, t, from, o) => t.uid === src.attachedTo && dtAnyOf(o, ['Fire', 'Frost', 'Nature']) ? 3 : 0 } };
 FX[10071] = { slots: slotChar(tr('Ziel'), true), resolve: (s, it) => { it.attachTo = T(it)[0]; },
     on: { startOfTurn: (s, c, d, pid) => { const t = c.attachedTo && findCharacter(s, c.attachedTo); if (t && d.pid === ctrlOf(s, t)) trig(s, { id: 10071, k: 'ask', a: { uid: t.uid, opp: d.pid } }); } },
     k: { ask: (s, a) => { const t = findCharacter(s, a.uid); if (!t) return; if (getReadyRes(me(s, a.opp)) < 4) { exhaust(s, t); return; } yesNo(s, a.opp, tr`Curse of Weakness: (4) bezahlen, sonst wird ${t.name} erschöpft?`, 'Curse of Weakness', '10071:do', a, t.type === 'Hero'); },
@@ -487,7 +487,7 @@ FX[10182] = { powers: [{ key: 'hexblade', label: tr('Zerstören: Ziel-Ally zerst
     resolve: (s, it) => { const t = T1(s, it); if (!t) return; const name = t.name; destroy(s, t); if (oppWentFirst(s, it.pl)) q(s, { op: 'call', k: '10182:steal', a: { pid: it.pl, name } }); } }],
     k: { steal: (s, a) => { const l = allPl(s).flatMap(p => p.graveyard.filter(c => c.name === a.name).map(c => c.uid)); if (!l.length) return; mustPick(s, a.pid, tr`Wub's Cursed Hexblade: ${a.name} aus einem Friedhof ins Spiel`, "Wub's Cursed Hexblade", l, '10182:put', a, () => 1); },
         put: (s, a, v) => { if (v) fromGyToPlay(s, v, a.pid); } } };
-const staffKill = (id, fac, dts) => ({ on: { dmg: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); if (d.amt > 0 && t && isAllyLike(t) && facIs(t, fac) && dts.includes(d.dt)) trig(s, { id, k: 'kill', a: { uid: t.uid } }); } }, k: { kill: (s, a) => { const t = findCharacter(s, a.uid); if (t) destroy(s, t); } } });
+const staffKill = (id, fac, dts) => ({ on: { dmg: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); if (d.amt > 0 && t && isAllyLike(t) && facIs(t, fac) && dtAnyOf(d, dts)) trig(s, { id, k: 'kill', a: { uid: t.uid } }); } }, k: { kill: (s, a) => { const t = findCharacter(s, a.uid); if (t) destroy(s, t); } } });
 FX[10183] = staffKill(10183, 'Horde', ['Nature']);
 const KW_LIST_A = ['Diplomacy', 'Escape Artist', 'Inspiring Presence', 'Shadowmeld', 'Find Treasure'];
 const KW_LIST_B = ['Arcane Torrent', 'Berserking', 'Hardiness', 'War Stomp', 'Will of the Forsaken'];

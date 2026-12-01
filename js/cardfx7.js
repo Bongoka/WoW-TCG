@@ -210,7 +210,7 @@ FX[5095] = { slots: (s, pid) => [{ label: tr('Held (Kampfschaden deines Helden e
     on: { startOfTurn: (s, c, d, pid) => { const h = c.attachedTo && findCharacter(s, c.attachedTo); if (h && d.pid === ctrlOf(s, h)) trig(s, { id: 5095, k: 'go', a: { pid: d.pid } }); } }, k: { go: (s, a) => playerDestroys(s, a.pid, 'ally', 'Sacrificial Poison') } };
 FX[5096] = { resolve: (s, it) => { const eq = me(s, it.pl).hero.weapons.length + me(s, it.pl).hero.armors.length > 0; opposingChars(s, it.pl).forEach(c => { exhaust(s, c); if (eq) addTM(c, { k: 'noReady', once: true }); }); } };
 FX[5097] = { slots: slotAlly(tr('Ziel-Ally'), true), resolve: (s, it) => { const t = T(it)[0], n = heroOf(s, it.pl).damage || 0; if (t && n) heroDmg(s, it.pl, t, n, 'Nature'); } };
-FX[5098] = { aura: { dmgDbl: (s, src, sp, from, t, o) => from && (from.type === 'Hero' || from.type === 'Ally') && ctrlOf(s, from) === sp && o.dt === 'Nature' ? 1 : 0 } };   // "double that much" (CR 716.1e)
+FX[5098] = { aura: { dmgDbl: (s, src, sp, from, t, o) => from && (from.type === 'Hero' || from.type === 'Ally') && ctrlOf(s, from) === sp && dtHas(o, 'Nature') ? 1 : 0 } };   // "double that much" (CR 716.1e)
 FX[5099] = { slots: slotChar(tr('Ziel'), true), resolve: (s, it) => { const h = heroOf(s, it.pl); let n = 0; partyOf(me(s, it.pl)).forEach(c => { n += heal(s, h.uid, c.uid, 2) || 0; }); const t = T(it)[0]; if (t && n) heroDmg(s, it.pl, t, n, 'Nature'); } };
 FX[5100] = { slots: (s, pid) => [{ label: tr('Ziel'), cands: targetCands(s, pid, { char: true }), harm: true }, { label: tr('Eigene Nahkampfwaffe'), cands: me(s, pid).hero.weapons.filter(w => w.slot === 'Melee').map(w => w.uid), harm: false }],
     resolve: (s, it) => { const t = T(it, 0)[0]; if (t) heroDmg(s, it.pl, t, 2, 'Nature'); const w = T(it, 1)[0]; if (w) it.attachTo = w; else it.dest = 'graveyard'; },
@@ -391,7 +391,7 @@ FX[5177] = { powers: [{ key: 'sek', label: tr('Anderen eigenen Ally zerstören: 
     resolve: (s, it) => { const n = me(s, it.pl).resources.length; mustPick(s, it.pl, tr('Sek Grimlash: Dämon aus deinem Friedhof ins Spiel'), 'Sek Grimlash', gyCands(s, it.pl, c => isAllyCard(c) && isDemonS7(s, c) && (c.cost || 0) <= n), '5177:put', { pid: it.pl }, u => (findCharacter(s, u) || {}).cost || 0); } }],
     k: { pay: (s, a, v) => { const c = findCharacter(s, v); if (c) destroy(s, c); finishPrep(s); }, put: (s, a, v) => { const c = v && findCharacter(s, v); if (c && (c.cost || 0) <= me(s, a.pid).resources.length) fromGyToPlay(s, v, a.pid); } } };
 FX[5178] = { aura: { kw: (s, src, sp, c, k) => k === 'ferocity' && c.uid === src.uid && pes(s, sp, 'heroElemDmg').length > 0 } };
-onEvt('dmg', (s, d) => { const a = d.src && findCharacter(s, d.src); if (a && a.type === 'Hero' && ['Fire', 'Frost', 'Nature'].includes(d.dt) && !pes(s, d.spid, 'heroElemDmg').length) addPE(s, d.spid, { k: 'heroElemDmg' }); });
+onEvt('dmg', (s, d) => { const a = d.src && findCharacter(s, d.src); if (a && a.type === 'Hero' && dtAnyOf(d, ['Fire', 'Frost', 'Nature']) && !pes(s, d.spid, 'heroElemDmg').length) addPE(s, d.spid, { k: 'heroElemDmg' }); });
 FX[5179] = { on: { allyEnters: (s, c, d, pid) => { const x = findCharacter(s, d.uid); if (d.pid === pid && d.uid !== c.uid && x && x.atkType === 'Arcane') trig(s, { k: 'draw', a: { pid, n: 1 } }); } } };
 FX[5180] = { aura: { kw: (s, src, sp, c, k) => k === 'ferocity' && isDemonS7(s, c) } };
 FX[5181] = { enter: (s, c, pid) => trig(s, { id: 5181, k: 'ask', a: { pid } }),
@@ -408,7 +408,7 @@ const watchGuard = { redirect: (s, src, sp, t) => t.uid === heroOf(s, sp).uid ? 
 FX[5187] = { aura: watchGuard };
 FX[5188] = { aura: watchGuard };
 FX[5189] = { inspire: ['Ability', 'Ally', 'Equipment', 'Hero', 'Resource'] };
-FX[5190] = { on: { damaged: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); if (t && t.type === 'Ally' && isFoePid(s, pid, d.tpid) && d.dt !== 'Ranged' && d.uid !== c.uid) trig(s, { id: 5190, k: 'shot', a: { uid: c.uid, to: d.tgt } }); } },
+FX[5190] = { on: { damaged: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); if (t && t.type === 'Ally' && isFoePid(s, pid, d.tpid) && !dtHas(d, 'Ranged') && d.uid !== c.uid) trig(s, { id: 5190, k: 'shot', a: { uid: c.uid, to: d.tgt } }); } },
     k: { shot: (s, a) => { if (findCharacter(s, a.uid) && findCharacter(s, a.to)) dealDamage(s, { src: a.uid, tgt: a.to, amt: 1, dt: 'Ranged' }); } } };
 FX[5191] = { inspire: 'Quest', inspireQuestLess: true };
 FX[5192] = { aura: watchGuard, on: { damaged: (s, c, d, pid) => { if (d.tgt === c.uid && d.src && findCharacter(s, d.src)) trig(s, { id: 5192, k: 'hit', a: { uid: c.uid, to: d.src } }); } },

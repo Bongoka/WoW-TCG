@@ -37,25 +37,39 @@ const SETS = {
     'Black Temple Raid':  { set: 33, base: 3300, file: 18, folder: 'black temple raid', prefix: 'BLACK TEMPLE RAID', idOf: n => 3312 + n },
     'Drums Starter':      { set: 34, base: 3810, file: 18, folder: 'drums starter', prefix: 'DRUMS STARTER' },
     'Worldbreaker Crafted': { set: 35, base: 3970, file: 18, folder: 'worldbreaker crafted', prefix: 'WORLDBREAKER CRAFTED' },
+    // Sets aus der Card Reference 2013 (docs/wow_ocr_130305.txt)
+    'Elements':           { set: 55, base: 19000, file: 20, folder: 'elements', prefix: 'ELEMENTS', tokens: 19501 },
+    'Twilight':           { set: 56, base: 20000, file: 21, folder: 'twilight', prefix: 'TWILIGHT', tokens: 20501 },
 };
 const CODE_NAMES = ['Azeroth', 'Dark Portal', 'Outland', 'Legion', 'Betrayer', 'Illidan', 'Drums', 'Gladiators', 'Honor', 'Scourgewar', 'Wrathgate', 'Icecrown', 'Worldbreaker',
     'Class', 'Citadel Raid', 'Citadel', 'Black Temple Raid', 'Black Temple', 'Onyxia', 'Molten Core', 'Magtheridon', 'Naxxramas', 'Knight', 'Crafted', 'Winter Veil', 'Grand Melee',
     'Darkmoon Faire', 'Badge', 'Drums Starter', 'Drums Crafted', 'Gladiators Crafted', 'Honor Crafted', 'Scourgewar Crafted', 'Wrathgate Crafted', 'Icecrown Crafted', 'Worldbreaker Crafted',
     'Wrathgate Badge', 'Worldbreaker Badge', 'Scourgewar Badge', 'Icecrown Badge', 'BC Promo', 'CAT Promo', 'Holiday', 'Blizzcon',
-    'WOTLK Promo', 'Blizzard 2010', 'Blizzard 2009', 'Outland Loot', 'Honor Loot', 'Drums Loot', 'Legion Loot', 'Icecrown Loot', 'Wrathgate Loot', 'Worldbreaker Loot', 'Scourgewar Loot', 'Illidan Loot', 'Betrayer Loot', 'Azeroth Loot', 'Dark Portal Loot', 'Gladiators Loot']
+    'WOTLK Promo', 'Blizzard 2010', 'Blizzard 2009', 'Outland Loot', 'Honor Loot', 'Drums Loot', 'Legion Loot', 'Icecrown Loot', 'Wrathgate Loot', 'Worldbreaker Loot', 'Scourgewar Loot', 'Illidan Loot', 'Betrayer Loot', 'Azeroth Loot', 'Dark Portal Loot', 'Gladiators Loot',
+    // Card Reference 2013
+    'Elements', 'Twilight', 'Throne', 'Crown', 'Tomb', 'Ancients', 'Betrayal', 'Aspects Treasure', 'Timewalkers', 'Dungeon Treasure', 'Class Promo', 'Champ Promo',
+    'Aftermath Justice', 'Aftermath Crafted', 'Timewalkers Justice', 'Timewalkers Crafted', 'Jaina', 'Hogger', 'Elderlimb', 'Sylvanas', 'Murkdeep', 'BlizzCon', 'Blizzard',
+    ...['Elements', 'Twilight', 'Throne', 'Crown', 'Tomb', 'Ancients', 'Betrayal'].map(x => x + ' Loot'),
+    ...['Alliance', 'Horde'].flatMap(f => ['DK', 'Druid', 'Hunter', 'Mage', 'Paladin', 'Priest', 'Rogue', 'Shaman', 'Warlock', 'Warrior'].map(c => f + ' ' + c))]
     .sort((a, b) => b.length - a.length);
 const CODE_RE = new RegExp(`^(${CODE_NAMES.map(n => n.replace(/ /g, '\\s+')).join('|')})\\s*-?\\s*(\\d+)\\s*([A-Z])?$`);
 const RARITY = { C: 'Common', U: 'Uncommon', R: 'Rare', E: 'Epic', L: 'Legendary', P: 'Promo', F: 'Foil' };
 
 // ---------------------------------------------------------------- Parser der Card Reference
-const TYPE_START = /^(?:Arena |Scourge |Instant |Master )*(?:Hero|Ally|Ability|Equipment|Quest|Location)\b/;
+const TYPE_START = /^(?:Arena |Scourge |Instant |Master |Monster |Basic )*(?:Hero|Ally|Ability|Equipment|Quest|Location)\b/;
 function parseCodes(inner) {
     const parts = inner.split(/,\s*/).map(x => x.trim()).filter(Boolean), out = [];
     for (const p of parts) { const m = p.replace(/\s+/g, ' ').match(CODE_RE); if (!m) return null; out.push({ code: m[1].replace(/\s+/g, ' '), num: +m[2], rar: m[3] || '' }); }
     return out.length ? out : null;
 }
+// Card Reference 2011 (docs/wow_ocr_110329.txt) plus die Karten der Card Reference 2013 (docs/wow_ocr_130305.txt, erzeugt mit bin/ocr2013.js),
+// deren Name 2011 noch fehlt (neuere Sets: Elements, Twilight …). Ältere Karten behalten den Text von 2011 (CLAUDE.md Regel 3).
 function parseOCR() {
-    const raw = fs.readFileSync(path.join(ROOT, 'docs/wow_ocr_110329.txt'), 'utf8').split(/\r?\n/);
+    const a = parseOCRFile('docs/wow_ocr_110329.txt'), have = new Set(a.map(c => normName(c.name)));
+    return fs.existsSync(path.join(ROOT, 'docs/wow_ocr_130305.txt')) ? [...a, ...parseOCRFile('docs/wow_ocr_130305.txt').filter(c => !have.has(normName(c.name)))] : a;
+}
+function parseOCRFile(file) {
+    const raw = fs.readFileSync(path.join(ROOT, file), 'utf8').split(/\r?\n/);
     const lines = raw.filter(l => !/^WoW TCG OCR – /.test(l) && !/^World of Warcraft Trading Card Game Official Card Reference$/.test(l) && !/^Updated March 29, 2011$/.test(l))
         .slice(raw.findIndex(l => /^Updated March/.test(l)) > 0 ? 0 : 0);
     // Kopf = Zeile(n) mit "(Set-Nr…)" am Ende, danach eine Typzeile
@@ -103,8 +117,8 @@ function splitHead(c) {
 }
 
 // ---------------------------------------------------------------- Engine laden (Kartendaten bzw. alles)
-const CARD_FILES = ['i18n_en', 'i18n', 'utils', 'cards', 'cards2', 'cards3', 'cards4', 'cards5', 'cards6', 'cards7', 'cards8', 'cards9', 'cards10', 'cards11', 'cards12', 'cards13', 'cards14', 'cards15', 'cards16', 'cards17'];
-const FX_FILES = ['decks', 'state', 'engine', 'cardfx', 'cardfx2', 'cardfx3', 'cardfx4', 'cardfx5', 'cardfx6', 'cardfx7', 'cardfx8', 'cardfx9', 'cardfx10', 'cardfx11', 'cardfx12', 'cardfx13', 'cardfx14', 'cardfx15', 'cardfx16', 'cardfx17', 'cardfx19', 'raid', 'raid_mc', 'dungeon', 'dungeon_sfk', 'dungeon_sm', 'dungeon_wc', 'dungeon_scholo', 'ai', 'simcore', 'coach', 'tests'];
+const CARD_FILES = ['i18n_en', 'i18n', 'utils', 'cards', 'cards2', 'cards3', 'cards4', 'cards5', 'cards6', 'cards7', 'cards8', 'cards9', 'cards10', 'cards11', 'cards12', 'cards13', 'cards14', 'cards15', 'cards16', 'cards17', 'cards18', 'cards19', 'cards20', 'cards21'];
+const FX_FILES = ['decks', 'state', 'engine', 'cardfx', 'cardfx2', 'cardfx3', 'cardfx4', 'cardfx5', 'cardfx6', 'cardfx7', 'cardfx8', 'cardfx9', 'cardfx10', 'cardfx11', 'cardfx12', 'cardfx13', 'cardfx14', 'cardfx15', 'cardfx16', 'cardfx17', 'cardfx19', 'cardfx20', 'cardfx21', 'raid', 'raid_mc', 'dungeon', 'dungeon_sfk', 'dungeon_sm', 'dungeon_wc', 'dungeon_scholo', 'ai', 'simcore', 'coach', 'tests'];
 function loadEngine(full, extraCards = [], extraFx = []) {
     globalThis.window = globalThis; globalThis.alert = () => {};
     globalThis.localStorage = { getItem: () => null, setItem: () => {} };
@@ -158,6 +172,8 @@ function reqFlags(text, ex) {
         if (TALENTS.includes(m[1])) ex.talentReq = m[1]; else if (RACES.includes(m[1])) ex.raceReq = m[1]; else if (m[1] === 'Scourge') ex.scourge = true;
     }
     const r = p0.map(noRem).find(p => /^[A-Z][\w' -]* Reputation$/.test(p)); if (r) ex.reputation = r.replace(/ Reputation$/, '');
+    // "Feral Talent (You can't put Balance Talents or Restoration Talents in your deck.)" (Card Reference 2013): Deckbau-Regel CR 100.2c
+    const t = p0.map(noRem).find(p => /^[A-Z][\w ]* Talent$/.test(p)); if (t && TALENTS.includes(t.replace(/ Talent$/, ''))) ex.talentSpec = t.replace(/ Talent$/, '');
 }
 const extraSrc = (head, ex) => '{' + [...head, ...Object.keys(ex).sort().map(k => `${k}:${typeof ex[k] === 'string' ? Q1(ex[k]) : J(ex[k])}`)].join(',') + '}';
 const numOr = v => v === 'X' ? 0 : /^\d+$/.test(v || '') ? +v : (v && /^\d+\+X$/.test(v) ? +v.split('+')[0] : 0);
@@ -171,7 +187,7 @@ function genCard(e, id, setNo, codeEntry) {
     if (e.cost === 'X' || /\+X$/.test(e.cost || '')) ex.xCost = true;
     reqFlags(text, ex);
     let src = null, m;
-    let t = tl.replace(/^Arena /, '');
+    let t = tl.replace(/^Arena /, '').replace(/^Basic /, '');   // Basic: nur Spielzeitpunkt wie normale Karten (CR Glossar „Basic“)
     if (/^Scourge Ally—/.test(t)) { t = t.replace(/^Scourge /, ''); ex.scourge = true; }
     if (/^Scourge Master Hero—/.test(t)) { t = t.replace(/^Scourge /, ''); ex.scourge = true; }
     if (/^Instant (Ally|Master Hero)—/.test(t)) { t = t.replace(/^Instant /, ''); ex.instant = true; }
@@ -180,6 +196,10 @@ function genCard(e, id, setNo, codeEntry) {
         delete ex.scourge;
         src = `H(${id},${name},${m[6]},${Q1(m[3])},${Q1(m[1] ? 'Neutral' : fac || 'Neutral')},${Q1(m[4])},${J(text)}); Object.assign(CARDS[${id}],${extraSrc(head, m[1] ? { ...ex, scourge: true } : ex)});`;
         if (!m[1] && !fac) problems.push('Fraktion des Helden fehlt im Kopf');
+    } else if ((m = t.match(/^Hero—(.+?) (Death Knight|Druid|Hunter|Mage|Paladin|Priest|Rogue|Shaman|Warlock|Warrior), (\d+) Health$/))) {
+        // Helden ab Elements (Card Reference 2013): ohne Talent und Berufe
+        src = `H(${id},${name},${m[3]},${Q1(m[2])},${Q1(fac || 'Neutral')},null,${J(text)}); Object.assign(CARDS[${id}],${extraSrc(head, ex)});`;
+        if (!fac) problems.push('Fraktion des Helden fehlt im Kopf');
     } else if ((m = t.match(/^Scourge Hero—(.+?), (\d+) Health$/))) {
         delete ex.scourge;
         src = `H(${id},${name},${m[2]},null,'Neutral',null,${J(text)}); Object.assign(CARDS[${id}],${extraSrc(head, { ...ex, scourge: true })});`;

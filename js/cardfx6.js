@@ -18,7 +18,7 @@ FX[4002] = { powers: [flipPow(tr('Pets auf der Hand sind diesen Zug Instant'), 2
 FX[4003] = { powers: [flipPow(tr('3 Feuer an Ziel, das diesen Zug Feuerschaden erhielt'), 1, {
     slots: (s, pid) => [{ label: tr('Ziel (Feuerschaden erhalten)'), cands: targetCands(s, pid, { char: true, filter: c => firedOn(s, c) }), harm: true }],
     resolve: (s, it) => { const t = T1(s, it); if (t && firedOn(s, t)) heroDmg(s, it.pl, t.uid, 3, 'Fire', { ability: false }); } })] };
-const firedOn = (s, c) => tms(s, c, 'dealtDt').some(m => m.dt === 'Fire');
+const firedOn = (s, c) => tms(s, c, 'dealtDt').some(m => dtHas(m, 'Fire'));
 FX[4004] = { powers: [flipPow(tr('Ziel-Ally −3 ATK'), 1, { slots: slotAlly(tr('Ziel-Ally'), true), resolve: (s, it) => { const t = T1(s, it); if (t) addTM(t, { k: 'atk', v: -3, turn: s.turn }); } })] };
 // Dralor: "Look at target player's hand and choose an ally. He discards that card."
 FX[4005] = { powers: [flipPow(tr('Hand ansehen, Ally abwerfen lassen'), 4, { myTurn: true, modes: playerModes(-5, 3),
@@ -208,7 +208,7 @@ FX[4064] = { slots: (s, pid) => [{ label: tr('Ziel-Fähigkeit'), cands: abilityI
     resolve: (s, it) => { const t = T1(s, it); if (!t) return; const h = t.attachedTo && findCharacter(s, t.attachedTo); const friendly = h && friendOf(s, h, it.pl);
         destroy(s, t); if (friendly) drawCards(s, me(s, it.pl), 1); } };
 FX[4065] = { aura: { atk: (s, src, sp, c) => c.type === 'Ally' && c.atkType === 'Holy' && ctrlOf(s, c) === sp && s.battle && s.battle.att === c.uid ? 2 : 0,
-    dmgOut: (s, src, sp, from, t, o) => from && from.type === 'Hero' && ctrlOf(s, from) === sp && o.dt === 'Holy' ? 2 : 0 } };
+    dmgOut: (s, src, sp, from, t, o) => from && from.type === 'Hero' && ctrlOf(s, from) === sp && dtHas(o, 'Holy') ? 2 : 0 } };
 FX[4066] = { powers: [{ key: 'sheath', label: tr('Verhindere die nächsten 2 an Ziel-Ally'), act: true, slots: slotAlly(tr('Ziel-Ally'), false),
     resolve: (s, it) => { const t = T1(s, it); if (t) addTM(t, { k: 'shield', v: 2, turn: s.turn }); } }] };
 
@@ -231,7 +231,7 @@ FX_GRANT.priestTr = { label: tr('Heile 5 bei Ziel (Priest Training)'), act: true
 FX[4075] = { slots: slotAlly(tr('Eigener Ally'), false, { side: 'friendly' }), resolve: (s, it) => { it.attachTo = T(it)[0]; },
     aura: { grant: (s, src, sp, c) => src.attachedTo === c.uid ? ['priestTr'] : [] } };
 FX[4076] = { slots: slotChar(tr('Gegnerisches Ziel'), true, { side: 'enemy' }), resolve: (s, it) => { it.attachTo = T(it)[0]; },
-    aura: { dmgIn: (s, src, sp, t, from, o) => t.uid === src.attachedTo && o.dt === 'Shadow' ? 2 : 0 } };
+    aura: { dmgIn: (s, src, sp, t, from, o) => t.uid === src.attachedTo && dtHas(o, 'Shadow') ? 2 : 0 } };
 FX[4077] = { slots: slotChar(tr('1 Schattenschaden'), true), resolve: (s, it) => { const t = T(it)[0]; if (t) heroDmg(s, it.pl, t, 1, 'Shadow', { after: { k: '4077:disc', a: { uid: t } } }); },
     k: { disc: (s, a) => { const c = findCharacter(s, a.uid); if (a.dealt > 0 && c && c.type === 'Hero') q(s, { op: 'call', k: 'E:discard', a: { pid: ctrlOf(s, c), n: 1, src: 'Touch of Darkness' } }); } } };
 // Twist of Faith: "You control attached ally." (wie Mind Control, ohne dessen Zerstörungsbedingung)

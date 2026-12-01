@@ -368,7 +368,7 @@ FX[11062] = { resolve: (s, it) => { opposingChars(s, it.pl).forEach(c => { exhau
 FX[11063] = { on: { damaged: (s, c, d, pid) => { if (d.combat && d.amt > 0 && d.weapon && d.src === heroOf(s, pid).uid) trig(s, { id: 11063, k: 'go', a: { pid } }); } },
     k: { go: (s, a) => mustPick(s, a.pid, tr('Seal of Divinity: Schaden an eigenem Ally verhindern'), 'Seal of Divinity', targetCands(s, a.pid, { ally: true, side: 'friendly' }), '11063:do', a),
         do: (s, a, v) => { const c = v && findCharacter(s, v); if (c) addTM(c, { k: 'preventAll', turn: s.turn }); } } };
-FX[11064] = { aura: { prevent: (s, src, sp, t, from, o, amt) => o.dt === 'Shadow' && isAllyLike(t) && friendOf(s, t, sp) && !t.exhausted && !resistLost(s, t) ? amt : 0 } };
+FX[11064] = { aura: { prevent: (s, src, sp, t, from, o, amt) => dtHas(o, 'Shadow') && isAllyLike(t) && friendOf(s, t, sp) && !t.exhausted && !resistLost(s, t) ? amt : 0 } };
 FX[11065] = { slots: (s, pid) => [{ label: tr('Ziel-Fähigkeit oder -Waffe'), cands: [...targetCands(s, pid, { ability: true }), ...targetCands(s, pid, { equipment: true, filter: c => c.type === 'Weapon' })], harm: true }],
     resolve: (s, it) => { it.attachTo = T(it)[0]; },
     aura: { prevent: (s, src, sp, t, from, o, amt) => src.attachedTo && (o.weapon === src.attachedTo || (o.weapons || []).includes(src.attachedTo) || o.abilityUid === src.attachedTo || o.src === src.attachedTo) ? amt : 0 } };
@@ -403,7 +403,7 @@ FX[11073] = fxMix({ slots: slotAlly(tr('Eigener Ally'), false, { side: 'friendly
     deathRattle((s, a) => mustPick(s, a.pid, tr('Power Word: Sanctuary: allen Schaden an eigenem Ally verhindern'), 'Power Word: Sanctuary', targetCands(s, a.pid, { ally: true, side: 'friendly' }), '11063:do', a)));
 FX[11074] = { slots: slotAlly(tr('Ziel-Ally'), false), resolve: (s, it) => { it.attachTo = T(it)[0]; }, aura: attachAura(0, 5) };
 FX[11075] = { resolve: (s, it) => addPE(s, it.pl, { k: 'shadowRes12' }) };
-DMG_PRE.push((s, o) => { if (o.dt !== 'Shadow' || o.unprev) return; const t = o.tgt && findCharacter(s, o.tgt); if (!t || !isChar(t)) return; if (friendPids(s, ctrlOf(s, t)).some(i => pes(s, i, 'shadowRes12').length) && !resistLost(s, t)) o.amt = 0; });
+DMG_PRE.push((s, o) => { if (!dtHas(o, 'Shadow') || o.unprev) return; const t = o.tgt && findCharacter(s, o.tgt); if (!t || !isChar(t)) return; if (friendPids(s, ctrlOf(s, t)).some(i => pes(s, i, 'shadowRes12').length) && !resistLost(s, t)) o.amt = 0; });
 FX[11076] = { resolve: (s, it) => { const l = opposingChars(s, it.pl); if (l.length) heroDmg(s, it.pl, l[Math.floor(Math.random() * l.length)].uid, 4, 'Shadow'); } };
 
 // ============================================================================
@@ -490,7 +490,7 @@ FX[11097] = { slots: (s, pid) => [{ label: tr('Ziel-Held'), cands: targetCands(s
 FX[11098] = fxMix(resist('Shadow'), deathRattle((s, a) => mustPick(s, a.pid, tr("Jek'kresh: eigener Ally erhält Shadow Resistance"), "Jek'kresh", targetCands(s, a.pid, { ally: true, side: 'friendly' }), '11098:res', a)),
     { k: { res: (s, a, v) => { const c = v && findCharacter(s, v); if (c) addTM(c, { k: 'resist10', dt: 'Shadow', turn: s.turn }); } } });
 // Resistenz "this turn" über TM (wie Addisyn, Set honor) – allgemein für alle Karten
-DMG_PRE.push((s, o) => { if (o.unprev || !o.dt) return; const t = o.tgt && findCharacter(s, o.tgt); if (t && (t.tm || []).some(m => m.k === 'resist10' && m.turn === s.turn && m.dt === o.dt) && !resistLost(s, t)) o.amt = 0; });
+DMG_PRE.push((s, o) => { if (o.unprev || !o.dt) return; const t = o.tgt && findCharacter(s, o.tgt); if (t && (t.tm || []).some(m => m.k === 'resist10' && m.turn === s.turn && dtHas(o, m.dt)) && !resistLost(s, t)) o.amt = 0; });
 FX[11099] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 11099, k: 'go', a: { pid, uid: c.uid } }); } },
     k: { go: (s, a) => { const c = findCharacter(s, a.uid); if (!c || removeFromGame(s, c) === false || findCharacter(s, a.uid)) return;
             mayPick(s, a.pid, tr('Offering to the Nether: Fähigkeit, Ally oder Ausrüstung entfernen?'), 'Offering to the Nether', targetCands(s, a.pid, { ally: true, ability: true, equipment: true }), '11099:rm', a); },
@@ -503,7 +503,7 @@ FX[11101] = { slots: slotChar(tr('Ziel'), true), resolve: (s, it) => { const t =
 onEvt('died', (s, d) => { (s.pe || []).filter(m => m.k === 'sburst12' && m.turn === s.turn && m.uid === d.snap.uid && !m.used).forEach(m => { m.used = true;
     pushTrig(s, m.pid, 11101, [{ op: 'call', k: 'E:discard', a: { pid: d.snap.wasCtrl, n: 1, src: 'Shadow Burst' } }]); }); });
 FX[11102] = { resolve: (s, it) => addPE(s, it.pl, { k: 'sward12', uid: heroOf(s, it.pl).uid }) };
-DMG_PRE.push((s, o) => { if (o.dt !== 'Shadow' || o.unprev || !(o.amt > 0)) return; const t = o.tgt && findCharacter(s, o.tgt); if (!t || t.type !== 'Hero') return;
+DMG_PRE.push((s, o) => { if (!dtHas(o, 'Shadow') || o.unprev || !(o.amt > 0)) return; const t = o.tgt && findCharacter(s, o.tgt); if (!t || t.type !== 'Hero') return;
     const m = pes(s, ctrlOf(s, t), 'sward12').find(x => x.uid === t.uid); if (!m || resistLost(s, t)) return;
     const src = o.src && findCharacter(s, o.src); const n = o.amt; o.amt = 0;
     if (src && ctrlOf(s, src) !== m.pid) pushTrig(s, m.pid, 11102, [{ op: 'trig', id: 11102, k: 'hit', a: { pid: m.pid, n } }]); });
@@ -570,7 +570,7 @@ FX[11119] = { powers: [{ key: 'death', label: tr('Demon oder Ghoul zerstören: 3
     slots: slotChar(tr('Ziel'), true), resolve: (s, it) => { const t = T(it)[0]; if (t) heroDmg(s, it.pl, t, 3, 'Shadow'); } }] };
 EK.destroyCost12 = (s, a, v) => { const c = v && findCharacter(s, v); if (!c) return abortPrep(s, tr('Keine Karte')); destroy(s, c, { cause: 'cost' }); finishPrep(s); };
 FX[11120] = { slots: slotChar(tr('Ziel'), false), resolve: (s, it) => { const t = T1(s, it); if (t) addTM(t, { k: 'noNonMelee12', turn: s.turn }); } };
-DMG_PRE.push((s, o) => { if (o.unprev || o.dt === 'Melee') return; const t = o.tgt && findCharacter(s, o.tgt); if (t && hasTM(s, t, 'noNonMelee12')) o.amt = 0; });
+DMG_PRE.push((s, o) => { if (o.unprev || dtHas(o, 'Melee')) return; const t = o.tgt && findCharacter(s, o.tgt); if (t && hasTM(s, t, 'noNonMelee12')) o.amt = 0; });
 FX[11121] = { aura: { kw: (s, src, sp, c, k) => k === 'protector' && c.uid === heroOf(s, sp).uid },
     on: { protects: (s, c, d, pid) => { if (d.uid === heroOf(s, pid).uid && s.battle) trig(s, { id: 11121, k: 'hit', a: { pid, att: s.battle.att } }); } },
     k: { hit: (s, a) => { const t = findCharacter(s, a.att); if (t) yesNo(s, a.pid, tr`Staunch Reprisal: 2 Nahkampfschaden an ${t.name}?`, 'Staunch Reprisal', '11121:do', a, true); },
@@ -713,7 +713,7 @@ FX[11193] = fxMix(onEnter(11193, 'go'), { k: { go: (s, a) => mayPick(s, a.pid, t
     do: (s, a, v) => { if (v && findCharacter(s, a.uid)) dealDamage(s, { src: a.uid, tgt: v, amt: 4, dt: 'Ranged' }); } } });
 FX[11194] = fxMix(resist('Shadow'), { powers: [{ key: 'prot', label: tr('Ziel erhält Protector'), cost: 2, canUse: handN, payExtra: discardCost(11194), slots: slotChar(tr('Ziel'), false),
     resolve: (s, it) => { const t = T1(s, it); if (t) addTM(t, { k: 'protector', turn: s.turn }); } }] });
-onEvt('dmg', (s, d) => { if (d.amt <= 0 || d.dt !== 'Shadow') return; const src = d.src && findCharacter(s, d.src), t = findCharacter(s, d.tgt); if (!src || !t || t.type !== 'Hero' || !isChar(src)) return; const sp = ctrlOf(s, src); if (sp && sp !== ctrlOf(s, t)) (s.shHero12 = s.shHero12 || {})[sp] = s.turn; });
+onEvt('dmg', (s, d) => { if (d.amt <= 0 || !dtHas(d, 'Shadow')) return; const src = d.src && findCharacter(s, d.src), t = findCharacter(s, d.tgt); if (!src || !t || t.type !== 'Hero' || !isChar(src)) return; const sp = ctrlOf(s, src); if (sp && sp !== ctrlOf(s, t)) (s.shHero12 = s.shHero12 || {})[sp] = s.turn; });
 FX[11195] = fxMix(resist('Shadow'), { alt: { label: tr('Ohne Kosten spielen (Schattenschaden an gegnerischem Helden in diesem Zug)'), ai: 5, free: true, can: (s, pid) => (s.shHero12 || {})[pid] === s.turn, pay: (s, it) => altDone(s) } });
 FX[11196] = { on: { damaged: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); if (d.src === c.uid && d.amt > 0 && t && isAllyLike(t) && t.exhausted) trig(s, { id: 11196, k: 'go', a: { pid } }); } },
     k: { go: (s, a) => mayPick(s, a.pid, tr('Verzuk Bloodfist: Ziel-Ausrüstung zerstören?'), 'Verzuk Bloodfist', targetCands(s, a.pid, { equipment: true }), 'E:optDestroy', a) } };
@@ -814,7 +814,7 @@ FX[11228] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, 
     k: { go: (s, a) => mustPick(s, a.pid, tr('Dragonflight Great-Ring: Ziel-Held zerstören'), 'Dragonflight Great-Ring', targetCands(s, a.pid, { hero: true }), 'E:optDestroy', a, u => ctrlOf(s, findCharacter(s, u)) === a.pid ? -100 : 100) } };
 FX[11229] = { on: { startOfTurn: (s, c, d, pid) => { const k = heroOf(s, pid).class; if (k === 'Warlock' || k === 'Death Knight') addTM(heroOf(s, pid), { k: 'shield', v: 3, turn: s.turn, kind12: k === 'Warlock' ? 'melee' : 'nonmelee' }); } } };
 // Extract of Necromantic Power: Schild nur gegen Nahkampf bzw. Nicht-Nahkampf (engine.js dmgShields: m.dtOnly / m.dtNot)
-DMG_PRE.push((s, o) => { const t = o.tgt && findCharacter(s, o.tgt); if (!t || o.unprev || !(o.amt > 0)) return; for (const m of tms(s, t, 'shield')) if (m.kind12 && m.v > 0) { const ok = m.kind12 === 'melee' ? o.dt === 'Melee' : o.dt !== 'Melee'; if (!ok) continue; const n = Math.min(m.v, o.amt); m.v -= n; o.amt -= n; if (o.amt <= 0) break; } });
+DMG_PRE.push((s, o) => { const t = o.tgt && findCharacter(s, o.tgt); if (!t || o.unprev || !(o.amt > 0)) return; for (const m of tms(s, t, 'shield')) if (m.kind12 && m.v > 0) { const ok = m.kind12 === 'melee' ? dtHas(o, 'Melee') : !dtHas(o, 'Melee'); if (!ok) continue; const n = Math.min(m.v, o.amt); m.v -= n; o.amt -= n; if (o.amt <= 0) break; } });
 FX[11230] = { powers: [{ key: 'pot', label: tr('Zerstören: Ziel erhält Shadow Resistance'), selfCost: selfDestroyCost, slots: (s, pid) => [{ label: tr('Eigener Held oder Ally'), cands: targetCands(s, pid, { char: true, side: 'friendly' }), harm: false }],
     resolve: (s, it) => { const t = T1(s, it); if (t) addTM(t, { k: 'resist10', dt: 'Shadow', turn: s.turn }); } }] };
 FX[11231] = fxMix(onEnter(11231, 'go'), { k: { go: (s, a) => mayPick(s, a.pid, tr('Arm Blade of Augelmir: Ziel-Fähigkeit auf die Hand?'), 'Arm Blade of Augelmir', targetCands(s, a.pid, { ability: true }), '11231:b', a, u => ctrlOf(s, findCharacter(s, u)) === a.pid ? -2 : 3),
@@ -880,7 +880,7 @@ FX[11252] = { questExtra: (s, pid, r) => { const h = me(s, pid).hand; pickMany(s
     k: { rev: (s, a, list) => { const p = me(s, a.pid); const cs = (list || []).map(u => p.hand.find(c => c.uid === u)).filter(Boolean); if (cs.length) L(s, tr`Aufgedeckt: ${cs.map(c => c.name).join(', ')}`, '', a.pid);
             setQC(s, a, { ab: cs.some(c => c.type === 'Ability'), al: cs.some(c => isAllyCard(c)), eq: cs.some(c => isEquip(c)) }); } },
     reward: (s, pid, r) => { const v = r.card.qc12 || {}; const n = (v.ab ? 1 : 0) + (v.al ? 1 : 0) + (v.eq ? 1 : 0); if (n) drawCards(s, me(s, pid), n); } };
-onEvt('dmg', (s, d) => { if (d.amt <= 0 || d.dt !== 'Shadow') return; const src = d.src && findCharacter(s, d.src); if (!src || !isChar(src)) return; const sp = ctrlOf(s, src); if (sp) (s.sh12 = s.sh12 || {})[sp] = s.turn; });
+onEvt('dmg', (s, d) => { if (d.amt <= 0 || !dtHas(d, 'Shadow')) return; const src = d.src && findCharacter(s, d.src); if (!src || !isChar(src)) return; const sp = ctrlOf(s, src); if (sp) (s.sh12 = s.sh12 || {})[sp] = s.turn; });
 FX[11253] = { reward: (s, pid) => drawCards(s, me(s, pid), (s.sh12 || {})[pid] === s.turn ? 2 : 1) };
 FX[11254] = { reward: (s, pid) => { const p = me(s, pid); if (p.hand.length < p.graveyard.length) drawCards(s, p, 1); } };
 onEvt('dmg', (s, d) => { if (d.amt <= 0) return; const src = d.src && findCharacter(s, d.src); if (!src || !isAllyLike(src)) return; const sp = ctrlOf(s, src); if (!sp) return; const m = s.allyDmg12 || (s.allyDmg12 = {}); if (!m[sp] || m[sp].turn !== s.turn) m[sp] = { turn: s.turn, n: 0 }; m[sp].n += d.amt; });

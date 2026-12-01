@@ -756,7 +756,7 @@ const NET_PID_KEYS = new Set(['pid', 'lhBy', 'prio', 'actorId', 'srcPl', 'pl', '
 // NET_PID_MAPS: Schlüssel ist eine Spieler-ID ("1"/"2") oder beginnt damit ("1:ally", "2:hero_1" …)
 const NET_PID_MAPS = new Set(['lastTurnOf', 'mstats', 'firstTurnOf', 'halion15', 'widow15', 'urn15', 'skip', 'netReady', 'chosen', 'bids',
     'abil9', 'allyDmg12', 'died11', 'disc9', 'gyIn17', 'healed13', 'heroAtk17', 'heroDmg13', 'heroHit10', 'heroHurtBy11', 'holy13', 'left13', 'q9', 'questRes12', 'sh12', 'shHero12', 'nature',
-    'cd9', 'demon9', 'played14', 'declined', 'stopAllP', 'team', 'raidSeat', 'netSeats', 'focus']);
+    'cd9', 'demon9', 'played14', 'dtBy20', 'declined', 'stopAllP', 'team', 'raidSeat', 'netSeats', 'focus']);
 // NET_PID_VALS: Werte der Karte (uid → Spieler-ID bzw. Liste von Spieler-IDs), teamLead (Team → Spieler-ID); NET_PID_PREFIX: Text, der mit "Spieler-ID:" beginnt
 const NET_PID_VALS = new Set(['enslave', 'heroHit', 'teamLead']);
 const NET_PID_PREFIX = new Set(['ctx']);

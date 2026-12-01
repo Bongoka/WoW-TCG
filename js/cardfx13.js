@@ -88,7 +88,7 @@ FX[12021] = { aura: { kw: (s, src, sp, c, k) => k === 'spellshield' && isAllyLik
 // DEATH KNIGHT (22–29)
 // ============================================================================
 FX[12022] = { powers: [actPow('ams', tr('Nächsten Nicht-Nahkampfschaden verhindern'), { resolve: (s, it) => addTM(heroOf(s, it.pl), { k: 'nextNonMelee13', turn: s.turn }) })] };
-DMG_PRE.push((s, o) => { if (o.unprev || o.dt === 'Melee' || !(o.amt > 0)) return; const t = o.tgt && findCharacter(s, o.tgt); if (!t) return; const m = (t.tm || []).find(x => x.k === 'nextNonMelee13' && x.turn === s.turn && !x.used); if (m) { m.used = true; o.amt = 0; } });
+DMG_PRE.push((s, o) => { if (o.unprev || dtHas(o, 'Melee') || !(o.amt > 0)) return; const t = o.tgt && findCharacter(s, o.tgt); if (!t) return; const m = (t.tm || []).find(x => x.k === 'nextNonMelee13' && x.turn === s.turn && !x.used); if (m) { m.used = true; o.amt = 0; } });
 const gyEquipMine = (s, pid) => gyCands(s, pid, c => isEquip(CARDS[c.id]));
 FX[12023] = { canPlay: (s, pid) => gyEquipMine(s, pid).length > 0 || tr('Keine Ausrüstung im Friedhof'),
     addCost: (s, it) => mustPick(s, it.pl, tr('Blood Rune: Ausrüstung aus deinem Friedhof entfernen'), 'Blood Rune', gyEquipMine(s, it.pl), 'E:gyRemoveCost12', {}, u => -(gyCard(s, u).c.cost || 0)),
@@ -198,7 +198,7 @@ const kindOfCard = c => c.type === 'Ability' ? 'ability' : isAllyCard(c) ? 'ally
 FX[12058] = { modes: playerModes(-3, 3), resolve: (s, it) => { const p = me(s, it.mode); const top = p.deck.slice(-2).map(id => CARDS[id]); millN(s, it.mode, 2);
     if (top.length === 2 && kindOfCard(top[0]) === kindOfCard(top[1]) && ['ability', 'ally', 'equipment'].includes(kindOfCard(top[0]))) q(s, { op: 'call', k: 'E:discard', a: { pid: it.mode, n: 2, src: 'Dementia' } }); } };
 FX[12059] = { modes: (s, pid) => [{ label: tr('Gegner'), v: oppPid(s, pid), plFoe: true, ai: 3 }], resolve: (s, it) => { const l = alliesOf(me(s, it.mode)); if (l.length) mustPick(s, it.mode, tr('Fright: eigenen Ally auf die Hand'), 'Fright', l.map(c => c.uid), '11069:b', {}, u => -cardValue(s, findCharacter(s, u))); } };
-FX[12060] = { aura: { prevent: (s, src, sp, t, from, o, amt) => o.dt === 'Shadow' && amt > 1 ? amt - 1 : 0 } };
+FX[12060] = { aura: { prevent: (s, src, sp, t, from, o, amt) => dtHas(o, 'Shadow') && amt > 1 ? amt - 1 : 0 } };
 DMG_PRE.push((s, o) => { const src = o.src && findCharacter(s, o.src); if (src && src.id === 12060 && active(s, src)) o.unprev = true; });
 FX[12061] = { alt: lessonAlt('Priest'), slots: slotChar(tr('Ziel'), true), resolve: (s, it) => { const t = T(it)[0]; if (t) heroDmg(s, it.pl, t, 2, 'Holy', { unprev: true }); } };
 FX[12062] = { slots: slotAlly(tr('Ziel-Ally'), false), resolve: (s, it) => { it.attachTo = T(it)[0]; }, aura: { mend: (s, src, sp, c) => c.uid === src.attachedTo ? 3 : 0 },
@@ -391,7 +391,7 @@ FX[12133] = fxMix(onEnter(12133, 'go'), { k: { go: (s, a) => { const l = targetC
 // 3 Schaden verteilen (ausgelöst): je Punkt ein Ziel wählen
 EK.divide13 = (s, a) => { if (a.n <= 0) return; const l = a.cands.filter(u => findCharacter(s, u)); if (!l.length) return; mustPick(s, a.pid, tr`${a.name}: 1 Schaden zuweisen (noch ${a.n})`, a.name, l, 'E:divide13Do', a); };
 EK.divide13Do = (s, a, v) => { const m = { ...(a.map || {}) }; m[v] = (m[v] || 0) + 1; if (a.n > 1) { q(s, { op: 'call', k: 'E:divide13', a: { ...a, n: a.n - 1, map: m } }); return; }
-    for (const u in m) if (findCharacter(s, a.src) && findCharacter(s, u)) dealDamage(s, { src: a.src, tgt: u, amt: m[u], dt: a.dt }); };
+    for (const u in m) if (findCharacter(s, a.src) && findCharacter(s, u)) dealDamage(s, { src: a.src, tgt: u, amt: m[u], dt: a.dt, dt2: a.dt2 }); };
 FX[12134] = fxMix(onEnter(12134, 'go'), { k: { go: (s, a) => { const l = targetCands(s, a.pid, { ally: true, side: 'enemy', filter: c => isClassAlly(c, 'Paladin') }); if (l.length) mustPick(s, a.pid, tr("Conqueror Vun'jin: gegnerischer Paladin-Ally"), "Conqueror Vun'jin", l, '12134:do', a); },
     do: (s, a, v) => { const t = v && findCharacter(s, v), c = findCharacter(s, a.uid); if (!t || !c) return; c.vun13 = v; t.vunFrom13 = ctrlOf(s, t); changeControl(s, t, a.pid); } },
     aura: { kw: (s, src, sp, c, k) => k === 'protector' && c.uid === src.vun13 } });
@@ -575,7 +575,7 @@ onEvt('allyEnters', (s, d) => { s.ent13 = s.turn; });
 onEvt('left', (s, d) => { if (isAllyCard(CARDS[d.snap.id])) s.lft13 = s.turn; });
 FX[12207] = { questCond: (s) => s.ent13 === s.turn && s.lft13 === s.turn ? null : tr('In diesem Zug muss ein Ally ins Spiel gekommen und einer gegangen sein'), reward: (s, pid) => drawCards(s, me(s, pid), 1) };
 FX[12208] = { questCond: myTurnQ12, reward: (s, pid) => makeToken(s, 12505, pid) };
-onEvt('dmg', (s, d) => { if (d.amt <= 0 || d.dt !== 'Holy') return; const src = d.src && findCharacter(s, d.src); if (!src || !isChar(src)) return; const sp = ctrlOf(s, src); if (sp) (s.holy13 = s.holy13 || {})[sp] = s.turn; });
+onEvt('dmg', (s, d) => { if (d.amt <= 0 || !dtHas(d, 'Holy')) return; const src = d.src && findCharacter(s, d.src); if (!src || !isChar(src)) return; const sp = ctrlOf(s, src); if (sp) (s.holy13 = s.holy13 || {})[sp] = s.turn; });
 FX[12209] = { questCond: (s, pid) => (s.holy13 || {})[pid] === s.turn ? null : tr('Du musst in diesem Zug Heiligschaden zugefügt haben'), reward: (s, pid) => drawCards(s, me(s, pid), 1) };
 onEvt('dmg', (s, d) => { if (d.amt <= 0) return; const t = findCharacter(s, d.tgt); if (!t || t.type !== 'Hero') return; const m = s.heroDmg13 || (s.heroDmg13 = {}); const k = d.tpid || ctrlOf(s, t); if (!m[k] || m[k].turn !== s.turn) m[k] = { turn: s.turn, n: 0 }; m[k].n += d.amt; });
 FX[12210] = { questCond: (s, pid) => { const m = (s.heroDmg13 || {})[pid]; return m && m.turn === s.turn && m.n >= 5 ? null : tr('Dein Held muss in diesem Zug 5 Schaden erlitten haben'); }, reward: (s, pid) => drawCards(s, me(s, pid), 1) };

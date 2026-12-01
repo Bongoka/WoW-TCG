@@ -143,7 +143,7 @@ EK.pulse15 = (s, a) => { const p = me(s, a.owner); const i = p.removed.findIndex
 // Eredar Wand of Obliteration: "When your hero deals shadow damage to an opponent's hero, you may destroy an ability, ally, or equipment you control.
 // If you do, that opponent destroys an ability, ally, or equipment he controls."
 const ownAAE15 = (s, pid) => [...(me(s, pid).ongoing || []), ...alliesOf(me(s, pid)), ...me(s, pid).hero.weapons, ...me(s, pid).hero.armors].map(c => c.uid);
-FX[3219] = { on: { dmg: (s, c, d, pid) => { if (d.dt !== 'Shadow' || d.amt <= 0 || d.src !== heroOf(s, pid).uid) return; const t = findCharacter(s, d.tgt); if (t && t.type === 'Hero' && ctrlOf(s, t) !== pid) trig(s, { id: 3219, k: 'ask', a: { pid, op: ctrlOf(s, t) } }); } },
+FX[3219] = { on: { dmg: (s, c, d, pid) => { if (!dtHas(d, 'Shadow') || d.amt <= 0 || d.src !== heroOf(s, pid).uid) return; const t = findCharacter(s, d.tgt); if (t && t.type === 'Hero' && ctrlOf(s, t) !== pid) trig(s, { id: 3219, k: 'ask', a: { pid, op: ctrlOf(s, t) } }); } },
     k: { ask: (s, a) => mayPick(s, a.pid, tr('Eredar Wand of Obliteration: Eigene Fähigkeit, Ally oder Ausrüstung zerstören?'), 'Eredar Wand of Obliteration', ownAAE15(s, a.pid), '3219:go', a, u => { const c = findCharacter(s, u); return c && c.isToken ? 1 : -2; }),
         go: (s, a, u) => { const c = u && findCharacter(s, u); if (!c) return; destroy(s, c); const l0 = locate(s, u); if (l0 && isInPlayZone(l0.zone)) return;
             const l = ownAAE15(s, a.op); if (l.length) mustPick(s, a.op, tr('Eredar Wand of Obliteration: Welche eigene Fähigkeit, welchen Ally oder welche Ausrüstung zerstörst du?'), 'Eredar Wand of Obliteration', l, '3219:opp', a, x => { const c2 = findCharacter(s, x); return c2 ? -(c2.cost || 0) : 0; }); },
@@ -356,7 +356,7 @@ FX[3434] = { enter: (s, c, pid) => trig(s, { id: 3434, k: 'give', a: { pid, uid:
     k: { give: (s, a) => { const w = findCharacter(s, a.uid); if (!w || ctrlOf(s, w) !== a.pid) return; if (moveEquip(s, w, foe(s, a.pid).id)) addPE(s, a.pid, { k: 'laugh15', uid: a.uid, until: 'game' }); } } };
 onEvt('startOfTurn', (s, d) => { for (const m of pes(s, d.pid, 'laugh15').filter(x => !x.used && x.turn < s.turn)) { m.used = true; const w = findCharacter(s, m.uid); if (w && ctrlOf(s, w) !== d.pid) moveEquip(s, w, d.pid); } });
 // Plague Igniter: "When your hero deals shadow ([Shadow]) damage to a hero, allies in its party have -1 [Health] this turn."
-FX[3435] = { on: { dmg: (s, c, d, pid) => { if (d.amt <= 0 || d.dt !== 'Shadow' || d.src !== heroOf(s, pid).uid) return; const t = findCharacter(s, d.tgt); if (t && t.type === 'Hero') trig(s, { id: 3435, k: 'go', a: { pid: ctrlOf(s, t) } }); } },
+FX[3435] = { on: { dmg: (s, c, d, pid) => { if (d.amt <= 0 || !dtHas(d, 'Shadow') || d.src !== heroOf(s, pid).uid) return; const t = findCharacter(s, d.tgt); if (t && t.type === 'Hero') trig(s, { id: 3435, k: 'go', a: { pid: ctrlOf(s, t) } }); } },
     k: { go: (s, a) => alliesOf(me(s, a.pid)).forEach(x => addTM(x, { k: 'hp', v: -1, turn: s.turn })) } };
 // Sinister Revenge: "Your hero has Dual Wield. <p> When this weapon enters play, put X +1 ATK counters on it, where X is the ATK of another Melee weapon you control."
 FX[3436] = { aura: { kw: (s, src, sp, c, k) => k === 'dualWield' && c.uid === heroOf(s, sp).uid },
@@ -412,7 +412,7 @@ FX[3504] = { on: { cardPlayed: (s, c, d, pid) => { if (!isFriendPid(s, d.pid, pi
         frost: (s, a) => mayPick(s, a.pid, tr('Nexus Link: 1 Frostschaden an Ziel-Ally?'), 'Nexus Link', targetCands(s, a.pid, { ally: true }), '3504:dI', a, u => ctrlOf(s, findCharacter(s, u)) === a.pid ? -3 : 2),
         dF: (s, a, u) => { if (u) heroDmg(s, a.pid, u, 1, 'Fire', { ability: false }); }, dI: (s, a, u) => { if (u) heroDmg(s, a.pid, u, 1, 'Frost', { ability: false }); } } };
 // Grace of the Lightbringer: "Ongoing: If a friendly hero would deal holy ([Holy]) or melee ([Melee]) damage, it deals that much +1 instead."
-FX[3505] = { aura: { dmgOut: (s, src, sp, from, t, o) => from && from.type === 'Hero' && friendOf(s, from, sp) && (o.dt === 'Holy' || o.dt === 'Melee') ? 1 : 0 } };
+FX[3505] = { aura: { dmgOut: (s, src, sp, from, t, o) => from && from.type === 'Hero' && friendOf(s, from, sp) && (dtHas(o, 'Holy') || dtHas(o, 'Melee')) ? 1 : 0 } };
 // Mental Focus: "Attach to target friendly ally. <p> Ongoing: Friendly players pay (1) less to play cards, to a minimum of (1)."
 FX[3506] = { slots: slotAlly(tr('Eigener Ally'), false, { side: 'friendly' }), resolve: (s, it) => { it.attachTo = T(it)[0]; },
     aura: { cost: (s, src, sp, pid) => isFriendPid(s, pid, sp) ? { min1: 1 } : 0 } };
@@ -465,7 +465,7 @@ FX[3517] = { on: { endOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { i
 const MAGIC15 = ['Arcane', 'Fire', 'Frost', 'Holy', 'Nature', 'Shadow'];
 FX[3518] = { powers: [{ key: 'surge', label: tr('2 Schaden auf deinen Helden: magischer Schaden +2 diesen Zug'), oncePerTurn: true, canUse: (s, pid, src) => !pes(s, pid, 'surge15').some(m => m.uid === src.uid) || tr('Diesen Zug schon benutzt'),
     selfCost: (s, it, src) => { putDamage(s, heroOf(s, it.pl), 2); addPE(s, it.pl, { k: 'surge15', uid: src.uid }); }, resolve: (s, it) => addPE(s, it.pl, { k: 'surgeOn15' }) }] };
-DMG_PRE.push((s, o) => { if (!(o.amt > 0) || !MAGIC15.includes(o.dt)) return; const src = o.src && findCharacter(s, o.src); if (!src || src.type !== 'Hero') return; const n = pes(s, ctrlOf(s, src), 'surgeOn15').length; if (n) o.amt += 2 * n; });
+DMG_PRE.push((s, o) => { if (!(o.amt > 0) || !dtAnyOf(o, MAGIC15)) return; const src = o.src && findCharacter(s, o.src); if (!src || src.type !== 'Hero') return; const n = pes(s, ctrlOf(s, src), 'surgeOn15').length; if (n) o.amt += 2 * n; });
 // Halion, Staff of Forgotten Love: "Each turn, you pay (1) less to play cards if an ally you controlled dealt damage to a hero that turn."
 onEvt('dmg', (s, d) => { if (!(d.amt > 0)) return; const src = d.src && findCharacter(s, d.src); const t = findCharacter(s, d.tgt); if (!src || !isAllyLike(src) || !t || t.type !== 'Hero') return; const pid = ctrlOf(s, src); if (pid) s.halion15 = { ...(s.halion15 || {}), [pid]: s.turn }; });
 FX[3519] = { aura: { cost: (s, src, sp, pid) => pid === sp && (s.halion15 || {})[sp] === s.turn ? -1 : 0 } };
@@ -650,7 +650,7 @@ Object.assign(CARDS, {
 });
 // "<Beruf> Hero Required" (engine.js heroReqOk über profReq)
 for (const [id, p] of [[3911, 'Alchemy'], [3914, 'Jewelcrafting'], [3941, 'Leatherworking'], [3943, 'Jewelcrafting'], [3953, 'Tailoring'], [3962, 'Engineering']]) CARDS[id].profReq = p;
-const resistHero17 = dt => ({ prevent: (s, src, sp, t, from, o, amt) => t.uid === heroOf(s, sp).uid && o.dt === dt && !resistLost(s, t) ? amt : 0 });
+const resistHero17 = dt => ({ prevent: (s, src, sp, t, from, o, amt) => t.uid === heroOf(s, sp).uid && dtHas(o, dt) && !resistLost(s, t) ? amt : 0 });
 const cnt17 = (c, k) => ((c && c.counters) || {})[k] || 0;
 const takeCounters17 = (c, k, n) => { if (!c) return; c.counters = { ...(c.counters || {}) }; c.counters[k] = Math.max(0, (c.counters[k] || 0) - n); };
 
@@ -753,9 +753,9 @@ FX[3941] = { aura: { kw: (s, src, sp, c, k) => { const p = me(s, sp); if (c.uid 
     if (k === 'stealth') return p.hero.weapons.length > 0;
     return false; } } };
 // Ebonweave Robe: "Allies you control have Shadow Resistance. <p> If an opposing ally would deal any type of damage, it deals shadow damage instead."
-FX[3942] = { aura: { prevent: (s, src, sp, t, from, o, amt) => isAllyLike(t) && ctrlOf(s, t) === sp && o.dt === 'Shadow' && !resistLost(s, t) ? amt : 0 } };
+FX[3942] = { aura: { prevent: (s, src, sp, t, from, o, amt) => isAllyLike(t) && ctrlOf(s, t) === sp && dtHas(o, 'Shadow') && !resistLost(s, t) ? amt : 0 } };
 DMG_PRE.unshift((s, o) => { if (!o.src) return; const a = findCharacter(s, o.src); if (!a || !isAllyLike(a)) return; const ap = ctrlOf(s, a); if (!ap) return;
-    const op = getOpponent(s, ap); if (op.hero.armors.some(x => x.id === 3942 && active(s, x))) o.dt = 'Shadow'; });
+    const op = getOpponent(s, ap); if (op.hero.armors.some(x => x.id === 3942 && active(s, x))) { o.dt = 'Shadow'; delete o.dt2; } });
 // Khorium Boar: "Jewelcrafting Hero Required <p> Weapons you control have +1 ATK. <p> Death Rattle: Put a 1 [Melee] / 1 [Health] Boar ally token into play."
 FX[3943] = fxMix({ aura: { watk: (s, src, sp, w) => ctrlOf(s, w) === sp ? 1 : 0 } }, deathRattle((s, a) => makeToken(s, 9203, a.pid)));
 

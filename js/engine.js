@@ -144,7 +144,7 @@ function catForms(s, pid) { const p = getPlayer(s, pid); return (p.ongoing || []
 function hasCatForm(s, pid) { return catForms(s, pid).length > 0; }
 function hasForm(s, pid) { return (getPlayer(s, pid).ongoing || []).some(o => o.limitTags && o.limitTags.Form !== undefined); }
 // Typ-Wörter eines Allies ("Demon", "Wisp", "Totem" …) und Waffen-/Rüstungsarten
-function hasType(c, t) { return !!c && ((c.allyTypes && c.allyTypes.includes(t)) || c.race === t || c.petType === t || c.wsub === t || c.asub === t || (c.subtypes && c.subtypes.includes(t)) || (t === 'Totem' && !!c.totem) || (t === 'Pet' && !!c.isPet)); }
+function hasType(c, t) { return !!c && ((c.allyTypes && c.allyTypes.includes(t)) || c.race === t || c.petType === t || c.wsub === t || c.asub === t || (c.subtypes && c.subtypes.includes(t)) || (t === 'Totem' && !!c.totem) || (t === 'Pet' && !!c.isPet) || (!!c.tm && c.tm.some(m => m.k === 'addType' && m.t === t))); }   // addType: "becomes a Worgen this turn" (Rufus Claybourne, cardfx20.js; TMs verfallen zu Zugbeginn)
 
 // ---------------------------------------------------------------- Dauereffekte (Set 2/3)
 // FX[id].aura = { atk, hp, def, watk, kw, cost, strike, dmgOut, dmgIn, dmgDbl, prevent, heal, noPlay, atkBlock, atkTax }
@@ -313,6 +313,7 @@ function atkOf(s, c, ctx = {}) {
 function inCombatWith(s, a, b) { const t = s.battle; return !!t && ((t.att === a && t.def === b) || (t.att === b && t.def === a)); }
 function inCombat(s, uid) { const t = s.battle; return !!t && (t.att === uid || t.def === uid); }
 
+const WATK_MODS = [];   // (s, Waffe, ctx) => +N ATK
 function weaponAtk(s, w, ctx = {}) {
     const pid = ctrlOf(s, w); const p = pid ? getPlayer(s, pid) : null;
     if (p) ctx = combatCtx(s, p.hero.uid, ctx);                                           // Waffe greift mit ihrem Helden an
@@ -334,6 +335,7 @@ function weaponAtk(s, w, ctx = {}) {
         if (w.id === 326 && ctx.target.dmgTurn === s.turn) v += 2;                        // Heartseeker
     }
     v += auraSum(s, 'watk', w, ctx);
+    for (const f of WATK_MODS) v += f(s, w, ctx) || 0;                                    // Spieler-Effekte "this turn" (Fel Flame: "[Fire] cards you control have +1 ATK")
     if (tms(s, w, 'infinite').length) return 999;                                         // Reaver of the Infinites: +∞ ATK
     return Math.max(0, v);
 }
@@ -950,13 +952,18 @@ function isIdle(s) { return !s.gameOver && !s.pending && !s.queue.length && !s.w
 
 // Zustandsbasierte Aktionen: tödlicher Schaden, Einzigartigkeit
 const STATE_FIX = [];
+const FATAL_ASK = [], FATAL_DEST = [];   // Ersatzeffekte für "would be destroyed by fatal damage" (Amaxi the Cruel): ASK fragt vorher (true = Frage gestellt), DEST liefert 'removed'
 function stateBased(s) {
     let changed = false;
     for (const p of allPl(s)) {
         // Gift of Nature (Set 7): "Allies you control can't be destroyed by fatal damage" (zerstört am Zugende, siehe FX[5040])
         const gon = unattachedOngoing(p, 5040).length > 0;
         const dead = gon ? [] : readScope(s, () => p.allies.filter(a => (a.damage || 0) >= hpOf(s, a) && !isIndestructible(s, a) && !(FX[a.id] && FX[a.id].noFatal && active(s, a))));   // Zorus (Set illidan)
-        for (const a of dead) { L(s, tr`💀 ${a.name}`, "log-hit", p.id); addValue(s, a.lastHitBy, 'kills', 1, 2 + (a.cost || 0), p.id); leavePlay(s, a, 'graveyard', { destroyed: true, cause: 'damage' }); changed = true; }
+        // "If an opposing ally would be destroyed by fatal damage, you may remove it from the game instead" (Amaxi the Cruel, cardfx21.js): erst wählen, dann ersetzen
+        for (const a of dead) for (const f of FATAL_ASK) if (f(s, a)) { flushBatch(s); return true; }
+        for (const a of dead) { const rfg = FATAL_DEST.some(f => f(s, a) === 'removed'); delete a.fatal21;
+            if (rfg) { L(s, tr`${a.name} wird aus dem Spiel entfernt.`, "log-hit", p.id); leavePlay(s, a, 'removed', { destroyed: false, cause: 'damage' }); changed = true; continue; }
+            L(s, tr`💀 ${a.name}`, "log-hit", p.id); addValue(s, a.lastHitBy, 'kills', 1, 2 + (a.cost || 0), p.id); leavePlay(s, a, 'graveyard', { destroyed: true, cause: 'damage' }); changed = true; }
     }
     if (changed) { flushBatch(s); return true; }
     // Held zerstört oder "decked" (aus leerem Deck ziehen müssen, CR 410.6b) – beide gleichzeitig: Unentschieden (CR 102.1a)
@@ -1482,7 +1489,7 @@ function getPlayCost(s, p, card, x = 0, targets = null) {
     pes(s, p.id, 'next2HLess').forEach(m => { if (!m.used && card.type === 'Weapon' && card.twoHanded) less += m.v; });   // Halavar (Set 6)
     // Staff of the Ruins: "(1) less … for each card in your graveyard with the same name as that ability"
     pes(s, p.id, 'ruins').forEach(m => { if (!m.used && card.type === 'Ability') less += p.graveyard.filter(c => c.name === card.name).length; });
-    pes(s, p.id, 'abilitiesLessMin1').forEach(m => { if (card.type === 'Ability') minOne += m.v; });
+    pes(s, p.id, 'abilitiesLessMin1').forEach(m => { if (!m.used && card.type === 'Ability') minOne += m.v; });   // m.next: nur die nächste Fähigkeit (Arcane Inferno, cardfx20.js)
     if (card.type === 'Ability' && card.school === 'Elemental' && (p.ongoing || []).some(o => o.id === 108)) {
         minOne += (p.ongoing || []).filter(o => o.id === 108).length;                     // Elemental Focus, min (1)
     }
@@ -1556,7 +1563,11 @@ function cardMatchesPlayer(card, player) {
 }
 function talentOk(p, card) { return talentReqOk(card, deckHeroOf(p)); }
 // "<Talent> Hero Required"; Obliveron (Set illidan) darf "any Traitor cards" spielen
-function talentReqOk(card, hero) { return !card.talentReq || card.talentReq === hero.talent || (card.talentReq === 'Traitor' && !!hero.traitorCards); }
+function talentReqOk(card, hero) { return (!card.talentReq || card.talentReq === hero.talent || (card.talentReq === 'Traitor' && !!hero.traitorCards)) && talentSpecOk(card, hero); }
+// CR 100.2c "[Talent Spec] Talent" (Card Reference 2013, card.talentSpec): nur mit Helden dieses Talents; Helden ohne Talent dürfen
+// Talente nur einer Richtung im Deck haben (talentMixErr), Traitor-Helden gar keine
+function talentSpecOk(card, hero) { return !card.talentSpec || (!hero.traitorCards && (!hero.talent || hero.talent === card.talentSpec)); }
+function talentMixErr(hero, ids) { if (!hero || hero.talent) return null; const sp = [...new Set(ids.map(id => CARDS[id] && CARDS[id].talentSpec).filter(Boolean))]; return sp.length > 1 ? sp : null; }
 // "<Race> Hero Required" / "<Faction> Hero Required" (Set 2/3)
 function heroReqOk(hero, card) {
     if (!card || !hero) return true;
@@ -1844,6 +1855,28 @@ function canPlayFromGy(s, pid, card, ownerPid) {
     if (pes(s, pid, 'gyPlayUid').some(m => m.uid === card.uid)) return true;                // Morn Walks-the-Path / Salts-the-Land (Set 7): "You can play target ability from … graveyard this turn"
     return !!auraAny(s, 'playFromGy', pid, card, ownerPid);
 }
+// "you can play it immediately (without paying its cost)" mitten in der Auflösung eines Links (Tyrygosa). Wie bei Warp (CR-Glossar):
+// die Karte kommt sofort auf die Kette – über den gerade auflösenden Link –, der Link löst danach zu Ende auf, Antworten erst danach.
+// Zeitpunkt-Beschränkungen gelten dabei nicht ("immediately"), alle übrigen Spielbedingungen schon (Klasse, "Play only if", Ziele).
+function canPlayImmediately(s, pid, card, o = {}) {
+    const p = getPlayer(s, pid);
+    if (!card || card.type === 'Quest' || card.type === 'Location' || card.type === 'Hero') return tr('Diese Karte kann nicht gespielt werden');
+    if (!cardMatchesPlayer(card, p)) return tr`Karte passt nicht zu ${p.hero.name}`;
+    if (cantPlayCards(s, pid)) return tr('Du kannst in diesem Zug keine Karten spielen (Fang of the Crystal Spider)');
+    if (!heroReqOk(deckHeroOf(p), card)) return `${card.raceReq || card.factionReq} Hero Required`;
+    const blk = playBlocked(s, pid, card); if (blk) return blk;
+    const f = fx(card);
+    if (f.canPlay) { const e = f.canPlay(s, pid, card); if (e !== true && e) return e; }
+    if (!o.free && getReadyRes(p) < getPlayCost(s, p, card, 0)) return tr('Nicht genug Ressourcen');
+    if (!targetsPossible(s, pid, f, card, card.xCost ? 0 : undefined)) return tr('Kein legales Ziel');
+    return null;
+}
+// card: Karteninstanz, schon aus ihrer Zone genommen; o.free = ohne Kosten (X = 0), o.fromDeck = Besitzer-ID (Abbruch: zurück oben aufs Deck)
+function playImmediately(s, pid, card, o = {}) {
+    s.chainPrep = { kind: 'card', pl: pid, card, x: card.xCost && o.free ? 0 : null, mode: null, targets: null, extra: {}, firstTarget: null,
+        altPaid: !!o.free, altAsked: !!o.free, fromDeck: o.fromDeck || undefined };
+    q(s, { op: 'call', k: 'E:prepItem', a: {} });
+}
 function startPlay(s, p, a) {
     const src = playSource(s, p, a); const card = src.card;
     const it = { kind: 'card', pl: p.id, card, x: a.x, mode: a.mode, targets: a.targets ? a.targets.map(t => [...t]) : null, extra: {}, firstTarget: a.firstTarget || null };
@@ -1967,6 +2000,7 @@ function abortPrep(s, why) {
 }
 // Abgebrochene Karte zurück an ihren Ursprung (Hand oder Friedhof)
 function returnPrepCard(s, it) {
+    if (it.fromDeck) { const o = getPlayer(s, it.fromDeck); resetInst(it.card); o.deck.push(deckId(it.card)); return; }   // Tyrygosa: bleibt oben auf dem Deck
     if (it.fromRfg) { getPlayer(s, it.fromRfg).removed.push(it.card); return; }
     if (it.fromGy) getPlayer(s, it.fromGy).graveyard.push(it.card);
     else getPlayer(s, it.pl).hand.push(it.card);
@@ -1988,7 +2022,7 @@ function finishPrep(s) {
         }
         if (it.card.type === 'Ally') pes(s, p.id, 'alliesInstant').forEach(m => m.used = true);   // The Fare of Lar'korwi
         addPE(s, p.id, { k: 'playedCard', id: it.card.id, type: it.card.type });              // Slow, Naolin Sunsurge …
-        if (!it.fromGy && !it.fromRfg) evt(s, 'handLeft', { pid: p.id, uid: it.card.uid });                  // Evocation
+        if (!it.fromGy && !it.fromRfg && !it.fromDeck) evt(s, 'handLeft', { pid: p.id, uid: it.card.uid });                  // Evocation
         s.chain.push(it);
         L(s, tr`▶ ${it.card.name}` + `${it.x !== undefined && it.x !== null ? ` (X=${it.x})` : ''}${it.targets && it.targets.flat().length ? ' → ' + it.targets.flat().map(u => nameOf(s, u)).join(', ') : ''}`);
         if (isReal(s) && typeof sfx !== 'undefined') sfx.play('play');
@@ -2080,9 +2114,12 @@ function equipEnterCounters(c) { const f = FX[c.id]; if (f && f.enterCounters) c
 function T(it, i = 0) { return (it.targets && it.targets[i]) || []; }
 function T1(s, it, i = 0) { const u = T(it, i)[0]; return u ? findCharacter(s, u) : null; }
 
+EK.asEntered = (s, a) => { Object.assign(a.it.card, a.set || {}); resolveCard(s, a.it); };
 function resolveCard(s, it) {
     const p = getPlayer(s, it.pl), c = it.card, f = fx(c);
     s.resolvingCard = { uid: c.uid, id: c.id, pl: it.pl };
+    // "As this … enters play, choose …/destroy …" (Ersatz beim Eintreten, kein Auslöser – Twilight): erst wählen, dann mit E:asEntered weiter (a.set → Karte)
+    if (f.asEnters && !it.asEntered && c.type !== 'Ability') { it.asEntered = true; f.asEnters(s, it); return; }
     if (c.type === 'Ally') {
         c.joinedTurn = s.turn; c.exhausted = false; c.damage = f.enterDamage || 0;     // "This ally enters play with N damage"
         if (f.enterCounters) c.counters = { ...(c.counters || {}), ...f.enterCounters };  // "enters play with a … counter"
@@ -2107,8 +2144,10 @@ function resolveCard(s, it) {
 }
 EK.placeAbility = (s, a) => {
     const it = a.it; const p = getPlayer(s, it.pl); const c = it.card;
+    if (s.destOverride && s.destOverride[c.uid]) { it.dest = s.destOverride[c.uid]; delete s.destOverride[c.uid]; }   // Wahl während der Auflösung (Starburst: "Then, you may put this ability into your resource row …")
     if (it.dest === 'removed') { leaveChain(s, it, 'removed'); return; }
     if (it.dest === 'deckOf') { const tp = getPlayer(s, it.deckOf); tp.deck.push(deckId(c)); L(s, tr`${c.name} kommt oben auf das Deck von ${tp.hero.name}.`, '', it.pl); return; }   // Paper Airplane (Set 6)
+    if (it.dest === 'resourceExh') { resetInst(c); p.resources.push({ card: c, faceUp: false, exhausted: true }); L(s, tr`${c.name} kommt verdeckt und erschöpft in die Ressourcenreihe.`, '', it.pl); evt(s, 'resEnters', { pid: p.id, faceUp: false, uid: c.uid, id: c.id }); return; }   // Starburst (Set elements)
     if (it.dest === 'resource') { resetInst(c); p.resources.push({ card: c, faceUp: false, exhausted: false }); L(s, tr`${c.name} kommt verdeckt und bereit in die Ressourcenreihe.`, '', it.pl); return; }   // Vigor (Set illidan)
     if (it.dest === 'play') {
         c.exhausted = false; c.damage = 0; c.joinedTurn = s.turn;
@@ -2322,6 +2361,7 @@ const FX_GRANT = {
 // "count as being exhausted" (Shadowstep, Set illidan): weitere Bedingungen in EXH_ALSO
 const EXH_ALSO = [];
 function isExhausted(s, c) { return !!c && (!!c.exhausted || EXH_ALSO.some(f => f(s, c))); }
+let CHOOSE_NOT_TARGET = false;   // true: targetCands liefert gewählte statt anvisierte Karten (Untargetable, Bolvar, Grounding Totem zählen nicht)
 function targetCands(s, pid, spec) {
     const me = getPlayer(s, pid);
     // Mehrspieler: "opposing" = alle Spieler anderer Teams; "friendly" bleibt der eigene Spieler ("you control", die häufige Form)
@@ -2337,7 +2377,7 @@ function targetCands(s, pid, spec) {
     if (spec.ability) out = out.filter((c, i, arr) => arr.indexOf(c) === i);
     if (spec.ability && spec.chain) out = (s.chain || []).filter(it => it.kind === 'card' && it.card.type === 'Ability').map(it => it.card);
     const res = out.filter(c => {
-        if (untargetableBy(s, c, pid)) return false;
+        if (!CHOOSE_NOT_TARGET && untargetableBy(s, c, pid)) return false;
         if (spec.exhausted && !isExhausted(s, c)) return false;
         if (spec.damaged && !(c.damage > 0)) return false;
         if (spec.pet && !c.isPet) return false;
@@ -2346,6 +2386,7 @@ function targetCands(s, pid, spec) {
         return true;
     });
     // Highlord Bolvar Fordragon (Set 7): "Opposing cards and effects must target this ally if able"
+    if (CHOOSE_NOT_TARGET) return res.map(c => c.uid);   // "choose" statt "target" (CR 400.3): Zielregeln gelten nicht
     const bol = res.filter(c => c.id === 5136 && ctrlOf(s, c) !== pid && active(s, c));
     if (!bol.length) { const must = res.filter(c => auraAny(s, 'mustTarget', c, pid)); if (must.length) return must.map(c => c.uid); }   // Grounding Totem (Set drums)
     return (bol.length ? bol : res).map(c => c.uid);
@@ -2363,6 +2404,11 @@ function targetLabel(s, uid, pid) {
 
 // ---------------------------------------------------------------- Schaden
 // dealDamage: Schritt einreihen. o = {src, tgt, amt, dt, combat, ability, weapon, unprev, after:{k,a}}
+// Schadensarten (CR 408.3a): ein Paket kann mehrere haben – "shadowfire" ist Schatten- und Feuerschaden (Fel Flame), "frostfire" Frost- und
+// Feuerschaden (Frostfire Bolt). o.dt = erste Art, o.dt2 = zweite. Alle Prüfungen der Schadensart (Erhöhungen, Auslöser, Resistenzen,
+// Verhinderung) laufen über dtHas/dtAnyOf, damit jede Art des Pakets zählt.
+function dtHas(o, x) { return !!o && !!x && (o.dt === x || (!!o.dt2 && o.dt2 === x)); }
+function dtAnyOf(o, list) { return !!o && (list.includes(o.dt) || (!!o.dt2 && list.includes(o.dt2))); }
 const DMG_ASK = [];   // (s, o, tl) => 'ask' | neues o | null: Ersatzeffekte mit Wahl vor dem Schaden (Renault Mograine, Set dungeon treasure)
 const DMG_PRE = [];   // (s, o) => void: Schaden vor dem Einreihen umschreiben (Dirty Work, Set illidan: "non-combat damage … combat damage instead")
 function dealDamage(s, o) {
@@ -2396,7 +2442,7 @@ function dmgStep(s, o) {
         amt += auraSum(s, 'dmgIn', t, src, o, tp.id);
         // Set 7: "this turn"-Schadensänderungen von Effekten (Michael Goodchilde, Lelora …): Spieler-Effekt dmgMod + DMG_MODS[name]
         if (typeof DMG_MODS !== 'undefined') for (const m of pes(s, null, 'dmgMod')) { const f = DMG_MODS[m.mod]; if (f) amt = f(s, m, src, t, o, amt, sp, tp.id); }
-        if (heroSrc && o.dt === 'Nature') { const m = pes(s, sp, 'stormstrike').find(x => !x.used); if (m) { m.used = true; amt += 2; } } // Stormstrike
+        if (heroSrc && dtHas(o, 'Nature')) { const m = pes(s, sp, 'stormstrike').find(x => !x.used); if (m) { m.used = true; amt += 2; } } // Stormstrike
         if (heroSrc && o.abilityUid) pes(s, sp, 'abilityPlus').forEach(m => { if (m.uid === o.abilityUid) amt += m.v; });            // Arcane Power
         amt = Math.max(0, amt);
     }
@@ -2404,13 +2450,13 @@ function dmgStep(s, o) {
     if (heroSrc && amt > 0) {
         const pp = getPlayer(s, sp);
         amt += unattachedOngoing(pp, 136).length;                                         // Berserker Stance (verursacht)
-        if (o.dt === 'Ranged') amt += unattachedOngoing(pp, 34).length;                  // Aspect of the Hawk
-        if (o.dt === 'Shadow') amt += unattachedOngoing(pp, 88).length;                  // Shadowform
+        if (dtHas(o, 'Ranged')) amt += unattachedOngoing(pp, 34).length;                  // Aspect of the Hawk
+        if (dtHas(o, 'Shadow')) amt += unattachedOngoing(pp, 88).length;                  // Shadowform
         if (o.ability) amt += countCtrl(s, sp, 282);                                      // Chromatic Cloak
     }
     if (t.type === 'Hero' && amt > 0) amt += unattachedOngoing(tp, 136).length;           // Berserker Stance (erhalten)
     // Verdoppeln zuletzt: die Erhöhungen wählt der Verursacher (CR 717.4a) – erst alle +N, dann ×2
-    if (heroSrc && amt > 0 && o.dt === 'Fire') for (let i = 0; i < unattachedOngoing(getPlayer(s, sp), 61).length; i++) amt *= 2; // World in Flames
+    if (heroSrc && amt > 0 && dtHas(o, 'Fire')) for (let i = 0; i < unattachedOngoing(getPlayer(s, sp), 61).length; i++) amt *= 2; // World in Flames
     // "it deals double that much instead" (Gavel, Elemental Precision, Battlegear, Illidari-Bane Mageblade): jede Verdopplung ist ein eigener
     // Ersatzeffekt und wirkt auf den schon verdoppelten Betrag – zwei Verdopplungen = ×4 (CR 716.1b, 716.1e). aura.dmgDbl liefert die Anzahl.
     if (amt > 0) { const n = auraSum(s, 'dmgDbl', src, t, o, sp); for (let i = 0; i < n; i++) amt *= 2; }
@@ -2429,7 +2475,7 @@ function dmgStep(s, o) {
         if (o.combat && hasTM(s, t, 'noCombatDmgIn')) all();                              // Katsin Bloodoath
         if (o.combat && src && tms(s, src, 'noCombatDmgTo').some(m => m.uid === t.uid)) all();   // Kiting (Set 6)
         if (src && hasTM(s, src, 'noDmgOut')) all();                                      // Judgement Legplates: "prevent all damage … dealt by"
-        if (o.dt && tms(s, t, 'noDtIn').some(m => m.dt === o.dt)) all();                   // Phoenix-fire Band: "Prevent all fire damage that would be dealt to target … this turn"
+        if (o.dt && tms(s, t, 'noDtIn').some(m => dtHas(o, m.dt))) all();                   // Phoenix-fire Band: "Prevent all fire damage that would be dealt to target … this turn"
         if (amt > 0) { const pv = auraSum(s, 'prevent', t, src, o, amt); if (pv > 0) amt = Math.max(0, amt - pv); }
         if (amt > 0 && FX[t.id] && FX[t.id].selfPrevent && active(s, t)) amt = Math.max(0, amt - (FX[t.id].selfPrevent(s, t, tp.id, src, o, amt) || 0)); // Miandra, Shelly
         if (src && attachedTo(s, src.uid, 63).length) all();                              // Blessing of Protection (verursacht von)
@@ -2454,7 +2500,7 @@ function dmgShields(s, c) {
     if (t && !c.unprev) {
         const ok = m => m.v > 0 && !(m.srcUid && m.srcUid !== c.src)
             && !(m.allyCombat && !(o.combat && src && isAllyLike(src)))
-            && !(m.magic && !['Arcane', 'Fire', 'Frost', 'Holy', 'Nature', 'Shadow'].includes(o.dt));   // nur magischer Schaden (Tattered Dreadmist Mantle, Set worldbreaker)                   // Mana Shield: nur Kampfschaden von Allies
+            && !(m.magic && !dtAnyOf(o, ['Arcane', 'Fire', 'Frost', 'Holy', 'Nature', 'Shadow']));   // nur magischer Schaden (Tattered Dreadmist Mantle, Set worldbreaker)                   // Mana Shield: nur Kampfschaden von Allies
         for (;;) {
             const usable = tms(s, t, 'shield').filter(ok);
             if (c.amt <= 0 || !usable.length) break;
@@ -2539,8 +2585,9 @@ function dmgApply(s, st) {
         }
         if (isReal(s)) { const cu = valueCredit(s, st.src, st.combat, st.weapon); addValue(s, cu, 'dmg', amt, amt, tl.pid); if (cu) t.lastHitBy = cu; msDmg(s, st, t, tl.pid, amt); }
         const src = st.src ? findCharacter(s, st.src) : null;
-        if (src && src.type === 'Hero' && st.dt === 'Fire') addPE(s, ctrlOf(s, src), { k: 'heroFire' });   // Eye of Flame
-        if (st.dt) addTM(t, { k: 'dealtDt', dt: st.dt, turn: s.turn });                  // "was dealt fire damage this turn" (Blaize Brightspark, Set 6)
+        if (src && src.type === 'Hero' && dtHas(st, 'Fire')) addPE(s, ctrlOf(s, src), { k: 'heroFire' });   // Eye of Flame
+        if (st.dt) addTM(t, { k: 'dealtDt', dt: st.dt, turn: s.turn });
+        if (st.dt2) addTM(t, { k: 'dealtDt', dt: st.dt2, turn: s.turn });                  // "was dealt fire damage this turn" (Blaize Brightspark, Set 6)
         if (t.type === 'Hero' && src && src.type === 'Ally' && ctrlOf(s, src) !== tl.pid) addPE(s, ctrlOf(s, src), { k: 'allyHitHero' }); // Torek's Assault
         // Zug-Daten für Set 2/3 (Savin, Venomstrike, Thysta, Victory Rush, Incinerate, Tundra MacGrann …)
         s.dmgTurn = s.turn;
@@ -2550,9 +2597,9 @@ function dmgApply(s, st) {
             addPE(s, spid, { k: t.type === 'Hero' ? (spid !== tl.pid ? 'heroCombatHero' : 'heroCombatOwnHero') : 'heroCombatAlly' });
             if (isAllyLike(t) && t.damage >= hpOf(s, t)) addPE(s, spid, { k: 'heroFatalAlly' });
         }
-        if (src && src.type === 'Hero' && st.dt === 'Fire' && st.ability) addTM(t, { k: 'fireAbilityBy', by: spid, turn: s.turn });
-        evt(s, 'damaged', { tgt: t.uid, tpid: tl.pid, src: st.src, spid: st.sp, amt, combat: !!st.combat, weapon: st.weapon, weapons: st.weapons || (st.weapon ? [st.weapon] : []), dt: st.dt, wasDamaged, ability: !!st.ability });
-        evt(s, 'dmg', { tgt: t.uid, tpid: tl.pid, src: st.src, spid, amt, combat: !!st.combat, weapon: st.weapon, weapons: st.weapons || (st.weapon ? [st.weapon] : []), dt: st.dt, ability: !!st.ability, abilityId: st.abilityId, abilityUid: st.abilityUid, srcType: src ? src.type : null, fatal: isAllyLike(t) ? t.damage >= hpOf(s, t) : t.damage >= hpOf(s, t) });
+        if (src && src.type === 'Hero' && dtHas(st, 'Fire') && st.ability) addTM(t, { k: 'fireAbilityBy', by: spid, turn: s.turn });
+        evt(s, 'damaged', { tgt: t.uid, tpid: tl.pid, src: st.src, spid: st.sp, amt, combat: !!st.combat, weapon: st.weapon, weapons: st.weapons || (st.weapon ? [st.weapon] : []), dt: st.dt, dt2: st.dt2, wasDamaged, ability: !!st.ability });
+        evt(s, 'dmg', { tgt: t.uid, tpid: tl.pid, src: st.src, spid, amt, combat: !!st.combat, weapon: st.weapon, weapons: st.weapons || (st.weapon ? [st.weapon] : []), dt: st.dt, dt2: st.dt2, ability: !!st.ability, abilityId: st.abilityId, abilityUid: st.abilityUid, srcType: src ? src.type : null, fatal: isAllyLike(t) ? t.damage >= hpOf(s, t) : t.damage >= hpOf(s, t) });
     }
     if (st.after) q(s, { op: 'call', k: st.after.k, a: { ...st.after.a, dealt: amt } });
 }
@@ -3188,7 +3235,7 @@ function sextupleWield(s, pid) { const h = getPlayer(s, pid).hero; return h.id =
 function strikeOptions(s, pid) {
     const p = getPlayer(s, pid);
     if (cantStrike(s, pid)) return [];
-    return p.hero.weapons.filter(w => !w.exhausted && !cantExhaust(s, w) && (getReadyRes(p) >= strikeCost(s, p, w) || strikeAltFor(s, pid, w)));
+    return p.hero.weapons.filter(w => !w.exhausted && !cantExhaust(s, w) && !(fx(w).noStrike && fx(w).noStrike(s, pid, w)) && (getReadyRes(p) >= strikeCost(s, p, w) || strikeAltFor(s, pid, w)));   // FX.noStrike: Blacksoul Polearm
 }
 // Schlag mit Waffen: nur der Held, nur genau jetzt (602.1 / 602.3)
 const ALLY_STRIKE = [];   // (s, Ally im Kampf, pid) => [Waffen-uid]: "You can strike with … while an ally … is attacking or defending"
@@ -3248,7 +3295,7 @@ EK.strikeDo = (s, a, v) => {
     }
     b.step = a.side === 'A' ? 'win1' : 'win2';
 };
-function titanGrip(s, pid) { return unattachedOngoing(getPlayer(s, pid), 5124).length > 0; }   // Two-Handed Dual Wield (Titan's Grip, Set 7)
+function titanGrip(s, pid) { return unattachedOngoing(getPlayer(s, pid), 5124).length > 0 || !!auraAny(s, 'kw', getPlayer(s, pid).hero, 'titanGrip'); }   // kw 'titanGrip': Wild Hammer (Set elements)   // Two-Handed Dual Wield (Titan's Grip, Set 7)
 function hasDualWield(s, pid) { return titanGrip(s, pid) || !!auraAny(s, 'kw', getPlayer(s, pid).hero, 'dualWield') || hasTM(s, getPlayer(s, pid).hero, 'dualWield'); }
 function hasRangedDualWield(s, pid) { return !!auraAny(s, 'kw', getPlayer(s, pid).hero, 'rangedDualWield'); }
 // Schadensart eines Allies (Alchemist Norrin'thal, Set 7: "This ally becomes an [Arcane] ally this turn")

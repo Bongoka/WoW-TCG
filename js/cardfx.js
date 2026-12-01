@@ -43,7 +43,30 @@ function gyCard(s, uid) { const l = locate(s, uid); return l && l.zone === 'grav
 const GY_LOCK = [];   // (s, ownerPid) => true: Karten können diesen Friedhof nicht verlassen (Raid Rules R101.3c)
 function gyLocked(s, ownerPid) { return GY_LOCK.some(f => f(s, ownerPid)) || allPl(s).some(p => p.id !== ownerPid && p.allies.some(a => a.id === 4212 && active(s, a))); }
 function fromGyToHand(s, uid) { const l = gyCard(s, uid); if (!l || gyLocked(s, l.pid)) return; const p = me(s, l.pid); p.graveyard.splice(p.graveyard.indexOf(l.c), 1); resetInst(l.c); me(s, l.c.owner || l.pid).hand.push(l.c); msAdd(s, s.resolvingPl || l.pid, 'gy'); L(s, tr`↩ ${l.c.name} aus dem Friedhof auf die Hand.`); }
-function fromGyToPlay(s, uid, pid, o = {}) { const l = gyCard(s, uid); if (!l || gyLocked(s, l.pid)) return; const p = me(s, l.pid); p.graveyard.splice(p.graveyard.indexOf(l.c), 1); resetInst(l.c); msAdd(s, pid || l.pid, 'gy'); putIntoPlay(s, l.c, pid, o); }
+function fromGyToPlay(s, uid, pid, o = {}) { const l = gyCard(s, uid); if (!l || gyLocked(s, l.pid)) return; if (l.c.type === 'Ability' && !l.c.totem) { q(s, { op: 'call', k: 'E:abilGy', a: { uid, pid: pid || l.pid } }); return; } const p = me(s, l.pid); p.graveyard.splice(p.graveyard.indexOf(l.c), 1); resetInst(l.c); msAdd(s, pid || l.pid, 'gy'); putIntoPlay(s, l.c, pid, o); }
+// Ongoing-Fähigkeit aus dem Friedhof ins Spiel (nicht gespielt, kein Kettenglied): ohne Anhängen in die Heldenreihe (CR 305.2c);
+// ein Anhang kommt an eine vom Controller gewählte passende Karte (CR 400.3 – gewählt, nicht anvisiert), sonst bleibt er im Friedhof.
+// Karten mit Anhänge-Modus und anderem Modus sind immer Anhänge (CR 305.2d): Beschreibung aus dem Anhänge-Modus.
+function attachChoices(s, pid, c) {
+    const f = FX[c.id] || {}; if (!f.slots) return [];
+    let ctx = {}; if (f.modes) { const ms = f.modes(s, pid, c) || []; const m = ms.find(x => /anhäng|attach/i.test(x.label || '')) || ms[ms.length - 1]; ctx = { mode: m && m.v }; }
+    CHOOSE_NOT_TARGET = true;
+    try { const sl = (f.slots(s, pid, c, ctx) || [])[0]; if (!sl) return [];
+        return { sl, cands: sl.cands.filter(u => { const l = locate(s, u); return l && u !== c.uid && (isInPlayZone(l.zone) || l.zone === 'resource'); }) }; }
+    finally { CHOOSE_NOT_TARGET = false; }
+}
+EK.abilGy = (s, a) => { const l = gyCard(s, a.uid); if (!l || gyLocked(s, l.pid)) return; const c = l.c;
+    if (!c.attach) { EK.abilGyPut(s, a, 0); return; }
+    const ch = attachChoices(s, a.pid, c); if (!ch.cands || !ch.cands.length) { L(s, tr`${c.name}: Keine passende Karte zum Anhängen – bleibt im Friedhof.`, '', a.pid); return; }
+    const aiV = u => { if (ch.sl.ai) return ch.sl.ai(u); const lu = locate(s, u), foe = lu && isFoePid(s, a.pid, lu.pid); return (ch.sl.harm ? foe : !foe) ? 3 : -3; };
+    ask(s, { pid: a.pid, prompt: tr`${c.name}: Woran anhängen?`, src: c.name, opts: ch.cands.map(u => ({ label: targetLabel(s, u, a.pid), v: u, ai: aiV(u) })), k: 'E:abilGyPut', a }); };
+EK.abilGyPut = (s, a, v) => { const l = gyCard(s, a.uid); if (!l || gyLocked(s, l.pid)) return; const c = l.c;
+    if (c.attach) { const h = v && locate(s, v); if (!h || !(isInPlayZone(h.zone) || h.zone === 'resource')) return; }
+    const g = me(s, l.pid); g.graveyard.splice(g.graveyard.indexOf(c), 1); resetInst(c); msAdd(s, a.pid, 'gy');
+    if (c.attach) { c.attachedTo = v; c.attachTs = s.attachSeq = (s.attachSeq || 0) + 1; }
+    const p = me(s, a.pid); c.owner = c.owner || l.pid; c.joinedTurn = s.turn; p.ongoing.push(c); L(s, tr`✨ ${c.name}`, '', a.pid); const f = fx(c);
+    if (f.enterCounters) c.counters = { ...(c.counters || {}), ...f.enterCounters }; if (f.entered) f.entered(s, c, a.pid, null);
+    evt(s, 'entersPlay', { uid: c.uid, pid: a.pid }); if (f.enterTrig) asTrigger(s, c, a.pid, () => f.enterTrig(s, c, a.pid, null)); };
 function gyRemove(s, uid) { const l = gyCard(s, uid); if (!l || gyLocked(s, l.pid)) return; const p = me(s, l.pid); p.graveyard.splice(p.graveyard.indexOf(l.c), 1); p.removed.push(l.c); }
 function canNotPlayHere(msg) { return msg; }
 function cardPower(id, key) { return (FX[id].powers || []).find(p => p.key === key); }

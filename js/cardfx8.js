@@ -25,7 +25,7 @@ const isDemon8 = (s, c) => typeof isDemonS7 === 'function' ? isDemonS7(s, c) : (
 // Resistenzen (Set illidan): "<Art> Resistance (Prevent all <art> damage that this ally would be dealt.)"
 // Winter's Icy Embrace (Set icecrown): "Opposing heroes and allies lose and can't have Resistances."
 function resistLost(s, t) { if (!t || !isChar(t)) return false; const pid = ctrlOf(s, t); return !!pid && getOpponent(s, pid).hero.armors.some(a => a.id === 13178); }
-const resist = dt => ({ aura: { prevent: (s, src, sp, t, from, o, amt) => t.uid === src.uid && o.dt === dt && !resistLost(s, t) ? amt : 0 } });
+const resist = dt => ({ aura: { prevent: (s, src, sp, t, from, o, amt) => t.uid === src.uid && dtHas(o, dt) && !resistLost(s, t) ? amt : 0 } });
 
 // ---------------------------------------------------------------- Deckbau der Dämonen-Helden
 // "You can include only neutral quests, … You can't include cards with reputation or text restrictions (like Fire Hero Required)."
@@ -146,7 +146,7 @@ FX[6040] = { aura: { tagLimit: (s, src, sp, pid, t) => pid === sp && t === 'Pet'
 FX[6041] = { aura: {
     atk: (s, src, sp, c) => isAllyLike(c) && c.atkType === 'Ranged' && ctrlOf(s, c) === sp && s.battle && s.battle.att === c.uid ? 2 : 0,
     watk: (s, src, sp, w) => w.slot === 'Ranged' && ctrlOf(s, w) === sp && s.battle && s.battle.att === heroOf(s, sp).uid ? 2 : 0,
-    dmgOut: (s, src, sp, from, t, o) => from && from.type === 'Hero' && ctrlOf(s, from) === sp && o.ability && o.dt === 'Ranged' ? 2 : 0 } };
+    dmgOut: (s, src, sp, from, t, o) => from && from.type === 'Hero' && ctrlOf(s, from) === sp && o.ability && dtHas(o, 'Ranged') ? 2 : 0 } };
 FX[6042] = { slots: (s, pid) => [{ label: tr('Ziel-Held'), cands: targetCands(s, pid, { hero: true }), harm: true }], resolve: (s, it) => { it.attachTo = T(it)[0]; },
     on: { startOfTurn: (s, c, d, pid) => { const h = c.attachedTo && findCharacter(s, c.attachedTo); if (h && d.pid === ctrlOf(s, h)) trig(s, { id: 6042, k: 'go', a: { pid: d.pid, n: me(s, pid).hero.weapons.some(w => w.slot === 'Ranged') ? 2 : 1 } }); } },
     k: { go: (s, a) => { const p = me(s, a.pid); p.resources.filter(r => !r.exhausted).sort((x, y) => (x.faceUp ? 1 : 0) - (y.faceUp ? 1 : 0)).slice(0, a.n).forEach(r => { r.exhausted = true; }); L(s, tr`Viper Sting: ${p.hero.name} erschöpft ${a.n} Ressource(n).`, '', a.pid); } } };
@@ -173,7 +173,9 @@ DRAW_REPLACE.push((s, p) => {
     if (!bl.counters.frost) destroy(s, bl);
     return true;
 });
-FX[6049] = { slots: (s, pid) => [{ label: tr('Ongoing-Fähigkeiten in deinem Friedhof'), cands: gyCands(s, pid, c => c.type === 'Ability' && c.ongoing), harm: false, min: 0, max: 99 }],
+// Flickers from the Past: "Put any number of target Ongoing abilities from your graveyard into play if their combined cost is less than or equal to the number of resources you control."
+FX[6049] = { slots: (s, pid) => { const l = gyCands(s, pid, c => c.type === 'Ability' && c.ongoing); return [{ label: tr('Ongoing-Fähigkeiten in deinem Friedhof (Gesamtkosten ≤ deine Ressourcen)'), cands: l, harm: false, min: 0, max: l.length,
+        budget: me(s, pid).resources.length, weight: u => { const g = gyCard(s, u); return g ? g.c.cost || 0 : 0; } }]; },
     resolve: (s, it) => { const l = T(it).filter(u => gyCard(s, u)); const sum = l.reduce((n, u) => n + (gyCard(s, u).c.cost || 0), 0); if (sum <= me(s, it.pl).resources.length) l.forEach(u => fromGyToPlay(s, u, it.pl)); } };
 FX[6050] = { powers: [{ key: 'magearmor', label: tr('Fähigkeit im Friedhof entfernen: nächste 2 Schaden verhindern'), cost: 1,
     canUse: (s, pid) => me(s, pid).graveyard.some(c => c.type === 'Ability') || tr('Keine Fähigkeit im Friedhof'),

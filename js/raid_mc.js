@@ -183,8 +183,8 @@ HEAL_BLOCK.push((s, t) => mcRuneOn(s, 17312) && isChar(t) && mcFoe(s, t));
 // Ragnaros (untergetaucht): "can't be dealt damage", "You can't play or discard cards"; aufgetaucht: "can't be dealt fire damage"; Son of Flame ebenso
 DMG_PRE.push((s, o) => {
     if (!s.raid || s.raid.id !== 'mc') return; const t = o.tgt && findCharacter(s, o.tgt); if (!t) return;
-    if (t.id === MC.RAGNAROS && t.type === 'Hero' && !t.raidGone && (!t.flipped || o.dt === 'Fire')) o.amt = 0;
-    if (t.id === 17406 && o.dt === 'Fire') o.amt = 0;
+    if (t.id === MC.RAGNAROS && t.type === 'Hero' && !t.raidGone && (!t.flipped || dtHas(o, 'Fire'))) o.amt = 0;
+    if (t.id === 17406 && dtHas(o, 'Fire')) o.amt = 0;
 });
 KW_GAIN.push((s, c, k) => k === 'untargetable' && c.type === 'Hero' && c.id === MC.RAGNAROS && !c.flipped && !c.raidGone);   // Untargetable (Submerged)
 const mcSubmerged = s => mcIs(s, MC.RAGNAROS) && !mcHero(s).raidGone && !mcHero(s).flipped;

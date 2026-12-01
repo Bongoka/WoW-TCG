@@ -3744,6 +3744,120 @@ function runRuleTests() {
         assert(shot(10177, { trials: true }) === 0, 'Blessing of Trials verhindert Rocket-Schaden nicht');
         assert(shot(4118, { shock: true, helm: true }) === 'tot', 'Lionheart Helm: Rocket-Schaden trotzdem verhindert');
     });
+    // ---------------- Elements (cards20.js / cardfx20.js)
+    test(287, 'CR 100.2c "[Talent Spec] Talent" (Elements): nur mit Helden dieses Talents; Held ohne Talent darf Talente nur einer Richtung haben; Traitor-Helden keine', () => {
+        const rend = CARDS[19036];                                                        // Feral Talent
+        assert(rend.talentSpec === 'Feral', 'Rend and Tear: talentSpec fehlt');
+        assert(talentReqOk(rend, { talent: 'Feral' }) && !talentReqOk(rend, { talent: 'Balance' }), 'Talent-Held: Bedingung falsch');
+        assert(talentReqOk(rend, CARDS[19001]), 'Elements-Held ohne Talent darf Talente spielen');
+        assert(!talentReqOk(rend, { talent: null, traitorCards: true }), 'Traitor-Held darf keine Talente');
+        assert(talentMixErr(CARDS[19001], [19036, 19037]) === null && !!talentMixErr(CARDS[19001], [19036, 19068]), 'talentMixErr: Mischung zweier Richtungen nicht erkannt');
+        assert(talentMixErr({ talent: 'Feral' }, [19036, 19068]) === null, 'talentMixErr gilt nur für Helden ohne Talent');
+    });
+    test(288, 'Elements-Engine: "becomes a Worgen" (addType) und Aberration für einen Zug (Rufus Claybourne), Blacksoul Polearm (kein Schlag im eigenen Zug), Wild Hammer (Two-Handed Dual Wield), Starburst (verdeckt und erschöpft in die Ressourcen)', () => {
+        const s = fresh(); const a = put(s, 2, 262);
+        FX[19123].k.do(s, { pid: 1, uid: 'x' }, a.uid);
+        assert(isWorgen16(a) && hasType(a, 'Worgen'), 'Rufus: Ziel ist kein Worgen');
+        heroDmg(s, 1, a.uid, 2, 'Fire'); process(s); autoResolve(s);
+        assert(!(a.damage > 0), `Rufus: Aberration verhindert Nicht-Kampfschaden nicht (${a.damage})`);
+        // Blacksoul Polearm
+        P(s, 1).hero.weapons = []; const w = put(s, 1, 19192); res(s, 1, 6);
+        assert(!strikeOptions(s, 1).some(x => x.uid === w.uid), 'Blacksoul Polearm: Schlag im eigenen Zug möglich');
+        s.activePlayer = 2; assert(strikeOptions(s, 1).some(x => x.uid === w.uid), 'Blacksoul Polearm: Schlag im gegnerischen Zug nicht möglich'); s.activePlayer = 1;
+        // Wild Hammer
+        assert(!titanGrip(s, 1), 'Two-Handed Dual Wield ohne Wild Hammer'); put(s, 1, 19201); assert(titanGrip(s, 1), 'Wild Hammer: kein Two-Handed Dual Wield');
+        // Starburst
+        const s2 = fresh('alliance_druid'); res(s2, 1, 4); const n0 = P(s2, 1).resources.length; const hi = hand(s2, 1, 19038);
+        const pa = getLegalActions(s2, 1).find(x => x.type === 'PLAY_CARD' && x.handIdx === hi); assert(pa, 'Starburst nicht spielbar'); act(s2, pa, 1);
+        const r = P(s2, 1).resources.find(x => x.card.id === 19038);
+        assert(r && !r.faceUp && r.exhausted && P(s2, 1).resources.length === n0 + 1, 'Starburst: nicht verdeckt und erschöpft in der Ressourcenreihe');
+    });
+    test(289, 'Elements-Helden: "Flip … face down" (Edwin Blademark: Allies haben Stealth) und Arcane Inferno ("next ability … (1) less, to a minimum of (1)" nur für die nächste Fähigkeit)', () => {
+        const s = newGameState(19003, deck('alliance_rogue').cards, deck('horde_warrior').hero, deck('horde_warrior').cards);
+        s.turn = 6; s.activePlayer = 1; s.lastTurnOf = { 1: 6, 2: 5 }; s.placedResource = true; s.phase = 'main'; res(s, 1, 4);
+        const al = put(s, 1, 262), h = P(s, 1).hero;
+        assert(!hasStealth(s, al), 'Edwin: Ally hat vor dem Umdrehen Stealth');
+        const fa = getLegalActions(s, 1).find(x => x.type === 'ACTIVATE' && x.srcUid === h.uid && x.key === 'flip16'); assert(fa, 'Edwin: Flip-Kraft fehlt'); act(s, fa, 1);
+        assert(h.flipped && hasStealth(s, al), 'Edwin: nach dem Umdrehen hat der Ally kein Stealth');
+        const s2 = fresh(); addPE(s2, 1, { k: 'abilitiesLessMin1', v: 1, next: true });
+        const ab = CARDS[19034], ab3 = CARDS[19038];
+        assert(getPlayCost(s2, P(s2, 1), ab) === 1 && getPlayCost(s2, P(s2, 1), ab3) === 3, `Arcane Inferno: Kosten ${getPlayCost(s2, P(s2, 1), ab)}/${getPlayCost(s2, P(s2, 1), ab3)} statt 1/3`);
+        evt(s2, 'cardPlayed', { pid: 1, card: makeCardInst(19034, false, 1) });
+        assert(getPlayCost(s2, P(s2, 1), ab3) === 4, 'Arcane Inferno: Ermäßigung gilt nach der nächsten Fähigkeit weiter');
+    });
+    test(290, 'Flickers from the Past: Ongoing-Fähigkeiten aus dem Friedhof kommen in die Heldenreihe bzw. angehängt ins Spiel (CR 305.2c, 400.3), nicht als Allies; Gesamtkosten ≤ Ressourcen schon bei der Auswahl', () => {
+        const s = fresh('alliance_mage', 'horde_warrior'); res(s, 1, 7); const p = P(s, 1); p.graveyard = []; p.ongoing = []; p.allies = [];
+        const bz = makeCardInst(8033, false, 1), sl = makeCardInst(2045, false, 1), md = makeCardInst(7037, false, 1); p.graveyard.push(bz, sl, md);   // Blizzard (2), Slow (3, Anhang), Mystic Denial (5)
+        const i = hand(s, 1, 6049);
+        const acts = getLegalActions(s, 1).filter(x => x.type === 'PLAY_CARD' && x.handIdx === i);
+        assert(acts.length, 'Flickers nicht spielbar');
+        const cost = x => (x.targets[0] || []).reduce((n, u) => n + CARDS[p.graveyard.find(c => c.uid === u).id].cost, 0);
+        assert(!acts.some(x => cost(x) > 7), 'Auswahl über den Ressourcen erlaubt');
+        assert(!applyAction(s, { type: 'PLAY_CARD', handIdx: i, targets: [[bz.uid, sl.uid, md.uid]], actorId: 1 }, true, 1) || p.ongoing.length === 0, 'Gesamtkosten 10 bei 7 Ressourcen angenommen');
+        const s2 = fresh('alliance_mage', 'horde_warrior'); res(s2, 1, 7); const p2 = P(s2, 1); p2.graveyard = []; p2.ongoing = []; p2.allies = [];
+        const b2 = makeCardInst(8033, false, 1), l2 = makeCardInst(2045, false, 1); p2.graveyard.push(b2, l2);
+        const j = hand(s2, 1, 6049);
+        assert(applyAction(s2, { type: 'PLAY_CARD', handIdx: j, targets: [[b2.uid, l2.uid]], actorId: 1 }, true, 1), 'Flickers mit Blizzard + Slow nicht spielbar'); autoResolve(s2);
+        assert(!p2.allies.some(c => c.id === 8033 || c.id === 2045), 'Fähigkeiten als Allies ins Spiel gekommen');
+        const ob = p2.ongoing.find(c => c.id === 8033), os = p2.ongoing.find(c => c.id === 2045);
+        assert(ob && !ob.attachedTo, 'Blizzard nicht in der Heldenreihe');
+        assert(os && os.attachedTo === P(s2, 2).hero.uid, `Slow nicht am Gegnerhelden (${os && os.attachedTo})`);
+        assert(!p2.graveyard.some(c => c.id === 8033 || c.id === 2045), 'Fähigkeiten wieder im Friedhof');
+    });
+    test(291, 'Doppel-Schadensarten (CR 408.3a): Schattenfeuer/Frostfeuer zählen für Erhöhung, Resistenz und Auslöser beider Arten; Fel Flame, Frostfire Bolt, Tyrygosa (sofort ohne Kosten spielen, Warp-Ablauf)', () => {
+        // Erhöhung: World in Flames verdoppelt Feuerschaden des Helden – auch Schattenfeuer
+        const s = fresh('horde_warlock', 'horde_warrior'); const p = P(s, 1); p.ongoing = []; put(s, 1, 61);
+        const foeA = put(s, 2, 6157);   // Illia the Bitter: Fire Resistance
+        const plain = P(s, 2).hero; plain.damage = 0;
+        heroDmg(s, 1, plain.uid, 2, 'Shadow', { dt2: 'Fire', unprev: true }); process(s); autoResolve(s);
+        assert(plain.damage === 4, `World in Flames: Schattenfeuer nicht verdoppelt (${plain.damage})`);
+        // Resistenz: Fire Resistance verhindert (verhinderbaren) Schattenfeuerschaden
+        heroDmg(s, 1, foeA.uid, 2, 'Shadow', { dt2: 'Fire' }); process(s); autoResolve(s);
+        assert(!(foeA.damage > 0), `Fire Resistance verhindert Schattenfeuer nicht (${foeA.damage})`);
+        // Auslöser/Merker: "was dealt fire damage this turn" bzw. "shadow damage" – beide Arten
+        const t2 = put(s, 2, 262); p.ongoing = []; heroDmg(s, 1, t2.uid, 1, 'Shadow', { dt2: 'Fire' }); process(s); autoResolve(s);
+        const dts = tms(s, t2, 'dealtDt').map(m => m.dt);
+        assert(dts.includes('Shadow') && dts.includes('Fire'), `dealtDt: ${dts.join(',')}`);
+        assert(dtHas({ dt: 'Frost', dt2: 'Fire' }, 'Fire') && dtAnyOf({ dt: 'Shadow', dt2: 'Fire' }, ['Fire']) && !dtHas({ dt: 'Shadow', dt2: 'Fire' }, 'Frost'), 'dtHas/dtAnyOf');
+        // Fel Flame: 2 unverhinderbarer Schattenfeuerschaden (auch durch Fire Resistance), (2): [Shadow]/[Fire]-Karten +1 ATK
+        const s2 = fresh('horde_warlock', 'horde_warrior'); const p2 = P(s2, 1); p2.ongoing = []; p2.allies = []; P(s2, 2).allies = []; res(s2, 1, 6);
+        const illia = put(s2, 2, 6157); const imp = put(s2, 1, 19502);   // Fire Elemental (2 [Fire])
+        const fi = hand(s2, 1, 19090); const pa = getLegalActions(s2, 1).find(x => x.type === 'PLAY_CARD' && x.handIdx === fi); assert(pa, 'Fel Flame nicht spielbar');
+        s2.humans = [1]; applyAction(s2, { ...pa, actorId: 1 }, true, 1);
+        for (let g = 0; g < 20 && !(s2.pending && s2.pending.kind === 'choose' && /Fel Flame/.test(s2.pending.prompt || '')); g++) { if (s2.pending && s2.pending.kind === 'priority') applyAction(s2, { type: 'PASS', actorId: s2.pending.pid }, true, s2.pending.pid); else break; }
+        assert(s2.pending && s2.pending.kind === 'choose', 'Fel Flame: keine Zielwahl');
+        applyAction(s2, { type: 'CHOOSE', v: illia.uid, actorId: 1 }, true, 1); s2.humans = []; autoResolve(s2);
+        assert(illia.damage === 2, `Fel Flame: Schattenfeuer an Illia (Fire Resistance) ${illia.damage} statt 2 (unverhinderbar)`);
+        const ff = p2.ongoing.find(c => c.id === 19090); assert(ff, 'Fel Flame nicht in der Heldenreihe');
+        const a0 = atkOf(s2, imp); const fa = getLegalActions(s2, 1).find(x => x.type === 'ACTIVATE' && x.srcUid === ff.uid); assert(fa, 'Fel Flame: Kraft fehlt'); act(s2, fa, 1);
+        assert(atkOf(s2, imp) === a0 + 1, `Fel Flame: [Fire]-Ally ${atkOf(s2, imp)} statt ${a0 + 1}`);
+        const mel = put(s2, 1, 262); assert(atkOf(s2, mel) === CARDS[262].atk, 'Fel Flame: Nahkampf-Ally erhält +1 ATK');
+        // Frostfire Bolt: 2 unverhinderbarer Frostfeuerschaden, Ziel kann nicht angreifen/erschöpfen und hat keine Kräfte
+        const s3 = fresh('alliance_mage', 'horde_warrior'); res(s3, 1, 4); P(s3, 2).allies = []; const fr = put(s3, 2, 6157);
+        const bi = hand(s3, 1, 14057); assert(act(s3, { type: 'PLAY_CARD', handIdx: bi, targets: [[fr.uid]] }, 1), 'Frostfire Bolt nicht spielbar');
+        assert(fr.damage === 2 && hasTM(s3, fr, 'cantAttack') && cantExhaust(s3, fr) && hasTM(s3, fr, 'noPowers'), `Frostfire Bolt: Schaden ${fr.damage}, Merker fehlen`);
+        // Tyrygosa: oberste Karte ist eine Fähigkeit → sofort ohne Kosten (Moonshard: 4 Arkanschaden an Ziel-Ally)
+        const s4 = fresh('alliance_druid', 'horde_warrior'); const p4 = P(s4, 1); p4.resources = []; P(s4, 2).allies = []; put(s4, 1, 19160); const vic = put(s4, 2, 262);
+        p4.deck.push(19035); const n0 = p4.deck.length;
+        evt(s4, 'startOfTurn', { pid: 1 }); process(s4); autoResolve(s4);
+        assert(p4.deck.length === n0 - 1 && p4.graveyard.some(c => c.id === 19035), `Tyrygosa: Moonshard nicht gespielt (Deck ${p4.deck.length}/${n0})`);
+        assert(!findCharacter(s4, vic.uid) || vic.damage >= 4 || P(s4, 2).graveyard.some(c => c.uid === vic.uid), 'Tyrygosa: Moonshard ohne Wirkung');
+        // keine Fähigkeit → bleibt oben liegen
+        p4.deck.push(262); const n1 = p4.deck.length; evt(s4, 'startOfTurn', { pid: 1 }); process(s4); autoResolve(s4);
+        assert(p4.deck.length === n1 && p4.deck[n1 - 1] === 262, 'Tyrygosa: Nicht-Fähigkeit verlässt das Deck');
+        // Mensch sagt Nein → bleibt oben liegen
+        const s5 = fresh('alliance_druid', 'horde_warrior'); const p5 = P(s5, 1); P(s5, 2).allies = []; put(s5, 1, 19160); put(s5, 2, 262); p5.deck.push(19035); const n5 = p5.deck.length;
+        s5.humans = [1]; evt(s5, 'startOfTurn', { pid: 1 }); process(s5);
+        for (let g = 0; g < 20 && !(s5.pending && s5.pending.kind === 'choose' && /Tyrygosa/.test(s5.pending.prompt || '')); g++) { if (s5.pending && s5.pending.kind === 'priority') applyAction(s5, { type: 'PASS', actorId: s5.pending.pid }, true, s5.pending.pid); else break; }
+        assert(s5.pending && /Tyrygosa/.test(s5.pending.prompt || ''), 'Tyrygosa: keine Frage an den Menschen');
+        applyAction(s5, { type: 'CHOOSE', v: 0, actorId: 1 }, true, 1);
+        assert(p5.deck.length === n5 && p5.deck[n5 - 1] === 19035, 'Tyrygosa: abgelehnte Fähigkeit verlässt das Deck');
+    });
+    test(286, 'Card Reference 2013 (Scans bestätigt): Greatsword of the Ebon Blade kostet 2, Polished Breastplate of Valor 3, Prized Beastmaster\'s Mantle 4; Icy Touch ist kein Instant', () => {
+        assert(CARDS[3722].cost === 2 && CARDS[14222].cost === 3 && CARDS[14223].cost === 4, 'Kosten falsch');
+        assert(!CARDS[3709].instant && CARDS[3709].attach && CARDS[3709].ongoing, 'Icy Touch falsch');
+        assert(CARDS[3981].instant, 'Hardpacked Snowball muss Instant bleiben');
+    });
     test(285, 'Aufdecken sichtbar (CR 415.7a/b, "reveal"): echte Partie meldet aufgedeckte und offen entfernte Karten an die Anzeige (fxReveal), Simulation nicht; verdeckt Entferntes und bloß Angesehenes nicht', () => {
         const mk = real => { const s = newGameState(8016, [192], 7002, [192]); s.turn = 6; s.activePlayer = 1; s.phase = 'main'; s.real = real; s.humans = []; s.fxq = [];
             P(s, 1).deck = [192, 4118, 10177]; P(s, 2).deck = [192, 6109, 11104]; return s; };

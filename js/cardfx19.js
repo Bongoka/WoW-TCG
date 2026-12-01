@@ -199,7 +199,7 @@ const vest19 = (s, sp, c) => ctrlAlly19(s, c, sp) && alliesOf(me(s, sp)).length 
 FX[18039] = { aura: { assault: (s, src, sp, c) => vest19(s, sp, c) ? 1 : 0, kw: (s, src, sp, c, k) => k === 'stealth' && vest19(s, sp, c) } };
 // Phantom Armor: "This armor can prevent only melee damage." (ARMOR_SKIP)
 FX[18040] = {};
-ARMOR_SKIP.push((s, x, st) => x.id === 18040 && st.dt !== 'Melee');
+ARMOR_SKIP.push((s, x, st) => x.id === 18040 && !dtHas(st, 'Melee'));
 // Robes of Arugal: "When an ally enters play under your control or a friendly player's control, it may deal 1 arcane damage to target hero."
 FX[18041] = { on: { allyEnters: (s, c, d, pid) => { const a = findCharacter(s, d.uid); if (a && isAllyLike(a) && isFriendPid(s, pid, d.pid)) trig(s, { id: 18041, k: 'go', a: { pid, ally: d.uid } }); } },
     k: { go: (s, a) => { if (findCharacter(s, a.ally)) mayPick(s, a.pid, tr('Robes of Arugal: 1 Arkanschaden an Ziel-Held?'), 'Robes of Arugal', targetCands(s, a.pid, { hero: true }), 'E:doDmg', { src: a.ally, pid: a.pid, amt: 1, dt: 'Arcane' }); } } };

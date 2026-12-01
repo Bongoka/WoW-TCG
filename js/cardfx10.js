@@ -358,7 +358,7 @@ FX[8123] = fxMix(KW9.hardiness, { on: { attacks: (s, c, d, pid) => { if (d.att =
         do: (s, a, v) => { if (!v) return; const p = me(s, a.pid), c = p.hand.find(x => x.uid === v); if (!c) return; p.hand.splice(p.hand.indexOf(c), 1); evt(s, 'handLeft', { pid: p.id, uid: c.uid }); putIntoPlay(s, c, a.pid); } } });
 FX[8124] = { enter: (s, c, pid) => ask(s, { pid, prompt: tr('Gladiator Addisyn: Welche Resistenz?'), src: 'Gladiator Addisyn', opts: ['Arcane', 'Fire', 'Frost', 'Nature', 'Shadow'].map(dt => ({ label: dtName(dt), v: dt, ai: foeDtWeight(s, pid, dt) })), k: '8124:res', a: { uid: c.uid } }),
     k: { res: (s, a, v) => { const c = findCharacter(s, a.uid); if (c) c.resist9 = v; } },
-    aura: { prevent: (s, src, sp, t, from, o, amt) => src.resist9 && o.dt === src.resist9 && isAllyLike(t) && ctrlOf(s, t) === sp && isArena(s, t) ? amt : 0 } };
+    aura: { prevent: (s, src, sp, t, from, o, amt) => src.resist9 && dtHas(o, src.resist9) && isAllyLike(t) && ctrlOf(s, t) === sp && isArena(s, t) ? amt : 0 } };
 FX[8125] = arenaKw('ferocity');
 FX[8126] = { on: { attacks: (s, c, d, pid) => { const a = findCharacter(s, d.att); if (a && isAllyLike(a) && ctrlOf(s, a) === pid && isArena(s, a)) trig(s, { id: 8126, k: 'ask', a: { pid, uid: a.uid } }); } },
     k: { ask: (s, a) => mustPick(s, a.pid, tr('Gladiator Dorn: Arena-Ally heilt 1'), 'Gladiator Dorn', targetCands(s, a.pid, { char: true }), '8126:do', a, u => aiTargetValue(s, a.pid, u, false)), do: (s, a, v) => { if (v && findCharacter(s, a.uid)) heal(s, a.uid, v, 1); } } };
@@ -542,7 +542,7 @@ FX[8208] = { enterRes: (s, c, pid) => ask(s, { pid, prompt: tr('Silvermoon City:
     powers: [actPow('silvermoon', tr('Eigener Blutelf erhält die gewählte Resistenz'), { canUse: (s, pid, src) => !!src.resist9 || tr('Keine Resistenz gewählt'), slots: (s, pid) => [{ label: tr('Eigener Blutelf'), cands: targetCands(s, pid, { char: true, side: 'friendly', filter: raceIs('Blood Elf') }), harm: false }],
         resolve: (s, it) => { const t = T1(s, it), src = findCharacter(s, it.src); if (t && src && src.resist9) addTM(t, { k: 'resist10', dt: src.resist9, turn: s.turn }); } })] };
 // "has the chosen Resistance this turn" (Silvermoon City): Resistenz als Spieler-Wirkung
-FX[8208].aura = { prevent: (s, src, sp, t, from, o, amt) => (t.tm || []).some(m => m.k === 'resist10' && m.turn === s.turn && m.dt === o.dt) ? amt : 0 };
+FX[8208].aura = { prevent: (s, src, sp, t, from, o, amt) => (t.tm || []).some(m => m.k === 'resist10' && m.turn === s.turn && dtHas(o, m.dt)) ? amt : 0 };
 FX[8029] = { slots: (s, pid) => [{ label: tr('Ziel-Nahkampfwaffe'), cands: targetCands(s, pid, { equipment: true, filter: c => c.type === 'Weapon' && c.slot === 'Melee' }), harm: false }], resolve: (s, it) => { it.attachTo = T(it)[0]; } };
 // Foam Sword Rack: "Each hero has '(1) >>> This hero deals ½ melee damage to target hero.'" – halbe Schadenspunkte werden genau gezählt
 FX_GRANT.foam10 = { key: 'foam10', label: tr('(1): ½ Nahkampfschaden an Ziel-Held (Foam Sword Rack)'), cost: 1, slots: (s, pid) => [{ label: tr('Ziel-Held'), cands: targetCands(s, pid, { hero: true }), harm: true }],

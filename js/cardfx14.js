@@ -71,7 +71,7 @@ FX[13012] = fp14(13012, 'Scourge-Ally', scourgeAllyPred, tr('Ziel-Ally +1 / -1')
 FX[13013] = fp14(13013, 'Scourge-Ally', scourgeAllyPred, tr('1 Schattenschaden je Ally im Friedhof seines Spielers'), { slots: slotAlly(tr('Ziel-Ally'), true),
     resolve: (s, it) => { const t = T1(s, it); if (!t) return; const n = me(s, ctrlOf(s, t)).graveyard.filter(c => isAllyCard(CARDS[c.id])).length; if (n) heroDmg(s, it.pl, t.uid, n, 'Shadow', { ability: false }); } });
 FX[13014] = fp14(13014, 'Scourge-Ally', scourgeAllyPred, tr('Nächster Naturschaden +1'), { resolve: (s, it) => addPE(s, it.pl, { k: 'dmgMod', mod: 'zukraj14', uid: heroOf(s, it.pl).uid }) });
-DMG_MODS.zukraj14 = (s, m, src, t, o, amt) => { if (m.used || o.dt !== 'Nature' || !src || src.uid !== m.uid || amt <= 0) return amt; m.used = true; return amt + 1; };
+DMG_MODS.zukraj14 = (s, m, src, t, o, amt) => { if (m.used || !dtHas(o, 'Nature') || !src || src.uid !== m.uid || amt <= 0) return amt; m.used = true; return amt + 1; };
 FX[13015] = fp14(13015, 'Scourge-Ally', scourgeAllyPred, tr('1 Nahkampf- und 1 Fernkampfschaden an Ziel-Angreifer'), { slots: (s, pid) => [{ label: tr('Angreifer'), cands: s.battle ? targetCands(s, pid, { char: true, filter: c => c.uid === s.battle.att }) : [], harm: true }],
     resolve: (s, it) => { const t = T(it)[0]; if (!t) return; heroDmg(s, it.pl, t, 1, 'Melee', { ability: false }); heroDmg(s, it.pl, t, 1, 'Ranged', { ability: false }); } });
 // The Lich King: "At the start of each player's turn, put target ally from that player's graveyard into play under your control."
@@ -129,7 +129,7 @@ FX[13031] = { xRange: (s, pid) => ({ min: 0, max: Math.min(5, combosInGy(s, pid)
 // ============================================================================
 FX[13032] = { slots: (s, pid) => [{ label: tr('Bis zu drei Pets (verschiedene Namen)'), cands: gyCands(s, pid, c => isAllyCard(CARDS[c.id]) && CARDS[c.id].isPet), min: 1, max: 3, harm: false }],
     resolve: (s, it) => { const seen = new Set(); T(it).forEach(u => { const l = gyCard(s, u); if (!l || seen.has(l.c.name)) return; seen.add(l.c.name); fromGyToHand(s, u); }); } };
-FX[13033] = fxMix(resist('Frost'), { aura: { prevent: (s, src, sp, t, from, o, amt) => t.uid === heroOf(s, sp).uid && o.dt === 'Frost' && !resistLost(s, t) ? amt : 0 } });
+FX[13033] = fxMix(resist('Frost'), { aura: { prevent: (s, src, sp, t, from, o, amt) => t.uid === heroOf(s, sp).uid && dtHas(o, 'Frost') && !resistLost(s, t) ? amt : 0 } });
 // Deuce: "While this ally is in your graveyard, you can control an additional Pet." (engine.js findLimitViolation: auraSum tagLimit – hier ohne Karte im Spiel)
 TAG_LIMIT_EXTRA.push((s, pid, t) => t === 'Pet' ? me(s, pid).graveyard.filter(c => c.id === 13034).length : 0);
 FX[13035] = { alt: TRAP, slots: (s, pid) => [{ label: tr('Gegnerischer Angreifer'), cands: targetCands(s, pid, { char: true, filter: c => isAttackerNow(s, c) && ctrlOf(s, c) !== pid }), harm: true }],
@@ -164,7 +164,7 @@ FX[13043] = { slots: slotChar(tr('Ziel'), true), resolve: (s, it) => { const t =
     on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid && c.attachedTo) trig(s, { id: 13043, k: 'tick', a: { pid, uid: c.uid, h: c.attachedTo } }); } },
     k: { tick: (s, a) => heroDmg(s, a.pid, a.h, 2, 'Fire', { abilityId: 13043, abilityUid: a.uid }) } };
 FX[13044] = { resolve: (s, it) => addPE(s, it.pl, { k: 'fward14', uid: heroOf(s, it.pl).uid }) };
-DMG_PRE.push((s, o) => { if (o.dt !== 'Frost' || o.unprev || !(o.amt > 0)) return; const t = o.tgt && findCharacter(s, o.tgt); if (!t || t.type !== 'Hero') return;
+DMG_PRE.push((s, o) => { if (!dtHas(o, 'Frost') || o.unprev || !(o.amt > 0)) return; const t = o.tgt && findCharacter(s, o.tgt); if (!t || t.type !== 'Hero') return;
     const m = pes(s, ctrlOf(s, t), 'fward14').find(x => x.uid === t.uid); if (!m || resistLost(s, t)) return; const src = o.src && findCharacter(s, o.src); const n = o.amt; o.amt = 0;
     if (src && ctrlOf(s, src) !== m.pid) pushTrig(s, m.pid, 13044, [{ op: 'trig', id: 13044, k: 'hit', a: { pid: m.pid, n } }]); });
 FX[13044].k = { hit: (s, a) => mayPick(s, a.pid, tr`Frost Ward: ${a.n} Frostschaden?`, 'Frost Ward', targetCands(s, a.pid, { char: true }), '13044:do', a), do: (s, a, v) => { if (v) heroDmg(s, a.pid, v, a.n, 'Frost'); } };
@@ -179,7 +179,7 @@ const selfDestroyStart = (id, k) => ({ on: { startOfTurn: (s, c, d, pid) => { if
 FX[13047] = fxMix(selfDestroyStart(13047), { k: { pop: (s, a) => { const c = findCharacter(s, a.uid); if (!c || !destroy(s, c)) return; mustPick(s, a.pid, tr('Deliberate Heal: Held heilt 5'), 'Deliberate Heal', targetCands(s, a.pid, { char: true }), '13047:h', a, u => ctrlOf(s, findCharacter(s, u)) === a.pid ? findCharacter(s, u).damage : -5); },
     h: (s, a, v) => { if (v) heroHeal(s, a.pid, v, 5); drawCards(s, me(s, a.pid), 1); } } });
 FX[13048] = fxMix(selfDestroyStart(13048), { k: { pop: (s, a) => { const c = findCharacter(s, a.uid); if (c && destroy(s, c)) opposingChars(s, a.pid).forEach(x => heroDmg(s, a.pid, x.uid, 2, 'Holy', { unprev: true })); } } });
-FX[13049] = { aura: { prevent: (s, src, sp, t, from, o, amt) => o.dt === 'Frost' && isAllyLike(t) && friendOf(s, t, sp) && !t.exhausted && !resistLost(s, t) ? amt : 0 } };
+FX[13049] = { aura: { prevent: (s, src, sp, t, from, o, amt) => dtHas(o, 'Frost') && isAllyLike(t) && friendOf(s, t, sp) && !t.exhausted && !resistLost(s, t) ? amt : 0 } };
 FX[13050] = { on: { damaged: (s, c, d, pid) => { if (d.combat && d.amt > 0 && d.tgt === heroOf(s, pid).uid && s.activePlayer !== pid) trig(s, { id: 13050, k: 'go', a: { pid } }); } },
     k: { go: (s, a) => mayPick(s, a.pid, tr('Reckoning: eigene Karte bereit machen?'), 'Reckoning', cardsInPlayOf(s, me(s, a.pid)).filter(c => c.exhausted && ctrlOf(s, c) === a.pid).map(c => c.uid), '11131:do', a, u => cardValue(s, findCharacter(s, u)) + 1) } };
 FX[13051] = { slots: (s, pid) => [{ label: tr('Ally mit Assault, Mend oder Protector im Friedhof'), cands: gyCands(s, pid, c => { const d = CARDS[c.id]; return isAllyCard(d) && (d.cost || 0) <= me(s, pid).resources.length && (!!d.assault || !!d.mend || !!d.protector || /\b(Assault|Mend)\b|\bProtector\b/.test(d.text || '')); }), harm: false }],
@@ -242,7 +242,7 @@ DMG_PRE.push((s, o) => { if (o.colossal14 || !(o.amt > 0)) return; const t = o.t
     const ct = friendAllies(s, pid).find(c => c.id === 13067 && c.isTotem && active(s, c) && c.uid !== t.uid); if (ct) { o.tgt = ct.uid; o.colossal14 = true; } });
 FX[13067] = {};
 FX[13068] = { enterCounters: { water: 3 }, powers: [actPow('shield', tr('Je water counter eine Ressource bereit machen'), { resolve: (s, it) => { const c = findCharacter(s, it.src); if (!c) return; tgtResReady(s, it.pl, (c.counters || {}).water || 0); removeCounter(s, c, 'water', 1); if (!((c.counters || {}).water > 0)) destroy(s, c); } })] };
-FX[13069] = { aura: { prevent: (s, src, sp, t, from, o, amt) => o.dt === 'Frost' && isChar(t) && friendOf(s, t, sp) && !resistLost(s, t) ? amt : 0 } };
+FX[13069] = { aura: { prevent: (s, src, sp, t, from, o, amt) => dtHas(o, 'Frost') && isChar(t) && friendOf(s, t, sp) && !resistLost(s, t) ? amt : 0 } };
 // Hex: "Attached ally becomes 1 / 1, can't gain or lose ATK or [Health], and is also a Frog." (engine STAT_SET)
 FX[13070] = { slots: slotAlly(tr('Ziel-Ally'), true), resolve: (s, it) => { it.attachTo = T(it)[0]; } };
 STAT_SET.push((s, c, st) => { if (!isAllyLike(c)) return null; for (const p of allPl(s)) for (const o of p.ongoing) if (o.id === 13070 && o.attachedTo === c.uid) return { v: 1, t: 1e9 }; return null; });
@@ -501,7 +501,7 @@ NO_POWERS.push((s, c) => { if (c.type !== 'Hero') return false; const pid = ctrl
 PROTECT_FOR.push((s, c, def) => c.type === 'Hero' && me(s, ctrlOf(s, c)).hero.armors.some(a => a.id === 13173) && !!s.battle && (findCharacter(s, s.battle.att) || {}).type === 'Hero' && ctrlOf(s, findCharacter(s, s.battle.att)) !== ctrlOf(s, c));
 FX[13174] = { powers: [actPow('mantle', tr('[Frost]-Karte erhält Assault 2'), { slots: (s, pid) => [{ label: tr('[Frost]-Karte'), cands: [...targetCands(s, pid, { ally: true, filter: c => c.atkType === 'Frost' }), ...targetCands(s, pid, { equipment: true, filter: c => c.dmgType === 'Frost' })], harm: false }],
     resolve: (s, it) => { const t = T1(s, it); if (!t) return; addTM(t, { k: t.type === 'Weapon' ? 'wassault12' : 'assault', v: 2, turn: s.turn }); } })] };
-FX[13175] = { aura: { dmgOut: (s, src, sp, from, t, o) => from && isChar(from) && friendOf(s, from, sp) && o.dt === 'Frost' ? 1 : 0 } };
+FX[13175] = { aura: { dmgOut: (s, src, sp, from, t, o) => from && isChar(from) && friendOf(s, from, sp) && dtHas(o, 'Frost') ? 1 : 0 } };
 FX[13176] = fxMix({ powers: [actPow('void', tr('3 Schaden auf deinen Helden: Ziehe eine Karte'), { payExtra: (s, it) => { putDamage(s, heroOf(s, it.pl), 3); finishPrep(s); }, resolve: (s, it) => drawCards(s, me(s, it.pl), 1) })] },
     deathRattle((s, a) => { putDamage(s, heroOf(s, a.pid), 3); drawCards(s, me(s, a.pid), 1); }));
 const sharesNameGy = (s, c) => { const pid = ctrlOf(s, c); return !!pid && me(s, pid).graveyard.some(g => g.name === c.name); };
@@ -551,7 +551,7 @@ const DT8b = ['Arcane', 'Fire', 'Frost', 'Holy', 'Melee', 'Nature', 'Ranged', 'S
 FX[13191] = { entered: (s, c, pid) => ask(s, { pid, prompt: tr('Chilly Slobberknocker: Erste Schadensart (+1)'), src: 'Chilly Slobberknocker', opts: DT8b.map(dt => ({ label: dtName(dt), v: dt, ai: dt === 'Frost' ? 2 : 1 })), k: '13191:a', a: { uid: c.uid, pid } }),
     k: { a: (s, a, v) => { const c = findCharacter(s, a.uid); if (!c) return; c.chilly14 = [v]; ask(s, { pid: a.pid, prompt: tr('Chilly Slobberknocker: Zweite Schadensart (-1)'), src: 'Chilly Slobberknocker', opts: DT8b.filter(x => x !== v).map(dt => ({ label: dtName(dt), v: dt, ai: foeDtWeight(s, a.pid, dt) })), k: '13191:b', a }); },
         b: (s, a, v) => { const c = findCharacter(s, a.uid); if (c && c.chilly14) c.chilly14[1] = v; } } };
-DMG_PRE.push((s, o) => { if (!(o.amt > 0) || !o.dt) return; for (const p of allPl(s)) for (const w of p.hero.weapons) { if (w.id !== 13191 || !w.chilly14 || !active(s, w)) continue; if (o.dt === w.chilly14[0]) o.amt += 1; else if (o.dt === w.chilly14[1]) o.amt = Math.max(0, o.amt - 1); } });
+DMG_PRE.push((s, o) => { if (!(o.amt > 0) || !o.dt) return; for (const p of allPl(s)) for (const w of p.hero.weapons) { if (w.id !== 13191 || !w.chilly14 || !active(s, w)) continue; if (dtHas(o, w.chilly14)[0]) o.amt += 1; else if (dtHas(o, w.chilly14)[1]) o.amt = Math.max(0, o.amt - 1); } });
 FX[13192] = fxMix({ powers: [{ key: 'hail', label: tr('Fünf Karten aus dem Friedhof entfernen: 1 Frostschaden an jeden Gegner'), cost: 1, canUse: (s, pid) => me(s, pid).graveyard.length >= 5 || tr('Zu wenige Karten im Friedhof'),
         payExtra: (s, it) => pickN(s, it.pl, tr('Hailstorm: fünf Karten entfernen'), 'Hailstorm', me(s, it.pl).graveyard.map(c => c.uid), 5, '13192:pay', {}),
         resolve: (s, it) => opposingChars(s, it.pl).forEach(c => heroDmg(s, it.pl, c.uid, 1, 'Frost', { ability: false })) }],

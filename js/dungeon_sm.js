@@ -202,7 +202,7 @@ FX[smId(5)] = { on: { attacks: (s, c, d) => { if (d.att === c.uid) trig(s, { id:
          do: (s, a, u) => { if (u) destroyResource(s, u); } } };
 // Bloodmage Thalnos: Flame Shock; doppelter Heiligschaden
 FX[smId(6)] = { on: { attacks: (s, c, d) => { if (d.att === c.uid) trig(s, { id: smId(6), k: 'shock', a: { uid: c.uid } }); } },
-    aura: { dmgDbl: (s, me, sp, from, t, o) => t && t.uid === me.uid && o.dt === 'Holy' ? 1 : 0 },
+    aura: { dmgDbl: (s, me, sp, from, t, o) => t && t.uid === me.uid && dtHas(o, 'Holy') ? 1 : 0 },
     k: { shock: (s, a) => { const m = dgMarkedP(s); if (!m) return; const n = Math.max(0, ...partyOf(m).map(c => (CARDS[c.id] || c).cost || 0)); dgDmg(s, a.uid, m.hero.uid, n, 'Fire'); } } };
 // Herod: Whirlwind
 FX[smId(7)] = { on: { attacks: (s, c, d) => { if (d.att === c.uid) trig(s, { id: smId(7), k: 'ww', a: { uid: c.uid } }); } },

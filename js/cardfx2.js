@@ -36,7 +36,7 @@ EK.optReady = (s, a, v) => { if (v) readyCard(s, findCharacter(s, v)); };
 const aiReadyVal = (s, pid) => u => { const c = findCharacter(s, u); if (!c) return 0; return ctrlOf(s, c) === pid ? (c.exhausted ? 3 + (c.cost || 0) / 10 : 0.5) : -3; };
 EK.optRemoveGy = (s, a, v) => { if (v && gyCard(s, v)) { gyRemove(s, v); L(s, tr`${nameOf(s, v)} wird aus dem Spiel entfernt.`); } };
 EK.optBounce = (s, a, v) => { if (v) { const c = findCharacter(s, v); if (c) bounce(s, c); } };
-EK.doDmg = (s, a, v) => { if (v) dealDamage(s, { src: a.src, srcPl: a.pid, tgt: v, amt: a.amt, dt: a.dt, ability: !!a.ability, unprev: !!a.unprev }); };
+EK.doDmg = (s, a, v) => { if (v) dealDamage(s, { src: a.src, srcPl: a.pid, tgt: v, amt: a.amt, dt: a.dt, dt2: a.dt2, ability: !!a.ability, unprev: !!a.unprev }); };
 EK.doHeal = (s, a, v) => { if (v) heal(s, a.src, v, a.amt); };
 // Fähigkeiten / Allies auf der Kette (Interrupt)
 const chainCards = (s, pred) => (s.chain || []).filter(it => it.kind === 'card' && pred(it.card)).map(it => it.card.uid);
@@ -705,7 +705,7 @@ FX[1268] = { aura: { kw: (s, src, sp, c, k) => k === 'indestructible' && c.uid =
             ask(s, { pid: a.pid, prompt: tr`Ring of the Unliving: Zerstöre eine eigene Ausrüstung oder Ressource (noch ${a.left})`, src: 'Ring of the Unliving', opts, k: '1268:do', a }); },
         do: (s, a, v) => { if (String(v).startsWith('r:')) destroyResource(s, v.slice(2)); else { const e = findCharacter(s, v); if (e) destroy(s, e); } q(s, { op: 'call', k: '1268:pay', a: { ...a, left: a.left - 1 } }); } } };
 FX[1269] = { on: { endOfTurn: (s, c, d, pid) => { if (d.pid === pid && !s.placedResource) drawCards(s, me(s, pid), 1); } } };
-FX[1270] = { on: { dmg: (s, c, d, pid) => { if (d.src === heroOf(s, pid).uid && d.dt === 'Shadow' && d.ability) q(s, { op: 'call', k: 'E:discard', a: { pid: d.tpid, n: 1, src: 'Anathema' } }); } },
+FX[1270] = { on: { dmg: (s, c, d, pid) => { if (d.src === heroOf(s, pid).uid && dtHas(d, 'Shadow') && d.ability) q(s, { op: 'call', k: 'E:discard', a: { pid: d.tpid, n: 1, src: 'Anathema' } }); } },
     powers: [{ key: 'bene', label: tr('Benediction aus dem Friedhof ins Spiel'), exhaustHero: true, canUse: (s, pid) => me(s, pid).graveyard.some(c => c.name === 'Benediction') || tr('Keine Benediction im Friedhof'), resolve: () => {} }] };
 const strikeLongRange = { strike: (s, c, d, pid) => { if (d.weapon === c.uid && s.battle) addTM(heroOf(s, pid), { k: 'longRange', turn: s.turn, combat: s.battle.id }); } };
 FX[1271] = { on: strikeLongRange };

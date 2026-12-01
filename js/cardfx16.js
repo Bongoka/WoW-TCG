@@ -107,7 +107,7 @@ EK.extraRes16b = (s, a, up) => {
 // Aberration (CR Glossar): "Prevent all non-combat damage that would be dealt to this character."
 const ABERR16 = { aura: { prevent: (s, src, sp, t, from, o, amt) => t.uid === src.uid && !o.combat ? amt : 0 } };
 // Physical Resistance: "Prevent all melee and ranged damage that would be dealt to this ally."
-const PHYS16 = { aura: { prevent: (s, src, sp, t, from, o, amt) => t.uid === src.uid && (o.dt === 'Melee' || o.dt === 'Ranged') ? amt : 0 } };
+const PHYS16 = { aura: { prevent: (s, src, sp, t, from, o, amt) => t.uid === src.uid && (dtHas(o, 'Melee') || dtHas(o, 'Ranged')) ? amt : 0 } };
 // Time is Money (CR Glossar): "This ally can use [Activate] powers from the turn it enters your party." (engine.js canUsePower: activateNow)
 const TIM16 = { aura: { kw: (s, src, sp, c, k) => k === 'activateNow' && c.uid === src.uid } };
 const ctrl16 = (s, c, pid) => !!c && ctrlOf(s, c) === pid;
@@ -139,7 +139,7 @@ FX[14002] = flip16(14002, 3, { on: { healed: (s, c, d, pid) => { if (!back16(c) 
     k: { go: (s, a) => mayPick(s, a.pid, tr('Arturius Hathrow: 1 Naturschaden?'), 'Arturius Hathrow', targetCands(s, a.pid, { char: true }), '14002:do', a),
         do: (s, a, v) => { if (v && findCharacter(s, a.uid)) dealDamage(s, { src: a.uid, tgt: v, amt: 1, dt: 'Nature' }); } } });
 // Bragvi Stormstein: "When an opposing hero is dealt nature damage, Bragvi may deal 1 nature damage to target ally."
-FX[14003] = flip16(14003, 4, { on: { damaged: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); if (back16(c) && d.amt > 0 && d.dt === 'Nature' && t && t.type === 'Hero' && ctrlOf(s, t) !== pid) trig(s, { id: 14003, k: 'go', a: { pid, uid: c.uid } }); } },
+FX[14003] = flip16(14003, 4, { on: { damaged: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); if (back16(c) && d.amt > 0 && dtHas(d, 'Nature') && t && t.type === 'Hero' && ctrlOf(s, t) !== pid) trig(s, { id: 14003, k: 'go', a: { pid, uid: c.uid } }); } },
     k: { go: (s, a) => mayPick(s, a.pid, tr('Bragvi Stormstein: 1 Naturschaden an Ziel-Ally?'), 'Bragvi Stormstein', targetCands(s, a.pid, { ally: true }), '14003:do', a),
         do: (s, a, v) => { if (v && findCharacter(s, a.uid)) dealDamage(s, { src: a.uid, tgt: v, amt: 1, dt: 'Nature' }); } } });
 // Caleb Pavish: "At the start of your turn, Caleb deals 1 nature damage to target hero."
@@ -172,7 +172,7 @@ FX[14013] = flip16(14013, 3, { aura: { watk: (s, src, sp, w) => back16(src) && c
 FX[14014] = flip16(14014, 4, { on: { damaged: (s, c, d, pid) => { if (back16(c) && d.tgt === c.uid && d.combat && d.amt > 0 && d.src && s.battle && s.battle.def === c.uid) trig(s, { id: 14014, k: 'go', a: { pid, uid: c.uid, src: d.src } }); } },
     k: { go: (s, a) => { if (findCharacter(s, a.uid) && findCharacter(s, a.src)) dealDamage(s, { src: a.uid, tgt: a.src, amt: 1, dt: 'Nature' }); } } });
 // Malaxia Wizwhirl: "When an opposing ally is dealt nature damage, Malaxia may deal 1 nature damage to target hero."
-FX[14015] = flip16(14015, 2, { on: { damaged: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); if (back16(c) && d.amt > 0 && d.dt === 'Nature' && t && isAllyLike(t) && ctrlOf(s, t) !== pid) trig(s, { id: 14015, k: 'go', a: { pid, uid: c.uid } }); } },
+FX[14015] = flip16(14015, 2, { on: { damaged: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); if (back16(c) && d.amt > 0 && dtHas(d, 'Nature') && t && isAllyLike(t) && ctrlOf(s, t) !== pid) trig(s, { id: 14015, k: 'go', a: { pid, uid: c.uid } }); } },
     k: { go: (s, a) => mayPick(s, a.pid, tr('Malaxia Wizwhirl: 1 Naturschaden an Ziel-Held?'), 'Malaxia Wizwhirl', targetCands(s, a.pid, { hero: true }), '14015:do', a),
         do: (s, a, v) => { if (v && findCharacter(s, a.uid)) dealDamage(s, { src: a.uid, tgt: v, amt: 1, dt: 'Nature' }); } } });
 // Rekwa Proudhorn: "Damage that Rekwa and allies you control would deal is unpreventable."
@@ -185,7 +185,7 @@ FX[14017] = flip16(14017, 4, { on: { startOfTurn: (s, c, d, pid) => { if (back16
 FX[14018] = flip16(14018, 3, { aura: { prevent: (s, src, sp, t, from, o, amt) => { if (!back16(src) || t.uid !== src.uid || !(amt > 0) || src.val16 === s.turn) return 0; src.val16 = s.turn; return 1; } } });
 // Vorix Zorbuzz: "If Vorix would deal melee damage, he deals that much nature damage +1 instead."
 FX[14019] = flip16(14019, 3);
-DMG_PRE.push((s, o) => { if (o.dt !== 'Melee' || !(o.amt > 0) || o.vorix16) return; const c = o.src && findCharacter(s, o.src); if (!back16(c) || c.id !== 14019) return; o.vorix16 = true; o.dt = 'Nature'; o.amt += 1; });
+DMG_PRE.push((s, o) => { if (!dtHas(o, 'Melee') || !(o.amt > 0) || o.vorix16) return; const c = o.src && findCharacter(s, o.src); if (!back16(c) || c.id !== 14019) return; o.vorix16 = true; o.dt = 'Nature'; o.amt += 1; });
 // Yuna Sunridge: "Mend 1"
 FX[14020] = flip16(14020, 3, { aura: { mend: (s, src, sp, c) => back16(src) && c.uid === src.uid ? 1 : 0 } });
 
@@ -215,7 +215,7 @@ onEvt('dmg', (s, d) => { if (!(d.amt > 0)) return; const src = d.src && findChar
     if (d.combat && src && src.type === 'Hero') (m.heroHit[d.tgt] = m.heroHit[d.tgt] || []).push(ctrlOf(s, src));
     if (src && isAllyLike(src)) m.used.push(src.uid);
     (d.weapons || []).forEach(u => m.used.push(u)); if (d.abilityUid) m.used.push(d.abilityUid);
-    if (src && isChar(src) && d.dt === 'Nature') m.nature[ctrlOf(s, src)] = true; });
+    if (src && isChar(src) && dtHas(d, 'Nature')) m.nature[ctrlOf(s, src)] = true; });
 const w16 = s => s.w16 && s.w16.turn === s.turn ? s.w16 : { heroHit: {}, used: [], nature: {} };
 const heroHitBy16 = (s, uid, pid) => (w16(s).heroHit[uid] || []).includes(pid);
 // angehängte Fähigkeit "At the start of your turn, your hero deals N <X> damage to attached <…>" (wie Icecrown, cardfx14.js)
@@ -268,7 +268,7 @@ FX[14032] = fxMix({ slots: tgtHero16(tr('Ziel-Held')), resolve: attachTo16,
 // DRUIDE (33–42)
 // ============================================================================
 // Earth and Moon: "If a hero or ally you control would deal arcane or nature damage, it deals that much +2 instead."
-FX[14033] = { aura: { dmgOut: (s, src, sp, from, t, o) => from && isChar(from) && ctrlOf(s, from) === sp && (o.dt === 'Arcane' || o.dt === 'Nature') ? 2 : 0 } };
+FX[14033] = { aura: { dmgOut: (s, src, sp, from, t, o) => from && isChar(from) && ctrlOf(s, from) === sp && (dtHas(o, 'Arcane') || dtHas(o, 'Nature')) ? 2 : 0 } };
 // Entangling Growth: "Attach to target opposing ally and exhaust it. Ongoing: Attached ally can't ready during its controller's ready step."
 FX[14034] = { slots: slotAlly(tr('Gegnerischer Ally'), true, { side: 'enemy' }), resolve: (s, it) => { attachTo16(s, it); const t = T1(s, it); if (t) exhaust(s, t); }, aura: { noReady: (s, src, sp, c) => !!src.attachedTo && c.uid === src.attachedTo } };
 // Faerie Fire: "Attach to target hero or ally. Ongoing: Attached character loses and can't have Stealth. <p> If attached character would be dealt damage, it's dealt that much +1 instead."
@@ -279,7 +279,7 @@ FX[14036] = fxMix({ resolve: (s, it) => extraRes16(s, it.pl, { may: true, exhaus
     stash16(tr('Held heilt 2'), (s, a) => { const h = heroOf(s, a.pid); if (h.damage > 0) heroHeal(s, a.pid, h.uid, 2); }, { ai: (s, pid) => heroOf(s, pid).damage > 0 }));
 // Mark of the Untamed: "Attach to target ally. Ongoing: Attached ally has +1 / +1 and Nature Resistance."
 FX[14037] = { slots: slotAlly(tr('Ziel-Ally'), false), resolve: attachTo16,
-    aura: { ...attachAura(1, 1), prevent: (s, src, sp, t, from, o, amt) => !!src.attachedTo && t.uid === src.attachedTo && o.dt === 'Nature' && !resistLost(s, t) ? amt : 0 } };
+    aura: { ...attachAura(1, 1), prevent: (s, src, sp, t, from, o, amt) => !!src.attachedTo && t.uid === src.attachedTo && dtHas(o, 'Nature') && !resistLost(s, t) ? amt : 0 } };
 // Nature's Fury: "Your hero deals X nature damage to target hero or ally, where X is the highest ATK among [Nature] cards you control."
 const natureMaxAtk16 = (s, pid) => natureInPlay16(s, pid).reduce((m, c) => Math.max(m, c.type === 'Weapon' ? weaponAtk(s, c, {}) : atkOf(s, c, {})), 0);
 FX[14038] = { slots: slotChar(tr('Ziel'), true), resolve: (s, it) => { const t = T(it)[0], x = natureMaxAtk16(s, it.pl); if (t && x > 0) heroDmg(s, it.pl, t, x, 'Nature'); } };
@@ -330,7 +330,7 @@ FX[14053] = { slots: (s, pid) => [{ label: tr('Ziel-Fähigkeit oder -Ausrüstung
 FX[14054] = { enterTrig: (s, c, pid) => trig(s, { id: 14054, k: 'go', a: { pid } }),
     k: { go: (s, a) => mayPick(s, a.pid, tr('Extinguish: Fähigkeit unterbrechen?'), 'Extinguish', chainCards(s, c => c.type === 'Ability'), '14054:do', a, u => { const i = s.chain.find(x => x.card && x.card.uid === u); return i && isFoePid(s, a.pid, i.pl) ? 5 : -10; }),
         do: (s, a, v) => { if (v) interruptUid(s, v); } },
-    aura: { prevent: (s, src, sp, t, from, o, amt) => t.uid === heroOf(s, sp).uid && MAGIC15.includes(o.dt) ? Math.min(1, amt) : 0 } };
+    aura: { prevent: (s, src, sp, t, from, o, amt) => t.uid === heroOf(s, sp).uid && dtAnyOf(o, MAGIC15) ? Math.min(1, amt) : 0 } };
 // Frost Wave: "Up to two target allies can't attack or exhaust this turn. Draw a card."
 FX[14056] = { slots: (s, pid) => [{ label: tr('Bis zu zwei Ziel-Allies'), cands: targetCands(s, pid, { ally: true }), min: 0, max: 2, harm: true }],
     resolve: (s, it) => { T(it).forEach(u => { const c = findCharacter(s, u); if (c) { addTM(c, { k: 'cantAttack', turn: s.turn }); addTM(c, { k: 'cantExhaust', turn: s.turn }); } }); drawCards(s, me(s, it.pl), 1); } };
@@ -492,7 +492,7 @@ FX[14097] = { resolve: (s, it) => { const p = me(s, it.pl), top = topN16(p, 3); 
 // Nature Resistance Totem: "When this card enters play, it deals 2 nature damage to target hero or ally. <p> Other friendly heroes and allies have Nature Resistance."
 FX[14099] = { enterTrig: (s, c, pid) => trig(s, { id: 14099, k: 'go', a: { pid, uid: c.uid } }),
     k: { go: (s, a) => mustPick(s, a.pid, tr('Nature Resistance Totem: 2 Naturschaden'), 'Nature Resistance Totem', targetCands(s, a.pid, { char: true }), '14099:do', a), do: (s, a, v) => { if (v && findCharacter(s, a.uid)) dealDamage(s, { src: a.uid, tgt: v, amt: 2, dt: 'Nature' }); } },
-    aura: { prevent: (s, src, sp, t, from, o, amt) => t.uid !== src.uid && isChar(t) && friendOf(s, t, sp) && o.dt === 'Nature' && !resistLost(s, t) ? amt : 0 } };
+    aura: { prevent: (s, src, sp, t, from, o, amt) => t.uid !== src.uid && isChar(t) && friendOf(s, t, sp) && dtHas(o, 'Nature') && !resistLost(s, t) ? amt : 0 } };
 // Rolling Thunder: "Your hero deals 3 nature damage to target hero or ally, plus an additional 3 for each equipment in that character's party."
 FX[14100] = { slots: slotChar(tr('Ziel'), true), resolve: (s, it) => { const t = T1(s, it); if (t) heroDmg(s, it.pl, t.uid, 3 + 3 * equipInParty16(s, t).length, 'Nature'); } };
 // Spiritual Return: "Put target [Fire], [Frost], or [Nature] ally from your graveyard into play if its cost is less than or equal to the number of resources you control. That ally enters play with damage equal to its [Health] -1."
@@ -601,7 +601,7 @@ FX[14128] = { powers: [{ key: 'ail', label: tr('Natur-Karte erschöpfen: Natursc
 // Aberration: Alister Cooper, Andrew Ulric, Fenton Guardmont, Garet Vice, Loriam Argos, Marcus Dominar, Savis Cindur
 for (const id of [14130, 14131, 14136, 14138, 14149, 14151, 14158]) FX[id] = ABERR16;
 // Aresha Thorncaller: "This ally has Nature Resistance while you control another ally."
-FX[14132] = { aura: { prevent: (s, src, sp, t, from, o, amt) => t.uid === src.uid && o.dt === 'Nature' && !resistLost(s, t) && ownAllyCount16(s, sp, c => c.uid !== src.uid) > 0 ? amt : 0 } };
+FX[14132] = { aura: { prevent: (s, src, sp, t, from, o, amt) => t.uid === src.uid && dtHas(o, 'Nature') && !resistLost(s, t) && ownAllyCount16(s, sp, c => c.uid !== src.uid) > 0 ? amt : 0 } };
 // Arisa Sarum: "Opponents can't place quests face up." (engine.js questFaceUpBlocked)
 FX[14133] = {};
 // Bella Wilder: "This ally has Ferocity while you control another [Nature] card."
@@ -702,7 +702,7 @@ FX[14179] = fxMix(TIM16, { powers: [actPow('ker', tr('Aus dem Kampf entfernen'),
 // Kloxx Dedrix: "Time is Money <p> [Activate] >>> Target ally can't attack this turn."
 FX[14181] = fxMix(TIM16, { powers: [actPow('klox', tr('Ziel-Ally kann in diesem Zug nicht angreifen'), { slots: slotAlly(tr('Ziel-Ally'), true), resolve: (s, it) => { const t = T1(s, it); if (t) addTM(t, { k: 'cantAttack', turn: s.turn }); } })] });
 // Mahna Lightsky: "Protector <p> This ally has Nature Resistance on opposing turns."
-FX[14183] = { aura: { prevent: (s, src, sp, t, from, o, amt) => t.uid === src.uid && o.dt === 'Nature' && s.activePlayer !== sp && !resistLost(s, t) ? amt : 0 } };
+FX[14183] = { aura: { prevent: (s, src, sp, t, from, o, amt) => t.uid === src.uid && dtHas(o, 'Nature') && s.activePlayer !== sp && !resistLost(s, t) ? amt : 0 } };
 // Neboz Tombwex: "Protector <p> On your turn: (5) >>> Put target equipment on the bottom of its owner's deck."
 FX[14184] = { powers: [{ key: 'neb', label: tr('Ziel-Ausrüstung unter das Deck'), cost: 5, myTurn: true, slots: (s, pid) => [{ label: tr('Ziel-Ausrüstung'), cands: targetCands(s, pid, { equipment: true }), harm: true }], resolve: (s, it) => { const t = T1(s, it); if (t) leavePlay(s, t, 'deckBottom', { destroyed: false }); } }] };
 // Onnekra Bloodfang: "Ferocity <p> This ally can attack only heroes."
@@ -805,7 +805,7 @@ FX[14226].k.st = (s, a, v) => { const c = v && findCharacter(s, v); if (c) addTM
 // Tattered Dreadmist Mantle: "If this equipment would prevent magical damage, it prevents that much +3 instead. <p> Stash: The next time target hero or ally would be dealt magical damage this turn, prevent it."
 FX[14227] = stash16(tr('Nächsten magischen Schaden am Ziel verhindern'), (s, a) => mustPick(s, a.pid, tr('Tattered Dreadmist Mantle: nächsten magischen Schaden verhindern'), 'Tattered Dreadmist Mantle', targetCands(s, a.pid, { char: true }), '14227:sh', a, u => ctrlOf(s, findCharacter(s, u)) === a.pid ? 2 : -2));
 FX[14227].k.sh = (s, a, v) => { const c = v && findCharacter(s, v); if (c) addTM(c, { k: 'shield', v: 1, whole: true, magic: true, turn: s.turn }); };
-ARMOR_PV_MODS.push((s, x, st) => x.id === 14227 && active(s, x) && MAGIC15.includes(st.dt) ? 3 : 0);
+ARMOR_PV_MODS.push((s, x, st) => x.id === 14227 && active(s, x) && dtAnyOf(st, MAGIC15) ? 3 : 0);
 // Wyrmwing Treads: "(1), Exhaust a Dragonkin you control >>> Ready target exhausted ally."
 const dragonkinReady16 = (s, pid) => partyOf(me(s, pid)).filter(c => ctrlOf(s, c) === pid && isDragonkin16(c) && !c.exhausted && !cantExhaust(s, c));
 FX[14228] = { powers: [{ key: 'treads', label: tr('Dragonkin erschöpfen: erschöpften Ally bereit machen'), cost: 1, canUse: (s, pid) => dragonkinReady16(s, pid).length > 0 || tr('Kein bereiter Dragonkin'),
@@ -931,5 +931,10 @@ FX[14270] = { powers: [actPow('isles', tr('Eigener Goblin: Assault 1 je eigener 
 // ---------------------------------------------------------------- von Hand umzusetzen (siehe Bericht)
 Object.assign(CARD_ISSUES, {
     14052: 'Wyvern Sting: "can\'t attack or exhaust unless its controller pays (2)" – Erschöpfen nur gegen Bezahlung (Schützen, [Activate], Kosten anderer Karten) kennt die Engine nicht.',   // Wyvern Sting
-    14057: 'Frostfire Bolt: Frostfire-Schaden zählt zugleich als Frost- und Feuerschaden – die Engine kennt nur eine Schadensart je Schaden.',   // Frostfire Bolt
 });
+
+// Frostfire Bolt: "Your hero deals 2 unpreventable frostfire damage to target ally. This turn, an ally dealt damage this way can't attack or exhaust,
+// and loses and can't have powers. (Frostfire damage counts as both frost and fire.)" – zwei Schadensarten in einem Paket (CR 408.3a): dt + dt2
+FX[14057] = { slots: (s, pid) => [{ label: tr('Ziel-Ally'), cands: targetCands(s, pid, { ally: true }), harm: true }],
+    resolve: (s, it) => { const t = T(it, 0)[0]; if (t) heroDmg(s, it.pl, t, 2, 'Frost', { dt2: 'Fire', unprev: true, after: { k: '14057:hit', a: { uid: t } } }); },
+    k: { hit: (s, a) => { if (!(a.dealt > 0)) return; const c = findCharacter(s, a.uid); if (c) ['cantAttack', 'cantExhaust', 'noPowers'].forEach(k => addTM(c, { k, turn: s.turn })); } } };

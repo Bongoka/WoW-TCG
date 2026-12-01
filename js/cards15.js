@@ -276,7 +276,7 @@ Ab(3705,"Blood Strike",1,'Death Knight',null,"Your hero deals 2 melee damage to 
 Ab(3706,"Death Coil",3,'Death Knight',null,"Your hero deals 3 shadow damage to target hero or ally. <p> Ready a Ghoul you control.",{set:20,num:6,rarity:'Uncommon'});
 Ab(3707,"Death Grip",2,'Death Knight',null,"Ongoing: [Activate] >>> This turn, target opposing hero or ally must attack if able and can attack only your hero if able.",{set:20,num:7,rarity:'Uncommon',instant:true,ongoing:true});
 Ab(3708,"Frost Presence",5,'Death Knight',null,"Ongoing: Opposing cards and effects must target your hero if able. <p> Your hero has +10 [Health] and Protector.",{set:20,num:8,rarity:'Uncommon',ongoing:true});
-Ab(3709,"Icy Touch",3,'Death Knight',null,"Attach to target hero. <p> Ongoing: At the start of your turn, your hero deals 1 frost damage to attached hero. <p> Allies in attached hero's party have -1 ATK.",{set:20,num:9,rarity:'Uncommon',attach:true,instant:true,ongoing:true});
+Ab(3709,"Icy Touch",3,'Death Knight',null,"Attach to target hero. <p> Ongoing: At the start of your turn, your hero deals 1 frost damage to attached hero. <p> Allies in attached hero's party have -1 ATK.",{set:20,num:9,rarity:'Uncommon',attach:true,ongoing:true});
 Ab(3710,"Mind Freeze",4,'Death Knight',null,"Interrupt target ability or ally. If you do, exhaust all of its controller's resources.",{set:20,num:10,rarity:'Uncommon',instant:true});
 Ab(3711,"Plague Strike",2,'Death Knight',null,"Attach to target hero. <p> Ongoing: At the start of your turn, your hero deals 1 shadow damage to attached hero. <p> When damage is dealt this way, target ally in attached hero's party has -1 [Health] this turn.",{set:20,num:11,rarity:'Uncommon',attach:true,ongoing:true});
 Ab(3712,"Raise Dead",4,'Death Knight',null,"Ongoing: At the end of your turn, if you control no Ghouls, you may remove target ally in a graveyard from the game. If you do, put a 3 [Melee] / 3 [Health] Ghoul ally token into play.",{set:20,num:12,rarity:'Rare',ongoing:true});
@@ -289,7 +289,7 @@ A(3718,"Rantuko Grimtouch",1,1,'Shadow',2,'Horde',"Tauren","Death Knight","When 
 A(3719,"Tal'zin",4,4,'Melee',3,'Horde',"Troll","Death Knight","Protector <p> When you strike with a weapon, you may ready this ally.",{set:20,num:19,rarity:'Common',allyTypes:["Troll","Death Knight"],protector:true});
 A(3720,"Vanessa Fairgraves",3,3,'Frost',3,'Horde',"Undead","Death Knight","When this ally is destroyed, put a 3 [Melee] / 3 [Health] Ghoul ally token into play.",{set:20,num:20,rarity:'Common',allyTypes:["Undead","Death Knight"]});
 Ar(3721,"Greathelm of the Scourge Champion",2,2,'Plate','Head','Dk',"When this armor is destroyed, you may put it from its owner's graveyard into his hand at the start of the next turn.",{set:20,num:21,rarity:'Uncommon'});
-W(3722,"Greatsword of the Ebon Blade",5,5,2,'Sword','Melee','Dk',"When this weapon enters play, at the start of the next turn, destroy it unless you pay (3).",{set:20,num:22,rarity:'Rare',twoHanded:true});
+W(3722,"Greatsword of the Ebon Blade",2,5,2,'Sword','Melee','Dk',"When this weapon enters play, at the start of the next turn, destroy it unless you pay (3).",{set:20,num:22,rarity:'Rare',twoHanded:true});
 W(3723,"Runed Soulblade",4,4,2,'Sword','Melee','Dk',"When this weapon enters play, you may destroy an ally you control. If you do, your hero deals shadow damage equal to that ally's ATK to target ally.",{set:20,num:23,rarity:'Uncommon',twoHanded:true});
 Q(3724,"Betrayal",'Neutral',1,"On your turn: Destroy an ally you control and pay (1) to complete this quest. <p> Reward: Draw a card.",{set:20,num:24,rarity:'Common'});
 Q(3725,"Darkness Calling",'Neutral',3,"Pay (3) to complete this quest. <p> Reward: Draw two cards, then discard a card.",{set:20,num:25,rarity:'Common'});
@@ -304,7 +304,7 @@ const OCR20 = {
 3706:["Ability—Unholy","Your hero deals 3 shadow damage to target hero or ally. <p> Ready a Ghoul you control."],
 3707:["Instant Ability—Unholy","Ongoing: [Activate] >>> This turn, target opposing hero or ally must attack if able and can attack only your hero if able."],
 3708:["Ability—Frost, Presence (1)","Ongoing: Opposing cards and effects must target your hero if able. <p> Your hero has +10 [Health] and Protector."],
-3709:["Instant Ability—Frost Disease","Attach to target hero. <p> Ongoing: At the start of your turn, your hero deals 1 frost damage to attached hero. <p> Allies in attached hero's party have -1 ATK."],
+3709:["Ability—Frost Disease","Attach to target hero. <p> Ongoing: At the start of your turn, your hero deals 1 frost damage to attached hero. <p> Allies in attached hero's party have -1 ATK."],
 3710:["Instant Ability—Frost","Interrupt target ability or ally. If you do, exhaust all of its controller's resources."],
 3711:["Ability—Unholy Disease","Attach to target hero. <p> Ongoing: At the start of your turn, your hero deals 1 shadow damage to attached hero. <p> When damage is dealt this way, target ally in attached hero's party has -1 [Health] this turn."],
 3712:["Ability—Unholy","Ongoing: At the end of your turn, if you control no Ghouls, you may remove target ally in a graveyard from the game. If you do, put a 3 [Melee] / 3 [Health] Ghoul ally token into play."],

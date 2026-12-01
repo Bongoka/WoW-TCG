@@ -53,7 +53,7 @@ const raceIs = r => c => (c.allyTypes || []).includes(r) || c.race === r || (c.r
 const chooseResist = id => ({ enter: (s, c, pid) => ask(s, { pid, prompt: tr`${CARDS[id].name}: Welche Resistenz?`, src: CARDS[id].name,
         opts: ['Arcane', 'Fire', 'Frost', 'Nature', 'Shadow'].map(dt => ({ label: dtName(dt), v: dt, ai: foeDtWeight(s, pid, dt) })), k: `${id}:res`, a: { uid: c.uid } }),
     k: { res: (s, a, v) => { const c = findCharacter(s, a.uid); if (c) c.resist9 = v; } },
-    aura: { prevent: (s, src, sp, t, from, o, amt) => t.uid === src.uid && src.resist9 && o.dt === src.resist9 && !resistLost(s, t) ? amt : 0 } });
+    aura: { prevent: (s, src, sp, t, from, o, amt) => t.uid === src.uid && src.resist9 && dtHas(o, src.resist9) && !resistLost(s, t) ? amt : 0 } });
 // KI: welche Schadensart der Gegner am meisten hat
 function foeDtWeight(s, pid, dt) { const o = foe(s, pid); return [o.hero, ...o.allies].filter(c => c.atkType === dt).length + o.hand.filter(c => new RegExp(dt.toLowerCase() + ' damage').test(c.text || '')).length * 0.5; }
 // Ausgelöste Wirkung beim Betreten des Spiels als eigener Kettenlink
@@ -183,7 +183,7 @@ FX[7027] = { resolve: (s, it) => q(s, { op: 'call', k: '7027:pick', a: { pid: it
 FX[7028] = fxMix({ alt: TRAP }, onEnter(7028, 'hit'), { k: { hit: (s, a) => { if (!s.battle) return; const att = findCharacter(s, s.battle.att); if (att && !untargetableBy(s, att, a.pid)) mustPick(s, a.pid, tr('Hissy: 1 Naturschaden an Ziel-Angreifer'), 'Hissy', [att.uid], '7028:do', a); },
     do: (s, a, v) => { if (v && findCharacter(s, a.uid)) dealDamage(s, { src: a.uid, tgt: v, amt: 1, dt: 'Nature' }); } } });
 FX[7029] = { slots: (s, pid) => [{ label: tr('Ziel-Held'), cands: targetCands(s, pid, { hero: true }), harm: true }], resolve: (s, it) => { it.attachTo = T(it)[0]; },
-    aura: { dmgIn: (s, src, sp, t, from, o) => t.uid === src.attachedTo && o.dt === 'Ranged' ? 1 : 0 } };
+    aura: { dmgIn: (s, src, sp, t, from, o) => t.uid === src.attachedTo && dtHas(o, 'Ranged') ? 1 : 0 } };
 FX[7031] = { resolve: (s, it) => addPE(s, it.pl, { k: 'snipe9' }) };
 // Allies melden ihr Eintreten als 'allyEnters', Ausrüstung und Fähigkeiten als 'entersPlay' – Snipe hörte nur auf
 // 'entersPlay' und zerstörte so nie einen Ally (fand die Prüfung der Antwort-Zeitpunkte)
@@ -207,7 +207,7 @@ FX[7037] = { slots: (s, pid) => [{ label: tr('Karte auf der Kette'), cands: chai
 FX[7038] = { resolve: (s, it) => addPE(s, it.pl, { k: 'handInstant' }) };
 onEvt('cardPlayed', (s, d) => pes(s, d.pid, 'handInstant').forEach(m => { if (m.turn === s.turn && d.card.id !== 7038) m.used = true; }));
 FX[7039] = { slots: (s, pid) => [{ label: tr('Ziel-Held'), cands: targetCands(s, pid, { hero: true }), harm: true }], resolve: (s, it) => { it.attachTo = T(it)[0]; },
-    on: { dmg: (s, c, d, pid) => { if (d.tgt === c.attachedTo && d.dt === 'Fire' && d.amt > 0) trig(s, { id: 7039, k: 'add', a: { uid: c.uid } }); },
+    on: { dmg: (s, c, d, pid) => { if (d.tgt === c.attachedTo && dtHas(d, 'Fire') && d.amt > 0) trig(s, { id: 7039, k: 'add', a: { uid: c.uid } }); },
           startOfTurn: (s, c, d, pid) => { if (d.pid === pid && ((c.counters || {}).inferno || 0) > 0) trig(s, { id: 7039, k: 'burn', a: { pid, uid: c.uid } }); } },
     k: { add: (s, a) => addCounter(s, findCharacter(s, a.uid), 'inferno', 1),
         burn: (s, a) => { const c = findCharacter(s, a.uid); if (c && c.attachedTo) heroDmg(s, a.pid, c.attachedTo, (c.counters || {}).inferno || 0, 'Fire'); } } };
@@ -660,7 +660,7 @@ FX[7224] = { selfCost: (s, pid) => -alliesOf(me(s, pid)).filter(a => a.atkType =
 onEvt('endOfTurn', (s, d) => { s.lastTurnPid9 = d.pid; });
 FX[7225] = { on: { startOfTurn: (s, c, d) => { if (s.lastTurnPid9 && s.lastTurnPid9 !== d.pid) trig(s, { id: 7225, k: 'extra', a: { pid: d.pid } }); } },
     k: { extra: (s, a) => { s.extraTurn = { pid: a.pid }; L(s, tr`⏳ Continuum Blade: ${me(s, a.pid).hero.name} erhält nach diesem Zug einen zusätzlichen Zug.`, '', a.pid); } } };
-FX[7226] = { aura: { prevent: (s, src, sp, t, from, o, amt) => isAllyLike(t) && ctrlOf(s, t) === sp && o.dt === 'Frost' ? amt : 0 } };
+FX[7226] = { aura: { prevent: (s, src, sp, t, from, o, amt) => isAllyLike(t) && ctrlOf(s, t) === sp && dtHas(o, 'Frost') ? amt : 0 } };
 FX[7227] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 7227, k: 'add', a: { uid: c.uid } }); } }, k: { add: (s, a) => addCounter(s, findCharacter(s, a.uid), 'spell', 1) },
     aura: { dmgOut: (s, src, sp, from) => from && from.uid === heroOf(s, sp).uid ? ((src.counters || {}).spell || 0) : 0 } };
 FX[7228] = { engine: true };

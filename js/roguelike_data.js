@@ -2049,7 +2049,7 @@
             id: 'inferno', name: 'Inferno', rarity: 'rare', price: 120,
             text: 'Dein Feuerschaden ist um 1 erhöht.',
             dmgPre: (s, o) => {
-                if (o.dt !== 'Fire' || o.amt <= 0) return;
+                if (!dtHas(o, 'Fire') || o.amt <= 0) return;
                 const src = o.src ? findCharacter(s, o.src) : null;
                 if (src && ctrlOf(s, src) === 1) o.amt += 1;
             }
@@ -2290,7 +2290,7 @@
             id: 'sniper', name: 'Scharfschütze', cat: 'Fernkampf', rarity: 'rare', price: 120,
             text: 'Dein Fernkampfschaden ist um 1 erhöht. Allies mit Long-Range haben +1 Angriff.',
             dmgPre: (s, o) => {
-                if (o.dt !== 'Ranged' || o.amt <= 0 || !o.src) return;
+                if (!dtHas(o, 'Ranged') || o.amt <= 0 || !o.src) return;
                 const src = findCharacter(s, o.src);
                 if (src && ctrlOf(s, src) === 1) o.amt += 1;
             },
@@ -2372,12 +2372,12 @@
             id: 'eternalflame', name: 'Ewige Flamme', cat: 'Schaden über Zeit', rarity: 'rare', price: 120,
             text: 'Dein Feuerschaden ist um 1 erhöht. Einmal pro Zug: Wenn du Feuerschaden zufügst, erleidet das Ziel 1 weiteren Schaden.',
             dmgPre: (s, o) => {
-                if (o.dt !== 'Fire' || o.amt <= 0 || !o.src) return;
+                if (!dtHas(o, 'Fire') || o.amt <= 0 || !o.src) return;
                 const src = findCharacter(s, o.src);
                 if (src && ctrlOf(s, src) === 1) o.amt += 1;
             },
             damaged: (s, d) => {
-                if (!d || d.spid !== 1 || d.dt !== 'Fire' || !(d.amt > 0) || flag(s, 't:eflame') || !d.tgt) return;
+                if (!d || d.spid !== 1 || !dtHas(d, 'Fire') || !(d.amt > 0) || flag(s, 't:eflame') || !d.tgt) return;
                 setFlag(s, 't:eflame');
                 q(s, { op: 'call', k: 'E:rlpingUid', a: { uid: d.tgt, amt: 1, dt: 'Fire' } });
             }
@@ -2544,12 +2544,12 @@
             id: 'frostbite', name: 'Frostbiss', cat: 'Frost', rarity: 'rare', price: 110,
             text: 'Dein Frostschaden ist um 1 erhöht. Einmal pro Zug: Ein Ally, der Frostschaden erleidet, wird erschöpft.',
             dmgPre: (s, o) => {
-                if (o.dt !== 'Frost' || o.amt <= 0 || !o.src) return;
+                if (!dtHas(o, 'Frost') || o.amt <= 0 || !o.src) return;
                 const src = findCharacter(s, o.src);
                 if (src && ctrlOf(s, src) === 1) o.amt += 1;
             },
             damaged: (s, d) => {
-                if (!d || d.spid !== 1 || d.dt !== 'Frost' || flag(s, 't:frostbite')) return;
+                if (!d || d.spid !== 1 || !dtHas(d, 'Frost') || flag(s, 't:frostbite')) return;
                 const t = findCharacter(s, d.tgt);
                 if (t && t.type === 'Ally') { setFlag(s, 't:frostbite'); exhaust(s, t); }
             }
@@ -2558,12 +2558,12 @@
             id: 'toxic', name: 'Giftgrün', cat: 'Natur', rarity: 'common', price: 95,
             text: 'Dein Naturschaden ist um 1 erhöht. Einmal pro Zug: Wenn du Naturschaden zufügst, heile 1 Schaden von deinem Helden.',
             dmgPre: (s, o) => {
-                if (o.dt !== 'Nature' || o.amt <= 0 || !o.src) return;
+                if (!dtHas(o, 'Nature') || o.amt <= 0 || !o.src) return;
                 const src = findCharacter(s, o.src);
                 if (src && ctrlOf(s, src) === 1) o.amt += 1;
             },
             damaged: (s, d) => {
-                if (!d || d.spid !== 1 || d.dt !== 'Nature' || !(d.amt > 0) || flag(s, 't:toxic')) return;
+                if (!d || d.spid !== 1 || !dtHas(d, 'Nature') || !(d.amt > 0) || flag(s, 't:toxic')) return;
                 setFlag(s, 't:toxic'); healHeroFor(s, 1, 1);
             }
         },
@@ -2571,7 +2571,7 @@
             id: 'shadowlink', name: 'Schattenband', cat: 'Schatten', rarity: 'rare', price: 115,
             text: 'Einmal pro Zug: Wenn du Schattenschaden zufügst, heile bis zu 3 Schaden von deinem Helden.',
             damaged: (s, d) => {
-                if (!d || d.spid !== 1 || d.dt !== 'Shadow' || !(d.amt > 0) || flag(s, 't:shadowlink')) return;
+                if (!d || d.spid !== 1 || !dtHas(d, 'Shadow') || !(d.amt > 0) || flag(s, 't:shadowlink')) return;
                 setFlag(s, 't:shadowlink'); healHeroFor(s, 1, Math.min(3, d.amt));
             }
         },
@@ -2579,12 +2579,12 @@
             id: 'holylight', name: 'Heiliges Licht', cat: 'Heilig', rarity: 'common', price: 95,
             text: 'Dein Heiligschaden ist um 1 erhöht. Einmal pro Zug: Wenn du Heiligschaden zufügst, heile 1 Schaden von deinem Helden.',
             dmgPre: (s, o) => {
-                if (o.dt !== 'Holy' || o.amt <= 0 || !o.src) return;
+                if (!dtHas(o, 'Holy') || o.amt <= 0 || !o.src) return;
                 const src = findCharacter(s, o.src);
                 if (src && ctrlOf(s, src) === 1) o.amt += 1;
             },
             damaged: (s, d) => {
-                if (!d || d.spid !== 1 || d.dt !== 'Holy' || !(d.amt > 0) || flag(s, 't:holylight')) return;
+                if (!d || d.spid !== 1 || !dtHas(d, 'Holy') || !(d.amt > 0) || flag(s, 't:holylight')) return;
                 setFlag(s, 't:holylight'); healHeroFor(s, 1, 1);
             }
         },
@@ -2957,7 +2957,7 @@
             damaged: (s, d) => {
                 if (!d || d.spid !== 1 || !(d.amt > 0) || flag(s, 't:devast')) return;
                 const list = s.rl.dts || (s.rl.dts = []);
-                for (const t of dtList(d.dt)) if (list.indexOf(t) < 0) list.push(t);
+                for (const t of [...dtList(d.dt), ...dtList(d.dt2)]) if (list.indexOf(t) < 0) list.push(t);
                 if (list.length >= 3) { setFlag(s, 't:devast'); drawFor(s, 1, 2); healHeroFor(s, 1, 2); }
             }
         },

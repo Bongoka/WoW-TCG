@@ -8,6 +8,8 @@
 // ============================================================================
 const CHANGELOG = {
     top: [
+        ['2026-12-01', 'Neues Set: War of the Elements (211 Karten) – Elementarfürsten, Helden mit Rückseite, Stash, Aberration, Time is Money und die drei Loot-Karten',
+                       'New set: War of the Elements (211 cards) – Elemental Lords, flip heroes, Stash, Aberration, Time is Money and the three loot cards'],
         ['2026-11-29', 'Neuer Custom-Dungeon: Scholomance – Darkmaster Gandling in vier Stufen, Rattlegore, Jandice Barov, Instructor Chillheart und Lilian Voss, 36 Karten plus Tokens, fünf Schwierigkeitsstufen bis Mythic+',
                        'New custom dungeon: Scholomance – Darkmaster Gandling in four levels, Rattlegore, Jandice Barov, Instructor Chillheart and Lilian Voss, 36 cards plus tokens, five difficulty modes up to Mythic+'],
         ['2026-11-28', 'Neuer Custom-Dungeon: Wailing Caverns – Lord Serpentis, Mutanus der Verschlinger und Naralex, 40 Karten plus Tokens, fünf Schwierigkeitsstufen bis Mythic+',
@@ -68,6 +70,16 @@ const CHANGELOG = {
                        'First version: Heroes of Azeroth against the CPU'],
     ],
     days: [
+        ['2026-12-01', [
+            ['Schaden mit zwei Schadensarten: Schattenfeuer (Fel Flame) und Frostfeuer (Frostfire Bolt) zählen als beide Arten – für Erhöhungen, Resistenzen und Auslöser; Fel Flame, Frostfire Bolt und Tyrygosa („sofort ohne Kosten spielen“) jetzt voll spielbar',
+             'Damage with two damage types: shadowfire (Fel Flame) and frostfire (Frostfire Bolt) count as both types – for increases, resistances and triggers; Fel Flame, Frostfire Bolt and Tyrygosa (“play it immediately without paying its cost”) now fully playable'],
+            ['Flickers from the Past repariert: die Ongoing-Fähigkeiten kommen jetzt richtig ins Spiel (Heldenreihe bzw. angehängt an eine gewählte Karte) statt als Allies sofort zu sterben; bei der Auswahl zählen die Gesamtkosten gegen deine Ressourcen',
+             'Flickers from the Past fixed: the Ongoing abilities now enter play properly (hero row, or attached to a chosen card) instead of dying at once as allies; the selection now checks total cost against your resources'],
+            ['War of the Elements spielbar: alle 211 Karten genau nach Kartentext; Talentkarten der neuen Art („Feral Talent …“) gelten als Deckbau-Regel',
+             'War of the Elements playable: all 211 cards work exactly as printed; new-style Talent cards (“Feral Talent …”) are a deckbuilding rule'],
+            ['Karten-Fixes nach der Card Reference von 2013: Greatsword of the Ebon Blade kostet 2 (statt 5), Polished Breastplate of Valor 3 (statt 4), Prized Beastmaster\'s Mantle 4 (statt 3); Icy Touch ist kein Instant mehr',
+             'Card fixes from the 2013 Card Reference: Greatsword of the Ebon Blade costs 2 (was 5), Polished Breastplate of Valor 3 (was 4), Prized Beastmaster\'s Mantle 4 (was 3); Icy Touch is no longer instant'],
+        ]],
         ['2026-11-30', [
             ['Leben und Angriff auf Karten eindeutiger: erhöhte Werte grün, verringerte Werte und Schaden rot; hat ein Ally Schaden und gleichzeitig Extra-Leben, steht dort „aktuell/maximal“ (z. B. 3/6)',
              'Health and attack on cards are clearer: increased values green, reduced values and damage red; if an ally has damage and extra health at the same time, it shows "current/maximum" (e.g. 3/6)'],
