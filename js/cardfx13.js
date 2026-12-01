@@ -428,9 +428,10 @@ FX[12151] = fxMix(mountFx(12151, 'go'), { k: { go: (s, a) => addTM(heroOf(s, a.p
 FX[12152] = { mendN: (s, c) => (c.damage || 0) > 0 ? 2 : 0 };
 FX[12153] = fxMix(deathRattle((s, a) => ask(s, { pid: a.pid, prompt: tr('Uruka the Cutthroat: Kartenart wählen?'), src: 'Uruka the Cutthroat', opts: [...KIND3.map(o => ({ ...o, ai: foe(s, a.pid).hand.filter(c => kindOf12(c, o.v)).length })), { label: tr('Nichts'), v: 0, ai: 0 }], k: '12153:drk', a, auto: false })),
     { on: { damaged: (s, c, d, pid) => { if (d.tgt === c.uid && d.amt > 0) trig(s, { id: 12153, k: 'rev', a: { pid } }); } },
-      k: { rev: (s, a) => { const o = foe(s, a.pid); L(s, tr`${o.hero.name} zeigt seine Hand: ${o.hand.map(c => c.name).join(', ') || '–'}`, '', a.pid); showHand(s, a.pid, o.id, 'Uruka the Cutthroat'); },
-        drk: (s, a, v) => { if (!v) return; const o = foe(s, a.pid); L(s, tr`${o.hero.name} zeigt seine Hand: ${o.hand.map(c => c.name).join(', ') || '–'}`, '', a.pid); const n = o.hand.filter(c => kindOf12(c, v)).length;
-            const u = gyCard(s, a.uid); for (let i = 0; i < n; i++) dealDamage(s, { src: a.uid, tgt: o.hero.uid, amt: 1, dt: 'Melee' }); } } });
+      // "reveals his hand" = für alle sichtbar (CR 415.7a) → Aufdeck-Anzeige wie Pick Pocket, nicht nur Log
+      k: { rev: (s, a) => FX[12153].reveal(s, a), drk: (s, a, v) => { if (!v) return; const o = FX[12153].reveal(s, a); const n = o.hand.filter(c => kindOf12(c, v)).length;
+            for (let i = 0; i < n; i++) dealDamage(s, { src: a.uid, tgt: o.hero.uid, amt: 1, dt: 'Melee' }); } },
+      reveal: (s, a) => { const o = foe(s, a.pid); s._hidden = true; L(s, tr`👁 ${o.hero.name} deckt seine Hand auf: ${o.hand.map(c => c.name).join(', ') || '–'}`); fxReveal(s, o.id, o.hand, 'Uruka the Cutthroat', 'hand', { to: 'hand' }); return o; } });
 NO_POWERS.push((s, c) => { if (c.type !== 'Ability') return false; const pid = ctrlOf(s, c); if (!pid) return false; return foe(s, pid).allies.some(a => a.id === 12154 && !polymorphed(s, a)); });
 FX[12155] = { on: { exhausted: (s, c, d, pid) => { if (d.uid === c.uid && c.zugna13 !== s.turn) { c.zugna13 = s.turn; trig(s, { id: 12155, k: 'go', a: { pid, uid: c.uid } }); } } },
     k: { go: (s, a) => { if (getReadyRes(me(s, a.pid)) >= 1) yesNo(s, a.pid, tr('Zugna: (1) bezahlen und bereit machen?'), 'Zugna, Windseer Apprentice', '12155:do', a, true); },

@@ -75,6 +75,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-01', [
+            ['Uruka the Cutthroat: Die Hand des Gegners wird jetzt wirklich aufgedeckt (beim Schaden und beim Death Rattle), nicht nur im Log genannt',
+             'Uruka the Cutthroat: the opponent’s hand is now actually revealed (when damaged and on Death Rattle), not just listed in the log'],
             ['Deck-Rangliste: die besten Decks (CPU gegen CPU) tragen ein kleines Siegel an der Deck-Box – Gold (Top 5 %), Silber (bis 12 %), Bronze (bis 20 %); neue Decks lassen sich mit „Neue Decks einordnen“ gegen das bestehende Feld einstufen, ohne kompletten Lauf',
              'Deck ranking: the best decks (CPU vs CPU) carry a small seal on their deck box – gold (top 5 %), silver (up to 12 %), bronze (up to 20 %); new decks can be rated against the existing field with “Rate new decks”, without a full run'],
             ['CPU nutzt Invocation: aktiviert sie mit genug Ressourcen und zieht dann mit jeder übrigen Ressource (vorher praktisch nie genutzt)',

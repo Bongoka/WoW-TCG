@@ -3999,6 +3999,12 @@ function runRuleTests() {
         s = mk(true); P(s, 2).hand = []; hand(s, 2, 6109); hand(s, 2, 4118);
         FX[2071].k.named(s, { pid: 1, opp: 2 }, 'Pummel'); process(s); autoResolve(s);
         r = revs(s); assert(r.length === 1 && r[0].kind === 'hand' && r[0].pid === 2 && r[0].ids.length === 2, 'Pick Pocket: ' + JSON.stringify(r));
+        // Uruka the Cutthroat: Death Rattle deckt die Hand auf (vor dem Schaden), 1 Schaden je Fähigkeit
+        s = mk(true); P(s, 2).hand = []; hand(s, 2, 6109); hand(s, 2, 4118); const urk = put(s, 1, 12153); const hp0 = P(s, 2).hero.damage || 0;
+        FX[12153].k.drk(s, { pid: 1, uid: urk.uid }, 'ability'); process(s); autoResolve(s); r = revs(s);
+        assert(r.length === 1 && r[0].kind === 'hand' && r[0].pid === 2 && r[0].ids.length === 2, 'Uruka Death Rattle: ' + JSON.stringify(r));
+        assert(s.fxq.indexOf(r[0]) < Math.max(0, s.fxq.findIndex(e => e.t === 'dmg')) || s.fxq.findIndex(e => e.t === 'dmg') < 0, 'Uruka: Anzeige erst nach dem Schaden');
+        assert((P(s, 2).hero.damage || 0) - hp0 === 2, 'Uruka: nicht 2 Schaden bei 2 Fähigkeiten auf der Hand');
         // Sayge / Darkmoon Card: Madness (dmfRemoveTop): oberste Karte des Gegners offen entfernt
         s = mk(true); dmfRemoveTop(s, 1, 'Sayge'); r = revs(s);
         assert(r.length === 1 && r[0].pid === 2 && r[0].ids[0] === 11104 && r[0].kind === 'removed', 'Sayge: ' + JSON.stringify(r));
