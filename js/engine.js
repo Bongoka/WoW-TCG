@@ -2114,7 +2114,11 @@ function equipEnterCounters(c) { const f = FX[c.id]; if (f && f.enterCounters) c
 function T(it, i = 0) { return (it.targets && it.targets[i]) || []; }
 function T1(s, it, i = 0) { const u = T(it, i)[0]; return u ? findCharacter(s, u) : null; }
 
-EK.asEntered = (s, a) => { resolveCard(s, { ...a.it, card: { ...a.it.card, ...(a.set || {}) } }); };   // Kopie: a.it kann mit KI-Simulationen geteilt sein
+EK.asEntered = (s, a) => { const card = { ...a.it.card, ...(a.set || {}) };   // Kopie: a.it kann mit KI-Simulationen geteilt sein
+    if (a.it.put) putIntoPlay(s, card, a.it.pl, { ...a.it.o, asEntered: true }); else resolveCard(s, { ...a.it, card }); };
+// "As this … enters play" gilt auch beim Ins-Spiel-Bringen ohne Spielen (CR 710.1/710.1a: jeder Weg ins Spiel) – erst wählen, dann putIntoPlay erneut
+function putAsEnters(s, c, pid, o) { const f = FX[c.id]; if (!f || !f.asEnters || o.asEntered || c.type === 'Ability') return false;
+    f.asEnters(s, { kind: 'card', pl: pid, card: c, targets: null, extra: {}, asEntered: true, put: true, o }); return true; }   // Kopie: a.it kann mit KI-Simulationen geteilt sein
 function resolveCard(s, it) {
     const p = getPlayer(s, it.pl), c = it.card, f = fx(c);
     s.resolvingCard = { uid: c.uid, id: c.id, pl: it.pl };
@@ -2827,6 +2831,7 @@ EK.circleDo = (s, a, v) => {
 // Je Kartentyp an die richtige Stelle (710.1c): Allies in die Ally-Reihe, Ausrüstung und Fähigkeiten ohne Anhängen in die Heldenreihe,
 // Anhänge an eine Karte im Spiel – o.host, wenn der Kartentext sie vorgibt ("attached to target ally"), sonst wählt der Controller (400.3).
 function putIntoPlay(s, c, pid, o = {}) {
+    if (putAsEnters(s, c, pid, o)) return;
     if (c.type === 'Weapon' || c.type === 'Armor' || c.type === 'Item') { equipIntoPlay(s, c, pid, o); return; }
     if (c.type === 'Ability' && !c.totem) { abilityIntoPlay(s, c, pid, o); return; }
     const p = getPlayer(s, pid);
@@ -2843,6 +2848,7 @@ function putIntoPlay(s, c, pid, o = {}) {
     if (f.enter) asTrigger(s, c, pid, () => f.enter(s, c, pid, null));
 }
 function equipIntoPlay(s, c, pid, o = {}) {
+    if (putAsEnters(s, c, pid, o)) return;
     const p = getPlayer(s, pid), f = fx(c); c.owner = c.owner || pid; c.joinedTurn = s.turn;
     equipEnterCounters(c); (c.type === 'Weapon' ? p.hero.weapons : p.hero.armors).push(c); c.exhausted = !!(o.exhausted || f.entersExhausted);
     L(s, tr`✨ ${c.name}`, '', pid);

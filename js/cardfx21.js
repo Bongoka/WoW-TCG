@@ -1092,25 +1092,29 @@ const ctrlCards21 = (s, pid) => [...nonHeroCards(s, me(s, pid)).filter(c => ctrl
 const destroyAny21 = (s, u) => { const l = locate(s, u); if (!l) return false; if (l.zone === 'resource') return destroyResource(s, u) !== false; const c = findCharacter(s, u); return !!c && destroy(s, c); };
 const cardAi21 = (s, u) => { const l = locate(s, u) || {}; if (l.zone === 'resource') return l.res.exhausted ? 2 : 1; const c = findCharacter(s, u); return c ? (c.isToken ? 3 : 0) - cardValue(s, c) : 0; };
 // X höchstens so groß, dass nach dem Zerstören noch genug bereite Ressourcen für die Kosten bleiben
-const dwRange21 = (s, pid, card) => { const p = me(s, pid), all = ctrlCards21(s, pid), R = getReadyRes(p), E = all.length - p.resources.filter(r => !r.exhausted).length; let lo = -1, hi = 0;
+// "cards you control" schließt den eigenen Helden ein (CR 102.1a: wird er zerstört, verliert sein Spieler sofort) – Held zuletzt zerstören
+const dwCards21 = (s, pid) => [...ctrlCards21(s, pid), me(s, pid).hero.uid];
+const dwAi21 = (s, u, pid) => u === me(s, pid).hero.uid ? -1000 : cardAi21(s, u);
+const dwKill21 = (s, l, pid) => [...l].sort((a, b) => (a === me(s, pid).hero.uid) - (b === me(s, pid).hero.uid)).forEach(u => destroyAny21(s, u));
+const dwRange21 = (s, pid, card) => { const p = me(s, pid), all = dwCards21(s, pid), R = getReadyRes(p), E = all.length - p.resources.filter(r => !r.exhausted).length; let lo = -1, hi = 0;
     for (let x = 0; x <= all.length; x++) if (R - Math.max(0, x - E) >= getPlayCost(s, p, card || CARDS[20021], x)) { if (lo < 0) lo = x; hi = x; } return lo < 0 ? { min: 0, max: 0 } : { min: lo, max: hi }; };
 FX[20021] = { xRange: (s, pid, card) => dwRange21(s, pid, card), selfCost: (s, pid, card, x) => -5 * (x || 0),
     addCost: (s, it) => { it.extra.dw21 = []; q(s, { op: 'call', k: '20021:pick', a: {} }); },
     assaultN: (s, c) => c.type === 'Hero' ? 5 : 0,
     on: { startOfTurn: (s, c, d, pid) => { if (c.type === 'Hero' && d.pid === pid) trig(s, { id: 20021, k: 'opp', a: { pid } }); } },
     k: { pick: (s) => { const it = s.chainPrep; if (!it) return; const n = it.x || 0, got = it.extra.dw21, p = me(s, it.pl);
-            if (got.length >= n) { got.forEach(u => destroyAny21(s, u)); finishPrep(s); return; }
+            if (got.length >= n) { dwKill21(s, got, it.pl); if (s.gameOver || me(s, it.pl).out) { s.chainPrep = null; return; } finishPrep(s); return; }
             const cost = getPlayCost(s, p, it.card, n), readyLeft = getReadyRes(p) - got.filter(u => { const l = locate(s, u); return l && l.zone === 'resource' && !l.res.exhausted; }).length;
-            const l = ctrlCards21(s, it.pl).filter(u => { if (got.includes(u)) return false; const lc = locate(s, u); return !(lc && lc.zone === 'resource' && !lc.res.exhausted && readyLeft - 1 < cost); });
+            const l = dwCards21(s, it.pl).filter(u => { if (got.includes(u)) return false; const lc = locate(s, u); return !(lc && lc.zone === 'resource' && !lc.res.exhausted && readyLeft - 1 < cost); });
             if (!l.length) return abortPrep(s, tr('Keine passende Karte'));
-            ask(s, { pid: it.pl, prompt: tr`Deathwing the Destroyer: eigene Karte zerstören (${got.length + 1}/${n})`, src: 'Deathwing the Destroyer', opts: l.map(u => ({ label: targetLabel(s, u, it.pl), v: u, ai: cardAi21(s, u) })), k: '20021:add', a: {} }); },
+            ask(s, { pid: it.pl, prompt: tr`Deathwing the Destroyer: eigene Karte zerstören (${got.length + 1}/${n})`, src: 'Deathwing the Destroyer', opts: l.map(u => ({ label: targetLabel(s, u, it.pl), v: u, ai: dwAi21(s, u, it.pl) })), k: '20021:add', a: {} }); },
         add: (s, a, v) => { const it = s.chainPrep; if (!it || !v) return; it.extra.dw21.push(v); q(s, { op: 'call', k: '20021:pick', a: {} }); },
         opp: (s, a) => { const fo = foePids(s, a.pid); if (fo.length === 1) { q(s, { op: 'call', k: '20021:who', a, v: fo[0] }); return; }
             ask(s, { pid: a.pid, prompt: tr('Deathwing the Destroyer: Welcher Gegner zerstört zwei eigene Karten?'), src: 'Deathwing the Destroyer', opts: fo.map(o => ({ label: me(s, o).hero.name, v: o, plFoe: true, ai: ctrlCards21(s, o).length })), k: '20021:who', a }); },
         who: (s, a, o) => { if (o) q(s, { op: 'call', k: '20021:his', a: { pid: o, list: [] } }); },
-        his: (s, a) => { const l = ctrlCards21(s, a.pid).filter(u => !a.list.includes(u));
-            if (a.list.length >= 2 || !l.length) { a.list.forEach(u => destroyAny21(s, u)); return; }
-            ask(s, { pid: a.pid, prompt: tr`Deathwing the Destroyer: Welche eigene Karte zerstörst du? (${a.list.length + 1}/2)`, src: 'Deathwing the Destroyer', opts: l.map(u => ({ label: targetLabel(s, u, a.pid), v: u, ai: cardAi21(s, u) })), k: '20021:his2', a }); },
+        his: (s, a) => { const l = dwCards21(s, a.pid).filter(u => !a.list.includes(u));
+            if (a.list.length >= 2 || !l.length) { dwKill21(s, a.list, a.pid); return; }
+            ask(s, { pid: a.pid, prompt: tr`Deathwing the Destroyer: Welche eigene Karte zerstörst du? (${a.list.length + 1}/2)`, src: 'Deathwing the Destroyer', opts: l.map(u => ({ label: targetLabel(s, u, a.pid), v: u, ai: dwAi21(s, u, a.pid) })), k: '20021:his2', a }); },
         his2: (s, a, v) => q(s, { op: 'call', k: '20021:his', a: { ...a, list: [...a.list, v] } }) } };
 delete CARD_ISSUES[20021];
 

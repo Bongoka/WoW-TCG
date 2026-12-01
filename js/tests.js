@@ -3881,12 +3881,28 @@ function runRuleTests() {
         const pa = getLegalActions(s, 1).find(x => x.type === 'PLAY_CARD' && x.handIdx === hi); assert(pa, 'Twisted Arcana nicht spielbar'); act(s, pa, 1);
         const aIn = alliesOf(P(s, 1)).some(c => c.uid === al.uid); assert(!aIn && P(s, 1).hand.length === h0 - 1 + 2, `Twisted Arcana: Ally ${aIn}, Hand ${h0} → ${P(s, 1).hand.length}`);
         const s2 = fresh(); res(s2, 1, 12); for (let i = 0; i < 6; i++) put(s2, 1, 262);
-        const r = dwRange21(s2, 1, CARDS[20021]); assert(r.min === 11 && r.max === 18, `Deathwing: X ${r.min}–${r.max} statt 11–18`);
+        const r = dwRange21(s2, 1, CARDS[20021]); assert(r.min === 11 && r.max === 19, `Deathwing: X ${r.min}–${r.max} statt 11–19 (inkl. eigener Held)`);
         assert(getPlayCost(s2, P(s2, 1), CARDS[20021], 11) === 5, 'Deathwing: Kosten bei X=11');
         const s3 = fresh(); FX[20219].reward(s3, 1); const hh = P(s3, 1).hero, d = put(s3, 2, 262);
         assert(assaultOf(s3, hh) >= 5, 'Worldbreaker: kein Assault 5');
         const o = { src: hh.uid, tgt: d.uid, amt: 1, dt: 'Melee', combat: true }; DMG_PRE.forEach(f => f(s3, o));
         assert(o.dt2 === 'Fire', 'Worldbreaker: Kampfschaden ohne [Fire]');
+    });
+    test(303, 'Twilight: "As this … enters play" auch beim Ins-Spiel-Bringen (CR 710.1/710.1a); Deathwing the Destroyer: eigener Held zählt zu "cards you control" (CR 102.1a)', () => {
+        const s = fresh(); P(s, 1).hero.armors = []; putIntoPlay(s, makeCardInst(20182, false, 1), 1); process(s); autoResolve(s);
+        const g = P(s, 1).hero.armors.find(x => x.id === 20182); assert(g && g.color21, `Gauntlets ins Spiel gebracht: keine Farbe (${g && g.color21})`);
+        putIntoPlay(s, makeCardInst(20175, false, 1), 1); process(s); autoResolve(s);
+        const dh = alliesOf(P(s, 1)).find(x => x.id === 20175); assert(dh && dh.amani21, `Amani Dragonhawk ins Spiel gebracht: keine Kartenart (${dh && dh.amani21})`);
+        P(s, 1).hero.weapons = []; putIntoPlay(s, makeCardInst(20202, false, 1), 1); process(s); autoResolve(s);
+        assert(P(s, 1).hero.weapons.some(x => x.id === 20202), "Shalug'doom ins Spiel gebracht: nicht im Spiel");
+        // Deathwing: Kosten bieten den eigenen Helden an; Gegner mit nur Held + 1 Karte muss den Helden zerstören
+        const s2 = fresh(); assert(dwCards21(s2, 1).includes(P(s2, 1).hero.uid), 'Deathwing: eigener Held nicht wählbar');
+        const o = P(s2, 2); o.allies = []; o.ongoing = []; o.resources = []; o.hero.weapons = []; o.hero.armors = []; put(s2, 2, 262);
+        q(s2, { op: 'call', k: '20021:his', a: { pid: 2, list: [] } }); process(s2); autoResolve(s2);
+        assert(s2.gameOver && s2.winner === 1, 'Deathwing: Gegner mit Held + 1 Karte zerstört seinen Helden nicht');
+        const s3 = fresh(); const o3 = P(s3, 2); o3.allies = []; o3.ongoing = []; o3.resources = []; o3.hero.weapons = []; o3.hero.armors = []; put(s3, 2, 262); put(s3, 2, 262);
+        q(s3, { op: 'call', k: '20021:his', a: { pid: 2, list: [] } }); process(s3); autoResolve(s3);
+        assert(!s3.gameOver && !alliesOf(o3).length, 'Deathwing: KI zerstört den eigenen Helden statt zwei Allies');
     });
     test(291, 'Doppel-Schadensarten (CR 408.3a): Schattenfeuer/Frostfeuer zählen für Erhöhung, Resistenz und Auslöser beider Arten; Fel Flame, Frostfire Bolt, Tyrygosa (sofort ohne Kosten spielen, Warp-Ablauf)', () => {
         // Erhöhung: World in Flames verdoppelt Feuerschaden des Helden – auch Schattenfeuer

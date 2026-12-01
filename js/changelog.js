@@ -73,6 +73,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-01', [
+            ['Deathwing the Destroyer: Der eigene Held zählt zu „cards you control“ – wer nur noch Held und eine Karte hat, muss beim Zugbeginn-Effekt auch den Helden zerstören und verliert; „As this enters play“ (Shalug’doom, Proto-Handler’s Gauntlets, Amani Dragonhawk) wirkt auch, wenn die Karte direkt ins Spiel gebracht wird',
+             'Deathwing the Destroyer: your own hero counts among “cards you control” – a player with only the hero and one other card must also destroy the hero at the start-of-turn effect and loses; “As this enters play” (Shalug’doom, Proto-Handler’s Gauntlets, Amani Dragonhawk) also applies when the card is put into play directly'],
             ['Schaden mit zwei Schadensarten: Schattenfeuer (Fel Flame) und Frostfeuer (Frostfire Bolt) zählen als beide Arten – für Erhöhungen, Resistenzen und Auslöser; Fel Flame, Frostfire Bolt und Tyrygosa („sofort ohne Kosten spielen“) jetzt voll spielbar',
              'Damage with two damage types: shadowfire (Fel Flame) and frostfire (Frostfire Bolt) count as both types – for increases, resistances and triggers; Fel Flame, Frostfire Bolt and Tyrygosa (“play it immediately without paying its cost”) now fully playable'],
             ['Karten, die etwas ins Spiel bringen (statt es zu spielen), folgen jetzt einheitlich den Regeln: Anhänge fragen, woran sie kommen (Flickers from the Past, Banish to the Nether, Leap of Faith, Wraps of the Astral Traveler); Ausrüstung aus dem Friedhof landet bei Reconstruct, Gifts from the Past und Wub’s Cursed Hexblade richtig beim Helden; „When this enters play“ geht auch dann als Effekt auf die Kette; Gifts from the Past prüft die Gesamtkosten schon bei der Auswahl',
