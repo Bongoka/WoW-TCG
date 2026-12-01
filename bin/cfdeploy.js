@@ -27,7 +27,7 @@ for (const f of tracked) {
     if (GAME_PATHS.some(p => p.endsWith('/') ? f.startsWith(p) : f === p) || /^cards\/[^/]+\.png$/.test(f)) put(f);
 }
 // 2. Kartenbilder: alle Scans, für Karten ohne Scan das normale Bild (beide Größen, Helden auch die Rückseite)
-const ctx = { console, window: {}, document: {}, navigator: {}, localStorage: { getItem() {}, setItem() {} } }; ctx.self = ctx;
+const ctx = { console, window: { addEventListener() {} }, document: { addEventListener() {} }, navigator: {}, localStorage: { getItem() {}, setItem() {} } }; ctx.self = ctx;
 vm.createContext(ctx);
 for (const f of fs.readdirSync('js').filter(f => /^(cards|dungeon).*\.js$/.test(f)))   // dungeon*.js: Kartendaten der Dungeons (der Rest der Datei bricht hier ab – egal)
     try { vm.runInContext(fs.readFileSync('js/' + f, 'utf8').replace(/^(const|let) /gm, 'var '), ctx); } catch (e) {}
