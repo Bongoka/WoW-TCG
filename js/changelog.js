@@ -75,8 +75,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-01', [
-            ['Deck-Rangliste: die besten 10 % der Decks (CPU gegen CPU) tragen ein kleines Goldsiegel an der Deck-Box; neue Decks lassen sich mit „Neue Decks einordnen“ gegen das bestehende Feld einstufen, ohne kompletten Lauf',
-             'Deck ranking: the best 10 % of decks (CPU vs CPU) carry a small gold seal on their deck box; new decks can be rated against the existing field with “Rate new decks”, without a full run'],
+            ['Deck-Rangliste: die besten Decks (CPU gegen CPU) tragen ein kleines Siegel an der Deck-Box – Gold (Top 5 %), Silber (bis 12 %), Bronze (bis 20 %); neue Decks lassen sich mit „Neue Decks einordnen“ gegen das bestehende Feld einstufen, ohne kompletten Lauf',
+             'Deck ranking: the best decks (CPU vs CPU) carry a small seal on their deck box – gold (top 5 %), silver (up to 12 %), bronze (up to 20 %); new decks can be rated against the existing field with “Rate new decks”, without a full run'],
             ['CPU nutzt Invocation: aktiviert sie mit genug Ressourcen und zieht dann mit jeder übrigen Ressource (vorher praktisch nie genutzt)',
              'CPU uses Invocation: activates it with enough resources and then draws with each remaining resource (previously almost never used)'],
             ['Classic-Stil (alte Website von 2007) für alle Menüs und das Spielfeld, Umschalter Modern | Classic im Hauptmenü, FAQ-Seite im alten Stil', 'Classic style (old 2007 website) for all menus and the board, Modern | Classic switch in the main menu, FAQ page in the old style'],

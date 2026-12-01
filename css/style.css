@@ -1304,7 +1304,11 @@ body.side-open #side-tab { opacity: 0; pointer-events: none; }
 .dbox-best { position: absolute; right: 9%; top: 29%; width: calc(var(--w) * .2); aspect-ratio: 1; border-radius: 50%; display: flex; align-items: center; justify-content: center;
     font: normal calc(var(--w) * .13)/1 Georgia, serif; font-style: normal; color: #3a2606; text-shadow: 0 1px 0 rgba(255,240,190,.6);
     background: radial-gradient(circle at 35% 30%, #fff1b8, #e9b948 45%, #9c6a12 100%); border: 1px solid #5a3b07;
-    box-shadow: 0 1px 3px rgba(0,0,0,.8), inset 0 0 0 1px rgba(255,236,170,.45); pointer-events: auto; }
+    box-shadow: 0 1px 3px rgba(0,0,0,.8), inset 0 0 0 1px rgba(255,236,170,.45); pointer-events: none; }
+.dbox-best.silver { color: #2a2d33; text-shadow: 0 1px 0 rgba(255,255,255,.6); border-color: #4a4f57;
+    background: radial-gradient(circle at 35% 30%, #ffffff, #c9ced6 45%, #6f7681 100%); box-shadow: 0 1px 3px rgba(0,0,0,.8), inset 0 0 0 1px rgba(255,255,255,.5); }
+.dbox-best.bronze { color: #2e1604; text-shadow: 0 1px 0 rgba(255,210,170,.5); border-color: #4a2508;
+    background: radial-gradient(circle at 35% 30%, #ffd6ad, #c27a3c 45%, #6e3a12 100%); box-shadow: 0 1px 3px rgba(0,0,0,.8), inset 0 0 0 1px rgba(255,210,170,.4); }
 .dbox.mini .dbox-best { width: calc(var(--w) * .26); font-size: calc(var(--w) * .17); }
 .dbox-gloss { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.26) 46%, rgba(255,255,255,.05) 54%, transparent 64%);
     background-size: 260% 100%; background-position: 110% 0; mix-blend-mode: screen; }

@@ -1158,8 +1158,8 @@ function deckBoxHTML(deck, size = '') {                                      // 
         pos = `background-size: ${(z * 100).toFixed(0)}% auto; background-position: ${cl(px)}% ${cl(py)}%`;
     }
     const icon = CLASS_ICONS[cls] || '';
-    const top = deckTopInfo(deck);   // beste Decks der Rangliste: kleines Goldsiegel (dezent, ohne Animation)
-    const seal = top ? `<i class="dbox-best" title="${esc(tr`Top-Deck: Platz ${top.rank} der Rangliste, ${(top.wr * 100).toFixed(1)} % Winrate (CPU gegen CPU)`)}">★</i>` : '';
+    const top = deckTopInfo(deck);   // beste Decks der Rangliste: kleines Siegel in Gold/Silber/Bronze (dezent, ohne Animation)
+    const seal = top ? `<i class="dbox-best ${top.tier}">★</i>` : '';
     // 3D-Box: Front (Klappe mit Klassen-Medaillon, Bildfenster, Kartenzahl, Glanz), rechte Seite, Deckel; darunter der Schatten
     return `<div class="dbox ${esc(fac)}${mini ? ' mini' : size === 'big' ? ' big' : ''}${top ? ' best' : ''}"><div class="dbox-3d">`
         + `<div class="dbox-f dbox-front"><div class="dbox-art" style='background-image:${imgs}; ${pos}'></div>`
@@ -1702,7 +1702,9 @@ async function runAllDecksSimulation(gamesPerMatchup) {
 // h = Fingerabdruck der Liste (anders → Deck gilt als neu). pairs['A|B'] (A < B) = { g, w } aus Sicht von A.
 const DECK_RATING_KEY = 'wow_tcg_deck_ratings';
 const DR = { data: null, rev: 0, best: null, bestRev: -1, tsim: null };
-const DR_TOP = 0.1;                                                     // markiert: die besten 10 % der Rangliste
+// Stufen der besten Decks (Anteil der Rangliste von oben): Gold 5 %, Silber bis 12 %, Bronze bis 20 % – der Rest unmarkiert
+const DR_TIERS = [['gold', .05, 'Gold'], ['silver', .12, 'Silber'], ['bronze', .2, 'Bronze']];
+const DR_TOP = DR_TIERS[DR_TIERS.length - 1][1];
 function drLoad() {
     if (!DR.data) { try { DR.data = JSON.parse(localStorage.getItem(DECK_RATING_KEY) || 'null'); } catch (e) {} }
     if (!DR.data || !DR.data.decks) DR.data = { v: 1, decks: {}, pairs: {} };
@@ -1759,13 +1761,14 @@ function drBest() {
     const data = drLoad();
     if (DR.bestRev !== DR.rev || !DR.best) {
         const list = Object.entries(data.decks).sort((a, b) => b[1].wr - a[1].wr);
-        DR.best = new Map(list.slice(0, Math.ceil(list.length * DR_TOP)).map(([k], i) => [k, i + 1])); DR.bestRev = DR.rev;
+        const tierOf = i => DR_TIERS.find(t => i < Math.ceil(list.length * t[1]));
+        DR.best = new Map(list.slice(0, Math.ceil(list.length * DR_TOP)).map(([k], i) => [k, { rank: i + 1, tier: tierOf(i) }])); DR.bestRev = DR.rev;
     }
     return DR.best;
 }
 // Für die Deck-Box: { rank, wr } bei einem Top-Deck, sonst null
 function deckTopInfo(d) {
-    try { const e = drEntry(d); if (!e) return null; const r = drBest().get(drKey(d)); return r ? { rank: r, wr: e.wr } : null; } catch (err) { return null; }
+    try { const e = drEntry(d); if (!e) return null; const r = drBest().get(drKey(d)); return r ? { rank: r.rank, tier: r.tier[0], wr: e.wr } : null; } catch (err) { return null; }
 }
 // Alle Decks des Felds: eigene (ohne übernommene Turnier-Decks) und alle spielbaren Turnier-Listen.
 // Doppelte IDs (gleiche ID, andere Liste – kommt in alten Deck-Listen vor) nur einmal, sonst wäre das Deck jedes Mal „neu“.
@@ -1843,11 +1846,11 @@ async function runNewDecksSimulation(gamesPerOpp) {
 function drReport(ui, res) {
     if (!res) { ui.content.insertAdjacentHTML('afterbegin', tr`<div style="color:#fbbf24;margin-bottom:8px;">Deck-Rangliste nicht geändert (Lauf abgebrochen).</div>`); return; }
     const data = drLoad(), list = Object.entries(data.decks).sort((a, b) => b[1].wr - a[1].wr), best = drBest(), hi = new Set(res.full ? [] : res.keys);
-    let h = tr`<h3 style="color:var(--gold);">Deck-Rangliste (gegen alle ${list.length} Decks)</h3><div style="font-size:11px;color:var(--text-dim);margin-bottom:6px;">Winrate = Mittel der Winrates gegen jedes Deck. ★ = Top ${Math.round(DR_TOP * 100)} %, in den Deck-Boxen markiert. Gespeichert in reports/sim/deckstats.json.</div>`;
+    let h = tr`<h3 style="color:var(--gold);">Deck-Rangliste (gegen alle ${list.length} Decks)</h3><div style="font-size:11px;color:var(--text-dim);margin-bottom:6px;">Winrate = Mittel der Winrates gegen jedes Deck. ★ Gold = Top ${Math.round(DR_TIERS[0][1] * 100)} %, Silber bis ${Math.round(DR_TIERS[1][1] * 100)} %, Bronze bis ${Math.round(DR_TIERS[2][1] * 100)} % – in den Deck-Boxen markiert. Gespeichert in reports/sim/deckstats.json.</div>`;
     h += tr`<table><tr><th>#</th><th>Deck</th><th>Spiele</th><th>Siege</th><th>Winrate</th></tr>`;
     list.forEach(([k, e], i) => {
         const col = e.wr >= .5 ? '#4ade80' : '#f87171';
-        h += `<tr${hi.has(k) ? ' style="background:rgba(250,204,21,.13)"' : ''}><td>${i + 1}</td><td>${best.has(k) ? '★ ' : ''}${esc(e.name)}${hi.has(k) ? tr` <b style="color:#facc15">neu</b>` : ''}</td><td>${e.g}</td><td>${e.w}</td><td style="color:${col};font-weight:bold;">${(e.wr * 100).toFixed(1)}%</td></tr>`;
+        h += `<tr${hi.has(k) ? ' style="background:rgba(250,204,21,.13)"' : ''}><td>${i + 1}</td><td>${best.has(k) ? `<span style="color:${{ gold: '#facc15', silver: '#d4d8de', bronze: '#d08a4a' }[best.get(k).tier[0]]}">★</span> ` : ''}${esc(e.name)}${hi.has(k) ? tr` <b style="color:#facc15">neu</b>` : ''}</td><td>${e.g}</td><td>${e.w}</td><td style="color:${col};font-weight:bold;">${(e.wr * 100).toFixed(1)}%</td></tr>`;
     });
     ui.content.insertAdjacentHTML('afterbegin', h + '</table>');
 }
