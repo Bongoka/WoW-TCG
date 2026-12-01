@@ -8,8 +8,8 @@
 // ============================================================================
 const CHANGELOG = {
     top: [
-        ['2026-12-01', 'Neu: Classic-Stil – die ganze Oberfläche im Look der alten offiziellen WoW-TCG-Website von 2007, mit FAQ-Seite. Umschalten unten rechts im Hauptmenü (Modern | Classic)',
-                       'New: Classic style – the whole interface in the look of the old official WoW TCG website from 2007, with an FAQ page. Switch in the bottom right of the main menu (Modern | Classic)'],
+        ['2026-12-01', 'Neu: Classic-Stil – die ganze Oberfläche im Look der alten offiziellen WoW-TCG-Website von 2007, mit FAQ-Seite. Umschalten in den Optionen unter Darstellung',
+                       'New: Classic style – the whole interface in the look of the old official WoW TCG website from 2007, with an FAQ page. Switch it in the options under Display'],
         ['2026-12-01', 'Neues Set: Twilight of the Dragons (210 Karten) – Deathwing the Destroyer, Dragonkin-Farben, Elementar-Aszendenten, „Twisted“-Karten mit Zerstören als Zusatzkosten und die drei Loot-Karten',
                        'New set: Twilight of the Dragons (210 cards) – Deathwing the Destroyer, Dragonkin colors, Elemental Ascendants, “Twisted” cards with destroying as an additional cost and the three loot cards'],
         ['2026-12-01', 'Neues Set: War of the Elements (211 Karten) – Elementarfürsten, Helden mit Rückseite, Stash, Aberration, Time is Money und die drei Loot-Karten',
@@ -77,6 +77,8 @@ const CHANGELOG = {
         ['2026-12-01', [
             ['Uruka the Cutthroat: Die Hand des Gegners wird jetzt wirklich aufgedeckt (beim Schaden und beim Death Rattle), nicht nur im Log genannt',
              'Uruka the Cutthroat: the opponent’s hand is now actually revealed (when damaged and on Death Rattle), not just listed in the log'],
+            ['Optionen neu: Reiter Spiel, Audio, Darstellung und Allgemein, jede Option mit sichtbarer Erklärung und großen Knöpfen fürs Tablet. Neu: Musik und Effekte getrennt und stufenlos regelbar, „Im Hintergrund stumm“, „Bildschirm anlassen“, Ressourcen-Tipp an/aus, Tipps und Standardwerte zurücksetzen. Der Classic-Stil wird jetzt dort umgeschaltet',
+             'New options: tabs for Game, Audio, Display and General, every option with a visible explanation and large buttons for tablets. New: separate, stepless volume for music and effects, “Mute in background”, “Keep screen on”, resource tip on/off, reset tips and defaults. The Classic style is now switched there'],
             ['Deck-Rangliste: die besten Decks (CPU gegen CPU) tragen ein kleines Siegel an der Deck-Box – Gold (Top 5 %), Silber (bis 12 %), Bronze (bis 20 %); neue Decks lassen sich mit „Neue Decks einordnen“ gegen das bestehende Feld einstufen, ohne kompletten Lauf',
              'Deck ranking: the best decks (CPU vs CPU) carry a small seal on their deck box – gold (top 5 %), silver (up to 12 %), bronze (up to 20 %); new decks can be rated against the existing field with “Rate new decks”, without a full run'],
             ['CPU nutzt Invocation: aktiviert sie mit genug Ressourcen und zieht dann mit jeder übrigen Ressource (vorher praktisch nie genutzt)',

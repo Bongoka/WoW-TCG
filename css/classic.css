@@ -10,16 +10,6 @@
 /* FAQ-Knopf nur im Classic-Stil */
 .mm-faq { display: none !important; }
 
-/* ---------------------------------------------------------------- Umschalter Modern | Classic (beide Stile) */
-.mm-style-btn { position: absolute; right: 226px; bottom: 16px; z-index: 2; height: 44px; padding: 0 4px; display: flex; align-items: center; gap: 2px;
-    background: rgba(10,7,4,.45); border: 1px solid rgba(201,168,76,.25); border-radius: 4px; cursor: pointer; }
-.mm-style-btn span { padding: 7px 12px; border-radius: 3px; font: bold 14px Georgia, serif; color: #8d7b5a; letter-spacing: .5px; transition: background .2s, color .2s; }
-.mm-style-btn .mm-style-m { background: linear-gradient(180deg, #d8b45a, #9b7425); color: #1d1306; }
-.mm-style-btn:hover { border-color: rgba(201,168,76,.7); }
-.mm-style-btn:hover .mm-style-c { color: #e9d6a6; }
-@media (max-height: 520px) { .mm-style-btn { right: 196px; bottom: 10px; height: 38px; } .mm-style-btn span { padding: 5px 9px; font-size: 12px; } }
-@media (max-width: 700px) { .mm-style-btn { right: auto; left: 10px; } }
-
 /* ============================================================================ ab hier nur Classic */
 html.classic {
     --gold: #f2c200; --gold-light: #ffdc4a; --gold-dark: #9c7a12;
@@ -83,10 +73,10 @@ html.classic :is(#btn-undo, #btn-cancel-action, #cm-buttons button, #pp-opts but
 html.classic #pp-opts button { text-align: left; font-variant: normal; font-family: Verdana, Tahoma, sans-serif; font-size: 11px; }
 html.classic #side-tab { opacity: 1; padding: 6px 12px 5px 26px; }
 /* Gezielte Knöpfe, groß (exakt 2×, Pixel scharf) – Pulsieren, Einfliegen, Hover-Bewegung bleiben */
-html.classic :is(#btn-end-turn, #hs-mull-keep, #big-end-turn, #go-buttons button, .ps-go, #main-menu .mm-btn, #main-menu .mm-btn.mm-rl, .mm-news-btn, .mm-gear-btn, .mm-style-btn, #main-menu .mm-plate) {
+html.classic :is(#btn-end-turn, #hs-mull-keep, #big-end-turn, #go-buttons button, .ps-go, #main-menu .mm-btn, #main-menu .mm-btn.mm-rl, .mm-news-btn, .mm-gear-btn, #main-menu .mm-plate) {
     background: none !important; border-width: 0 !important; border-radius: 0; box-shadow: none; border-image: var(--cl-btn2); image-rendering: pixelated;
     color: #f2d35a; text-shadow: 1px 1px 0 #000, 0 0 3px #000; font-family: Georgia, 'Times New Roman', serif; font-variant: small-caps; font-weight: bold; letter-spacing: .4px; }
-html.classic :is(#btn-end-turn, #hs-mull-keep, #big-end-turn, #go-buttons button, .ps-go, #main-menu .mm-btn, #main-menu .mm-btn.mm-rl, .mm-news-btn, .mm-gear-btn, .mm-style-btn):hover:not(:disabled),
+html.classic :is(#btn-end-turn, #hs-mull-keep, #big-end-turn, #go-buttons button, .ps-go, #main-menu .mm-btn, #main-menu .mm-btn.mm-rl, .mm-news-btn, .mm-gear-btn):hover:not(:disabled),
 html.classic #main-menu .mm-prop:hover .mm-plate { border-image: var(--cl-btn2-o); color: #fff6c4; box-shadow: none; }
 html.classic :is(#btn-end-turn, #hs-mull-keep, #big-end-turn, #go-buttons button, .ps-go) { min-height: 48px; padding: 0 30px 0 50px; }
 html.classic #btn-end-turn:disabled { color: #6f6440; }
@@ -128,21 +118,16 @@ html.classic #main-menu .mm-btn small { font: 10px Verdana, Tahoma, sans-serif; 
 html.classic #main-menu .mm-btn.mm-primary span { color: #ffe066; }
 html.classic #main-menu .mm-prop::before { display: none; }
 html.classic #main-menu .mm-plate { text-transform: none; padding: 12px 30px 10px 52px; font-size: 15px; }
-html.classic :is(.mm-news-btn, .mm-gear-btn, .mm-style-btn) { height: 48px; }
+html.classic :is(.mm-news-btn, .mm-gear-btn) { height: 48px; }
 html.classic .mm-news-btn { padding: 0 28px 0 50px; }
 html.classic .mm-gear-btn { width: 76px; padding: 0 22px 0 42px; font-size: 22px; font-variant: normal; }
-html.classic .mm-style-btn { padding: 0 26px 0 46px; }
-html.classic .mm-style-btn span { background: none; border-radius: 0; padding: 4px 6px; font: inherit; font-size: 14px; color: #8a7638; }
-html.classic .mm-style-btn .mm-style-m { background: none; color: #8a7638; }
-html.classic .mm-style-btn .mm-style-c { color: #ffe066; text-decoration: underline; }
-html.classic .mm-style-btn:hover .mm-style-m { color: #e8c66a; }
 html.classic #main-menu .mm-options { z-index: 5; background: rgba(0,0,0,.7); backdrop-filter: none; }
 html.classic .mm-news-tabs button { background: none; border-image: none; padding: 6px 12px; font: bold 12px Verdana, Tahoma, sans-serif; color: #a98738; border-bottom: 2px solid transparent; }
 html.classic .mm-news-tabs button.on { color: #fc0; border-bottom-color: #fc0; }
 html.classic .mm-news-day time, html.classic .mm-news-fun time { color: #fc0; font-family: Verdana, Arial, sans-serif; }
 html.classic .mm-news-body { font-size: 11px; line-height: 1.5; }
 html.classic .mm-news-body li { list-style-image: url(../img/classic/main_subnav_button.gif); }
-@media (max-height: 520px) { html.classic :is(.mm-news-btn, .mm-gear-btn, .mm-style-btn) { height: 40px; } html.classic #main-menu .mm-btn { min-height: 40px; } }
+@media (max-height: 520px) { html.classic :is(.mm-news-btn, .mm-gear-btn) { height: 40px; } html.classic #main-menu .mm-btn { min-height: 40px; } }
 
 /* ---------------------------------------------------------------- FAQ-Seite (Nachbau der alten FAQ) */
 #cl-faq { position: fixed; inset: 0; z-index: 99500; display: none; overflow-y: auto; background: url(../img/classic/hdr_tbl-tile.gif) 0 0 repeat-x, rgba(0,0,0,.92); }

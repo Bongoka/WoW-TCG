@@ -106,45 +106,6 @@
         </div>
     </div>
     <button id="btn-main-menu" class="success">Hauptmenü</button>
-    <!-- Einstellungen: liegen unsichtbar bereit und erscheinen im Hauptmenü unter „Optionen“ (mainmenu.js verschiebt sie für die Dauer dorthin) -->
-    <div id="settings-pool" hidden>
-            <!-- Sprache: Englisch (Standard) / Deutsch, gemerkt in localStorage -->
-            <div class="mm-opt-row"><span>Sprache</span>
-            <button class="lang-flag" data-lang="en" title="English"><svg viewBox="0 0 60 30" width="22" height="11"><clipPath id="uk-c"><path d="M30,15h30v15zv15h-30zh-30v-15zv-15h30z"/></clipPath><path d="M0,0v30h60v-30z" fill="#012169"/><path d="M0,0 60,30M60,0 0,30" stroke="#fff" stroke-width="6"/><path d="M0,0 60,30M60,0 0,30" clip-path="url(#uk-c)" stroke="#C8102E" stroke-width="4"/><path d="M30,0v30M0,15h60" stroke="#fff" stroke-width="10"/><path d="M30,0v30M0,15h60" stroke="#C8102E" stroke-width="6"/></svg></button>
-            <button class="lang-flag" data-lang="de" title="Deutsch"><svg viewBox="0 0 5 3" width="18" height="11"><rect width="5" height="1" fill="#000"/><rect y="1" width="5" height="1" fill="#DD0000"/><rect y="2" width="5" height="1" fill="#FFCE00"/></svg></button>
-            <button id="btn-sound">Sound An</button></div>
-            <div style="display:flex;gap:6px;align-items:center;">
-                <label style="font-size:11px;color:var(--text-dim);">Schwierigkeit:</label>
-                <select id="cfg-difficulty" style="flex:1;background:#0a0705;border:1px solid var(--border);color:var(--text-main);padding:3px;border-radius:3px;font-size:11px;">
-                    <option value="easy">Einfach</option><option value="normal">Normal</option><option value="hard" selected>Schwer</option>
-                </select>
-            </div>
-            <button id="btn-auto-end" title="Zug automatisch beenden, wenn nichts mehr möglich ist">Auto-Zugende: An</button>
-            <button id="btn-prio-mode" title="Automatisch: das Spiel hält nur an, wenn ein Instant, eine Kraft oder Quest gerade sinnvoll ist. Jedes Fenster: Anhalten in jedem Prioritätsfenster, in dem du etwas tun kannst.">Priorität: Automatisch</button>
-            <button id="btn-mp-popups" title="Hinweis einblenden, wenn jemand eine offene Online-Lobby erstellt">Lobby-Hinweise: An</button>
-            <button id="btn-mulligan-mode" title="Mulligan-Art umschalten (gilt ab dem nächsten Spiel)">Mulligan: Standard</button>
-            <button id="btn-cpu-speed" title="Pausen im CPU-Zug (Klick aufs Spielfeld überspringt sie)">CPU-Tempo: Normal</button>
-            <button id="btn-vibrate" title="Kurze Vibration beim Ausspielen, bei Treffern und Zerstörung (nur Touch-Geräte)" style="display:none">Vibration: Aus</button>
-            <button id="btn-rules-text" title="Keyword-Erklärungen: Casual (kurz & einfach) oder Expert (offizielle Regeltexte)">Regeltexte: Casual</button>
-            <div class="cfg-row" title="Größe von Karten und Abständen auf dem Spielfeld">
-                <label>Spielfeld-Größe:</label><input type="range" id="cfg-ui-zoom" min="50" max="150" step="1"><span id="cfg-ui-zoom-val" class="cfg-val"></span>
-            </div>
-            <div class="cfg-row">
-                <label>Kartenbilder:</label>
-                <select id="cfg-img-style" class="cfg-sel" title="Normal: bearbeitete Bilder, scharf, verbesserte Texte, mit Extended Art. Original-Scans: fotografierte Originalkarten (ohne Extended Art – im Booster gibt es dafür eine Foil-Karte).">
-                    <option value="edited">Normal</option><option value="scans">Original-Scans</option>
-                </select>
-            </div>
-            <div class="cfg-row" title="Bildqualität: Klein = 358 Pixel breit (lädt am wenigsten Daten), Normal = 716 Pixel, Hoch = 1432 Pixel (nur wenn installiert; Original-Scans gibt es nur klein und normal).">
-                <label>Handkarten:</label><select id="cfg-imgq-hand" class="cfg-sel cfg-imgq"></select>
-            </div>
-            <div class="cfg-row" title="Bildqualität: Klein = 358 Pixel breit (lädt am wenigsten Daten), Normal = 716 Pixel, Hoch = 1432 Pixel (nur wenn installiert; Original-Scans gibt es nur klein und normal).">
-                <label>Spielfeld:</label><select id="cfg-imgq-field" class="cfg-sel cfg-imgq"></select>
-            </div>
-            <div class="cfg-row" title="Bildqualität: Klein = 358 Pixel breit (lädt am wenigsten Daten), Normal = 716 Pixel, Hoch = 1432 Pixel (nur wenn installiert; Original-Scans gibt es nur klein und normal).">
-                <label>Zoom-Karte:</label><select id="cfg-imgq-zoom" class="cfg-sel cfg-imgq"></select>
-            </div>
-    </div>
     <!-- Selten gebraucht: Tests (aufklappbar, startet eingeklappt) -->
     <details id="side-more">
         <summary>Tests</summary>
@@ -472,6 +433,7 @@
 <script src="js/changelog.js?v=202612011948"></script>
 <script src="js/classic.js?v=202612011948"></script>
 <script src="js/mainmenu.js?v=202612011948"></script>
+<script src="js/options.js?v=202612011948"></script>
 <script src="js/decksync.js?v=202612011948"></script>
 <script src="js/imgindex.js?v=202612011948"></script>
 <script src="js/main.js?v=202612011948"></script>

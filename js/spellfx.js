@@ -850,7 +850,7 @@ function spxPlaySnd(key, delay = 0, vol = 1) {
         if (!b || sfx.muted) return;
         try {
             const ctx = sfx.ctx, src = ctx.createBufferSource(), gn = ctx.createGain(), t0 = ctx.currentTime + delay / 1000;
-            src.buffer = b; src.connect(gn); gn.connect(ctx.destination);
+            src.buffer = b; src.connect(gn); gn.connect(sfx.out || ctx.destination);
             gn.gain.setValueAtTime(SPX.vol * vol, t0);
             if (b.duration > SPX_MAXLEN) { gn.gain.setValueAtTime(SPX.vol * vol, t0 + SPX_MAXLEN - 0.6); gn.gain.linearRampToValueAtTime(0.0001, t0 + SPX_MAXLEN); src.stop(t0 + SPX_MAXLEN + 0.05); }   // lange Schleifen (Flamestrike, Drain Life) ausblenden
             src.start(t0);
@@ -1032,12 +1032,4 @@ function spxPlainSnd(e, delay) {
     const el = SPX_ATK_ELEM[e.dt]; spxPlaySnd(el ? el.hit : e.dt === 'Ranged' ? 'arrow_hit' : 'strike', Math.max(0, delay - 60), 0.6);
 }
 
-// ---------------------------------------------------------------- Einstellung "Zauber-Effekte An/Aus" (neben "Sound An")
-function spxSettingButton() {
-    const snd = document.getElementById('btn-sound'); if (!snd || document.getElementById('btn-spellfx')) return;
-    const b = document.createElement('button'); b.id = 'btn-spellfx';
-    const upd = () => { b.textContent = SPX.on ? tr('Zauber-Effekte An') : tr('Zauber-Effekte Aus'); };
-    b.onclick = () => { SPX.on = !SPX.on; try { localStorage.setItem('wow_tcg_spellfx', SPX.on ? '1' : '0'); } catch (e) { } upd(); };
-    upd(); snd.after(b);
-}
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', spxSettingButton); else spxSettingButton();
+// Einstellung "Zauber-Effekte An/Aus": Optionen → Darstellung (js/options.js)

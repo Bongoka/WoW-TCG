@@ -33,15 +33,18 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 //   shuffle Karten mischen                                                      turn   Zugende (Karte klopft auf den Tisch)
 const SFX_CARD_VOL = 0.5;   // Grundlautstärke der Kartengeräusche (subtil unter den WoW-Sounds)
 class SoundManager {
-    constructor() { this.ctx = null; this.muted = false; this.noise = null; this.next = {}; this.last = {}; this.bus = null; this.v = { p: 1, d: 1, g: 1 }; }
+    constructor() { this.ctx = null; this.out = null; this.muted = false; this.noise = null; this.next = {}; this.last = {}; this.bus = null; this.v = { p: 1, d: 1, g: 1 }; }
     init() {
         if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
         if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
         if (this.ctx && !this.bus) {                                                     // sanfter Kompressor: viele Geräusche gleichzeitig übersteuern nicht
             const c = this.ctx.createDynamicsCompressor(); c.threshold.value = -14; c.knee.value = 10; c.ratio.value = 4; c.attack.value = 0.003; c.release.value = 0.2;
-            c.connect(this.ctx.destination); this.bus = c;
+            this.out = this.ctx.createGain(); this.out.gain.value = fxGain(); this.out.connect(this.ctx.destination);   // Effekt-Lautstärke (Optionen → Audio)
+            c.connect(this.out); this.bus = c;
         }
     }
+    // Effekt-Lautstärke neu setzen (Schieberegler, Spiel im Hintergrund); kurz geglättet, damit es nicht knackt
+    setFxVol() { if (this.out) this.out.gain.setTargetAtTime(fxGain(), this.ctx.currentTime, 0.03); }
     noiseBuf() {
         if (this.noise) return this.noise;
         const n = Math.floor(this.ctx.sampleRate * 1.2), b = this.ctx.createBuffer(1, n, this.ctx.sampleRate), d = b.getChannelData(0);
@@ -106,6 +109,15 @@ class SoundManager {
     }
 }
 const sfx = new SoundManager();
+// Lautstärke (Optionen → Audio): Musik und Effekte getrennt, stufenlos 0–100 % (gemerkt); 100 % = bisherige Lautstärke.
+// Quadratisch umgerechnet – so wirkt jeder Schritt am Regler etwa gleich groß. „Im Hintergrund stumm“: Tab/App verdeckt → 0.
+const VOL_KEYS = { music: 'wow_tcg_vol_music', fx: 'wow_tcg_vol_fx' }, BG_MUTE_KEY = 'wow_tcg_bg_mute';
+function volPct(k) { try { const v = localStorage.getItem(VOL_KEYS[k]); return v === null || v === '' || isNaN(+v) ? 100 : Math.max(0, Math.min(100, Math.round(+v))); } catch (e) { return 100; } }
+function bgMuteOn() { try { return localStorage.getItem(BG_MUTE_KEY) !== '0'; } catch (e) { return true; } }
+const bgMuted = () => typeof document !== 'undefined' && document.hidden && bgMuteOn();
+function musicGain() { return bgMuted() ? 0 : (volPct('music') / 100) ** 2; }   // Menü- und Raid-Musik multiplizieren ihre Lautstärke damit
+function fxGain() { return bgMuted() ? 0 : (volPct('fx') / 100) ** 2; }
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => sfx.setFxVol());
 // Vibration auf Touch-Geräten (Einstellung „Vibration“, gemerkt; Standard: aus). Kurze Impulse zu denselben Ereignissen wie die Töne.
 const HAPTIC_KEY = 'wow_tcg_vibrate';
 const HAPTIC_MS = { play: 12, hit: 35, destroy: 25 };

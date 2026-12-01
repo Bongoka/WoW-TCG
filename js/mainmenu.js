@@ -28,13 +28,12 @@ function mmBuild() {
                 <button class="mm-prop mm-boosters" data-a="booster" title="${tr('Booster öffnen')}"><div class="mm-pile"></div><span class="mm-plate">${tr('Booster öffnen')}</span></button>
             </div>
         </div>
-        <button class="mm-style-btn" title="${tr('Oberflächen-Stil: Modern oder Classic (alte Website)')}"><span class="mm-style-m">Modern</span><span class="mm-style-c">Classic</span></button>
         <button class="mm-gear-btn" title="${tr('Optionen')}">&#9881;&#xFE0E;</button>
         <button class="mm-news-btn" title="${tr('Neuigkeiten')}">${tr('Neuigkeiten')}<i></i></button>
         <div class="mm-options mm-news" hidden><div class="mm-opt-box mm-news-box"><h2>${tr('Neuigkeiten')}</h2>
             <div class="mm-news-tabs"><button data-t="top" class="on">${tr('Highlights')}</button><button data-t="days">${tr('Alle Änderungen')}</button><button data-t="fun">${tr('Pannen')}</button><button data-t="legal">${tr('Rechtliches')}</button></div>
             <div class="mm-news-body"></div><button class="mm-news-close success">${tr('Schließen')}</button></div></div>
-        <div class="mm-options mm-opt" hidden><div class="mm-opt-box"><h2>${tr('Optionen')}</h2><div class="mm-opt-body"></div><button class="mm-opt-close success">${tr('Fertig')}</button></div></div>`;
+        <div class="mm-options mm-opt" hidden><div class="mm-opt-box opt-box"><div class="opt-top"><h2>${tr('Optionen')}</h2><button class="opt-x" title="${tr('Schließen')}" aria-label="${tr('Schließen')}">&times;</button></div><div class="mm-opt-body"></div><button class="mm-opt-close success">${tr('Fertig')}</button></div></div>`;
     document.body.appendChild(el);
     MM.el = el;
     el.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', e => mmAction(b, b.dataset.a, e)));
@@ -43,10 +42,9 @@ function mmBuild() {
     el.querySelectorAll('.mm-prop').forEach(p => p.addEventListener('pointermove', e => {
         if (e.pointerType === 'touch') return;                                          // Touch: kein Neigen (jede Bewegung zeichnete die Booster mit Schatten-Filter neu → Ruckeln)
         const r = p.getBoundingClientRect(); p.style.setProperty('--tx', ((e.clientX - r.left) / r.width - .5).toFixed(3)); p.style.setProperty('--ty', ((e.clientY - r.top) / r.height - .5).toFixed(3)); }));
-    el.querySelector('.mm-opt-close').onclick = mmCloseOptions;
+    el.querySelector('.mm-opt-close').onclick = el.querySelector('.opt-x').onclick = () => { if (typeof sfx !== 'undefined') sfx.play('click'); mmCloseOptions(); };
     el.querySelector('.mm-news-btn').onclick = () => { if (typeof sfx !== 'undefined') sfx.play('click'); mmOpenNews(); };
     el.querySelector('.mm-gear-btn').onclick = () => { if (typeof sfx !== 'undefined') sfx.play('click'); mmOpenOptions(); };   // Zahnrad: Optionen auch, wenn die Knopfleiste nicht ganz passt (Handy)
-    el.querySelector('.mm-style-btn').onclick = () => { if (typeof sfx !== 'undefined') sfx.play('click'); clToggle(); };
     if (typeof clChromeInit === 'function') clChromeInit(el);
     el.querySelector('.mm-news-close').onclick = mmCloseNews;
     el.querySelector('.mm-news').addEventListener('click', e => { if (e.target.classList.contains('mm-options')) mmCloseNews(); });
@@ -119,18 +117,14 @@ function mmAction(btn, a, e) {
     }[a];
     if (go) setTimeout(go, a === 'booster' ? 0 : 120);
 }
-// Optionen: die Einstellungen liegen unsichtbar in #settings-pool (index.html) und werden für die Dauer hierher verschoben
+// Optionen: Reiter mit allen Einstellungen (js/options.js)
 function mmOpenOptions() {
-    const box = MM.el.querySelector('.mm-opt-body'), pool = document.getElementById('settings-pool');
-    const nodes = [...pool.children];
-    MM.moved = { nodes, parent: pool };
-    box.innerHTML = ''; nodes.forEach(x => box.appendChild(x));
+    optRender(MM.el.querySelector('.mm-opt-body'));
     const o = MM.el.querySelector('.mm-opt'); o.hidden = false; void o.offsetWidth; o.classList.add('in');
 }
 function mmCloseOptions() {
     if (!MM.el) return;
     const o = MM.el.querySelector('.mm-opt'); if (o.hidden) return;
-    if (MM.moved) { MM.moved.nodes.forEach(x => MM.moved.parent.appendChild(x)); MM.moved = null; }
     o.classList.remove('in'); o.hidden = true;
 }
 
@@ -363,7 +357,7 @@ function mmMusicStart() {
         const tick = () => {
             const t = (performance.now() - t0) / 1000;
             if (a.paused || t >= MM_MUSIC.len || (typeof sfx !== 'undefined' && sfx.muted)) { a.pause(); return; }
-            a.volume = MM_MUSIC.vol * Math.max(0, Math.min(1, t / MM_MUSIC.fadeIn, (MM_MUSIC.len - t) / 4));   // kurz ein-, 4 s ausblenden
+            a.volume = MM_MUSIC.vol * musicGain() * Math.max(0, Math.min(1, t / MM_MUSIC.fadeIn, (MM_MUSIC.len - t) / 4));   // kurz ein-, 4 s ausblenden
             const hold = MM_MUSIC.len - 4 - t;                                                 // Sekunden bis zum Ausblenden
             setTimeout(tick, t < MM_MUSIC.fadeIn || hold <= 0 ? 50 : Math.max(50, Math.min(500, hold * 1000)));
         };

@@ -1,7 +1,7 @@
 // ============================================================================
 // CLASSIC-STIL: Die Oberfläche im Look der alten Upper-Deck-WoW-TCG-Website (2007).
 // Nur Optik – Layout, Aufbau, Bedienung, Abläufe und Animationen bleiben exakt wie im modernen Stil.
-// Umschalter unten rechts im Hauptmenü, gemerkt in localStorage; die Klasse <html class="classic"> setzt schon
+// Umschalter in den Optionen (Darstellung → Oberflächen-Stil, js/options.js), gemerkt in localStorage; die Klasse <html class="classic"> setzt schon
 // ein Skript im <head> (kein Aufblitzen). Grafiken: img/classic/ (Originale aus dem Web Archive), Stil: css/classic.css.
 // Zusätze nur im Classic-Stil: FAQ-Seite und als Gag „langsam ladende Bilder“ wie mit 56k-Modem (einmal je Sitzung, kurz).
 // ============================================================================
@@ -59,8 +59,8 @@ const CL_FAQ = [
          ['Klicke im Hauptmenü auf „Regeln lernen“. Das Tutorial führt dich Schritt für Schritt durch deine ersten Züge. Im Spiel erklärt dir die Zoom-Karte (Maus über eine Karte halten) alle Schlüsselwörter.',
           'Click "Learn the Rules" in the main menu. The tutorial walks you through your first turns step by step. In a game, the zoomed card (hover over a card) explains every keyword.']],
         [['Warum sieht hier alles aus wie im Jahr 2007?', 'Why does everything look like it\'s 2007?'],
-         ['Du benutzt den Classic-Stil – eine Verbeugung vor der alten offiziellen Website. Gespielt wird genau gleich. Zurück in die Gegenwart geht es unten rechts im Hauptmenü mit „Modern“.',
-          'You are using the Classic style – a tribute to the old official website. The game plays exactly the same. To travel back to the present, click "Modern" in the bottom right of the main menu.']],
+         ['Du benutzt den Classic-Stil – eine Verbeugung vor der alten offiziellen Website. Gespielt wird genau gleich. Zurück in die Gegenwart geht es über das Zahnrad: Optionen → Darstellung → Oberflächen-Stil „Modern“.',
+          'You are using the Classic style – a tribute to the old official website. The game plays exactly the same. To travel back to the present, use the gear: Options → Display → Interface style "Modern".']],
     ]],
     [['Decks und Booster', 'Decks and Boosters'], [
         [['Wie baue ich ein eigenes Deck?', 'How do I build my own deck?'],

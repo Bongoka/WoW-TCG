@@ -850,7 +850,7 @@ function boosterWhoosh(vol = 0.06, dur = 0.35) {
         for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2);
         const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
         f.type = 'bandpass'; f.frequency.setValueAtTime(400, ctx.currentTime); f.frequency.exponentialRampToValueAtTime(2400, ctx.currentTime + dur);
-        g.gain.value = vol; src.buffer = buf; src.connect(f); f.connect(g); g.connect(ctx.destination); src.start();
+        g.gain.value = vol; src.buffer = buf; src.connect(f); f.connect(g); g.connect(sfx.out || ctx.destination); src.start();
     } catch (e) {}
 }
 

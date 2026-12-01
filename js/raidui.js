@@ -538,7 +538,7 @@ async function raidMusic(kind) {
         const t = (performance.now() - t0) / 1000;
         if (t >= len || a.ended) { raidMusicFade(me, 0); return; }
         if (!G || !G.raid || sfx.muted) { raidMusicFade(me, 0.5); return; }                       // Raid verlassen / Ton aus
-        a.volume = RM_VOL * Math.max(0, Math.min(1, t / RM_IN, (len - t) / RM_OUT));
+        a.volume = RM_VOL * musicGain() * Math.max(0, Math.min(1, t / RM_IN, (len - t) / RM_OUT));
         const hold = len - RM_OUT - t;                                                             // Sekunden bis zum Ausblenden
         me.iv = setTimeout(tick, t < RM_IN || hold <= 0 ? 50 : Math.max(50, Math.min(500, hold * 1000)));
     };

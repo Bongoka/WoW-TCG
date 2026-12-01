@@ -51,21 +51,14 @@ function probeImageDirs(done) {
 }
 // Menü: Optionen ohne Bilder sperren (Grundlage: Set 1). Ist die gewählte Option nicht installiert, gilt "Normal".
 function updateImgStyleOptions() {
-    const sel = document.getElementById("cfg-img-style"); if (!sel) return;
-    const miss = f => IMG_DIR_MISSING.has(f);
-    const edited = !(miss('azeroth') && miss('azeroth small'));
-    const avail = { edited, scans: !(miss('azeroth scans') && miss('azeroth scans small')) };
-    const mark = (o, ok) => { if (!o.dataset.base) o.dataset.base = o.textContent; o.disabled = !ok; o.textContent = o.dataset.base + (ok ? '' : tr(' (nicht installiert)')); };
-    for (const o of sel.options) if (o.value in avail) mark(o, avail[o.value]);
+    const av = optImgAvail();
     // Gewählte Option nicht installiert (z. B. Paket nur mit Scans): erste vorhandene nehmen
-    if (avail[imgStyle()] === false) {
-        const pick = ['edited', 'scans'].find(k => avail[k]);
-        if (pick) { try { localStorage.setItem(IMG_STYLE_KEY, pick); } catch (e) {} sel.value = pick; if (G) render(); }
+    if (av.style[imgStyle()] === false) {
+        const pick = ['edited', 'scans'].find(k => av.style[k]);
+        if (pick) { try { localStorage.setItem(IMG_STYLE_KEY, pick); } catch (e) {} if (G) render(); }
     }
-    // Qualitätsstufen je Bereich: nur vorhandene Größen wählbar (fehlt die gewählte, nimmt das Spiel die nächstbeste)
-    const sc = useScans(), qa = sc ? { small: !miss('azeroth scans small'), norm: !miss('azeroth scans'), big: false }
-        : { small: !miss('azeroth small'), norm: !miss('azeroth'), big: !miss('azeroth big') };
-    document.querySelectorAll('.cfg-imgq').forEach(s => { for (const o of s.options) mark(o, qa[o.value]); });
+    // Qualitätsstufen: nicht installierte sind in den Optionen gesperrt (fehlt die gewählte, nimmt das Spiel die nächstbeste)
+    if (typeof MM !== 'undefined' && MM.el && !MM.el.querySelector('.mm-opt').hidden) optRender();
 }
 // Token-Bilder: "Tokens small/<Name>.webp" (Hand/Spielfeld), "Tokens/<Name>.webp" (große Vorschau).
 // Auf GitHub liegen nur diese Tokens (Whitelist am Ende von .gitignore) – neue Einträge dort ergänzen.
@@ -206,22 +199,6 @@ function undoLastAction() {
 // Mulligan-Art: 'standard' (ganze Hand neu, CR 101.2) oder 'hs' (Hearthstone-Stil, Hausregel)
 const MULLIGAN_KEY = 'wow_tcg_mulligan_mode';
 function mulliganMode() { try { return localStorage.getItem(MULLIGAN_KEY) === 'standard' ? 'standard' : 'hs'; } catch (e) { return 'hs'; } }   // Standard: Hearthstone-Stil
-function updateMulliganButton() {
-    const b = document.getElementById("btn-mulligan-mode");
-    if (b) b.textContent = mulliganMode() === 'hs' ? tr("Mulligan: Hearthstone") : tr("Mulligan: Standard");
-}
-function toggleMulliganMode() {
-    try { localStorage.setItem(MULLIGAN_KEY, mulliganMode() === 'hs' ? 'standard' : 'hs'); } catch (e) {}
-    updateMulliganButton();
-}
-function updateRulesTextButton() {
-    const b = document.getElementById("btn-rules-text");
-    if (b) b.textContent = rulesTextMode() === 'expert' ? tr("Regeltexte: Expert") : tr("Regeltexte: Casual");
-}
-function toggleRulesTextMode() {
-    try { localStorage.setItem(RULES_TEXT_KEY, rulesTextMode() === 'expert' ? 'casual' : 'expert'); } catch (e) {}
-    updateRulesTextButton();
-}
 // Lokal (localhost oder direkt geöffnete Datei) = Entwicklung: Tests und Debug sichtbar
 const IS_DEV = location.protocol === 'file:' || ['localhost', '127.0.0.1', '[::1]', '::1'].includes(location.hostname);
 // Decks für Zufalls-Matches: eigene + Turnier-Decks; nur falls keine da sind, die Start-Decks
@@ -493,7 +470,6 @@ function cpuSleep(ms) {
 // Hauptmenü offen: die CPU wartet, bis es wieder zu ist (mainmenu.js mmGamePaused; online keine Pause)
 async function menuPauseGate() { while (typeof mmGamePaused === 'function' && mmGamePaused()) await sleep(150); }
 function skipCpuPauses() { if (!_cpuRunning || CPU_SKIP.on) return; CPU_SKIP.on = true; CPU_SKIP.wake.forEach(w => w()); CPU_SKIP.wake.clear(); }
-function updCpuSpeedBtn() { const b = document.getElementById("btn-cpu-speed"); if (b) b.textContent = cpuSpeed() === 'fast' ? tr('CPU-Tempo: Schnell') : tr('CPU-Tempo: Normal'); }
 
 // CPU-Entscheidung: im Hintergrund (js/aiworker.js), damit die Seite nicht einfriert. Geht kein Worker
 // (z. B. index.html direkt von der Festplatte geöffnet) oder antwortet er nicht, rechnet das Spiel wie bisher selbst.
@@ -591,7 +567,7 @@ async function driveCpu() {
             const g0 = G;
             const tutA = typeof TUT !== 'undefined' && TUT.active ? tutCpuAction(G) : undefined;   // Tutorial: festes Drehbuch statt KI
             const dec = tutA !== undefined ? (tutA ? { action: tutA, reason: tutA.type === 'PLACE_RESOURCE' ? tr('Ressource') : G.p2.hand[tutA.handIdx].name } : null)
-                : steps < 25 ? await cpuDecide(G, pid, document.getElementById("cfg-difficulty").value) : null;
+                : steps < 25 ? await cpuDecide(G, pid, cpuDifficulty()) : null;
             if (G !== g0 || G.gameOver) break;                                              // inzwischen neues Spiel / Spiel vorbei
             if (!dec || !dec.action) {
                 updateCpuStatus(true, tr("CPU beendet Zug."));
@@ -659,7 +635,7 @@ async function autoPlayMyTurn() {
             }
             if (!canActMain(G, 1)) break;
             updateCpuStatus(true, tr("CPU analysiert..."));
-            const dec = await cpuDecide(G, 1, document.getElementById("cfg-difficulty").value);
+            const dec = await cpuDecide(G, 1, cpuDifficulty());
             if (G !== g0 || !dec || !dec.action || !canActMain(G, 1)) break;
             while (UI.busy) await wait(100);
             if (!humanAct(dec.action)) break;
@@ -769,7 +745,6 @@ function bootGame() {
         else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (canUndo()) undoLastAction(); }
     });
     document.documentElement.lang = LANG;
-    document.querySelectorAll('.lang-flag').forEach(f => { f.classList.toggle('active', f.dataset.lang === LANG); f.onclick = () => { if (f.dataset.lang !== LANG) confirmLeaveGame(() => setLang(f.dataset.lang)); }; });
     // Menü rechts: Maus auf den Reiter/ins Menü → auf, Maus raus → nach kurzer Pause zu (nicht, solange ein Auswahlfeld darin aktiv ist).
     // Antippen des Reiters (Touch) klappt auf; ein Tipp außerhalb klappt wieder zu.
     const side = document.getElementById("side-panel"), tab = document.getElementById("side-tab");
@@ -810,10 +785,6 @@ function bootGame() {
     const spawnInput = document.getElementById("dbg-spawn-name");
     spawnInput.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); debugSpawnCard(); } };
     debugFillSpawnList();
-    const popBtn = document.getElementById("btn-mp-popups");
-    const updPop = () => { popBtn.textContent = netPopupsOn() ? tr("Lobby-Hinweise: An") : tr("Lobby-Hinweise: Aus"); };
-    popBtn.onclick = () => { try { localStorage.setItem(NET_POPUP_KEY, netPopupsOn() ? "off" : "on"); } catch (e) {} updPop(); netBackground(); };
-    updPop();
     setTimeout(netBackground, 3000);                                                      // im Hintergrund verbinden: Hinweise auf neue Lobbys
     document.getElementById("sim-close-btn").onclick = () => { SIM_STOP.req = true; SIM_STOP.closed = true; document.getElementById("sim-modal").style.display = "none"; const b = document.getElementById("sim-badge"); if (b) b.style.display = "none"; };   // laufende Simulation beenden (keine Hintergrund-Anzeige)
     document.getElementById("deck-overview-close-btn").onclick = () => { document.getElementById("deck-overview-modal").style.display = "none"; };
@@ -853,65 +824,14 @@ function bootGame() {
     // Neues Spiel: Spielen-Bildschirm im Hauptmenü (zuletzt gewählter Modus)
     document.getElementById("go-new").onclick = () => { if (G && G.online) { netBackToRoom(); return; } hideGameOver(); if (typeof openPlay === 'function') { openMainMenu(); openPlay(); } else { document.getElementById("log-area").innerHTML = ""; initGame(); } };
     document.getElementById("go-close").onclick = hideGameOver;
-    document.getElementById("btn-mulligan-mode").onclick = toggleMulliganMode;
-    updateMulliganButton();
-    document.getElementById("btn-rules-text").onclick = toggleRulesTextMode;
-    // Vibration (nur Touch-Geräte mit Vibrationsmotor sichtbar; Standard: aus – utils.js haptic)
-    const vibBtn = document.getElementById("btn-vibrate");
-    const updVib = () => { vibBtn.textContent = hapticOn() ? tr('Vibration: An') : tr('Vibration: Aus'); };
-    if (hapticAvailable()) vibBtn.style.display = '';
-    vibBtn.onclick = () => { try { localStorage.setItem(HAPTIC_KEY, hapticOn() ? '0' : '1'); } catch (e) {} updVib(); if (hapticOn()) haptic('hit'); };
-    updVib();
-    document.getElementById("btn-cpu-speed").onclick = () => { try { localStorage.setItem(CPU_SPEED_KEY, cpuSpeed() === 'fast' ? 'normal' : 'fast'); } catch (e) {} updCpuSpeedBtn(); };
-    updCpuSpeedBtn();
+    // Einstellungen (Schwierigkeit, Tempo, Ton, Bilder …): Hauptmenü → Optionen (js/options.js)
     // Klick/Tipp auf eine freie Stelle (nicht auf Karten – die will man während des CPU-Zugs lesen) überspringt die Pausen
     document.getElementById("arena").addEventListener('click', (e) => { if (G && !isHuman(G, G.activePlayer) && !e.target.closest('.card-wrapper, button')) skipCpuPauses(); });
-    updateRulesTextButton();
-    const autoBtn = document.getElementById("btn-auto-end");
-    const updAuto = () => { autoBtn.textContent = autoEndTurn() ? tr("Auto-Zugende: An") : tr("Auto-Zugende: Aus"); };
-    autoBtn.onclick = () => { try { localStorage.setItem(AUTO_END_KEY, autoEndTurn() ? 'off' : 'on'); } catch (e) {} updAuto(); if (G) render(); };
-    updAuto();
-    const prioBtn = document.getElementById("btn-prio-mode");
-    const updPrio = () => { prioBtn.textContent = prioManual() ? tr("Priorität: Jedes Fenster") : tr("Priorität: Automatisch"); };
-    prioBtn.onclick = () => { try { localStorage.setItem(PRIO_KEY, prioManual() ? "off" : "on"); } catch (e) {} updPrio(); if (G) G.stopAll = prioManual(); };
-    updPrio();
-    // Kartenbilder: Normal oder Original-Scans; Qualität (Klein/Normal/Hoch) getrennt für Handkarten, Spielfeld und Zoom-Karte
-    const rerenderImgs = () => { if (G) render(); const db = document.getElementById("deck-builder-modal"); if (db && db.style.display === 'flex') renderDBAll(); };
-    for (const area of Object.keys(IMG_Q_KEYS)) {
-        const s = document.getElementById('cfg-imgq-' + area);
-        s.innerHTML = [['small', tr('Klein')], ['norm', tr('Normal')], ['big', tr('Hoch')]].map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join('');
-        s.value = imgQ(area);
-        s.onchange = () => { try { localStorage.setItem(IMG_Q_KEYS[area], s.value); } catch (e) {} rerenderImgs(); };
-    }
-    // Spielfeld-Größe: Schieberegler 50–150 %. Beim Ziehen sofort neu anordnen (ohne Gleiten), beim Loslassen ganz neu zeichnen
-    const zoomSel = document.getElementById('cfg-ui-zoom'), zoomVal = document.getElementById('cfg-ui-zoom-val');
-    zoomSel.value = uiZoom(); zoomVal.textContent = uiZoom() + ' %';
-    let zoomRaf = 0;
-    zoomSel.oninput = () => {
-        try { localStorage.setItem(UI_ZOOM_KEY, zoomSel.value); } catch (e) {}
-        zoomVal.textContent = zoomSel.value + ' %'; applyUiZoom();
-        cancelAnimationFrame(zoomRaf); zoomRaf = requestAnimationFrame(() => { if (G) layoutBoard(false); });
-    };
-    zoomSel.onchange = () => { zoomSel.oninput(); rerenderImgs(); };
     probeImageDirs(updateImgStyleOptions);
-    const styleSel = document.getElementById("cfg-img-style");
-    styleSel.value = useScans() ? 'scans' : 'edited';
-    styleSel.onchange = () => { try { localStorage.setItem(IMG_STYLE_KEY, styleSel.value); } catch (e) {} updateImgStyleOptions(); rerenderImgs(); };
-    // Untermenü "Einstellungen & Tests"
+    // Untermenü "Tests"
     const more = document.getElementById("side-more");
     more.open = false;                                                                  // startet immer eingeklappt
-    // Sound und Schwierigkeit werden gemerkt
-    const soundBtn = document.getElementById("btn-sound");
-    const updSound = () => { soundBtn.textContent = sfx.muted ? tr("Sound Aus") : tr("Sound An"); };
-    try { sfx.muted = localStorage.getItem('wow_tcg_muted') === '1'; } catch (e) {}
-    soundBtn.onclick = () => { sfx.muted = !sfx.muted; try { localStorage.setItem('wow_tcg_muted', sfx.muted ? '1' : '0'); } catch (e) {} updSound();
-        // Ton aus: Musik sofort wie bisher anhalten (deren Lautstärke-Timer prüfen in der ruhigen Phase nur noch selten)
-        if (sfx.muted && typeof MM_MUSIC !== 'undefined' && MM_MUSIC.el && !MM_MUSIC.el.paused) MM_MUSIC.el.pause();
-        if (sfx.muted && typeof RM !== 'undefined' && RM.cur && !RM.cur.dead && typeof raidMusicFade === 'function') raidMusicFade(RM.cur, 0.5); };
-    updSound();
-    const diffSel = document.getElementById("cfg-difficulty");
-    try { const d = localStorage.getItem('wow_tcg_difficulty'); if (d && [...diffSel.options].some(o => o.value === d)) diffSel.value = d; } catch (e) {}
-    diffSel.onchange = () => { try { localStorage.setItem('wow_tcg_difficulty', diffSel.value); } catch (e) {} };
+    try { sfx.muted = localStorage.getItem('wow_tcg_muted') === '1'; } catch (e) {}     // Ton (Optionen → Audio)
     initUiHandlers();
     if (typeof openMainMenu === 'function') openMainMenu(true); else initGame();   // Start im Hauptmenü (mainmenu.js), sofort deckend
     // Abdeckung vom Seitenstart weich ausblenden, sobald das Hauptmenü steht
@@ -924,7 +844,7 @@ function bootGame() {
 const WAKE = { lock: null, busy: false };
 function wakeUpdate() {
     if (!('wakeLock' in navigator) || WAKE.busy) return;
-    const want = document.visibilityState === 'visible' && typeof G !== 'undefined' && !!G && !G.gameOver;
+    const want = document.visibilityState === 'visible' && typeof G !== 'undefined' && !!G && !G.gameOver && wakeOn();   // Optionen → Allgemein
     if (want && !WAKE.lock) {
         WAKE.busy = true;
         navigator.wakeLock.request('screen').then(l => { WAKE.lock = l; l.addEventListener('release', () => { WAKE.lock = null; }); })
