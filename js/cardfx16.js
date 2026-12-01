@@ -57,19 +57,24 @@ FX[14238] = {};   // Citadel Enforcer's Claymore
 // turn it face down instead. When you do, [text]." – FX[id].stash = { label, must, ai(s, pid) }, Wirkung als Auslöser FX[id].k.stash(s, a).
 // "Stash (If this enters your resource row, it enters face up. …)" (Demonic Reclamation): must = true. Das Umdrehen meldet resTurnedDown.
 onEvt('resEnters', (s, d) => {
-    if (d.faceUp) return; const f = FX[d.id]; if (!f || !f.stash) return;
+    if (d.faceUp) return; const f = FX[d.id] && FX[d.id].stash ? FX[d.id] : null;
     const l = locate(s, d.uid); if (!l || l.zone !== 'resource' || l.res.faceUp || l.pid !== d.pid) return;
-    const a = { pid: l.pid, uid: d.uid, id: d.id };
-    if (f.stash.must) { q(s, { op: 'call', k: 'E:stash16', a, v: 1 }); return; }
-    yesNo(s, l.pid, tr`Stash: ${CARDS[d.id].name} offen zeigen und verdeckt umdrehen? (${f.stash.label})`, CARDS[d.id].name, 'E:stash16', a, f.stash.ai ? f.stash.ai(s, l.pid) : true);
+    // verliehene Stash-Fähigkeiten ("[Frost] allies you own everywhere have 'Stash: …'", Feludius u. a., cardfx21.js): STASH_GRANT → [{ id, k, label, ai }]
+    const g = STASH_GRANT.flatMap(fn => fn(s, l.c, l.pid) || []); if (!f && !g.length) return;
+    const a = { pid: l.pid, uid: d.uid, id: d.id, own: !!f, g: g.map(x => ({ id: x.id, k: x.k })) };
+    if (f && f.stash.must) { q(s, { op: 'call', k: 'E:stash16', a, v: 1 }); return; }
+    const label = [...(f ? [f.stash.label] : []), ...g.map(x => x.label)].join('; '), ai = (f ? (f.stash.ai ? f.stash.ai(s, l.pid) : true) : false) || g.some(x => !x.ai || x.ai(s, l.pid));
+    yesNo(s, l.pid, tr`Stash: ${CARDS[d.id].name} offen zeigen und verdeckt umdrehen? (${label})`, CARDS[d.id].name, 'E:stash16', a, ai);
 });
 EK.stash16 = (s, a, v) => {
     if (!v) return; const l = locate(s, a.uid); if (!l || l.zone !== 'resource' || l.res.faceUp) return;
     L(s, tr`📦 Stash: ${CARDS[a.id].name} wird gezeigt und verdeckt umgedreht.`, '', l.pid);
     fxEvent(s, { t: 'stash', uid: a.uid });                                               // Anzeige: Karte zeigen und umdrehen (ui.js stashFlipAnim)
     evt(s, 'resTurnedDown', { pid: l.pid, uid: a.uid, stash: true });
-    pushTrig(s, l.pid, a.id, [{ op: 'trig', id: a.id, k: 'stash', a: { pid: l.pid, uid: a.uid } }]);
+    if (a.own !== false) pushTrig(s, l.pid, a.id, [{ op: 'trig', id: a.id, k: 'stash', a: { pid: l.pid, uid: a.uid } }]);
+    for (const x of a.g || []) pushTrig(s, l.pid, x.id, [{ op: 'trig', id: x.id, k: x.k, a: { pid: l.pid, uid: a.uid } }]);
 };
+const STASH_GRANT = [];
 const stash16 = (label, run, o = {}) => ({ stash: { label, ...o }, k: { stash: run } });
 // häufigste Stash-Wirkung: "Add an heirloom counter to target equipment you control."
 const heirloom16 = (id) => stash16(tr('heirloom counter auf eigene Ausrüstung'), (s, a) => mustPick(s, a.pid, tr`${CARDS[id].name}: heirloom counter auf eigene Ausrüstung`, CARDS[id].name,

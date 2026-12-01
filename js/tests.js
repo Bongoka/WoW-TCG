@@ -3839,6 +3839,55 @@ function runRuleTests() {
         assert(back && back.attachedTo, 'Slow nach Banish to the Nether nicht wieder angehängt im Spiel');
     });
     // ---------------- Twilight of the Dragons (cards21.js / cardfx21.js)
+    test(300, 'Twilight-Engine: Amaxi the Cruel ("would be destroyed by fatal damage … remove it from the game instead", FATAL_ASK) und Power Word: Barrier (bubble counter verhindern je einen Schaden, DMG_PREVENT_ONE)', () => {
+        const s = newGameState(20012, deck('horde_warlock').cards, deck('alliance_hunter').hero, deck('alliance_hunter').cards);
+        s.turn = 6; s.activePlayer = 1; s.lastTurnOf = { 1: 6, 2: 5 }; s.placedResource = true; s.phase = 'main';
+        const a = put(s, 2, 262); heroDmg(s, 1, a.uid, 99, 'Fire'); process(s); autoResolve(s);
+        assert(P(s, 2).graveyard.some(c => c.uid === a.uid), 'Amaxi (Vorderseite): Ally nicht im Friedhof');
+        P(s, 1).hero.flipped = true; const b2 = put(s, 2, 262); heroDmg(s, 1, b2.uid, 99, 'Fire'); process(s); autoResolve(s);
+        assert(P(s, 2).removed.some(c => c.uid === b2.uid) && !P(s, 2).graveyard.some(c => c.uid === b2.uid), 'Amaxi (Rückseite): Ally nicht aus dem Spiel entfernt');
+        const own = put(s, 1, 262); heroDmg(s, 2, own.uid, 99, 'Fire'); process(s); autoResolve(s);
+        assert(P(s, 1).graveyard.some(c => c.uid === own.uid), 'Amaxi: eigener Ally wurde entfernt statt zerstört');
+        // Power Word: Barrier
+        const s2 = fresh(); const bar = put(s2, 1, 20067); bar.counters = { bubble: 2 }; const h = P(s2, 1).hero;
+        heroDmg(s2, 2, h.uid, 3, 'Fire'); process(s2); autoResolve(s2);
+        assert(!(h.damage > 0) && bar.counters.bubble === 1, `Barrier: erster Schaden nicht verhindert (${h.damage}, ${bar.counters.bubble})`);
+        const al = put(s2, 1, 262); heroDmg(s2, 2, al.uid, 2, 'Fire'); process(s2); autoResolve(s2);
+        assert(!(al.damage > 0) && !P(s2, 1).ongoing.some(c => c.uid === bar.uid), 'Barrier: zweiter Schaden nicht verhindert oder Fähigkeit nicht zerstört');
+        heroDmg(s2, 2, h.uid, 3, 'Fire'); process(s2); autoResolve(s2);
+        assert(h.damage === 3, 'Barrier: wirkt nach dem Zerstören weiter');
+    });
+    test(301, 'Twilight-Engine: "As this … enters play" (Shalug\'doom zerstört und bekommt +1-ATK-Zähler, Proto-Handler\'s Gauntlets wählt eine Dragonkin-Farbe), verliehener Stash (Feludius)', () => {
+        const s = fresh('alliance_warrior'); res(s, 1, 6); P(s, 1).hero.weapons = [];
+        const t = makeToken(s, TOK21.ghoul, 1); const wc = makeCardInst(20202, false, 1);   // Auswahl direkt (die KI darf auch nichts zerstören)
+        FX[20202].k.do(s, { it: { kind: 'card', pl: 1, card: wc, targets: null, extra: {}, asEntered: true }, list: [t.uid] }); process(s); autoResolve(s);
+        const w = P(s, 1).hero.weapons.find(x => x.id === 20202);
+        const tIn = alliesOf(P(s, 1)).some(c => c.uid === t.uid); assert(w && (w.counters || {}).atk1 === 1 && !tIn, `Shalug'doom: Zähler ${w && JSON.stringify(w.counters)} / Token ${tIn}`);
+        const s2 = fresh(); res(s2, 1, 4); put(s2, 1, 20153); const n0 = dkColorCount21(s2, 1);
+        const gi = hand(s2, 1, 20182); const ga = getLegalActions(s2, 1).find(x => x.type === 'PLAY_CARD' && x.handIdx === gi); assert(ga, "Gauntlets nicht spielbar"); act(s2, ga, 1);
+        const g = P(s2, 1).hero.armors.find(x => x.id === 20182);
+        assert(g && g.color21 && dkColorCount21(s2, 1) === n0 + 1, `Gauntlets: Farbe ${g && g.color21}, Farben ${n0} → ${dkColorCount21(s2, 1)}`);
+        // Feludius: "[Frost] allies you own everywhere have 'Stash: Put a 2/1 Water Elemental ally token into play.'"
+        const s3 = fresh(); put(s3, 1, 20171); const fr = Object.values(CARDS).find(c => c.type === 'Ally' && c.atkType === 'Frost' && !c.isToken && c.id !== 20171 && !(FX[c.id] && FX[c.id].stash));
+        const rc = makeCardInst(fr.id, false, 1); P(s3, 1).resources.push({ card: rc, faceUp: false, exhausted: false }); evt(s3, 'resEnters', { pid: 1, faceUp: false, uid: rc.uid, id: rc.id }); process(s3); autoResolve(s3);
+        assert(alliesOf(P(s3, 1)).some(c => c.id === TOK21.water), `Feludius: kein Water Elemental nach Stash von ${fr.name}`);
+        const s4 = fresh(); const rc2 = makeCardInst(fr.id, false, 1); P(s4, 1).resources.push({ card: rc2, faceUp: false, exhausted: false }); evt(s4, 'resEnters', { pid: 1, faceUp: false, uid: rc2.uid, id: rc2.id }); process(s4); autoResolve(s4);
+        assert(!alliesOf(P(s4, 1)).some(c => c.id === TOK21.water), 'Stash ohne Feludius');
+    });
+    test(302, 'Twilight-Engine: Zusatzkosten "destroy an ability, ally, or equipment you control" (Twisted Arcana), Deathwing the Destroyer (X Karten zerstören, je (5) weniger), The Worldbreaker ([Fire] als zweite Schadensart, CR 205.1/408.3a)', () => {
+        const s = fresh('alliance_mage'); res(s, 1, 3); const hi = hand(s, 1, 20053);
+        assert(canPlayCard(s, 1, P(s, 1).hand[hi]), 'Twisted Arcana ohne eigene Karte spielbar');
+        const al = put(s, 1, 262), h0 = P(s, 1).hand.length;
+        const pa = getLegalActions(s, 1).find(x => x.type === 'PLAY_CARD' && x.handIdx === hi); assert(pa, 'Twisted Arcana nicht spielbar'); act(s, pa, 1);
+        const aIn = alliesOf(P(s, 1)).some(c => c.uid === al.uid); assert(!aIn && P(s, 1).hand.length === h0 - 1 + 2, `Twisted Arcana: Ally ${aIn}, Hand ${h0} → ${P(s, 1).hand.length}`);
+        const s2 = fresh(); res(s2, 1, 12); for (let i = 0; i < 6; i++) put(s2, 1, 262);
+        const r = dwRange21(s2, 1, CARDS[20021]); assert(r.min === 11 && r.max === 18, `Deathwing: X ${r.min}–${r.max} statt 11–18`);
+        assert(getPlayCost(s2, P(s2, 1), CARDS[20021], 11) === 5, 'Deathwing: Kosten bei X=11');
+        const s3 = fresh(); FX[20219].reward(s3, 1); const hh = P(s3, 1).hero, d = put(s3, 2, 262);
+        assert(assaultOf(s3, hh) >= 5, 'Worldbreaker: kein Assault 5');
+        const o = { src: hh.uid, tgt: d.uid, amt: 1, dt: 'Melee', combat: true }; DMG_PRE.forEach(f => f(s3, o));
+        assert(o.dt2 === 'Fire', 'Worldbreaker: Kampfschaden ohne [Fire]');
+    });
     test(291, 'Doppel-Schadensarten (CR 408.3a): Schattenfeuer/Frostfeuer zählen für Erhöhung, Resistenz und Auslöser beider Arten; Fel Flame, Frostfire Bolt, Tyrygosa (sofort ohne Kosten spielen, Warp-Ablauf)', () => {
         // Erhöhung: World in Flames verdoppelt Feuerschaden des Helden – auch Schattenfeuer
         const s = fresh('horde_warlock', 'horde_warrior'); const p = P(s, 1); p.ongoing = []; put(s, 1, 61);

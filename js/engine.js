@@ -2114,7 +2114,7 @@ function equipEnterCounters(c) { const f = FX[c.id]; if (f && f.enterCounters) c
 function T(it, i = 0) { return (it.targets && it.targets[i]) || []; }
 function T1(s, it, i = 0) { const u = T(it, i)[0]; return u ? findCharacter(s, u) : null; }
 
-EK.asEntered = (s, a) => { Object.assign(a.it.card, a.set || {}); resolveCard(s, a.it); };
+EK.asEntered = (s, a) => { resolveCard(s, { ...a.it, card: { ...a.it.card, ...(a.set || {}) } }); };   // Kopie: a.it kann mit KI-Simulationen geteilt sein
 function resolveCard(s, it) {
     const p = getPlayer(s, it.pl), c = it.card, f = fx(c);
     s.resolvingCard = { uid: c.uid, id: c.id, pl: it.pl };
@@ -2488,6 +2488,8 @@ function dmgStep(s, o) {
         if (heroSrc) amt = Math.max(0, amt - unattachedOngoing(getPlayer(s, sp), 139).length); // Defensive Stance (verursacht)
         if (t.type === 'Hero') amt = Math.max(0, amt - unattachedOngoing(tp, 139).length);    // Defensive Stance (erhalten)
         amt = Math.max(0, amt - unattachedOngoing(tp, 66).length);                            // Devotion Aura
+        // "If a hero or ally you control would be dealt damage, remove a … counter. If you do, prevent that damage." (Power Word: Barrier, cardfx21.js) – Seiteneffekt nur hier
+        if (amt > 0 && DMG_PREVENT_ONE.some(f => f(s, t, tp.id, src, o))) amt = 0;
     }
     dmgShields(s, { o: { ...o, pre: o.pre === undefined ? amtPre : o.pre }, tgt: t.uid, amt, unprev, sp, tp: tp.id, heroSrc, src: src ? src.uid : null, reflect: 0 });
 }
@@ -2495,6 +2497,7 @@ function dmgStep(s, o) {
 // wird der Mensch nur, wenn es einen Unterschied macht: verschiedene Schilde (z. B. Holy Shield wirft zurück) und
 // der Schaden verbraucht nicht alle.
 const DMG_PREVENT_ALL = [];   // (s, Ziel, Ziel-Spieler, Quelle, o) => true: allen Schaden verhindern
+const DMG_PREVENT_ONE = [];   // wie DMG_PREVENT_ALL, darf aber Zähler verbrauchen (einmal je Schaden aufgerufen)
 function dmgShields(s, c) {
     const t = findCharacter(s, c.tgt), tp = getPlayer(s, c.tp), src = c.src ? findCharacter(s, c.src) : null, o = c.o;
     if (t && !c.unprev) {
@@ -3137,12 +3140,13 @@ function winterCost(s, att, def) {
 // Zusätzliche Angriffskosten durch Erschöpfen (Frostweaver Dakar'sith, Set icecrown): (s, Angreifer) => Anzahl
 const ATTACK_EXHAUST = [];
 function attackExhaustCands(s, p, att) { return [...cardsInPlayOf(s, p).filter(c => c.uid !== att.uid && !c.exhausted && !cantExhaust(s, c)).map(c => c.uid), ...p.resources.filter(r => !r.exhausted).map(r => r.card.uid)]; }
+const ATTACK_RANDOM = [];   // (s, Angreifer) => true: greift zufällig an (Smoke Bomb, cardfx21.js)
 function startAttack(s, p, a) {
     const att0 = findCharacter(s, a.attackerUid), ex = att0 ? ATTACK_EXHAUST.reduce((n, f) => n + (f(s, att0) || 0), 0) : 0;
     if (ex > 0 && !a.exPaid) { pickN(s, p.id, tr`${att0.name}: ${ex} andere eigene Karten erschöpfen, um anzugreifen`, 'Frostweaver Dakar\x27sith', attackExhaustCands(s, p, att0), ex, 'E:atkExhaust14', { pid: p.id, a: { ...a, exPaid: true }, n: ex }); flushBatch(s); return; }
     const att = findCharacter(s, a.attackerUid); let def = findCharacter(s, a.defenderUid);
     // Sava'gin the Reckless (Set worldbreaker): "This ally attacks opposing heroes and allies at random." – Verteidiger zufällig unter den möglichen
-    if (att && ((FX[att.id] && FX[att.id].randomAttack) || hasTM(s, att, 'randomAtk19')) && !a.sabotage) { const l = attackTargets(s, att); if (l.length) { def = l[Math.floor(Math.random() * l.length)]; L(s, tr`🎲 ${att.name} greift zufällig ${def.name} an.`, '', p.id); } }
+    if (att && ((FX[att.id] && FX[att.id].randomAttack) || hasTM(s, att, 'randomAtk19') || ATTACK_RANDOM.some(f => f(s, att))) && !a.sabotage) { const l = attackTargets(s, att); if (l.length) { def = l[Math.floor(Math.random() * l.length)]; L(s, tr`🎲 ${att.name} greift zufällig ${def.name} an.`, '', p.id); } }
     const wc = winterCost(s, att, def); if (wc) payRes(p, wc);
     s.chain.push({ kind: 'proposal', id: newUid('pr_'), pl: p.id, att: att.uid, def: def.uid, label: tr('Angriff'), sabotage: !!a.sabotage });
     evt(s, 'proposes', { att: att.uid, def: def.uid, apid: p.id, item: s.chain[s.chain.length - 1].id });   // Battle Tactics (Set drums)

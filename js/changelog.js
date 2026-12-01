@@ -8,6 +8,8 @@
 // ============================================================================
 const CHANGELOG = {
     top: [
+        ['2026-12-01', 'Neues Set: Twilight of the Dragons (210 Karten) – Deathwing the Destroyer, Dragonkin-Farben, Elementar-Aszendenten, „Twisted“-Karten mit Zerstören als Zusatzkosten und die drei Loot-Karten',
+                       'New set: Twilight of the Dragons (210 cards) – Deathwing the Destroyer, Dragonkin colors, Elemental Ascendants, “Twisted” cards with destroying as an additional cost and the three loot cards'],
         ['2026-12-01', 'Neues Set: War of the Elements (211 Karten) – Elementarfürsten, Helden mit Rückseite, Stash, Aberration, Time is Money und die drei Loot-Karten',
                        'New set: War of the Elements (211 cards) – Elemental Lords, flip heroes, Stash, Aberration, Time is Money and the three loot cards'],
         ['2026-11-29', 'Neuer Custom-Dungeon: Scholomance – Darkmaster Gandling in vier Stufen, Rattlegore, Jandice Barov, Instructor Chillheart und Lilian Voss, 36 Karten plus Tokens, fünf Schwierigkeitsstufen bis Mythic+',
@@ -77,6 +79,8 @@ const CHANGELOG = {
              'Cards that put something into play (instead of playing it) now follow the rules consistently: attachments ask what to attach to (Flickers from the Past, Banish to the Nether, Leap of Faith, Wraps of the Astral Traveler); equipment from the graveyard correctly goes to your hero with Reconstruct, Gifts from the Past and Wub’s Cursed Hexblade; “When this enters play” also goes on the chain then; Gifts from the Past checks the total cost while selecting'],
             ['Flickers from the Past repariert: die Ongoing-Fähigkeiten kommen jetzt richtig ins Spiel (Heldenreihe bzw. angehängt an eine gewählte Karte) statt als Allies sofort zu sterben; bei der Auswahl zählen die Gesamtkosten gegen deine Ressourcen',
              'Flickers from the Past fixed: the Ongoing abilities now enter play properly (hero row, or attached to a chosen card) instead of dying at once as allies; the selection now checks total cost against your resources'],
+            ['Twilight of the Dragons spielbar: 209 von 210 Karten genau nach Kartentext (Living Roots fehlt noch – „exhaust unless its controller pays“ wie bei Wyvern Sting)',
+             'Twilight of the Dragons playable: 209 of 210 cards work exactly as printed (Living Roots is still missing – “exhaust unless its controller pays”, like Wyvern Sting)'],
             ['War of the Elements spielbar: alle 211 Karten genau nach Kartentext; Talentkarten der neuen Art („Feral Talent …“) gelten als Deckbau-Regel',
              'War of the Elements playable: all 211 cards work exactly as printed; new-style Talent cards (“Feral Talent …”) are a deckbuilding rule'],
             ['Karten-Fixes nach der Card Reference von 2013: Greatsword of the Ebon Blade kostet 2 (statt 5), Polished Breastplate of Valor 3 (statt 4), Prized Beastmaster\'s Mantle 4 (statt 3); Icy Touch ist kein Instant mehr',
