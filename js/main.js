@@ -808,7 +808,17 @@ function bootGame() {
     const allBtn = document.getElementById("btn-simulate-alldecks");
     if (allBtn) allBtn.onclick = () => {
         const n0 = loadCustomDecks().filter(d => d && CARDS[d.hero] && d.cards && d.cards.length && !isTourneyDeck(d)).length + tourneySimDecks().length;
-        uiAskNumber(tr('Alle Decks'), tr`Wie viele Spiele pro Deck-Paar? (${n0} Decks = ${n0 * n0} Paarungen; Standard: 1)`, 1, 1, n => simRun(() => runAllDecksSimulation(n)));
+        const askFull = () => uiAskNumber(tr('Alle Decks'), tr`Wie viele Spiele pro Deck-Paar? (${n0} Decks = ${n0 * n0} Paarungen; Standard: 1)`, 1, 1, n => simRun(() => runAllDecksSimulation(n)));
+        const askNew = () => uiAskNumber(tr('Neue Decks einordnen'), tr('Wie viele Spiele gegen jedes Deck im Feld? (beide Reihenfolgen; Standard: 4)'), 4, 2, n => simRun(() => runNewDecksSimulation(n)));
+        // Gibt es schon eine Rangliste: komplett neu oder nur die Decks, die noch nicht (oder in alter Fassung) drinstehen
+        const data = drLoad(), nRated = Object.keys(data.decks).length;
+        if (!nRated) { askFull(); return; }
+        const nMiss = drAllDecks().filter(d => !drEntry(d, data)).length;
+        const btns = [{ label: tr('Komplett neu'), action: askFull }];
+        if (nMiss) btns.unshift({ label: tr`Nur fehlende (${nMiss})`, cls: 'success', action: askNew });
+        btns.push({ label: tr('Abbrechen'), action: () => {} });
+        openDecisionModal(tr('Alle Decks'), esc(nMiss ? tr`${nRated} Decks sind schon in der Statistik, ${nMiss} fehlen (neu oder geändert). Kompletten Test machen oder nur die fehlenden Decks gegen das Feld testen?`
+            : tr`Alle ${nRated} Decks sind schon in der Statistik. Kompletten Test neu machen?`), btns);
     };
     const newBtn = document.getElementById("btn-simulate-newdecks");
     if (newBtn) newBtn.onclick = () => uiAskNumber(tr('Neue Decks einordnen'), tr('Wie viele Spiele gegen jedes Deck im Feld? (beide Reihenfolgen; Standard: 4)'), 4, 2, n => simRun(() => runNewDecksSimulation(n)));
