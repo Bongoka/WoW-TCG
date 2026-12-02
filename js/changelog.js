@@ -75,6 +75,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-02', [
+            ['Thud! gegen Ressourcen: Zu Beginn des gegnerischen Zugs (Ready-Fenster) wirst du jetzt gefragt, ob du eine bereite Ressource des Gegners erschöpfen willst – vorher war sie schon bezahlt, bevor du antworten konntest',
+             'Thud! against resources: at the start of your opponent\'s turn (ready window) you are now asked whether to exhaust one of their ready resources – before, they had already spent it before you could respond'],
             ['Deckbau, Heldenauswahl: ohne Namen/Text unter den Karten; neuer Talent-Filter bei gewählter Klasse; liegen schon Karten im Deck, erscheinen nur passende Helden (Knopf „Alle Helden anzeigen“)',
              'Deck builder, hero selection: no name/text under the cards; new talent filter once a class is chosen; with cards already in the deck only fitting heroes are shown (button "Show all heroes")'],
             ['CPU: Dauer-Fähigkeiten werden nach ihrer Wirkung bewertet statt pauschal nach Kosten – z. B. kein Last Stand mehr bei vollem Leben (erst gegen einen tödlichen Angriff), kein Battle Shout ohne eigene Allies',

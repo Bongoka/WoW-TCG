@@ -1184,7 +1184,22 @@ function respondOptions(s, pid) {
     if (!acts.length) return [];
     const vPass = respondValue(s, pid, null, false);
     if (vPass === null) return [];
-    if (moment === 'start') return respondTurnOptions(s, pid, acts, true, vPass);
+    if (moment === 'start') {
+        // Mensch: eine bereite Ressource des Gegners erschöpfen (Thud!: "Exhaust target card in play", CR 415.8a) geht nur
+        // jetzt – danach bezahlt der Gegner damit, ohne dass ein Prioritätsfenster dazwischen liegt (Kosten zahlen, CR 409).
+        // Ob sich das lohnt, entscheidet er selbst (die Bewertung sieht den Mana-Verlust oft nicht, wenn der Gegner trotzdem spielt).
+        const out = respondTurnOptions(s, pid, acts, true, vPass);
+        if (isHuman(s, pid)) {
+            const opp = s.activePlayer, r0 = getReadyRes(getPlayer(s, opp)), have = new Set(out.map(o => JSON.stringify(o.a)));
+            for (const a of acts) {
+                if (have.has(JSON.stringify(a))) continue;
+                const c = cloneState(s);
+                try { doAction(c, a, pid); process(c); autoResolve(c); } catch (e) { continue; }
+                if (getReadyRes(getPlayer(c, opp)) < r0) out.push({ a, gain: 0 });
+            }
+        }
+        return out;
+    }
     // Der Mensch entscheidet selbst, ob sich ein teurer Konter lohnt: Antworten auf den Link selbst (Counterspell)
     // halten immer an, sonst reicht beim Reagieren "kaum schlechter als Passen" (die Bewertung ist nur eine Schätzung)
     const human = isHuman(s, pid), top = s.chain[s.chain.length - 1];

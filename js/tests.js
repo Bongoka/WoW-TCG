@@ -3721,6 +3721,17 @@ function runRuleTests() {
         s.queue.push({ op: 'turn', step: 'ready' }); process(s); autoResolve(s);
         assert(!r.exhausted, 'Thud!: Ressource auch im übernächsten Ready-Schritt nicht bereit');
     });
+    test(307, "Thud! im Gegnerzug: der Mensch wird im Ready-Fenster des Gegners (CR 501.1a) gefragt, ob er eine bereite Ressource des Gegners erschöpft – danach bezahlt der Gegner ohne Fenster dazwischen", () => {
+        const s = fresh('alliance_paladin', 'horde_warrior', 1); s.real = false; s.humans = [1];
+        P(s, 1).resources = []; res(s, 1, 3); P(s, 1).hand = []; hand(s, 1, 7107);
+        P(s, 2).resources = []; res(s, 2, 4); P(s, 2).resources.forEach(r => r.exhausted = true);
+        P(s, 2).hand = deck('horde_warrior').cards.filter(id => CARDS[id].type === 'Ally').slice(0, 4).map(id => makeCardInst(id, false, 2));
+        s.queue.push({ op: 'turn', step: 'start' });
+        for (let g = 0; g < 2000 && !s.pending && (s.queue.length || s.win); g++) { if (s.queue.length) execStep(s, s.queue.shift()); else process(s); }
+        assert(s.pending && s.pending.kind === 'priority' && s.pending.pid === 1 && s.pending.reason === 'ready', 'Mensch im Ready-Fenster nicht gefragt: ' + JSON.stringify(s.pending && { k: s.pending.kind, r: s.pending.reason }));
+        const opp = new Set(P(s, 2).resources.map(r => r.card.uid));
+        assert(respondOptions(s, 1).some(o => o.a.cardId === 7107 || (o.a.targets || []).flat().some(u => opp.has(u))), 'Thud! auf gegnerische Ressource nicht angeboten');
+    });
     test(284, "Master Hero (CR 100.2a/b, 301.4a): nach Kel'Thuzad bleiben Krieger-/Fury-Karten spielbar; Goblin Rocket Launcher: Schaden = Kosten der entfernten Karte, Holy Shock verhindert 4, Blessing of Trials alles, mit Lionheart Helm nichts", () => {
         const s = newGameState(8016, [192], 7002, [192]); s.turn = 6; s.activePlayer = 2; s.lastTurnOf = { 1: 5, 2: 6 }; s.placedResource = true; s.phase = 'main'; s.real = false; s.humans = [];
         const p = P(s, 2); p.hand = []; p.resources = []; res(s, 2, 10); P(s, 1).allies = [];
