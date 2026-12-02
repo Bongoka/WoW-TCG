@@ -174,16 +174,30 @@ function renderDBHero() {
     } else slot.innerHTML = tr('<div class="db-hs-card empty">Held</div><div class="db-hs-info"><b>Held wählen</b><span class="db-hs-hint">Klicken: alle Helden mit Bild.<br>Der Held legt Klasse, Fraktion und Talent fest.</span></div>');
     slot.onclick = () => openDBHeroPicker(!!DBF.cls);
 }
-// Auswahl aller Helden mit Bildern. Filterleiste oben: Klasse (Icons), Fraktion (Allianz/Horde) und Suche (Name, Talent,
-// Kartentext) – das Raster passt sich sofort an. Beim Öffnen gilt der Klassenfilter des Deck-Builders.
-const HPF = { cls: null, fac: null, q: '' };
+// Auswahl aller Helden mit Bildern. Filterleiste oben: Klasse (Icons), Talent (nur bei gewählter Klasse), Fraktion (Allianz/Horde)
+// und Suche (Name, Talent, Kartentext) – das Raster passt sich sofort an. Beim Öffnen gilt der Klassenfilter des Deck-Builders.
+// Liegen schon Karten im Deck, zeigt die Auswahl nur Helden, die alle diese Karten spielen dürfen (Knopf „Alle Helden anzeigen“).
+const HPF = { cls: null, spec: null, fac: null, q: '', all: false, fit: null };
+// Helden, mit denen das aktuelle Deck gültig wäre (dbLegal je Karte, CR 100.2c Talent-Richtung); null = Deck leer
+function dbFittingHeroes() {
+    const ids = [...new Set(currentDeckBuilder.cards)].filter(id => CARDS[id]); if (!ids.length) return null;
+    const keep = currentDeckBuilder.heroId, fit = new Set();
+    try {
+        for (const h of Object.values(CARDS)) {
+            if (h.type !== 'Hero' || h.isToken) continue;
+            currentDeckBuilder.heroId = h.id;   // dbDeckSpec/dbLegal lesen den Helden des Builders
+            if (!talentMixErr(h, currentDeckBuilder.cards) && ids.every(id => dbLegal(CARDS[id], h))) fit.add(h.id);
+        }
+    } finally { currentDeckBuilder.heroId = keep; }
+    return fit;
+}
 function openDBHeroPicker(byClass) {
-    Object.assign(HPF, { cls: byClass ? DBF.cls : null, fac: null, q: '' });
+    Object.assign(HPF, { cls: byClass ? DBF.cls : null, spec: null, fac: null, q: '', all: false, fit: dbFittingHeroes() });
     const bar = document.getElementById('db-hp-filter'); bar.innerHTML = '';
     const clsBox = document.createElement('div'); clsBox.className = 'db-hp-fgroup';
     DB_CLASSES.forEach(cls => {
         const b = document.createElement('button'); b.className = 'db-hp-ico'; b.dataset.cls = cls; b.title = DB_CLASS_DE[cls];
-        b.innerHTML = `<img src="${CLASS_ICONS[cls]}" alt="">`; b.onclick = () => { HPF.cls = HPF.cls === cls ? null : cls; renderDBHeroGrid(); };
+        b.innerHTML = `<img src="${CLASS_ICONS[cls]}" alt="">`; b.onclick = () => { HPF.cls = HPF.cls === cls ? null : cls; HPF.spec = null; renderDBHeroGrid(); };
         clsBox.appendChild(b);
     });
     const facBox = document.createElement('div'); facBox.className = 'db-hp-fgroup';
@@ -194,8 +208,10 @@ function openDBHeroPicker(byClass) {
     });
     const q = document.createElement('input'); q.type = 'text'; q.className = 'db-hp-search'; q.placeholder = tr('Held suchen…');
     q.oninput = () => { HPF.q = q.value.trim().toLowerCase(); renderDBHeroGrid(); };
-    bar.append(clsBox, facBox, q);
+    const specBox = document.createElement('div'); specBox.className = 'db-hp-fgroup'; specBox.id = 'db-hp-specs';   // Talente: renderDBHeroGrid
+    bar.append(clsBox, specBox, facBox, q);
     const tools = document.getElementById('db-hp-tools'); tools.innerHTML = '';
+    if (HPF.fit) { const b = document.createElement('button'); b.id = 'db-hp-all'; b.onclick = () => { HPF.all = !HPF.all; renderDBHeroGrid(); }; tools.appendChild(b); }
     if (dbHero()) { const b = document.createElement('button'); b.textContent = tr('Kein Held'); b.onclick = () => { currentDeckBuilder.heroId = null; closeDBHeroPicker(); renderDBAll(); }; tools.appendChild(b); }
     renderDBHeroGrid();
     document.getElementById('db-hero-picker').style.display = 'flex';
@@ -203,21 +219,34 @@ function openDBHeroPicker(byClass) {
 }
 function renderDBHeroGrid() {
     const grid = document.getElementById('db-hp-grid'); grid.innerHTML = ''; grid.scrollTop = 0;
-    const { cls, fac, q } = HPF;
+    const { cls, spec, fac, q } = HPF, fit = HPF.all ? null : HPF.fit;
     document.querySelectorAll('#db-hp-filter [data-cls]').forEach(b => b.classList.toggle('on', b.dataset.cls === cls));
     document.querySelectorAll('#db-hp-filter [data-fac]').forEach(b => b.classList.toggle('on', b.dataset.fac === fac));
-    const heroes = Object.values(CARDS).filter(c => c.type === 'Hero' && !c.isToken && (!cls || c.class === cls) && (!fac || c.faction === fac)
+    const allBtn = document.getElementById('db-hp-all');
+    if (allBtn) { allBtn.textContent = HPF.all ? tr('Nur passende Helden') : tr('Alle Helden anzeigen'); allBtn.classList.toggle('on', HPF.all); }
+    // Talent-Filter nur mit gewählter Klasse: die drei Talente der Klasse (ohne Traitor), nach Name
+    const specBox = document.getElementById('db-hp-specs'); specBox.innerHTML = '';
+    if (cls) {
+        const specs = [...new Set(Object.values(CARDS).filter(c => c.type === 'Hero' && !c.isToken && c.class === cls && c.talent && c.talent !== 'Traitor').map(c => c.talent))].sort();
+        specs.forEach(sp => {
+            const b = document.createElement('button'); b.className = 'db-hp-ico db-hp-spec' + (spec === sp ? ' on' : ''); b.textContent = sp;
+            b.onclick = () => { HPF.spec = HPF.spec === sp ? null : sp; renderDBHeroGrid(); };
+            specBox.appendChild(b);
+        });
+    }
+    specBox.style.display = specBox.children.length ? '' : 'none';
+    const heroes = Object.values(CARDS).filter(c => c.type === 'Hero' && !c.isToken && (!cls || c.class === cls) && (!cls || !spec || c.talent === spec) && (!fac || c.faction === fac)
+            && (!fit || fit.has(c.id))
             && (!q || [c.name, c.talent, c.text, c.class, DB_CLASS_DE[c.class]].some(x => x && String(x).toLowerCase().includes(q))))
         .sort((a, b) => (a.class || '').localeCompare(b.class || '') || (a.set || 1) - (b.set || 1) || a.name.localeCompare(b.name));
-    document.getElementById('db-hp-title').textContent = tr`Held wählen · ${heroes.length} Helden${cls ? ' · ' + (DB_CLASS_DE[cls] || cls) : ''}`;
-    if (!heroes.length) grid.insertAdjacentHTML('beforeend', `<div class="db-hp-none">${esc(tr('Kein Held passt zum Filter.'))}</div>`);
+    document.getElementById('db-hp-title').textContent = tr`Held wählen · ${heroes.length} Helden${cls ? ' · ' + (DB_CLASS_DE[cls] || cls) : ''}${cls && spec ? ' · ' + spec : ''}${fit ? tr(' · passend zum Deck') : ''}`;
+    if (!heroes.length) grid.insertAdjacentHTML('beforeend', `<div class="db-hp-none">${esc(fit ? tr('Kein Held passt zum Filter und zu den Karten im Deck.') : tr('Kein Held passt zum Filter.'))}</div>`);
     let lastCls = null;
     heroes.forEach(h => {
         if (!cls && h.class !== lastCls) { lastCls = h.class; grid.insertAdjacentHTML('beforeend', `<div class="db-hp-cls"><img src="${CLASS_ICONS[h.class]}" alt="">${esc(DB_CLASS_DE[h.class] || h.class)}</div>`); }
         const t = document.createElement('div'); t.className = 'db-hero-tile' + (h.id === currentDeckBuilder.heroId ? ' on' : '');
         const n = createCardDOM({ ...h, uid: 'db_hp_' + h.id }, false, null, { stats: false, noDamage: true }); n.style.setProperty('--cw', '100%');
         t.appendChild(n);
-        t.insertAdjacentHTML('beforeend', `<div class="db-hero-name">${esc(h.name)}</div><div class="db-hero-sub">${esc(h.faction)}${h.talent ? ' · ' + esc(h.talent) : ''}</div>`);
         t.title = `${h.name} – ${DB_CLASS_DE[h.class] || h.class}, ${h.faction}, ${h.talent || ''}`;
         t.onclick = () => { currentDeckBuilder.heroId = h.id; DBF.cls = h.class; closeDBHeroPicker(); renderDBAll(); };
         grid.appendChild(t);

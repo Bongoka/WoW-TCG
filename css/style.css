@@ -817,6 +817,8 @@ body.mull-land #bot-hand { transform: translate(calc(-50% + var(--hand-shift, 0p
 .db-hp-ico.on { background: linear-gradient(180deg, #3a2c12, #1a1208); border-color: var(--gold); color: var(--gold-light); box-shadow: 0 0 10px rgba(201,168,76,.45); }
 .db-hp-ico.on img { filter: drop-shadow(0 0 5px rgba(250,204,21,.6)); }
 .db-hp-fac { padding-right: 9px; font-size: 12px; font-weight: bold; }
+.db-hp-spec { padding: 7px 10px; font-size: 12px; font-weight: bold; }
+#db-hp-all.on { border-color: var(--gold); color: var(--gold-light); }
 .db-hp-fac img { width: 22px; height: 22px; }
 .db-hp-search { flex: 1 1 160px; min-width: 120px; padding: 6px 9px; }
 .db-hp-none { grid-column: 1 / -1; padding: 30px; text-align: center; color: var(--text-dim); }

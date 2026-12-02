@@ -75,6 +75,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-02', [
+            ['Deckbau, Heldenauswahl: ohne Namen/Text unter den Karten; neuer Talent-Filter bei gewählter Klasse; liegen schon Karten im Deck, erscheinen nur passende Helden (Knopf „Alle Helden anzeigen“)',
+             'Deck builder, hero selection: no name/text under the cards; new talent filter once a class is chosen; with cards already in the deck only fitting heroes are shown (button "Show all heroes")'],
             ['CPU: Dauer-Fähigkeiten werden nach ihrer Wirkung bewertet statt pauschal nach Kosten – z. B. kein Last Stand mehr bei vollem Leben (erst gegen einen tödlichen Angriff), kein Battle Shout ohne eigene Allies',
              'CPU: ongoing abilities are valued by what they do instead of by their cost – e.g. no more Last Stand at full health (only against a lethal attack), no Battle Shout without own allies'],
             ['Zoom-Karte: Helden mit Text auf der Rückseite (z. B. Deckbau-Regeln von Mother Misery, Helden aus Icecrown, Worldbreaker, Elements, Twilight) zeigen Vorder- und Rückseite nebeneinander',
