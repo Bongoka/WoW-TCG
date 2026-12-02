@@ -94,6 +94,10 @@
 .gy-play-btn:hover { border-color: var(--gold-light, #f5d77a); }
 #cfx-preview .card-visual { box-shadow: 0 2.5cqw 9cqw rgba(0,0,0,.85); }
 #cfx-preview.card-wrapper.is-exhausted, #cfx-preview .cfx-rot { margin: 0; transform: none; }
+/* Rückseite neben der Zoom-Karte (Helden mit "[Back]"-Text, renderer.js setBack) */
+#cfx-preview .cfx-back { position: absolute; top: 0; left: calc(var(--cw) + 12px); width: var(--bw, var(--cw)); aspect-ratio: 5 / 7; border-radius: calc(var(--bw, var(--cw)) * .046); overflow: hidden; background: #0f0c0a; box-shadow: 0 calc(var(--bw, var(--cw)) * .025) calc(var(--bw, var(--cw)) * .09) rgba(0,0,0,.85); }
+#cfx-preview .cfx-back[hidden] { display: none !important; }
+#cfx-preview .cfx-back img { display: block; width: 100%; height: 100%; object-fit: cover; }
 
 /* FIX: Damage-Maske */
 .damage-mask { 

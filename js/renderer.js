@@ -266,6 +266,7 @@
         const pv = ensurePreview();
         const node = createCardDOM(c, false, null, { imageMode: c.type === 'Hero' || (typeof useScans === 'function' && useScans()) ? 'full' : 'eaBig' });   // 'eaBig' ignoriert Scans
         pv.firstChild.replaceChildren(node.querySelector('.cfx-tilt'));
+        setBack(pv, null);
         const W = zoomW(), H = Math.round(W * 1.4);
         pv.style.setProperty('--cw', W + 'px');
         pv.style.left = Math.round((window.innerWidth - W) / 2) + 'px';
@@ -278,20 +279,38 @@
         if (D.on) showDemo();
         else if (!S.live && S.pv) { S.pv.classList.remove('show'); S.pv.style.display = 'none'; }
     };
+    // Helden mit Text auf der Rückseite ("[Back]: …", u. a. Deckbau-Regeln der Dämonen-Helden, Sets icecrown, elements …):
+    // Rückseite rechts neben der Zoom-Karte – sonst sieht man diesen Text nirgends (das kleine Bild zeigt nur eine Seite)
+    const BACK_GAP = 12;
+    const hasBackText = id => { const cd = CARDS[id]; return !!cd && cd.type === 'Hero' && /\[Back\]/.test(cd.text || ''); };
+    function setBack(pv, id) {
+        let b = pv.querySelector('.cfx-back');
+        if (!hasBackText(id) || typeof getImageCandidates !== 'function') { if (b) b.hidden = true; pv._back = false; return; }
+        if (!b) { b = el('div', 'cfx-back'); b.appendChild(el('img')); pv.appendChild(b); }
+        const img = b.firstChild, list = getImageCandidates(id, 'back', imgQ('zoom')).filter(u => /%20\(Back\)\.\w+$/.test(u));
+        if (!list.length) { b.hidden = true; pv._back = false; return; }
+        let k = 0;
+        img.onerror = () => { imgFailed(img.src); if (++k < list.length) img.src = list[k]; else { b.hidden = true; pv._back = false; if (S.live) placePreview(S.live); } };
+        img.src = list[0]; b.hidden = false; pv._back = true;
+    }
     function placePreview(L) {
         const pv = S.pv;
         const r = (L.anchor || L.wrap.querySelector('.cfx-rot')).getBoundingClientRect();
         const W = zoomW();
         const H = Math.round(W * 1.4);
         pv.style.setProperty('--cw', W + 'px');
+        // Rückseite: gleich groß, bei Platzmangel kleiner; unter halber Breite gar nicht (dann nur die Vorderseite)
+        const BW = pv._back ? Math.min(W, window.innerWidth - W - BACK_GAP - 16) : 0, two = BW >= W * 0.5;
+        const b = pv.querySelector('.cfx-back'); if (b) { b.style.display = two ? '' : 'none'; if (two) b.style.setProperty('--bw', BW + 'px'); }
+        const TW = two ? W + BACK_GAP + BW : W;
         const roomR = window.innerWidth - r.right, roomL = r.left;
         // Touch: lieber links neben die Karte (die rechte Hand verdeckt sonst die Zoom-Karte), solange dort Platz ist
-        let x = (S.touch && roomL >= W + 22) ? r.left - 14 - W : (roomR >= roomL) ? r.right + 14 : r.left - 14 - W;
-        x = clamp(x, 8, window.innerWidth - W - 8);
+        let x = (S.touch && roomL >= TW + 22) ? r.left - 14 - TW : (roomR >= roomL) ? r.right + 14 : r.left - 14 - TW;
+        x = clamp(x, 8, window.innerWidth - TW - 8);
         const y = clamp(r.top + r.height / 2 - H / 2, 8, window.innerHeight - H - 8);
         pv.style.left = x + 'px';
         pv.style.top = y + 'px';
-        placeKeywords(x, y, W, x >= r.right);
+        placeKeywords(x, y, TW, x >= r.right);
     }
     // Keyword-Kästen neben der Zoom-Karte (auf der vom Original abgewandten Seite, sonst auf der anderen)
     function ensureKw() {
@@ -406,6 +425,7 @@
             probe.src = list[0];
         }
         pv.firstChild.replaceChildren(clone);
+        setBack(pv, meta.cardId);
         clone.classList.add('cfx-live');
         tilt.classList.add('cfx-live');
         pv.style.display = 'block';

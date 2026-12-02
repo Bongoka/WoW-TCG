@@ -823,7 +823,7 @@ function applyOCR(map) {
         }
         // Tags mit Limit: "Form (1)", "Pet (1)", "Earth Totem (1)", "Ring (2)" …
         c.limitTags = {};
-        for (const m of tl.matchAll(/([A-Z][A-Za-z\- ]*?) \((\d)\)/g)) c.limitTags[m[1].trim()] = +m[2];
+        for (const m of tl.matchAll(/([A-Z][A-Za-z'\- ]*?) \((\d)\)/g)) c.limitTags[m[1].trim()] = +m[2];   // Apostroph: "Cho'gall (1)", "Al'Akir (1)"
         if (c.type === 'Ability') {
             const after = (tl.split('—')[1] || '').split(',')[0].trim();
             const words = after.split(' ').filter(Boolean);

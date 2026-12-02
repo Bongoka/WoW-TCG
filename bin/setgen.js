@@ -208,8 +208,8 @@ function genCard(e, id, setNo, codeEntry) {
         const mt = m[1].replace(new RegExp(` (${TALENTS.join('|')}) Talent$`), '');
         src = `H(${id},${name},${m[4]},${Q1(cl)},${Q1(fac || 'Neutral')},null,${J(text)}); Object.assign(CARDS[${id}],${extraSrc(head, { ...ex, atk: +(m[2] || 0), atkType: m[3] || 'Melee', masterHero: true, masterTypes: mt, type: 'Master Hero', cost })});`;
         problems.push('Master Hero: Klassen-Bedingung (masterReq) und Wirkung von Hand');
-    } else if ((m = t.match(/^Ally—(.+?), ((?:[A-Z][\w-]* ?)+\(\d\), |Unique, |Unlimited, )*(\d+|X) \[(\w+)\] \/ (\d+|X) Health$/))) {
-        const typ = m[1], words = typ.split(' '), tags = [...tl.matchAll(/, (Unique|Unlimited|Pet \(\d\)|Mount \(\d\)|[A-Z][\w-]* \(\d\))(?=,)/g)].map(x => x[1]);
+    } else if ((m = t.match(/^Ally—(.+?), ((?:[A-Z][\w'-]* ?)+\(\d\), |Unique,|Unlimited, )*(\d+|X) \[(\w+)\] \/ (\d+|X) Health$/))) {
+        const typ = m[1], words = typ.split(' '), tags = [...tl.matchAll(/, (Unique|Unlimited|Pet \(\d\)|Mount \(\d\)|[A-Z][\w'-]* \(\d\))(?=,)/g)].map(x => x[1]);
         if (tags.includes('Unique')) ex.unique = true; if (tags.includes('Unlimited')) ex.unlimited = true;
         ex.allyTypes = words; kwFlags(text, ex);
         const atk = numOr(m[3]), hp = numOr(m[5]);

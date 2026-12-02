@@ -77,6 +77,10 @@ const CHANGELOG = {
         ['2026-12-02', [
             ['CPU: Dauer-Fähigkeiten werden nach ihrer Wirkung bewertet statt pauschal nach Kosten – z. B. kein Last Stand mehr bei vollem Leben (erst gegen einen tödlichen Angriff), kein Battle Shout ohne eigene Allies',
              'CPU: ongoing abilities are valued by what they do instead of by their cost – e.g. no more Last Stand at full health (only against a lethal attack), no Battle Shout without own allies'],
+            ['Zoom-Karte: Helden mit Text auf der Rückseite (z. B. Deckbau-Regeln von Mother Misery, Helden aus Icecrown, Worldbreaker, Elements, Twilight) zeigen Vorder- und Rückseite nebeneinander',
+             'Card zoom: heroes with text on their back (e.g. Mother Misery\'s deckbuilding rules, heroes from Icecrown, Worldbreaker, Elements, Twilight) show front and back side by side'],
+            ['Deckbau: Imp Lord Pinprik darf Frostfire Bolt und Fel Flame nehmen (Frostfire-/Shadowfire-Schaden ist auch Feuerschaden), Xia darf Cho\'gall nehmen; Cho\'gall und Al\'Akir haben jetzt ihr Limit (1)',
+             'Deckbuilding: Imp Lord Pinprik may include Frostfire Bolt and Fel Flame (frostfire/shadowfire damage is also fire damage), Xia may include Cho\'gall; Cho\'gall and Al\'Akir now have their limit (1)'],
         ]],
         ['2026-12-01', [
             ['Uruka the Cutthroat: Die Hand des Gegners wird jetzt wirklich aufgedeckt (beim Schaden und beim Death Rattle), nicht nur im Log genannt',

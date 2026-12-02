@@ -32,8 +32,9 @@ const resist = dt => ({ aura: { prevent: (s, src, sp, t, from, o, amt) => t.uid 
 // Textauflagen: "<Talent>/<Volk>/<Fraktion>/Loyal/[Klasse]/Scourge/<Beruf> Hero Required"
 const noTextReq = (c, talentOk) => (!c.talentReq || c.talentReq === talentOk) && !c.talentSpec && !c.raceReq && !c.factionReq && !c.loyalReq && !c.classReq && !c.scourgeReq && !c.profReq && !c.reputation;
 const neutralQuest = c => c.type === 'Quest' && (!c.allowedFactions || !c.allowedFactions.length) && (!c.faction || c.faction === 'Neutral');
+// Pinprik "abilities that deal fire damage": auch frostfire/shadowfire – solcher Schaden ist zugleich Feuerschaden (CR 408.3a)
 const HERO_DECK_RULES = {
-    6021: c => noTextReq(c) && (neutralQuest(c) || (c.type === 'Ability' && /\bfire damage\b/i.test(c.text || '')) || (c.type === 'Ally' && c.atkType === 'Fire')),       // Imp Lord Pinprik
+    6021: c => noTextReq(c) && (neutralQuest(c) || (c.type === 'Ability' && /fire damage\b/i.test(c.text || '')) || (c.type === 'Ally' && c.atkType === 'Fire')),       // Imp Lord Pinprik
     6022: c => noTextReq(c) && (neutralQuest(c) || (c.type === 'Weapon' && c.slot === 'Melee')),                                                                          // Mother Misery
     6023: c => (c.type === 'Ability' || c.type === 'Ally' || c.type === 'Weapon' || c.type === 'Armor' || c.type === 'Item' || c.type === 'Quest') &&                       // Obliveron
         noTextReq(c, 'Traitor') &&
