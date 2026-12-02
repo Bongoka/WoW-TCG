@@ -810,7 +810,6 @@ var I18N_EN = {
     'Purloin: Wähle eine Fähigkeit oder Ausrüstung – der Gegner wirft sie ab': 'Purloin: Choose an ability or equipment – the opponent discards it',
     'Quelle nicht gefunden': 'Source not found',
     'Quest abschließen': 'Complete quest',
-    'Quest erfüllt': 'Quest completed',
     '{0}: aus dem Spiel entfernt': '{0}: removed from the game',
     '{0}: aufgedeckt': '{0}: revealed',
     '{0}: Hand aufgedeckt': '{0}: hand revealed',

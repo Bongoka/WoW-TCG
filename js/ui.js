@@ -1325,23 +1325,15 @@ function rewardFx(e, prevRects) {
         const tray = document.getElementById(isHuman(G, e.pid) ? 'bot-resource-tray' : 'top-resource-tray'), b = tray && tray.getBoundingClientRect();
         r = b && b.width ? { left: b.left + b.width / 2 - 40, top: b.top, width: 80, height: 112 } : { left: innerWidth / 2 - 40, top: 10, width: 80, height: 112 };
     } else r = resSlotRect(node, r);
-    // Eigene Quests des Menschen am Gerät: er hat sie gerade selbst abgeschlossen – immer nur der kleine Hinweis
-    if (isHuman(G, e.pid) || !rewardIsBig(e.id)) { rewardHint(r, card, e.uid); return 0; }
+    // Eigene Quests des Menschen am Gerät: er hat sie gerade selbst abgeschlossen – kein Effekt (nur Gegner-Quests werden gezeigt)
+    if (isHuman(G, e.pid)) return 0;
+    if (!rewardIsBig(e.id)) { rewardHint(r, card, e.uid); return 0; }
     const face = createCardDOM({ ...card, uid: 'rwfx_' + e.uid }, false, null, { imageMode: 'full' });
-    const banner = rewardBanner(e.id, r.width); face.appendChild(banner);
     const to = node && !node.classList.contains('res-card') ? createCardDOM({ ...card, uid: 'rwfx2_' + e.uid }, false, null, { imageMode: 'full' }) : cardBackImg();
-    flipShowAnim(node || document.createElement('div'), r, e.uid, face, to, 0, { ms: REWARD_MS, glowNode: banner.firstChild });
+    flipShowAnim(node || document.createElement('div'), r, e.uid, face, to, 58, { ms: REWARD_MS });
     return Math.round(REWARD_MS * (FLIP_AT.back + 0.04));                                  // Wirkungen, wenn die Karte fast wieder an ihrem Platz ist
 }
 const REWARD_MS = 4200;
-// Belohnungstext lesbar unten auf der groß gezeigten Quest (Kartentext bleibt englisch), golden leuchtend;
-// Schrift relativ zur Kartenbreite (die Karte wird erst per transform groß)
-function rewardBanner(id, w) {
-    const t = rewardText(id), b = document.createElement('div'); b.className = 'rw-banner';
-    b.style.fontSize = (w * (t.length > 150 ? 0.046 : t.length > 90 ? 0.054 : 0.064)) + 'px';
-    b.innerHTML = `<div class="rw-banner-glow"></div><b>Reward:</b> ${esc(t)}`;
-    return b;
-}
 // Kleine Belohnung: die Quest springt kurz offen aus ihrem Platz (Richtung Spielfeldmitte), leuchtet auf und verblasst
 function rewardHint(r, card, uid) {
     const w = Math.max(64, Math.min(r.width, 120)), h = w * 1.4, cx = r.left + r.width / 2, cy = r.top + r.height / 2;
@@ -1349,8 +1341,7 @@ function rewardHint(r, card, uid) {
     box.style.cssText = `left:${cx - w / 2}px;top:${cy - h / 2}px;width:${w}px;height:${h}px;`;
     const n = createCardDOM({ ...card, uid: 'rwh_' + uid }, false, null, { imageMode: 'full' }); n.classList.add('no-fx'); n.style.setProperty('--cw', w + 'px');
     const glow = document.createElement('div'); glow.className = 'rw-hint-glow';
-    const cap = document.createElement('div'); cap.className = 'rw-hint-cap'; cap.textContent = tr('Quest erfüllt');
-    box.append(glow, n, cap); document.body.appendChild(box);
+    box.append(glow, n); document.body.appendChild(box);
     const dir = cy < innerHeight / 2 ? 1 : -1, up = `translateY(${dir * h * 0.55}px) scale(1.25)`;
     box.animate([{ transform: 'scale(.7)', opacity: 0 }, { transform: up, opacity: 1, offset: 0.15 }, { transform: up, opacity: 1, offset: 0.8 }, { transform: `translateY(${dir * h * 0.65}px) scale(1.2)`, opacity: 0 }],
         { duration: 2000, easing: 'ease-out' }).finished.catch(() => {}).then(() => box.remove());
@@ -1491,9 +1482,12 @@ function searchMissFx(e) {
 // o.ms: Gesamtdauer; o.glowNode: eigenes Element, das statt des Standard-Leuchtens aufleuchtet (Quest-Belohnung)
 function flipShowAnim(node, r, uid, from, to, glowTop, o = {}) {
     const T = FLIP_AT, MS = o.ms || FLIP_MS;
-    [from, to].forEach(d => { d.style.cssText += ';position:absolute;inset:0;width:100%;height:100%;margin:0;backface-visibility:hidden;'; });
+    // Karte gleich in Endgröße in der Mitte aufbauen (--cw passend) und vom Platz aus hochskalieren – beim Hochskalieren
+    // einer kleinen Karte würden Rahmen und Ränder dick
+    const sc = Math.min(2.6, (innerHeight * 0.5) / r.height), W = r.width * sc, H = r.height * sc;
+    [from, to].forEach(d => { d.style.cssText += `;position:absolute;inset:0;width:100%;height:100%;margin:0;backface-visibility:hidden;--cw:${W}px;`; });
     const box = document.createElement('div');
-    box.style.cssText = `position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;z-index:99000;pointer-events:none;perspective:1200px;`;
+    box.style.cssText = `position:fixed;left:${innerWidth / 2 - W / 2}px;top:${innerHeight / 2 - H / 2}px;width:${W}px;height:${H}px;z-index:99000;pointer-events:none;perspective:${1200 * sc}px;`;
     const card = document.createElement('div'); card.style.cssText = 'position:absolute;inset:0;transform-style:preserve-3d;';
     to.style.transform = 'rotateY(180deg)';
     // Leuchten über dem Textfeld der Seite, deren Kraft gerade benutzt wird
@@ -1506,13 +1500,12 @@ function flipShowAnim(node, r, uid, from, to, glowTop, o = {}) {
     }
     card.append(from, to); box.appendChild(card); document.body.appendChild(box);
     node.style.visibility = 'hidden'; UI.flipHide = uid;
-    const sc = Math.min(2.6, (innerHeight * 0.5) / r.height);
-    const dx = innerWidth / 2 - (r.left + r.width / 2), dy = innerHeight / 2 - (r.top + r.height / 2);
-    const mid = `translate(${dx}px, ${dy}px) scale(${sc})`;
+    const dx = r.left + r.width / 2 - innerWidth / 2, dy = r.top + r.height / 2 - innerHeight / 2;
+    const home = `translate(${dx}px, ${dy}px) scale(${1 / sc})`, mid = 'translate(0px, 0px) scale(1)';
     const opt = { duration: MS, fill: 'both' };
-    box.animate([{ transform: 'none', filter: 'none' }, { transform: mid, filter: 'none', offset: T.mid },
+    box.animate([{ transform: home, filter: 'none' }, { transform: mid, filter: 'none', offset: T.mid },
         { transform: mid, filter: 'drop-shadow(0 0 18px rgba(255,200,80,.9))', offset: (T.mid + T.glow) / 2 }, { transform: mid, filter: 'none', offset: T.turned },
-        { transform: mid, filter: 'none', offset: T.back }, { transform: 'none', filter: 'none' }], { ...opt, easing: 'cubic-bezier(.3,.7,.3,1)' });
+        { transform: mid, filter: 'none', offset: T.back }, { transform: home, filter: 'none' }], { ...opt, easing: 'cubic-bezier(.3,.7,.3,1)' });
     glow.animate([{ opacity: 0 }, { opacity: 0, offset: T.mid }, { opacity: 1, offset: T.mid + 0.08 }, { opacity: 0.55, offset: T.mid + 0.17 },
         { opacity: 1, offset: T.glow - 0.06 }, { opacity: 0, offset: T.glow + 0.04 }, { opacity: 0 }], opt);
     UI.flipWait = card.animate([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(0deg)', offset: T.glow }, { transform: 'rotateY(180deg)', offset: T.turned }, { transform: 'rotateY(180deg)' }],

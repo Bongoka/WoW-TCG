@@ -75,6 +75,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-02', [
+            ['Quests: Das Aufleuchten beim Abschließen gibt es nur noch für Quests des Gegners; ohne Textkästchen, und die groß gezeigte Quest hat wieder normale Ränder',
+             'Quests: the glow on completion now only shows for your opponent\'s quests; no text boxes, and the enlarged quest has normal borders again'],
             ['Thud! gegen Ressourcen: Zu Beginn des gegnerischen Zugs (Ready-Fenster) wirst du jetzt gefragt, ob du eine bereite Ressource des Gegners erschöpfen willst – vorher war sie schon bezahlt, bevor du antworten konntest',
              'Thud! against resources: at the start of your opponent\'s turn (ready window) you are now asked whether to exhaust one of their ready resources – before, they had already spent it before you could respond'],
             ['Deckbau, Heldenauswahl: ohne Namen/Text unter den Karten; neuer Talent-Filter bei gewählter Klasse; liegen schon Karten im Deck, erscheinen nur passende Helden (Knopf „Alle Helden anzeigen“)',
