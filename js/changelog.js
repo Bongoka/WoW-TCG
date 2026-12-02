@@ -74,6 +74,10 @@ const CHANGELOG = {
                        'First version: Heroes of Azeroth against the CPU'],
     ],
     days: [
+        ['2026-12-02', [
+            ['CPU: Dauer-Fähigkeiten werden nach ihrer Wirkung bewertet statt pauschal nach Kosten – z. B. kein Last Stand mehr bei vollem Leben (erst gegen einen tödlichen Angriff), kein Battle Shout ohne eigene Allies',
+             'CPU: ongoing abilities are valued by what they do instead of by their cost – e.g. no more Last Stand at full health (only against a lethal attack), no Battle Shout without own allies'],
+        ]],
         ['2026-12-01', [
             ['Uruka the Cutthroat: Die Hand des Gegners wird jetzt wirklich aufgedeckt (beim Schaden und beim Death Rattle), nicht nur im Log genannt',
              'Uruka the Cutthroat: the opponent’s hand is now actually revealed (when damaged and on Death Rattle), not just listed in the log'],

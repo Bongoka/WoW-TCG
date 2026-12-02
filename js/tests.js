@@ -4033,6 +4033,20 @@ function runRuleTests() {
         const s2 = fresh(); res(s2, 1, 4); res(s2, 1, 1, 342);                             // Kartenzug wirkt immer
         assert(!questRewardIdle(s2, 1, P(s2, 1).resources.find(r => r.card.id === 342)), 'Quest mit Kartenzug als wirkungslos erkannt');
     });
+    test(306, 'KI: laufende Fähigkeiten nach Wirkung (aiOngoingVal) – Last Stand bei vollem Leben und Battle Shout ohne Allies lohnen nicht, Last Stand gegen tödlichen Angriff schon', () => {
+        const ally = (s, pid, c) => { const x = makeCardInst(ctVanilla(c).id, false, pid); x.joinedTurn = 1; getPlayer(s, pid).allies.push(x); return x; };
+        const cmp = (s, id) => { const i = hand(s, 1, id); const v0 = evaluateState(s, 1); const c = P(s, 1).hand.splice(i, 1)[0]; P(s, 1).ongoing.push(c);
+            const v1 = evaluateState(s, 1); P(s, 1).ongoing.pop(); return v1 - v0; };
+        let s = freshH(5022, 9);
+        assert(aiOngKind(143).upkeep && aiOngKind(143).heroHp === 20 && aiOngKind(135).stat && !aiOngKind(71).stat, 'Einordnung falsch');
+        assert(cmp(s, 143) < 0, `Last Stand bei vollem Leben ohne Gefahr bewertet mit ${cmp(s, 143).toFixed(1)} (soll < 0)`);
+        assert(cmp(s, 135) < 0, `Battle Shout ohne eigene Allies bewertet mit ${cmp(s, 135).toFixed(1)} (soll < 0)`);
+        ally(s, 1, 3); ally(s, 1, 3); ally(s, 1, 3);
+        assert(cmp(s, 135) > 0, 'Battle Shout mit drei Allies nicht lohnend');
+        s = freshH(5022, 9); const h = P(s, 1).hero; ally(s, 2, 4); ally(s, 2, 4);
+        h.damage = hpOf(s, h) - 3;
+        assert(cmp(s, 143) > 10, `Last Stand gegen tödlichen Angriff bewertet mit ${cmp(s, 143).toFixed(1)}`);
+    });
     test(305, 'Invocation (Betrayer): KI aktiviert sie am gegnerischen Zugende und zieht mit jeder übrigen bereiten Ressource (vorher nie genutzt – Turnierdecks Pagorek/Markoff)', () => {
         const s = fresh('alliance_hunter', 'alliance_mage'); s.real = false; const p = P(s, 2);
         res(s, 2, 7); put(s, 2, 5062); p.hand = []; P(s, 1).allies = []; p.allies = []; p.hero.flipped = true;

@@ -36,11 +36,15 @@ function evaluateStateNow(s, pid) {
     if (doomed.has(opp.hero.uid) && !isIndestructible(s, opp.hero)) return AI_WIN - 1;
     let score = 0;
     const kF = s._evalFoe && s._foeK || 1;   // Gewicht der Gegnerposten (2 gegen 2: Anzahl Gegner, s. oben)
-    score += myHp * awp(s, pid, 'hpMe') - oppHp * awp(s, pid, 'hpOpp') * kF;
-    if (myHp <= 6) score -= (7 - myHp) * 14; else if (myHp <= 12) score -= (13 - myHp) * 3;
+    // Leben aus Fähigkeiten, die sich bald selbst zerstören (Last Stand: +20 Health, Erhalt kostet jeden Zug zwei Karten):
+    // schützt nur vor einem tödlichen Angriff im kommenden Gegnerzug (Prüfung "lethal" unten mit vollem Leben), zählt aber nicht
+    // als dauerhaftes Leben – vorher spielte die CPU Last Stand in Zug 1 bei vollem Leben, weil +20 Leben je +20 zählten
+    const ong = !aiOld(pid, 'ongval'), myHpL = ong ? myHp - aiFragileHp(me) : myHp, oppHpL = ong ? oppHp - aiFragileHp(opp) : oppHp;
+    score += myHpL * awp(s, pid, 'hpMe') - oppHpL * awp(s, pid, 'hpOpp') * kF;
+    if (myHpL <= 6) score -= (7 - myHpL) * 14; else if (myHpL <= 12) score -= (13 - myHpL) * 3;
     // Zuschlag für einen fast besiegten Gegner – beim Aggro-Deck (Deck-Plan) stärker, beim Control-Deck schwächer
     const low = awp(s, pid, 'low');
-    if (oppHp <= 6) score += (7 - oppHp) * 16 * low * kF; else if (oppHp <= 12) score += (13 - oppHp) * 3 * low * kF;
+    if (oppHpL <= 6) score += (7 - oppHpL) * 16 * low * kF; else if (oppHpL <= 12) score += (13 - oppHpL) * 3 * low * kF;
     // Lage je Seite für die Schlüsselwörter: Angreifer, Protectors, mittlere ATK, Handkarten der Gegenseite
     const sideInfo = p => { const al = alliesOf(p).filter(a => !a.isTotem && !doomed.has(a.uid)); let atk = 0, n = 0, prot = 0;
         for (const a of al) { const x = atkOf(s, a, {}); if (x > 0) { n++; atk += x; } if (hasProtector(s, a) && !a.exhausted) prot++; }
@@ -173,8 +177,10 @@ function evaluateStateNow(s, pid) {
     opp.hero.armors.forEach(a => { score -= (2 + defOf(s, a) * 1.2 + aiFxWorth(a, 0.9)) * kF; });
     // Laufende Fähigkeiten zählen für ihren Controller (mit eigener Wirkung etwas mehr)
     // Defensive Reaktionskarten (Power Word: Shield, Vanish …) wirken nur gegen Angriffe: im Spiel so viel wert wie die Angreifer der Gegenseite
-    (me.ongoing || []).forEach(o => score += aiDefensive(o) ? 1 + 1.2 * infoOpp.attackers : 2.5 + (o.cost || 0) * 0.6 + aiFxWorth(o, 0.3));
-    (opp.ongoing || []).forEach(o => score -= (aiDefensive(o) ? 1 + 1.2 * infoMe.attackers : 2.5 + (o.cost || 0) * 0.6 + aiFxWorth(o, 0.3)) * kF);
+    // Ohne Abwehr: nach Wirkung (aiOngoingVal) – vorher pauschal nach Kosten, auch wenn die Wirkung schon in den Werten steckte
+    const ongV = o => ong ? aiOngoingVal(o) : 2.5 + (o.cost || 0) * 0.6 + aiFxWorth(o, 0.3);
+    (me.ongoing || []).forEach(o => score += aiDefensive(o) ? 1 + 1.2 * infoOpp.attackers : ongV(o));
+    (opp.ongoing || []).forEach(o => score -= (aiDefensive(o) ? 1 + 1.2 * infoMe.attackers : ongV(o)) * kF);
     if (!aiOld(pid, 'cold')) score += aiColdTerm(s, pid, myHp, oppHp);
     // Raid: Mitspieler (gleiches Team) zählen mit – Leben, Allies, Ausscheiden. Ohne diesen Posten traf die Raider-KI
     // Mitspieler mit verteiltem Schaden ohne Abzug (Gok Stormhammer, Cleave) und half ihnen nie (Heilung, Schutz)
@@ -258,6 +264,36 @@ function aiFxWorth(c, perCost) {
     // Kartentext = eigene Wirkung (auch die direkt in engine.js umgesetzten, z. B. Chromatic Cloak)
     return ((CARDS[c.id] || {}).text || '').trim() ? Math.min(c.cost || 0, 6) * perCost : 0;
 }
+// Laufende Fähigkeiten nach Wirkung statt nach Kosten (je Karten-ID einmal aus dem Text nach "Ongoing:" bestimmt):
+// - static: nur Werte/Schlüsselwörter ("Allies you control have +1 ATK", "… have Protector", "Your hero has +20 [Health]") – die
+//   Wirkung steckt schon in ATK/Leben/Protector der Bewertung; die Fähigkeit selbst zählt nur noch wenig (sonst doppelt:
+//   Battle Shout ohne eigene Allies war mehr wert als auf der Hand)
+// - temp: "At end of turn, destroy this ability" – nach diesem Zug weg; upkeep: "At the start of your turn, destroy this ability
+//   unless you …" – kostet jeden Zug etwas
+// - sonst (Auslöser, Kräfte, Verhindern, "can't", Verbilligen …): Wirkung für die Bewertung unsichtbar – Wert nach Kosten wie bisher
+const AI_ONG_KIND = {};
+const AI_ONG_TEMP = /\bat (the )?end of (the |each )?turn, destroy this ability\.?|\bat the start of (the|your) next turn, destroy this ability\.?/gi;
+const AI_ONG_UPKEEP = /\bat the start of your turn, destroy this ability unless [^.]*\.?/gi;
+const AI_ONG_STATIC = /^(your hero|(all |other )?(friendly )?(allies|heroes and allies|armor|weapons|melee weapons|pets|ally tokens)( you control)?|opposing (allies|heroes and allies)|attached (ally|character|hero|weapon))\s+(has|have)\s+([+-]\d+ (ATK|\[Health\]|\[DEF\])|[+-]\d+ \/ [+-]\d+|Protector|Elusive|Stealth|Untargetable|Long-Range|Ferocity)$/i;
+function aiOngKind(id) {
+    if (AI_ONG_KIND[id]) return AI_ONG_KIND[id];
+    const text = ((CARDS[id] || {}).text || '').replace(/<p>/g, ' ').replace(/\([^)]*\)/g, ' ');
+    const i = text.search(/Ongoing:/i); let o = i < 0 ? '' : text.slice(i + 8);
+    const temp = AI_ONG_TEMP.test(o), upkeep = AI_ONG_UPKEEP.test(o); AI_ONG_TEMP.lastIndex = AI_ONG_UPKEEP.lastIndex = 0;
+    const hp = /\byour hero has \+(\d+) \[Health\]/i.exec(o);
+    o = o.replace(AI_ONG_TEMP, ' ').replace(AI_ONG_UPKEEP, ' ');
+    const parts = o.split('.').map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    const stat = parts.length > 0 && parts.every(x => AI_ONG_STATIC.test(x));
+    return (AI_ONG_KIND[id] = { stat, temp, upkeep, heroHp: hp && (temp || upkeep) ? +hp[1] : 0 });
+}
+function aiOngoingVal(o) {
+    const k = aiOngKind(o.id);
+    let v = k.stat ? 0.8 : 2.5 + (o.cost || 0) * 0.6 + aiFxWorth(o, 0.3);
+    if (k.temp) v *= 0.3; else if (k.upkeep) v *= 0.7;
+    return v;
+}
+// Leben des Helden aus eigenen Fähigkeiten, die sich bald selbst zerstören (siehe aiOngKind) – nicht dauerhaft
+function aiFragileHp(p) { let n = 0; for (const o of p.ongoing || []) n += aiOngKind(o.id).heroHp; return n; }
 // Endwerte: Sieg +2 Mio., Niederlage −1 Mio. – liegen über bzw. unter jeder anderen Bewertung
 const AI_WIN = 2e6, AI_LOSS = -1e6;
 // Karten, deren Zerstörung schon fest eingeplant ist (verzögerte Effekte in s.pe) – je Eintrag: s → Liste von uids
