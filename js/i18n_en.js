@@ -1596,6 +1596,7 @@ var I18N_EN = {
     '🗑 {0} wirft {1} ab.': '🗑 {0} discards {1}.',
     '🩹 Masken-Test geladen (100%)!': '🩹 Mask test loaded (100%)!',
     'SIEG!': 'VICTORY!',
+    'OVERKILL': 'OVERKILL',
     'NIEDERLAGE': 'DEFEAT',
     'UNENTSCHIEDEN': 'DRAW',
     'Behalten': 'Keep',

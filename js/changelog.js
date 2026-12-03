@@ -75,6 +75,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-02', [
+            ['Siegesrunde: Fällt der gegnerische Held durch einen Angriff, greifen alle deine Charaktere, die noch angreifen dürften, ihn noch einmal an – immer schneller, mit Overkill-Zähler und steigendem Ton; der letzte Schlag zerschmettert ihn. Tippen überspringt',
+             'Victory lap: when your attack fells the enemy hero, every character of yours that could still attack hits him once more – faster and faster, with an overkill counter and a rising tone; the last blow shatters him. Tap to skip'],
             ['Quests: Das Aufleuchten beim Abschließen gibt es nur noch für Quests des Gegners; ohne Textkästchen, und die groß gezeigte Quest hat wieder normale Ränder',
              'Quests: the glow on completion now only shows for your opponent\'s quests; no text boxes, and the enlarged quest has normal borders again'],
             ['Thud! gegen Ressourcen: Zu Beginn des gegnerischen Zugs (Ready-Fenster) wirst du jetzt gefragt, ob du eine bereite Ressource des Gegners erschöpfen willst – vorher war sie schon bezahlt, bevor du antworten konntest',

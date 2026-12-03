@@ -962,6 +962,7 @@ function bestCardOf(pid) {
 }
 function showGameOver() {
     const ov = document.getElementById('gameover'); if (!ov || !G) return;
+    if (typeof vlapHold === 'function' && vlapHold()) return;                              // Siegesrunde läuft noch (victorylap.js)
     const won = G.team ? G.winnerTeam === G.team[1] : G.winner === 1, draw = !G.winner;        // Teams (Raid, 2 gegen 2): alle Raider gewinnen oder verlieren gemeinsam (auch Hotseat); spielt der Mensch den Boss, aus seiner Sicht
     const raidVs = G.raid && G.humans && new Set(G.humans.map(p => G.team[p])).size > 1;            // Hotseat Boss gegen Raider: ein Gewinner, kein Verlierer am Gerät
     const bossWin = G.raid ? bossP(G).hero.name : '';                                             // Niederlage: der Boss im Spiel (Molten Core: Lucifron, Magmadar … statt immer Ragnaros)
@@ -1559,7 +1560,7 @@ function playFxList(evs, prevRects) {
             const kill = deaths.get(e.uid), lethal = kill && kill.hit === e;
             floatNumber(r, `−${e.amt}`, '#ef4444', st.icon, delay, lethal ? 1 + kill.tier * 0.18 : 1);   // tödlicher Treffer: größere Zahl
             if (node) hitFlash(node, st.c[1], delay);
-            if (lethal) { hitAt[e.uid] = delay; if (kill.hero && node) heroDeathAnim(node, r0, delay + 60, kill); }
+            if (lethal) { hitAt[e.uid] = delay; if (kill.hero && node && !(typeof victoryLap === 'function' && victoryLap(node, r0, delay, kill, e))) heroDeathAnim(node, r0, delay + 60, kill); }   // Siegesrunde (victorylap.js): zerbricht erst im Finale
             if (e.hero && e.amt >= 5) setTimeout(() => screenShake(Math.min(2, e.amt / 5)), delay);
         } else if (e.t === 'heal') {
             burstParticles(r, HEAL_STYLE.c, 14, delay, true);
@@ -1860,6 +1861,118 @@ function isAsleep(ally, pid) {
     if (!ally || ally.type !== 'Ally' || ally.isTotem || G.activePlayer !== pid) return false;
     if (hasFerocity(G, ally)) return false;
     return !(ally.joinedTurn !== undefined && ally.joinedTurn < turnStartOf(G, pid));
+}
+
+// ---------------------------------------------------------------- Status-Symbole auf Karten im Spiel
+// Betäubt (Stun): erschöpfte Karte, die im nächsten Bereit-Schritt ihres Controllers nicht bereit wird (Hammer of Justice,
+// Gouge, Thud!, Iceblade Arrow, Leeroy …; CR 411) bzw. gar nicht, solange ein Effekt wirkt (Entangling Roots, Earthbind Totem,
+// Hamstring …). Grau + 💫 wie das 💤 schlafender Allies, Zahl = übersprungene Bereit-Schritte (1) bzw. ∞ (solange der Effekt besteht).
+// Dazu kleine Symbole für weitere Zustände (Angriffs-/Schutzsperre, Kräfte verloren, Schilde …). Nur Anzeige – liest den Zustand.
+function stunState(c, exhausted) {
+    if (!G || !c || !exhausted) return null;
+    if ((c.tm || []).some(m => m.k === 'noReady')) return 'next';
+    try {
+        if (isAllyLike(c)) {
+            if (attachedTo(G, c.uid, 20).length) return 'perm';                                // Entangling Roots
+            const pid = ctrlOf(G, c);
+            if (pid && foePids(G, pid).some(i => totemsOf(getPlayer(G, i)).some(t => t.id === 107))) return 'perm';   // Earthbind Totem
+        }
+        if (auraAny(G, 'noReady', c) || READY_BLOCK.some(f => f(G, c))) return 'perm';
+    } catch (e) {}
+    return null;
+}
+const ST_PACK = 'WoW Icon Pack/';
+const STATUS_DEF = {
+    cantAttack:   { icon: 'Abilities/Disarm.png',          name: 'Kann nicht angreifen', text: 'Kann nicht angreifen.' },
+    cantProtect:  { icon: 'Abilities/ShieldBreak.png',     name: 'Kann nicht beschützen', text: 'Kann nicht beschützen (Protector).' },
+    mustAttack:   { icon: 'Abilities/Taunt.png',           name: 'Muss angreifen', text: 'Muss angreifen, wenn möglich (ggf. nur ein bestimmtes Ziel).' },
+    silence:      { icon: 'Spells/Silence.png',            name: 'Kräfte verloren', text: 'Hat ihre Kräfte verloren und kann keine haben.' },
+    noDmg:        { icon: 'Spells/Fumble.png',             name: 'Fügt keinen Schaden zu', text: 'Schaden, den diese Karte zufügen würde, wird verhindert.' },
+    noHeal:       { icon: 'Spells/BrokenHeart.png',        name: 'Keine Heilung', text: 'Kann nicht geheilt werden.' },
+    cantExhaust:  { icon: 'Spells/FrostNova.png',          name: 'Kann nicht erschöpfen', text: 'Kann nicht erschöpft werden.' },
+    shield:       { icon: 'Spells/PowerWordShield.png',    name: 'Schadensschild', text: 'Verhindert den nächsten Schaden (Zahl = verbleibende Menge).', good: true },
+    preventAll:   { icon: 'Spells/DivineIntervention.png', name: 'Schadensimmun', text: 'Aller Schaden, der ihr zugefügt würde, wird verhindert.', good: true },
+    invincible:   { icon: 'Abilities/ShieldWall.png',      name: 'Invincible', text: 'Kann das Spiel nicht verlassen, nicht anvisiert werden und keinen Schaden erhalten.', good: true },
+    untargetable: { icon: 'Spells/SpellDeflection.png',    name: 'Nicht anvisierbar', text: 'Kann nicht anvisiert werden (Spellshield: nicht von Gegnern).', good: true },
+    indestructible: { icon: 'Abilities/CheatDeath.png',    name: 'Unzerstörbar', text: 'Kann nicht zerstört werden.', good: true },
+    unattackable: { icon: 'Abilities/Vanish.png',          name: 'Kann nicht angegriffen werden', text: 'Kann nicht angegriffen werden (Elusive).', good: true },
+    stealth:      { icon: 'Abilities/Stealth.png',         name: 'Stealth', text: 'Während sie angreift, kann niemand beschützen.', good: true },
+    longRange:    { icon: 'Abilities/AimedShot.png',       name: 'Long-Range', text: 'Während sie angreift, fügen Verteidiger keinen Kampfschaden zu.', good: true },
+    ferocity:     { icon: 'Abilities/Charge.png',          name: 'Ferocity', text: 'Kann in dem Zug angreifen, in dem sie ins Spiel kam.', good: true },
+};
+const ST_DUR = { next: 'Wird im nächsten Bereit-Schritt ihres Controllers nicht bereit.', turn: 'Bis zum Ende dieses Zuges.', perm: 'Solange der auslösende Effekt besteht.' };
+// Dauer eines "this turn"/Dauer-Modifikators: 'turn' (nur dieser Zug) oder 'perm'
+function tmDur(c, ...ks) { const l = ks.flatMap(k => tms(G, c, k)); return l.length ? (l.some(m => m.turn === undefined) ? 'perm' : 'turn') : null; }
+// Verliehenes (nicht gedrucktes) Schlüsselwort
+function grantedKw(c, k) { return c.type !== 'Hero' && printedKw(c, k) ? null : kwHas(G, c, k) ? (tmDur(c, k) || 'perm') : null; }
+function cardStatuses(c) {
+    const out = []; if (!G || !c) return out;
+    const add = (key, dur, n) => { if (dur) out.push({ key, dur, n, ...STATUS_DEF[key] }); };
+    try {
+        const pid = ctrlOf(G, c), ch = isChar(c);
+        if (ch && !c.isTotem) {
+            let d = tmDur(c, 'cantAttack');
+            if (!d && ((!printedKw(c, 'cantAttack') && kwHas(G, c, 'cantAttack')) || CANT_ATTACK.some(f => f(G, c)) || attachedTo(G, c.uid, 162).length)) d = 'perm';   // Deep Freeze, Interest You in a Pint? …
+            if (!d && c.type === 'Ally' && pid && foePids(G, pid).some(i => alliesOf(getPlayer(G, i)).some(a => a.id === 195 && active(G, a)))) d = 'perm';   // Lady Jaina
+            if (!d && (pes(G, null, 'cantAttackAll').some(m => m.pid !== pid) || (c.type === 'Ally' && pes(G, null, 'alliesCantAttack').some(m => m.all || m.pid !== pid)))) d = 'turn';   // Frost Trap, Preparations
+            add('cantAttack', d);
+            add('cantProtect', tmDur(c, 'cantProtect') || (!printedKw(c, 'cantProtect') && kwHas(G, c, 'cantProtect') ? 'perm' : null));
+            add('mustAttack', tmDur(c, 'mocked', 'mustAttack') || (auraAny(G, 'mustAttack', c) ? 'perm' : pes(G, null, 'challenge').some(m => m.pid !== pid) ? 'turn' : null));
+        }
+        if ((c.text || '').trim() && !c.dormant && !active(G, c)) add('silence', tmDur(c, 'noPowers') || 'perm');   // Polymorph, Silence, Arcane Torrent …
+        if (ch) {
+            add('noDmg', tmDur(c, 'noDmgOut', 'noCombatDmgOut'));
+            add('noHeal', tmDur(c, 'noHeal') || (auraAny(G, 'noHeal', c) ? 'perm' : pes(G, pid, 'noHeal').length ? 'turn' : null));
+        }
+        add('cantExhaust', tmDur(c, 'cantExhaust') || (cantExhaust(G, c) ? 'perm' : null));
+        if (ch) {
+            const sh = tms(G, c, 'shield').filter(m => m.v > 0);
+            if (sh.length) add('shield', sh.some(m => m.turn === undefined) ? 'perm' : 'turn', sh.some(m => m.whole) ? undefined : sh.reduce((n, m) => n + m.v, 0));
+            const inv = tmDur(c, 'invincible'); add('invincible', inv);
+            if (!inv) add('preventAll', tmDur(c, 'preventAll', 'noCombatDmgIn') || (attachedTo(G, c.uid, 63).length ? 'perm' : null));   // Blessing of Protection
+            if (!inv) add('untargetable', tmDur(c, 'untargetable', 'spellshield') || grantedKw(c, 'untargetable') || grantedKw(c, 'spellshield'));
+            add('unattackable', tmDur(c, 'cantBeAttacked') || grantedKw(c, 'elusive'));
+            add('stealth', grantedKw(c, 'stealth'));
+            add('longRange', grantedKw(c, 'longRange'));
+            if (c.type !== 'Hero') add('ferocity', grantedKw(c, 'ferocity'));
+        } else if (!tmDur(c, 'invincible')) add('untargetable', tmDur(c, 'untargetable', 'spellshield'));
+        add('indestructible', tmDur(c, 'indestructible') || (!printedKw(c, 'indestructible') && isIndestructible(G, c) ? 'perm' : null));
+    } catch (e) {}
+    return out;
+}
+// Stun-Zeichen (💫 + Dauer) an einen Knoten hängen; liefert true, wenn betäubt
+function addStunMark(node, c, exhausted) {
+    const st = stunState(c, exhausted); if (!st) return false;
+    node.classList.add('stunned'); node.classList.remove('sleeping');
+    const m = document.createElement('div'); m.className = 'stun-mark';
+    m.title = tr('Betäubt') + ' – ' + tr(ST_DUR[st]);
+    m.innerHTML = `<span class="stun-stars">💫</span><b>${st === 'next' ? 1 : '∞'}</b>`;
+    node.appendChild(m);
+    return true;
+}
+function markStatuses(node, c, exhausted = c.exhausted) {
+    if (!G || !c) return;
+    addStunMark(node, c, exhausted);
+    const list = cardStatuses(c); if (!list.length) return;
+    const box = document.createElement('div');
+    box.className = 'card-status' + (c.type === 'Hero' && isMine(c.uid) ? ' st-r' : '');   // eigener Held: links liegen die Formen
+    for (const st of list) {
+        const i = document.createElement('div'); i.className = 'st-ico ' + (st.good ? 'good' : 'bad');
+        i.title = tr(st.name) + ' – ' + tr(st.text) + ' ' + tr(ST_DUR[st.dur]);
+        i.innerHTML = `<img src="${ST_PACK}${st.icon}" alt="">` + (st.n !== undefined ? `<b>${st.n}</b>` : st.dur === 'perm' ? '' : '<i></i>');
+        box.appendChild(i);
+    }
+    node.appendChild(box);
+}
+// Kästen neben der Zoom-Karte: Zustände der Karte im Spiel erklärt
+function statusKeywords(uid) {
+    if (!G || !uid) return [];
+    const l = locate(G, uid); if (!l || !(isInPlayZone(l.zone) || l.zone === 'resource')) return [];
+    const c = l.c, ex = l.res ? l.res.exhausted : c.exhausted, out = [];
+    const st = stunState(c, ex);
+    if (st) out.push({ name: '💫 ' + tr('Betäubt'), text: tr(ST_DUR[st]) });
+    if (l.zone !== 'resource') for (const s of cardStatuses(c)) out.push({ name: tr(s.name) + (s.n !== undefined ? ` (${s.n})` : ''), text: tr(s.text) + ' ' + tr(ST_DUR[s.dur]) });
+    return out;
 }
 // Schlachtfeld-Reihe: Allies (inkl. Totems) und daneben Ausrüstung + laufende Fähigkeiten.
 // Positionen, Überlappung und Reihenfolge rechnet layoutBoard (eigene Allies links, Equipment rechts; Gegner gespiegelt).
