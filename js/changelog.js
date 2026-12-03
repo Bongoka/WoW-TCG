@@ -74,6 +74,10 @@ const CHANGELOG = {
                        'First version: Heroes of Azeroth against the CPU'],
     ],
     days: [
+        ['2026-12-03', [
+            ['Status-Symbole auf Karten im Spiel: Betäubte Karten (Hammer of Justice, Thud!, Gouge, Entangling Roots …) sind grau mit 💫 und zeigen, wie lange (1 = nächster Bereit-Schritt, ∞ = solange der Effekt wirkt); dazu kleine Symbole für „kann nicht angreifen/beschützen“, „muss angreifen“, verlorene Kräfte, Schadensschild, unzerstörbar, nicht anvisierbar u. a. (⌛ = bis Zugende). Erklärung beim Vergrößern der Karte',
+             'Status icons on cards in play: stunned cards (Hammer of Justice, Thud!, Gouge, Entangling Roots …) are greyed out with 💫 and show how long (1 = next ready step, ∞ = while the effect lasts); plus small icons for can\'t attack/protect, must attack, lost powers, damage shield, indestructible, untargetable and more (⌛ = until end of turn). Explained when you zoom the card'],
+        ]],
         ['2026-12-02', [
             ['Siegesrunde: Fällt der gegnerische Held durch einen Angriff, greifen alle deine Charaktere, die noch angreifen dürften, ihn noch einmal an – immer schneller, mit Overkill-Zähler und steigendem Ton; der letzte Schlag zerschmettert ihn. Tippen überspringt',
              'Victory lap: when your attack fells the enemy hero, every character of yours that could still attack hits him once more – faster and faster, with an overkill counter and a rising tone; the last blow shatters him. Tap to skip'],

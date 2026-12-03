@@ -142,6 +142,7 @@ function renderResourceTray(player, containerId, isHuman) {
             const qc = shownCost(player, r.card);
             const cardNode = createCardDOM(r.card, false, null, qc || {});   // offene Quest: aktuelle Abschlusskosten (Mounts u. a.)
             wrap.appendChild(cardNode);
+            addStunMark(wrap, r.card, r.exhausted);                                               // Thud! auf Quest/Location
             shown.push([r, wrap, cardNode.querySelector('.cfx-rot')]);
             if (r.card.type === 'Location') locCapBadge(cardNode, r.card);
             if (r.card.type === 'Location' && isHuman) {
@@ -168,6 +169,7 @@ function renderResourceTray(player, containerId, isHuman) {
             const back = document.createElement("img"); back.src = "cards/Card Back.png"; back.alt = ""; back.draggable = false;
             slot.dataset.uid = r.card.uid; if (UI.flipHide === r.card.uid) slot.style.visibility = 'hidden';   // Stash-Animation (stashFlipAnim)
             slot.appendChild(back); miniRow.appendChild(slot);
+            addStunMark(slot, r.card, r.exhausted);                                               // Thud!: verdeckte Ressource bleibt erschöpft
             // Verdeckte Ressource mit verliehener Kraft (Invocation: "resources you control have [Activate] >>> Draw a card")
             const pows = isHuman ? cardActions(r.card) : [];
             if (pows.length) {
@@ -822,7 +824,7 @@ function cardKeywords(uid, cardId) {
         list.push({ name: m[1] + ' (' + m[2] + ')', text: LANG === 'de'
             ? (easy ? `Du darfst höchstens ${m[2]} × ${m[1]} im Spiel haben.` : 'Folgt einem Tag eine Zahl in Klammern, verletzt jeder Spieler die Einzigartigkeit, der mehr als so viele Karten mit diesem Tag im Spiel kontrolliert.')
             : (easy ? 'You can have at most ' + m[2] + ' ' + m[1] + ' in play.' : TAG_LIMIT_TEXT) });
-    return list;
+    return [...statusKeywords(uid), ...list];
 }
 // Regeltexte der Kästen: 'casual' (kurz & einfach, Standard) oder 'expert' (CR-Glossar)
 const RULES_TEXT_KEY = 'wow_tcg_rules_text';
@@ -1622,6 +1624,7 @@ function decorateInPlay(node, c) {
     const uid = c.uid;
     node.dataset.uid = uid;
     markProtector(node, c);
+    markStatuses(node, c);                                                                // Stun 💫, Sperren, Schilde …
     const mine = isMine(uid);
     const choices = choiceUids();
     const pend = myPending('choose');
@@ -1910,19 +1913,21 @@ function cardStatuses(c) {
     const add = (key, dur, n) => { if (dur) out.push({ key, dur, n, ...STATUS_DEF[key] }); };
     try {
         const pid = ctrlOf(G, c), ch = isChar(c);
+        // Nur zeigen, was gerade eine Rolle spielt: Angriffs-Symbole nur an bereiten Karten, Ferocity nur im ersten Zug, Heilsperre nur bei Schaden …
+        const ready = !c.exhausted, own = G.activePlayer === pid;
         if (ch && !c.isTotem) {
             let d = tmDur(c, 'cantAttack');
             if (!d && ((!printedKw(c, 'cantAttack') && kwHas(G, c, 'cantAttack')) || CANT_ATTACK.some(f => f(G, c)) || attachedTo(G, c.uid, 162).length)) d = 'perm';   // Deep Freeze, Interest You in a Pint? …
             if (!d && c.type === 'Ally' && pid && foePids(G, pid).some(i => alliesOf(getPlayer(G, i)).some(a => a.id === 195 && active(G, a)))) d = 'perm';   // Lady Jaina
             if (!d && (pes(G, null, 'cantAttackAll').some(m => m.pid !== pid) || (c.type === 'Ally' && pes(G, null, 'alliesCantAttack').some(m => m.all || m.pid !== pid)))) d = 'turn';   // Frost Trap, Preparations
-            add('cantAttack', d);
-            add('cantProtect', tmDur(c, 'cantProtect') || (!printedKw(c, 'cantProtect') && kwHas(G, c, 'cantProtect') ? 'perm' : null));
-            add('mustAttack', tmDur(c, 'mocked', 'mustAttack') || (auraAny(G, 'mustAttack', c) ? 'perm' : pes(G, null, 'challenge').some(m => m.pid !== pid) ? 'turn' : null));
+            if (ready) add('cantAttack', d);
+            if (ready && hasProtector(G, c)) add('cantProtect', tmDur(c, 'cantProtect') || (!printedKw(c, 'cantProtect') && kwHas(G, c, 'cantProtect') ? 'perm' : null));
+            if (ready && own) add('mustAttack', tmDur(c, 'mocked', 'mustAttack') || (auraAny(G, 'mustAttack', c) ? 'perm' : pes(G, null, 'challenge').some(m => m.pid !== pid) ? 'turn' : null));
         }
         if ((c.text || '').trim() && !c.dormant && !active(G, c)) add('silence', tmDur(c, 'noPowers') || 'perm');   // Polymorph, Silence, Arcane Torrent …
         if (ch) {
             add('noDmg', tmDur(c, 'noDmgOut', 'noCombatDmgOut'));
-            add('noHeal', tmDur(c, 'noHeal') || (auraAny(G, 'noHeal', c) ? 'perm' : pes(G, pid, 'noHeal').length ? 'turn' : null));
+            if ((c.damage || 0) > 0) add('noHeal', tmDur(c, 'noHeal') || (auraAny(G, 'noHeal', c) ? 'perm' : pes(G, pid, 'noHeal').length ? 'turn' : null));
         }
         add('cantExhaust', tmDur(c, 'cantExhaust') || (cantExhaust(G, c) ? 'perm' : null));
         if (ch) {
@@ -1932,9 +1937,8 @@ function cardStatuses(c) {
             if (!inv) add('preventAll', tmDur(c, 'preventAll', 'noCombatDmgIn') || (attachedTo(G, c.uid, 63).length ? 'perm' : null));   // Blessing of Protection
             if (!inv) add('untargetable', tmDur(c, 'untargetable', 'spellshield') || grantedKw(c, 'untargetable') || grantedKw(c, 'spellshield'));
             add('unattackable', tmDur(c, 'cantBeAttacked') || grantedKw(c, 'elusive'));
-            add('stealth', grantedKw(c, 'stealth'));
-            add('longRange', grantedKw(c, 'longRange'));
-            if (c.type !== 'Hero') add('ferocity', grantedKw(c, 'ferocity'));
+            if (ready) { add('stealth', grantedKw(c, 'stealth')); add('longRange', grantedKw(c, 'longRange')); }
+            if (ready && own && c.type === 'Ally' && !(c.joinedTurn !== undefined && c.joinedTurn < turnStartOf(G, pid))) add('ferocity', grantedKw(c, 'ferocity'));   // nur solange sie sonst noch schliefe
         } else if (!tmDur(c, 'invincible')) add('untargetable', tmDur(c, 'untargetable', 'spellshield'));
         add('indestructible', tmDur(c, 'indestructible') || (!printedKw(c, 'indestructible') && isIndestructible(G, c) ? 'perm' : null));
     } catch (e) {}
@@ -1955,11 +1959,11 @@ function markStatuses(node, c, exhausted = c.exhausted) {
     addStunMark(node, c, exhausted);
     const list = cardStatuses(c); if (!list.length) return;
     const box = document.createElement('div');
-    box.className = 'card-status' + (c.type === 'Hero' && isMine(c.uid) ? ' st-r' : '');   // eigener Held: links liegen die Formen
+    box.className = 'card-status';
     for (const st of list) {
         const i = document.createElement('div'); i.className = 'st-ico ' + (st.good ? 'good' : 'bad');
         i.title = tr(st.name) + ' – ' + tr(st.text) + ' ' + tr(ST_DUR[st.dur]);
-        i.innerHTML = `<img src="${ST_PACK}${st.icon}" alt="">` + (st.n !== undefined ? `<b>${st.n}</b>` : st.dur === 'perm' ? '' : '<i></i>');
+        i.innerHTML = `<img src="${ST_PACK}${st.icon}" alt="">` + (st.n !== undefined ? `<b>${st.n}</b>` : st.dur === 'turn' ? '<i>⌛</i>' : '');
         box.appendChild(i);
     }
     node.appendChild(box);

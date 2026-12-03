@@ -217,3 +217,27 @@
 .hero-dock.turn-active .card-wrapper:not(.target-pulsing, .target-selected, .protect-pulsing, .multi-picked, .destroy-picked) > .cfx-rot > .cfx-tilt::before, .hero-dock.turn-active .card-wrapper:not(.target-pulsing, .target-selected, .protect-pulsing, .multi-picked, .destroy-picked) > .cfx-rot > .cfx-tilt::after { content: ''; position: absolute; inset: 0; border-radius: 4.6cqw; pointer-events: none; }
 .hero-dock.turn-active .card-wrapper:not(.target-pulsing, .target-selected, .protect-pulsing, .multi-picked, .destroy-picked) > .cfx-rot > .cfx-tilt::before { z-index: -2; box-shadow: 0 0 0 0.9cqw var(--tg), 0 0 4cqw var(--tg); }
 .hero-dock.turn-active .card-wrapper:not(.target-pulsing, .target-selected, .protect-pulsing, .multi-picked, .destroy-picked) > .cfx-rot > .cfx-tilt::after { z-index: -1; box-shadow: 0 0 0 1.2cqw var(--tg), 0 0 9cqw var(--tg); }   /* ruhig im Höhepunkt statt Pulsieren: jede sichtbare Dauer-Animation hält das Tablet bei 120 Bildern/s (~19 % Compositor im CPU-Zug) */
+
+
+/* Status-Symbole (ui.js markStatuses) – Betäubt: grau + 💫 wie das 💤 schlafender Allies, Zahl = übersprungene Bereit-Schritte (∞ = solange der Effekt besteht).
+   Bewusst unauffällig und ohne Animation: betäubte Karten sollen nicht ablenken. */
+.card-wrapper.stunned .card-visual { filter: grayscale(.85) brightness(.62); }
+.res-card.stunned img, .quest-card-large.stunned .card-visual { filter: grayscale(.9) brightness(.45); }
+.stun-mark { position: absolute; top: 50%; left: 50%; z-index: 41; pointer-events: auto; width: 36cqw; height: 36cqw; margin: -18cqw 0 0 -18cqw; display: grid; place-items: center; opacity: .8; }
+.stun-mark .stun-stars { font-size: 26cqw; line-height: 1; filter: grayscale(.6) drop-shadow(0 0 1cqw #000); }
+.stun-mark b { position: absolute; right: -2cqw; bottom: -2cqw; min-width: max(16px, 17cqw); height: max(16px, 17cqw); padding: 0 2cqw; box-sizing: border-box; border-radius: 99px; display: grid; place-items: center;
+    background: #1c1917; border: max(1px, .9cqw) solid #78716c; color: #d6d3d1; font: 900 max(11px, 11cqw)/1 Georgia, serif; box-shadow: 0 .5cqw 2cqw #000; }
+.res-card .stun-mark { width: 30px; height: 30px; margin: 0; top: calc(var(--hand-h) / 2 - 15px); left: calc(var(--hand-w) / 2 - 15px); }
+.top-row .res-card .stun-mark { left: auto; right: calc(var(--hand-w) / 2 - 15px); }
+.quest-card-large > .stun-mark { width: 30px; height: 30px; margin: -15px 0 0 -15px; }
+.res-card .stun-mark .stun-stars, .quest-card-large > .stun-mark .stun-stars { font-size: 20px; }
+.res-card .stun-mark b, .quest-card-large > .stun-mark b { min-width: 13px; height: 13px; border-width: 1px; font-size: 9px; padding: 0 2px; right: -3px; bottom: -3px; }
+.card-status { position: absolute; left: 50%; bottom: 26cqw; transform: translateX(-50%); z-index: 40; display: flex; flex-wrap: wrap; justify-content: center; gap: 2cqw; width: 90cqw; pointer-events: auto; }
+.card-wrapper.is-exhausted > .card-status { bottom: auto; top: 24cqw; width: 120cqw; }
+.st-ico { position: relative; width: max(18px, 21cqw); height: max(18px, 21cqw); border-radius: 3cqw; border: .9cqw solid #dc2626; background: #120d08; box-shadow: 0 .6cqw 2cqw rgba(0,0,0,.85); }
+.st-ico.good { border-color: #facc15; }
+.st-ico img { width: 100%; height: 100%; border-radius: 2cqw; display: block; object-fit: cover; }
+.st-ico b, .st-ico i { position: absolute; right: -3cqw; bottom: -3cqw; min-width: 9cqw; padding: 0 1cqw; box-sizing: border-box; border-radius: 99px; background: rgba(0,0,0,.85);
+    color: #fff; font: 800 max(10px, 9cqw)/1.15 Georgia, serif; font-style: normal; text-align: center; }
+.st-ico i { font-size: max(9px, 7cqw); background: none; text-shadow: 0 0 1cqw #000; }
+.attached-card .card-status { display: none; }
