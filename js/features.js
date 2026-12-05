@@ -1255,6 +1255,27 @@ function podiumAward(pl) {
 }
 // Deck-Archiv: fehlende Decks (nach ID) in die eigenen Decks übernehmen; Rückgabe = Anzahl neu, −1 = Speichern fehlgeschlagen
 const DECK_ARCHIVE_KEY = 'wow_tcg_deck_archive';
+// Standard-Auswahl aus dem Deck-Archiv (ohne 5× Antippen sichtbar): die stärksten Decks der Sim-Rangliste (reports/sim/deckstats.json,
+// Stand 04.12.2026) mit möglichst vielen Klassen und Spielweisen – ohne Test-, unfertige und doppelte Decks
+const DECK_ARCHIVE_PICKS = [
+    'custom_1794923331607',   // unique              Priest  · neutral   84 %
+    'custom_1794262867221',   // treasure hunter opt. Priest · Allianz   78 %
+    'custom_1793743033303',   // opencode v2         Mage    · Horde     75 %
+    'custom_1794867212526',   // Arena               Shaman  · Horde     71 %
+    'custom_1795565444471',   // Misery (optimiert)  Waffen  · neutral   70 %
+    'custom_1794260985468',   // krieger             Warrior · Horde     68 %
+    'custom_1794266654951',   // berserk             Priest  · Horde     56 %
+    'custom_1795295360838',   // Arcane druid        Druid   · Allianz   56 %
+    'custom_1795388678004',   // Enhance             Shaman  · Horde     52 %
+    'custom_1794903916360',   // Human               Priest  · Allianz   51 %
+    'custom_1794613832294',   // halavar optimiert   Warrior · Allianz   51 %
+    'custom_1794938028207',   // ultra bär           Druid   · Horde     48 %
+    'custom_1795265160229',   // shadow discard      Priest  · Horde     45 %
+    'custom_1795298840226',   // frost               Mage    · Horde     42 %
+    'custom_1793622343951',   // imp                 neutral             41 %
+    'custom_1794957077342',   // pewpew              Hunter  · Allianz   36 %
+];
+
 function deckArchiveImport(decks) {
     const list = loadCustomDecks(), have = new Set(list.map(d => d.id));
     const add = decks.filter(d => !have.has(d.id)).map(d => ({ ...d, cards: [...d.cards] }));
@@ -1306,8 +1327,12 @@ function openDeckOverview(opts = {}) {
     // Deck-Archiv (js/deckarchive.js, erzeugt von bin/deckexport.js): die eigenen Decks zum Mitnehmen auf andere Adressen
     // (Cloudflare Pages: leerer localStorage). Versteckter Ordner – erst nach 5× Antippen des Titels sichtbar (je Gerät
     // gemerkt, nochmal 5× = wieder versteckt). Ein Deck daraus wählen = in die eigenen Decks übernehmen (gleiche ID), dann wie gewohnt.
-    const archive = (typeof DECK_ARCHIVE !== 'undefined' ? DECK_ARCHIVE : []).filter(d => d && CARDS[d.hero] && Array.isArray(d.cards) && d.cards.length);
+    // Ohne Freischaltung zeigt der Ordner nur die Standard-Auswahl (DECK_ARCHIVE_PICKS) als "Empfohlene Decks".
+    const archAll = (typeof DECK_ARCHIVE !== 'undefined' ? DECK_ARCHIVE : []).filter(d => d && CARDS[d.hero] && Array.isArray(d.cards) && d.cards.length);
     const archOn = () => { try { return localStorage.getItem(DECK_ARCHIVE_KEY) === '1'; } catch (e) { return false; } };
+    const archPicks = DECK_ARCHIVE_PICKS.map(id => archAll.find(d => d.id === id)).filter(Boolean);
+    let archive = archOn() ? archAll : archPicks;
+    const archName = () => archOn() ? tr('Deck-Archiv') : tr('Empfohlene Decks');
     const archMissing = () => { const have = new Set(loadCustomDecks().map(d => d.id)); return archive.filter(d => !have.has(d.id)); };
     const archTile = (deck) => {
         const el = tile(deck);
@@ -1322,7 +1347,7 @@ function openDeckOverview(opts = {}) {
     const archFolderTile = () => {
         const el = document.createElement('div'); el.className = 'deck-tile folder';
         el.innerHTML = `<div class="wfold"><div class="wfold-back"></div><div class="wfold-papers"><i></i><i></i><i></i></div><div class="wfold-front"><span class="wfold-text">${esc(tr('Archiv'))}</span></div></div>`
-            + `<div class="deck-tile-name">${esc(tr('Deck-Archiv'))}</div><div class="deck-tile-sub">${tr`${archive.length} Decks`}</div>`;
+            + `<div class="deck-tile-name">${esc(archName())}</div><div class="deck-tile-sub">${tr`${archive.length} Decks`}</div>`;
         el.dataset.q = archive.map(d => `${d.name} ${(CARDS[d.hero] || {}).name || ''} ${d.class || ''}`).join(' ').toLowerCase() + ' archiv archive';
         el.onclick = () => { if (typeof sfx !== 'undefined') sfx.play('click'); folder = 'archive'; render(); };
         return el;
@@ -1330,11 +1355,12 @@ function openDeckOverview(opts = {}) {
     const titleEl = document.getElementById('deck-overview-title'); let taps = [];
     titleEl.onclick = () => {
         const now = Date.now(); taps = taps.filter(t => now - t < 2000); taps.push(now);
-        if (taps.length < 5 || !archive.length) return;
+        if (taps.length < 5 || archAll.length <= archPicks.length) return;
         taps = []; const on = !archOn();
         try { localStorage.setItem(DECK_ARCHIVE_KEY, on ? '1' : '0'); } catch (e) {}
+        archive = on ? archAll : archPicks;
         showToast(on ? tr('Deck-Archiv sichtbar') : tr('Deck-Archiv versteckt'), false, 2000);
-        if (!on && folder === 'archive') folder = null;
+        if (!archive.length && folder === 'archive') folder = null;
         render();
     };
     const lockedTile = (deck) => {
@@ -1367,7 +1393,7 @@ function openDeckOverview(opts = {}) {
             const hd = document.createElement('div'); hd.className = 'deck-folder-head';
             const miss = archMissing().length;
             hd.innerHTML = `<button class="deck-folder-back">‹ ${esc(tr('Zurück'))}</button>`
-                + `<div class="dfh-info"><span class="dfh-year dfh-name">${esc(tr('Deck-Archiv'))}</span><span class="dfh-sub">${tr`${archive.length} Decks`} · ${esc(tr`Stand ${typeof DECK_ARCHIVE_DATE !== 'undefined' ? DECK_ARCHIVE_DATE : '?'}`)}</span></div>`
+                + `<div class="dfh-info"><span class="dfh-year dfh-name">${esc(archName())}</span><span class="dfh-sub">${tr`${archive.length} Decks`} · ${esc(tr`Stand ${typeof DECK_ARCHIVE_DATE !== 'undefined' ? DECK_ARCHIVE_DATE : '?'}`)}</span></div>`
                 + `<button class="deck-archive-all"${miss ? '' : ' disabled'}>${esc(miss ? tr`Alle übernehmen (${miss})` : tr('Alle in deinen Decks'))}</button>`;
             hd.querySelector('.deck-folder-back').onclick = () => { folder = null; render(); };
             hd.querySelector('.deck-archive-all').onclick = () => {
@@ -1420,7 +1446,7 @@ function openDeckOverview(opts = {}) {
                 grid.appendChild(nb);
             }
             own.forEach(d => grid.appendChild(tile(d)));
-            if (archive.length && archOn()) grid.appendChild(archFolderTile());
+            if (archive.length) grid.appendChild(archFolderTile());
             if (order.length) { head(tr('Turnier-Decks')); order.forEach(f => grid.appendChild(folderTile(f))); }
             }
         }

@@ -4870,6 +4870,7 @@ var I18N_EN = {
     '{0} Decks übernommen': '{0} decks added',
     'In deine Decks übernommen': 'Added to your decks',
     'Deck-Archiv sichtbar': 'Deck archive shown',
+    'Empfohlene Decks': 'Recommended decks',
     'Deck-Archiv versteckt': 'Deck archive hidden',
     // Raid (raid.js, raidui.js)
     "Retainer Marcus: Wessen Hand ansehen?": "Retainer Marcus: whose hand do you look at?",
