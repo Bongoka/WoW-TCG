@@ -295,7 +295,7 @@ Object.assign(CARD_ISSUES, {
 // ============================================================================
 const TOK22 = { treant: 21501, ghoul: 21502, behemoth: 21503, skull: 21504, peasant: 21505, mazukon: 21506, crab: 21507 };
 const tok22 = (s, pid, kind, n = 1, extra = {}) => { for (let i = 0; i < n; i++) makeToken(s, TOK22[kind], pid, extra); };
-const isMonster22 = c => !!c && !!c.monster;                                     // Monster-Tag (Typzeile "Monster Ally—…", "Monster Hero—…")
+const isMonster22 = c => !!c && (!!c.monster || (!!c.tm && c.tm.some(m => m.k === 'monster')));   // TM 'monster': "becomes … Monster hero" (Magical Ogre Idol, Set Crown)                                     // Monster-Tag (Typzeile "Monster Ally—…", "Monster Hero—…")
 const ownMonsters22 = (s, pid, exceptUid) => ownChars20(s, pid, c => isMonster22(c) && c.uid !== exceptUid);
 const isMurloc22 = c => !!c && isAllyLike(c) && hasType(c, 'Murloc');
 const resCount22 = (s, pid) => me(s, pid).resources.length;

@@ -3944,6 +3944,38 @@ function runRuleTests() {
         const mon = Object.values(CARDS).find(c => c.type === 'Hero' && c.monster), norm = Object.values(CARDS).find(c => c.type === 'Hero' && !c.monster && c.class === 'Warlock');
         assert(heroReqOk(mon, CARDS[21199]) && !heroReqOk(norm, CARDS[21199]), 'Monster Hero Required falsch');
     });
+    test(309, "Crown of the Heavens: Harmonize (Allies mit gedruckten Kosten ≥ 4 je (1) billiger), Iso'rath (Starthand 9), Maimgor's Bite (Waffen-ATK verdoppelt, CR 716.1e), gedrucktes Long-Range auf Waffen, Sniper Training (genau 1 Schaden → 5), Miniature Voodoo Mask (Kräfte weg)", () => {
+        // Harmonize: Shalyssa Groveshaper im Spiel → Ally mit Kosten 4 kostet 3, Ally mit Kosten 3 bleibt 3
+        const s = fresh(); put(s, 1, 22092);
+        const a4 = Object.values(CARDS).find(c => c.type === 'Ally' && c.cost === 4 && !c.isToken && !c.text), a3 = Object.values(CARDS).find(c => c.type === 'Ally' && c.cost === 3 && !c.isToken && !c.text && !c.isPet && c.atk >= 2 && c.hp <= 2);
+        assert(getPlayCost(s, P(s, 1), makeCardInst(a4.id, false, 1)) === 3, 'Harmonize: Kosten 4 nicht gesenkt');
+        assert(getPlayCost(s, P(s, 1), makeCardInst(a3.id, false, 1)) === 3, 'Harmonize: Kosten 3 gesenkt');
+        // Iso'rath: Starthand neun Karten
+        assert(startHandSize({ hero: { id: 22002 } }) === 9 && startHandSize({ hero: { id: 1 } }) === 7, "Iso'rath: Starthand nicht 9");
+        // Maimgor's Bite: 1 ATK ×2 = 2; mit Belt of Absolute Zero (+1) erst addieren, dann verdoppeln = 4
+        const s2 = fresh(); const mb = put(s2, 1, 22185);
+        assert(weaponAtk(s2, mb) === 2, `Maimgor's Bite: ATK ${weaponAtk(s2, mb)} statt 2`);
+        put(s2, 1, 22170); assert(weaponAtk(s2, mb) === 4, `Maimgor's Bite + Belt: ATK ${weaponAtk(s2, mb)} statt 4`);
+        assert(hasDualWield(s2, 1), "Maimgor's Bite: kein Dual Wield");
+        // Gedrucktes Long-Range (Breathstone-Infused Longbow, Throne): Held schlägt zu, greift einen Ally an → kein Kampfschaden am Helden
+        for (const [wid, lr] of [[21244, true], [22186, false]]) {
+            const s3 = fresh(); const w = put(s3, 1, wid); res(s3, 1, 3); const d = put(s3, 2, a3.id); const h1 = P(s3, 1).hero;
+            act(s3, { type: 'ATTACK', attackerUid: h1.uid, defenderUid: d.uid }, 1);
+            assert(!s3.battle && w.exhausted, `Kampf mit ${CARDS[wid].name}: kein Schlag`);
+            assert(!(h1.damage > 0) === lr, `${CARDS[wid].name}: Held nahm ${h1.damage || 0} Kampfschaden`);
+        }
+        assert(weaponPrintedLR({ id: 21244 }) && weaponPrintedLR({ id: 22187 }) && !weaponPrintedLR({ id: 6224 }) && !weaponPrintedLR({ id: 1271 }), 'weaponPrintedLR erkennt falsch');
+        // Sniper Training: an gegnerischen Helden; nach (1) wird der nächste 1 Schaden zu 5, danach wieder 1
+        const s4 = fresh(); const h2 = P(s4, 2).hero; put(s4, 1, 22019, { attachedTo: h2.uid });
+        addPE(s4, 1, { k: 'snip23', h: h2.uid });
+        dealDamage(s4, { src: P(s4, 1).hero.uid, tgt: h2.uid, amt: 1, dt: 'Fire' }); process(s4); autoResolve(s4);
+        assert(h2.damage === 5, `Sniper Training: ${h2.damage} statt 5`);
+        dealDamage(s4, { src: P(s4, 1).hero.uid, tgt: h2.uid, amt: 1, dt: 'Fire' }); process(s4); autoResolve(s4);
+        assert(h2.damage === 6, `Sniper Training wirkte zweimal: ${h2.damage}`);
+        // Miniature Voodoo Mask: benannte gegnerische Karte verliert ihre Kräfte, eigene gleichnamige nicht
+        const s5 = fresh(); const m = put(s5, 1, 22176); m.vood23 = 'Belt of Absolute Zero'; const foeBelt = put(s5, 2, 22170), ownBelt = put(s5, 1, 22170);
+        assert(!activeNow(s5, foeBelt) && activeNow(s5, ownBelt), 'Voodoo Mask: falsche Karte ohne Kräfte');
+    });
     test(304, 'Gerwixicks (Twilight-138): eigene Ally macht Feuerschaden (auch als zweite Schadensart, CR 408.3a) → Held hat Assault 1; Brel Blazebeard zählt Frostfeuer', () => {
         const s = fresh(); const h = P(s, 1).hero; h.tm = []; const g = put(s, 1, 20138), foe = put(s, 2, 262), foeAlly = put(s, 2, 262);
         const ass = () => (h.tm || []).filter(m => m.k === 'assault' && m.turn === s.turn).reduce((a, m) => a + m.v, 0);
@@ -4255,6 +4287,11 @@ function runCardTests(ids) {
         ['Monster-Allies auf beiden Seiten', s => { const mon = Object.values(CARDS).filter(c => c.type === 'Ally' && c.monster && !c.isToken && !c.unique && !(FX[c.id] && (FX[c.id].aura || FX[c.id].on))).sort((a, b) => a.id - b.id);
             const mur = mon.find(c => hasType(c, 'Murloc')) || mon[0], m2 = mon.find(c => !hasType(c, 'Murloc')) || mon[0]; if (!mur) return false;
             for (const [id, pl] of [[mur.id, 1], [m2.id, 1], [m2.id, 1], [m2.id, 2]]) { const x = makeCardInst(id, false, pl); x.joinedTurn = 1; s['p' + pl].allies.push(x); } return true; }],
+        ['Gegnerischer Held mit 15 Schaden', s => { s.p2.hero.damage = 15; return true; }],   // Set Crown: "if an opposing hero has 15 or more damage"
+        ['Eigener Ogre-Ally', s => { const og = Object.values(CARDS).filter(c => c.type === 'Ally' && hasType(c, 'Ogre') && !c.isToken && !c.unique && !(FX[c.id] && (FX[c.id].aura || FX[c.id].on || FX[c.id].canPlay))).sort((a, b) => a.id - b.id)[0];
+            if (!og) return false; const x = makeCardInst(og.id, false, 1); x.joinedTurn = 1; s.p1.allies.push(x); return true; }],   // Set Crown: High Warlord Zogar
+        ['Drei eigene Ausrüstungen', s => { const ar = [], sl = new Set(); for (const c of Object.values(CARDS).filter(c => c.type === 'Armor' && !c.isToken && !c.unique && !c.text).sort((a, b) => a.id - b.id)) if (ar.length < 3 && !sl.has(c.slot)) { sl.add(c.slot); ar.push(c); }
+            if (ar.length < 3) return false; for (const c of ar) { const x = makeCardInst(c.id, false, 1); x.joinedTurn = 1; s.p1.hero.armors.push(x); } return true; }],   // Set Crown: Reclaimed Ashkandi
     ];
     for (const c of all) {
         const bad = msg => out.push({ id: c.id, name: c.name, problem: msg });

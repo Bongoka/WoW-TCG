@@ -41,6 +41,8 @@ const SETS = {
     'Elements':           { set: 55, base: 19000, file: 20, folder: 'elements', prefix: 'ELEMENTS', tokens: 19501 },
     'Twilight':           { set: 56, base: 20000, file: 21, folder: 'twilight', prefix: 'TWILIGHT', tokens: 20501 },
     'Throne':             { set: 57, base: 21000, file: 22, folder: 'throne', prefix: 'THRONE', tokens: 21501 },
+    'Crown':              { set: 58, base: 22000, file: 23, folder: 'crown', prefix: 'CROWN', tokens: 22501 },
+    'Tomb':               { set: 59, base: 23000, file: 24, folder: 'tomb', prefix: 'TOMB', tokens: 23501 },
 };
 const CODE_NAMES = ['Azeroth', 'Dark Portal', 'Outland', 'Legion', 'Betrayer', 'Illidan', 'Drums', 'Gladiators', 'Honor', 'Scourgewar', 'Wrathgate', 'Icecrown', 'Worldbreaker',
     'Class', 'Citadel Raid', 'Citadel', 'Black Temple Raid', 'Black Temple', 'Onyxia', 'Molten Core', 'Magtheridon', 'Naxxramas', 'Knight', 'Crafted', 'Winter Veil', 'Grand Melee',
@@ -94,7 +96,7 @@ function parseOCRFile(file) {
         const body = lines.slice(hd.typeAt, end).map(l => l.trim());
         // Typzeile: so lange Zeilen anhängen, bis sie vollständig ist (endet auf Health/Strike/DEF bzw. nicht auf Komma/Zahl/Strich)
         let tl = body[0], b = 1;
-        const needs = t => /^(?:Arena |Scourge |Master )*Hero—|^(?:Arena )?Ally—|Totem \(\d\),?$|Totem$|^(?:Instant )?Ability Ally—/.test(t) ? /Health$/ : /Weapon—/.test(t) ? /Strike$/ : /Armor( Set)?—/.test(t) || /Item.*\(\d\), \d+$/.test(t) ? /DEF$/ : null;
+        const needs = t => /^(?:Arena |Scourge |Master )*Hero—|^(?:Arena )?Ally—|Totem \(\d\),?$|Totem$|^(?:Instant )?Ability Ally—/.test(t) ? /Health\]?$/ : /Weapon—/.test(t) ? /Strike$/ : /Armor( Set)?—/.test(t) || /Item.*\(\d\), \d+$/.test(t) ? /DEF$/ : null;
         while (b < body.length) {
             const need = needs(tl);
             if ((need ? need.test(tl) : !/[,\/—–-]$|\d$|\($/.test(tl)) && !/^\(\d\)$/.test(body[b])) break;
@@ -118,8 +120,8 @@ function splitHead(c) {
 }
 
 // ---------------------------------------------------------------- Engine laden (Kartendaten bzw. alles)
-const CARD_FILES = ['i18n_en', 'i18n', 'utils', 'cards', 'cards2', 'cards3', 'cards4', 'cards5', 'cards6', 'cards7', 'cards8', 'cards9', 'cards10', 'cards11', 'cards12', 'cards13', 'cards14', 'cards15', 'cards16', 'cards17', 'cards18', 'cards19', 'cards20', 'cards21', 'cards22'];
-const FX_FILES = ['decks', 'state', 'engine', 'cardfx', 'cardfx2', 'cardfx3', 'cardfx4', 'cardfx5', 'cardfx6', 'cardfx7', 'cardfx8', 'cardfx9', 'cardfx10', 'cardfx11', 'cardfx12', 'cardfx13', 'cardfx14', 'cardfx15', 'cardfx16', 'cardfx17', 'cardfx19', 'cardfx20', 'cardfx21', 'cardfx22', 'raid', 'raid_mc', 'dungeon', 'dungeon_sfk', 'dungeon_sm', 'dungeon_wc', 'dungeon_scholo', 'ai', 'simcore', 'coach', 'tests'];
+const CARD_FILES = ['i18n_en', 'i18n', 'utils', 'cards', 'cards2', 'cards3', 'cards4', 'cards5', 'cards6', 'cards7', 'cards8', 'cards9', 'cards10', 'cards11', 'cards12', 'cards13', 'cards14', 'cards15', 'cards16', 'cards17', 'cards18', 'cards19', 'cards20', 'cards21', 'cards22', 'cards23'];
+const FX_FILES = ['decks', 'state', 'engine', 'cardfx', 'cardfx2', 'cardfx3', 'cardfx4', 'cardfx5', 'cardfx6', 'cardfx7', 'cardfx8', 'cardfx9', 'cardfx10', 'cardfx11', 'cardfx12', 'cardfx13', 'cardfx14', 'cardfx15', 'cardfx16', 'cardfx17', 'cardfx19', 'cardfx20', 'cardfx21', 'cardfx22', 'cardfx23', 'raid', 'raid_mc', 'dungeon', 'dungeon_sfk', 'dungeon_sm', 'dungeon_wc', 'dungeon_scholo', 'ai', 'simcore', 'coach', 'tests'];
 function loadEngine(full, extraCards = [], extraFx = []) {
     globalThis.window = globalThis; globalThis.alert = () => {};
     globalThis.localStorage = { getItem: () => null, setItem: () => {} };
@@ -158,7 +160,7 @@ const whoClass = who => who.find(w => CLASS_NAMES.includes(w)) || null;
 const paras = t => t.split(/\s*<p>\s*/).map(x => x.trim()).filter(Boolean);
 const noRem = t => { let x = t, y; do { y = x; x = x.replace(/\s*\([^()]*\)/g, ''); } while (x !== y); return x.trim(); };
 // Schlüsselwort-Absätze ("Protector", "Protector, Assault 1, Mend 2", "Stealth (…)") → Flags der Kartendaten
-const KW_FLAGS = { 'Protector': 'protector', 'Ferocity': 'ferocity', 'Elusive': 'elusive', 'Stealth': 'stealth', 'Long-Range': 'longRange', 'Untargetable': 'untargetable', 'Smash': 'smash' };
+const KW_FLAGS = { 'Protector': 'protector', 'Ferocity': 'ferocity', 'Elusive': 'elusive', 'Stealth': 'stealth', 'Long-Range': 'longRange', 'Untargetable': 'untargetable', 'Smash': 'smash', 'Harmonize': 'harmonize', 'Conspicuous': 'conspicuous' };
 const KW_OTHER = ['Eternal', 'Enrage', 'Delve'];   // Schlüsselwörter ohne Datenflag (Verhalten in FX) – stören die Erkennung der übrigen nicht
 function kwFlags(text, ex) {
     for (const p of paras(text)) {
@@ -241,7 +243,7 @@ function genCard(e, id, setNo, codeEntry) {
         const k = mc ? null : cl || fac || null;
         if (!k && !mc && e.who.length) problems.push('Klasse der Fähigkeit unklar: ' + e.who.join(', '));
         src = `Ab(${id},${name},${cost},${Q1(k)},null,${J(text)},${extraSrc(head, ex)});`;
-    } else if ((m = t.match(/^(Instant )?Equipment—(1H |2H )?Weapon—([\w ]+?), (Melee|Ranged) \(\d\), (\d+|X) (ATK|\[(\w+)\]), (\d+) Strike$/))) {
+    } else if ((m = t.match(/^(Instant )?Equipment—(1H |2H )?Weapon—([\w ]+?), (Melee|Ranged) \(\d\), (\d+|X) (ATK|\[(\w+)\])(?:, | \/ )(\d+) Strike$/))) {   // Crown: "2 [Melee] / 0 Strike"
         if (m[1]) ex.instant = true; if (m[2] === '2H ') ex.twoHanded = true;
         if (m[7] && m[7] !== m[4]) ex.dmgType = m[7];
         if (fac) ex.allowedFactions = [fac];

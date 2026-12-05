@@ -314,6 +314,7 @@ function inCombatWith(s, a, b) { const t = s.battle; return !!t && ((t.att === a
 function inCombat(s, uid) { const t = s.battle; return !!t && (t.att === uid || t.def === uid); }
 
 const WATK_MODS = [];   // (s, Waffe, ctx) => +N ATK
+const WATK_MULT = [];   // (s, Waffe, ctx) => Faktor (2 = verdoppeln), nach allen +N
 function weaponAtk(s, w, ctx = {}) {
     const pid = ctrlOf(s, w); const p = pid ? getPlayer(s, pid) : null;
     if (p) ctx = combatCtx(s, p.hero.uid, ctx);                                           // Waffe greift mit ihrem Helden an
@@ -336,6 +337,7 @@ function weaponAtk(s, w, ctx = {}) {
     }
     v += auraSum(s, 'watk', w, ctx);
     for (const f of WATK_MODS) v += f(s, w, ctx) || 0;                                    // Spieler-Effekte "this turn" (Fel Flame: "[Fire] cards you control have +1 ATK")
+    for (const f of WATK_MULT) v *= f(s, w, ctx) || 1;                                    // "Double the ATK of this and other weapons you control" (Maimgor's Bite, Set Crown) – je Verdopplung ×2 (CR 716.1e)
     if (tms(s, w, 'infinite').length) return 999;                                         // Reaver of the Infinites: +∞ ATK
     return Math.max(0, v);
 }
@@ -2440,6 +2442,7 @@ function targetLabel(s, uid, pid) {
 function dtHas(o, x) { return !!o && !!x && (o.dt === x || (!!o.dt2 && o.dt2 === x)); }
 function dtAnyOf(o, list) { return !!o && (list.includes(o.dt) || (!!o.dt2 && list.includes(o.dt2))); }
 const DMG_ASK = [];   // (s, o, tl) => 'ask' | neues o | null: Ersatzeffekte mit Wahl vor dem Schaden (Renault Mograine, Set dungeon treasure)
+const DMG_FINAL = [];   // (s, o, Ziel, Quelle, Betrag, Quell-Spieler) => neuer Betrag
 const DMG_PRE = [];   // (s, o) => void: Schaden vor dem Einreihen umschreiben (Dirty Work, Set illidan: "non-combat damage … combat damage instead")
 function dealDamage(s, o) {
     for (const f of DMG_PRE) f(s, o);
@@ -2490,6 +2493,8 @@ function dmgStep(s, o) {
     // "it deals double that much instead" (Gavel, Elemental Precision, Battlegear, Illidari-Bane Mageblade): jede Verdopplung ist ein eigener
     // Ersatzeffekt und wirkt auf den schon verdoppelten Betrag – zwei Verdopplungen = ×4 (CR 716.1b, 716.1e). aura.dmgDbl liefert die Anzahl.
     if (amt > 0) { const n = auraSum(s, 'dmgDbl', src, t, o, sp); for (let i = 0; i < n; i++) amt *= 2; }
+    if (amt > 0 && o.combat && src && hasTM(s, src, 'dblCombat')) amt *= 2;               // "if target ally would deal combat damage this turn, it deals double" (Bash and Slash, Set Crown)
+    for (const f of DMG_FINAL) amt = f(s, o, t, src, amt, sp);                            // Ersatz "would be dealt exactly N damage … N' instead" (Sniper Training, Set Crown) – nach allen Erhöhungen, vor der Verhinderung
     // 2) Verhinderung
     const amtPre = amt;                                                                   // für "When damage … is prevented" (Divine Riposte, Set 7)
     let unprev = !!o.unprev;
@@ -2533,6 +2538,7 @@ function dmgShields(s, c) {
     if (t && !c.unprev) {
         const ok = m => m.v > 0 && !(m.srcUid && m.srcUid !== c.src)
             && !(m.allyCombat && !(o.combat && src && isAllyLike(src)))
+            && !(m.combatOnly && !o.combat)                                            // "Prevent the next N combat damage" (Light of the Naaru, Set Crown)
             && !(m.magic && !dtAnyOf(o, ['Arcane', 'Fire', 'Frost', 'Holy', 'Nature', 'Shadow']));   // nur magischer Schaden (Tattered Dreadmist Mantle, Set worldbreaker)                   // Mana Shield: nur Kampfschaden von Allies
         for (;;) {
             const usable = tms(s, t, 'shield').filter(ok);
@@ -3363,7 +3369,7 @@ EK.strikeDo = (s, a, v) => {
             else if (a.side === 'A') b.strikeA = w.uid; else b.strikeD = w.uid;
             L(s, tr`🗡 ${w.name}`, "log-combat", p.id);
             evt(s, 'strike', { pid, weapon: w.uid, side: a.side });
-            if (w.id === 311 || w.id === 319 || w.ranged8029 || (FX[w.id] && FX[w.id].strikeLR && active(s, w))) { if (a.side === 'A') b.longRange = true; }   // Set drums: "When you strike with this weapon, your hero has Long-Range this combat"  // Long-Range
+            if (w.id === 311 || w.id === 319 || w.ranged8029 || (FX[w.id] && FX[w.id].strikeLR && active(s, w)) || (weaponPrintedLR(w) && active(s, w))) { if (a.side === 'A') b.longRange = true; }   // Set drums: "When you strike with this weapon, your hero has Long-Range this combat"  // Long-Range
             if (w.id === 337) addTM(p.hero, { k: 'shield', v: 3, turn: s.turn, combat: b.id }); // Truesilver Champion
             // Bear Form / Cat Form: "Destroy this card when you strike with a weapon"
             (p.ongoing || []).filter(o => (CARDS[o.id].bearForm || CARDS[o.id].catForm) && !o.attachedTo).forEach(o => asTrigger(s, o, pid, () => trig(s, { k: 'destroyOngoing', a: { uid: o.uid } })));
@@ -3382,6 +3388,10 @@ EK.strikeDo = (s, a, v) => {
     }
     b.step = a.side === 'A' ? 'win1' : 'win2';
 };
+// Gedrucktes Schlüsselwort Long-Range auf Waffen: "When you strike with this weapon on your turn, defenders deal no combat damage to the attacker."
+// (Glossar Long-Range; z. B. Breathstone-Infused Longbow, Kickback 5000, Mandokir's Tribute mit Druckfehler "Longe-Range"). Nicht: "your hero has Long-Range …".
+const LR_WEAPON = {};
+function weaponPrintedLR(w) { const c = CARDS[w.id]; if (!c) return false; if (LR_WEAPON[w.id] === undefined) LR_WEAPON[w.id] = /(^|[.)>]\s*)Longe?-Range(?! this)/.test(c.text || ''); return LR_WEAPON[w.id]; }
 function titanGrip(s, pid) { return unattachedOngoing(getPlayer(s, pid), 5124).length > 0 || !!auraAny(s, 'kw', getPlayer(s, pid).hero, 'titanGrip'); }   // kw 'titanGrip': Wild Hammer (Set elements)   // Two-Handed Dual Wield (Titan's Grip, Set 7)
 function hasDualWield(s, pid) { return titanGrip(s, pid) || !!auraAny(s, 'kw', getPlayer(s, pid).hero, 'dualWield') || hasTM(s, getPlayer(s, pid).hero, 'dualWield'); }
 function hasRangedDualWield(s, pid) { return !!auraAny(s, 'kw', getPlayer(s, pid).hero, 'rangedDualWield'); }
@@ -3882,14 +3892,17 @@ function aiPick(s, d) {
 function humanPriorityOptions() { return G && G.pending && G.pending.kind === 'priority' ? getPriorityActions(G, G.pending.pid) : []; }
 
 // ---------------------------------------------------------------- Spielstart / Mulligan (CR 101.2: einmal)
-function dealOpeningHands(s) { MS_NODRAW = true; for (const p of allPl(s)) drawCards(s, p, 7); MS_NODRAW = false; s._batch = []; }
+// Starthand (CR 101.2: sieben Karten); START_HAND_MODS: (p) => Änderung (Iso'rath, Set Crown: "Your starting … hand sizes are nine cards")
+const START_HAND_MODS = [];
+function startHandSize(p) { let n = 7; for (const f of START_HAND_MODS) n += f(p) || 0; return Math.max(0, n); }
+function dealOpeningHands(s) { MS_NODRAW = true; for (const p of allPl(s)) drawCards(s, p, startHandSize(p)); MS_NODRAW = false; s._batch = []; }
 function doMulligan(s, pid) {
     const p = getPlayer(s, pid);
     if (p.mulliganed) return false;
     p.mulliganed = true;
     p.deck = shuffleDeck(p.deck.concat(p.hand.map(c => c.id)));
     p.hand = [];
-    MS_NODRAW = true; drawCards(s, p, 7); MS_NODRAW = false;
+    MS_NODRAW = true; drawCards(s, p, startHandSize(p)); MS_NODRAW = false;
     L(s, tr('🔄 Mulligan'), "log-turn", p.id);
     return true;
 }

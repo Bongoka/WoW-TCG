@@ -8,6 +8,8 @@
 // ============================================================================
 const CHANGELOG = {
     top: [
+        ['2026-12-05', 'Neues Set: Crown of the Heavens (198 Karten) – Cenarius, Iso\'rath mit neun Handkarten, Harmonize, Monster-Ogres mit Smash, Dragonwrath, Sulfuras und Nordrassil',
+                       'New set: Crown of the Heavens (198 cards) – Cenarius, Iso\'rath with nine cards in hand, Harmonize, Monster Ogres with Smash, Dragonwrath, Sulfuras and Nordrassil'],
         ['2026-12-05', 'Neues Set: Throne of the Tides (261 Karten) – Monster-Helden und -Allies (Murlocs, Ogres, Naga, Gesichtslose), Delve, Empower, Eternal, Enrage und Smash, Neptulon, Ozumat und die Bottled-Tränke',
                        'New set: Throne of the Tides (261 cards) – Monster heroes and allies (Murlocs, Ogres, Naga, Faceless), Delve, Empower, Eternal, Enrage and Smash, Neptulon, Ozumat and the Bottled potions'],
         ['2026-12-01', 'Neu: Classic-Stil – die ganze Oberfläche im Look der alten offiziellen WoW-TCG-Website von 2007, mit FAQ-Seite. Umschalten in den Optionen unter Darstellung',
@@ -77,6 +79,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-05', [
+            ['Neues Set Crown of the Heavens: alle 198 Karten spielbar (Farseer Nobundo zeigt die oberste Karte des Gegners noch nicht dauerhaft an). Neu: Harmonize, Starthand-Größe (Iso\'rath), Waffen-ATK verdoppeln (Maimgor\'s Bite). Behoben: Waffen mit aufgedrucktem Long-Range (Breathstone-Infused Longbow, Kickback 5000, Lightningflash, Red Rider Air Rifle u. a.) gaben dem Helden beim Zuschlagen kein Long-Range',
+             'New set Crown of the Heavens: all 198 cards playable (Farseer Nobundo doesn\'t show the opponent\'s top card permanently yet). New: Harmonize, starting hand size (Iso\'rath), doubling weapon ATK (Maimgor\'s Bite). Fixed: weapons with printed Long-Range (Breathstone-Infused Longbow, Kickback 5000, Lightningflash, Red Rider Air Rifle and others) didn\'t give the hero Long-Range when striking'],
             ['Neues Set Throne of the Tides: alle 261 Karten spielbar (Toshe Chaosrender kann noch keine gegnerischen Quests abschließen, Ozumat reagiert nur auf Ziele beim Spielen). Neu: „Monster Hero Required“, Invincible auch als Dauereffekt (macht auch unangreifbar für Ziele)',
              'New set Throne of the Tides: all 261 cards playable (Toshe Chaosrender can\'t complete opposing quests yet, Ozumat only reacts to targets chosen while playing). New: “Monster Hero Required”, Invincible also as a continuous effect (also makes the card untargetable)'],
         ]],
