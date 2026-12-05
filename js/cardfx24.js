@@ -633,6 +633,7 @@ DMG_FINAL.push((s, o, t, src, amt) => { if (!(amt > 0) || t.id !== 23121 || !act
 FX[23122] = { aura: { kw: (s, src, sp, c, k) => { if (c.uid !== src.uid) return false; const n = ownEquip24(s, sp).length; return (k === 'stealth' && n >= 1) || (k === 'ferocity' && n >= 2) || (k === 'sentinel' && n >= 3); } } };
 // Neferset Bladelord / Scorpid Keeper / Shadowlancer: Eintritt mit eigener Ausrüstung → Ferocity / Ziel-Gegner wirft eine Karte seiner Wahl ab / Held +2 ATK beim Angriff
 const equipEnter24 = (id, go) => ({ enter: (s, c, pid) => { if (ownEquip24(s, pid).length) trig(s, { id, k: 'eq', a: { pid, uid: c.uid } }); }, k: { eq: go } });
+FX[23123] = {};   // High Oracle Naseem: Protector (Flag); "all standard classes in all zones" über allyTypes in den Kartendaten (cards24.js)
 FX[23124] = equipEnter24(23124, (s, a) => { const c = findCharacter(s, a.uid); if (c) addTM(c, { k: 'ferocity', turn: s.turn }); });
 FX[23129] = fxMix(equipEnter24(23129, (s, a) => pickOpp22(s, a.pid, 'Neferset Scorpid Keeper', '23129:opp', a)), { k: { opp: (s, a, v) => { if (v) q(s, { op: 'call', k: 'E:discard', a: { pid: v, n: 1, src: 'Neferset Scorpid Keeper' } }); } } });
 FX[23131] = equipEnter24(23131, (s, a) => { const h = heroOf(s, a.pid); addTM(h, { k: 'atkVsHero', v: 2, turn: s.turn }); addTM(h, { k: 'atkVsAlly', v: 2, turn: s.turn }); });

@@ -3944,6 +3944,15 @@ function runRuleTests() {
         const mon = Object.values(CARDS).find(c => c.type === 'Hero' && c.monster), norm = Object.values(CARDS).find(c => c.type === 'Hero' && !c.monster && c.class === 'Warlock');
         assert(heroReqOk(mon, CARDS[21199]) && !heroReqOk(norm, CARDS[21199]), 'Monster Hero Required falsch');
     });
+    test(319, "Nachgetragene Karten: High Oracle Naseem hat alle Standardklassen (im Spiel und auf der Hand), Protector bei Naseem, Tauren Sunhoof und Wrathguard Defender; Mantle of Master Cho ersetzt Naseems Klassen", () => {
+        const s = fresh(); const n = put(s, 1, 23123);
+        for (const k of CLASSES14) assert(isClassAlly(n, k), `Naseem: keine Klasse ${k} im Spiel`);
+        assert(isClassCardData(makeCardInst(23123, false, 1), 'Druid') && isClassCardData(CARDS[23123], 'Warlock'), 'Naseem: Klassen außerhalb des Spiels fehlen');
+        for (const id of [23123, 25110, 25165]) assert(hasProtector(s, put(s, 1, id)), `${CARDS[id].name}: kein Protector`);
+        assert(!CARDS[25162].protector && CARDS[25162].atk === 4 && CARDS[25162].hp === 5 && CARDS[25162].cost === 5, 'Vile Watcher: Werte falsch');
+        FX[23171].powers[0].resolve(s, { pl: 1, cho24: 'Mage', targets: [[n.uid]] });
+        assert(isClassAlly(n, 'Mage') && !isClassAlly(n, 'Priest') && hasType(n, "Tol'vir"), 'Mantle of Master Cho auf Naseem: Klassen nicht ersetzt');
+    });
     test(318, "Promo-Nachzügler: Mechanical Greench verdoppelt Schaden an Helden, Horseman's Helm verhindert allen Schaden, Apothecary Hummel hat Resistance gegen die Schadensarten gegnerischer Allies, Violet Proto-Drake gibt anderen Dragonkin +2/+2", () => {
         const s = fresh(); const g = put(s, 1, 32303), oh = P(s, 2).hero;
         dealDamage(s, { src: g.uid, tgt: oh.uid, amt: 2, dt: 'Melee' }); process(s); autoResolve(s);
