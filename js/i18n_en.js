@@ -7027,4 +7027,5 @@ var I18N_EN = {
     "Kein Ally auf der Hand": "No ally in hand",
     "Jingling Bell: „you may play it this turn without paying its cost“ – die aufgedeckte Karte bleibt oben im Deck; Karten oben vom Deck den Rest des Zuges spielbar zu machen, unterstützt die Engine nicht.": "Jingling Bell: \"you may play it this turn without paying its cost\" – the revealed card stays on top of the deck; making cards on top of the deck playable for the rest of the turn is not supported by the engine.",
     "Krazal the Eggregator: „When this ally is revealed from your deck“ – Aufdecken aus dem Deck ist in der Engine kein einheitliches Ereignis (jede Karte deckt selbst auf); der Auslöser fehlt.": "Krazal the Eggregator: \"When this ally is revealed from your deck\" – revealing from the deck is not a uniform event in the engine (each card reveals on its own); the trigger is missing.",
+    'Vile Watcher: oberste Karte von {0} ist {1}.': "Vile Watcher: the top card of {0}'s deck is {1}.",
 };

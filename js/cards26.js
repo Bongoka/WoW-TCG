@@ -112,6 +112,7 @@ A(25106,"Tauren Deathwalker",5,3,'Frost',7,'Horde',"Tauren","Death Knight","",{s
 A(25107,"Tauren Lightcaller",4,2,'Holy',5,'Horde',"Tauren","Paladin","Absorb (When this ally deals combat damage to a hero, he heals that much damage from your hero.)",{set:61,num:107,rarity:'Common',allyTypes:["Tauren","Paladin"]});
 A(25108,"Tauren Mystic",2,2,'Nature',3,'Horde',"Tauren","Shaman","Tribe: When this or another Tauren ally enters play under your control, this ally deals 1 nature damage to target hero and heals 1 damage from your hero.",{set:61,num:108,rarity:'Common',allyTypes:["Tauren","Shaman"]});
 A(25109,"Tauren Plainsrider",3,1,'Ranged',5,'Horde',"Tauren","Hunter","Long-Range (Defenders deal no combat damage to this ally.)",{set:61,num:109,rarity:'Common',allyTypes:["Tauren","Hunter"],longRange:true});
+A(25110,"Tauren Sunhoof",6,5,'Holy',5,'Horde',"Tauren","Paladin","Protector (This ally may exhaust to become the defender when an opposing hero or ally attacks.)",{set:61,num:110,rarity:'Common',allyTypes:["Tauren","Paladin"],protector:true});
 A(25111,"Tauren Tracker",1,1,'Ranged',3,'Horde',"Tauren","Hunter","When this ally attacks, he deals 1 ranged damage to target hero.",{set:61,num:111,rarity:'Common',allyTypes:["Tauren","Hunter"]});
 A(25112,"Tauren Wildmender",3,3,'Nature',3,'Horde',"Tauren","Druid","When this ally enters play, she heals 3 damage from your hero.",{set:61,num:112,rarity:'Common',allyTypes:["Tauren","Druid"]});
 A(25113,"Troll Axethrower",4,1,'Ranged',6,'Horde',"Troll","Hunter","Ferocity <p> This ally has +1 ATK for each damage on it.",{set:61,num:113,rarity:'Uncommon',allyTypes:["Troll","Hunter"],ferocity:true});
@@ -163,8 +164,10 @@ A(25158,"Spawn of Hyakiss",3,3,'Nature',3,'Neutral',"Spider Beast","","Spellshie
 A(25159,"Spawn of Rokad",6,2,'Melee',6,'Neutral',"Hound Beast","","When this ally enters play, if an opponent controls an ally with cost 6 or more, this ally has +4 ATK and Ferocity this turn.",{set:61,num:159,rarity:'Uncommon',allyTypes:["Hound","Beast"],monster:true});
 A(25160,"Spawn of Shadikith",4,2,'Nature',5,'Neutral',"Bat Beast","","[Basic] (4) >>> Exhaust all opposing heroes and allies.",{set:61,num:160,rarity:'Uncommon',allyTypes:["Bat","Beast"],monster:true});
 A(25161,"Terestian Illhoof",5,2,'Shadow',6,'Neutral',"Satyr Demon","Warlock","When this ally enters play, Portal (Reveal the top three cards of your deck. You may put a revealed Demon ally with cost less than this ally's cost into play. Put the remaining cards on the bottom of your deck.) <p> At the end of your turn, you may destroy another Demon ally you control. If you do, Terestian deals shadow damage to target opposing hero or ally equal to the cost of that destroyed Demon.",{set:61,num:161,rarity:'Rare',allyTypes:["Satyr","Demon","Warlock"],monster:true});
+A(25162,"Vile Watcher",5,4,'Shadow',5,'Neutral',"Floating Eye Demon","","When this ally enters play, you may look at the top card of each opponent's deck.",{set:61,num:162,rarity:'Common',allyTypes:["Floating","Eye","Demon"],monster:true});
 A(25163,"Voidshrieker",1,1,'Shadow',2,'Neutral',"Voidwalker Demon","","Protector (This ally may exhaust to become the defender when an opposing hero or ally attacks.)",{set:61,num:163,rarity:'Common',allyTypes:["Voidwalker","Demon"],monster:true,protector:true});
 A(25164,"Wildhammer Gryphon",4,3,'Melee',3,'Neutral',"Gryphon Beast","","While an opponent controls a [Horde] hero, this ally has +2 ATK and Elusive.",{set:61,num:164,rarity:'Uncommon',allyTypes:["Gryphon","Beast"],monster:true});
+A(25165,"Wrathguard Defender",3,3,'Melee',3,'Neutral',"Wrathguard Demon","","Protector (This ally may exhaust to become the defender when an opposing hero or ally attacks.)",{set:61,num:165,rarity:'Common',allyTypes:["Wrathguard","Demon"],monster:true,protector:true});
 A(25166,"Floating Spellbook",1,0,'Arcane',1,'Neutral',"Spellbook","","Elusive, Spellshield <p> You have no maximum hand size.",{set:61,elusive:true,spellshield:true,num:166,rarity:'Common',allyTypes:["Spellbook"]});
 Ar(25167,"Don Carlos' Famous Hat",5,1,'Cloth','Head','Dk,Dr,Hu,Ma,Pa,Pr,Ro,Sh,Lo,Wa',"When this armor enters play, put a 4 [Melee] / 4 [Health] Coyote Spirit Monster ally token into play. <p> This armor can prevent damage that would be dealt to Coyote allies you control.",{set:61,num:167,rarity:'Uncommon'});
 Ar(25168,"Durotan's Battle Harness",4,2,'Plate','Chest','Dk,Pa,Wa',"At the start of your turn, add a +1 [DEF] counter to this armor.",{set:61,num:168,rarity:'Uncommon'});
@@ -314,6 +317,7 @@ const OCR26_betrayal = {
 25107:["Ally—Tauren Paladin, 2 [Holy] / 5 Health","Absorb (When this ally deals combat damage to a hero, he heals that much damage from your hero.)"],
 25108:["Ally—Tauren Shaman, 2 [Nature] / 3 Health","Tribe: When this or another Tauren ally enters play under your control, this ally deals 1 nature damage to target hero and heals 1 damage from your hero."],
 25109:["Ally—Tauren Hunter, 1 [Ranged] / 5 Health","Long-Range (Defenders deal no combat damage to this ally.)"],
+25110:["Ally—Tauren Paladin, 5 [Holy] / 5 Health","Protector (This ally may exhaust to become the defender when an opposing hero or ally attacks.)"],
 25111:["Ally—Tauren Hunter, 1 [Ranged] / 3 Health","When this ally attacks, he deals 1 ranged damage to target hero."],
 25112:["Ally—Tauren Druid, 3 [Nature] / 3 Health","When this ally enters play, she heals 3 damage from your hero."],
 25113:["Ally—Troll Hunter, 1 [Ranged] / 6 Health","Ferocity <p> This ally has +1 ATK for each damage on it."],
@@ -365,8 +369,10 @@ const OCR26_betrayal = {
 25159:["Monster Ally—Hound Beast, 2 [Melee] / 6 Health","When this ally enters play, if an opponent controls an ally with cost 6 or more, this ally has +4 ATK and Ferocity this turn."],
 25160:["Monster Ally—Bat Beast, 2 [Nature] / 5 Health","[Basic] (4) >>> Exhaust all opposing heroes and allies."],
 25161:["Monster Ally—Satyr Demon Warlock, Terestian (1), 2 [Shadow] / 6 Health","When this ally enters play, Portal (Reveal the top three cards of your deck. You may put a revealed Demon ally with cost less than this ally's cost into play. Put the remaining cards on the bottom of your deck.) <p> At the end of your turn, you may destroy another Demon ally you control. If you do, Terestian deals shadow damage to target opposing hero or ally equal to the cost of that destroyed Demon."],
+25162:["Monster Ally—Floating Eye Demon, 4 [Shadow] / 5 Health","When this ally enters play, you may look at the top card of each opponent's deck."],
 25163:["Monster Ally—Voidwalker Demon, 1 [Shadow] / 2 Health","Protector (This ally may exhaust to become the defender when an opposing hero or ally attacks.)"],
 25164:["Monster Ally—Gryphon Beast, 3 [Melee] / 3 Health","While an opponent controls a [Horde] hero, this ally has +2 ATK and Elusive."],
+25165:["Monster Ally—Wrathguard Demon, 3 [Melee] / 3 Health","Protector (This ally may exhaust to become the defender when an opposing hero or ally attacks.)"],
 25166:["Ally—Spellbook, 0 [Arcane] / 1 Health","Elusive, Spellshield <p> You have no maximum hand size."],
 25167:["Equipment—Armor—Cloth, Head (1), 1 DEF","When this armor enters play, put a 4 [Melee] / 4 [Health] Coyote Spirit Monster ally token into play. <p> This armor can prevent damage that would be dealt to Coyote allies you control."],
 25168:["Equipment—Armor—Plate, Chest (1), 2 DEF","At the start of your turn, add a +1 [DEF] counter to this armor."],

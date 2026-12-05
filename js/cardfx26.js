@@ -39,6 +39,12 @@ FX[25133] = {};   // Darkwater Crocolisk
 FX[25145] = {};   // Greater Fleshbeast
 FX[25153] = {};   // Servant of Terestian: Elusive (This ally can't be attacked.)
 FX[25155] = {};   // Shadowmoon Mage
+FX[25110] = {};   // Tauren Sunhoof: Protector (Flag)
+FX[25162] = { enter: (s, c, pid) => trig(s, { id: 25162, k: 'go', a: { pid } }),   // Vile Watcher: "you may look at the top card of each opponent's deck" – reine Information, nur für Menschen angezeigt
+    k: { go: (s, a) => { if (!s.real || !(s.humans || []).includes(a.pid)) return; foePids(s, a.pid).forEach(i => { const p = getPlayer(s, i); if (!p.deck.length) return; const id = p.deck[p.deck.length - 1]; s._hidden = true;
+            ask(s, { pid: a.pid, prompt: tr`Vile Watcher: oberste Karte von ${p.hero.name} ist ${CARDS[id].name}.`, src: 'Vile Watcher', show: [id], opts: [{ label: tr('OK'), v: 1, ai: 1 }], k: '25162:ok', a: {} }); }); },
+        ok: () => {} } };
+FX[25165] = {};   // Wrathguard Defender: Protector (Flag)
 FX[25163] = {};   // Voidshrieker: Protector (This ally may exhaust to become the defender when an opposi
 
 // ---------------------------------------------------------------- von Hand umzusetzen (siehe Bericht)
