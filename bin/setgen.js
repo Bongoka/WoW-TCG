@@ -99,6 +99,7 @@ function parseOCRFile(file) {
         const hd = heads[n], end = n + 1 < heads.length ? heads[n + 1].start : lines.length;
         const body = lines.slice(hd.typeAt, end).map(l => l.trim());
         // Typzeile: so lange Zeilen anhängen, bis sie vollständig ist (endet auf Health/Strike/DEF bzw. nicht auf Komma/Zahl/Strich)
+        if (/Weapon—/.test(body[0])) body[0] = body[0].replace(/ \/ (\d+) Health$/, ', $1 Strike');   // Druckfehler der Card Reference: Waffe mit "/ N Health" statt ", N Strike" (Bloodfire Greatstaff, Lothar's Edge, Vagaries of Time; reports/ocr2013_check.txt)
         let tl = body[0], b = 1;
         const needs = t => /^(?:Arena |Scourge |Master )*Hero—|^(?:Arena )?Ally—|Totem \(\d\),?$|Totem$|^(?:Instant )?Ability Ally—/.test(t) ? /Health\]?$/ : /Weapon—/.test(t) ? /Strike$/ : /Armor( Set)?—/.test(t) || /Item.*\(\d\), \d+$/.test(t) ? /DEF$/ : null;
         while (b < body.length) {
@@ -128,8 +129,8 @@ function splitHead(c) {
 }
 
 // ---------------------------------------------------------------- Engine laden (Kartendaten bzw. alles)
-const CARD_FILES = ['i18n_en', 'i18n', 'utils', 'cards', 'cards2', 'cards3', 'cards4', 'cards5', 'cards6', 'cards7', 'cards8', 'cards9', 'cards10', 'cards11', 'cards12', 'cards13', 'cards14', 'cards15', 'cards16', 'cards17', 'cards18', 'cards19', 'cards20', 'cards21', 'cards22', 'cards23', 'cards24', 'cards25'];
-const FX_FILES = ['decks', 'state', 'engine', 'cardfx', 'cardfx2', 'cardfx3', 'cardfx4', 'cardfx5', 'cardfx6', 'cardfx7', 'cardfx8', 'cardfx9', 'cardfx10', 'cardfx11', 'cardfx12', 'cardfx13', 'cardfx14', 'cardfx15', 'cardfx16', 'cardfx17', 'cardfx19', 'cardfx20', 'cardfx21', 'cardfx22', 'cardfx23', 'cardfx24', 'cardfx25', 'raid', 'raid_mc', 'dungeon', 'dungeon_sfk', 'dungeon_sm', 'dungeon_wc', 'dungeon_scholo', 'ai', 'simcore', 'coach', 'tests'];
+const CARD_FILES = ['i18n_en', 'i18n', 'utils', 'cards', 'cards2', 'cards3', 'cards4', 'cards5', 'cards6', 'cards7', 'cards8', 'cards9', 'cards10', 'cards11', 'cards12', 'cards13', 'cards14', 'cards15', 'cards16', 'cards17', 'cards18', 'cards19', 'cards20', 'cards21', 'cards22', 'cards23', 'cards24', 'cards25', 'cards26'];
+const FX_FILES = ['decks', 'state', 'engine', 'cardfx', 'cardfx2', 'cardfx3', 'cardfx4', 'cardfx5', 'cardfx6', 'cardfx7', 'cardfx8', 'cardfx9', 'cardfx10', 'cardfx11', 'cardfx12', 'cardfx13', 'cardfx14', 'cardfx15', 'cardfx16', 'cardfx17', 'cardfx19', 'cardfx20', 'cardfx21', 'cardfx22', 'cardfx23', 'cardfx24', 'cardfx25', 'cardfx26', 'raid', 'raid_mc', 'dungeon', 'dungeon_sfk', 'dungeon_sm', 'dungeon_wc', 'dungeon_scholo', 'ai', 'simcore', 'coach', 'tests'];
 function loadEngine(full, extraCards = [], extraFx = []) {
     globalThis.window = globalThis; globalThis.alert = () => {};
     globalThis.localStorage = { getItem: () => null, setItem: () => {} };
@@ -168,12 +169,12 @@ const whoClass = who => who.find(w => CLASS_NAMES.includes(w)) || null;
 const paras = t => t.split(/\s*<p>\s*/).map(x => x.trim()).filter(Boolean);
 const noRem = t => { let x = t, y; do { y = x; x = x.replace(/\s*\([^()]*\)/g, ''); } while (x !== y); return x.trim(); };
 // Schlüsselwort-Absätze ("Protector", "Protector, Assault 1, Mend 2", "Stealth (…)") → Flags der Kartendaten
-const KW_FLAGS = { 'Protector': 'protector', 'Ferocity': 'ferocity', 'Elusive': 'elusive', 'Stealth': 'stealth', 'Long-Range': 'longRange', 'Untargetable': 'untargetable', 'Smash': 'smash', 'Harmonize': 'harmonize', 'Conspicuous': 'conspicuous', 'Sentinel': 'sentinel' };
+const KW_FLAGS = { 'Protector': 'protector', 'Ferocity': 'ferocity', 'Elusive': 'elusive', 'Stealth': 'stealth', 'Long-Range': 'longRange', 'Untargetable': 'untargetable', 'Smash': 'smash', 'Harmonize': 'harmonize', 'Conspicuous': 'conspicuous', 'Sentinel': 'sentinel', 'Spellshield': 'spellshield' };
 const KW_OTHER = ['Eternal', 'Enrage', 'Delve'];   // Schlüsselwörter ohne Datenflag (Verhalten in FX) – stören die Erkennung der übrigen nicht
 function kwFlags(text, ex) {
     for (const p of paras(text)) {
         const parts = noRem(p).split(/,\s*/);
-        if (!parts.every(x => KW_FLAGS[x] || KW_OTHER.includes(x) || /^(Assault|Mend) \d+$/.test(x) || /^(Arcane|Fire|Frost|Nature|Shadow|Holy) Resistance$/.test(x))) continue;
+        if (!parts.every(x => KW_FLAGS[x] || KW_OTHER.includes(x) || /^(Assault|Mend|Haste) \d+$/.test(x) || /^(Arcane|Fire|Frost|Nature|Shadow|Holy) Resistance$/.test(x))) continue;
         for (const x of parts) { if (KW_FLAGS[x]) ex[KW_FLAGS[x]] = true; const m = x.match(/^(Assault|Mend) (\d+)$/); if (m) ex[m[1].toLowerCase()] = +m[2]; }
     }
 }
@@ -203,7 +204,7 @@ function genCard(e, id, setNo, codeEntry) {
     if (/^Monster /.test(t)) { t = t.replace(/^Monster /, ''); ex.monster = true; }   // Monster-Tag (Throne of the Tides), kein Ally-Typ (CR 202.4)
     if (/^Scourge Ally—/.test(t)) { t = t.replace(/^Scourge /, ''); ex.scourge = true; }
     if (/^Scourge Master Hero—/.test(t)) { t = t.replace(/^Scourge /, ''); ex.scourge = true; }
-    if (/^Instant (Ally|Master Hero)—/.test(t)) { t = t.replace(/^Instant /, ''); ex.instant = true; }
+    if (/^Instant (Monster Ally|Ally|Master Hero)—/.test(t)) { t = t.replace(/^Instant /, ''); ex.instant = true; if (/^Monster /.test(t)) { t = t.replace(/^Monster /, ''); ex.monster = true; } }   // "Instant Monster Ally" (Snappyfin, Betrayal)
     const multiCls = () => { const c = clsList(e.who); return c && c.includes(',') ? c.split(',').map(a => Object.keys(CL_ABBR).find(k => CL_ABBR[k] === a)) : null; };
     if ((m = t.match(/^(Scourge )?Hero—(.+?) ((?:Death Knight|\w+)) \((.+?)\)(?:, ([A-Za-z]+\/[A-Za-z]+))?, (\d+) Health$/))) {
         delete ex.scourge;

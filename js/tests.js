@@ -3944,6 +3944,30 @@ function runRuleTests() {
         const mon = Object.values(CARDS).find(c => c.type === 'Hero' && c.monster), norm = Object.values(CARDS).find(c => c.type === 'Hero' && !c.monster && c.class === 'Warlock');
         assert(heroReqOk(mon, CARDS[21199]) && !heroReqOk(norm, CARDS[21199]), 'Monster Hero Required falsch');
     });
+    test(312, "Betrayal of the Guardian: Rift (Kosten − eigene Allies der häufigsten [Horde]/[Alliance]-Rasse), Echo (Kopie bei zwei Allies gleicher Rasse, CR 703.2), Absorb (Kampfschaden an Helden heilt den eigenen Helden), ATK verdoppeln, „the next time … prevent N“ (verfällt nach einem Mal)", () => {
+        // Rift: Roar of the Ages (8) mit drei Orcs und einem Human → (5)
+        const s = fresh(); for (let i = 0; i < 3; i++) put(s, 1, 25513); put(s, 1, 25509);
+        assert(getPlayCost(s, P(s, 1), makeCardInst(25011, false, 1)) === 5, `Rift: ${getPlayCost(s, P(s, 1), makeCardInst(25011, false, 1))} statt 5`);
+        // Echo: Timeless Arcana zieht mit zwei Orcs zwei Karten, ohne nur eine
+        const s2 = fresh('alliance_mage'); put(s2, 1, 25513); put(s2, 1, 25513); res(s2, 1, 2); const i2 = hand(s2, 1, 25025); const n2 = P(s2, 1).hand.length;
+        act(s2, { type: 'PLAY_CARD', handIdx: i2 }, 1); process(s2); autoResolve(s2);
+        assert(P(s2, 1).hand.length === n2 + 1, `Echo: Hand ${P(s2, 1).hand.length} statt ${n2 + 1}`);
+        const s3 = fresh('alliance_mage'); put(s3, 1, 25513); put(s3, 1, 25509); res(s3, 1, 2); const i3 = hand(s3, 1, 25025); const n3 = P(s3, 1).hand.length;
+        act(s3, { type: 'PLAY_CARD', handIdx: i3 }, 1); process(s3); autoResolve(s3);
+        assert(P(s3, 1).hand.length === n3, `Echo ohne gleiche Rasse: Hand ${P(s3, 1).hand.length} statt ${n3}`);
+        // Absorb: Tauren Lightcaller (2 ATK) trifft den gegnerischen Helden → eigener Held heilt 2
+        const s4 = fresh(); const lc = put(s4, 1, 25107); lc.joinedTurn = 0; P(s4, 1).hero.damage = 5;
+        act(s4, { type: 'ATTACK', attackerUid: lc.uid, defenderUid: P(s4, 2).hero.uid }, 1); process(s4); autoResolve(s4);
+        assert(P(s4, 1).hero.damage === 3, `Absorb: Held hat ${P(s4, 1).hero.damage} Schaden statt 3`);
+        // ATK verdoppeln (Wrath of the Ages, Korah Icefang): nach allen +N
+        const s5 = fresh(); const a5 = put(s5, 1, 25513); addTM(a5, { k: 'atk', v: 1, turn: s5.turn }); addTM(a5, { k: 'atkX2', turn: s5.turn });
+        assert(atkOf(s5, a5) === 6, `ATK verdoppeln: ${atkOf(s5, a5)} statt 6`);
+        // Moroes' Lucky Pocket Watch: verhindert beim nächsten Schaden bis zu 3, danach nichts mehr
+        const s6 = fresh(); const h6 = P(s6, 1).hero; addTM(h6, { k: 'shield', v: 3, once: true, turn: s6.turn });
+        dealDamage(s6, { src: P(s6, 2).hero.uid, tgt: h6.uid, amt: 1, dt: 'Fire' }); process(s6); autoResolve(s6);
+        dealDamage(s6, { src: P(s6, 2).hero.uid, tgt: h6.uid, amt: 2, dt: 'Fire' }); process(s6); autoResolve(s6);
+        assert(h6.damage === 2, `Pocket Watch: ${h6.damage} Schaden statt 2`);
+    });
     test(311, "War of the Ancients: [Basic]-Kräfte nur bei leerer Kette in der eigenen Aktionsphase (CR-Glossar Basic), Haste, Divinity (100 [Health] mit vier Divinity im Friedhof), Spirit Shield (Heilung je verhindertem Schaden), Strife (unverhinderbar, keine Heilung)", () => {
         // [Basic]: Zin-Azshari-artige Kraft – im eigenen Zug bei leerer Kette erlaubt, im gegnerischen Zug nicht
         const s = fresh(); const pw = { key: 'x', basic: true, cost: 0 }; const src = put(s, 1, 24217);

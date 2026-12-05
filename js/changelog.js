@@ -8,6 +8,8 @@
 // ============================================================================
 const CHANGELOG = {
     top: [
+        ['2026-12-05', 'Neues Set: Betrayal of the Guardian (197 Karten) – Aegwynn als Master Hero, Karazhan-Monster wie Prince Malchezaar und Nightbane, Timewalker, Rift, Echo und Absorb',
+                       'New set: Betrayal of the Guardian (197 cards) – Aegwynn as a Master Hero, Karazhan monsters like Prince Malchezaar and Nightbane, Timewalkers, Rift, Echo and Absorb'],
         ['2026-12-05', 'Neues Set: War of the Ancients (227 Karten) – Malorne als Master Hero, Halbgötter wie Goldrinn, Aviana und Ursoc, Tabards, Haste, Tribe, Bloodrush und Unity',
                        'New set: War of the Ancients (227 cards) – Malorne as a Master Hero, demigods like Goldrinn, Aviana and Ursoc, tabards, Haste, Tribe, Bloodrush and Unity'],
         ['2026-12-05', 'Neues Set: Tomb of the Forgotten (201 Karten) – Monster-Helden aus Uldum, Thrall the Earth-Warder mit Aspect-of-Thrall-Fähigkeiten, Sentinel, Infinite Wield und die Konstrukte von Halls of Origination',
@@ -83,6 +85,10 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-05', [
+            ['Neues Set Betrayal of the Guardian: 197 Karten spielbar (bei Atiesh fehlt die zweite Kraft; Tauren Sunhoof, Vile Watcher und Wrathguard Defender fehlen, weil ihre Werte in der Kartenliste fehlen). Neu: Rift, Echo, Absorb und ATK verdoppeln.',
+             'New set Betrayal of the Guardian: 197 cards playable (Atiesh lacks its second power; Tauren Sunhoof, Vile Watcher and Wrathguard Defender are missing because their stats are missing from the card list). New: Rift, Echo, Absorb and doubling ATK.'],
+            ['Fehlende Schlüsselwörter ergänzt: Lord Kur\'talos Ravencrest und Torzuk Soulfang haben Spellshield, Arathar Long-Range, Tidus the Relentless Ferocity. Ethereal Plunderer übernimmt jetzt wirklich die Ausrüstung.',
+             'Added missing keywords: Lord Kur\'talos Ravencrest and Torzuk Soulfang have Spellshield, Arathar Long-Range, Tidus the Relentless Ferocity. Ethereal Plunderer now really gains control of the equipment.'],
             ['Neues Set War of the Ancients: 227 Karten spielbar (bei Malorne fehlt die dritte Kraft; Wild Attunement, Arcane Potency, Blind Rage, Shandris Feathermoon und The Caverns of Time wirken nur teilweise). Neu: [Basic]-Kräfte, Haste, Unity, Tribe und Bloodrush.',
              'New set War of the Ancients: 227 cards playable (Malorne lacks his third power; Wild Attunement, Arcane Potency, Blind Rage, Shandris Feathermoon and The Caverns of Time only work in part). New: [Basic] powers, Haste, Unity, Tribe and Bloodrush.'],
             ['Neues Set Tomb of the Forgotten: 201 Karten spielbar (Uberserc, Lor\'themar Theron und Harrison Jones noch ohne Text; High Oracle Naseem fehlt, weil seine Werte in der Kartenliste fehlen). Neu: Sentinel, Infinite Wield, Ausrüstung mit verdoppeltem [DEF]. Nachgetragen: die Throne-Quests Reoccupation und Rescue the Earthspeaker! sowie Yertle (Crown).',

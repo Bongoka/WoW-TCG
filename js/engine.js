@@ -308,8 +308,11 @@ function atkOf(s, c, ctx = {}) {
         if (c.id === 226 && ctx.target && ctx.target.exhausted) v += 3;                   // Bala Silentblade
     }
     if (STAT_SET.length && isAllyLike(c)) { const o = statSetOf(s, c, 'atk'); if (o !== null) return o; }
-    return Math.max(0, v);
+    v = Math.max(0, v);
+    for (const f of ATK_MULT) v *= f(s, c, ctx) || 1;                                     // "double the ATK of target ally" (Set Betrayal) – nach allen +N
+    return v;
 }
+const ATK_MULT = [];   // (s, Ally, ctx) => Faktor (2 = verdoppeln)
 function inCombatWith(s, a, b) { const t = s.battle; return !!t && ((t.att === a && t.def === b) || (t.att === b && t.def === a)); }
 function inCombat(s, uid) { const t = s.battle; return !!t && (t.att === uid || t.def === uid); }
 
@@ -2559,7 +2562,7 @@ function dmgShields(s, c) {
                     opts: usable.map(x => ({ label: shieldLabel(s, x), v: x.sid, ai: x.reflect ? 1 : 0 })), k: 'E:shieldPick', a: { c }, keep: true });
                 return;
             }
-            const pv = m.whole ? c.amt : Math.min(m.v, c.amt); m.v = m.whole ? 0 : m.v - pv; c.amt -= pv;   // whole: "the next time … would be dealt damage, prevent it" (Joren, Set illidan)
+            const pv = m.whole ? c.amt : Math.min(m.v, c.amt); m.v = m.whole || m.once ? 0 : m.v - pv; c.amt -= pv;   // once: "the next time … prevent N" (Moroes' Lucky Pocket Watch, Set Betrayal) – verfällt nach einem Mal   // whole: "the next time … would be dealt damage, prevent it" (Joren, Set illidan)
             if (m.reflect && pv > 0) c.reflect += pv;
             if (m.healBy && pv > 0) s._batch.push({ op: 'call', k: 'E:spShield25', a: { pid: m.healBy, uid: t.uid, n: pv }, v: null });   // Spirit Shield (Set Ancients): je verhindertem Schaden 1 heilen
         }
@@ -3378,7 +3381,7 @@ EK.strikeDo = (s, a, v) => {
             else if (a.side === 'A') b.strikeA = w.uid; else b.strikeD = w.uid;
             L(s, tr`🗡 ${w.name}`, "log-combat", p.id);
             evt(s, 'strike', { pid, weapon: w.uid, side: a.side });
-            if (w.id === 311 || w.id === 319 || w.ranged8029 || (FX[w.id] && FX[w.id].strikeLR && active(s, w)) || (weaponPrintedLR(w) && active(s, w))) { if (a.side === 'A') b.longRange = true; }   // Set drums: "When you strike with this weapon, your hero has Long-Range this combat"  // Long-Range
+            if (w.id === 311 || w.id === 319 || w.ranged8029 || (FX[w.id] && FX[w.id].strikeLR && (typeof FX[w.id].strikeLR !== 'function' || FX[w.id].strikeLR(s, w)) && active(s, w)) || (weaponPrintedLR(w) && active(s, w))) { if (a.side === 'A') b.longRange = true; }   // Set drums: "When you strike with this weapon, your hero has Long-Range this combat"  // Long-Range
             if (w.id === 337) addTM(p.hero, { k: 'shield', v: 3, turn: s.turn, combat: b.id }); // Truesilver Champion
             // Bear Form / Cat Form: "Destroy this card when you strike with a weapon"
             (p.ongoing || []).filter(o => (CARDS[o.id].bearForm || CARDS[o.id].catForm) && !o.attachedTo).forEach(o => asTrigger(s, o, pid, () => trig(s, { k: 'destroyOngoing', a: { uid: o.uid } })));

@@ -533,7 +533,7 @@ FX[6199] = { on: { exhausted: (s, c, d, pid) => { const x = findCharacter(s, d.u
 FX[6200] = { engine: true };   // Edward the Odd: isInstantFor (engine.js)
 FX[6201] = { leave: (s, snap) => pushTrig(s, snap.wasCtrl, 6201, [{ op: 'trig', id: 6201, k: 'ask', a: { pid: snap.wasCtrl } }]),
     k: { ask: (s, a) => mayPick(s, a.pid, tr('Ethereal Plunderer: Kontrolle über Ziel-Ausrüstung?'), 'Ethereal Plunderer', targetCands(s, a.pid, { equipment: true, side: 'enemy' }), '6201:do', a),
-        do: (s, a, v) => { const c = v && findCharacter(s, v); if (c) changeControl(s, c, a.pid); } } };
+        do: (s, a, v) => { const c = v && findCharacter(s, v); if (c) moveEquip(s, c, a.pid); } } };
 FX[6119] = { engine: true };   // Bimble Blackout: onEvt('left') und gyRemove (oben)
 FX[6195] = { aura: { kw: (s, src, sp, c, k) => k === 'untargetable' && c.uid !== src.uid && isAllyLike(c) && ctrlOf(s, c) === sp,
     noPlay: (s, src, sp, pid, card) => card.talentReq === 'Traitor' ? tr('Akama: Traitor-Karten können nicht gespielt werden') : null } };
