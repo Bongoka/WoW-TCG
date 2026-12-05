@@ -89,6 +89,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-05', [
+            ['Neue Loot-Sets Timewalkers Justice/Crafted und Aftermath Justice/Crafted: 35 Karten (u. a. The Last Relic of Argus, Puzzle Box of Yogg-Saron, Crystalline Brimstone Ring). Voodoo Figurine und Puzzle Box sind mit ⚠ markiert.',
+             'New loot sets Timewalkers Justice/Crafted and Aftermath Justice/Crafted: 35 cards (including The Last Relic of Argus, Puzzle Box of Yogg-Saron, Crystalline Brimstone Ring). Voodoo Figurine and Puzzle Box are marked with ⚠.'],
             ['Neues Set Timewalkers: alle 29 Helden spielbar. Außerdem fehlte die Quest Archival Purposes (War of the Ancients) – jetzt im Spiel.',
              'New set Timewalkers: all 29 heroes playable. The quest Archival Purposes (War of the Ancients) was missing – now in the game.'],
             ['Neues Set Aspects of Azeroth: alle 75 Karten spielbar.',

@@ -966,6 +966,7 @@ function isIdle(s) { return !s.gameOver && !s.pending && !s.queue.length && !s.w
 
 // Zustandsbasierte Aktionen: tödlicher Schaden, Einzigartigkeit
 const STATE_FIX = [];
+const HERO_SAVE = [];   // (s, p) => true: "If your hero would be destroyed, … instead" hat ersetzt (Zustand geändert)
 const FATAL_ASK = [], FATAL_DEST = [];   // Ersatzeffekte für "would be destroyed by fatal damage" (Amaxi the Cruel): ASK fragt vorher (true = Frage gestellt), DEST liefert 'removed'
 function stateBased(s) {
     let changed = false;
@@ -989,6 +990,7 @@ function stateBased(s) {
     });
     let hc = heroCheck(), reinc = false;
     for (const p of hc.fatal) { const r = unattachedOngoing(p, 4097)[0]; if (r && removeFromGame(s, r) !== false) { p.hero.damage = Math.min(p.hero.damage, 14); L(s, tr`Reincarnation: ${p.hero.name} überlebt mit 14 Schaden.`, '', p.id); reinc = true; } }
+    for (const p of hc.fatal) if (p.hero.damage >= hpOf(s, p.hero) && HERO_SAVE.some(f => f(s, p))) reinc = true;   // Crystalline Brimstone Ring (Set Aftermath)
     if (reinc) hc = heroCheck();
     const heroDead = hc.dead;
     if (s.pids && heroDead.length) { for (const p of heroDead) eliminate(s, p.id, p.decked ? 'DECKOUT' : tr`${p.hero.name} ist gefallen.`); return true; }

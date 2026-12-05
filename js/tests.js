@@ -3944,6 +3944,17 @@ function runRuleTests() {
         const mon = Object.values(CARDS).find(c => c.type === 'Hero' && c.monster), norm = Object.values(CARDS).find(c => c.type === 'Hero' && !c.monster && c.class === 'Warlock');
         assert(heroReqOk(mon, CARDS[21199]) && !heroReqOk(norm, CARDS[21199]), 'Monster Hero Required falsch');
     });
+    test(315, "Aftermath: Crystalline Brimstone Ring ersetzt die Zerstörung des Helden (Ring zerstört, Schaden = Gesundheit − Ressourcen), Deflecting Brimstone Band verhindert 1 und gibt Assault 1 je stone counter", () => {
+        const s = fresh(); res(s, 1, 4); const p = P(s, 1), h = p.hero, ring = makeCardInst(29009, false, 1); h.armors.push(ring);
+        h.damage = hpOf(s, h) + 3; stateBased(s); process(s); autoResolve(s);
+        assert(!s.gameOver, 'Ring: Partie trotzdem verloren');
+        assert(!h.armors.some(a => a.uid === ring.uid), 'Ring nicht zerstört');
+        const hp = (CARDS[h.id] || h).hp; assert(h.damage === hp - p.resources.length, `Ring: ${h.damage} Schaden statt ${hp - p.resources.length}`);
+        const s2 = fresh(); const h2 = P(s2, 1).hero, band = makeCardInst(29010, false, 1); h2.armors.push(band);
+        dealDamage(s2, { src: P(s2, 2).hero.uid, tgt: h2.uid, amt: 3 }); process(s2); autoResolve(s2);
+        assert(h2.damage === 2, `Band: ${h2.damage} Schaden statt 2`);
+        assert(((band.counters || {}).stone || 0) === 1, 'Band: kein stone counter');
+    });
     test(314, "Timewalkers: [Front]-Kraft mit Flip nur offen, [Back]-Kraft nur umgedreht und einmal je Partie (Anduin Lothar)", () => {
         const s = freshH(27001, 9); res(s, 1, 10); const h = P(s, 1).hero;
         assert(canUsePower(s, 1, h, getPower(s, h, 'back')), '[Back] offen nutzbar');
