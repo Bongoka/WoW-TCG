@@ -144,7 +144,7 @@ function catForms(s, pid) { const p = getPlayer(s, pid); return (p.ongoing || []
 function hasCatForm(s, pid) { return catForms(s, pid).length > 0; }
 function hasForm(s, pid) { return (getPlayer(s, pid).ongoing || []).some(o => o.limitTags && o.limitTags.Form !== undefined); }
 // Typ-Wörter eines Allies ("Demon", "Wisp", "Totem" …) und Waffen-/Rüstungsarten
-function hasType(c, t) { return !!c && ((c.allyTypes && c.allyTypes.includes(t)) || c.race === t || c.petType === t || c.wsub === t || c.asub === t || (c.subtypes && c.subtypes.includes(t)) || (t === 'Totem' && !!c.totem) || (t === 'Pet' && !!c.isPet) || (!!c.tm && c.tm.some(m => m.k === 'addType' && m.t === t))); }   // addType: "becomes a Worgen this turn" (Rufus Claybourne, cardfx20.js; TMs verfallen zu Zugbeginn)
+function hasType(c, t) { return !!c && ((c.allyTypes && c.allyTypes.includes(t)) || (!!c.xTypes && c.xTypes.includes(t)) || c.race === t || c.petType === t || c.wsub === t || c.asub === t || (c.subtypes && c.subtypes.includes(t)) || (t === 'Totem' && !!c.totem) || (t === 'Pet' && !!c.isPet) || (!!c.tm && c.tm.some(m => m.k === 'addType' && m.t === t))); }   // addType: "becomes a Worgen this turn" (Rufus Claybourne, cardfx20.js; TMs verfallen zu Zugbeginn)
 
 // ---------------------------------------------------------------- Dauereffekte (Set 2/3)
 // FX[id].aura = { atk, hp, def, watk, kw, cost, strike, dmgOut, dmgIn, dmgDbl, prevent, heal, noPlay, atkBlock, atkTax }
@@ -374,6 +374,7 @@ function hpOf(s, c) {
     if (STAT_SET.length) { const o = statSetOf(s, c, 'hp'); if (o !== null) return o; }   // Marundal / Windstriker Larun (Set honor)
     return v;
 }
+const DEF_MULT = [];   // (s, Rüstung) => Faktor (2 = verdoppeln), nach allen +N
 function defOf(s, a) {
     let v = a.b ? a.b.def || 0 : a.def || 0;
     const pid = ctrlOf(s, a);
@@ -382,6 +383,7 @@ function defOf(s, a) {
     v += (a.counters && a.counters.def) || 0;                                             // +1 [DEF]-Zähler (Greatsword of Forlorn Visions)
     tms(s, a, 'def').forEach(m => v += m.v);
     if (pid) v += auraSum(s, 'def', a);
+    for (const f of DEF_MULT) v *= f(s, a) || 1;                                          // "double the [DEF] of armor you control" (Helm of Blazing Glory, Set Tomb)
     return Math.max(0, v);
 }
 function getEffectiveMaxHp(s, c) { return hpOf(s, c); }
@@ -499,6 +501,8 @@ function exhaust(s, c) {
     c.exhausted = true;
     if (c.id === 201 && active(s, c) && ctrlOf(s, c)) trig(s, { k: 'grayson', a: { uid: c.uid } });   // Lord Grayson
     const pid = ctrlOf(s, c); if (pid) evt(s, 'exhausted', { uid: c.uid, pid });           // "When … exhausts" (Set 2/3)
+    // Sentinel (CR Glossar): "When this card exhausts for the first time each turn, ready it." – ausgelöste Kraft (Set Tomb)
+    if (pid && c.sentinelTurn !== s.turn && kwHas(s, c, 'sentinel')) { c.sentinelTurn = s.turn; pushTrig(s, pid, c.id, [{ op: 'call', k: 'E:readyUids', a: { uids: [c.uid] } }], c.uid); }
 }
 // Bereitmachen verhindern ohne Karte im Spiel (Sacred Moment, Set gladiator: "Cards in play can't ready until after your next turn")
 const READY_BLOCK = [];
@@ -722,6 +726,7 @@ function gyReplaced(s, c, ownerPid, ctrlPid, fromPlay) {
 function resetInst(c) {
     c.damage = 0; c.exhausted = false; c.tm = []; c.counters = {}; delete c.attachedTo; delete c.joinedTurn; delete c.lastHitBy;
     delete c.isTotemInPlay;
+    if (c.origCls) { if (c.origCls.c === undefined) delete c.allyClass; else c.allyClass = c.origCls.c; c.allyTypes = c.origCls.t; delete c.origCls; }   // Mantle of Master Cho (Set Tomb): Klasse nur "this turn"
     if (c.b) { c.atk = c.b.atk; c.hp = c.b.hp; c.def = c.b.def; }
 }
 function destroy(s, c, info = {}) {
@@ -1042,6 +1047,7 @@ function findLimitViolationNow(s, p) {
         if (t === 'Ranged' && tags[t].cards.length === 2 && hasRangedDualWield(s, p.id)) lim = 2;            // Ranged Dual Wield (Double Barrel, Set 6)
         lim += auraSum(s, 'tagLimit', p.id, t, tags[t].cards);                             // Goldenmoon: ein zusätzliches Pet
         if (t === 'Melee' && sextupleWield(s, p.id)) lim = Math.max(lim, 6 - tags[t].cards.filter(w => w.twoHanded).length);   // Sextuple Wield: sechs Hände
+        if (t === 'Melee' && tags[t].cards.every(w => !w.twoHanded) && infiniteWield(s, p.id)) lim = Math.max(lim, tags[t].cards.length);   // Infinite Wield (CR 406.5)
         for (const f of TAG_LIMIT_EXTRA) lim += f(s, p.id, t) || 0;                         // Deuce (Set icecrown): im Friedhof
         if (tags[t].cards.length > lim) return { label: `${t} (${tags[t].lim})`, cards: tags[t].cards, tag: t, base: tags[t].lim, keep: Math.max(1, lim) };
     }
@@ -3374,8 +3380,9 @@ EK.strikeDo = (s, a, v) => {
             // Bear Form / Cat Form: "Destroy this card when you strike with a weapon"
             (p.ongoing || []).filter(o => (CARDS[o.id].bearForm || CARDS[o.id].catForm) && !o.attachedTo).forEach(o => asTrigger(s, o, pid, () => trig(s, { k: 'destroyOngoing', a: { uid: o.uid } })));
             // Dual Wield (406.2): mit einer zweiten Nahkampfwaffe zuschlagen
-            if ((!first && ((w.slot === 'Melee' && hasDualWield(s, pid)) || (w.slot === 'Ranged' && hasRangedDualWield(s, pid)))) || (w.slot === 'Melee' && sextupleWield(s, pid))) {
-                const more = strikeOptions(s, pid).filter(x => x.slot === w.slot && x.uid !== w.uid && ![b.strikeA, b.strikeA2, b.strikeD, b.strikeD2, ...((b.strikeMore || {}).A || []), ...((b.strikeMore || {}).D || [])].includes(x.uid));
+            const infW = w.slot === 'Melee' && !w.twoHanded && infiniteWield(s, pid) && !sextupleWield(s, pid);   // Infinite Wield (CR 406.5): nur Einhandwaffen
+            if ((!first && ((w.slot === 'Melee' && hasDualWield(s, pid)) || (w.slot === 'Ranged' && hasRangedDualWield(s, pid)))) || (w.slot === 'Melee' && sextupleWield(s, pid)) || infW) {
+                const more = strikeOptions(s, pid).filter(x => x.slot === w.slot && x.uid !== w.uid && (!infW || !x.twoHanded) && ![b.strikeA, b.strikeA2, b.strikeD, b.strikeD2, ...((b.strikeMore || {}).A || []), ...((b.strikeMore || {}).D || [])].includes(x.uid));
                 if (more.length) {
                     const ctx = a.side === 'A' ? { attacking: true, target: findCharacter(s, b.def) } : { defending: true };
                     const opts = more.map(x => ({ label: tr`Zweiter Schlag mit ${x.name} (+${weaponAtk(s, x, ctx)} ATK, Kosten ${strikeCost(s, p, x)})`, v: x.uid, ai: 10 + weaponAtk(s, x, ctx) - strikeCost(s, p, x) * 0.5 }));
@@ -3394,6 +3401,8 @@ const LR_WEAPON = {};
 function weaponPrintedLR(w) { const c = CARDS[w.id]; if (!c) return false; if (LR_WEAPON[w.id] === undefined) LR_WEAPON[w.id] = /(^|[.)>]\s*)Longe?-Range(?! this)/.test(c.text || ''); return LR_WEAPON[w.id]; }
 function titanGrip(s, pid) { return unattachedOngoing(getPlayer(s, pid), 5124).length > 0 || !!auraAny(s, 'kw', getPlayer(s, pid).hero, 'titanGrip'); }   // kw 'titanGrip': Wild Hammer (Set elements)   // Two-Handed Dual Wield (Titan's Grip, Set 7)
 function hasDualWield(s, pid) { return titanGrip(s, pid) || !!auraAny(s, 'kw', getPlayer(s, pid).hero, 'dualWield') || hasTM(s, getPlayer(s, pid).hero, 'dualWield'); }
+// Infinite Wield (CR 406.5): beliebig viele Einhand-Nahkampfwaffen ohne Einzigartigkeitsverstoß, mit allen im selben Kampf zuschlagen (Restless Blades, Set Tomb)
+function infiniteWield(s, pid) { const h = getPlayer(s, pid).hero; return !!auraAny(s, 'kw', h, 'infiniteWield') || hasTM(s, h, 'infiniteWield'); }
 function hasRangedDualWield(s, pid) { return !!auraAny(s, 'kw', getPlayer(s, pid).hero, 'rangedDualWield'); }
 // Schadensart eines Allies (Alchemist Norrin'thal, Set 7: "This ally becomes an [Arcane] ally this turn")
 function allyDt(s, c) { const m = tms(s, c, 'dtAs'); return m.length ? m[m.length - 1].dt : (c.atkType || 'Melee'); }

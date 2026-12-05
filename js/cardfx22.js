@@ -1240,6 +1240,11 @@ for (let id = 21223; id <= 21253; id++) if (FX[id] && CARD_ISSUES[id]) delete CA
 FX[21254] = { reward: (s, pid) => ask(s, { pid, prompt: tr('The Culmination of Our Efforts: Kartentyp wählen'), src: 'The Culmination of Our Efforts', opts: typeModes22(['ability', 'ally', 'equipment', 'quest'])(s, pid), k: '21254:do', a: { pid } }),
     k: { do: (s, a, v) => top5ToHand22(s, a.pid, 'The Culmination of Our Efforts', c => isKind22(c, v)) } };
 FX[21255] = { questCond: myTurnQ12, reward: (s, pid) => { const h = heroOf(s, pid); heal(s, h.uid, h.uid, 3); drawCards(s, me(s, pid), 1); } };
+// Reoccupation: Friedhof ins Deck mischen, dann alle Karten der gegnerischen Friedhöfe aus dem Spiel entfernen (Karte fehlte bisher: OCR hatte sie an Renzo Soulfang angehängt)
+FX[21256] = { questCond: myTurnQ12, reward: (s, pid) => { const p = me(s, pid); p.graveyard.splice(0).forEach(c => p.deck.push(c.id)); shuffleInPlace(p);
+    foePids(s, pid).forEach(i => { const o = me(s, i); if (!o) return; const l = o.graveyard.splice(0); (o.removed = o.removed || []).push(...l); if (l.length) L(s, tr`Reoccupation: ${l.length} Karte(n) aus dem Friedhof von ${o.hero.name} entfernt.`, '', pid); }); } };
+// Rescue the Earthspeaker!: nur ohne Handkarten
+FX[21257] = { questCond: (s, pid) => me(s, pid).hand.length === 0 ? null : tr('Du darfst keine Karten auf der Hand haben'), reward: (s, pid) => drawCards(s, me(s, pid), 1) };
 FX[21258] = { reward: (s, pid) => delve22(s, pid, 'Seeds of Their Demise') };
 FX[21259] = { questCond: (s, pid) => myTurnQ12(s, pid) || (me(s, pid).graveyard.filter(c => isAllyCard(CARDS[c.id])).length >= 3 ? null : tr('Du brauchst drei Allies im Friedhof')), reward: (s, pid) => drawCards(s, me(s, pid), 1) };
 FX[21260] = { questCond: (s, pid) => ownMonsters22(s, pid).length >= 2 ? null : tr('Du brauchst zwei Monster'), reward: (s, pid) => drawCards(s, me(s, pid), 1) };

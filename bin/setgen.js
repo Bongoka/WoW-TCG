@@ -43,6 +43,7 @@ const SETS = {
     'Throne':             { set: 57, base: 21000, file: 22, folder: 'throne', prefix: 'THRONE', tokens: 21501 },
     'Crown':              { set: 58, base: 22000, file: 23, folder: 'crown', prefix: 'CROWN', tokens: 22501 },
     'Tomb':               { set: 59, base: 23000, file: 24, folder: 'tomb', prefix: 'TOMB', tokens: 23501 },
+    'Ancients':           { set: 60, base: 24000, file: 25, folder: 'ancients', prefix: 'ANCIENTS', tokens: 24501 },
 };
 const CODE_NAMES = ['Azeroth', 'Dark Portal', 'Outland', 'Legion', 'Betrayer', 'Illidan', 'Drums', 'Gladiators', 'Honor', 'Scourgewar', 'Wrathgate', 'Icecrown', 'Worldbreaker',
     'Class', 'Citadel Raid', 'Citadel', 'Black Temple Raid', 'Black Temple', 'Onyxia', 'Molten Core', 'Magtheridon', 'Naxxramas', 'Knight', 'Crafted', 'Winter Veil', 'Grand Melee',
@@ -72,7 +73,9 @@ function parseOCR() {
     return fs.existsSync(path.join(ROOT, 'docs/wow_ocr_130305.txt')) ? [...a, ...parseOCRFile('docs/wow_ocr_130305.txt').filter(c => !have.has(normName(c.name)))] : a;
 }
 function parseOCRFile(file) {
-    const raw = fs.readFileSync(path.join(ROOT, file), 'utf8').split(/\r?\n/);
+    // OCR: Karte ohne Kosten (Quest) an den Text der vorigen Karte angehängt – "… this way. Reoccupation (Throne-256U) Quest On your turn: …" → eigene Zeilen
+    const raw = fs.readFileSync(path.join(ROOT, file), 'utf8').split(/\r?\n/)
+        .flatMap(l => { const m = l.match(/^(.*[a-z.)\]]) ([A-Z][A-Za-z' !,.-]+ \([A-Za-z ]+-\d+[A-Z]?\)) (Quest|Location) (.*)$/); return m ? [m[1], m[2], m[3], m[4]] : [l]; });
     const lines = raw.filter(l => !/^WoW TCG OCR – /.test(l) && !/^World of Warcraft Trading Card Game Official Card Reference$/.test(l) && !/^Updated March 29, 2011$/.test(l))
         .slice(raw.findIndex(l => /^Updated March/.test(l)) > 0 ? 0 : 0);
     // Kopf = Zeile(n) mit "(Set-Nr…)" am Ende, danach eine Typzeile
@@ -102,8 +105,12 @@ function parseOCRFile(file) {
             if ((need ? need.test(tl) : !/[,\/—–-]$|\d$|\($/.test(tl)) && !/^\(\d\)$/.test(body[b])) break;
             tl = joinLine(tl, body[b++]);
         }
-        let text = body.slice(b).reduce((a, l) => joinLine(a, l), '').trim();
-        cards.push({ see: hd.see, head: hd.head, codes: hd.codes, typeLine: tl.replace(/\s+/g, ' ').trim(), text: text.replace(/\s+/g, ' ').trim(), line: hd.start + 1 });
+        let text = body.slice(b).reduce((a, l) => joinLine(a, l), '').trim().replace(/\s+/g, ' ');
+        tl = tl.replace(/([A-Za-z'] \(\d\)) (\d+ \[)/, '$1, $2');                                                 // OCR: "Azzinoth (1) 5 [Shadow]" ohne Komma (Ancients)
+        tl = tl.replace(/\s+/g, ' ').trim().replace(/ Health\]$/, ' Health');                       // OCR: "3 Health]" (Slimefin, Tomb)
+        { const m = /—Aspect$/.test(tl) && text.match(/^(of [A-Z][\w']+, [A-Z][\w']+ \(\d\)) /); if (m) { tl += ' ' + m[1]; text = text.slice(m[0].length); } }   // OCR: "Ability—Aspect" / "of Thrall, Desire (1) Ongoing: …" (Tomb)
+        text = text.replace(/ [A-Z][\w' ,-]*?, \d+ \[[A-Z][a-z]+(?: [A-Z][a-z]+)*\d+[A-Z]\).*$/, '');   // OCR: Folgekarte mit kaputtem Kopf angehängt (Thrall the Earth-Warder + "Thrall the World-Shaman, 3 [Aspects Treasure52E)")
+        cards.push({ see: hd.see, head: hd.head, codes: hd.codes, typeLine: tl, text: text.trim(), line: hd.start + 1 });
     }
     return cards.filter(c => !c.see).map(splitHead);
 }
@@ -120,8 +127,8 @@ function splitHead(c) {
 }
 
 // ---------------------------------------------------------------- Engine laden (Kartendaten bzw. alles)
-const CARD_FILES = ['i18n_en', 'i18n', 'utils', 'cards', 'cards2', 'cards3', 'cards4', 'cards5', 'cards6', 'cards7', 'cards8', 'cards9', 'cards10', 'cards11', 'cards12', 'cards13', 'cards14', 'cards15', 'cards16', 'cards17', 'cards18', 'cards19', 'cards20', 'cards21', 'cards22', 'cards23'];
-const FX_FILES = ['decks', 'state', 'engine', 'cardfx', 'cardfx2', 'cardfx3', 'cardfx4', 'cardfx5', 'cardfx6', 'cardfx7', 'cardfx8', 'cardfx9', 'cardfx10', 'cardfx11', 'cardfx12', 'cardfx13', 'cardfx14', 'cardfx15', 'cardfx16', 'cardfx17', 'cardfx19', 'cardfx20', 'cardfx21', 'cardfx22', 'cardfx23', 'raid', 'raid_mc', 'dungeon', 'dungeon_sfk', 'dungeon_sm', 'dungeon_wc', 'dungeon_scholo', 'ai', 'simcore', 'coach', 'tests'];
+const CARD_FILES = ['i18n_en', 'i18n', 'utils', 'cards', 'cards2', 'cards3', 'cards4', 'cards5', 'cards6', 'cards7', 'cards8', 'cards9', 'cards10', 'cards11', 'cards12', 'cards13', 'cards14', 'cards15', 'cards16', 'cards17', 'cards18', 'cards19', 'cards20', 'cards21', 'cards22', 'cards23', 'cards24'];
+const FX_FILES = ['decks', 'state', 'engine', 'cardfx', 'cardfx2', 'cardfx3', 'cardfx4', 'cardfx5', 'cardfx6', 'cardfx7', 'cardfx8', 'cardfx9', 'cardfx10', 'cardfx11', 'cardfx12', 'cardfx13', 'cardfx14', 'cardfx15', 'cardfx16', 'cardfx17', 'cardfx19', 'cardfx20', 'cardfx21', 'cardfx22', 'cardfx23', 'cardfx24', 'raid', 'raid_mc', 'dungeon', 'dungeon_sfk', 'dungeon_sm', 'dungeon_wc', 'dungeon_scholo', 'ai', 'simcore', 'coach', 'tests'];
 function loadEngine(full, extraCards = [], extraFx = []) {
     globalThis.window = globalThis; globalThis.alert = () => {};
     globalThis.localStorage = { getItem: () => null, setItem: () => {} };
@@ -160,7 +167,7 @@ const whoClass = who => who.find(w => CLASS_NAMES.includes(w)) || null;
 const paras = t => t.split(/\s*<p>\s*/).map(x => x.trim()).filter(Boolean);
 const noRem = t => { let x = t, y; do { y = x; x = x.replace(/\s*\([^()]*\)/g, ''); } while (x !== y); return x.trim(); };
 // Schlüsselwort-Absätze ("Protector", "Protector, Assault 1, Mend 2", "Stealth (…)") → Flags der Kartendaten
-const KW_FLAGS = { 'Protector': 'protector', 'Ferocity': 'ferocity', 'Elusive': 'elusive', 'Stealth': 'stealth', 'Long-Range': 'longRange', 'Untargetable': 'untargetable', 'Smash': 'smash', 'Harmonize': 'harmonize', 'Conspicuous': 'conspicuous' };
+const KW_FLAGS = { 'Protector': 'protector', 'Ferocity': 'ferocity', 'Elusive': 'elusive', 'Stealth': 'stealth', 'Long-Range': 'longRange', 'Untargetable': 'untargetable', 'Smash': 'smash', 'Harmonize': 'harmonize', 'Conspicuous': 'conspicuous', 'Sentinel': 'sentinel' };
 const KW_OTHER = ['Eternal', 'Enrage', 'Delve'];   // Schlüsselwörter ohne Datenflag (Verhalten in FX) – stören die Erkennung der übrigen nicht
 function kwFlags(text, ex) {
     for (const p of paras(text)) {

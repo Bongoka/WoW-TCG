@@ -258,6 +258,8 @@ W(21252,"Sorrow's End",4,3,3,'Mace','Melee','Dk,Pa,Wa',"Play with the top card o
 W(21253,"Throat Slasher",1,1,1,'Dagger','Melee','Ro',"Your hero has Dual Wield. (You can control a second one-handed Melee weapon instead of an Off-Hand equipment. You can strike with a second Melee weapon during the same combat.) <p> This weapon has +1 ATK while your hero is attacking an exhausted hero or ally.",{set:57,num:253,rarity:'Common'});
 Q(21254,"The Culmination of Our Efforts",'Neutral',4,"Pay (4) to complete this quest. <p> Reward: Choose \"ability,\" \"ally,\" \"equipment,\" or \"quest\" and reveal the top five cards of your deck. Put a revealed card of the chosen type into your hand and the rest on the bottom of your deck.",{set:57,num:254,rarity:'Common'});
 Q(21255,"The Last Living Lorekeeper",'Neutral',5,"On your turn: Pay (5) to complete this quest. <p> Reward: Your hero heals 3 damage from itself. Draw a card.",{set:57,num:255,rarity:'Common'});
+Q(21256,"Reoccupation",'Neutral',2,"On your turn: Pay (2) to complete this quest. <p> Reward: Shuffle your graveyard into your deck, then remove all cards in each opponent's graveyard from the game.",{set:57,num:256,rarity:'Uncommon'});
+Q(21257,"Rescue the Earthspeaker!",'Neutral',2,"If you have no cards in hand: Pay (2) to complete this quest. <p> Reward: Draw a card.",{set:57,num:257,rarity:'Common'});
 Q(21258,"Seeds of Their Demise",'Neutral',0,"Pay (0) to complete this quest. <p> Reward: Delve (Look at the top two cards of your deck. Put any number of them on top of your deck in any order, and the rest on the bottom.)",{set:57,num:258,rarity:'Common'});
 Q(21259,"Setting an Example",'Neutral',2,"On your turn, if there are three or more allies in your graveyard: Pay (2) to complete this quest. <p> Reward: Draw a card.",{set:57,num:259,rarity:'Uncommon'});
 Q(21260,"Wake of Destruction",'Neutral',2,"If you control two or more Monster heroes and/or allies: Pay (2) to complete this quest. <p> Reward: Draw a card.",{set:57,num:260,rarity:'Uncommon'});
@@ -522,6 +524,8 @@ const OCR22_throne = {
 21253:["Equipment—1H Weapon—Dagger, Melee (1), 1 [Melee], 1 Strike","Your hero has Dual Wield. (You can control a second one-handed Melee weapon instead of an Off-Hand equipment. You can strike with a second Melee weapon during the same combat.) <p> This weapon has +1 ATK while your hero is attacking an exhausted hero or ally."],
 21254:["Quest","Pay (4) to complete this quest. <p> Reward: Choose \"ability,\" \"ally,\" \"equipment,\" or \"quest\" and reveal the top five cards of your deck. Put a revealed card of the chosen type into your hand and the rest on the bottom of your deck."],
 21255:["Quest","On your turn: Pay (5) to complete this quest. <p> Reward: Your hero heals 3 damage from itself. Draw a card."],
+21256:["Quest","On your turn: Pay (2) to complete this quest. <p> Reward: Shuffle your graveyard into your deck, then remove all cards in each opponent's graveyard from the game."],
+21257:["Quest","If you have no cards in hand: Pay (2) to complete this quest. <p> Reward: Draw a card."],
 21258:["Quest","Pay (0) to complete this quest. <p> Reward: Delve (Look at the top two cards of your deck. Put any number of them on top of your deck in any order, and the rest on the bottom.)"],
 21259:["Quest","On your turn, if there are three or more allies in your graveyard: Pay (2) to complete this quest. <p> Reward: Draw a card."],
 21260:["Quest","If you control two or more Monster heroes and/or allies: Pay (2) to complete this quest. <p> Reward: Draw a card."],

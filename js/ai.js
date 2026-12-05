@@ -159,7 +159,7 @@ function evaluateStateNow(s, pid) {
             for (const x of ws) {
                 if (x.c > mana || x.v <= 0) continue;
                 if (first) {
-                    const more = x.w.slot === first.slot && ((x.w.slot === 'Melee' && (sextupleWield(s, pid) || (n < 2 && hasDualWield(s, pid)))) || (x.w.slot === 'Ranged' && n < 2 && hasRangedDualWield(s, pid)));
+                    const more = x.w.slot === first.slot && ((x.w.slot === 'Melee' && (sextupleWield(s, pid) || (infiniteWield(s, pid) && !x.w.twoHanded && !first.twoHanded) || (n < 2 && hasDualWield(s, pid)))) || (x.w.slot === 'Ranged' && n < 2 && hasRangedDualWield(s, pid)));
                     if (!more) continue;
                 } else first = x.w;
                 mana -= x.c; def += x.v; n++;

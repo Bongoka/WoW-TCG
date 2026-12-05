@@ -3944,6 +3944,32 @@ function runRuleTests() {
         const mon = Object.values(CARDS).find(c => c.type === 'Hero' && c.monster), norm = Object.values(CARDS).find(c => c.type === 'Hero' && !c.monster && c.class === 'Warlock');
         assert(heroReqOk(mon, CARDS[21199]) && !heroReqOk(norm, CARDS[21199]), 'Monster Hero Required falsch');
     });
+    test(310, "Tomb of the Forgotten: Sentinel (erstes Erschöpfen je Zug → bereit), Infinite Wield (beliebig viele Einhandwaffen), Helm of Blazing Glory (ATK/[DEF] verdoppelt bei ≤ 5 Gesundheit, CR 716.1e), Deathguard Ashleigh („to a minimum of (1)“), Mantle of Master Cho (Klasse nur in diesem Zug), Konstrukt-Zähler", () => {
+        // Sentinel: Neferset Flamecaller erschöpft → wird bereit gemacht, beim zweiten Mal im selben Zug nicht
+        const s = fresh(); const f = put(s, 1, 23126);
+        exhaust(s, f); process(s); autoResolve(s); assert(!f.exhausted, 'Sentinel: nicht bereit gemacht');
+        exhaust(s, f); process(s); autoResolve(s); assert(f.exhausted, 'Sentinel: zweites Mal bereit gemacht');
+        // Infinite Wield: Karte 23045 gibt dem Helden Infinite Wield
+        const s2 = fresh(); assert(!infiniteWield(s2, 1), 'Infinite Wield ohne Quelle'); put(s2, 1, 23045); assert(infiniteWield(s2, 1), 'Infinite Wield fehlt');
+        // Helm of Blazing Glory: Waffe 2 ATK, Rüstung 4 [DEF]; erst ab ≤ 5 verbleibender Gesundheit verdoppelt
+        const s3 = fresh(); const helm = put(s3, 1, 23169), w = put(s3, 1, 23187), h = P(s3, 1).hero;
+        assert(weaponAtk(s3, w) === 2 && defOf(s3, helm) === 4, `Blazing Glory zu früh: ${weaponAtk(s3, w)}/${defOf(s3, helm)}`);
+        h.damage = hpOf(s3, h) - 5; assert(weaponAtk(s3, w) === 4 && defOf(s3, helm) === 8, `Blazing Glory: ${weaponAtk(s3, w)}/${defOf(s3, helm)} statt 4/8`);
+        // Deathguard Ashleigh: Ausrüstung (2) billiger, mindestens (1)
+        const s4 = fresh(); put(s4, 1, 23101);
+        assert(getPlayCost(s4, P(s4, 1), makeCardInst(23187, false, 1)) === 2, 'Ashleigh: Kosten 4 nicht auf 2');
+        assert(getPlayCost(s4, P(s4, 1), makeCardInst(23195, false, 1)) === 1, 'Ashleigh: Kosten 1 nicht bei 1');
+        assert(getPlayCost(s4, P(s4, 1), makeCardInst(23185, false, 1)) === 1, 'Ashleigh: Kosten 3 nicht auf 1');
+        // Mantle of Master Cho: Klasse wechselt, nach Zugwechsel zurück
+        const s5 = fresh(); const ally = put(s5, 1, 23113);   // Sunstalker Maelan (Rogue)
+        ally.origCls = { c: ally.allyClass, t: ally.allyTypes || [], turn: s5.turn }; ally.allyClass = 'Mage'; ally.allyTypes = ['Blood Elf', 'Mage'];
+        assert(isClassAlly(ally, 'Mage') && !isClassAlly(ally, 'Rogue'), 'Mantle: Klasse nicht gewechselt');
+        s5.turn++; process(s5); assert(isClassAlly(ally, 'Rogue') && !isClassAlly(ally, 'Mage') && !ally.origCls, 'Mantle: Klasse nicht zurück');
+        // Rajh: Held hat Protector; fünf power counters → am Zugende zerstört, 6/6-Construct
+        const s6 = fresh(); const rajh = put(s6, 1, 23177); assert(hasProtector(s6, P(s6, 1).hero), 'Rajh: Held ohne Protector');
+        rajh.counters = { power: 5 }; evt(s6, 'endOfTurn', { pid: 1 }); process(s6); autoResolve(s6);
+        assert(!P(s6, 1).hero.armors.includes(rajh) && P(s6, 1).allies.some(c => c.id === 23515), 'Rajh: kein Construct-Token');
+    });
     test(309, "Crown of the Heavens: Harmonize (Allies mit gedruckten Kosten ≥ 4 je (1) billiger), Iso'rath (Starthand 9), Maimgor's Bite (Waffen-ATK verdoppelt, CR 716.1e), gedrucktes Long-Range auf Waffen, Sniper Training (genau 1 Schaden → 5), Miniature Voodoo Mask (Kräfte weg)", () => {
         // Harmonize: Shalyssa Groveshaper im Spiel → Ally mit Kosten 4 kostet 3, Ally mit Kosten 3 bleibt 3
         const s = fresh(); put(s, 1, 22092);
@@ -4292,6 +4318,8 @@ function runCardTests(ids) {
             if (!og) return false; const x = makeCardInst(og.id, false, 1); x.joinedTurn = 1; s.p1.allies.push(x); return true; }],   // Set Crown: High Warlord Zogar
         ['Drei eigene Ausrüstungen', s => { const ar = [], sl = new Set(); for (const c of Object.values(CARDS).filter(c => c.type === 'Armor' && !c.isToken && !c.unique && !c.text).sort((a, b) => a.id - b.id)) if (ar.length < 3 && !sl.has(c.slot)) { sl.add(c.slot); ar.push(c); }
             if (ar.length < 3) return false; for (const c of ar) { const x = makeCardInst(c.id, false, 1); x.joinedTurn = 1; s.p1.hero.armors.push(x); } return true; }],   // Set Crown: Reclaimed Ashkandi
+        ['Eigene Token-Allies, gegnerische billige Rüstung', s => { const tk = Object.values(CARDS).find(c => c.isToken && c.type === 'Ally' && !c.text && c.atk === 1 && c.hp === 1); const ar = Object.values(CARDS).find(c => c.type === 'Armor' && !c.isToken && !c.text && (c.cost || 0) <= 2);
+            if (!tk || !ar) return false; for (let i = 0; i < 3; i++) { const x = makeCardInst(tk.id, true, 1); x.joinedTurn = 1; s.p1.allies.push(x); } const a = makeCardInst(ar.id, false, 2); a.joinedTurn = 1; s.p2.hero.armors.push(a); return true; }],   // Set Tomb: Natural Purification
     ];
     for (const c of all) {
         const bad = msg => out.push({ id: c.id, name: c.name, problem: msg });

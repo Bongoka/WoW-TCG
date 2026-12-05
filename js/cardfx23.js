@@ -228,7 +228,7 @@ const tok23 = (s, pid, kind, n = 1, extra = {}) => { const out = []; for (let i 
 const foeHurt15_23 = (s, pid) => foePids(s, pid).some(i => (heroOf(s, i).damage || 0) >= 15);
 const atk6_23 = (s, pid, except) => ownAllies20(s, pid, c => c.uid !== except && atkOf(s, c, {}) >= 6);
 // Harmonize (CR Glossar): "You pay (1) less to play allies with printed cost 4 or more." – je Karte mit Harmonize (1) weniger
-const harmonizeN23 = (s, pid) => { const p = me(s, pid); if (!p) return 0; return [p.hero, ...alliesOf(p), ...(p.ongoing || [])].filter(c => ctrlOf(s, c) === pid && kwHas(s, c, 'harmonize')).length; };
+const harmonizeN23 = (s, pid) => { const p = me(s, pid); if (!p) return 0; return [p.hero, ...alliesOf(p), ...(p.ongoing || []), ...p.hero.weapons, ...p.hero.armors].filter(c => ctrlOf(s, c) === pid && kwHas(s, c, 'harmonize')).length; };
 COST_MODS.push((s, pid, card) => isAllyCard(card) && (CARDS[card.id] || card).cost >= 4 ? -harmonizeN23(s, pid) : 0);
 
 // ---------------------------------------------------------------- Helden (1–5)
@@ -825,3 +825,14 @@ FX[22198] = { powers: [
         resolve: (s, it) => extraRes16(s, it.pl, { may: true, exhausted: true, src: 'Nordrassil, the World Tree' }) })] };
 for (let id = 22170; id <= 22198; id++) if (FX[id] && CARD_ISSUES[id] === 'Noch nicht umgesetzt (setgen).') delete CARD_ISSUES[id];
 // Breathstone-Infused Longbow (Throne): Long-Range jetzt über engine.js weaponPrintedLR
+
+// Nachtrag: Yertle (fehlte, CARD_ISSUES war versehentlich gelöscht) – Protector, Eternal; +1 [Health] je eigener Ressource;
+// zerstört → Shell-Rüstungs-Token mit [DEF] = Ressourcen beim Zerstören
+CARDS[22509] = { id: 22509, name: 'Shell', type: 'Armor', cost: 0, def: 0, asub: null, slot: null, slotMax: 1, faction: 'Neutral', text: '', isToken: true };
+FX[22020] = fxMix(eternal22('Yertle'), { aura: { hp: (s, src, sp, c) => c.uid === src.uid ? resCount22(s, sp) : 0 },
+    leave: (s, snap, dest, info) => { if (info && info.destroyed && snap.wasCtrl) pushTrig(s, snap.wasCtrl, 22020, [{ op: 'trig', id: 22020, k: 'shell', a: { pid: snap.wasCtrl, n: resCount22(s, snap.wasCtrl) } }]); },
+    k: { shell: (s, a) => { makeToken(s, 22509, a.pid, { def: a.n, b: { atk: 0, hp: 0, def: a.n, strike: 0 } }); } } });
+delete CARD_ISSUES[22020];
+// Tharal Wildbreeze: Druckfehler „Elisuve“ = Elusive
+CARDS[22095].elusive = true;
+
