@@ -49,13 +49,16 @@ const DB_SETS = [
     [6, '4 · March of the Legion', 'block2'], [7, '5 · Servants of the Betrayer', 'block2'], [8, '6 · The Hunt for Illidan', 'block2'],
     [9, '7 · Drums of War', 'block3'], [10, '8 · Blood of Gladiators', 'block3'], [11, '9 · Fields of Honor', 'block3'],
     [12, '10 · Scourgewar', 'block4'], [13, '11 · Wrathgate', 'block4'], [14, '12 · Icecrown', 'block4'], [30, '13 · Worldbreaker', 'block5'],
-    // Raid-Loot (Onyxia, Molten Core, Magtheridon, Black Temple + Raid Deck, Naxxramas, Icecrown Citadel)
-    ['4,5,16,17,33,18,19', tr('Raid-Beute'), 'raid'],
+    [55, '14 · War of the Elements', 'block5'], [56, '15 · Twilight of the Dragons', 'block5'],
+    [57, '16 · Throne of the Tides', 'block6'], [58, '17 · Crown of the Heavens', 'block6'], [59, '18 · Tomb of the Forgotten', 'block6'],
+    [60, '19 · War of the Ancients', 'block7'], [61, '20 · Betrayal of the Guardian', 'block7'],
+    // Raid-Loot (Onyxia, Molten Core, Magtheridon, Black Temple + Raid Deck, Naxxramas, Icecrown Citadel, Battle of the Aspects)
+    ['4,5,16,17,33,18,19,62', tr('Raid-Beute'), 'raid'],
     [52, 'Dungeon Treasure', 'dungeon'],
     // Crafted-Karten aller Blöcke und Badge-Belohnungen
-    ['22,21,23,24,25,26,27,35,36,37,38,39,40', 'Crafted & Badges', 'arena'],
+    ['22,21,23,24,25,26,27,35,36,37,38,39,40,64,65,66,67', 'Crafted & Badges', 'arena'],
     // fertige Starter-Decks, Arena, Feiertage/Darkmoon und Promos – jeweils nur wenige Karten
-    ['31,20,34,15,28,29,41,42,43,44,45', tr('Starter, Events & Promos'), 'promo'],
+    ['31,20,34,15,28,29,41,42,43,44,45,88,93', tr('Starter, Events & Promos'), 'promo'],
 ];
 const DB_SET_ORDER = {};   // Set-Nummer → Rang für die Sortierung
 DB_SETS.forEach(([v]) => String(v).split(',').forEach(n => { if (!(n in DB_SET_ORDER)) DB_SET_ORDER[n] = Object.keys(DB_SET_ORDER).length; }));

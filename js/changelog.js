@@ -89,6 +89,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-05', [
+            ['Deck-Builder: Der Set-Filter zeigt die neuen Sets jetzt mit Namen (War of the Elements bis Betrayal of the Guardian) statt „Set 55“ usw.; Battle of the Aspects steht bei der Raid-Beute, Timewalkers-/Aftermath-Crafted bei Crafted & Badges, Winter Veil 2011 und Hogger bei den Promos.',
+             'Deck builder: the set filter now shows the new sets by name (War of the Elements to Betrayal of the Guardian) instead of "Set 55" etc.; Battle of the Aspects is listed under raid treasure, Timewalkers/Aftermath crafted under Crafted & Badges, Winter Veil 2011 and Hogger under promos.'],
             ['Fehlende Promo-Karten ergänzt: Holiday (Ahune, Wolpertinger, Winter Garb …), Winter Veil 2011 (The Greench, Merrymaker Chen, Spirit of Winter Veil …), Worldbreaker Crafted 4–12 und Worldbreaker Badge 5–12 – 38 Karten. Jingling Bell und Krazal the Eggregator sind mit ⚠ markiert.',
              'Missing promo cards added: Holiday (Ahune, Wolpertinger, Winter Garb …), Winter Veil 2011 (The Greench, Merrymaker Chen, Spirit of Winter Veil …), Worldbreaker Crafted 4–12 and Worldbreaker Badge 5–12 – 38 cards. Jingling Bell and Krazal the Eggregator are marked with ⚠.'],
             ['Neue Helden-Decks: Hogger (mit Muzzle), Murkdeep, Jaina Proudmoore, Elderlimb und Dark Lady Sylvanas Windrunner. Außerdem fehlten Despair (Betrayal) und Power Word: Preservation (Worldbreaker) – jetzt im Spiel.',
