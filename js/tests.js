@@ -3944,6 +3944,24 @@ function runRuleTests() {
         const mon = Object.values(CARDS).find(c => c.type === 'Hero' && c.monster), norm = Object.values(CARDS).find(c => c.type === 'Hero' && !c.monster && c.class === 'Warlock');
         assert(heroReqOk(mon, CARDS[21199]) && !heroReqOk(norm, CARDS[21199]), 'Monster Hero Required falsch');
     });
+    test(317, "Helden-Decks: Hogger (Rückseite: Gnoll-Token zu Zugbeginn, vorne nicht), Jaina Frost Focus (+1 Frost nur an Gegnern), Despair (+1-ATK-Zähler je aufgedecktem Ally, alle in den Friedhof)", () => {
+        const s = freshH(31001, 9); const p = P(s, 1), n0 = p.allies.length;
+        evt(s, 'startOfTurn', { pid: 1 }); flushBatch(s); process(s); autoResolve(s);
+        assert(p.allies.length === n0, 'Hogger: Token schon vorne');
+        p.hero.flipped = true; evt(s, 'startOfTurn', { pid: 1 }); flushBatch(s); process(s); autoResolve(s);
+        assert(p.allies.length === n0 + 1 && p.allies.some(a => a.id === 31090), 'Hogger: kein Gnoll-Token');
+        const s2 = freshH(31201, 9); const j = P(s2, 1).hero; j.flipped = true; const oh = P(s2, 2).hero;
+        heroDmg(s2, 1, oh.uid, 2, 'Frost', { ability: false }); process(s2); autoResolve(s2);
+        assert(oh.damage === 3, `Jaina: ${oh.damage} statt 3`);
+        heroDmg(s2, 1, oh.uid, 2, 'Fire', { ability: false }); process(s2); autoResolve(s2);
+        assert(oh.damage === 5, `Jaina Feuer: ${oh.damage} statt 5`);
+        const s3 = fresh(); const w = makeCardInst(25290, false, 1); P(s3, 1).hero.weapons = [w]; const o3 = P(s3, 2);
+        const ally = Object.values(CARDS).find(c => c.type === 'Ally' && !c.isToken && !c.monster).id, abil = Object.values(CARDS).find(c => c.type === 'Ability' && !c.isToken).id;
+        o3.deck.push(abil, ally, ally); const g0 = o3.graveyard.length;
+        evt(s3, 'damaged', { src: P(s3, 1).hero.uid, tgt: o3.hero.uid, tpid: 2, amt: 2, combat: true, weapon: w.uid }); flushBatch(s3); process(s3); autoResolve(s3);
+        assert(((w.counters || {}).atk1 || 0) === 2, `Despair: ${(w.counters || {}).atk1} Zähler statt 2`);
+        assert(o3.graveyard.length === g0 + 3, 'Despair: aufgedeckte Karten nicht im Friedhof');
+    });
     test(316, "Klassen-Deck-Helden: ATK-Spieler-Effekte (Raja'sul eigene, Baeltor gegnerische Allies), Gazriz heilt je zugefügtem Schaden, Haku = Kosten eines eigenen Allys (unverhinderbar)", () => {
         const s = freshH(30192, 9); res(s, 1, 10); const a = put(s, 1, 25513), e = put(s, 2, 25513); const h = P(s, 1).hero;
         const a0 = atkOf(s, a), e0 = atkOf(s, e), h0 = atkOf(s, h);

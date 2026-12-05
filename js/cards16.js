@@ -75,6 +75,7 @@ Ab(14073,"Dark Extortion",5,'Priest',null,"Target player chooses an ally he cont
 Ab(14074,"Divine Fury",4,'Priest',null,"Holy Hero Required <p> Your hero deals 5 unpreventable holy damage to target hero or ally and heals 5 damage from target hero or ally.",{set:30,num:74,rarity:'Rare',talentReq:'Holy'});
 Ab(14075,"Divine Hymn",2,'Priest',null,"Ongoing: At the start of your turn, your hero heals 2 damage from each hero and ally you control. <p> At the end of your turn, destroy this ability if you don't control an ally.",{set:30,num:75,rarity:'Uncommon',ongoing:true});
 Ab(14077,"Oppress",2,'Priest',null,"Destroy target ability. If you do, its controller discards a card.",{set:30,num:77,rarity:'Common'});
+Ab(14078,"Power Word: Preservation",1,'Priest',null,"Attach to target ally. <p> Ongoing: Attached ally has -3 / +3.",{set:30,num:78,rarity:'Common',attach:true,instant:true,ongoing:true});   // fehlte (Card Reference 2013)
 Ab(14079,"Power Word: Shelter",2,'Priest',null,"Attach to target ally. <p> Ongoing: Prevent all damage that would be dealt to attached ally. <p> At end of turn, destroy this ability.",{set:30,num:79,rarity:'Uncommon',attach:true,instant:true,ongoing:true});
 Ab(14080,"Psychic Wail",1,'Priest',null,"Target player puts an ally he controls into its owner's hand. <p> Stash (As this enters your resource row, you may have it enter face up. Immediately turn it face down.): Exhaust target resource.",{set:30,num:80,rarity:'Uncommon'});
 Ab(14081,"Seeping Shadows",3,'Priest',null,"Attach to target hero. <p> Ongoing: At the start of your turn, your hero deals 2 shadow damage to attached hero. Its controller puts a card from the top of his deck into his graveyard for each damage dealt this way.",{set:30,num:81,rarity:'Rare',attach:true,ongoing:true});
@@ -338,6 +339,7 @@ const OCR16_worldbreaker = {
 14074:["Ability—Holy Talent","Holy Hero Required <p> Your hero deals 5 unpreventable holy damage to target hero or ally and heals 5 damage from target hero or ally."],
 14075:["Ability—Holy","Ongoing: At the start of your turn, your hero heals 2 damage from each hero and ally you control. <p> At the end of your turn, destroy this ability if you don't control an ally."],
 14077:["Ability—Discipline","Destroy target ability. If you do, its controller discards a card."],
+14078:["Instant Ability—Discipline","Attach to target ally. <p> Ongoing: Attached ally has -3 / +3."],
 14079:["Instant Ability—Discipline","Attach to target ally. <p> Ongoing: Prevent all damage that would be dealt to attached ally. <p> At end of turn, destroy this ability."],
 14080:["Ability—Shadow","Target player puts an ally he controls into its owner's hand. <p> Stash (As this enters your resource row, you may have it enter face up. Immediately turn it face down.): Exhaust target resource."],
 14081:["Ability—Shadow","Attach to target hero. <p> Ongoing: At the start of your turn, your hero deals 2 shadow damage to attached hero. Its controller puts a card from the top of his deck into his graveyard for each damage dealt this way."],

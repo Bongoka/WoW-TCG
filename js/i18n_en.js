@@ -6980,4 +6980,8 @@ var I18N_EN = {
     "Ziel-Spieler wirft zufällig ab": "Target player discards at random",
     "Ziel-Waffe +2 ATK": "Target weapon +2 ATK",
     "Eigene Helden und Allies +1 ATK": "Heroes and allies you control +1 ATK",
+    // Helden-Decks, Despair (cardfx32.js, cardfx26.js)
+    "👁 Despair: {0}": "👁 Despair: {0}",
+    "Murkdeep: 1 Naturschaden an gegnerischen Ziel-Helden": "Murkdeep: 1 nature damage to target opposing hero",
+    "Eigene Waffen +2 ATK": "Weapons you control +2 ATK",
 };

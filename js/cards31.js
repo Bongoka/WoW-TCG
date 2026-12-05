@@ -1,5 +1,5 @@
 // ============================================================================
-// KARTENDATEN – Klassen-Decks 2011 (Sets 68–87, je Deck ein Set: alliance dk … horde warrior; Karten-IDs 30001–30192)
+// KARTENDATEN – Klassen-Decks 2011 (Sets 68–87, je Deck ein Set: alliance dk … horde warrior; Karten-IDs 30001–30192, 30 + 1 Helden)
 // Erzeugt mit bin/setgen.js aus der Official Card Reference 2013 (docs/wow_ocr_130305.txt): nur die Helden –
 // alle übrigen Karten der Klassen-Decks sind Nachdrucke und schon im Spiel. Zwei Helden je Deck tragen beide die Nummer 1
 // (1 = Held, 1U = Uncommon-Held): ID = Basis + 1 bzw. + 2.
@@ -14,6 +14,7 @@ H(30041,"Saria of Stormwind",29,'Paladin','Alliance',null,"On your turn: (5), Fl
 H(30051,"Kaave of the Exodar",26,'Priest','Alliance',null,"On your turn: (4), Flip Kaave >>> Kaave heals 3 damage from each hero and ally you control."); Object.assign(CARDS[30051],{set:73,num:1,rarity:'Hero'});
 H(30052,"Skyler Faye, Daughter of the Light",26,'Priest','Alliance',null,"[Basic] (1), Flip Skyler >>> Skyler heals 3 damage from target ally you control."); Object.assign(CARDS[30052],{set:73,num:1,rarity:'Uncommon'});
 H(30061,"Elycia of Gilneas",27,'Rogue','Alliance',null,"On your turn: (4), Flip Elycia >>> Target hero or ally has +2 ATK and Stealth this turn. (It can't be protected against.)"); Object.assign(CARDS[30061],{set:74,num:1,rarity:'Hero'});
+H(30062,"Taerinar, Fang of Goldrinn",27,'Rogue','Alliance',null,"[Basic] (3), Flip Taerinar >>> Weapons you control have +2 ATK this turn."); Object.assign(CARDS[30062],{set:74,num:1,rarity:'Uncommon'});   // Typzeile ohne „Health“ (OCR) – von setgen übersehen, von Hand
 H(30071,"Edaan of the Exodar",28,'Shaman','Alliance',null,"On your turn: (1), Flip Edaan >>> Edaan heals 3 damage from target hero or ally."); Object.assign(CARDS[30071],{set:75,num:1,rarity:'Hero'});
 H(30072,"Vaaros the Venerable",28,'Shaman','Alliance',null,"[Basic] (3), Flip Vaaros >>> Target ally has +3 ATK this turn."); Object.assign(CARDS[30072],{set:75,num:1,rarity:'Uncommon'});
 H(30081,"Gazriz of Gnomeregan",28,'Warlock','Alliance',null,"On your turn: (3), Flip Gazriz >>> Gazriz deals two shadow damage to target ally and heals 1 damage from himself for each damage dealt this way."); Object.assign(CARDS[30081],{set:76,num:1,rarity:'Hero'});
@@ -46,6 +47,7 @@ const OCR31_class = {
 30051:["Hero—Draenei Priest, 26 Health", "On your turn: (4), Flip Kaave >>> Kaave heals 3 damage from each hero and ally you control."],
 30052:["Hero—Human Priest, 26 Health", "[Basic] (1), Flip Skyler >>> Skyler heals 3 damage from target ally you control."],
 30061:["Hero—Worgen Rogue, 27 Health", "On your turn: (4), Flip Elycia >>> Target hero or ally has +2 ATK and Stealth this turn. (It can't be protected against.)"],
+30062:["Hero—Night Elf Rogue, 27 Health","[Basic] (3), Flip Taerinar >>> Weapons you control have +2 ATK this turn."],   // OCR: „27“ ohne „Health“
 30071:["Hero—Draenei Shaman, 28 Health", "On your turn: (1), Flip Edaan >>> Edaan heals 3 damage from target hero or ally."],
 30072:["Hero—Draenei Shaman, 28 Health", "[Basic] (3), Flip Vaaros >>> Target ally has +3 ATK this turn."],
 30081:["Hero—Gnome Warlock, 28 Health", "On your turn: (3), Flip Gazriz >>> Gazriz deals two shadow damage to target ally and heals 1 damage from himself for each damage dealt this way."],

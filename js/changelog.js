@@ -89,8 +89,10 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-05', [
-            ['Die 30 Helden der Klassen-Decks (Alliance/Horde, je Klasse) sind jetzt spielbar, z. B. Kamu of Thunder Bluff, Baron Blackwood und Haku, Son of Morning.',
-             'The 30 heroes of the class decks (Alliance/Horde, one deck per class) are now playable, e.g. Kamu of Thunder Bluff, Baron Blackwood and Haku, Son of Morning.'],
+            ['Neue Helden-Decks: Hogger (mit Muzzle), Murkdeep, Jaina Proudmoore, Elderlimb und Dark Lady Sylvanas Windrunner. Außerdem fehlten Despair (Betrayal) und Power Word: Preservation (Worldbreaker) – jetzt im Spiel.',
+             'New hero decks: Hogger (with Muzzle), Murkdeep, Jaina Proudmoore, Elderlimb and Dark Lady Sylvanas Windrunner. Despair (Betrayal) and Power Word: Preservation (Worldbreaker) were missing – now in the game.'],
+            ['Die 31 Helden der Klassen-Decks (Alliance/Horde, je Klasse) sind jetzt spielbar, z. B. Kamu of Thunder Bluff, Baron Blackwood und Haku, Son of Morning.',
+             'The 31 heroes of the class decks (Alliance/Horde, one deck per class) are now playable, e.g. Kamu of Thunder Bluff, Baron Blackwood and Haku, Son of Morning.'],
             ['Neue Loot-Sets Timewalkers Justice/Crafted und Aftermath Justice/Crafted: 35 Karten (u. a. The Last Relic of Argus, Puzzle Box of Yogg-Saron, Crystalline Brimstone Ring). Voodoo Figurine und Puzzle Box sind mit ⚠ markiert.',
              'New loot sets Timewalkers Justice/Crafted and Aftermath Justice/Crafted: 35 cards (including The Last Relic of Argus, Puzzle Box of Yogg-Saron, Crystalline Brimstone Ring). Voodoo Figurine and Puzzle Box are marked with ⚠.'],
             ['Neues Set Timewalkers: alle 29 Helden spielbar. Außerdem fehlte die Quest Archival Purposes (War of the Ancients) – jetzt im Spiel.',

@@ -46,6 +46,9 @@ FX[30052] = basic31(tr('Heilt 3 an eigenem Ally'), 1, { slots: slotAlly(tr('Eige
 // Elycia of Gilneas: Ziel +2 ATK und Stealth in diesem Zug
 FX[30061] = mt31(tr('Ziel +2 ATK und Stealth'), 4, { slots: slotChar(tr('Ziel'), false),
     resolve: (s, it) => { const t = T1(s, it); if (!t) return; addTM(t, { k: 'atk', v: 2, turn: s.turn }); addTM(t, { k: 'stealth', turn: s.turn }); } });
+// Taerinar, Fang of Goldrinn: eigene Waffen +2 ATK in diesem Zug
+WATK_MODS.push((s, w) => { if (!s.pe || !s.pe.length) return 0; const pid = ctrlOf(s, w); return pid ? pes(s, pid, 'watk31').reduce((n, m) => n + m.v, 0) : 0; });
+FX[30062] = basic31(tr('Eigene Waffen +2 ATK'), 3, { resolve: (s, it) => addPE(s, it.pl, { k: 'watk31', v: 2 }) });
 // Edaan of the Exodar: heilt 3 an Ziel-Held oder -Ally
 FX[30071] = mt31(tr('Heilt 3 an Ziel'), 1, { slots: slotChar(tr('Ziel'), false), resolve: (s, it) => { const t = T(it)[0]; if (t) heal(s, heroOf(s, it.pl).uid, t, 3); } });
 // Vaaros the Venerable: Ziel-Ally +3 ATK in diesem Zug

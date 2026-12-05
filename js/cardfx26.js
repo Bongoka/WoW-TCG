@@ -903,6 +903,12 @@ FX[25178] = { powers: [actPow('bfg', tr('Ziel-Ally erschöpfen'), { cost: 3, slo
 FX[25179] = { powers: [actPow('watch', tr('Oberste Karte aufdecken (Schaden verhindern)'), { cost: 2,
     resolve: (s, it) => { const p = me(s, it.pl); if (!p.deck.length) return; const id = p.deck[p.deck.length - 1], n = CARDS[id].cost || 0; L(s, tr`👁 Moroes' Lucky Pocket Watch: ${CARDS[id].name}`, '', it.pl); fxReveal(s, it.pl, id, "Moroes' Lucky Pocket Watch");
         addTM(heroOf(s, it.pl), { k: 'shield', v: n, once: true, turn: s.turn }); } })] };
+// Despair: Kampfschaden deines Helden mit dieser Waffe an einem Helden → dessen Controller deckt die obersten drei auf; +1-ATK-Zähler je aufgedecktem Ally, dann alle in den Friedhof ihres Besitzers
+FX[25290] = { on: { damaged: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); if (d.combat && d.amt > 0 && t && t.type === 'Hero' && (d.weapon === c.uid || (d.weapons || []).includes(c.uid))) trig(s, { id: 25290, k: 'go', a: { opp: ctrlOf(s, t), uid: c.uid } }); } },
+    k: { go: (s, a) => { const p = me(s, a.opp); if (!p) return; const n = Math.min(3, p.deck.length); if (!n) return; const ids = p.deck.splice(p.deck.length - n, n).reverse();
+        L(s, tr`👁 Despair: ${ids.map(id => CARDS[id].name).join(', ')}`, '', a.opp); fxReveal(s, a.opp, ids, 'Despair');
+        const w = findCharacter(s, a.uid), k = ids.filter(id => isAllyCard(CARDS[id])).length; if (w && k) addCounter(s, w, 'atk1', k);
+        ids.forEach(id => p.graveyard.push(makeCardInst(id, false, p.deckOwner || a.opp))); } } };
 // Fool's Bane: (1) mehr je Karte in gegnerischen Händen
 FX[25180] = { selfCost: (s, pid) => foePids(s, pid).reduce((n, i) => n + me(s, i).hand.length, 0) };
 // Dual Wield auf Waffen

@@ -411,6 +411,8 @@ FX[14075] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, 
 FX[14077] = { slots: (s, pid) => [{ label: tr('Ziel-Fähigkeit'), cands: targetCands(s, pid, { ability: true }), harm: true }],
     resolve: (s, it) => { const t = T1(s, it); if (!t) return; const pid = ctrlOf(s, t); if (destroy(s, t)) q(s, { op: 'call', k: 'E:discard', a: { pid, n: 1, src: 'Oppress' } }); } };
 // Power Word: Shelter: "Attach to target ally. Ongoing: Prevent all damage that would be dealt to attached ally. <p> At end of turn, destroy this ability."
+// Power Word: Preservation: an Ziel-Ally anhängen, -3 / +3
+FX[14078] = { slots: slotAlly(tr('Ziel-Ally'), false), resolve: attachTo16, aura: attachAura(-3, 3) };
 FX[14079] = { slots: slotAlly(tr('Ziel-Ally'), false), resolve: attachTo16, aura: { prevent: (s, src, sp, t, from, o, amt) => !!src.attachedTo && t.uid === src.attachedTo ? amt : 0 },
     on: { endOfTurn: (s, c) => trig(s, { id: 14079, k: 'pop', a: { uid: c.uid } }) }, k: { pop: (s, a) => { const c = findCharacter(s, a.uid); if (c) destroy(s, c); } } };
 // Psychic Wail: "Target player puts an ally he controls into its owner's hand. <p> Stash: Exhaust target resource."
