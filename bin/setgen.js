@@ -40,6 +40,7 @@ const SETS = {
     // Sets aus der Card Reference 2013 (docs/wow_ocr_130305.txt)
     'Elements':           { set: 55, base: 19000, file: 20, folder: 'elements', prefix: 'ELEMENTS', tokens: 19501 },
     'Twilight':           { set: 56, base: 20000, file: 21, folder: 'twilight', prefix: 'TWILIGHT', tokens: 20501 },
+    'Throne':             { set: 57, base: 21000, file: 22, folder: 'throne', prefix: 'THRONE', tokens: 21501 },
 };
 const CODE_NAMES = ['Azeroth', 'Dark Portal', 'Outland', 'Legion', 'Betrayer', 'Illidan', 'Drums', 'Gladiators', 'Honor', 'Scourgewar', 'Wrathgate', 'Icecrown', 'Worldbreaker',
     'Class', 'Citadel Raid', 'Citadel', 'Black Temple Raid', 'Black Temple', 'Onyxia', 'Molten Core', 'Magtheridon', 'Naxxramas', 'Knight', 'Crafted', 'Winter Veil', 'Grand Melee',
@@ -108,7 +109,7 @@ function parseOCRFile(file) {
 function joinLine(a, l) { if (!a) return l; if (/[A-Za-z]-$/.test(a) && /^[A-Z]/.test(l)) return a + l; return a + ' ' + l; }
 // Kopf "Name, Kosten, Klassen/Fraktion" zerlegen
 function splitHead(c) {
-    const parts = c.head.split(/,\s*/);
+    const parts = c.head.split(/,\s*/).flatMap(x => { const m = x.match(/^(\d+) (Alliance|Horde|Neutral)$/); return m ? [m[1], m[2]] : [x]; });   // OCR-Fehler: "Kelena Ashford, 3 Horde" (Komma fehlt)
     let cost = null, who = [];
     const isWho = x => /^(Alliance|Horde|Neutral)$/.test(x) || /^(Dr|Hu|Ma|Pa|Pr|Ro|Sh|Wa|Lo|Dk)+$/.test(x) || /^(Druid|Hunter|Mage|Paladin|Priest|Rogue|Shaman|Warlock|Warrior|Death Knight)$/.test(x);
     while (parts.length > 1 && isWho(parts[parts.length - 1])) who.unshift(parts.pop());
@@ -117,8 +118,8 @@ function splitHead(c) {
 }
 
 // ---------------------------------------------------------------- Engine laden (Kartendaten bzw. alles)
-const CARD_FILES = ['i18n_en', 'i18n', 'utils', 'cards', 'cards2', 'cards3', 'cards4', 'cards5', 'cards6', 'cards7', 'cards8', 'cards9', 'cards10', 'cards11', 'cards12', 'cards13', 'cards14', 'cards15', 'cards16', 'cards17', 'cards18', 'cards19', 'cards20', 'cards21'];
-const FX_FILES = ['decks', 'state', 'engine', 'cardfx', 'cardfx2', 'cardfx3', 'cardfx4', 'cardfx5', 'cardfx6', 'cardfx7', 'cardfx8', 'cardfx9', 'cardfx10', 'cardfx11', 'cardfx12', 'cardfx13', 'cardfx14', 'cardfx15', 'cardfx16', 'cardfx17', 'cardfx19', 'cardfx20', 'cardfx21', 'raid', 'raid_mc', 'dungeon', 'dungeon_sfk', 'dungeon_sm', 'dungeon_wc', 'dungeon_scholo', 'ai', 'simcore', 'coach', 'tests'];
+const CARD_FILES = ['i18n_en', 'i18n', 'utils', 'cards', 'cards2', 'cards3', 'cards4', 'cards5', 'cards6', 'cards7', 'cards8', 'cards9', 'cards10', 'cards11', 'cards12', 'cards13', 'cards14', 'cards15', 'cards16', 'cards17', 'cards18', 'cards19', 'cards20', 'cards21', 'cards22'];
+const FX_FILES = ['decks', 'state', 'engine', 'cardfx', 'cardfx2', 'cardfx3', 'cardfx4', 'cardfx5', 'cardfx6', 'cardfx7', 'cardfx8', 'cardfx9', 'cardfx10', 'cardfx11', 'cardfx12', 'cardfx13', 'cardfx14', 'cardfx15', 'cardfx16', 'cardfx17', 'cardfx19', 'cardfx20', 'cardfx21', 'cardfx22', 'raid', 'raid_mc', 'dungeon', 'dungeon_sfk', 'dungeon_sm', 'dungeon_wc', 'dungeon_scholo', 'ai', 'simcore', 'coach', 'tests'];
 function loadEngine(full, extraCards = [], extraFx = []) {
     globalThis.window = globalThis; globalThis.alert = () => {};
     globalThis.localStorage = { getItem: () => null, setItem: () => {} };
@@ -157,11 +158,12 @@ const whoClass = who => who.find(w => CLASS_NAMES.includes(w)) || null;
 const paras = t => t.split(/\s*<p>\s*/).map(x => x.trim()).filter(Boolean);
 const noRem = t => { let x = t, y; do { y = x; x = x.replace(/\s*\([^()]*\)/g, ''); } while (x !== y); return x.trim(); };
 // Schlüsselwort-Absätze ("Protector", "Protector, Assault 1, Mend 2", "Stealth (…)") → Flags der Kartendaten
-const KW_FLAGS = { 'Protector': 'protector', 'Ferocity': 'ferocity', 'Elusive': 'elusive', 'Stealth': 'stealth', 'Long-Range': 'longRange', 'Untargetable': 'untargetable' };
+const KW_FLAGS = { 'Protector': 'protector', 'Ferocity': 'ferocity', 'Elusive': 'elusive', 'Stealth': 'stealth', 'Long-Range': 'longRange', 'Untargetable': 'untargetable', 'Smash': 'smash' };
+const KW_OTHER = ['Eternal', 'Enrage', 'Delve'];   // Schlüsselwörter ohne Datenflag (Verhalten in FX) – stören die Erkennung der übrigen nicht
 function kwFlags(text, ex) {
     for (const p of paras(text)) {
         const parts = noRem(p).split(/,\s*/);
-        if (!parts.every(x => KW_FLAGS[x] || /^(Assault|Mend) \d+$/.test(x) || /^(Arcane|Fire|Frost|Nature|Shadow|Holy) Resistance$/.test(x))) continue;
+        if (!parts.every(x => KW_FLAGS[x] || KW_OTHER.includes(x) || /^(Assault|Mend) \d+$/.test(x) || /^(Arcane|Fire|Frost|Nature|Shadow|Holy) Resistance$/.test(x))) continue;
         for (const x of parts) { if (KW_FLAGS[x]) ex[KW_FLAGS[x]] = true; const m = x.match(/^(Assault|Mend) (\d+)$/); if (m) ex[m[1].toLowerCase()] = +m[2]; }
     }
 }
@@ -169,7 +171,7 @@ function reqFlags(text, ex) {
     const p0 = paras(text);
     for (const p of p0) {
         let m = p.match(/^(.+?) Hero Required$/); if (!m) continue;
-        if (TALENTS.includes(m[1])) ex.talentReq = m[1]; else if (RACES.includes(m[1])) ex.raceReq = m[1]; else if (m[1] === 'Scourge') ex.scourge = true;
+        if (TALENTS.includes(m[1])) ex.talentReq = m[1]; else if (RACES.includes(m[1])) ex.raceReq = m[1]; else if (m[1] === 'Scourge') ex.scourge = true; else if (m[1] === 'Monster') ex.monsterReq = true;
     }
     const r = p0.map(noRem).find(p => /^[A-Z][\w' -]* Reputation$/.test(p)); if (r) ex.reputation = r.replace(/ Reputation$/, '');
     // "Feral Talent (You can't put Balance Talents or Restoration Talents in your deck.)" (Card Reference 2013): Deckbau-Regel CR 100.2c
@@ -187,7 +189,8 @@ function genCard(e, id, setNo, codeEntry) {
     if (e.cost === 'X' || /\+X$/.test(e.cost || '')) ex.xCost = true;
     reqFlags(text, ex);
     let src = null, m;
-    let t = tl.replace(/^Arena /, '').replace(/^Basic /, '');   // Basic: nur Spielzeitpunkt wie normale Karten (CR Glossar „Basic“)
+    let t = tl.replace(/^Arena /, '').replace(/^Basic /, '').replace(/ \[Health\]?$/, ' Health');   // "6 [Health]" (Clamps)   // Basic: nur Spielzeitpunkt wie normale Karten (CR Glossar „Basic“)
+    if (/^Monster /.test(t)) { t = t.replace(/^Monster /, ''); ex.monster = true; }   // Monster-Tag (Throne of the Tides), kein Ally-Typ (CR 202.4)
     if (/^Scourge Ally—/.test(t)) { t = t.replace(/^Scourge /, ''); ex.scourge = true; }
     if (/^Scourge Master Hero—/.test(t)) { t = t.replace(/^Scourge /, ''); ex.scourge = true; }
     if (/^Instant (Ally|Master Hero)—/.test(t)) { t = t.replace(/^Instant /, ''); ex.instant = true; }
@@ -462,14 +465,15 @@ function findTokens(entries, base) {
         let desc = m[4].trim(), faction = 'Neutral', unique = false;
         const f = desc.match(/^\[(ALLIANCE|HORDE|Alliance|Horde)\] /); if (f) { faction = f[1][0] + f[1].slice(1).toLowerCase(); desc = desc.slice(f[0].length); }
         if (/^Unique /.test(desc)) { unique = true; desc = desc.slice(7); }
+        let monster = false; if (/ Monster$/.test(desc)) { monster = true; desc = desc.replace(/ Monster$/, ''); }   // "Demon Skull Monster": Monster ist Tag, kein Ally-Typ (CR 202.4)
         const words = desc.split(' '), last = words[words.length - 1], cls = CLASS_NAMES.includes(last) ? last : '';
         const name = m[5] || (cls ? words.slice(0, -1).join(' ') || desc : desc);
         const kws = (m[6] || '').split(/,? and |, /).filter(Boolean);
-        const key = [name, m[1], m[2], m[3], faction, kws.join('+')].join('|'); if (seen[key]) { seen[key].from.push(e.name); continue; }
+        const key = [name, m[1], m[2], m[3], faction, kws.join('+'), monster].join('|'); if (seen[key]) { seen[key].from.push(e.name); continue; }
         const dtx = m[2] === 'MELEE' ? 'Melee' : Dt(m[2].toLowerCase());
-        const old = m[1] !== 'X' && m[3] !== 'X' && Object.values(CARDS).find(c => c.isToken && c.type === 'Ally' && c.name === name && c.atk === +m[1] && c.hp === +m[3] && c.atkType === dtx && (c.faction || 'Neutral') === faction && (c.text || '') === kws.join(', '));
+        const old = m[1] !== 'X' && m[3] !== 'X' && Object.values(CARDS).find(c => c.isToken && c.type === 'Ally' && c.name === name && c.atk === +m[1] && c.hp === +m[3] && c.atkType === dtx && (c.faction || 'Neutral') === faction && (c.text || '') === kws.join(', ') && !!c.monster === monster);
         if (old) { seen[key] = { id: old.id, reuse: true, name, from: [e.name] }; out.push(seen[key]); continue; }
-        const tok = { id: base + out.filter(t => !t.reuse).length, name, atk: m[1] === 'X' ? 0 : +m[1], atkType: m[2] === 'MELEE' ? 'Melee' : Dt(m[2].toLowerCase()), hp: m[3] === 'X' ? 0 : +m[3], faction, race: cls ? words.slice(0, -1).join(' ') : desc, allyClass: cls, unique, kws, x: m[1] === 'X' || m[3] === 'X', from: [e.name] };
+        const tok = { id: base + out.filter(t => !t.reuse).length, name, atk: m[1] === 'X' ? 0 : +m[1], atkType: m[2] === 'MELEE' ? 'Melee' : Dt(m[2].toLowerCase()), hp: m[3] === 'X' ? 0 : +m[3], faction, race: cls ? words.slice(0, -1).join(' ') : desc, allyClass: cls, unique, monster, kws, x: m[1] === 'X' || m[3] === 'X', from: [e.name] };
         seen[key] = tok; out.push(tok);
     }
     return out;
@@ -477,7 +481,7 @@ function findTokens(entries, base) {
 function tokenSrc(t) {
     const kw = t.kws.map(k => KW_FLAGS[k]).filter(Boolean);
     const o = [`id: ${t.id}`, `name: ${J(t.name)}`, `type: 'Ally'`, 'cost: 0', `atk: ${t.atk}`, `hp: ${t.hp}`, `atkType: '${t.atkType}'`, `faction: '${t.faction}'`, `race: ${J(t.race)}`,
-        ...(t.allyClass ? [`allyClass: '${t.allyClass}'`] : []), `allyTypes: ${J([...t.race.split(' '), ...(t.allyClass ? [t.allyClass] : [])])}`, `text: ${J(t.kws.join(', '))}`, ...kw.map(k => `${k}: true`), ...(t.unique ? ['unique: true'] : []), 'isToken: true'];
+        ...(t.allyClass ? [`allyClass: '${t.allyClass}'`] : []), `allyTypes: ${J([...t.race.split(' '), ...(t.allyClass ? [t.allyClass] : [])])}`, `text: ${J(t.kws.join(', '))}`, ...kw.map(k => `${k}: true`), ...(t.unique ? ['unique: true'] : []), ...(t.monster ? ['monster: true'] : []), 'isToken: true'];
     return `    ${t.id}: { ${o.join(', ')} },   // ${t.from.slice(0, 3).join(', ')}${t.x ? ' – X/X: Werte setzt die Karte (von Hand)' : ''}${t.kws.some(k => !KW_FLAGS[k]) ? ' – Schlüsselwort prüfen: ' + t.kws.join(', ') : ''}`;
 }
 

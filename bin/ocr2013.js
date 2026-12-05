@@ -69,10 +69,10 @@ function split(e) {
     let tl, mm;
     const upTo = re => { const x = rest.match(re); return x ? x[0] : null; };
     const pre = (rest.match(/^(?:(?:Arena|Scourge|Instant|Master|Monster|Basic)\s+)*/) || [''])[0], core = rest.slice(pre.length);
-    if (/^(?:Hero|Ally|Ability Ally|Equipment Ally)—/.test(core)) tl = upTo(/^.*?\bHealth\b/) || (/^Hero—/.test(core) && upTo(/^.*?, \d+(?= \[)/));
+    if (/^(?:Hero|Ally|Ability Ally|Equipment Ally)—/.test(core)) tl = upTo(/^.*?\bHealth\b\]?/) || (/^Hero—/.test(core) && upTo(/^.*?, \d+(?= \[)/));
     else if (/^Equipment—(?:1H |2H )?Weapon—/.test(core)) { tl = upTo(/^.*?\bStrike\b/); const h = upTo(/^.*?\bHealth\b/); if (h && (!tl || h.length < tl.length)) tl = h, warn.push(head + ': Waffe mit «Health» (Druckfehler der Card Reference)'); }
     else if (/^Equipment—Armor/.test(core)) tl = upTo(/^.*?\bDEF\b/);
-    else if (/^Equipment—Item/.test(core)) tl = upTo(/^.*?Equipment—Item[^()]*?\(\d\)(?:, \d+ DEF)?/) || upTo(/^.*?Equipment—Item(?:, [A-Z][a-z]+)*/);
+    else if (/^Equipment—Item/.test(core)) tl = upTo(/^.*?Equipment—Item[^()<]*?\(\d\)(?:, \d+ DEF)?/) || upTo(/^.*?Equipment—Item(?:—[A-Z][a-z]+)?(?:, [A-Z][a-z]+)*/);   // nicht über <p> hinweg (Throwing Starfish), Untertyp "—Potion"
     else if (/^Ability(?:—|\s|$)/.test(core)) {
         // erster Untertyp immer, weitere bis zum ersten Wort, das keiner ist ("Frost Talent", "Traitor (…)", "Finishing Move" beginnen schon den Text)
         const words = core.split(' ');

@@ -8,6 +8,8 @@
 // ============================================================================
 const CHANGELOG = {
     top: [
+        ['2026-12-05', 'Neues Set: Throne of the Tides (261 Karten) – Monster-Helden und -Allies (Murlocs, Ogres, Naga, Gesichtslose), Delve, Empower, Eternal, Enrage und Smash, Neptulon, Ozumat und die Bottled-Tränke',
+                       'New set: Throne of the Tides (261 cards) – Monster heroes and allies (Murlocs, Ogres, Naga, Faceless), Delve, Empower, Eternal, Enrage and Smash, Neptulon, Ozumat and the Bottled potions'],
         ['2026-12-01', 'Neu: Classic-Stil – die ganze Oberfläche im Look der alten offiziellen WoW-TCG-Website von 2007, mit FAQ-Seite. Umschalten in den Optionen unter Darstellung',
                        'New: Classic style – the whole interface in the look of the old official WoW TCG website from 2007, with an FAQ page. Switch it in the options under Display'],
         ['2026-12-01', 'Neues Set: Twilight of the Dragons (210 Karten) – Deathwing the Destroyer, Dragonkin-Farben, Elementar-Aszendenten, „Twisted“-Karten mit Zerstören als Zusatzkosten und die drei Loot-Karten',
@@ -74,6 +76,10 @@ const CHANGELOG = {
                        'First version: Heroes of Azeroth against the CPU'],
     ],
     days: [
+        ['2026-12-05', [
+            ['Neues Set Throne of the Tides: alle 261 Karten spielbar (Toshe Chaosrender kann noch keine gegnerischen Quests abschließen, Ozumat reagiert nur auf Ziele beim Spielen). Neu: „Monster Hero Required“, Invincible auch als Dauereffekt (macht auch unangreifbar für Ziele)',
+             'New set Throne of the Tides: all 261 cards playable (Toshe Chaosrender can\'t complete opposing quests yet, Ozumat only reacts to targets chosen while playing). New: “Monster Hero Required”, Invincible also as a continuous effect (also makes the card untargetable)'],
+        ]],
         ['2026-12-03', [
             ['Status-Symbole auf Karten im Spiel: Betäubte Karten (Hammer of Justice, Thud!, Gouge, Entangling Roots …) sind grau mit 💫 und zeigen, wie lange (1 = nächster Bereit-Schritt, ∞ = solange der Effekt wirkt); dazu kleine Symbole für „kann nicht angreifen/beschützen“, „muss angreifen“, verlorene Kräfte, Schadensschild, unzerstörbar, nicht anvisierbar u. a. (⌛ = bis Zugende). Erklärung beim Vergrößern der Karte',
              'Status icons on cards in play: stunned cards (Hammer of Justice, Thud!, Gouge, Entangling Roots …) are greyed out with 💫 and show how long (1 = next ready step, ∞ = while the effect lasts); plus small icons for can\'t attack/protect, must attack, lost powers, damage shield, indestructible, untargetable and more (⌛ = until end of turn). Explained when you zoom the card'],

@@ -452,6 +452,7 @@ function untargetableBy(s, c, byPid) {
     const pid = ctrlOf(s, c); if (!pid) return false;
     const l = locate(s, c.uid); if (!l || !isInPlayZone(l.zone)) return false;
     if (kwHas(s, c, 'untargetable')) return true;                                         // Untargetable (alle Spieler)
+    if (isInvincible(s, c)) return true;                                                  // Invincible (CR Glossar): "can't … be targeted"
     if (pid === byPid || (s.pids && byPid && !isFoePid(s, pid, byPid))) return false;     // die folgenden gelten nur gegen Gegner (Mitspieler im Raid nicht)
     if (hasTM(s, c, 'spellshield')) return true;                                          // Divine Shield / Veil of Night
     if (c.type === 'Weapon' && countCtrl(s, pid, 300) > 0) return true;                   // Stronghold Gauntlets
@@ -669,7 +670,7 @@ const GY_ROUTE = [];      // (s, Karte) => Array: eigener Friedhof statt des Fri
 function leavePlay(s, c, dest = 'graveyard', info = {}) {
     const l = locate(s, c.uid); if (!l || !isInPlayZone(l.zone)) return false;
     if (info.cause !== 'damage' && info.cause !== 'limit' && kwHas(s, c, 'forsaken') && !((c.damage || 0) >= hpOf(s, c))) { L(s, tr`${c.name} kann das Spiel nicht verlassen (Will of the Forsaken).`, '', l.pid); return false; }
-    if (info.cause !== 'limit' && hasTM(s, c, 'invincible')) { L(s, tr`${c.name} kann das Spiel nicht verlassen (Invincible).`, '', l.pid); return false; }   // Invincible (CR Glossar)
+    if (info.cause !== 'limit' && isInvincible(s, c)) { L(s, tr`${c.name} kann das Spiel nicht verlassen (Invincible).`, '', l.pid); return false; }   // Invincible (CR Glossar)
     if (LEAVE_BLOCK.some(f => f(s, c, dest, info))) return false;                         // Raid: Minions/Ally-Tokens des Bosses verlassen das Spiel nur durch Zerstörung
     if (info.destroyed) for (const f of DESTROY_PRE) f(s, c);
     const p = getPlayer(s, l.pid);
@@ -740,7 +741,9 @@ function removeFromGame(s, c) { if (cantLeavePlay(s, c) || auraAny(s, 'noRemove'
 const INDESTR = [];   // (s, Karte) => true: kann nicht zerstört werden (Raid: Majordomo Executus hat keine Lebenspunkte)
 function isIndestructible(s, c) { return hasTM(s, c, 'indestructible') || !!auraAny(s, 'kw', c, 'indestructible') || (INDESTR.length > 0 && INDESTR.some(f => f(s, c))); }
 // Will of the Forsaken / Invincible-artige Effekte (FX.aura.kw 'cantLeave')
-function cantLeavePlay(s, c) { return hasTM(s, c, 'invincible') || !!auraAny(s, 'kw', c, 'cantLeave'); }   // Invincible (CR Glossar): "can't leave play, be targeted, or be dealt damage"
+// Invincible als "this turn"-Modifikator oder als Dauereffekt (Mindbender Ghur'sha, Set Throne: auraAny kw 'invincible')
+function isInvincible(s, c) { return hasTM(s, c, 'invincible') || (isAllyLike(c) || c.type === 'Hero' ? !!auraAny(s, 'kw', c, 'invincible') : false); }
+function cantLeavePlay(s, c) { return isInvincible(s, c) || !!auraAny(s, 'kw', c, 'cantLeave'); }   // Invincible (CR Glossar): "can't leave play, be targeted, or be dealt damage"
 function bounce(s, c) { L(s, tr`↩ ${c.name}`, '', pidOf(s, c)); return leavePlay(s, c, 'hand', { destroyed: false }); }
 
 // Kontrolle wechseln (Mind Control, Helwen, Infernal, Barak)
@@ -1008,7 +1011,7 @@ function stateBased(s) {
 function flushBatch(s) { if (s._batch && s._batch.length) { s.queue.unshift(...s._batch); s._batch = []; } }
 EK.placeFaceUp = (s) => { const r = s.resPrep; s.resPrep = null; if (!r) return; const p = getPlayer(s, r.pid), c = r.card;
     s.chain.push({ kind: 'resource', id: newUid('r_'), pl: p.id, res: c, faceUp: true, exh: !!r.exh, srcId: c.id, srcName: c.name, label: tr('Ressource') });
-    L(s, tr`Ressource: ${c.name}`, '', p.id); if (!r.extra) evt(s, 'handLeft', { pid: p.id, uid: c.uid }); s.win = linkWindow(s, p.id, s.win); flushBatch(s); };
+    L(s, tr`Ressource: ${c.name}`, '', p.id); evt(s, 'resFaceUp', { pid: p.id, uid: c.uid, id: c.id }); if (!r.extra) evt(s, 'handLeft', { pid: p.id, uid: c.uid }); s.win = linkWindow(s, p.id, s.win); flushBatch(s); };
 EK.keepLocation = (s, a, uid) => { locsOf(getPlayer(s, a.pid)).forEach(r => { if (r.card.uid !== uid) { r.faceUp = false; L(s, tr`${r.card.name} wird verdeckt umgedreht (nur eine offene Location).`, '', a.pid); } }); };
 EK.limitDestroy = (s, a, uid) => { const c = findCharacter(s, uid); if (c && c.type === 'Hero') { pes(s, ctrlOf(s, c), 'heroForm').forEach(m => { m.ended = true; }); return; } if (c) leavePlay(s, c, 'graveyard', { destroyed: true, cause: 'limit' }); };
 // "Cards everywhere are Unique" (Eitrigg, Set wrathgate): (s) => true
@@ -1525,13 +1528,14 @@ function extraPayers(p) {
 }
 function extraPayersBase(p) {
     const ong = id => (p.ongoing || []).some(o => o.id === id && !o.attachedTo), al = id => p.allies.some(a => a.id === id);
-    const r7030 = ong(7030), r10100 = al(10100), r13167 = al(13167), r13026 = (p.ongoing || []).some(o => o.id === 13026);
-    if (!r7030 && !r10100 && !r13167 && !r13026) return [];
+    const r7030 = ong(7030), r10100 = al(10100), r13167 = al(13167), r13026 = (p.ongoing || []).some(o => o.id === 13026), r21124 = al(21124);
+    if (!r7030 && !r10100 && !r13167 && !r13026 && !r21124) return [];
     const out = new Set();
     if (r7030) { out.add(p.hero); p.allies.filter(a => !a.isToken && !a.isTotem).forEach(a => out.add(a)); }
     if (r10100) out.add(p.hero);
     if (r13167) [p.hero, ...p.allies].filter(c => (c.type === 'Hero' ? c.class === 'Hunter' : (c.allyClass === 'Hunter' || (c.allyTypes || []).includes('Hunter')))).forEach(c => out.add(c));
     if (r13026) [...(p.ongoing || []), ...p.allies.filter(a => a.isTotem)].forEach(c => out.add(c));
+    if (r21124) p.allies.filter(a => hasType(a, 'Peasant')).forEach(c => out.add(c));   // Militia Commander Balor (Throne)
     return [...out].filter(c => !c.exhausted);
 }
 function getReadyRes(p) { return p.resources.filter(r => !r.exhausted).length + extraPayers(p).length; }
@@ -1596,7 +1600,8 @@ function heroReqOk(hero, card) {
     if (card.factionReq && hero.faction !== card.factionReq) return false;
     if (card.loyalReq && hero.talent === 'Traitor') return false;                       // "Loyal Hero Required" (Set illidan): kein Traitor-Held
     if (card.classReq && !card.classReq.includes(hero.class) && !(card.scourgeOr && hero.scourge)) return false;   // "[Hunter], [Mage] … Hero Required", "Scourge or [Death Knight] Hero Required" (Sets scourgewar/icecrown)
-    if (card.scourgeReq && !hero.scourge) return false;                                   // "Scourge Hero Required" (Set icecrown)
+    if (card.scourgeReq && !hero.scourge) return false;
+    if (card.monsterReq && !hero.monster) return false;                                  // "Monster Hero Required" (Set Throne: Commander Ulthok)                                   // "Scourge Hero Required" (Set icecrown)
     if (card.profReq && typeof profsOf === 'function' && !profsOf(hero).includes(card.profReq)) return false;   // "<Beruf> Hero Required" (Drums of War Crafted)
     return true;
 }
@@ -1673,7 +1678,7 @@ function canPlayCard(s, pid, card, opts = {}) {
     if (!card || card.type === 'Quest' || card.type === 'Location' || card.type === 'Hero') return tr('Diese Karte kann nicht gespielt werden');
     if (!cardMatchesPlayer(card, p)) return tr`Karte passt nicht zu ${p.hero.name}`;
     if (cantPlayCards(s, pid)) return tr('Du kannst in diesem Zug keine Karten spielen (Fang of the Crystal Spider)');
-    if (!heroReqOk(deckHeroOf(p), card)) return `${card.raceReq || card.factionReq} Hero Required`;
+    if (!heroReqOk(deckHeroOf(p), card)) return `${card.raceReq || card.factionReq || (card.monsterReq ? 'Monster' : '')} Hero Required`;
     const blk = playBlocked(s, pid, card); if (blk) return blk;
     const inst = isInstantFor(s, p, card);
     if (!inst && !canActMain(s, pid)) return tr('Nur in deiner Aktionsphase bei leerer Kette');
@@ -1844,7 +1849,7 @@ function doAction(s, a, pid) {
             // unterbrechen kann man sie nicht (711.3) – sie heißt deshalb "res" statt "card". Ins Spiel kommt sie beim Auflösen.
             s.chain.push({ kind: 'resource', id: newUid('r_'), pl: p.id, res: c, faceUp: !!a.faceUp, srcId: a.faceUp ? c.id : null,
                 srcName: a.faceUp ? c.name : tr('Verdeckte Karte'), label: tr('Ressource') });
-            if (a.faceUp) L(s, tr`Ressource: ${c.name}`, '', p.id);                            // verdeckte Ressourcen zeigt das Spielfeld
+            if (a.faceUp) { L(s, tr`Ressource: ${c.name}`, '', p.id); evt(s, 'resFaceUp', { pid: p.id, uid: c.uid, id: c.id }); }   // verdeckte Ressourcen zeigt das Spielfeld; resFaceUp: Severed Visionary Tentacle (Set Throne)
             if (isReal(s) && typeof sfx !== 'undefined') sfx.play('play');
             if (!a.fromDeckTop) evt(s, 'handLeft', { pid: p.id, uid: c.uid });                                        // Evocation
             s.win = linkWindow(s, p.id, s.win);
@@ -1884,7 +1889,7 @@ function canPlayImmediately(s, pid, card, o = {}) {
     if (!card || card.type === 'Quest' || card.type === 'Location' || card.type === 'Hero') return tr('Diese Karte kann nicht gespielt werden');
     if (!cardMatchesPlayer(card, p)) return tr`Karte passt nicht zu ${p.hero.name}`;
     if (cantPlayCards(s, pid)) return tr('Du kannst in diesem Zug keine Karten spielen (Fang of the Crystal Spider)');
-    if (!heroReqOk(deckHeroOf(p), card)) return `${card.raceReq || card.factionReq} Hero Required`;
+    if (!heroReqOk(deckHeroOf(p), card)) return `${card.raceReq || card.factionReq || (card.monsterReq ? 'Monster' : '')} Hero Required`;
     const blk = playBlocked(s, pid, card); if (blk) return blk;
     const f = fx(card);
     if (f.canPlay) { const e = f.canPlay(s, pid, card); if (e !== true && e) return e; }
@@ -2492,7 +2497,7 @@ function dmgStep(s, o) {
     if (src && hasTM(s, src, 'unprevOut')) unprev = true;                                 // Dousing the Flames of Protection (Set 6)
     if (o.weapon && o.combat) { const w = findCharacter(s, o.weapon); if (w && (w.id === 312 || w.id === 6226)) unprev = true; } // Annihilator, Hammer of the Naaru (Set illidan)
     if (!unprev && auraAny(s, 'unprev', src, t, o)) unprev = true;                         // Surprise Attacks, Kelvor Valorshine … (Set 2/3)
-    if (amt > 0 && hasTM(s, t, 'invincible')) amt = 0;                                   // Invincible: kann keinen Schaden erhalten (auch unverhinderbaren nicht)
+    if (amt > 0 && isInvincible(s, t)) amt = 0;                                   // Invincible: kann keinen Schaden erhalten (auch unverhinderbaren nicht)
     if (!unprev && amt > 0) {
         const all = () => { amt = 0; };
         // Set 2/3: Verhinderung durch Dauereffekte und "this turn"-Effekte

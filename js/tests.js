@@ -3924,6 +3924,26 @@ function runRuleTests() {
         q(s3, { op: 'call', k: '20021:his', a: { pid: 2, list: [] } }); process(s3); autoResolve(s3);
         assert(!s3.gameOver && !alliesOf(o3).length, 'Deathwing: KI zerstört den eigenen Helden statt zwei Allies');
     });
+    test(308, 'Throne of the Tides: Delve (oberste zwei Karten, keine geht verloren), Empower (nur mit weiterer Klassenkarte, Doppelprüfung CR 703.2), Eternal (zurück ins Deck), Monster Hero Required', () => {
+        // Delve: Deck behält dieselben Karten, die übrigen liegen weiter im Deck
+        const s = fresh(); const p = P(s, 1), before = [...p.deck].sort().join(',');
+        delve22(s, 1, 'Test'); process(s); autoResolve(s);
+        assert([...p.deck].sort().join(',') === before, 'Delve: Deck verändert');
+        // Empower Warlock (Anastina): ohne weiteren Warlock kein Schaden, mit Warlock-Ally 2 Schattenschaden an jeden Gegner
+        const wl = Object.values(CARDS).find(c => c.type === 'Ally' && c.allyClass === 'Warlock' && !c.isToken && !c.text && c.set !== 57);
+        for (const withWl of [false, true]) {
+            const s2 = fresh(); const foe = put(s2, 2, 262); if (withWl) put(s2, 1, wl.id);
+            putIntoPlay(s2, makeCardInst(21141, false, 1), 1); process(s2); autoResolve(s2);
+            assert(((foe.damage || 0) === 2) === withWl, `Empower ${withWl ? 'mit' : 'ohne'} Warlock: Schaden ${foe.damage || 0}`);
+        }
+        // Eternal (Boundless Life): kommt die Karte in den Friedhof, wird sie (KI: ja) ins Deck gemischt
+        const s3 = fresh(); const p3 = P(s3, 1), n = p3.deck.length, b = makeCardInst(21070, false, 1);
+        p3.graveyard.push(b); process(s3); autoResolve(s3);
+        assert(!p3.graveyard.some(c => c.uid === b.uid) && p3.deck.length === n + 1 && p3.deck.includes(21070), 'Eternal: nicht ins Deck gemischt');
+        // Monster Hero Required (Commander Ulthok)
+        const mon = Object.values(CARDS).find(c => c.type === 'Hero' && c.monster), norm = Object.values(CARDS).find(c => c.type === 'Hero' && !c.monster && c.class === 'Warlock');
+        assert(heroReqOk(mon, CARDS[21199]) && !heroReqOk(norm, CARDS[21199]), 'Monster Hero Required falsch');
+    });
     test(304, 'Gerwixicks (Twilight-138): eigene Ally macht Feuerschaden (auch als zweite Schadensart, CR 408.3a) → Held hat Assault 1; Brel Blazebeard zählt Frostfeuer', () => {
         const s = fresh(); const h = P(s, 1).hero; h.tm = []; const g = put(s, 1, 20138), foe = put(s, 2, 262), foeAlly = put(s, 2, 262);
         const ass = () => (h.tm || []).filter(m => m.k === 'assault' && m.turn === s.turn).reduce((a, m) => a + m.v, 0);
@@ -4083,7 +4103,7 @@ function runRuleTests() {
 const ctHeroes = () => Object.values(CARDS).filter(c => c.type === 'Hero');
 const ctVanilla = cost => Object.values(CARDS).find(c => c.type === 'Ally' && !c.text && !c.isToken && !c.unique && c.cost === cost);
 const ctPlain = type => Object.values(CARDS).find(c => c.type === type && !c.text && !c.isToken && !c.unique);
-const ctHeroFor = c => ctHeroes().find(h => (c.type === 'Hero' ? h.id === c.id : cardMatchesPlayer(c, { hero: h, faction: h.faction, className: h.class }) && talentReqOk(c, h)));
+const ctHeroFor = c => ctHeroes().find(h => (c.type === 'Hero' ? h.id === c.id : cardMatchesPlayer(c, { hero: h, faction: h.faction, className: h.class }) && talentReqOk(c, h) && heroReqOk(h, c)));   // heroReqOk: "Monster Hero Required" (Set Throne)
 function runCardTests(ids) {
     const out = [];
     const all = Object.values(CARDS).filter(c => !c.isToken && !CARD_ISSUES[c.id] && (!ids || ids.includes(c.id)));   // bekannte Abweichungen: bewusst nicht getestet
@@ -4231,6 +4251,10 @@ function runCardTests(ids) {
             const a = getLegalActions(s, 2).find(x => x.type === 'COMPLETE_QUEST'); return !!a && applyAction(s, a, true, 2); }],
         // Set 7: Kosten sinken je Fähigkeit im Friedhof (Enlightenment)
         ['Viele Fähigkeiten im Friedhof', s => { const ab = Object.values(CARDS).find(c => c.type === 'Ability' && !c.text.includes('Ongoing') && !c.isToken); for (let i = 0; i < 30; i++) s.p1.graveyard.push(makeCardInst(ab.id, false, 1)); return true; }],
+        // Set throne: eigene und gegnerische Monster-Allies (Roar of the Beast, Monstrous Frostbolt Volley, Eralysa Sunshot …), eigene Murlocs (Chompers)
+        ['Monster-Allies auf beiden Seiten', s => { const mon = Object.values(CARDS).filter(c => c.type === 'Ally' && c.monster && !c.isToken && !c.unique && !(FX[c.id] && (FX[c.id].aura || FX[c.id].on))).sort((a, b) => a.id - b.id);
+            const mur = mon.find(c => hasType(c, 'Murloc')) || mon[0], m2 = mon.find(c => !hasType(c, 'Murloc')) || mon[0]; if (!mur) return false;
+            for (const [id, pl] of [[mur.id, 1], [m2.id, 1], [m2.id, 1], [m2.id, 2]]) { const x = makeCardInst(id, false, pl); x.joinedTurn = 1; s['p' + pl].allies.push(x); } return true; }],
     ];
     for (const c of all) {
         const bad = msg => out.push({ id: c.id, name: c.name, problem: msg });

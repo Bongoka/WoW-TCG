@@ -1,7 +1,7 @@
 # Set-Generator `bin/setgen.js`
 
 Baut ein neues Set aus der Card Reference (`docs/wow_ocr_110329.txt`, für Sets ab Elements zusätzlich `docs/wow_ocr_130305.txt` = Card Reference 2013, erzeugt mit `node bin/ocr2013.js docs/src/ocr2013_pdftotext.txt`) ohne Claude ein, soweit das sicher geht.
-Neue Kürzel 2013: `Elements`, `Twilight` (in `SETS`), weitere (`Throne`, `Crown`, `Tomb`, `Ancients`, `Betrayal`, `Aspects Treasure`, `Timewalkers`, Klassen-Decks `Alliance Mage` …) per Option.
+Neue Kürzel 2013: `Elements`, `Twilight`, `Throne` (in `SETS`), weitere (`Crown`, `Tomb`, `Ancients`, `Betrayal`, `Aspects Treasure`, `Timewalkers`, Klassen-Decks `Alliance Mage` …) per Option.
 Claude braucht es danach nur noch für die Karten im Bericht.
 
 ## Ablauf
@@ -73,3 +73,5 @@ oder `raidui.js` nachgetragen werden:
 - Box-Bilder `raidart/box/<id>-front.webp`, `-side.webp`, `-top.webp` (zugeschnitten mit `bin/boxart.js`). Ohne Bilder
   `box: false` setzen; fehlt eines doch, zeigt die Box ersatzweise das Artwork (`R.bg`).
 - Regeltest #266 meldet fehlende `order` und Box-Bilder.
+
+Monster-Karten (Throne und später): Typzeile „Monster Ally—…“/„Monster Hero—…“ → `monster: true`; Token-Beschreibungen mit „… Monster“ ebenso. „Monster Hero Required“ → `monsterReq`. Schlüsselwörter ohne Datenflag (Eternal, Enrage, Delve) stören die Keyword-Erkennung nicht mehr (`KW_OTHER`), Smash wird zu `smash: true`.

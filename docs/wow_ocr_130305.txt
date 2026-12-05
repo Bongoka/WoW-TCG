@@ -1924,38 +1924,38 @@ Borrowed Time, 2, Priest (Crown-31R)
 Ability—Discipline
 Discipline Talent (You can't put Holy Talents or Shadow Talents in your deck.) <p> Ongoing: At the start of your turn, you may add a clock counter to this ability. <p> On your turn: Remove five clock counters from this ability and destroy it >>> Take an additional turn after this one.
 Bottled Cunning, 2, DkDrHuMaPaPrRoShLoWa (Throne-229C)
-Equipment—Item
-—Potion When this item enters play, target hero or ally has +2 ATK and Stealth this turn. (It can't be protected against.) <p> On your turn: Exhaust a Rogue hero or ally you control and destroy this item >>> Target hero or ally has +2 ATK and Stealth this turn.
+Equipment—Item—Potion
+When this item enters play, target hero or ally has +2 ATK and Stealth this turn. (It can't be protected against.) <p> On your turn: Exhaust a Rogue hero or ally you control and destroy this item >>> Target hero or ally has +2 ATK and Stealth this turn.
 Bottled Death, 3, DkDrHuMaPaPrRoShLoWa (Throne-230C)
-Equipment—Item
-—Potion When this item enters play, target ally has -2 [Health] this turn. <p> On your turn: Exhaust a Death Knight hero or ally you control and destroy this item >>> Target ally has -2 [Health] this turn.
+Equipment—Item—Potion
+When this item enters play, target ally has -2 [Health] this turn. <p> On your turn: Exhaust a Death Knight hero or ally you control and destroy this item >>> Target ally has -2 [Health] this turn.
 Bottled Elements, 3, DkDrHuMaPaPrRoShLoWa (Throne-231C)
-Equipment—Item
-—Potion When this item enters play, ready target hero or ally. <p> On your turn: Exhaust a Shaman hero or ally you control and destroy this item >>> Ready target hero or ally.
+Equipment—Item—Potion
+When this item enters play, ready target hero or ally. <p> On your turn: Exhaust a Shaman hero or ally you control and destroy this item >>> Ready target hero or ally.
 Bottled Knowledge, 3, DkDrHuMaPaPrRoShLoWa (Throne-232C)
-Equipment—Item
-—Potion When this item enters play, draw two cards, then discard a card. <p> On your turn: Exhaust a Mage hero or ally you control and destroy this item >>> Draw two cards, then discard a card.
+Equipment—Item—Potion
+When this item enters play, draw two cards, then discard a card. <p> On your turn: Exhaust a Mage hero or ally you control and destroy this item >>> Draw two cards, then discard a card.
 Bottled Life, 1, DkDrHuMaPaPrRoShLoWa (Throne-233C)
-Equipment—Item
-—Potion When this item enters play, put a 1 [Melee] / 1 [Health] Treant ally token into play. <p> On your turn: Exhaust a Druid hero or ally you control and destroy this item >>> Put a 1 [Melee] / 1 [Health] Treant ally token into play.
+Equipment—Item—Potion
+When this item enters play, put a 1 [Melee] / 1 [Health] Treant ally token into play. <p> On your turn: Exhaust a Druid hero or ally you control and destroy this item >>> Put a 1 [Melee] / 1 [Health] Treant ally token into play.
 Bottled Light, 3, DkDrHuMaPaPrRoShLoWa (Throne-234C)
-Equipment—Item
-—Potion When this item enters play, put target ally with cost 2 or less from your graveyard into play. <p> On your turn: Exhaust a Paladin hero or ally you control and destroy this item >>> Put target ally with cost 2 or less from your graveyard into play.
+Equipment—Item—Potion
+When this item enters play, put target ally with cost 2 or less from your graveyard into play. <p> On your turn: Exhaust a Paladin hero or ally you control and destroy this item >>> Put target ally with cost 2 or less from your graveyard into play.
 Bottled Mind, 3, DkDrHuMaPaPrRoShLoWa (Throne-235C)
-Equipment—Item
-—Potion When this item enters play, target opponent discards a card. <p> On your turn: Exhaust a Priest hero or ally you control and destroy this item >>> Target opponent discards a card.
+Equipment—Item—Potion
+When this item enters play, target opponent discards a card. <p> On your turn: Exhaust a Priest hero or ally you control and destroy this item >>> Target opponent discards a card.
 Bottled Rage, 2, DkDrHuMaPaPrRoShLoWa (Throne-236C)
-Equipment—Item
-—Potion When this item enters play, your hero and allies you control have +1 ATK this turn. <p> On your turn: Exhaust a Warrior hero or ally you control and destroy this item >>> Your hero and allies you control have +1 ATK this turn.
+Equipment—Item—Potion
+When this item enters play, your hero and allies you control have +1 ATK this turn. <p> On your turn: Exhaust a Warrior hero or ally you control and destroy this item >>> Your hero and allies you control have +1 ATK this turn.
 Bottled Spite, 3, DkDrHuMaPaPrRoShLoWa (Throne-237C)
-Equipment—Item
-—Potion When this item enters play, your hero deals 1 nature damage to each opposing hero and ally. <p> On your turn: Exhaust a Monster hero or ally you control and destroy this item >>> Your hero deals 1 nature damage to each opposing hero and ally.
+Equipment—Item—Potion
+When this item enters play, your hero deals 1 nature damage to each opposing hero and ally. <p> On your turn: Exhaust a Monster hero or ally you control and destroy this item >>> Your hero deals 1 nature damage to each opposing hero and ally.
 Bottled Void, 3, DkDrHuMaPaPrRoShLoWa (Throne-238C)
-Equipment—Item
-—Potion When this item enters play, your hero deals 3 shadow damage to target opposing hero and heals 1 damage from itself for each damage dealt this way. <p> On your turn: Exhaust a Warlock hero or ally you control and destroy this item >>> Your hero deals 3 shadow damage to target opposing hero and heals 1 damage from itself for each damage dealt this way.
+Equipment—Item—Potion
+When this item enters play, your hero deals 3 shadow damage to target opposing hero and heals 1 damage from itself for each damage dealt this way. <p> On your turn: Exhaust a Warlock hero or ally you control and destroy this item >>> Your hero deals 3 shadow damage to target opposing hero and heals 1 damage from itself for each damage dealt this way.
 Bottled Wild, 2, DkDrHuMaPaPrRoShLoWa (Throne-239C)
-Equipment—Item
-—Potion When this item enters play, target hero or ally has Long-Range this turn. (When it attacks, defenders deal no combat damage to it.) <p> On your turn: Exhaust a Hunter hero or ally you control and destroy this item >>> Target hero or ally has Long-Range this turn.
+Equipment—Item—Potion
+When this item enters play, target hero or ally has Long-Range this turn. (When it attacks, defenders deal no combat damage to it.) <p> On your turn: Exhaust a Hunter hero or ally you control and destroy this item >>> Target hero or ally has Long-Range this turn.
 Boum Headshot, 5, Horde (Class-172C, Drums-158C)
 Ally—Orc Hunter, 4 [Ranged] / 2 Health
 Ferocity (This ally can attack immediately.)
@@ -2632,8 +2632,8 @@ Claemora Amberglare, 4, Horde (Citadel Raid-67C, Horde Hunter-16C, Horde Paladin
 Ally—Blood Elf Hunter, 2 [Ranged] / 4 Health
 When this ally enters play, target hero or ally has Assault 2 this turn. (+2 ATK on your turn.)
 Clamps, 4, Hunter (Throne-41C)
-Monster Ally—Crab, Pet (1), 2 [Melee] / 6 [Health
-] (2), [Activate] >>> Exhaust up to two target allies.
+Monster Ally—Crab, Pet (1), 2 [Melee] / 6 [Health]
+(2), [Activate] >>> Exhaust up to two target allies.
 Clara Graves, 5, Horde (Dark Portal-203U)
 Ally—Undead Mage, 4 [Arcane] / 3 Health
 You may remove four allies in your graveyard from the game rather than pay this ally's cost.
@@ -3541,8 +3541,8 @@ Deathseer Zuk'raj (Icecrown-14)
 Scourge Hero—Risen Drakkari, 27 Health
 [Front]: Flip Zuk'raj, remove a Scourge ally in your graveyard from the game >>> The next time Zuk'raj would deal nature damage this turn, he deals that much +1 instead. [Back]: Deckbuilding: You can only include [Druid] abilities, [Shaman] equipment, allies with ally type Death Knight, neutral quests and locations, and Scourge cards. You can't include cards with reputations or other text restrictions (like Balance Hero Required).
 Deathsmasher Mogdar, 5 (Crown-130C, Elderlimb-12C, Hogger-10C)
-Monster Ally—Ogre Death Knight, 6 [Frost] / 4 [Health
-]
+Monster Ally—Ogre Death Knight, 6 [Frost] / 4 [Health]
+
 Deathstalker Commander Belmont, 3, Horde (Dungeon Treasure-17U)
 Ally—Undead Rogue, Belmont (1), 2 [Melee] / 4 Health
 On your turn: [Activate] >>> Allies you control with cost 4 or less have +2 ATK this turn.
@@ -4273,8 +4273,8 @@ Earth's Bounty, 3, Shaman (Class-93C, Horde Shaman-5C, Legion-93C)
 Ability—Restoration
 Put target card from your graveyard into your hand.
 Earthseer Dambrak, 5, Alliance (Tomb-80R)
-Ally—Dwarf Shaman, 3 [Nature] / 5 [Health
-] Harmonize <p> When you play another ally with cost 4 or more, you may pay (1). If you do, draw a card.
+Ally—Dwarf Shaman, 3 [Nature] / 5 [Health]
+Harmonize <p> When you play another ally with cost 4 or more, you may pay (1). If you do, draw a card.
 Earthseer Nakza, Horde (Twilight-15)
 Hero—Goblin Shaman, 28 Health
 [Front]: (4) >>> Flip Nakza face down. [Back]: At the start of your turn, Nakza may heal all damage from target ally you control.
@@ -5932,8 +5932,8 @@ Gilneas, Alliance (Worldbreaker-269R)
 Location
 (4) >>> Worgen you control have Assault 2 this turn.
 Gingerbread Cookie, 3, DrHuMaPaPrRoShLoWa (Winter Veil-7R)
-Equipment—Item
-—Cookie Destroy this item >>> Each hero heals 7 damage from itself.
+Equipment—Item—Cookie
+Destroy this item >>> Each hero heals 7 damage from itself.
 Ginza Darktusk, 5, Horde (Scourgewar-176C)
 Ally—Troll Death Knight, 7 [Shadow] / 5 Health
 Protector <p> This ally can't attack unless an opponent controls more allies than you.
@@ -7462,8 +7462,8 @@ Irontree Knives, 3, RoWa (Crown-182U)
 Equipment—Weapon—Shuriken, Ranged (1), 2 [Melee] / 0 Strike
 This weapon enters play exhausted. <p> Thrown (When you strike with this weapon, your hero has Long-Range this combat. At the end of the turn, put this weapon into its owner's hand.)
 Ishael Bloodlight, 1, Horde (Tomb-105C)
-Ally—Blood Elf Paladin, 1 [Holy] / 2 [Health
-] This ally has Protector and Sentinel while an ability is attached to him.
+Ally—Blood Elf Paladin, 1 [Holy] / 2 [Health]
+This ally has Protector and Sentinel while an ability is attached to him.
 Ishanah, High Priestess of the Aldor, 8 (Legion-217E)
 Ally—Draenei Priest, Unique, 5 [Holy] / 8 Health
 Aldor Reputation (You can't put cards with other reputations in your deck.) <p> At the start of each opponent's turn, he chooses an ally he controls. Gain control of that ally.
@@ -9514,8 +9514,8 @@ Michael Garrett, Bat Handler, 1, Horde (Drums-182U)
 Ally—Undead Flight Master, Unique, 1 [Melee] / 1 Health
 When this ally enters play, reveal the top four cards of your deck. Put a revealed location into your hand and the rest on the bottom of your deck. <p> This ally has +1 / +1 while you control a location.
 Mighty Shadow Protection Potion, 1, DkDrHuMaRoShWa (Scourgewar-230C)
-Equipment—Item
-—Potion Destroy this item >>> Target friendly hero or ally has Shadow Resistance this turn. (Prevent all shadow ([Shadow]) damage that it would be dealt.)
+Equipment—Item—Potion
+Destroy this item >>> Target friendly hero or ally has Shadow Resistance this turn. (Prevent all shadow ([Shadow]) damage that it would be dealt.)
 The Mighty U'cha (Worldbreaker-264C)
 Quest
 On your turn: Pay (2) to complete this quest. <p> Reward: Put a 1 [Nature] / 1 [Health] Gorilla ally token named U'cha into play.
@@ -10378,8 +10378,8 @@ Nocturnal Gaze, 4, DrRo (Timewalkers Justice-3E)
 Equipment—Armor—Leather, Head (1), 1 DEF
 While you have no cards in your hand, your hero has Assault 2.
 Noggenfogger Elixir, 2, DrHuMaPaPrRoShLoWa (Azeroth-309R)
-Equipment—Item
-—Potion Destroy this item >>> Choose an ally you control and roll a die. <p> 1-2: That ally can't be destroyed this turn. <p> 3-4: Ready that ally. <p> 5-6: That ally can't be attacked this turn.
+Equipment—Item—Potion
+Destroy this item >>> Choose an ally you control and roll a die. <p> 1-2: That ally can't be destroyed this turn. <p> 3-4: Ready that ally. <p> 5-6: That ally can't be attacked this turn.
 No'Kaled, the Elements of Death, 3, Shaman (Aspects Treasure-71R)
 Equipment—1H Weapon—Axe, Melee (1), 5 [Melee], 5 Strike
 When you strike with this weapon, add a surge counter to it. <p> Allies you control have +2 ATK for each surge counter on this weapon.
@@ -11410,8 +11410,8 @@ Raesa Morningstar, Horde (Outland-17)
 Hero—Blood Elf Priest (Discipline), Enchanting/Alchemy, 26 Health
 On your turn: (2), Flip Raesa >>> Put target ability into its owner's hand.
 Raezi, 4, Horde (Crown-117C)
-Ally—Troll Shaman, 3 [Melee] / 5 [Health
-] Harmonize (You pay (1) less to play allies with printed cost 4 or more.)
+Ally—Troll Shaman, 3 [Melee] / 5 [Health]
+Harmonize (You pay (1) less to play allies with printed cost 4 or more.)
 Rage of the Elements, 1, Shaman (Crown-43U)
 Ability—Enhancement
 Attach to target ally. <p> Ongoing: Attached ally has Assault 2 and Smash. (If it would deal more than fatal combat damage to a defending ally, it deals the rest to that ally's controller's hero.) <p> When attached ally is destroyed, if it was a Monster, put this ability from the graveyard into it's owner's hand.
@@ -13192,8 +13192,8 @@ Slice and Dice, 2, Rogue (Dark Portal-89U)
 Instant Ability—Assassination
 Finishing Move (To play, remove X Combos in your graveyard from the game, where X is 5 or less.) <p> Your hero deals X melee damage divided as you choose to any number of target heroes and/or allies.
 Slimefin, 4 (Tomb-147U)
-Monster Ally—Murloc Rogue, 3 [Melee] / 3 Health
-] This and other Murloc allies you control can't be targeted by opponents.
+Monster Ally—Murloc Rogue, 3 [Melee] / 3 Health]
+This and other Murloc allies you control can't be targeted by opponents.
 Slippyfist, 1 (Throne-190U)
 Monster Ally—Murloc Rogue, 1 [Frost] / 1 Health
 This and other Murloc allies you control have Elusive while ready. (They can't be attacked.)
@@ -14392,8 +14392,8 @@ Through the Dark Portal (BC Promo-3R)
 Quest
 On your turn: Pay (13) to complete this quest. <p> Reward: Remove your deck and graveyard from the game. Build a new ten-card deck using cards from your entire collection.
 Throwing Starfish, 1, DkDrHuMaPaPrRoShLoWa (Throne-243R, Throne Loot-2L)
-Equipment—Item At the start of your turn, you may add a starfish counter to this item. <p> (2)
-Remove a starfish counter from this item >>> Your hero deals 1 melee damage to target hero or ally.
+Equipment—Item
+At the start of your turn, you may add a starfish counter to this item. <p> (2), Remove a starfish counter from this item >>> Your hero deals 1 melee damage to target hero or ally.
 Thrug the Hurler, 6 (Throne-197U)
 Monster Ally—Ogre Warrior, 4 [Melee] / 4 Health
 Empower Monster: When this ally enters play, if you control another Monster hero or ally, this ally deals 4 melee damage to target hero or ally.
