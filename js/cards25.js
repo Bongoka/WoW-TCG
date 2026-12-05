@@ -228,6 +228,7 @@ W(24228,"Scepter of Azshara",7,1,7,'Mace','Melee','Dr,Pa,Pr,Sh',"At the start of
 W(24229,"Stalk of Corruption",2,1,5,'Staff','Melee','Dr,Ma,Pr,Sh,Lo',"[Basic] (6), [Activate] >>> Your hero deals 2 shadow damage divided as you choose to any number of target heroes and/or allies.",{set:60,num:229,rarity:'Uncommon',dmgType:'Shadow',twoHanded:true});
 W(24230,"Trickster's Edge",5,0,0,'Axe','Melee','Ro,Sh',"Dual Wield <p> This weapon enters play with a +1 ATK counter on it. <p> When your hero deals combat damage to an opposing hero with this weapon, double the number of +1 ATK counters on this weapon.",{set:60,num:230,rarity:'Rare'});
 W(24231,"Wand of the Demonsoul",3,1,1,'Wand','Ranged','Ma,Pr,Lo',"When your hero deals combat damage with this weapon, it also heals 1 damage from itself.",{set:60,num:231,rarity:'Common',dmgType:'Shadow'});
+Q(24232,"Archival Purposes",'Neutral',4,"Pay (4) to complete this quest. <p> Reward: Draw a card.",{set:60,num:232,rarity:'Common'});   // von Hand: in der Card Reference mit Archimonde the Defiler (Timewalkers-21) verschmolzen
 Q(24233,"The Caverns of Time",'Neutral',1,"[Basic] Pay (1) to complete this quest. <p> Reward: Reveal the top card of your deck. If it's an ability, ally, or equipment, you may play it this turn. (Pay costs as normal.)",{set:60,num:233,rarity:'Uncommon'});
 Q(24234,"Documenting the Timeways",'Neutral',5,"You pay (1) less to complete this quest for each five cards in your graveyard. Pay (5) to complete this quest. <p> Reward: Draw a card.",{set:60,num:234,rarity:'Common'});
 Q(24235,"The End Time",'Neutral',1,"If you control eight or more resources: Pay (1) to complete this quest. <p> Reward: Draw a card.",{set:60,num:235,rarity:'Uncommon'});
@@ -464,6 +465,7 @@ const OCR25_ancients = {
 24229:["Equipment—2H Weapon—Staff, Melee (1), 1 [Shadow], 5 Strike","[Basic] (6), [Activate] >>> Your hero deals 2 shadow damage divided as you choose to any number of target heroes and/or allies."],
 24230:["Equipment—1H Weapon—Axe, Melee (1), 0 [Melee], 0 Strike","Dual Wield <p> This weapon enters play with a +1 ATK counter on it. <p> When your hero deals combat damage to an opposing hero with this weapon, double the number of +1 ATK counters on this weapon."],
 24231:["Equipment—Weapon—Wand, Ranged (1), 1 [Shadow], 1 Strike","When your hero deals combat damage with this weapon, it also heals 1 damage from itself."],
+24232:["Quest","Pay (4) to complete this quest. <p> Reward: Draw a card."],
 24233:["Quest","[Basic] Pay (1) to complete this quest. <p> Reward: Reveal the top card of your deck. If it's an ability, ally, or equipment, you may play it this turn. (Pay costs as normal.)"],
 24234:["Quest","You pay (1) less to complete this quest for each five cards in your graveyard. Pay (5) to complete this quest. <p> Reward: Draw a card."],
 24235:["Quest","If you control eight or more resources: Pay (1) to complete this quest. <p> Reward: Draw a card."],

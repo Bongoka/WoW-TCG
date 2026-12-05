@@ -1,7 +1,7 @@
 # Set-Generator `bin/setgen.js`
 
 Baut ein neues Set aus der Card Reference (`docs/wow_ocr_110329.txt`, für Sets ab Elements zusätzlich `docs/wow_ocr_130305.txt` = Card Reference 2013, erzeugt mit `node bin/ocr2013.js docs/src/ocr2013_pdftotext.txt`) ohne Claude ein, soweit das sicher geht.
-Neue Kürzel 2013: `Elements`, `Twilight`, `Throne`, `Crown`, `Tomb`, `Ancients`, `Betrayal`, `Aspects Treasure` (in `SETS`), weitere (`Timewalkers`, Klassen-Decks `Alliance Mage` …) per Option.
+Neue Kürzel 2013: `Elements`, `Twilight`, `Throne`, `Crown`, `Tomb`, `Ancients`, `Betrayal`, `Aspects Treasure`, `Timewalkers` (in `SETS`), weitere (Klassen-Decks `Alliance Mage` …) per Option.
 Claude braucht es danach nur noch für die Karten im Bericht.
 
 ## Ablauf
@@ -17,7 +17,7 @@ node bin/cardcheck.js --files cards16,cardfx16 --nur-set 30   # tiefe Kartenprü
    (Datei-Nummer, Set-Nummer für `SET_IMG`, ID-Basis, Bilderordner, Bild-Präfix, erste Token-ID) stehen in `SETS` oben in
    `bin/setgen.js`; für ein neues Kürzel per Option: `--file N --set N --base N --folder name [--prefix X] [--tokens ID]`
    (ID = Basis + Kartennummer). Vorhandene Dateien werden nur mit `--force` überschrieben. Nachdrucke (Name schon im Spiel)
-   werden übersprungen.
+   werden übersprungen – Achtung: auch neue Helden, deren Name schon als Ally existiert (Timewalkers: Edwin VanCleef, Illidan Stormrage …), im Bericht prüfen.
 2. **Prüfen** mit `--check`. Alle automatisch umgesetzten Karten müssen die Karten-Tests bestehen.
 3. **Von Hand umsetzen** (Claude): der Bericht `reports/setgen_<ordner>.md` listet alle übrigen Karten, gruppiert nach
    ähnlichem Text (Stash, Aberration, Helden-Kräfte, Quest-Bedingungen …). Jede steht in `js/cardfxN.js` in `CARD_ISSUES`

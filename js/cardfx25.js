@@ -1033,6 +1033,8 @@ FX[24230] = { enterCounters: { atk1: 1 }, aura: { kw: (s, src, sp, c, k) => k ==
 // Wand of the Demonsoul: Kampfschaden mit dieser Waffe → Held heilt 1 an sich
 FX[24231] = { on: { dmg: (s, c, d, pid) => { if (d.combat && d.amt > 0 && d.src === heroOf(s, pid).uid && (d.weapons || []).includes(c.uid)) trig(s, { id: 24231, k: 'go', a: { pid } }); } }, k: { go: (s, a) => heroHeal(s, a.pid, heroOf(s, a.pid).uid, 1) } };
 // Quests
+// Archival Purposes: Pay (4) >>> Karte ziehen
+FX[24232] = { reward: (s, pid) => drawCards(s, me(s, pid), 1) };
 FX[24233] = { questCond: (s, pid) => canActMain(s, pid) ? null : tr('[Basic]: nur in deiner Aktionsphase bei leerer Kette'),
     reward: (s, pid) => { const p = me(s, pid); if (!p.deck.length) return; const id = p.deck[p.deck.length - 1], c = CARDS[id]; L(s, tr`👁 The Caverns of Time: ${c.name}`, '', pid); fxReveal(s, pid, id, 'The Caverns of Time');
         if (c.type === 'Ability' || isAllyCard(c) || isEquip(c)) addPE(s, pid, { k: 'cavern25', id }); } };

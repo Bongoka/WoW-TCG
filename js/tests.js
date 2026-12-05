@@ -3944,6 +3944,16 @@ function runRuleTests() {
         const mon = Object.values(CARDS).find(c => c.type === 'Hero' && c.monster), norm = Object.values(CARDS).find(c => c.type === 'Hero' && !c.monster && c.class === 'Warlock');
         assert(heroReqOk(mon, CARDS[21199]) && !heroReqOk(norm, CARDS[21199]), 'Monster Hero Required falsch');
     });
+    test(314, "Timewalkers: [Front]-Kraft mit Flip nur offen, [Back]-Kraft nur umgedreht und einmal je Partie (Anduin Lothar)", () => {
+        const s = freshH(27001, 9); res(s, 1, 10); const h = P(s, 1).hero;
+        assert(canUsePower(s, 1, h, getPower(s, h, 'back')), '[Back] offen nutzbar');
+        act(s, { type: 'ACTIVATE', srcUid: h.uid, key: 'front' }, 1); process(s); autoResolve(s);
+        assert(P(s, 1).hero.flipped, 'Lothar nicht umgedreht');
+        const a0 = atkOf(s, P(s, 1).hero);
+        act(s, { type: 'ACTIVATE', srcUid: h.uid, key: 'back' }, 1); process(s); autoResolve(s);
+        assert(atkOf(s, P(s, 1).hero) === a0 + 3, `[Back]: ATK ${atkOf(s, P(s, 1).hero)} statt ${a0 + 3}`);
+        s.turn += 2; assert(canUsePower(s, 1, P(s, 1).hero, getPower(s, P(s, 1).hero, 'back')), '[Back] zweimal nutzbar');
+    });
     test(313, "Aspects of Azeroth: Held -X [Health] in diesem Zug (Vile Strike), Quest ohne Kosten abschließen (Mark of Cenarius), gegnerische Allies kommen erschöpft ins Spiel (Shockburst), erster Fähigkeitsschaden je Zug +3 (Ti'tahk)", () => {
         const s = fresh(); const h = P(s, 1).hero, hp0 = hpOf(s, h); addTM(h, { k: 'heroHp27', v: -5, turn: s.turn });
         assert(hpOf(s, h) === hp0 - 5, `Vile Strike: ${hpOf(s, h)} statt ${hp0 - 5}`);

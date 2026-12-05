@@ -8,6 +8,8 @@
 // ============================================================================
 const CHANGELOG = {
     top: [
+        ['2026-12-05', 'Neues Set: Timewalkers – 29 Helden aus der Geschichte Azeroths (Thrall, Arthas, Illidan, Sylvanas, Archimonde …), jeder mit Flip-Kraft und einer Kraft einmal je Partie',
+                       'New set: Timewalkers – 29 heroes from Azeroth\'s history (Thrall, Arthas, Illidan, Sylvanas, Archimonde …), each with a flip power and a once-per-game power'],
         ['2026-12-05', 'Neues Set: Aspects of Azeroth (75 Karten) – Murozond als Master Hero, Thrall the World-Shaman, The Dragon Soul und die Drachenaspekt-Waffen',
                        'New set: Aspects of Azeroth (75 cards) – Murozond as a Master Hero, Thrall the World-Shaman, The Dragon Soul and the Dragon Aspect weapons'],
         ['2026-12-05', 'Neues Set: Betrayal of the Guardian (197 Karten) – Aegwynn als Master Hero, Karazhan-Monster wie Prince Malchezaar und Nightbane, Timewalker, Rift, Echo und Absorb',
@@ -87,6 +89,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-05', [
+            ['Neues Set Timewalkers: alle 29 Helden spielbar. Außerdem fehlte die Quest Archival Purposes (War of the Ancients) – jetzt im Spiel.',
+             'New set Timewalkers: all 29 heroes playable. The quest Archival Purposes (War of the Ancients) was missing – now in the game.'],
             ['Neues Set Aspects of Azeroth: alle 75 Karten spielbar.',
              'New set Aspects of Azeroth: all 75 cards playable.'],
             ['Neues Set Betrayal of the Guardian: 197 Karten spielbar (bei Atiesh fehlt die zweite Kraft; Tauren Sunhoof, Vile Watcher und Wrathguard Defender fehlen, weil ihre Werte in der Kartenliste fehlen). Neu: Rift, Echo, Absorb und ATK verdoppeln.',

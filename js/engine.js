@@ -135,7 +135,7 @@ function attachedTo(s, uid, id) {
 }
 // Ressourcen pro Zug (CR 412.1): eine, Natural Genesis (Set 6) erlaubt jedem Spieler je eine zusätzliche
 const RES_BLOCK = [];   // (s, pid) => true: Spieler darf keine Ressource legen
-function resAllowance(s) { return 1 + allPl(s).reduce((n, p) => n + unattachedOngoing(p, 4026).length, 0) + auraSum(s, 'resAllow', s.activePlayer) + ((s.rl && typeof RL !== 'undefined' && RL.extraResourceAllowance) ? (RL.extraResourceAllowance(s) || 0) : 0); }   // Call of the Grove (Set scourgewar); RL: Leylinien-Ader
+function resAllowance(s) { return 1 + allPl(s).reduce((n, p) => n + unattachedOngoing(p, 4026).length, 0) + auraSum(s, 'resAllow', s.activePlayer) + pes(s, s.activePlayer, 'resAllow').length + ((s.rl && typeof RL !== 'undefined' && RL.extraResourceAllowance) ? (RL.extraResourceAllowance(s) || 0) : 0); }   // Call of the Grove (Set scourgewar); RL: Leylinien-Ader
 function unattachedOngoing(p, id) { return (p.ongoing || []).filter(o => !o.attachedTo && o.id === id); }
 // Set drums: Helden-Form "this turn" (Oakenclaw, Maleo: PE heroForm) und Master Instinct (Karte hat diesen Zug Cat statt Bear Form: o.catTurn)
 function heroFormOn(s, pid, form) { return pes(s, pid, 'heroForm').some(m => m.form === form && !m.ended); }
