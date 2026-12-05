@@ -3944,6 +3944,22 @@ function runRuleTests() {
         const mon = Object.values(CARDS).find(c => c.type === 'Hero' && c.monster), norm = Object.values(CARDS).find(c => c.type === 'Hero' && !c.monster && c.class === 'Warlock');
         assert(heroReqOk(mon, CARDS[21199]) && !heroReqOk(norm, CARDS[21199]), 'Monster Hero Required falsch');
     });
+    test(313, "Aspects of Azeroth: Held -X [Health] in diesem Zug (Vile Strike), Quest ohne Kosten abschließen (Mark of Cenarius), gegnerische Allies kommen erschöpft ins Spiel (Shockburst), erster Fähigkeitsschaden je Zug +3 (Ti'tahk)", () => {
+        const s = fresh(); const h = P(s, 1).hero, hp0 = hpOf(s, h); addTM(h, { k: 'heroHp27', v: -5, turn: s.turn });
+        assert(hpOf(s, h) === hp0 - 5, `Vile Strike: ${hpOf(s, h)} statt ${hp0 - 5}`);
+        // Mark of Cenarius: Quest ohne bereite Ressource abschließen – Belohnung kommt auf die Kette, Ressourcen bleiben unverändert
+        const s2 = fresh(); const qc = Object.values(CARDS).find(c => c.type === 'Quest' && !c.isToken && FX[c.id] && !FX[c.id].questCond && !FX[c.id].questExtra && !FX[c.id].questNoPay && (c.questCost || 0) >= 1);
+        const p2 = P(s2, 1); p2.resources.forEach(r => { r.exhausted = true; }); const qi = makeCardInst(qc.id, false, 1); p2.resources.push({ card: qi, faceUp: true, exhausted: true });
+        s2.questPrep = { pid: 1, uid: qi.uid, free: true }; EK.questPay(s2, {});
+        assert(s2.chain.some(x => x.kind === 'reward' && x.src === qi.uid), 'Mark of Cenarius: keine Belohnung auf der Kette');
+        // Shockburst
+        const s3 = fresh(); addPE(s3, 1, { k: 'shock27' }); const a3 = makeCardInst(25513, false, 2); putIntoPlay(s3, a3, 2);
+        assert(a3.exhausted, 'Shockburst: gegnerischer Ally nicht erschöpft');
+        // Ti'tahk: nur das erste Mal je Zug +3
+        const s4 = fresh(); const w = makeCardInst(26073, false, 1); P(s4, 1).hero.weapons = [w]; const oh = P(s4, 2).hero;
+        heroDmg(s4, 1, oh.uid, 2, 'Fire'); process(s4); autoResolve(s4); heroDmg(s4, 1, oh.uid, 2, 'Fire'); process(s4); autoResolve(s4);
+        assert(oh.damage === 7, `Ti'tahk: ${oh.damage} Schaden statt 7`);
+    });
     test(312, "Betrayal of the Guardian: Rift (Kosten − eigene Allies der häufigsten [Horde]/[Alliance]-Rasse), Echo (Kopie bei zwei Allies gleicher Rasse, CR 703.2), Absorb (Kampfschaden an Helden heilt den eigenen Helden), ATK verdoppeln, „the next time … prevent N“ (verfällt nach einem Mal)", () => {
         // Rift: Roar of the Ages (8) mit drei Orcs und einem Human → (5)
         const s = fresh(); for (let i = 0; i < 3; i++) put(s, 1, 25513); put(s, 1, 25509);
@@ -4243,6 +4259,7 @@ function runCardTests(ids) {
             p.hand = [mk(pid, vanilla(2).id), mk(pid, vanilla(4).id), mk(pid, plain('Armor').id)];
         }
         if (c.type !== 'Weapon') s.p1.hero.weapons.push(mk(1, plain('Weapon').id));             // für Gifte, Waffenverzauberungen
+        if (c.type !== 'Armor' && /target armor/i.test(c.text || '')) s.p1.hero.armors.push(mk(1, plain('Armor').id));   // Set Aspects: Crusader's Armament
         const o = s.p2; o.hero.weapons.push(mk(2, plain('Weapon').id)); o.hero.armors.push(mk(2, plain('Armor').id)); o.ongoing.push(mk(2, ongoing.id));
         s.p1.hero.damage = 5; o.hero.damage = 5;
         return s;
@@ -4367,6 +4384,12 @@ function runCardTests(ids) {
             if (ar.length < 3) return false; for (const c of ar) { const x = makeCardInst(c.id, false, 1); x.joinedTurn = 1; s.p1.hero.armors.push(x); } return true; }],   // Set Crown: Reclaimed Ashkandi
         ['Eigene Token-Allies, gegnerische billige Rüstung', s => { const tk = Object.values(CARDS).find(c => c.isToken && c.type === 'Ally' && !c.text && c.atk === 1 && c.hp === 1); const ar = Object.values(CARDS).find(c => c.type === 'Armor' && !c.isToken && !c.text && (c.cost || 0) <= 2);
             if (!tk || !ar) return false; for (let i = 0; i < 3; i++) { const x = makeCardInst(tk.id, true, 1); x.joinedTurn = 1; s.p1.allies.push(x); } const a = makeCardInst(ar.id, false, 2); a.joinedTurn = 1; s.p2.hero.armors.push(a); return true; }],   // Set Tomb: Natural Purification
+        // Set Aspects: eigener Dagger und eine weitere Fähigkeit auf der Hand (Knife Throw, Flame Charge), eigenes Totem (Totemic Cleanse)
+        ['Eigener Dagger, Fähigkeit auf der Hand', s => { const d = Object.values(CARDS).filter(c => c.type === 'Weapon' && c.wsub === 'Dagger' && !c.isToken && !c.unique && !(FX[c.id] && (FX[c.id].aura || FX[c.id].on))).sort((a, b) => a.id - b.id)[0];
+            const ab = Object.values(CARDS).filter(c => c.type === 'Ability' && !c.isToken && (c.cost || 0) >= 2 && !c.ongoing).sort((a, b) => a.id - b.id)[0]; if (!d || !ab) return false;
+            s.p1.hero.weapons = [makeCardInst(d.id, false, 1)]; s.p1.hand.push(makeCardInst(ab.id, false, 1)); return true; }],
+        ['Eigenes Totem', s => { const tc = Object.values(CARDS).filter(c => c.totem && !c.isToken && !(FX[c.id] && FX[c.id].on)).sort((a, b) => a.id - b.id)[0]; if (!tc) return false;
+            const x = makeCardInst(tc.id, false, 1); x.isTotem = true; x.b = { ...(x.b || {}), hp: tc.totemHp, atk: 0 }; x.hp = tc.totemHp; x.atk = 0; x.joinedTurn = 1; s.p1.allies.push(x); return true; }],
     ];
     for (const c of all) {
         const bad = msg => out.push({ id: c.id, name: c.name, problem: msg });

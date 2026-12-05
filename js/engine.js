@@ -3053,9 +3053,10 @@ EK.questPay = (s) => {
     }
     const f = FX[r.card.id] || {};
     const was = p.resources.map(x => x.exhausted);
-    if (!f.questNoPay && !payRes(p, questCostOf(s, p, r.card))) { L(s, tr('Nicht genug Ressourcen'), 'log-hit'); return; }
+    const noPay = f.questNoPay || qp.free;                                                // "complete target quest … without paying its cost" (Mark of Cenarius, Set Aspects)
+    if (!noPay && !payRes(p, questCostOf(s, p, r.card))) { L(s, tr('Nicht genug Ressourcen'), 'log-hit'); return; }
     s.questPaid = p.resources.filter((x, i) => x.exhausted && !was[i]).map(x => x.card.uid);   // Chief Researcher Kartos (Set drums)
-    if (!f.questNoPay) pes(s, p.id, 'questLess').forEach(m => m.used = true);
+    if (!noPay) pes(s, p.id, 'questLess').forEach(m => m.used = true);
     r.faceUp = false; evt(s, 'resTurnedDown', { pid: p.id, uid: r.card.uid });   // Crimson Cranium Crusher (Set scourgewar)
     L(s, tr`📜 ${r.card.name} erfüllt`, "log-heal", p.id);
     statCompleted(s, p.id, r.card.id);

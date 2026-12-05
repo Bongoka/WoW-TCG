@@ -1,7 +1,7 @@
 # Set-Generator `bin/setgen.js`
 
 Baut ein neues Set aus der Card Reference (`docs/wow_ocr_110329.txt`, für Sets ab Elements zusätzlich `docs/wow_ocr_130305.txt` = Card Reference 2013, erzeugt mit `node bin/ocr2013.js docs/src/ocr2013_pdftotext.txt`) ohne Claude ein, soweit das sicher geht.
-Neue Kürzel 2013: `Elements`, `Twilight`, `Throne`, `Crown`, `Tomb`, `Ancients`, `Betrayal` (in `SETS`), weitere (`Aspects Treasure`, `Timewalkers`, Klassen-Decks `Alliance Mage` …) per Option.
+Neue Kürzel 2013: `Elements`, `Twilight`, `Throne`, `Crown`, `Tomb`, `Ancients`, `Betrayal`, `Aspects Treasure` (in `SETS`), weitere (`Timewalkers`, Klassen-Decks `Alliance Mage` …) per Option.
 Claude braucht es danach nur noch für die Karten im Bericht.
 
 ## Ablauf

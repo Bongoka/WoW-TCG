@@ -8,6 +8,8 @@
 // ============================================================================
 const CHANGELOG = {
     top: [
+        ['2026-12-05', 'Neues Set: Aspects of Azeroth (75 Karten) – Murozond als Master Hero, Thrall the World-Shaman, The Dragon Soul und die Drachenaspekt-Waffen',
+                       'New set: Aspects of Azeroth (75 cards) – Murozond as a Master Hero, Thrall the World-Shaman, The Dragon Soul and the Dragon Aspect weapons'],
         ['2026-12-05', 'Neues Set: Betrayal of the Guardian (197 Karten) – Aegwynn als Master Hero, Karazhan-Monster wie Prince Malchezaar und Nightbane, Timewalker, Rift, Echo und Absorb',
                        'New set: Betrayal of the Guardian (197 cards) – Aegwynn as a Master Hero, Karazhan monsters like Prince Malchezaar and Nightbane, Timewalkers, Rift, Echo and Absorb'],
         ['2026-12-05', 'Neues Set: War of the Ancients (227 Karten) – Malorne als Master Hero, Halbgötter wie Goldrinn, Aviana und Ursoc, Tabards, Haste, Tribe, Bloodrush und Unity',
@@ -85,6 +87,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-05', [
+            ['Neues Set Aspects of Azeroth: alle 75 Karten spielbar.',
+             'New set Aspects of Azeroth: all 75 cards playable.'],
             ['Neues Set Betrayal of the Guardian: 197 Karten spielbar (bei Atiesh fehlt die zweite Kraft; Tauren Sunhoof, Vile Watcher und Wrathguard Defender fehlen, weil ihre Werte in der Kartenliste fehlen). Neu: Rift, Echo, Absorb und ATK verdoppeln.',
              'New set Betrayal of the Guardian: 197 cards playable (Atiesh lacks its second power; Tauren Sunhoof, Vile Watcher and Wrathguard Defender are missing because their stats are missing from the card list). New: Rift, Echo, Absorb and doubling ATK.'],
             ['Fehlende Schlüsselwörter ergänzt: Lord Kur\'talos Ravencrest und Torzuk Soulfang haben Spellshield, Arathar Long-Range, Tidus the Relentless Ferocity. Ethereal Plunderer übernimmt jetzt wirklich die Ausrüstung.',
