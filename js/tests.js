@@ -3944,6 +3944,21 @@ function runRuleTests() {
         const mon = Object.values(CARDS).find(c => c.type === 'Hero' && c.monster), norm = Object.values(CARDS).find(c => c.type === 'Hero' && !c.monster && c.class === 'Warlock');
         assert(heroReqOk(mon, CARDS[21199]) && !heroReqOk(norm, CARDS[21199]), 'Monster Hero Required falsch');
     });
+    test(316, "Klassen-Deck-Helden: ATK-Spieler-Effekte (Raja'sul eigene, Baeltor gegnerische Allies), Gazriz heilt je zugefügtem Schaden, Haku = Kosten eines eigenen Allys (unverhinderbar)", () => {
+        const s = freshH(30192, 9); res(s, 1, 10); const a = put(s, 1, 25513), e = put(s, 2, 25513); const h = P(s, 1).hero;
+        const a0 = atkOf(s, a), e0 = atkOf(s, e), h0 = atkOf(s, h);
+        act(s, { type: 'ACTIVATE', srcUid: h.uid, key: 'flip' }, 1); process(s); autoResolve(s);
+        assert(atkOf(s, a) === a0 + 1 && atkOf(s, h) === h0 + 1 && atkOf(s, e) === e0, `Raja'sul: ${atkOf(s, a)}/${atkOf(s, h)}/${atkOf(s, e)}`);
+        const s2 = freshH(30102, 9); res(s2, 1, 10); const e2 = put(s2, 2, 25513), o2 = put(s2, 1, 25513), e20 = atkOf(s2, e2), o20 = atkOf(s2, o2);
+        act(s2, { type: 'ACTIVATE', srcUid: P(s2, 1).hero.uid, key: 'flip' }, 1); process(s2); autoResolve(s2);
+        assert(atkOf(s2, e2) === e20 - 1 && atkOf(s2, o2) === o20, `Baeltor: ${atkOf(s2, e2)}/${atkOf(s2, o2)}`);
+        const s3 = freshH(30081, 9); res(s3, 1, 10); const h3 = P(s3, 1).hero; h3.damage = 5; const t3 = put(s3, 2, 25513);
+        act(s3, { type: 'ACTIVATE', srcUid: h3.uid, key: 'flip', targets: [[t3.uid]] }, 1); process(s3); autoResolve(s3);
+        assert(t3.damage === 2 || !findCharacter(s3, t3.uid), 'Gazriz: kein Schaden'); assert(h3.damage === 3, `Gazriz: Held hat ${h3.damage} Schaden statt 3`);
+        const s4 = freshH(30141, 9); res(s4, 1, 10); const h4 = P(s4, 1).hero, own = put(s4, 1, 25513), oh = P(s4, 2).hero;
+        act(s4, { type: 'ACTIVATE', srcUid: h4.uid, key: 'flip', targets: [[oh.uid]] }, 1); process(s4); autoResolve(s4);
+        assert(oh.damage === (own.cost || 0), `Haku: ${oh.damage} statt ${own.cost}`);
+    });
     test(315, "Aftermath: Crystalline Brimstone Ring ersetzt die Zerstörung des Helden (Ring zerstört, Schaden = Gesundheit − Ressourcen), Deflecting Brimstone Band verhindert 1 und gibt Assault 1 je stone counter", () => {
         const s = fresh(); res(s, 1, 4); const p = P(s, 1), h = p.hero, ring = makeCardInst(29009, false, 1); h.armors.push(ring);
         h.damage = hpOf(s, h) + 3; stateBased(s); process(s); autoResolve(s);
