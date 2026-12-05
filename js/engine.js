@@ -698,7 +698,8 @@ function leavePlay(s, c, dest = 'graveyard', info = {}) {
     for (const f of DEST_SWAP) dest = f(s, c, dest, owner.id) || dest;                      // Dungeon: "would put a Dungeon card into its owner's hand" → oben aufs Dungeon-Deck
     const snapshot = { id: c.id, uid: c.uid, name: c.name, type: c.type, atk: c.atk, hpBase: c.b ? c.b.hp : c.hp, attachedTo: c.attachedTo, wasCtrl, owner: owner.id, cost: c.cost, race: c.race, tm: c.tm, counters: c.counters, isToken: !!c.isToken,
         corruption: attachedTo(s, c.uid, 120).length, damage: c.damage || 0, isPet: !!c.isPet, totem: c.totem || null, faction: c.faction, allyTypes: c.allyTypes || null, dest,
-        rlUp: c.rlUp, upgradeEffect: c.upgradeEffect, exhausted: !!c.exhausted, isTotem: !!c.isTotem };   // Roguelike: Aufwertung, Zustand beim Verlassen
+        rlUp: c.rlUp, upgradeEffect: c.upgradeEffect, exhausted: !!c.exhausted, isTotem: !!c.isTotem };
+    for (const f of SNAP_EXTRA) f(s, c, snapshot);                                         // zusätzliche letzte bekannte Werte (Queen Azshara's Dressing Gown: ATK beim Zerstören)   // Roguelike: Aufwertung, Zustand beim Verlassen
     // An diese Karte angehängte Fähigkeiten gehen auf den Friedhof ihres Besitzers
     for (const pp of allPl(s)) for (const o of [...pp.ongoing]) if (o.attachedTo === c.uid) leavePlay(s, o, 'graveyard', { cause: 'hostLeft' });
     fxEvent(s, { t: 'leave', uid: c.uid, dest: c.isToken ? 'token' : dest, owner: owner.id,
@@ -966,6 +967,7 @@ function isIdle(s) { return !s.gameOver && !s.pending && !s.queue.length && !s.w
 
 // Zustandsbasierte Aktionen: tödlicher Schaden, Einzigartigkeit
 const STATE_FIX = [];
+const SNAP_EXTRA = [];   // (s, Karte, Schnappschuss) => void: letzte bekannte Werte beim Verlassen des Spiels ergänzen
 const HERO_SAVE = [];   // (s, p) => true: "If your hero would be destroyed, … instead" hat ersetzt (Zustand geändert)
 const FATAL_ASK = [], FATAL_DEST = [];   // Ersatzeffekte für "would be destroyed by fatal damage" (Amaxi the Cruel): ASK fragt vorher (true = Frage gestellt), DEST liefert 'removed'
 function stateBased(s) {

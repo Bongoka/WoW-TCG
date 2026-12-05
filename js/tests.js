@@ -3944,6 +3944,21 @@ function runRuleTests() {
         const mon = Object.values(CARDS).find(c => c.type === 'Hero' && c.monster), norm = Object.values(CARDS).find(c => c.type === 'Hero' && !c.monster && c.class === 'Warlock');
         assert(heroReqOk(mon, CARDS[21199]) && !heroReqOk(norm, CARDS[21199]), 'Monster Hero Required falsch');
     });
+    test(318, "Promo-Nachzügler: Mechanical Greench verdoppelt Schaden an Helden, Horseman's Helm verhindert allen Schaden, Apothecary Hummel hat Resistance gegen die Schadensarten gegnerischer Allies, Violet Proto-Drake gibt anderen Dragonkin +2/+2", () => {
+        const s = fresh(); const g = put(s, 1, 32303), oh = P(s, 2).hero;
+        dealDamage(s, { src: g.uid, tgt: oh.uid, amt: 2, dt: 'Melee' }); process(s); autoResolve(s);
+        assert(oh.damage === 4, `Mechanical Greench: ${oh.damage} statt 4`);
+        const s2 = fresh(); const h2 = P(s2, 1).hero, helm = makeCardInst(32411, false, 1); h2.armors.push(helm);
+        dealDamage(s2, { src: P(s2, 2).hero.uid, tgt: h2.uid, amt: 7, dt: 'Melee' }); process(s2); autoResolve(s2);
+        assert(h2.damage === 0, `Horseman's Helm: ${h2.damage} Schaden statt 0`);
+        const s3 = fresh(); const hu = put(s3, 1, 32403); const foeAlly = put(s3, 2, 32408);   // Searing Scorchling: [Fire]
+        dealDamage(s3, { src: P(s3, 2).hero.uid, tgt: hu.uid, amt: 1, dt: 'Fire' }); process(s3); autoResolve(s3);
+        assert(!hu.damage && (locate(s3, hu.uid) || {}).zone === 'party', 'Hummel: Feuerschaden nicht verhindert');
+        dealDamage(s3, { src: P(s3, 2).hero.uid, tgt: hu.uid, amt: 1, dt: 'Frost' }); process(s3); autoResolve(s3);
+        assert((locate(s3, hu.uid) || {}).zone === 'graveyard', 'Hummel: Frostschaden verhindert');
+        const s4 = fresh(); const dk = Object.values(CARDS).find(c => c.type === 'Ally' && !c.isToken && isDk21(c) && c.id !== 32112); const d = put(s4, 1, dk.id), a0 = atkOf(s4, d), v = put(s4, 1, 32112);
+        assert(atkOf(s4, d) === a0 + 2 && atkOf(s4, v) === 5, `Violet Proto-Drake: ${atkOf(s4, d)}/${atkOf(s4, v)}`);
+    });
     test(317, "Helden-Decks: Hogger (Rückseite: Gnoll-Token zu Zugbeginn, vorne nicht), Jaina Frost Focus (+1 Frost nur an Gegnern), Despair (+1-ATK-Zähler je aufgedecktem Ally, alle in den Friedhof)", () => {
         const s = freshH(31001, 9); const p = P(s, 1), n0 = p.allies.length;
         evt(s, 'startOfTurn', { pid: 1 }); flushBatch(s); process(s); autoResolve(s);

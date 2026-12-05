@@ -89,6 +89,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-05', [
+            ['Fehlende Promo-Karten ergänzt: Holiday (Ahune, Wolpertinger, Winter Garb …), Winter Veil 2011 (The Greench, Merrymaker Chen, Spirit of Winter Veil …), Worldbreaker Crafted 4–12 und Worldbreaker Badge 5–12 – 38 Karten. Jingling Bell und Krazal the Eggregator sind mit ⚠ markiert.',
+             'Missing promo cards added: Holiday (Ahune, Wolpertinger, Winter Garb …), Winter Veil 2011 (The Greench, Merrymaker Chen, Spirit of Winter Veil …), Worldbreaker Crafted 4–12 and Worldbreaker Badge 5–12 – 38 cards. Jingling Bell and Krazal the Eggregator are marked with ⚠.'],
             ['Neue Helden-Decks: Hogger (mit Muzzle), Murkdeep, Jaina Proudmoore, Elderlimb und Dark Lady Sylvanas Windrunner. Außerdem fehlten Despair (Betrayal) und Power Word: Preservation (Worldbreaker) – jetzt im Spiel.',
              'New hero decks: Hogger (with Muzzle), Murkdeep, Jaina Proudmoore, Elderlimb and Dark Lady Sylvanas Windrunner. Despair (Betrayal) and Power Word: Preservation (Worldbreaker) were missing – now in the game.'],
             ['Die 31 Helden der Klassen-Decks (Alliance/Horde, je Klasse) sind jetzt spielbar, z. B. Kamu of Thunder Bluff, Baron Blackwood und Haku, Son of Morning.',
