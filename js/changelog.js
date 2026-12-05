@@ -89,6 +89,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-05', [
+            ['Deck-Builder: Set-Filter kennt jetzt Elements bis Betrayal of the Guardian einzeln (statt „Set 55“ …); Aspects of Azeroth bei der Raid-Beute, die neuen Loot-/Crafted-Sets bei Crafted & Badges, Winter Veil 2011 und Helden-Decks bei Starter, Events & Promos.',
+             'Deck builder: the set filter now lists Elements through Betrayal of the Guardian by name (instead of "Set 55" …); Aspects of Azeroth under raid loot, the new loot/crafted sets under Crafted & Badges, Winter Veil 2011 and hero decks under Starter, Events & Promos.'],
             ['Fehlende Promo-Karten ergänzt: Holiday (Ahune, Wolpertinger, Winter Garb …), Winter Veil 2011 (The Greench, Merrymaker Chen, Spirit of Winter Veil …), Worldbreaker Crafted 4–12 und Worldbreaker Badge 5–12 – 38 Karten. Jingling Bell und Krazal the Eggregator sind mit ⚠ markiert.',
              'Missing promo cards added: Holiday (Ahune, Wolpertinger, Winter Garb …), Winter Veil 2011 (The Greench, Merrymaker Chen, Spirit of Winter Veil …), Worldbreaker Crafted 4–12 and Worldbreaker Badge 5–12 – 38 cards. Jingling Bell and Krazal the Eggregator are marked with ⚠.'],
             ['Neue Helden-Decks: Hogger (mit Muzzle), Murkdeep, Jaina Proudmoore, Elderlimb und Dark Lady Sylvanas Windrunner. Außerdem fehlten Despair (Betrayal) und Power Word: Preservation (Worldbreaker) – jetzt im Spiel.',
