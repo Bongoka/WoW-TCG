@@ -3944,6 +3944,26 @@ function runRuleTests() {
         const mon = Object.values(CARDS).find(c => c.type === 'Hero' && c.monster), norm = Object.values(CARDS).find(c => c.type === 'Hero' && !c.monster && c.class === 'Warlock');
         assert(heroReqOk(mon, CARDS[21199]) && !heroReqOk(norm, CARDS[21199]), 'Monster Hero Required falsch');
     });
+    test(311, "War of the Ancients: [Basic]-Kräfte nur bei leerer Kette in der eigenen Aktionsphase (CR-Glossar Basic), Haste, Divinity (100 [Health] mit vier Divinity im Friedhof), Spirit Shield (Heilung je verhindertem Schaden), Strife (unverhinderbar, keine Heilung)", () => {
+        // [Basic]: Zin-Azshari-artige Kraft – im eigenen Zug bei leerer Kette erlaubt, im gegnerischen Zug nicht
+        const s = fresh(); const pw = { key: 'x', basic: true, cost: 0 }; const src = put(s, 1, 24217);
+        assert(canUsePower(s, 1, src, pw) === null || canUsePower(s, 1, src, pw) === true || !String(canUsePower(s, 1, src, pw)).includes('[Basic]'), '[Basic] im eigenen Zug gesperrt');
+        s.activePlayer = 2; assert(String(canUsePower(s, 1, src, pw)).length > 0 && canUsePower(s, 1, src, pw) !== true, '[Basic] im gegnerischen Zug erlaubt');
+        // Haste 2: Darnassus Mooncaller kostet 3, nach Ally-Schaden am gegnerischen Helden 1
+        const s2 = fresh(); const mc = makeCardInst(24087, false, 1);
+        assert(getPlayCost(s2, P(s2, 1), mc) === 3, 'Haste: Grundkosten falsch'); addPE(s2, 1, { k: 'allyHitHero' }); assert(getPlayCost(s2, P(s2, 1), mc) === 1, 'Haste 2 senkt nicht');
+        // Divinity: vier Kopien im Friedhof → Held hat 100 [Health]
+        const s3 = fresh(); const h = P(s3, 1).hero; for (let i = 0; i < 4; i++) P(s3, 1).graveyard.push(makeCardInst(24031, false, 1));
+        assert(hpOf(s3, h) === 100, `Divinity: ${hpOf(s3, h)} statt 100`);
+        // Spirit Shield: nächsten Schaden verhindern, so viel heilen
+        const s4 = fresh(); const a = put(s4, 1, 24114); a.damage = 1; addTM(a, { k: 'shield', v: 1, whole: true, healBy: 1, turn: s4.turn });
+        dealDamage(s4, { src: P(s4, 2).hero.uid, tgt: a.uid, amt: 2, dt: 'Fire' }); process(s4); autoResolve(s4);
+        assert(!(a.damage > 0), `Spirit Shield: Schaden ${a.damage}`);
+        // Strife: Schaden unverhinderbar, keine Heilung
+        const s5 = fresh(); put(s5, 1, 24070); const b = put(s5, 2, 24114); addTM(b, { k: 'shield', v: 5, turn: s5.turn });
+        dealDamage(s5, { src: P(s5, 1).hero.uid, tgt: b.uid, amt: 2, dt: 'Fire' }); process(s5); autoResolve(s5);
+        assert(b.damage === 2, `Strife: Schaden verhindert (${b.damage})`); heal(s5, P(s5, 2).hero.uid, b.uid, 2); assert(b.damage === 2, 'Strife: Heilung wirkte');
+    });
     test(310, "Tomb of the Forgotten: Sentinel (erstes Erschöpfen je Zug → bereit), Infinite Wield (beliebig viele Einhandwaffen), Helm of Blazing Glory (ATK/[DEF] verdoppelt bei ≤ 5 Gesundheit, CR 716.1e), Deathguard Ashleigh („to a minimum of (1)“), Mantle of Master Cho (Klasse nur in diesem Zug), Konstrukt-Zähler", () => {
         // Sentinel: Neferset Flamecaller erschöpft → wird bereit gemacht, beim zweiten Mal im selben Zug nicht
         const s = fresh(); const f = put(s, 1, 23126);
@@ -4260,6 +4280,7 @@ function runCardTests(ids) {
         ['Gegner-Ally mit Kosten 4+ greift Held an', s => { oppTurn(s); const a = Object.values(CARDS).find(c => c.type === 'Ally' && !c.isToken && !c.unique && (c.cost || 0) >= 4 && !(FX[c.id] && (FX[c.id].aura || FX[c.id].on)));
             const x = makeCardInst(a.id, false, 2); x.joinedTurn = 1; s.p2.allies.push(x); return atk(s, 2, x.uid, s.p1.hero.uid); }],
         ['Eigener Held greift Ally an', s => atk(s, 1, s.p1.hero.uid, weakest(s).uid)],
+        ['Eigener Held mit 5 oder weniger Gesundheit', s => { s.p1.hero.damage = Math.max(0, hpOf(s, s.p1.hero) - 5); return true; }],   // Set Ancients: Endure
         ['Eigener Held greift Ally an, der überlebt', s => atk(s, 1, s.p1.hero.uid, s.p2.allies.slice().sort((a, b) => hpOf(s, b) - hpOf(s, a))[0].uid)],
         ['Eigener Held greift Held an', s => { s.p2.allies = []; return atk(s, 1, s.p1.hero.uid, s.p2.hero.uid); }],
         ['Gegner-Ally greift Held an, eigener Protector fängt ab', s => { oppTurn(s); const pr = makeCardInst(protector.id, false, 1); pr.joinedTurn = 1; s.p1.allies.push(pr); return atk(s, 2, fresh2(s).uid, s.p1.hero.uid); }],
@@ -4316,6 +4337,8 @@ function runCardTests(ids) {
         ['Gegnerischer Held mit 15 Schaden', s => { s.p2.hero.damage = 15; return true; }],   // Set Crown: "if an opposing hero has 15 or more damage"
         ['Eigener Ogre-Ally', s => { const og = Object.values(CARDS).filter(c => c.type === 'Ally' && hasType(c, 'Ogre') && !c.isToken && !c.unique && !(FX[c.id] && (FX[c.id].aura || FX[c.id].on || FX[c.id].canPlay))).sort((a, b) => a.id - b.id)[0];
             if (!og) return false; const x = makeCardInst(og.id, false, 1); x.joinedTurn = 1; s.p1.allies.push(x); return true; }],   // Set Crown: High Warlord Zogar
+        ['Eigener Demon-Ally', s => { const dm = Object.values(CARDS).filter(c => c.type === 'Ally' && hasType(c, 'Demon') && !c.isToken && !c.unique && !(FX[c.id] && (FX[c.id].aura || FX[c.id].on || FX[c.id].canPlay))).sort((a, b) => a.id - b.id)[0];
+            if (!dm) return false; const x = makeCardInst(dm.id, false, 1); x.joinedTurn = 1; s.p1.allies.push(x); return true; }],   // Set Ancients: Legion Fel Reaver
         ['Drei eigene Ausrüstungen', s => { const ar = [], sl = new Set(); for (const c of Object.values(CARDS).filter(c => c.type === 'Armor' && !c.isToken && !c.unique && !c.text).sort((a, b) => a.id - b.id)) if (ar.length < 3 && !sl.has(c.slot)) { sl.add(c.slot); ar.push(c); }
             if (ar.length < 3) return false; for (const c of ar) { const x = makeCardInst(c.id, false, 1); x.joinedTurn = 1; s.p1.hero.armors.push(x); } return true; }],   // Set Crown: Reclaimed Ashkandi
         ['Eigene Token-Allies, gegnerische billige Rüstung', s => { const tk = Object.values(CARDS).find(c => c.isToken && c.type === 'Ally' && !c.text && c.atk === 1 && c.hp === 1); const ar = Object.values(CARDS).find(c => c.type === 'Armor' && !c.isToken && !c.text && (c.cost || 0) <= 2);

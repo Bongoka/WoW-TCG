@@ -8,6 +8,8 @@
 // ============================================================================
 const CHANGELOG = {
     top: [
+        ['2026-12-05', 'Neues Set: War of the Ancients (227 Karten) – Malorne als Master Hero, Halbgötter wie Goldrinn, Aviana und Ursoc, Tabards, Haste, Tribe, Bloodrush und Unity',
+                       'New set: War of the Ancients (227 cards) – Malorne as a Master Hero, demigods like Goldrinn, Aviana and Ursoc, tabards, Haste, Tribe, Bloodrush and Unity'],
         ['2026-12-05', 'Neues Set: Tomb of the Forgotten (201 Karten) – Monster-Helden aus Uldum, Thrall the Earth-Warder mit Aspect-of-Thrall-Fähigkeiten, Sentinel, Infinite Wield und die Konstrukte von Halls of Origination',
                        'New set: Tomb of the Forgotten (201 cards) – Monster heroes from Uldum, Thrall the Earth-Warder with Aspect of Thrall abilities, Sentinel, Infinite Wield and the constructs of Halls of Origination'],
         ['2026-12-05', 'Neues Set: Crown of the Heavens (198 Karten) – Cenarius, Iso\'rath mit neun Handkarten, Harmonize, Monster-Ogres mit Smash, Dragonwrath, Sulfuras und Nordrassil',
@@ -81,6 +83,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-05', [
+            ['Neues Set War of the Ancients: 227 Karten spielbar (bei Malorne fehlt die dritte Kraft; Wild Attunement, Arcane Potency, Blind Rage, Shandris Feathermoon und The Caverns of Time wirken nur teilweise). Neu: [Basic]-Kräfte, Haste, Unity, Tribe und Bloodrush.',
+             'New set War of the Ancients: 227 cards playable (Malorne lacks his third power; Wild Attunement, Arcane Potency, Blind Rage, Shandris Feathermoon and The Caverns of Time only work in part). New: [Basic] powers, Haste, Unity, Tribe and Bloodrush.'],
             ['Neues Set Tomb of the Forgotten: 201 Karten spielbar (Uberserc, Lor\'themar Theron und Harrison Jones noch ohne Text; High Oracle Naseem fehlt, weil seine Werte in der Kartenliste fehlen). Neu: Sentinel, Infinite Wield, Ausrüstung mit verdoppeltem [DEF]. Nachgetragen: die Throne-Quests Reoccupation und Rescue the Earthspeaker! sowie Yertle (Crown).',
              'New set Tomb of the Forgotten: 201 cards playable (Uberserc, Lor\'themar Theron and Harrison Jones still without text; High Oracle Naseem is missing because the card list lacks his stats). New: Sentinel, Infinite Wield, armor with doubled [DEF]. Added: the Throne quests Reoccupation and Rescue the Earthspeaker! and Yertle (Crown).'],
             ['Neues Set Crown of the Heavens: alle 198 Karten spielbar (Farseer Nobundo zeigt die oberste Karte des Gegners noch nicht dauerhaft an). Neu: Harmonize, Starthand-Größe (Iso\'rath), Waffen-ATK verdoppeln (Maimgor\'s Bite). Behoben: Waffen mit aufgedrucktem Long-Range (Breathstone-Infused Longbow, Kickback 5000, Lightningflash, Red Rider Air Rifle u. a.) gaben dem Helden beim Zuschlagen kein Long-Range',

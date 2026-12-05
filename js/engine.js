@@ -351,6 +351,7 @@ function hpOf(s, c) {
     if (!pid) return v;
     const p = getPlayer(s, pid);
     if (c.type === 'Hero') {
+        if (STAT_SET.length) { const o = statSetOf(s, c, 'heroHp'); if (o !== null) v = o; }   // "your hero has 100 [Health]" (Divinity, Set Ancients) – Grundwert setzen, Boni danach
         v += 5 * countCtrl(s, pid, 308);                                                  // Myrmidon's Signet
         v += 20 * unattachedOngoing(p, 143).length;                                       // Last Stand
         v += 10 * attachedTo(s, c.uid, 167).length;                                       // Rise to the Challenge
@@ -2290,6 +2291,7 @@ function canUsePower(s, pid, src, pw, a = {}) {
     if (l.pid !== pid && !pw.anyPlayer && tabiOwner(s) !== pid) return tr('Nicht deine Karte');
     if (!canActInstant(s, pid)) return tr('Gerade keine Priorität');
     if (pw.myTurn && s.activePlayer !== pid) return tr('Nur in deinem Zug');
+    if (pw.basic && !canActMain(s, pid)) return tr('[Basic]: nur in deiner Aktionsphase bei leerer Kette');   // CR-Glossar "Basic"
     if (pw.oppTurn && s.activePlayer === pid) return tr('Nur im Zug eines Gegners');
     if (pw.flip && src.flipped) return tr('Held wurde bereits umgedreht');
     if (pw.act && loc) {
@@ -2559,6 +2561,7 @@ function dmgShields(s, c) {
             }
             const pv = m.whole ? c.amt : Math.min(m.v, c.amt); m.v = m.whole ? 0 : m.v - pv; c.amt -= pv;   // whole: "the next time … would be dealt damage, prevent it" (Joren, Set illidan)
             if (m.reflect && pv > 0) c.reflect += pv;
+            if (m.healBy && pv > 0) s._batch.push({ op: 'call', k: 'E:spShield25', a: { pid: m.healBy, uid: t.uid, n: pv }, v: null });   // Spirit Shield (Set Ancients): je verhindertem Schaden 1 heilen
         }
         t.tm = (t.tm || []).filter(m => !(m.k === 'shield' && m.v <= 0));
     }

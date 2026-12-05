@@ -44,6 +44,7 @@ const SETS = {
     'Crown':              { set: 58, base: 22000, file: 23, folder: 'crown', prefix: 'CROWN', tokens: 22501 },
     'Tomb':               { set: 59, base: 23000, file: 24, folder: 'tomb', prefix: 'TOMB', tokens: 23501 },
     'Ancients':           { set: 60, base: 24000, file: 25, folder: 'ancients', prefix: 'ANCIENTS', tokens: 24501 },
+    'Betrayal':           { set: 61, base: 25000, file: 26, folder: 'betrayal', prefix: 'BETRAYAL', tokens: 25501 },
 };
 const CODE_NAMES = ['Azeroth', 'Dark Portal', 'Outland', 'Legion', 'Betrayer', 'Illidan', 'Drums', 'Gladiators', 'Honor', 'Scourgewar', 'Wrathgate', 'Icecrown', 'Worldbreaker',
     'Class', 'Citadel Raid', 'Citadel', 'Black Temple Raid', 'Black Temple', 'Onyxia', 'Molten Core', 'Magtheridon', 'Naxxramas', 'Knight', 'Crafted', 'Winter Veil', 'Grand Melee',
@@ -118,7 +119,7 @@ function parseOCRFile(file) {
 function joinLine(a, l) { if (!a) return l; if (/[A-Za-z]-$/.test(a) && /^[A-Z]/.test(l)) return a + l; return a + ' ' + l; }
 // Kopf "Name, Kosten, Klassen/Fraktion" zerlegen
 function splitHead(c) {
-    const parts = c.head.split(/,\s*/).flatMap(x => { const m = x.match(/^(\d+) (Alliance|Horde|Neutral)$/); return m ? [m[1], m[2]] : [x]; });   // OCR-Fehler: "Kelena Ashford, 3 Horde" (Komma fehlt)
+    const parts = c.head.replace(/,\s*$/, '').split(/,\s*/).flatMap(x => { const m = x.match(/^(\d+) (Alliance|Horde|Neutral)$/); return m ? [m[1], m[2]] : [x]; });   // OCR-Fehler: "Kelena Ashford, 3 Horde" (Komma fehlt)   // OCR: "Pit Lord's Destroyer, 4, DkPaWa, " (Komma am Ende)
     let cost = null, who = [];
     const isWho = x => /^(Alliance|Horde|Neutral)$/.test(x) || /^(Dr|Hu|Ma|Pa|Pr|Ro|Sh|Wa|Lo|Dk)+$/.test(x) || /^(Druid|Hunter|Mage|Paladin|Priest|Rogue|Shaman|Warlock|Warrior|Death Knight)$/.test(x);
     while (parts.length > 1 && isWho(parts[parts.length - 1])) who.unshift(parts.pop());
@@ -127,8 +128,8 @@ function splitHead(c) {
 }
 
 // ---------------------------------------------------------------- Engine laden (Kartendaten bzw. alles)
-const CARD_FILES = ['i18n_en', 'i18n', 'utils', 'cards', 'cards2', 'cards3', 'cards4', 'cards5', 'cards6', 'cards7', 'cards8', 'cards9', 'cards10', 'cards11', 'cards12', 'cards13', 'cards14', 'cards15', 'cards16', 'cards17', 'cards18', 'cards19', 'cards20', 'cards21', 'cards22', 'cards23', 'cards24'];
-const FX_FILES = ['decks', 'state', 'engine', 'cardfx', 'cardfx2', 'cardfx3', 'cardfx4', 'cardfx5', 'cardfx6', 'cardfx7', 'cardfx8', 'cardfx9', 'cardfx10', 'cardfx11', 'cardfx12', 'cardfx13', 'cardfx14', 'cardfx15', 'cardfx16', 'cardfx17', 'cardfx19', 'cardfx20', 'cardfx21', 'cardfx22', 'cardfx23', 'cardfx24', 'raid', 'raid_mc', 'dungeon', 'dungeon_sfk', 'dungeon_sm', 'dungeon_wc', 'dungeon_scholo', 'ai', 'simcore', 'coach', 'tests'];
+const CARD_FILES = ['i18n_en', 'i18n', 'utils', 'cards', 'cards2', 'cards3', 'cards4', 'cards5', 'cards6', 'cards7', 'cards8', 'cards9', 'cards10', 'cards11', 'cards12', 'cards13', 'cards14', 'cards15', 'cards16', 'cards17', 'cards18', 'cards19', 'cards20', 'cards21', 'cards22', 'cards23', 'cards24', 'cards25'];
+const FX_FILES = ['decks', 'state', 'engine', 'cardfx', 'cardfx2', 'cardfx3', 'cardfx4', 'cardfx5', 'cardfx6', 'cardfx7', 'cardfx8', 'cardfx9', 'cardfx10', 'cardfx11', 'cardfx12', 'cardfx13', 'cardfx14', 'cardfx15', 'cardfx16', 'cardfx17', 'cardfx19', 'cardfx20', 'cardfx21', 'cardfx22', 'cardfx23', 'cardfx24', 'cardfx25', 'raid', 'raid_mc', 'dungeon', 'dungeon_sfk', 'dungeon_sm', 'dungeon_wc', 'dungeon_scholo', 'ai', 'simcore', 'coach', 'tests'];
 function loadEngine(full, extraCards = [], extraFx = []) {
     globalThis.window = globalThis; globalThis.alert = () => {};
     globalThis.localStorage = { getItem: () => null, setItem: () => {} };
