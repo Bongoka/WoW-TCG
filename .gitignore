@@ -24,6 +24,13 @@ cards/* big/
 cards/* scans/
 cards/* scans small/
 
+# GitHub Pages erlaubt höchstens 1 GB: auch die normalen Kartenbilder (cards/<set>, 716 px) bleiben lokal,
+# auf GitHub liegen nur "<set> small". Die vollen Bilder liefert Cloudflare Pages (node bin/cfdeploy.js baut aus dem Ordner).
+# Das Spiel erkennt die fehlenden Ordner (Probe in main.js) und nimmt dann die kleinen Bilder.
+/cards/*/
+!/cards/* small/
+/cards/* scans small/
+
 
 # Normale Kartenbilder, von denen es eine Extended-Art-Fassung gibt (die EA ist die vollständige Karte): bleiben lokal.
 # Automatisch erzeugt – neu erzeugen nach neuen Sets, siehe CLAUDE.md („Doppelte Kartenbilder“)
