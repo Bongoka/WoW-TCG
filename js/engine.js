@@ -266,7 +266,7 @@ function removeCounter(s, c, kind, n = 1) { if (!c || !c.counters || !(c.counter
 function combatCtx(s, uid, ctx) {
     if (ctx.attacking !== undefined || ctx.defending !== undefined || !s.battle) return ctx;
     if (s.battle.att === uid) return { ...ctx, attacking: true, target: findCharacter(s, s.battle.def) };
-    if (s.battle.def === uid) return { ...ctx, defending: true };
+    if (isDefUid(s, uid)) return { ...ctx, defending: true };
     return ctx;
 }
 function atkOf(s, c, ctx = {}) {
@@ -320,8 +320,20 @@ function atkOf(s, c, ctx = {}) {
     return v;
 }
 const ATK_MULT = [];   // (s, Ally, ctx) => Faktor (2 = verdoppeln)
-function inCombatWith(s, a, b) { const t = s.battle; return !!t && ((t.att === a && t.def === b) || (t.att === b && t.def === a)); }
-function inCombat(s, uid) { const t = s.battle; return !!t && (t.att === uid || t.def === uid); }
+// Mehrere Verteidiger (Uberserc, Shandris Feathermoon, High Warlord Gorebelly: "can attack two / any number of opposing heroes and/or
+// allies at the same time. (This ally deals combat damage to each defender, and each defender deals combat damage back to this ally.)"):
+// b.defs = [{ id, def, orig, dpid, … }] nur bei solchen Kämpfen; b.def & Co. zeigen auf den gerade behandelten Verteidiger (Fokus b.fi).
+// Schützen (CR 602.2b: "Only one character per proposed defender can protect"), Zurückschlagen und Kampfschaden laufen je Verteidiger.
+const DEF_KEYS = ['def', 'orig', 'dpid', 'strikeD', 'strikeD2', 'protectedBy', 'protecting'];
+function defSave(b) { const cur = b.defs && b.defs[b.fi]; if (!cur) return; DEF_KEYS.forEach(k => { cur[k] = b[k] === undefined ? null : b[k]; }); cur.moreD = ((b.strikeMore || {}).D || []).slice(); }
+function defLoad(b, i) { const n = b.defs[i]; DEF_KEYS.forEach(k => { b[k] = n[k] === undefined ? null : n[k]; }); if (b.strikeMore || (n.moreD || []).length) (b.strikeMore = b.strikeMore || { A: [], D: [] }).D = (n.moreD || []).slice(); b.fi = i; }
+function defFocusId(s, id) { const b = s.battle; if (!b || !b.defs) return; defSave(b); const i = b.defs.findIndex(d => d.id === id); if (i >= 0) defLoad(b, i); }
+function defUids(s) { const b = s.battle; if (!b) return []; return b.defs ? b.defs.map((d, i) => i === b.fi ? b.def : d.def) : [b.def]; }
+function isDefUid(s, u) { const b = s.battle; return !!b && (b.def === u || (!!b.defs && defUids(s).includes(u))); }
+// Wie viele Verteidiger ein Angreifer gleichzeitig angreifen darf (FX.multiAtk, TM 'multiAtk' "this turn")
+function multiAtkOf(s, c) { if (!c) return 1; let n = 1; const f = FX[c.id]; if (f && f.multiAtk && active(s, c)) n = Math.max(n, f.multiAtk); tms(s, c, 'multiAtk').forEach(m => { n = Math.max(n, m.n || 1); }); return n; }
+function inCombatWith(s, a, b) { const t = s.battle; return !!t && ((t.att === a && isDefUid(s, b)) || (t.att === b && isDefUid(s, a))); }
+function inCombat(s, uid) { const t = s.battle; return !!t && (t.att === uid || isDefUid(s, uid)); }
 
 const WATK_MODS = [];   // (s, Waffe, ctx) => +N ATK
 const WATK_MULT = [];   // (s, Waffe, ctx) => Faktor (2 = verdoppeln), nach allen +N
@@ -787,7 +799,7 @@ function changeControl(s, c, toPid) {
     c.joinedTurn = s.turn;   // muss seit Beginn des eigenen Zuges in der Party sein
     L(s, tr`🔀 ${c.name}`, '', to.id);
     if (isFoePid(s, l.pid, toPid)) msAdd(s, toPid, 'steal');
-    if (s.battle && (s.battle.att === c.uid || s.battle.def === c.uid)) endBattle(s, tr('Kontrollwechsel'));
+    if (s.battle && (s.battle.att === c.uid || isDefUid(s, c.uid))) endBattle(s, tr('Kontrollwechsel'));
     const fc = FX[c.id]; if (fc && fc.ctrlChanged) fc.ctrlChanged(s, c, l.pid, toPid);   // Nyn'jah (Set 2)
 }
 
@@ -2635,7 +2647,7 @@ function dmgStep(s, o) {
         if (DMG_PREVENT_ALL.length && DMG_PREVENT_ALL.some(f => f(s, t, tp.id, src, o))) all();   // Spieler-Effekte ohne Karte (Raid: Take Cover)
         if (o.blessed) all();                                                             // Blessed Life (Set 7)
         if (t.type === 'Hero' && o.combat && hasTM(s, t, 'kayleitha') && hasStealth(s, t)) all();
-        if (t.type === 'Hero' && hasTM(s, t, 'arktos') && s.battle && s.battle.def === t.uid && (tp.ongoing || []).some(x => CARDS[x.id].bearForm && !x.attachedTo)) all();   // Arktos (Set 6)
+        if (t.type === 'Hero' && hasTM(s, t, 'arktos') && s.battle && isDefUid(s, t.uid) && (tp.ongoing || []).some(x => CARDS[x.id].bearForm && !x.attachedTo)) all();   // Arktos (Set 6)
         if (heroSrc) amt = Math.max(0, amt - unattachedOngoing(getPlayer(s, sp), 139).length); // Defensive Stance (verursacht)
         if (t.type === 'Hero') amt = Math.max(0, amt - unattachedOngoing(tp, 139).length);    // Defensive Stance (erhalten)
         amt = Math.max(0, amt - unattachedOngoing(tp, 66).length);                            // Devotion Aura
@@ -2802,7 +2814,7 @@ EV.damaged = (s, d) => {
         if (src.id === 231 && isAllyLike(t) && d.wasDamaged && active(s, src)) trig(s, { k: 'destroyUid', a: { uid: t.uid } }); // Brigg
         if (src.id === 276 && isAllyLike(t) && active(s, src)) trig(s, { k: 'readyUids', a: { uids: [src.uid] } });              // Zy'lah
         if (src.race === 'Spider' && isAllyLike(t) && alliesOf(getPlayer(s, sp)).some(a => a.id === 223 && active(s, a))) trig(s, { k: 'destroyUid', a: { uid: t.uid } }); // Wilba
-        if (t.type === 'Hero' && s.battle && s.battle.def === t.uid) {
+        if (t.type === 'Hero' && s.battle && isDefUid(s, t.uid)) {
             if (src.id === 213 && active(s, src)) trig(s, { k: 'draw', a: { pid: sp, n: 1 } });                 // Randipan
             if (src.id === 258 && active(s, src)) trig(s, { k: 'discard', a: { pid: d.tpid, n: 1 } });          // Samuel Grey
         }
@@ -3332,6 +3344,21 @@ EK.atkGy = (s, a, list) => { if ((list || []).length < a.n) return; const p = ge
     cs.forEach(c => fxReveal(s, c.owner || a.pid, [c], 'Hungry Ghoul', 'removed'));
     L(s, tr`${cs.map(c => c.name).join(', ')} aus dem Spiel entfernt.`, '', a.pid);
     const att = findCharacter(s, a.a.attackerUid), def = findCharacter(s, a.a.defenderUid); if (att && def) startAttack(s, p, a.a); };
+EK.multiDef = (s, a) => {
+    const att = findCharacter(s, a.a.attackerUid), p = getPlayer(s, a.pid); if (!att) return;
+    const used = [a.a.defenderUid, ...a.picked], left = attackTargets(s, att).filter(d => !used.includes(d.uid));
+    if (a.picked.length >= a.n || !left.length) { startAttack(s, p, { ...a.a, defs: a.picked }); return; }
+    const opts = left.map(d => ({ label: targetLabel(s, d.uid, a.pid), v: d.uid, ai: aiMultiDefValue(s, att, d) }));
+    opts.push({ label: a.picked.length ? tr('Fertig') : tr('Kein weiteres Ziel'), v: '__done', ai: 0 });
+    ask(s, { pid: a.pid, prompt: tr`${att.name}: Weiteren Verteidiger wählen?`, src: att.name, opts, k: 'E:multiDefAdd', a });
+};
+EK.multiDefAdd = (s, a, v) => { if (v === '__done' || !v) { startAttack(s, getPlayer(s, a.pid), { ...a.a, defs: a.picked }); return; } q(s, { op: 'call', k: 'E:multiDef', a: { ...a, picked: [...a.picked, v] } }); };
+// KI: lohnt ein weiterer Verteidiger? Schaden/Tötung am Ziel gegen den Rückschlag auf den Angreifer
+function aiMultiDefValue(s, att, d) {
+    const a = atkOf(s, att, { attacking: true, target: d }), back = hasLongRange(s, att) ? 0 : atkOf(s, d, { defending: true });
+    const kill = d.type !== 'Hero' && a >= hpOf(s, d) - (d.damage || 0);
+    return (d.type === 'Hero' ? a * 0.6 : kill ? 2 + (d.cost || 0) * 0.5 : a * 0.2) - back * 0.4;
+}
 const ATTACK_RANDOM = [];   // (s, Angreifer) => true: greift zufällig an (Smoke Bomb, cardfx21.js)
 function startAttack(s, p, a) {
     const att0 = findCharacter(s, a.attackerUid), ex = att0 ? ATTACK_EXHAUST.reduce((n, f) => n + (f(s, att0) || 0), 0) : 0;
@@ -3340,9 +3367,13 @@ function startAttack(s, p, a) {
     if (gn > 0) { pickN(s, p.id, tr`${att0.name}: ${gn} Karten in Friedhöfen aus dem Spiel entfernen, um anzugreifen`, att0.name, attackGyCands(s), gn, 'E:atkGy', { pid: p.id, a: { ...a, gyPaid: true }, n: gn }); flushBatch(s); return; }
     const att = findCharacter(s, a.attackerUid); let def = findCharacter(s, a.defenderUid);
     // Sava'gin the Reckless (Set worldbreaker): "This ally attacks opposing heroes and allies at random." – Verteidiger zufällig unter den möglichen
-    if (att && ((FX[att.id] && FX[att.id].randomAttack) || hasTM(s, att, 'randomAtk19') || ATTACK_RANDOM.some(f => f(s, att))) && !a.sabotage) { const l = attackTargets(s, att); if (l.length) { def = l[Math.floor(Math.random() * l.length)]; L(s, tr`🎲 ${att.name} greift zufällig ${def.name} an.`, '', p.id); } }
-    const wc = winterCost(s, att, def); if (wc) payRes(p, wc);
-    s.chain.push({ kind: 'proposal', id: newUid('pr_'), pl: p.id, att: att.uid, def: def.uid, label: tr('Angriff'), sabotage: !!a.sabotage });
+    if (att && !a.multiDone && ((FX[att.id] && FX[att.id].randomAttack) || hasTM(s, att, 'randomAtk19') || ATTACK_RANDOM.some(f => f(s, att))) && !a.sabotage) { const l = attackTargets(s, att); if (l.length) { def = l[Math.floor(Math.random() * l.length)]; L(s, tr`🎲 ${att.name} greift zufällig ${def.name} an.`, '', p.id); } }
+    // Mehrere Verteidiger: weitere Ziele wählen (bis zu multiAtk − 1, auch keines)
+    if (att && def && !a.sabotage && !a.multiDone && multiAtkOf(s, att) > 1 && attackTargets(s, att).some(d => d.uid !== def.uid)) {
+        q(s, { op: 'call', k: 'E:multiDef', a: { pid: p.id, a: { ...a, defenderUid: def.uid, multiDone: true }, picked: [], n: multiAtkOf(s, att) - 1 } }); flushBatch(s); return; }
+    const defs2 = (a.defs || []).map(u => findCharacter(s, u)).filter(d => d && d.uid !== def.uid);
+    const wc = [def, ...defs2].reduce((n, d) => n + winterCost(s, att, d), 0); if (wc) payRes(p, wc);
+    s.chain.push({ kind: 'proposal', id: newUid('pr_'), pl: p.id, att: att.uid, def: def.uid, label: tr('Angriff'), sabotage: !!a.sabotage, ...(defs2.length ? { defs: defs2.map(d => d.uid) } : {}) });
     evt(s, 'proposes', { att: att.uid, def: def.uid, apid: p.id, item: s.chain[s.chain.length - 1].id });   // Battle Tactics (Set drums)
     s.lastAttack = { att: att.uid, def: def.uid, t: Date.now() };
     const ow = s.win;
@@ -3364,14 +3395,23 @@ function resolveProposal(s, it) {
     const p = getPlayer(s, it.pl);
     // CR 601.3: Rechtmäßigkeit beim Auflösen neu prüfen – auch "can't attack" (Lt. Commander Dudefella, Frost Nova …)
     const zoneOk = z => isInPlayZone(z) || (it.sabotage && z === 'resource');            // Sabotage: auch Ressourcen/Quests
-    const legal = att && def && canAttackNow(s, att, p) && (it.sabotage ? sabotageTargets(s, att).some(x => x.uid === def.uid) : attackTargets(s, att).includes(def))
-        && isInPlayZone((locate(s, att.uid) || {}).zone) && zoneOk((locate(s, def.uid) || {}).zone);
-    if (!legal || it.removed) { L(s, tr`✖ Angriff ${att ? att.name : '?'} → ${def ? def.name : '?'} wurde unterbrochen.`, "log-hit"); return; }
+    const attOk = att && canAttackNow(s, att, p) && isInPlayZone((locate(s, att.uid) || {}).zone);
+    const defOk = d => !!d && (it.sabotage ? sabotageTargets(s, att).some(x => x.uid === d.uid) : attackTargets(s, att).includes(d)) && zoneOk((locate(s, d.uid) || {}).zone);
+    // Mehrere Verteidiger: nicht mehr rechtmäßige fallen weg (wie aus dem Kampf entfernt, CR 602.4); bleibt keiner, ist der Angriff unterbrochen
+    const all = attOk ? [def, ...(it.defs || []).map(u => findCharacter(s, u))].filter(defOk) : [];
+    if (!all.length || it.removed) { L(s, tr`✖ Angriff ${att ? att.name : '?'} → ${def ? def.name : '?'} wurde unterbrochen.`, "log-hit"); return; }
     if (s.win) closeWindow(s);
-    s.battle = { id: newUid('b_'), att: att.uid, def: def.uid, orig: def.uid, apid: p.id, dpid: ctrlOf(s, def), step: 'start', strikeA: null, strikeD: null, longRange: false, sabotage: !!it.sabotage };
+    const d0 = all[0];
+    s.battle = { id: newUid('b_'), att: att.uid, def: d0.uid, orig: d0.uid, apid: p.id, dpid: ctrlOf(s, d0), step: 'start', strikeA: null, strikeD: null, longRange: false, sabotage: !!it.sabotage };
+    if (all.length > 1) { s.battle.defs = all.map((d, i) => ({ id: i, def: d.uid, orig: d.uid, dpid: ctrlOf(s, d) })); s.battle.fi = 0; s.battle.pDone = []; s.battle.sDone = []; }
 }
 function battleValid(s) {
     const b = s.battle; if (!b) return false;
+    if (b.defs) {   // Mehrere Verteidiger: wer das Spiel verlässt oder den Besitzer wechselt, ist aus dem Kampf entfernt (CR 602.4)
+        defSave(b);
+        const keep = b.defs.filter(d => { const l = locate(s, d.def); return l && isInPlayZone(l.zone) && l.pid === d.dpid; });
+        if (keep.length && keep.length < b.defs.length) { const cur = b.defs[b.fi].id; b.defs = keep; const i = keep.findIndex(d => d.id === cur); defLoad(b, i >= 0 ? i : 0); }
+    }
     const a = locate(s, b.att), d = locate(s, b.def);
     if (!a || !d || !isInPlayZone(a.zone) || !(isInPlayZone(d.zone) || (b.sabotage && d.zone === 'resource'))) { endBattle(s, tr('Kampfteilnehmer fehlt')); return false; }
     if (a.pid !== b.apid || d.pid !== b.dpid) { endBattle(s, tr('Kontrollwechsel')); return false; }
@@ -3381,7 +3421,7 @@ function endBattle(s, why) {
     if (!s.battle) return;
     const b = s.battle;
     s.battle = null;
-    evt(s, 'combatEnd', { att: b.att, def: b.def, apid: b.apid, dpid: b.dpid, id: b.id });   // "at the end of this combat" (Set 2/3)
+    evt(s, 'combatEnd', { att: b.att, def: b.def, apid: b.apid, dpid: b.dpid, id: b.id, ...(b.defs ? { defs: b.defs.map((d, i) => i === b.fi ? b.def : d.def) } : {}) });   // "at the end of this combat" (Set 2/3)
 }
 // CR 602: start (Angreifer erschöpft, angreifender Held schlägt zu) → Angriffsfenster → Protect Point →
 // Verteidigung (verteidigender Held schlägt zu) → Verteidigungsfenster → Abschluss (Kampfschaden)
@@ -3392,8 +3432,8 @@ function battleStep(s, step) {
         const att = findCharacter(s, b.att), def = findCharacter(s, b.def);
         exhaustPaid(s, att);                                                               // Steuer (Wyvern Sting) ist beim Angreifen über atkTax bezahlt
         att.attackedTurn = s.turn;
-        addTM(att, { k: 'attacked', def: def.uid, turn: s.turn });                          // Revenge, Relics of Wakening (Set 2)
-        L(s, tr`⚔ ${att.name} → ${b.sabotage ? sabotageLabel(s, def) : def.name}`, "log-combat", b.apid);
+        defUids(s).forEach(u => addTM(att, { k: 'attacked', def: u, turn: s.turn }));      // Revenge, Relics of Wakening (Set 2)
+        L(s, tr`⚔ ${att.name} → ${b.sabotage ? sabotageLabel(s, def) : defUids(s).map(u => nameOf(s, u)).join(', ')}`, "log-combat", b.apid);
         s.lastAttack = { att: att.uid, def: def.uid, t: Date.now() };
         msSample(s);
         evt(s, 'attacks', { att: att.uid, def: def.uid, apid: b.apid, first: !(att.attackCount && att.attackCount.turn === s.turn) });
@@ -3404,16 +3444,22 @@ function battleStep(s, step) {
         return;
     }
     if (step === 'win1') { b.step = 'protect'; s.win = { prio: s.activePlayer, passes: 0, reason: 'combat' }; return; }
-    if (step === 'protect') { b.step = 'protecting'; askProtect(s); return; }
+    if (step === 'protect') { b.step = 'protecting'; if (b.defs) { defFocusId(s, b.defs[0].id); b.pDone.push(b.defs[0].id); } askProtect(s); return; }
     if (step === 'protecting' || step === 'strikeA' || step === 'strikeD') return;     // wartet auf Entscheidung
     if (step === 'defend') {
-        
+        if (b.defs) {
+            // Protect Point je Verteidiger (CR 602.2b); ohne mögliche Beschützer gleich weiter (sonst hielte der Hänger-Schutz den Kampf an)
+            for (let nx; (nx = b.defs.find(d => !b.pDone.includes(d.id)));) { defFocusId(s, nx.id); b.pDone.push(nx.id); b.protAsk = 0; b.step = 'protecting'; askProtect(s); if (b.step !== 'defend') return; }
+            b.defs.slice().forEach(d => { defFocusId(s, d.id); evt(s, 'defends', { def: b.def, dpid: b.dpid, att: b.att }); });
+            defFocusId(s, b.defs[0].id); b.sDone.push(b.defs[0].id);
+        } else
         evt(s, 'defends', { def: b.def, dpid: b.dpid, att: b.att });
         b.step = 'strikeD';
         askStrike(s, 'D');
         flushBatch(s);
         return;
     }
+    if (step === 'win2' && b.defs) for (let nx; (nx = b.defs.find(d => !b.sDone.includes(d.id)));) { defFocusId(s, nx.id); b.sDone.push(nx.id); b.step = 'strikeD'; askStrike(s, 'D'); flushBatch(s); if (b.step !== 'win2') return; }
     if (step === 'win2') { b.step = 'damage'; s.win = { prio: s.activePlayer, passes: 0, reason: 'combat' }; return; }
     if (step === 'damage') { combatDamage(s); return; }
     if (step === 'done') { endBattle(s); return; }
@@ -3431,6 +3477,7 @@ function protectorsFor(s) {
         if (c.exhausted) return false;
         if (stealthAtt && !(FX[c.id] && FX[c.id].protectStealth && active(s, c))) return false;
         if (c.uid === def.uid && !(c.id === 2148 && active(s, c) && hasProtector(s, c))) return false; // Ubel Sternbrow: "can protect himself"
+        if (b.defs && c.uid !== def.uid && isDefUid(s, c.uid)) return false;                // CR 602.2b: "A proposed defender can't protect … another proposed defender"
         if (hasTM(s, c, 'cantProtect') || kwHas(s, c, 'cantProtect')) return false;
         if (!active(s, c)) return false;
         if (EXHAUST_TAX.length) { const tx = exhaustTax(s, c); if (tx && getReadyRes(getPlayer(s, ctrlOf(s, c))) < tx) return false; }   // Wyvern Sting: Schützen erschöpft → (2) zahlen
@@ -3563,6 +3610,13 @@ function combatDamage(s) {
     const b = s.battle;
     // Sabotage (CR 603.1): kein Kampfschaden, stattdessen lösen "when … sabotages"-Kräfte aus
     if (b.sabotage) { if (findCharacter(s, b.att) && findCharacter(s, b.def)) evt(s, 'sabotages', { att: b.att, tgt: b.def, apid: b.apid }); b.step = 'done'; q(s, { op: 'battle', step: 'done' }); flushBatch(s); return; }
+    b.step = 'done';
+    if (b.defs) b.defs.slice().forEach(d => { defFocusId(s, d.id); if (findCharacter(s, b.att) && findCharacter(s, b.def)) combatPacket(s, b); });   // je Verteidiger ein Paket (CR 802.2: gleichzeitig)
+    else combatPacket(s, b);
+    q(s, { op: 'battle', step: 'done' });
+    flushBatch(s);
+}
+function combatPacket(s, b) {
     const att = findCharacter(s, b.att), def = findCharacter(s, b.def);
     const aw = b.strikeA ? findCharacter(s, b.strikeA) : null, dw = b.strikeD ? findCharacter(s, b.strikeD) : null;
     const aw2 = b.strikeA2 ? findCharacter(s, b.strikeA2) : null, dw2 = b.strikeD2 ? findCharacter(s, b.strikeD2) : null;   // Dual Wield
@@ -3579,8 +3633,6 @@ function combatDamage(s) {
     if (!longR) dwM.forEach(w => { dDmg += weaponAtk(s, w, { defending: true }); });
     const aType = att.type === 'Hero' ? (aw ? wdt(aw) : ((att.masterHero || att.boss) && att.atkType) || 'Melee') : (aw ? wdt(aw) : allyDt(s, att));   // Master Hero (CR 301.4): eigene Schadensart ohne Waffe
     const dType = def.type === 'Hero' ? (dw ? wdt(dw) : ((def.masterHero || def.boss) && def.atkType) || 'Melee') : (dw ? wdt(dw) : allyDt(s, def));
-    
-    b.step = 'done';
     const aWs = [aw, aw2, ...awM].filter(Boolean).map(w => w.uid), dWs = [dw, dw2, ...dwM].filter(Boolean).map(w => w.uid);
     // Smash (CR Glossar): "If this character would deal more than fatal combat damage to a defending ally, it deals exactly fatal
     // damage to that ally, and the rest to that ally's controller's hero instead."
@@ -3591,8 +3643,6 @@ function combatDamage(s) {
         dealDamage(s, { src: att.uid, tgt: dh.uid, amt: aDmg - smashLeft, dt: aType, combat: true, weapon: aWs[0] || null, weapons: aWs, smash: true });
     } else if (aDmg > 0) dealDamage(s, { src: att.uid, tgt: def.uid, amt: aDmg, dt: aType, combat: true, weapon: aWs[0] || null, weapons: aWs });
     if (dDmg > 0) dealDamage(s, { src: def.uid, tgt: att.uid, amt: dDmg, dt: dType, combat: true, weapon: dWs[0] || null, weapons: dWs });
-    q(s, { op: 'battle', step: 'done' });
-    flushBatch(s);
 }
 // Kampf-Entfernung (Blink, Ghost Wolf)
 function removeAttackers(s, alliesOnly) {

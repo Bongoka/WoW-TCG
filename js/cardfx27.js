@@ -255,7 +255,7 @@ FX[26036] = { on: onEach27(26036), k: { sot: (s, a) => tok27(s, a.pid, 'treant')
 // Valathar Blackstorm: +1 ATK je Ally in allen Friedhöfen
 FX[26037] = { aura: { atk: (s, src, sp, c) => c.uid === src.uid ? allPl(s).reduce((n, p) => n + p.graveyard.filter(x => isAllyCard(CARDS[x.id] || x)).length, 0) : 0 } };
 // Aresan Bloodshield: angreifende Helden -2 ATK im Kampf mit diesem Ally
-FX[26038] = { aura: { atk: (s, src, sp, c) => c.type === 'Hero' && !!s.battle && s.battle.att === c.uid && s.battle.def === src.uid ? -2 : 0 } };
+FX[26038] = { aura: { atk: (s, src, sp, c) => c.type === 'Hero' && !!s.battle && s.battle.att === c.uid && isDefUid(s, src.uid) ? -2 : 0 } };
 // Krax Gravesteel: wird er zerstört, gegnerischer Ziel-Ally -2 [Health] in diesem Zug
 FX[26039] = { leave: onDestroyed(26039), k: { died: (s, a) => mustPick(s, a.pid, tr('Krax Gravesteel: gegnerischer Ziel-Ally -2 [Health]'), 'Krax Gravesteel', targetCands(s, a.pid, { ally: true, side: 'enemy' }), '26039:do', a),
     do: (s, a, v) => { const t = v && findCharacter(s, v); if (t) addTM(t, { k: 'hp', v: -2, turn: s.turn }); } } };

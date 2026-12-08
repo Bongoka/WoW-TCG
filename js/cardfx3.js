@@ -15,8 +15,8 @@ FX[2001] = { powers: [flipPow(tr('Kontrolle über gegnerischen Ally (Gegner ohne
     aiSkip: (s, pid) => foe(s, pid).hand.length > 0,
     resolve: (s, it) => { const t = T1(s, it); if (t && !me(s, ctrlOf(s, t)).hand.length) changeControl(s, t, it.pl); } })] };
 FX[2002] = { powers: [flipPow('Allies +1 ATK', 3, { resolve: (s, it) => alliesOf(me(s, it.pl)).forEach(a => addTM(a, { k: 'atk', v: 1, turn: s.turn })) })] };
-FX[2003] = { powers: [flipPow(tr('Aus dem Kampf entfernen (verteidigt)'), 2, { canUse: (s, pid) => (s.battle && s.battle.def === heroOf(s, pid).uid) || tr('Kana verteidigt nicht'),
-    resolve: (s, it) => { const h = heroOf(s, it.pl); if (s.battle && s.battle.def === h.uid) endBattle(s, tr`${h.name} wird aus dem Kampf entfernt`); } })] };
+FX[2003] = { powers: [flipPow(tr('Aus dem Kampf entfernen (verteidigt)'), 2, { canUse: (s, pid) => (s.battle && isDefUid(s, heroOf(s, pid).uid)) || tr('Kana verteidigt nicht'),
+    resolve: (s, it) => { const h = heroOf(s, it.pl); if (s.battle && isDefUid(s, h.uid)) endBattle(s, tr`${h.name} wird aus dem Kampf entfernt`); } })] };
 FX[2004] = { powers: [flipPow(tr('Pet im Friedhof entfernen: Ziel-Ally zerstören'), 3, { myTurn: true, slots: slotAlly('Ziel-Ally', true),
     canUse: (s, pid) => me(s, pid).graveyard.some(c => c.isPet) || tr('Kein Pet im Friedhof'),
     payExtra: (s, it) => ask(s, { pid: it.pl, prompt: tr('Mazar: Welches Pet aus deinem Friedhof entfernen?'), src: 'Mazar', opts: gyCands(s, it.pl, c => c.isPet).map(u => ({ label: nameOf(s, u), v: u, ai: -(findCharacter(s, u).cost || 0) })), k: '2004:pay', a: {} }),
@@ -41,7 +41,7 @@ FX[2013] = { powers: [flipPow(tr('Helden und Allies erhalten Protector'), 3, { r
 FX[2014] = { powers: [flipPow(tr('Ally (Kosten ≤ 2) aus dem Friedhof ins Spiel'), 4, { myTurn: true, canUse: (s, pid) => me(s, pid).graveyard.some(c => isAllyCard(c) && (c.cost || 0) <= 2) || tr('Kein passender Ally im Friedhof'),
     resolve: (s, it) => mustPick(s, it.pl, tr("Ojo'mon: Ally (Kosten 2 oder weniger) ins Spiel"), "Ojo'mon", gyCands(s, it.pl, c => isAllyCard(c) && (c.cost || 0) <= 2), '1316:do', { pid: it.pl }, u => findCharacter(s, u).cost || 0) })] };
 FX[2015] = { powers: [flipPow(tr('Verteidigenden eigenen Ally aus dem Kampf entfernen'), 3, { slots: (s, pid) => [{ label: tr('Eigener Ally'), cands: targetCands(s, pid, { ally: true, side: 'friendly' }), harm: false }],
-    resolve: (s, it) => { const t = T(it)[0]; if (t && s.battle && s.battle.def === t) endBattle(s, tr`${nameOf(s, t)} wird aus dem Kampf entfernt`); } })] };
+    resolve: (s, it) => { const t = T(it)[0]; if (t && s.battle && isDefUid(s, t)) endBattle(s, tr`${nameOf(s, t)} wird aus dem Kampf entfernt`); } })] };
 FX[2016] = { powers: [flipPow(tr('Fernkampfwaffe bereit machen'), 2, { slots: (s, pid) => [{ label: tr('Fernkampfwaffe'), cands: targetCands(s, pid, { weapon: true, filter: w => w.slot === 'Ranged' }), harm: false }], resolve: (s, it) => { const t = T1(s, it); if (t) readyCard(s, t); } })] };
 FX[2017] = { powers: [flipPow(tr('Fähigkeit auf die Hand'), 2, { myTurn: true, slots: (s, pid) => [{ label: 'Ziel-Fähigkeit', cands: abilityInPlay(s, pid), harm: true, ai: u => ctrlOf(s, findCharacter(s, u)) === pid ? -10 : 5 }],
     resolve: (s, it) => { const t = T1(s, it); if (t) leavePlay(s, t, 'hand', { destroyed: false }); } })] };
@@ -78,7 +78,7 @@ FX[2027] = { modes: () => [{ label: tr('1 Naturschaden'), v: 0 }, { label: tr('H
 // ============================================================================
 FX[2028] = { powers: [{ key: 'monkey', label: tr('Karte abwerfen: Gegner −2 ATK im Kampf mit deinem Helden'), once: 'turn', canUse: (s, pid) => me(s, pid).hand.length > 0 || tr('Keine Handkarte'),
     payExtra: (s, it) => { const p = me(s, it.pl); ask(s, { pid: it.pl, prompt: tr('Aspect of the Monkey: Welche Karte abwerfen?'), src: 'Aspect of the Monkey', opts: p.hand.map(c => ({ label: c.name, v: c.uid, ai: -cardHandValue(s, p, c) })), k: '278:pay', a: {} }); },
-    resolve: (s, it) => addPE(s, it.pl, { k: 'monkey' }), aiSkip: (s, pid) => !s.battle || (s.battle.def !== heroOf(s, pid).uid && s.battle.att !== heroOf(s, pid).uid) }],
+    resolve: (s, it) => addPE(s, it.pl, { k: 'monkey' }), aiSkip: (s, pid) => !s.battle || (!isDefUid(s, heroOf(s, pid).uid) && s.battle.att !== heroOf(s, pid).uid) }],
     aura: { atk: (s, src, sp, c) => isAllyLike(c) && ctrlOf(s, c) !== sp && pes(s, sp, 'monkey').length && inCombatWith(s, c.uid, heroOf(s, sp).uid) ? -2 : 0 } };
 FX[2029] = { alt: TRAP, slots: (s, pid) => [{ label: tr('Angreifender Ally'), cands: targetCands(s, pid, { ally: true, filter: c => isAttackerNow(s, c) }), harm: true }],
     resolve: (s, it) => { const t = T(it)[0]; if (!t) return; it.attachTo = t; removeFromCombat(s, t); },
@@ -123,7 +123,7 @@ FX[2044] = { powers: [{ key: 'molten', label: tr('Fähigkeit im Friedhof entfern
     canUse: (s, pid) => (me(s, pid).graveyard.some(c => c.type === 'Ability') ? true : tr('Keine Fähigkeit im Friedhof')),
     slots: (s, pid) => [{ label: tr('Angreifer'), cands: targetCands(s, pid, { char: true, filter: c => !!s.battle && s.battle.att === c.uid }), harm: true }],
     payExtra: (s, it) => ask(s, { pid: it.pl, prompt: tr('Molten Armor: Welche Fähigkeit aus dem Friedhof entfernen?'), src: 'Molten Armor', opts: gyCands(s, it.pl, c => c.type === 'Ability').map(u => ({ label: nameOf(s, u), v: u, ai: -(findCharacter(s, u).cost || 0) })), k: '2044:pay', a: {} }),
-    resolve: (s, it) => { const t = T(it)[0]; if (t && s.battle && s.battle.def === heroOf(s, it.pl).uid) heroDmg(s, it.pl, t, 1, 'Fire', { ability: false }); } }],
+    resolve: (s, it) => { const t = T(it)[0]; if (t && s.battle && isDefUid(s, heroOf(s, it.pl).uid)) heroDmg(s, it.pl, t, 1, 'Fire', { ability: false }); } }],
     k: { pay: (s, a, v) => { gyRemove(s, v); q(s, { op: 'call', k: 'E:finishPrep', a: {} }); } } };
 FX[2045] = { slots: (s, pid) => [{ label: 'Ziel-Held', cands: targetCands(s, pid, { hero: true }), harm: true }], resolve: (s, it) => { it.attachTo = T(it)[0]; },
     aura: { noPlay: (s, src, sp, pid) => { const h = attachedChar(s, src); return h && ctrlOf(s, h) === pid && pes(s, pid, 'playedCard').length >= 1 ? tr('Slow: Nur eine Karte pro Zug') : null; } } };
@@ -156,8 +156,8 @@ FX[2050] = { slots: (s, pid) => [{ label: tr('Angreifer'), cands: targetCands(s,
     resolve: (s, it) => { const t = T(it)[0]; if (t) heroDmg(s, it.pl, t, 3, 'Holy', { unprev: true }); } };
 FX[2051] = { slots: (s, pid) => [{ label: tr('Ally aus deinem Friedhof'), cands: gyCands(s, pid, c => isAllyCard(c) && (c.cost || 0) <= me(s, pid).resources.length), harm: false, ai: u => findCharacter(s, u).cost || 0 }],
     resolve: (s, it) => { const u = T(it)[0]; const c = u && findCharacter(s, u); if (c && (c.cost || 0) <= me(s, it.pl).resources.length) fromGyToPlay(s, u, it.pl); drawCards(s, me(s, it.pl), 1); } };
-FX[2052] = { slots: (s, pid) => [{ label: tr('Eigener verteidigender Ally'), cands: targetCands(s, pid, { ally: true, side: 'friendly', filter: c => !!s.battle && s.battle.def === c.uid }), harm: false }],
-    resolve: (s, it) => { const t = T1(s, it); if (!t) return; addTM(t, { k: 'cantBeAttacked', turn: s.turn }); if (s.battle && s.battle.def === t.uid) { s.battle.def = heroOf(s, it.pl).uid; s.battle.protecting = null; L(s, tr`${heroOf(s, it.pl).name} wird zum Verteidiger.`); } } };
+FX[2052] = { slots: (s, pid) => [{ label: tr('Eigener verteidigender Ally'), cands: targetCands(s, pid, { ally: true, side: 'friendly', filter: c => !!s.battle && isDefUid(s, c.uid) }), harm: false }],
+    resolve: (s, it) => { const t = T1(s, it); if (!t) return; addTM(t, { k: 'cantBeAttacked', turn: s.turn }); if (s.battle && isDefUid(s, t.uid)) { s.battle.def = heroOf(s, it.pl).uid; s.battle.protecting = null; L(s, tr`${heroOf(s, it.pl).name} wird zum Verteidiger.`); } } };
 FX[2053] = { on: { dmg: (s, c, d, pid) => { const h = heroOf(s, pid); if (d.combat && d.weapon && d.src === h.uid) { heroDmg(s, pid, d.tgt, 2, 'Holy', { ability: false }); heroDmg(s, pid, h.uid, 1, 'Holy', { ability: false }); } } },
     powers: [{ key: 'blood', label: tr('Zerstören: 2 Heilig an Ziel, 1 an dich'), cost: 1, selfCost: selfDestroyCost, slots: slotChar(tr('Ziel'), true),
         resolve: (s, it) => { const t = T(it)[0]; const h = heroOf(s, it.pl).uid; if (t) heroDmg(s, it.pl, t, 2, 'Holy', { ability: false }); heroDmg(s, it.pl, h, 1, 'Holy', { ability: false }); } }] };

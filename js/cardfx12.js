@@ -774,7 +774,7 @@ FX[11215] = fxMix(mountFx(11215, 'go'), { k: { go: (s, a) => addPE(s, a.pid, { k
 // ============================================================================
 FX[11216] = { aura: { assault: (s, src, sp, c) => c.uid === heroOf(s, sp).uid ? 1 : 0 } };
 FX[11217] = { powers: [
-    actPow('mist', tr('Helden aus dem Kampf entfernen'), { canUse: (s, pid) => heroOf(s, pid).class === 'Druid' || tr('Nur mit Druiden-Helden'), resolve: (s, it) => { const h = heroOf(s, it.pl); if (s.battle && (s.battle.att === h.uid || s.battle.def === h.uid)) removeFromCombat(s, h.uid); } }),
+    actPow('mist', tr('Helden aus dem Kampf entfernen'), { canUse: (s, pid) => heroOf(s, pid).class === 'Druid' || tr('Nur mit Druiden-Helden'), resolve: (s, it) => { const h = heroOf(s, it.pl); if (s.battle && (s.battle.att === h.uid || isDefUid(s, h.uid))) removeFromCombat(s, h.uid); } }),
     actPow('int', tr('Fähigkeit unterbrechen, die deinen Helden anvisiert'), { canUse: (s, pid) => heroOf(s, pid).class === 'Rogue' || tr('Nur mit Schurken-Helden'),
         slots: (s, pid) => [{ label: tr('Fähigkeit, die deinen Helden anvisiert'), cands: (s.chain || []).filter(i => i.kind === 'card' && i.card.type === 'Ability' && JSON.stringify(i.targets || []).includes(heroOf(s, pid).uid)).map(i => i.card.uid), harm: true }],
         resolve: (s, it) => { const u = T(it)[0]; if (u) interruptUid(s, u); } })] };
@@ -856,7 +856,7 @@ FX[11245] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, 
         do: (s, a, v) => { if (v) heroDmg(s, a.pid, v, 1, 'Shadow', { ability: false, after: { k: '11245:heal', a } }); }, heal: (s, a) => { if (a.dealt > 0) heroHeal(s, a.pid, heroOf(s, a.pid).uid, 1); } } };
 FX[11246] = { strikeLR: true, on: { endOfTurn: (s, c, d, pid) => { if (s.activePlayer === pid && heroOf(s, pid).exhausted) trig(s, { id: 11246, k: 'go', a: { pid } }); } },
     k: { go: (s, a) => yesNo(s, a.pid, tr("Trapper's Rifle: Helden bereit machen?"), "Trapper's Rifle", '11246:do', a, true), do: (s, a, v) => { if (v) readyCard(s, heroOf(s, a.pid)); } } };
-FX[11247] = { strikeLR: true, aura: { strike: (s, src, sp, pid, w) => { if (pid !== sp || !w || w.uid !== src.uid || !s.battle) return 0; const h = heroOf(s, sp).uid; if (s.battle.att !== h && s.battle.def !== h) return 0;
+FX[11247] = { strikeLR: true, aura: { strike: (s, src, sp, pid, w) => { if (pid !== sp || !w || w.uid !== src.uid || !s.battle) return 0; const h = heroOf(s, sp).uid; if (s.battle.att !== h && !isDefUid(s, h)) return 0;
     const o = findCharacter(s, s.battle.att === h ? s.battle.def : s.battle.att); return o && isAllyLike(o) && (o.cost || 0) >= 4 ? -3 : 0; } } };
 onEvt('startOfTurn', (s, d) => { const p = me(s, d.pid); p.graveyard.filter(c => c.id === 11248).forEach(c => pushTrig(s, d.pid, 11248, [{ op: 'call', k: 'E:broad12', a: { pid: d.pid, uid: c.uid } }])); });
 EK.broad12 = (s, a) => { if (!gyCard(s, a.uid) || getReadyRes(me(s, a.pid)) < 1) return; yesNo(s, a.pid, tr('Unearthed Broadsword: (1) bezahlen und auf die Hand nehmen?'), 'Unearthed Broadsword', 'E:broad12Do', a, true); };
@@ -870,7 +870,7 @@ const questChoice = (id, prompt, optsFn) => (s, pid, r) => ask(s, { pid, prompt,
 const setQC = (s, a, v) => { const l = locate(s, a.uid); const c = l ? l.c : (me(s, a.pid).removed || []).find(x => x.uid === a.uid); if (c) c.qc12 = v; q(s, { op: 'call', k: 'E:questPay', a: {} }); };
 FX[11249] = { questCond: myTurnQ12, questExtra: questChoice(11249, tr('Death to the Traitor King: Wer ist der Traitor King?'), (s, pid) => opposingChars(s, pid).map(c => ({ label: c.name, v: c.uid, ai: cardValue(s, c) }))),
     k: { qc: setQC }, reward: (s, pid, r) => { drawCards(s, me(s, pid), 1); if (r.card.qc12) addPE(s, pid, { k: 'traitorKing12', uid: r.card.qc12 }); } };
-STAT_MODS.push((s, c, st, ctx) => { if (st !== 'atk' || !ctx || !ctx.attacking || !s.battle || !isChar(c) || !s.pe || !s.pe.length) return 0; const pid = ctrlOf(s, c); return pes(s, pid, 'traitorKing12').filter(m => s.battle.def === m.uid && s.activePlayer === pid).length; });
+STAT_MODS.push((s, c, st, ctx) => { if (st !== 'atk' || !ctx || !ctx.attacking || !s.battle || !isChar(c) || !s.pe || !s.pe.length) return 0; const pid = ctrlOf(s, c); return pes(s, pid, 'traitorKing12').filter(m => isDefUid(s, m.uid) && s.activePlayer === pid).length; });
 FX[11250] = { reward: (s, pid) => ask(s, { pid: oppPid(s, pid), prompt: tr('A Voice in the Dark: Was erhält der Gegner?'), src: 'A Voice in the Dark',
     opts: [{ label: tr('Zufällige Karte aus seinem Friedhof auf die Hand'), v: 1, ai: me(s, pid).graveyard.length ? 1 : 3 }, { label: tr('Er zieht eine Karte'), v: 2, ai: 1.5 }], k: '11250:do', a: { pid } }),
     k: { do: (s, a, v) => { const p = me(s, a.pid); if (v === 1) { if (p.graveyard.length) fromGyToHand(s, p.graveyard[Math.floor(Math.random() * p.graveyard.length)].uid); } else drawCards(s, p, 1); } } };

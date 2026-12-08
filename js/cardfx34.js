@@ -70,7 +70,6 @@ Object.assign(CARD_ISSUES, {
     33090: 'Noch nicht umgesetzt (setgen).',   // Naisha
     33092: 'Noch nicht umgesetzt (setgen).',   // Warden Maiev
     33102: 'Noch nicht umgesetzt (setgen).',   // High Chieftain Cairne Bloodhoof
-    33103: 'Fehlt: Angriff auf beliebig viele Verteidiger gleichzeitig (der Kampf kennt nur einen Verteidiger).',   // High Warlord Gorebelly
     33104: 'Noch nicht umgesetzt (setgen).',   // Joru the Blinding Light
     33109: 'Noch nicht umgesetzt (setgen).',   // Rokhan
     33112: 'Noch nicht umgesetzt (setgen).',   // Seres, Timewalker Assassin
@@ -149,7 +148,7 @@ FX[33015] = { canPlay: (s, pid) => { const h = heroOf(s, pid); return hpOf(s, h)
     resolve: (s, it) => { s.extraTurn = { pid: it.pl }; L(s, tr`⏳ Counterattack: ${me(s, it.pl).hero.name} bekommt nach diesem Zug einen zusätzlichen Zug.`, '', it.pl); } };
 // Temporal Shift: "Remove target defending ally from combat. It has Elusive this turn."
 FX[33026] = { slots: (s, pid) => [{ label: tr('Verteidigender Ally'), cands: s.battle && s.battle.def && isAllyLike(findCharacter(s, s.battle.def) || {}) ? [s.battle.def] : [], harm: false }],
-    resolve: (s, it) => { const t = T1(s, it); if (!t) return; if (s.battle && s.battle.def === t.uid) removeFromCombat(s, t.uid); addTM(t, { k: 'elusive', turn: s.turn }); } };
+    resolve: (s, it) => { const t = T1(s, it); if (!t) return; if (s.battle && isDefUid(s, t.uid)) removeFromCombat(s, t.uid); addTM(t, { k: 'elusive', turn: s.turn }); } };
 // Tactical Mastery: "Opposing heroes and allies must attack this turn if able. When an opponent proposes a combat this turn, you may change the proposed defender."
 // (wie Battle Tactics 7084, aber nur in diesem Zug: Spieler-Effekte statt Dauerfähigkeit)
 FX[33060] = { resolve: (s, it) => { addPE(s, it.pl, { k: 'challenge' }); addPE(s, it.pl, { k: 'tactics34' }); },
@@ -681,7 +680,7 @@ FX[33077] = { aura: { assault: (s, src, sp, c) => c.uid === src.uid && unityB(s,
 FX[33081] = { aura: { assault: (s, src, sp, c) => { if (!isAllyLike(c) || ctrlOf(s, c) !== sp || !namedAllyB(s, sp, 'Jaina').length) return 0; return foePids(s, sp).reduce((n, i) => n + me(s, i).resources.filter(r => r.exhausted).length, 0); } } };
 
 // Huntress (33082): When this ally deals combat damage to a defender, she may deal 1 ranged damage to a second target hero or ally.
-FX[33082] = { on: { dmg: (s, c, d, pid) => { if (d.src === c.uid && d.combat && d.amt > 0 && s.battle && s.battle.att === c.uid && s.battle.def === d.tgt) trig(s, { id: 33082, k: 'go', a: { pid, uid: c.uid, tgt: d.tgt } }); } },
+FX[33082] = { on: { dmg: (s, c, d, pid) => { if (d.src === c.uid && d.combat && d.amt > 0 && s.battle && s.battle.att === c.uid && isDefUid(s, d.tgt)) trig(s, { id: 33082, k: 'go', a: { pid, uid: c.uid, tgt: d.tgt } }); } },
     k: { go: (s, a) => { const c = findCharacter(s, a.uid); if (!c) return; const cands = targetCands(s, a.pid, { char: true }).filter(u => u !== a.tgt); if (cands.length) mayPick(s, a.pid, tr('Huntress: 1 Fernkampfschaden an zweites Ziel?'), 'Huntress', cands, '33082:do', a); },
         do: (s, a, v) => { const c = findCharacter(s, a.uid); if (v && c) dealDamage(s, { src: c.uid, tgt: v, amt: 1, dt: 'Ranged' }); } } };
 
@@ -1152,3 +1151,5 @@ FX[33002] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid && c === 
 { const hr0 = handRevealed; handRevealed = function (s, ownerPid) { return hr0(s, ownerPid) || kilPids34(s).some(k => isFoePid(s, k, ownerPid)); }; }
 PLAY_BLOCK14.push((s, pid) => kilPids34(s).some(k => k === s.activePlayer && isFoePid(s, k, pid)) ? tr("Kil'jaeden: In seinem Zug können Gegner keine Karten spielen") : null);
 OPP_HAND_PLAY.push((s, pid, owner) => s.activePlayer === pid && kilPids34(s).includes(pid) && isFoePid(s, pid, owner));
+// High Warlord Gorebelly: "This ally can attack any number of opposing heroes and/or allies at the same time." (engine.js multiAtkOf), Hardiness (KW9)
+FX[33103] = fxMix(KW9.hardiness, { ...(FX[33103] || {}), multiAtk: 99 });   // Hardiness fehlte bisher

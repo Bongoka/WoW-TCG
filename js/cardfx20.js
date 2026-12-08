@@ -564,7 +564,7 @@ FX[19051] = { slots: (s, pid) => [{ label: tr('Ziele (1 + je eigener Dragonkin)'
 // Inquisition: "Target ally deals unpreventable holy damage to itself equal to its ATK."
 FX[19059] = { slots: slotAlly(tr('Ziel-Ally'), true), resolve: (s, it) => { const t = T1(s, it); if (!t) return; const n = atkOf(s, t, {}); if (n > 0) dealDamage(s, { src: t.uid, tgt: t.uid, amt: n, dt: 'Holy', unprev: true }); } };
 // Peerless Guard: "The next time combat damage would be dealt to target defending ally you control this turn, it's dealt to your hero instead. <p> Draw a card."
-FX[19100] = { slots: (s, pid) => [{ label: tr('Eigener verteidigender Ally'), cands: targetCands(s, pid, { ally: true, side: 'friendly', filter: c => !!s.battle && s.battle.def === c.uid }), harm: false }],
+FX[19100] = { slots: (s, pid) => [{ label: tr('Eigener verteidigender Ally'), cands: targetCands(s, pid, { ally: true, side: 'friendly', filter: c => !!s.battle && isDefUid(s, c.uid) }), harm: false }],
     resolve: (s, it) => { const t = T1(s, it); if (t) addTM(t, { k: 'pguard20', pid: it.pl, turn: s.turn }); drawCards(s, me(s, it.pl), 1); } };
 DMG_ASK.push((s, o, tl) => { if (o.redirected || !o.combat || !tl.c.tm) return null; const m = tms(s, tl.c, 'pguard20').find(x => !x.used); if (!m) return null; m.used = true;
     const h = heroOf(s, m.pid); L(s, tr`↪ Schaden an ${tl.c.name} geht an ${h.name}.`); return { ...o, tgt: h.uid, redirected: true }; });

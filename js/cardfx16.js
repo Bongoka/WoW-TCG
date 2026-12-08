@@ -183,7 +183,7 @@ FX[14012] = flip16(14012, 2, { aura: { tagLimit: (s, src, sp, pid, t) => back16(
 // Jai Dawnsteel: "Weapons you control have +1 ATK."
 FX[14013] = flip16(14013, 3, { aura: { watk: (s, src, sp, w) => back16(src) && ctrlOf(s, w) === sp ? 1 : 0 } });
 // Jumo'zin: "When Jumo'zin is dealt combat damage while defending, he deals 1 nature damage to the source of that damage."
-FX[14014] = flip16(14014, 4, { on: { damaged: (s, c, d, pid) => { if (back16(c) && d.tgt === c.uid && d.combat && d.amt > 0 && d.src && s.battle && s.battle.def === c.uid) trig(s, { id: 14014, k: 'go', a: { pid, uid: c.uid, src: d.src } }); } },
+FX[14014] = flip16(14014, 4, { on: { damaged: (s, c, d, pid) => { if (back16(c) && d.tgt === c.uid && d.combat && d.amt > 0 && d.src && s.battle && isDefUid(s, c.uid)) trig(s, { id: 14014, k: 'go', a: { pid, uid: c.uid, src: d.src } }); } },
     k: { go: (s, a) => { if (findCharacter(s, a.uid) && findCharacter(s, a.src)) dealDamage(s, { src: a.uid, tgt: a.src, amt: 1, dt: 'Nature' }); } } });
 // Malaxia Wizwhirl: "When an opposing ally is dealt nature damage, Malaxia may deal 1 nature damage to target hero."
 FX[14015] = flip16(14015, 2, { on: { damaged: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); if (back16(c) && d.amt > 0 && dtHas(d, 'Nature') && t && isAllyLike(t) && ctrlOf(s, t) !== pid) trig(s, { id: 14015, k: 'go', a: { pid, uid: c.uid } }); } },
@@ -709,7 +709,7 @@ FX[14176] = cantAttackSelf;
 // Jezziki Shinebog: "Time is Money <p> [Activate] >>> This ally heals 2 damage from target hero or ally you control."
 FX[14178] = fxMix(TIM16, { powers: [actPow('jez', tr('Heile 2 an eigenem Ziel'), { slots: slotChar(tr('Eigenes Ziel'), false, { side: 'friendly' }), resolve: (s, it) => { const t = T(it)[0]; if (t && findCharacter(s, it.src)) heal(s, it.src, t, 2); } })] });
 // Kerzok Plixboom: "Long-Range <p> Time is Money <p> [Activate] >>> Remove this ally from combat."
-FX[14179] = fxMix(TIM16, { powers: [actPow('ker', tr('Aus dem Kampf entfernen'), { canUse: (s, pid, src) => (!!s.battle && (s.battle.att === src.uid || s.battle.def === src.uid)) || tr('Nicht im Kampf'), resolve: (s, it) => { if (findCharacter(s, it.src)) removeFromCombat(s, it.src); } })] });
+FX[14179] = fxMix(TIM16, { powers: [actPow('ker', tr('Aus dem Kampf entfernen'), { canUse: (s, pid, src) => (!!s.battle && (s.battle.att === src.uid || isDefUid(s, src.uid))) || tr('Nicht im Kampf'), resolve: (s, it) => { if (findCharacter(s, it.src)) removeFromCombat(s, it.src); } })] });
 // Kloxx Dedrix: "Time is Money <p> [Activate] >>> Target ally can't attack this turn."
 FX[14181] = fxMix(TIM16, { powers: [actPow('klox', tr('Ziel-Ally kann in diesem Zug nicht angreifen'), { slots: slotAlly(tr('Ziel-Ally'), true), resolve: (s, it) => { const t = T1(s, it); if (t) addTM(t, { k: 'cantAttack', turn: s.turn }); } })] });
 // Mahna Lightsky: "Protector <p> This ally has Nature Resistance on opposing turns."

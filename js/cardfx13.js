@@ -384,7 +384,7 @@ FX[12129] = fxMix(mountFx(12129, 'go'), { powers: [actPow('loc', tr('Eine Locati
     k: { go: (s, a) => { const l = allPl(s).flatMap(p => p.resources).filter(r => r.faceUp && r.card.type === 'Location' && Object.values(r.card.counters || {}).some(n => n > 0)).map(r => r.card.uid);
             mayPick(s, a.pid, tr('Armored Blue Wind Rider: Zähler von Ziel-Location entfernen?'), 'Armored Blue Wind Rider', l, '12129:rm', a, u => locate(s, u).pid === a.pid ? -2 : 2); },
         rm: (s, a, v) => { const c = v && findCharacter(s, v); if (!c) return; const ks = Object.keys(c.counters || {}).filter(k => c.counters[k] > 0); if (ks.length) removeCounter(s, c, ks[0], 1); } } });
-FX[12131] = { aura: { atk: (s, src, sp, c, ctx) => isAllyLike(c) && s.battle && s.battle.att === src.uid && s.battle.def === c.uid ? -2 : 0 } };
+FX[12131] = { aura: { atk: (s, src, sp, c, ctx) => isAllyLike(c) && s.battle && s.battle.att === src.uid && isDefUid(s, c.uid) ? -2 : 0 } };
 FX[12132] = fxMix(onEnter(12132, 'go'), { k: { go: (s, a) => ask(s, { pid: a.pid, prompt: tr('Cedric Darwin: Wessen Deck durchsuchen?'), src: 'Cedric Darwin', opts: [{ label: tr('Gegner'), v: oppPid(s, a.pid), plFoe: true, ai: 3 }, { label: tr('Eigenes'), v: a.pid, plSelf: true, ai: -1 }, { label: tr('Keins'), v: 0, ai: 0 }], k: '12132:who', a, auto: false }),
     who: (s, a, v) => { if (!v) return; const p = me(s, v); s._hidden = true; const seen = new Set(); const opts = p.deck.filter(id => !seen.has(id) && seen.add(id)).map(id => ({ label: CARDS[id].name, v: id, card: id, ai: v === a.pid ? -1 : CARDS[id].cost || 0 }));
         if (!opts.length) return; ask(s, { pid: a.pid, prompt: tr('Cedric Darwin: Welche Karte wird entfernt?'), src: 'Cedric Darwin', opts, k: '12132:rm', a: { ...a, t: v } }); },
@@ -554,7 +554,7 @@ FX[12199] = { powers: [{ key: 'torch', label: tr('Held erschöpfen: zufällige H
     payExtra: (s, it) => { exhaust(s, heroOf(s, it.pl)); finishPrep(s); }, slots: slotChar(tr('Ziel'), true),
     resolve: (s, it) => { const h = me(s, it.pl).hand; if (!h.length) return; const c = h[Math.floor(Math.random() * h.length)]; L(s, tr`Torch of Holy Fire deckt auf: ${c.name}`, '', it.pl); fxReveal(s, it.pl, c, 'Torch of Holy Fire', 'reveal', { to: 'hand' });
         const holy = c.atkType === 'Holy' || c.dmgType === 'Holy'; const t = T(it)[0]; if (holy && t) { heroDmg(s, it.pl, t, 2, 'Holy', { unprev: true, ability: false }); heroHeal(s, it.pl, heroOf(s, it.pl).uid, 2); } } }] };
-FX[12200] = { on: { strike: (s, c, d, pid) => { if (d.weapon === c.uid && s.battle && s.battle.def === heroOf(s, pid).uid) trig(s, { id: 12200, k: 'go', a: { pid } }); } }, k: { go: (s, a) => heroHeal(s, a.pid, heroOf(s, a.pid).uid, 4) } };
+FX[12200] = { on: { strike: (s, c, d, pid) => { if (d.weapon === c.uid && s.battle && isDefUid(s, heroOf(s, pid).uid)) trig(s, { id: 12200, k: 'go', a: { pid } }); } }, k: { go: (s, a) => heroHeal(s, a.pid, heroOf(s, a.pid).uid, 4) } };
 
 // ============================================================================
 // QUESTS (201–217)

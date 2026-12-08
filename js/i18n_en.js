@@ -7307,4 +7307,9 @@ var I18N_EN = {
     ' (aus gegnerischer Hand)': ' (from opposing hand)',
     "Kil'jaeden: In seinem Zug können Gegner keine Karten spielen": "Kil'jaeden: opponents can't play cards during his turn",
     'Klicken: diese Karte spielen': 'Click: play this card',
+    'Kein weiteres Ziel': 'No further target',
+    '{0}: Weiteren Verteidiger wählen?': '{0}: Choose another defender?',
+    'Shandris abwerfen: Long-Range, greift zwei Gegner gleichzeitig an': 'Discard Shandris: Long-Range, attacks two opponents at the same time',
+    'Keine weitere Shandris Feathermoon auf der Hand': 'No other Shandris Feathermoon in hand',
+    'Shandris Feathermoon: Welche Karte abwerfen?': 'Shandris Feathermoon: Which card to discard?',
 };

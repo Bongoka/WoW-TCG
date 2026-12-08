@@ -91,6 +91,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-08', [
+            ["Angriffe auf mehrere Verteidiger gleichzeitig: Uberserc (zwei), Shandris Feathermoon (zwei, nach Abwurf einer weiteren Shandris, dazu Long-Range) und High Warlord Gorebelly (beliebig viele, jetzt auch mit Hardiness). Nach dem ersten Ziel fragt das Spiel nach weiteren; je Verteidiger darf ein Protector schützen.",
+             "Attacking several defenders at the same time: Uberserc (two), Shandris Feathermoon (two, after discarding another Shandris, plus Long-Range) and High Warlord Gorebelly (any number, now with Hardiness too). After the first target the game asks for more; one Protector may protect each defender."],
             ["Wild Attunement wirkt jetzt: kommen Token-Allies gleichen Typs unter deiner Kontrolle ins Spiel, kommt einer mehr.",
              "Wild Attunement now works: when token allies with the same type enter play under your control, one more enters."],
             ["Jetzt vollständig: Toshe Chaosrender (gegnerische Quests per Klick abschließen, die Belohnung bekommst du), Atiesh (zweite Kraft: Atiesh zerstören und die entfernten Karten ohne Kosten spielen) und Malorne the White Stag (dritte Kraft: Friedhof ins Deck mischen, beliebig viele Karten ohne Kosten spielen) sowie Harrison Jones (tauscht zu Zugbeginn eine eigene Fähigkeit oder Ausrüstung gegen eine gegnerische gleichen Typs). Neu spielbar: Kil'jaeden the Deceiver (offene Gegnerhände, in seinem Zug spielst du Karten aus ihnen). Karten anderer Spieler darfst du jetzt unabhängig von Klasse und Fraktion spielen – das ist nur eine Deckbau-Regel. Arcane Potency bezahlt jetzt wie eine Ressource die Kosten von Fähigkeiten",

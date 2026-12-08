@@ -149,7 +149,7 @@ FX[18032] = { k: { split: (s, a, v) => { const o = a.o, x = Math.max(0, Math.min
     if (o.amt - x > 0) dmgStep(s, { ...o, amt: o.amt - x, renault19: true });
     if (x > 0) dmgStep(s, { ...o, tgt: heroOf(s, pid).uid, amt: x, redirected: true, renault19: true }); } } };
 DMG_ASK.push((s, o, tl) => {
-    const t = tl.c; if (t.id !== 18032 || o.renault19 || !((o.amt || 0) > 0) || !s.battle || s.battle.def !== t.uid || !active(s, t)) return null;
+    const t = tl.c; if (t.id !== 18032 || o.renault19 || !((o.amt || 0) > 0) || !s.battle || !isDefUid(s, t.uid) || !active(s, t)) return null;
     const pid = tl.pid, left = hpOf(s, t) - (t.damage || 0), best = o.amt >= left ? o.amt - left + 1 : 0, opts = [];
     for (let x = 0; x <= o.amt; x++) opts.push({ label: x === 0 ? tr('Nichts umleiten') : tr`${x} an deinen Helden`, v: x, ai: x === best ? 2 : 0 });
     ask(s, { pid, prompt: tr`Scarlet Commander Renault Mograine: Wie viel von ${o.amt} Schaden an deinen Helden umleiten?`, src: 'Scarlet Commander Renault Mograine', opts, k: '18032:split', a: { o, pid }, keep: true, auto: false });

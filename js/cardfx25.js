@@ -149,7 +149,6 @@ Object.assign(CARD_ISSUES, {
     24105: 'Noch nicht umgesetzt (setgen).',   // Nyala Shadefury
     24106: 'Noch nicht umgesetzt (setgen).',   // Rhonin the Time-Lost
     24107: 'Noch nicht umgesetzt (setgen).',   // Shadowglen Stalker
-    24108: 'Noch nicht umgesetzt (setgen).',   // Shandris Feathermoon
     24110: 'Noch nicht umgesetzt (setgen).',   // Stella Bellamy
     24111: 'Noch nicht umgesetzt (setgen).',   // Stormwind Summoner
     24115: 'Noch nicht umgesetzt (setgen).',   // Tessa Black
@@ -339,7 +338,7 @@ FX[24018] = { modes: () => [{ label: 'Rotund Rhino', v: 'rhino', ai: 2 }, { labe
     resolve: (s, it) => tok25(s, it.pl, it.mode || 'devilsaur') };
 // Endure: nur mit ≤ 5 verbleibender Gesundheit; [Activate] >>> Held aus dem Kampf; [Activate] >>> Fähigkeit unterbrechen, die deinen Helden anvisiert
 FX[24019] = { canPlay: (s, pid) => { const h = heroOf(s, pid); return hpOf(s, h) - (h.damage || 0) <= 5 || tr('Dein Held hat mehr als 5 Gesundheit'); },
-    powers: [actPow('endure1', tr('Held aus dem Kampf entfernen'), { canUse: (s, pid) => (s.battle && (s.battle.att === heroOf(s, pid).uid || s.battle.def === heroOf(s, pid).uid)) || tr('Held nicht im Kampf'),
+    powers: [actPow('endure1', tr('Held aus dem Kampf entfernen'), { canUse: (s, pid) => (s.battle && (s.battle.att === heroOf(s, pid).uid || isDefUid(s, heroOf(s, pid).uid))) || tr('Held nicht im Kampf'),
             resolve: (s, it) => removeFromCombat(s, heroOf(s, it.pl).uid) }),
         actPow('endure2', tr('Fähigkeit unterbrechen, die deinen Helden anvisiert'), { canUse: (s, pid) => endureT25(s, pid).length > 0 || tr('Keine Fähigkeit zielt auf deinen Helden'),
             resolve: (s, it) => { const l = endureT25(s, it.pl); if (!l.length) return; ask(s, { pid: it.pl, prompt: tr('Endure: Fähigkeit unterbrechen'), src: 'Endure', opts: l.map(x => ({ label: x.card.name, v: x.card.uid, ai: 1 })), k: '24019:int', a: {} }); } })],
@@ -406,7 +405,7 @@ FX[24033] = { slots: (s, pid) => [{ label: tr('Bis zu zwei gegnerische Ziele'), 
 // Holy Ground: 2 unverhinderbare Heiligschaden an jeden gegnerischen Ally, 2 Heilung an jeden befreundeten Ally
 FX[24034] = { resolve: (s, it) => { opposingChars(s, it.pl, true).forEach(c => heroDmg(s, it.pl, c.uid, 2, 'Holy', { unprev: true })); friendPids(s, it.pl).forEach(i => alliesOf(me(s, i)).forEach(c => heroHeal(s, it.pl, c.uid, 2))); } };
 // Shield of Light: nächste 4 Schaden an verteidigendem Ziel-Ally verhindern
-const isDefNow25 = (s, c) => !!c && (s.battle ? s.battle.def === c.uid : (s.chain || []).some(x => x.kind === 'proposal' && x.def === c.uid && !x.removed));
+const isDefNow25 = (s, c) => !!c && (s.battle ? isDefUid(s, c.uid) : (s.chain || []).some(x => x.kind === 'proposal' && x.def === c.uid && !x.removed));
 FX[24035] = { slots: (s, pid) => [{ label: tr('Verteidigender Ally'), cands: targetCands(s, pid, { ally: true, filter: c => isDefNow25(s, c) }), harm: false }], resolve: (s, it) => { const t = T1(s, it); if (t) addTM(t, { k: 'shield', v: 4, turn: s.turn }); } };
 // Gifted Heal: Held heilt 4 an sich; danach unverletzt → Karte ziehen
 FX[24036] = { resolve: (s, it) => { const h = heroOf(s, it.pl); heroHeal(s, it.pl, h.uid, 4); if (!(h.damage > 0)) drawCards(s, me(s, it.pl), 1); } };
@@ -477,7 +476,7 @@ FX[24049] = { slots: (s, pid) => [{ label: tr('Von deinem Helden verletzter Held
     k: { go: (s, a) => { const c = findCharacter(s, a.uid); if (c && c.attachedTo) heroDmg(s, a.pid, c.attachedTo, 4, 'Nature'); } } };
 // Elemental Echo: an eigenen Ally; fügt er einem verteidigenden Helden Kampfschaden zu → erschöpfte Token-Kopie
 FX[24050] = { slots: (s, pid) => [{ label: tr('Eigener Ally'), cands: targetCands(s, pid, { ally: true, side: 'friendly' }), harm: false }], resolve: attachTo16,
-    on: { dmg: (s, c, d, pid) => { if (c.attachedTo && d.src === c.attachedTo && d.combat && d.amt > 0 && (findCharacter(s, d.tgt) || {}).type === 'Hero' && s.battle && s.battle.def === d.tgt) trig(s, { id: 24050, k: 'go', a: { pid, uid: d.src } }); } },
+    on: { dmg: (s, c, d, pid) => { if (c.attachedTo && d.src === c.attachedTo && d.combat && d.amt > 0 && (findCharacter(s, d.tgt) || {}).type === 'Hero' && s.battle && isDefUid(s, d.tgt)) trig(s, { id: 24050, k: 'go', a: { pid, uid: d.src } }); } },
     k: { go: (s, a) => { const x = findCharacter(s, a.uid); if (x) makeToken(s, x.id, a.pid, { exhausted: true }); } } };
 // Elemental Purge: Ziel-Fähigkeit zerstören; dann 3 Natur an den Helden ihres Controllers
 FX[24051] = { slots: (s, pid) => [{ label: tr('Ziel-Fähigkeit'), cands: targetCands(s, pid, { ability: true }), harm: true }],
@@ -643,9 +642,14 @@ FX[24106] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, 
         do: (s, a, v) => { const c = findCharacter(s, a.uid); if (v && c) dealDamage(s, { src: c.uid, tgt: v, amt: 1, dt: 'Arcane' }); } },
     aura: { dmgOut: (s, src, sp, from, t, o) => from && isChar(from) && ctrlOf(s, from) === sp && !o.combat ? ownAllies20(s, sp).length : 0 } };
 FX[24107] = haste25(2);
-// Shandris Feathermoon: Haste 4, Ferocity; am Ende deines Zuges auf die Hand; zweiter Teil (zwei Verteidiger) nicht abbildbar
-FX[24108] = { ...haste25(4), on: { endOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 24108, k: 'go', a: { uid: c.uid } }); } }, k: { go: (s, a) => { const c = findCharacter(s, a.uid); if (c) leavePlay(s, c, 'hand'); } } };
-CARD_ISSUES[24108] = 'Shandris Feathermoon: „Discard another card named Shandris Feathermoon >>> … can attack two opposing heroes and/or allies at the same time“ fehlt – Kämpfe mit zwei Verteidigern kann die Engine nicht. Haste 4, Ferocity und die Rückkehr auf die Hand wirken.';
+// Shandris Feathermoon: Haste 4, Ferocity; am Ende deines Zuges auf die Hand. "Discard another card named Shandris Feathermoon >>> Shandris has
+// Long-Range and can attack two opposing heroes and/or allies at the same time this turn." (kein [Activate]: Shandris erschöpft dafür nicht)
+FX[24108] = { ...haste25(4),
+    powers: [{ key: 'shan', label: tr('Shandris abwerfen: Long-Range, greift zwei Gegner gleichzeitig an'),
+        canUse: (s, pid) => me(s, pid).hand.some(c => c.name === 'Shandris Feathermoon') || tr('Keine weitere Shandris Feathermoon auf der Hand'),
+        payExtra: (s, it) => { const p = me(s, it.pl); ask(s, { pid: it.pl, prompt: tr('Shandris Feathermoon: Welche Karte abwerfen?'), src: 'Shandris Feathermoon', opts: p.hand.filter(c => c.name === 'Shandris Feathermoon').map(c => ({ label: c.name, v: c.uid, card: c.id, ai: 0 })), k: 'E:discardCostDo', a: {} }); },
+        resolve: (s, it) => { const c = findCharacter(s, it.src); if (!c) return; addTM(c, { k: 'longRange', turn: s.turn }); addTM(c, { k: 'multiAtk', n: 2, turn: s.turn }); } }],
+    on: { endOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 24108, k: 'go', a: { uid: c.uid } }); } }, k: { go: (s, a) => { const c = findCharacter(s, a.uid); if (c) leavePlay(s, c, 'hand'); } } };
 for (let id = 24073; id <= 24108; id++) if (FX[id] && Object.keys(FX[id]).length && CARD_ISSUES[id] === 'Noch nicht umgesetzt (setgen).') delete CARD_ISSUES[id];
 delete CARD_ISSUES[24103];
 // Stella Bellamy: Unity – eigene Allies +2 ATK in diesem Zug
@@ -1001,7 +1005,7 @@ FX[24214] = { aura: { atk: (s, src, sp, c, ctx) => { if (c.uid !== heroOf(s, sp)
 // Grand Marshal's Tome of Power: (2), [Activate] >>> eigene Allies Assault 1 im Kampf mit Helden, Assault 2 mit [Horde]-Helden
 FX[24215] = { powers: [actPow('tome', tr('Allies Assault gegen Helden'), { cost: 2, resolve: (s, it) => addPE(s, it.pl, { k: 'tome25' }) })] };
 STAT_MODS.push((s, c, kind) => { if (kind !== 'atk' || !s.pe || !s.battle || !isAllyLike(c) || s.activePlayer !== ctrlOf(s, c)) return 0; const pid = ctrlOf(s, c); if (!pes(s, pid, 'tome25').length) return 0;
-    const o = s.battle.att === c.uid ? findCharacter(s, s.battle.def) : s.battle.def === c.uid ? findCharacter(s, s.battle.att) : null; return o && o.type === 'Hero' ? (facIs(o, 'Horde') ? 2 : 1) * pes(s, pid, 'tome25').length : 0; });
+    const o = s.battle.att === c.uid ? findCharacter(s, s.battle.def) : isDefUid(s, c.uid) ? findCharacter(s, s.battle.att) : null; return o && o.type === 'Hero' ? (facIs(o, 'Horde') ? 2 : 1) * pes(s, pid, 'tome25').length : 0; });
 // Signet of the Timewalker: zu deinem Zugbeginn time counter; bei 4+ zerstören, dann zwei Karten ziehen
 FX[24217] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 24217, k: 'go', a: { pid, uid: c.uid } }); } },
     k: { go: (s, a) => { const c = findCharacter(s, a.uid); if (!c) return; addCounter(s, c, 'time', 1); if (c.counters.time >= 4 && destroy(s, c)) drawCards(s, me(s, a.pid), 2); } } };

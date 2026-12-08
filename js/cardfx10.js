@@ -205,7 +205,7 @@ FX[8057] = { enterTrig: (s, c, pid) => mayPick(s, pid, tr('Slash and Dash: ersch
 FX[8058] = { modes: (s, pid) => [{ label: tr('Gegner'), v: oppPid(s, pid), plFoe: true, ai: 3 }], resolve: (s, it) => { const o = foe(s, it.pl); showHand(s, it.pl, o.id, 'Stab in the Dark'); const l = o.hand.filter(c => isAllyCard(c)); if (!l.length) return;
         ask(s, { pid: it.pl, prompt: tr('Stab in the Dark: Welchen Ally wirft er ab?'), src: 'Stab in the Dark', opts: l.map(c => ({ label: c.name, v: c.uid, card: c.id, ai: c.cost || 0 })), k: '8058:do', a: {} }); },
     k: { do: (s, a, v) => EK.discardDo(s, {}, v) } };
-FX[8059] = { on: { dmg: (s, c, d, pid) => { const src = findCharacter(s, d.src), t = findCharacter(s, d.tgt); if (d.combat && d.amt > 0 && src && isChar(src) && ctrlOf(s, src) === pid && t && t.type === 'Hero' && s.battle && s.battle.def === t.uid) trig(s, { id: 8059, k: 'go', a: { opp: d.tpid } }); } },
+FX[8059] = { on: { dmg: (s, c, d, pid) => { const src = findCharacter(s, d.src), t = findCharacter(s, d.tgt); if (d.combat && d.amt > 0 && src && isChar(src) && ctrlOf(s, src) === pid && t && t.type === 'Hero' && s.battle && isDefUid(s, t.uid)) trig(s, { id: 8059, k: 'go', a: { opp: d.tpid } }); } },
     k: { go: (s, a) => q(s, { op: 'call', k: 'E:discard', a: { pid: a.opp, n: 1, src: 'Surgical Strikes' } }) } };
 FX[8060] = { slots: (s, pid) => [{ label: tr('Ziel-Ausrüstung'), cands: targetCands(s, pid, { equipment: true }), harm: true, ai: u => ctrlOf(s, findCharacter(s, u)) === pid ? -10 : cardValue(s, findCharacter(s, u)) }], resolve: (s, it) => { it.attachTo = T(it)[0]; } };
 FX[8061] = { slots: (s, pid) => [{ label: tr('Ziel (1 Natur)'), cands: targetCands(s, pid, { char: true }), harm: true }, { label: tr('Zweites Ziel (Heilung)'), cands: targetCands(s, pid, { char: true }), harm: false }], distinct: true,
@@ -344,7 +344,7 @@ FX[8116] = { k: { skip: (s, a) => addPE(s, a.pid, { k: 'quick10' }) } };
 STAT_MODS.push((s, c, st) => { if (!isAllyLike(c) || !s.pe || !s.pe.length) return 0; const cp = ctrlOf(s, c); return -pes(s, null, 'quick10').filter(m => m.pid !== cp).length; });
 FX[8117] = { powers: [{ key: 'trakas', label: tr('Zerstören: Ziel-Ally oder -Ausrüstung zerstören'), cost: 3, selfCost: selfDestroyCost, slots: (s, pid) => [{ label: tr('Ally oder Ausrüstung'), cands: targetCands(s, pid, { ally: true, equipment: true }), harm: true }],
     resolve: (s, it) => { const t = T1(s, it); if (t) destroy(s, t); } }] };
-FX[8118] = { aura: { atk: (s, src, sp, c) => c.uid === src.uid && s.battle && s.battle.def === c.uid ? 4 : 0 } };
+FX[8118] = { aura: { atk: (s, src, sp, c) => c.uid === src.uid && s.battle && isDefUid(s, c.uid) ? 4 : 0 } };
 FX[8119] = { aura: { atk: (s, src, sp, c) => c.uid === src.uid ? foe(s, sp).resources.filter(r => r.exhausted).length : 0 } };
 FX[8120] = fxMix(KW9.hardiness, { powers: [{ key: 'aknot', label: tr('Anderen eigenen Ally zerstören: Ziel-Waffe zerstören'), cost: 2, slots: (s, pid) => [{ label: tr('Ziel-Waffe'), cands: targetCands(s, pid, { weapon: true }), harm: true }],
     canUse: (s, pid, src) => alliesOf(me(s, pid)).some(a => a.uid !== src.uid) || tr('Kein anderer eigener Ally'),
@@ -449,7 +449,7 @@ FX[8164] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, {
     powers: [actPow('pursuit', tr('Je 2 Fernkampfschaden an bis zu drei Ziele'), { slots: (s, pid) => [{ label: tr('Bis zu drei Ziele'), cands: targetCands(s, pid, { char: true }), min: 1, max: 3, harm: true }], resolve: (s, it) => T(it).forEach(u => heroDmg(s, it.pl, u, 2, 'Ranged', { ability: false })) })] };
 FX[8165] = { powers: [actPow('moccasins', tr('Andere Ziel-Karte bereit machen'), { slots: (s, pid, src) => [{ label: tr('Andere Karte im Spiel'), cands: [...targetCands(s, pid, { char: true, ability: true, equipment: true, filter: c => c.uid !== (src && src.uid) }), ...allResCands(s)], harm: false, ai: u => { const l = locate(s, u) || {}, x = l.zone === 'resource' ? l.res : l.c; return isFoePid(s, pid, l.pid) ? -3 : x && x.exhausted ? 3 : 0.5; } }],
     resolve: (s, it) => { const u = T(it)[0], l = u && locate(s, u); if (!l) return; if (l.zone === 'resource') { if (!READY_BLOCK.some(f => f(s, l.c))) l.res.exhausted = false; } else readyCard(s, l.c); } })] };
-FX[8166] = { aura: { strike: (s, src, sp, pid) => pid === sp && s.battle && s.battle.def === heroOf(s, sp).uid ? -3 : 0 } };
+FX[8166] = { aura: { strike: (s, src, sp, pid) => pid === sp && s.battle && isDefUid(s, heroOf(s, sp).uid) ? -3 : 0 } };
 FX[8167] = { aura: { playFromRemoved: (s, src, sp, pid, card, owner) => pid === sp && s.activePlayer === sp && card.type === 'Ability' },
     powers: [actPow('felshroud', tr('Gegnerischen Ally auf die Hand seines Besitzers'), { slots: slotAlly(tr('Gegnerischer Ally'), true, { side: 'enemy' }), resolve: (s, it) => { const t = T1(s, it); if (t) bounce(s, t); } })] };
 FX[8168] = { powers: [{ key: 'band', label: tr('Ziel-Ressource zerstören'), cost: 5, act: true, slots: (s, pid) => [{ label: tr('Ziel-Ressource'), cands: allResCands(s), harm: true, ai: u => locate(s, u).pid === pid ? -10 : 3 }], resolve: (s, it) => destroyResource(s, T(it)[0]) }] };

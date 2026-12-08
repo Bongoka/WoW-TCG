@@ -332,7 +332,7 @@ FX[22028] = { slots: slotAlly(tr('Ziel-Ally'), false), resolve: attachTo16, aura
 LEAVE_BLOCK.push((s, c, dest, info) => { if (!info.destroyed || !isAllyLike(c)) return false; const b = allPl(s).flatMap(p => p.ongoing || []).find(o => o.id === 22028 && o.attachedTo === c.uid && active(s, o)); if (!b) return false;
     const pid = ctrlOf(s, b); if (!destroy(s, b)) return false; L(s, tr`Divine Bulwark wird statt ${c.name} zerstört.`, '', pid); heal(s, heroOf(s, pid).uid, c.uid, 'all'); return true; });
 // Light of the Naaru: verteidigenden Ziel-Ally voll heilen, nächste 5 Kampfschaden an ihm in diesem Zug verhindern
-FX[22029] = { slots: (s, pid) => [{ label: tr('Verteidigender Ally'), cands: targetCands(s, pid, { ally: true, filter: c => !!s.battle && s.battle.def === c.uid }), harm: false }], resolve: (s, it) => { const t = T1(s, it); if (!t) return; heal(s, heroOf(s, it.pl).uid, t.uid, 'all'); addTM(t, { k: 'shield', v: 5, turn: s.turn, combatOnly: true }); } };
+FX[22029] = { slots: (s, pid) => [{ label: tr('Verteidigender Ally'), cands: targetCands(s, pid, { ally: true, filter: c => !!s.battle && isDefUid(s, c.uid) }), harm: false }], resolve: (s, it) => { const t = T1(s, it); if (!t) return; heal(s, heroOf(s, it.pl).uid, t.uid, 'all'); addTM(t, { k: 'shield', v: 5, turn: s.turn, combatOnly: true }); } };
 // Vindicator's Shock: 1 unverhinderbarer Heiligschaden an jeden Gegner
 FX[22030] = { resolve: (s, it) => opposingChars(s, it.pl).forEach(c => heroDmg(s, it.pl, c.uid, 1, 'Holy', { unprev: true })) };
 // Borrowed Time: zu Zugbeginn darf ein clock counter dazu; in deinem Zug fünf entfernen und zerstören >>> zusätzlicher Zug
@@ -449,7 +449,7 @@ FX[22070] = { slots: (s, pid) => [{ label: tr('Gegnerischer Ally, der in diesem 
         { label: tr('Gegnerischer Ally auf die Hand (Warlock)'), cands: targetCands(s, pid, { ally: true, side: 'enemy' }), min: 0, max: 1, harm: true }],
     resolve: (s, it) => { const a = T(it, 0)[0], b = T(it, 1)[0]; if (a && has23(s, it.pl, 'Hunter')) { const c = findCharacter(s, a); if (c && c.joinedTurn === s.turn) destroy(s, c); } if (b && has23(s, it.pl, 'Warlock')) { const c = findCharacter(s, b); if (c) bounce(s, c); } } };
 FX[22071] = { resolve: (s, it) => { if (has23(s, it.pl, 'Paladin')) ownAllies20(s, it.pl).forEach(c => addTM(c, { k: 'protector', turn: s.turn })); if (has23(s, it.pl, 'Priest')) addPE(s, it.pl, { k: 'pnp23' }); } };
-DMG_PREVENT_ALL.push((s, t, tpid, src, o) => !!o && !!o.combat && isAllyLike(t) && !!s.battle && s.battle.def === t.uid && pes(s, tpid, 'pnp23').length > 0);
+DMG_PREVENT_ALL.push((s, t, tpid, src, o) => !!o && !!o.combat && isAllyLike(t) && !!s.battle && isDefUid(s, t.uid) && pes(s, tpid, 'pnp23').length > 0);
 FX[22072] = { slots: (s, pid) => [{ label: tr('Gegnerischer Ally (Mage)'), cands: targetCands(s, pid, { ally: true, side: 'enemy' }), min: 0, max: 1, harm: true }, { label: tr('Gegnerischer Held (Shaman)'), cands: targetCands(s, pid, { hero: true, side: 'enemy' }), min: 0, max: 1, harm: true }],
     resolve: (s, it) => { const a = T(it, 0)[0], b = T(it, 1)[0]; if (a && has23(s, it.pl, 'Mage')) heroDmg(s, it.pl, a, 4, 'Frost'); if (b && has23(s, it.pl, 'Shaman')) heroDmg(s, it.pl, b, 4, 'Frost'); } };
 for (let id = 22006; id <= 22072; id++) if (FX[id] && CARD_ISSUES[id]) delete CARD_ISSUES[id];
@@ -587,7 +587,7 @@ FX[22123] = { on: { dmg: (s, c, d, pid) => { if (d.src === c.uid && d.combat && 
 FX[22126] = fxMix(onEnter(22126, 'go'), { k: { go: (s, a) => mustPick(s, a.pid, tr("Vor'zun: Ziel-Ally erhält Long-Range"), "Vor'zun", targetCands(s, a.pid, { ally: true }), '22126:do', a, u => { const c = findCharacter(s, u); return c && ctrlOf(s, c) === a.pid ? 2 : -2; }),
     do: (s, a, v) => { const t = v && findCharacter(s, v); if (t) addTM(t, { k: 'longRange', turn: s.turn }); } } });
 // Witch Doctor Ka'booma: Kampfschaden an verteidigendem Helden → oberste Karte aufdecken, Schatten an deinen Helden in Höhe ihrer Kosten, dann auf die Hand
-FX[22127] = { on: { dmg: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); if (d.src === c.uid && d.combat && d.amt > 0 && t && t.type === 'Hero' && s.battle && s.battle.def === t.uid) trig(s, { id: 22127, k: 'go', a: { pid, uid: c.uid } }); } },
+FX[22127] = { on: { dmg: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); if (d.src === c.uid && d.combat && d.amt > 0 && t && t.type === 'Hero' && s.battle && isDefUid(s, t.uid)) trig(s, { id: 22127, k: 'go', a: { pid, uid: c.uid } }); } },
     k: { go: (s, a) => revealTop22(s, a.pid, "Witch Doctor Ka'booma", '22127:dmg', a),
         dmg: (s, a) => { const p = me(s, a.pid), top = a.top; const n = CARDS[top].cost || 0; /* Kosten auch nach Warp; auf die Hand nur, wenn noch im Deck */ if (n > 0 && findCharacter(s, a.uid)) dealDamage(s, { src: a.uid, srcPl: a.pid, tgt: heroOf(s, a.pid).uid, amt: n, dt: 'Shadow' });
         const i = a.ids.length ? p.deck.lastIndexOf(top) : -1; if (i >= 0) { p.deck.splice(i, 1); p.hand.push(makeCardInst(top, false, a.pid)); } } } };
@@ -651,7 +651,7 @@ FX[22156] = { aura: { kw: (s, src, sp, c, k) => k === 'harmonize' && c.uid === s
 FX[22157] = { on: { allyEnters: (s, c, d, pid) => { const a = findCharacter(s, d.uid); if (d.pid === pid && a && (a.cost || 0) >= 4) trig(s, { id: 22157, k: 'go', a: { pid } }); } },
     k: { go: (s, a) => yesNo(s, a.pid, tr('Remulos: 1/1 Treant?'), 'Remulos, Son of Cenarius', '22157:do', a, true), do: (s, a, v) => { if (v) tok23(s, a.pid, 'treant'); } } };
 // Ashroot: Protector (Daten); erhält er als Verteidiger Kampfschaden → 1/1 Treant
-FX[22158] = { on: { dmg: (s, c, d, pid) => { if (d.tgt === c.uid && d.combat && d.amt > 0 && s.battle && s.battle.def === c.uid) trig(s, { id: 22158, k: 'go', a: { pid } }); } }, k: { go: (s, a) => tok23(s, a.pid, 'treant') } };
+FX[22158] = { on: { dmg: (s, c, d, pid) => { if (d.tgt === c.uid && d.combat && d.amt > 0 && s.battle && isDefUid(s, c.uid)) trig(s, { id: 22158, k: 'go', a: { pid } }); } }, k: { go: (s, a) => tok23(s, a.pid, 'treant') } };
 // Stonebranch: beim Eintritt zwei 1/1 Treants; eigene Token-Allies haben Ferocity
 FX[22159] = fxMix(enterTreants23(22159, 2), { aura: { kw: (s, src, sp, c, k) => k === 'ferocity' && isAllyLike(c) && c.isToken && ctrlOf(s, c) === sp } });
 // High Prophet Barim: andere eigene Allies +ATK = Barims ATK und +Health = Barims Health

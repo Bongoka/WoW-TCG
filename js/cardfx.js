@@ -304,7 +304,7 @@ FX[46] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { i
 // --- Magier
 FX[47] = { slots: (s, pid) => [{ label: 'Ziel-Held', cands: targetCands(s, pid, { hero: true }), harm: false }],
     resolve: (s, it) => { const t = T1(s, it); if (!t) return; it.attachTo = t.uid; drawCards(s, me(s, ctrlOf(s, t)), 1); } };
-FX[48] = { resolve: (s, it) => { drawCards(s, me(s, it.pl), 1); if (s.battle && s.battle.def === heroOf(s, it.pl).uid) removeAttackers(s, false); } };
+FX[48] = { resolve: (s, it) => { drawCards(s, me(s, it.pl), 1); if (s.battle && isDefUid(s, heroOf(s, it.pl).uid)) removeAttackers(s, false); } };
 FX[49] = { resolve: (s, it) => { addPE(s, it.pl, { k: 'noDraw' }); L(s, tr('Brain Freeze: Niemand kann in diesem Zug ziehen.')); } };
 FX[50] = { xRange: (s, pid) => ({ min: 0, max: 10 }),
     resolve: (s, it) => { it.dest = 'removed'; q(s, { op: 'call', k: '50:pick', a: { pid: it.pl, left: it.x || 0, names: [] } }); },
@@ -425,8 +425,8 @@ FX[106] = { slots: (s, pid) => [{ label: tr('Bis zu 3 Ziele (3, 2, 1 Natur in Re
 FX[107] = {}; FX[108] = {};
 FX[109] = { slots: slotChar(tr('2 Frostschaden'), true), resolve: (s, it) => { const t = T(it)[0]; if (t) heroDmg(s, it.pl, t, 2, 'Frost', { after: { k: 'E:frozenNoProtect', a: { uid: t } } }); } };
 FX[110] = { powers: [{ key: 'wolf', label: tr('Held erschöpfen: angreifende Allies entfernen'), exhaustHero: true,
-    canUse: (s, pid) => (s.battle && s.battle.def === heroOf(s, pid).uid) || tr('Dein Held verteidigt nicht'),
-    resolve: (s, it) => { if (s.battle && s.battle.def === heroOf(s, it.pl).uid) removeAttackers(s, true); } }] };
+    canUse: (s, pid) => (s.battle && isDefUid(s, heroOf(s, pid).uid)) || tr('Dein Held verteidigt nicht'),
+    resolve: (s, it) => { if (s.battle && isDefUid(s, heroOf(s, it.pl).uid)) removeAttackers(s, true); } }] };
 FX[111] = { on: { startOfTurn: (s, c, d, pid) => trig(s, { id: 111, k: 'go', a: { uid: c.uid, pid } }) },
     k: { go: (s, a) => { const p = me(s, a.pid); [p.hero, ...alliesOf(p)].forEach(x => heal(s, a.uid, x.uid, 1)); } } };
 FX[112] = { slots: slotChar(tr('Heile 8'), false), resolve: (s, it) => { const t = T(it)[0]; if (t) heroHeal(s, it.pl, t, 8); } };

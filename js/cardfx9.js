@@ -109,7 +109,7 @@ FX[7005] = { powers: [flipPow(tr('Hand ansehen und eine Karte daraus entfernen')
     resolve: (s, it) => { const p = me(s, it.mode); if (!p.hand.length) return; showHand(s, it.pl, it.mode, 'Pidge Filthfinder');
         ask(s, { pid: it.pl, prompt: tr('Pidge: Welche Karte wird aus dem Spiel entfernt?'), src: 'Pidge Filthfinder', opts: p.hand.map(c => ({ label: c.name, v: c.uid, card: c.id, ai: it.mode === it.pl ? -(c.cost || 0) : (c.cost || 0) + 1 })), k: '7005:do', a: { pid: it.mode } }); } })],
     k: { do: (s, a, v) => handToRemoved(s, a.pid, v) } };
-FX[7006] = { powers: [flipPow(tr('1 Nahkampfschaden an Ziel-Angreifer'), 0, { act: true, canUse: (s, pid, src) => (!!s.battle && s.battle.def === src.uid) || tr('Nur wenn Shaii verteidigt'),
+FX[7006] = { powers: [flipPow(tr('1 Nahkampfschaden an Ziel-Angreifer'), 0, { act: true, canUse: (s, pid, src) => (!!s.battle && isDefUid(s, src.uid)) || tr('Nur wenn Shaii verteidigt'),
     slots: (s, pid) => [{ label: tr('Angreifer'), cands: s.battle ? targetCands(s, pid, { char: true, filter: c => c.uid === s.battle.att }) : [], harm: true }],
     resolve: (s, it) => { const t = T(it)[0]; if (t) heroDmg(s, it.pl, t, 1, 'Melee', { ability: false }); } })] };
 FX[7007] = { powers: [flipPow(tr('Nächster Fähigkeitsschaden +1'), 0, { resolve: (s, it) => addPE(s, it.pl, { k: 'dmgMod', mod: 'jihan9', uid: heroOf(s, it.pl).uid }) })] };
@@ -155,7 +155,7 @@ QUEST_ZONES.push((s, pid) => ctrlsOngoing(s, pid, 7073) ? me(s, pid).hand.filter
 QUEST_ZONES.push((s, pid) => { const p = me(s, pid), top = p.deck[p.deck.length - 1]; return ctrlsOngoing(s, pid, 7081) && top && CARDS[top].type === 'Quest' ? [{ c: CARDS[top], zone: 'deck', uid: 'deck:' + pid }] : []; });
 FX[7019] = { engine: true };
 FX[7020] = { instant: true, slots: slotChar(tr('Ziel'), true), resolve: (s, it) => { const t = T(it)[0], n = alliesOf(me(s, it.pl)).filter(a => a.atkType === 'Arcane').length; if (t && n > 0) heroDmg(s, it.pl, t, n, 'Arcane'); drawCards(s, me(s, it.pl), 1); } };
-FX[7021] = { on: catOn, resolve: (s, it) => { const h = heroOf(s, it.pl); if (s.battle && (s.battle.att === h.uid || s.battle.def === h.uid)) { removeFromCombat(s, h.uid); readyCard(s, h); } } };
+FX[7021] = { on: catOn, resolve: (s, it) => { const h = heroOf(s, it.pl); if (s.battle && (s.battle.att === h.uid || isDefUid(s, h.uid))) { removeFromCombat(s, h.uid); readyCard(s, h); } } };
 FX[7022] = { canPlay: (s, pid) => hasBearForm(s, pid) || tr('Nur mit Bear Form'),
     slots: (s, pid) => [{ label: tr('Karte auf der Kette'), cands: chainCards(s, () => true), harm: true, ai: u => { const i = s.chain.find(x => x.card && x.card.uid === u); return i && isFoePid(s, pid, i.pl) ? 5 : -10; } }],
     resolve: (s, it) => { const u = T(it)[0]; if (u) interruptUid(s, u); } };
@@ -232,7 +232,7 @@ FX[7043] = { aura: { cost: (s, src, sp, pid, card, targets) => pid === sp && has
 function trialsUseful(s, pid, t) {
     if (!t) return false;
     const foeChar = u => { const x = u && findCharacter(s, u); return x && isFoePid(s, pid, ctrlOf(s, x)) ? x : null; };
-    if (s.battle && (s.battle.att === t.uid || s.battle.def === t.uid)) {
+    if (s.battle && (s.battle.att === t.uid || isDefUid(s, t.uid))) {
         const o = foeChar(s.battle.att === t.uid ? s.battle.def : s.battle.att);
         if (o && atkOf(s, o, s.battle.att === o.uid ? { attacking: true } : { defending: true }) > 0) return true;
     }
@@ -401,8 +401,8 @@ FX[7106] = { slots: slotAlly(tr('Ziel-Ally'), false), resolve: (s, it) => { it.a
 FX[7107] = { slots: (s, pid) => [{ label: tr('Karte im Spiel'), cands: [...targetCands(s, pid, { char: true, ability: true, equipment: true }), ...allResCands(s)], harm: true,   // "target card in play": auch Ressourcen (CR 415.8a)
         ai: (u, s2) => { const l = locate(s2, u) || {}; if (l.zone !== 'resource') return aiTargetValue(s2, pid, u, true); return isFoePid(s2, pid, l.pid) ? (l.res.exhausted ? 1 : 2) : -5; } }],
     resolve: (s, it) => { const u = T(it)[0], l = u && locate(s, u); if (!l) return; if (l.zone === 'resource') { l.res.exhausted = true; addTM(l.c, { k: 'noReady', once: true }); } else lockNext(s, u); } };
-FX[7108] = { slots: (s, pid) => [{ label: tr('Ally, der deinen Helden angreift'), cands: s.battle && s.battle.def === heroOf(s, pid).uid ? targetCands(s, pid, { ally: true, filter: c => c.uid === s.battle.att }) : [], harm: true }],
-    resolve: (s, it) => { const t = T1(s, it); if (t && s.battle && s.battle.att === t.uid && s.battle.def === heroOf(s, it.pl).uid) destroy(s, t); } };
+FX[7108] = { slots: (s, pid) => [{ label: tr('Ally, der deinen Helden angreift'), cands: s.battle && isDefUid(s, heroOf(s, pid).uid) ? targetCands(s, pid, { ally: true, filter: c => c.uid === s.battle.att }) : [], harm: true }],
+    resolve: (s, it) => { const t = T1(s, it); if (t && s.battle && s.battle.att === t.uid && isDefUid(s, heroOf(s, it.pl).uid)) destroy(s, t); } };
 FX[7109] = { slots: slotAlly(tr('Ziel-Ally'), true), resolve: (s, it) => { const t = T1(s, it); if (!t) return; const name = t.name, owner = me(s, t.owner || ctrlOf(s, t)); removeFromGame(s, t);
         const p = owner; const dk = p.deck.filter(id => CARDS[id].name === name); p.deck = p.deck.filter(id => CARDS[id].name !== name); dk.forEach(id => p.removed.push(makeCardInst(id, false, p.id))); fxReveal(s, p.id, [...dk, ...[...p.graveyard, ...p.hand].filter(c => c.name === name && isAllyCard(c) && p.hand.includes(c)).map(c => c.id)], 'Owned!', 'removed');
         [...p.graveyard, ...p.hand].filter(c => c.name === name && isAllyCard(c)).forEach(c => { const z = p.graveyard.includes(c) ? p.graveyard : p.hand; z.splice(z.indexOf(c), 1); p.removed.push(c); if (z === p.hand) evt(s, 'handLeft', { pid: p.id, uid: c.uid }); });
@@ -491,7 +491,7 @@ FX[7129] = fxMix(diplomacy(c => hasType(c, 'Demon') || /\bDemon\b/.test(c.race |
 const gnomeDraw = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 7130, k: 'draw', a: { pid } }); }, endOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 7130, k: 'draw', a: { pid } }); } },
     k: { draw: (s, a) => { const n = alliesOf(me(s, a.pid)).filter(raceIs('Gnome')).length + (me(s, a.pid).hero.race === 'Gnome' ? 1 : 0); if (n) drawCards(s, me(s, a.pid), n); } } };
 FX[7130] = gnomeDraw;
-FX[7131] = { aura: { hp: (s, src, sp, c) => isAllyLike(c) && ctrlOf(s, c) !== sp && s.battle && s.battle.def === src.uid ? -1 : 0 } };
+FX[7131] = { aura: { hp: (s, src, sp, c) => isAllyLike(c) && ctrlOf(s, c) !== sp && s.battle && isDefUid(s, src.uid) ? -1 : 0 } };
 FX[7132] = resist('Shadow');
 FX[7133] = fxMix(KW9.shadowmeld, { powers: [actPow('lanthus', tr('Ziel-Ally erschöpfen'), { slots: slotAlly(tr('Ziel-Ally'), true), resolve: (s, it) => { const t = T1(s, it); if (t) exhaust(s, t); } })] });
 FX[7134] = { engine: true };   // Lolly the Unsuspecting: Ziele zufällig (engine.js askTarget / askTargetPower, cardfx2 mustPick/mayPick)
@@ -526,9 +526,9 @@ const peasants = (s, pid, kw) => { const l = []; for (let i = 0; i < 3; i++) l.p
 onEvt('endOfTurn', (s) => { for (const m of (s.pe || []).filter(x => x.k === 'peasants9' && x.at === s.turn && !x.done)) { m.done = true; pushTrig(s, m.pid, 7151, [{ op: 'call', k: 'E:destroyList9', a: { uids: m.uids } }]); } });
 EK.destroyList9 = (s, a) => a.uids.forEach(u => { const c = findCharacter(s, u); if (c) destroy(s, c); });
 FX[7151] = { on: { endOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 7151, k: 'go', a: { pid } }); } }, k: { go: (s, a) => peasants(s, a.pid, 'protector') } };
-FX[7152] = fxMix(KW9.shadowmeld, { on: { dmg: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); if (d.combat && d.src === c.uid && d.amt > 0 && t && t.type === 'Hero' && s.battle && s.battle.def === t.uid && isFoePid(s, pid, d.tpid)) trig(s, { id: 7152, k: 'ask', a: { pid, opp: d.tpid } }); } },
+FX[7152] = fxMix(KW9.shadowmeld, { on: { dmg: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); if (d.combat && d.src === c.uid && d.amt > 0 && t && t.type === 'Hero' && s.battle && isDefUid(s, t.uid) && isFoePid(s, pid, d.tpid)) trig(s, { id: 7152, k: 'ask', a: { pid, opp: d.tpid } }); } },
     k: { ask: (s, a) => mayPick(s, a.pid, tr('Woodsie Leafsong: Fähigkeit oder Ausrüstung des Gegners zerstören?'), 'Woodsie Leafsong', targetCands(s, a.pid, { ability: true, equipment: true, side: 'enemy' }), 'E:optDestroy', a) } });
-FX[7153] = fxMix(KW9.shadowmeld, { on: { dmg: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); if (d.combat && d.src === c.uid && d.amt > 0 && t && isAllyLike(t) && s.battle && s.battle.def === t.uid) trig(s, { id: 7153, k: 'kill', a: { uid: t.uid } }); } },
+FX[7153] = fxMix(KW9.shadowmeld, { on: { dmg: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); if (d.combat && d.src === c.uid && d.amt > 0 && t && isAllyLike(t) && s.battle && isDefUid(s, t.uid)) trig(s, { id: 7153, k: 'kill', a: { uid: t.uid } }); } },
     k: { kill: (s, a) => { const t = findCharacter(s, a.uid); if (t) destroy(s, t); } } });
 FX[7154] = fxMix(KW9.shadowmeld, { aura: { prevent: (s, src, sp, t, from, o, amt) => t.uid === heroOf(s, sp).uid && src.exhausted ? amt : 0 } });
 FX[7155] = { on: { defends: (s, c, d, pid) => { const a = findCharacter(s, d.att); if (d.def === c.uid && a && isAllyLike(a)) trig(s, { id: 7155, k: 'hit', a: { pid, uid: c.uid } }); } },

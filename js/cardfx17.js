@@ -187,7 +187,7 @@ FX[3323] = {};
 QUEST_TAX.push((s, pid) => (getOpponent(s, pid).ongoing || []).some(o => o.id === 3323 && !o.attachedTo && active(s, o)));
 // Needle Spine: "When target hero or ally deals combat damage to your defending hero this turn, your hero also deals that much ranged damage to it."
 FX[3324] = { slots: slotChar(tr('Ziel'), true), resolve: (s, it) => { const u = T(it)[0]; if (u) addPE(s, it.pl, { k: 'needle17', uid: u }); } };
-onEvt('damaged', (s, d) => { if (!d.combat || !(d.amt > 0) || !s.pe) return; for (const m of pes(s, null, 'needle17')) if (m.uid === d.src && d.tgt === heroOf(s, m.pid).uid && s.battle && s.battle.def === d.tgt)
+onEvt('damaged', (s, d) => { if (!d.combat || !(d.amt > 0) || !s.pe) return; for (const m of pes(s, null, 'needle17')) if (m.uid === d.src && d.tgt === heroOf(s, m.pid).uid && s.battle && isDefUid(s, d.tgt))
     pushTrig(s, m.pid, 3324, [{ op: 'call', k: 'E:needle17', a: { pid: m.pid, uid: d.src, n: d.amt } }]); });
 EK.needle17 = (s, a) => { if (findCharacter(s, a.uid)) heroDmg(s, a.pid, a.uid, a.n, 'Ranged', { abilityId: 3324 }); };
 // Tidal Burst: "Your hero deals 3 frost damage to target opposing ally and each other opposing ally with the same cost as that ally."
@@ -273,7 +273,7 @@ FX[15001] = { on: { damaged: (s, c, d, pid) => { const a = findCharacter(s, d.sr
             ask(s, { pid: a.pid, prompt: tr('Magni, Lord of Ironforge: Allianz-Ally von der Hand ins Spiel?'), src: 'Magni, Lord of Ironforge', opts: [...l.map(c => ({ label: `${c.name} (${c.cost || 0})`, v: c.uid, card: c.id, ai: c.cost || 0 })), { label: tr('Nein'), v: 0, ai: -1 }], k: '15001:do', a, auto: false }); },
         do: (s, a, v) => { const p = me(s, a.pid), c = v && p.hand.find(x => x.uid === v); if (!c) return; p.hand.splice(p.hand.indexOf(c), 1); evt(s, 'handLeft', { pid: a.pid, uid: c.uid }); putIntoPlay(s, c, a.pid); } } };
 // Sylvanas, Lady of Undercity: "Long-Range <p> When this ally deals fatal damage to a defending ally, you may put target [Horde] ally with cost less than or equal to that defending ally's cost from your graveyard into play."
-FX[15002] = { on: { dmg: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); if (d.src === c.uid && d.fatal && d.amt > 0 && t && isAllyLike(t) && s.battle && s.battle.def === t.uid) trig(s, { id: 15002, k: 'go', a: { pid, n: t.cost || 0 } }); } },
+FX[15002] = { on: { dmg: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); if (d.src === c.uid && d.fatal && d.amt > 0 && t && isAllyLike(t) && s.battle && isDefUid(s, t.uid)) trig(s, { id: 15002, k: 'go', a: { pid, n: t.cost || 0 } }); } },
     k: { go: (s, a) => mayPick(s, a.pid, tr('Sylvanas: Horde-Ally aus dem Friedhof ins Spiel?'), 'Sylvanas, Lady of Undercity', gyCands(s, a.pid, c => isAllyCard(CARDS[c.id]) && (CARDS[c.id].allowedFactions || []).includes('Horde') && (CARDS[c.id].cost || 0) <= a.n), '15002:do', a, u => gyCard(s, u).c.cost || 0),
         do: (s, a, v) => { if (v) fromGyToPlay(s, v, a.pid); } } };
 // "Reveal the top two cards of your deck. Put all revealed <X> into your hand and the rest on the bottom of your deck."

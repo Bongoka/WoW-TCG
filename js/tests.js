@@ -4163,6 +4163,47 @@ function runRuleTests() {
         const s3 = fresh(); wa(s3, 2); tok25(s3, 1, 'treant', 2); process(s3); autoResolve(s3);
         assert(cnt(s3, 1, 24501) === 4, 'zwei Wild Attunements: nicht vier Treants (' + cnt(s3, 1, 24501) + ')');
     });
+    test(327, 'Mehrere Verteidiger (CR 602.2b/603.1/802.2): Uberserc greift zwei an, je ein Protector pro Verteidiger; Gorebelly greift Held und zwei Allies an (Hardiness je Paket); Shandris-Kraft', () => {
+        // Ablauf mit festen Antworten: pick(d) liefert einen Wert oder undefined (dann KI)
+        const run = (s, pick) => { s.humans = [1, 2]; for (let n = 0; n < 400 && !isIdle(s) && !s.gameOver; n++) {
+            if (s.pending) { const d = s.pending; s.pending = null; if (d.kind === 'priority') passPriority(s); else { const v = pick(d); s.queue.unshift({ op: 'call', k: d.k, a: d.a, v: v !== undefined ? v : aiPick(s, d) }); } }
+            process(s); } };
+        const van = (s, pid, atk, hp) => { const id = Object.values(CARDS).find(c => c.type === 'Ally' && !c.isToken && !c.text && !c.unique && c.atk === atk && c.hp === hp).id; return put(s, pid, id); };
+        const atkM = (s, a, d, pick) => { s.humans = [1, 2]; applyAction(s, { type: 'ATTACK', attackerUid: a.uid, defenderUid: d.uid, actorId: 1 }, true, 1); run(s, pick); };
+        const asked = [];
+        const plan = (defs, prot) => d => { asked.push(d.k); if (d.k === 'E:multiDefAdd') return defs.shift() || '__done'; if (d.k === 'E:protectDo') return prot.shift() || '__none'; };
+        // Uberserc (4 Feuer / 7) gegen zwei 1/5-Allies: beide nehmen 4, Uberserc nimmt 1 + 1
+        const s = fresh(); const u = put(s, 1, 23024), d1 = van(s, 2, 1, 5), d2 = van(s, 2, 1, 5);
+        atkM(s, u, d1, plan([d2.uid], []));
+        assert(asked.includes('E:multiDefAdd'), 'Uberserc: kein zweiter Verteidiger gefragt');
+        assert(d1.damage === 4 && d2.damage === 4, `Uberserc: Verteidiger nicht je 4 Schaden (${d1.damage}/${d2.damage})`);
+        assert(u.damage === 2, 'Uberserc: Rückschaden nicht von beiden (' + u.damage + ')');
+        assert(asked.filter(k => k === 'E:multiDefAdd').length === 1, 'Uberserc: mehr als zwei Verteidiger angeboten');
+        // Protector je Verteidiger: d1 wird geschützt, d2 nicht; ein Verteidiger schützt keinen anderen
+        const pr = Object.values(CARDS).find(c => c.type === 'Ally' && !c.isToken && c.text === 'Protector' && c.hp >= 5 && c.atk <= 2);
+        const s2 = fresh(); const u2 = put(s2, 1, 23024), e1 = van(s2, 2, 1, 5), e2 = van(s2, 2, 1, 5), pp = put(s2, 2, pr.id);
+        let offered = null;
+        atkM(s2, u2, e1, d => { if (d.k === 'E:multiDefAdd') return d.opts.some(o => o.v === e2.uid) ? e2.uid : '__done'; if (d.k === 'E:protectDo') { if (!offered) { offered = d.opts.map(o => o.v); return pp.uid; } return '__none'; } });
+        assert(offered && !offered.includes(e2.uid) && offered.includes(pp.uid), 'Protect Point: anderer Verteidiger darf schützen oder Protector fehlt');
+        assert(e1.damage === 0 && pp.damage === 4 && e2.damage === 4, `Protector: falsch verteilt (${e1.damage}/${pp.damage}/${e2.damage})`);
+        // Gorebelly (5 / 5, Hardiness): Held + zwei 2/5-Allies – je 5 Schaden, Rückschaden je Paket um 1 verhindert (2-1 + 2-1 = 2)
+        const s3 = fresh(); const g = put(s3, 1, 33103), f1 = van(s3, 2, 2, 5), f2 = van(s3, 2, 2, 5), h2 = P(s3, 2).hero, hd = h2.damage || 0;
+        atkM(s3, g, h2, plan([f1.uid, f2.uid], []));
+        assert(h2.damage - hd === 5, 'Gorebelly: Held nicht getroffen (' + (h2.damage - hd) + ')');
+        assert(!P(s3, 2).allies.includes(f1) && !P(s3, 2).allies.includes(f2), 'Gorebelly: Allies nicht zerstört');
+        assert(g.damage === 2, 'Gorebelly: Hardiness nicht je Paket (' + g.damage + ')');
+        // Ohne weiteres Ziel: normaler Kampf
+        const s4 = fresh(); const u4 = put(s4, 1, 23024), k1 = van(s4, 2, 1, 5); van(s4, 2, 1, 5);
+        atkM(s4, u4, k1, d => d.k === 'E:multiDefAdd' ? '__done' : undefined);
+        assert(k1.damage === 4 && u4.damage === 1, 'Uberserc allein: falscher Kampf');
+        // Shandris: andere Shandris abwerfen → Long-Range und zwei Verteidiger in diesem Zug
+        const s5 = fresh(); const sh = put(s5, 1, 24108); P(s5, 1).hand.push(makeCardInst(24108, false, 1)); const h0 = P(s5, 1).hand.length;
+        assert(multiAtkOf(s5, sh) === 1 && !hasLongRange(s5, sh), 'Shandris: vorher schon Long-Range/zwei Ziele');
+        act(s5, { type: 'ACTIVATE', srcUid: sh.uid, key: 'shan' }, 1);
+        assert(P(s5, 1).hand.length === h0 - 1 && P(s5, 1).graveyard.some(c => c.id === 24108), 'Shandris: keine Shandris abgeworfen');
+        assert(multiAtkOf(s5, sh) === 2 && hasLongRange(s5, sh) && !sh.exhausted, 'Shandris: Long-Range/zwei Ziele fehlen');
+        const s6 = fresh(); const sh6 = put(s6, 1, 24108); assert(!getLegalActions(s6, 1).some(x => x.type === 'ACTIVATE' && x.srcUid === sh6.uid && x.key === 'shan'), 'Shandris: Kraft ohne zweite Shandris');
+    });
     test(323, "Karten oben vom Deck / aus der Ressourcenreihe spielen: The Caverns of Time (Kosten normal, nur solange die Karte oben liegt), Jingling Bell (ohne Kosten), Lor'themar Theron (gegnerische oberste Karte im eigenen Zug, offen), Bloodmage Kael'thas (Ressourcenreihe)", () => {
         const deckAct = (s, o) => getLegalActions(s, 1).find(x => x.type === 'PLAY_CARD' && x.gyUid === 'deck:' + o);
         // The Caverns of Time: Belohnung → Kor Cindervein (3) oben spielbar, mit Kosten; nach dem Ziehen nicht mehr

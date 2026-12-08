@@ -110,7 +110,7 @@ FX[6025] = { modes: () => [{ label: tr('Held heilt 4 an Ziel-Held'), v: 1, ai: 2
     resolve: (s, it) => { const t = T(it)[0]; if (it.mode === 1) { it.dest = 'graveyard'; if (t) heal(s, heroOf(s, it.pl).uid, t, 4); } else if (t) it.attachTo = t; else it.dest = 'graveyard'; },
     aura: attachAura(1, 1) };
 FX[6026] = { modes: playerModes(4, -4), resolve: (s, it) => drawCards(s, me(s, it.mode), 2) };
-FX[6027] = { on: { dmg: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); if (d.combat && d.src === heroOf(s, pid).uid && t && t.type === 'Hero' && s.battle && s.battle.def === t.uid && hasCatForm(s, pid)) trig(s, { id: 6027, k: 'ask', a: { pid, opp: d.tpid } }); } },
+FX[6027] = { on: { dmg: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); if (d.combat && d.src === heroOf(s, pid).uid && t && t.type === 'Hero' && s.battle && isDefUid(s, t.uid) && hasCatForm(s, pid)) trig(s, { id: 6027, k: 'ask', a: { pid, opp: d.tpid } }); } },
     k: { ask: (s, a) => { if (getReadyRes(me(s, a.pid)) < 1) return; yesNo(s, a.pid, tr('Feral Energy: (1) bezahlen, damit der Gegner eine Karte abwirft?'), 'Feral Energy', '6027:do', a, true); },
         do: (s, a, v) => { if (v && payRes(me(s, a.pid), 1)) q(s, { op: 'call', k: 'E:discard', a: { pid: a.opp, n: 1, src: 'Feral Energy' } }); } } };
 FX[6028] = { on: { ...bearOn, protects: (s, c, d, pid) => { if (d.uid === heroOf(s, pid).uid) trig(s, { id: 6028, k: 'draw', a: { pid } }); } }, k: { draw: (s, a) => drawCards(s, me(s, a.pid), 1) } };
@@ -471,7 +471,7 @@ FX[6166] = { powers: [{ key: 'mortis', label: tr('1 Schaden auf anderen eigenen 
 FX[6167] = resist('Nature');
 FX[6168] = { aura: { atk: (s, src, sp, c) => { if (c.uid !== src.uid || !s.battle || s.battle.att !== c.uid) return 0; const d = findCharacter(s, s.battle.def); return d && isExhausted(s, d) ? 3 : 0; } } };
 FX[6169] = { aura: { atk: (s, src, sp, c) => c.uid === src.uid ? foe(s, sp).removed.filter(x => isAllyCard(x)).length : 0, hp: (s, src, sp, c) => c.uid === src.uid ? foe(s, sp).removed.filter(x => isAllyCard(x)).length : 0 } };
-TM_COND.vsUid = (s, c, m) => !!s.battle && s.battle.att === c.uid && s.battle.def === m.uid;
+TM_COND.vsUid = (s, c, m) => !!s.battle && s.battle.att === c.uid && isDefUid(s, m.uid);
 FX[6170] = { on: { dmg: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); if (d.combat && d.src === c.uid && t && (t.type === 'Hero' || isAllyLike(t)) && d.amt > 0) trig(s, { id: 6170, k: 'go', a: { pid, uid: c.uid, t: t.uid } }); } },
     k: { go: (s, a) => partyOf(me(s, a.pid)).filter(x => x.uid !== a.uid).forEach(x => addTM(x, { k: 'longRange', turn: s.turn, cond: 'vsUid', uid: a.t })) } };
 FX[6171] = enterMay(6171, tr('Xela the Tormentor: Pet aus deinem Friedhof ins Spiel?'), (s, pid) => gyCands(s, pid, c => !!c.isPet && (c.cost || 0) <= me(s, pid).resources.length), '6171:do');

@@ -2,9 +2,9 @@
 // "this turn"-Schadensänderungen (engine.js: Spieler-Effekt dmgMod)
 const DMG_MODS = {
     // Commander Michael Goodchilde: eigener verteidigender Ally macht +2 Kampfschaden
-    michaelDef: (s, m, src, t, o, amt, sp) => o.combat && src && src.type === 'Ally' && isFriendPid(s, sp, m.pid) && s.battle && s.battle.def === src.uid ? amt + 2 : amt,
+    michaelDef: (s, m, src, t, o, amt, sp) => o.combat && src && src.type === 'Ally' && isFriendPid(s, sp, m.pid) && s.battle && isDefUid(s, src.uid) ? amt + 2 : amt,
     // Crusader Michael Goodchilde: gegnerischer verteidigender Ally erhält +2 Kampfschaden
-    michaelOpp: (s, m, src, t, o, amt, sp, tpid) => o.combat && t.type === 'Ally' && tpid !== m.pid && s.battle && s.battle.def === t.uid ? amt + 2 : amt,
+    michaelOpp: (s, m, src, t, o, amt, sp, tpid) => o.combat && t.type === 'Ally' && tpid !== m.pid && s.battle && isDefUid(s, t.uid) ? amt + 2 : amt,
     // Lelora the Dawnslayer: Kampfschaden an oder von dem Ziel-Ally verdoppelt
     lelora: (s, m, src, t, o, amt) => o.combat && (t.uid === m.uid || (src && src.uid === m.uid)) ? amt * 2 : amt,
 };
@@ -298,7 +298,7 @@ FX[5127] = { slots: (s, pid) => [{ label: tr('Eigenes Pet'), cands: targetCands(
 CARDS[5127].xCost = true;
 FX[5129] = { on: { endOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 5129, k: 'ask', a: { pid } }); } },
     k: { ask: (s, a) => mayPick(s, a.pid, tr('Angelista: Ausrüstung auf die Hand ihres Besitzers?'), 'Angelista', targetCands(s, a.pid, { equipment: true }), '5129:do', a), do: (s, a, v) => { const c = v && findCharacter(s, v); if (c) leavePlay(s, c, 'hand', { destroyed: false }); } } };
-FX[5130] = { powers: [{ key: 'antikron', label: tr('2 Schaden auf deinen Helden: Kampfschaden an diesem Ally verhindern'), canUse: (s, pid, src) => (s.battle && s.battle.def === src.uid) || tr('Verteidigt nicht'),
+FX[5130] = { powers: [{ key: 'antikron', label: tr('2 Schaden auf deinen Helden: Kampfschaden an diesem Ally verhindern'), canUse: (s, pid, src) => (s.battle && isDefUid(s, src.uid)) || tr('Verteidigt nicht'),
     selfCost: (s, it) => putDamage(s, heroOf(s, it.pl), 2), resolve: (s, it, src) => { if (!src.gone && s.battle) addTM(src, { k: 'noCombatDmgIn', turn: s.turn, combat: s.battle.id }); } }] };
 FX_GRANT.barous = { label: tr('Natur = ATK verteilen (Barous)'), act: true, resolve: (s, it, src) => { if (!src.gone) divideDamage(s, it.pl, null, src.uid, atkOf(s, src), 'Nature', { ally: true }, 'Barous the Storm Baron'); } };
 FX[5131] = { aura: { grant: (s, src, sp, c) => c.type === 'Ally' && c.atkType === 'Nature' && ctrlOf(s, c) === sp ? ['barous'] : [] } };
@@ -417,7 +417,7 @@ FX[5192] = { aura: watchGuard, on: { damaged: (s, c, d, pid) => { if (d.tgt === 
     k: { hit: (s, a) => { if (findCharacter(s, a.uid) && findCharacter(s, a.to)) dealDamage(s, { src: a.uid, tgt: a.to, amt: 2, dt: 'Melee' }); } } };
 FX[5193] = { inspire: 'Protector' };
 FX[5194] = { inspire: 'Armor' };
-FX[5195] = { selfPrevent: (s, t, tpid, src, o, amt) => o.combat && s.battle && s.battle.def === t.uid ? Math.min(2, amt) : 0 };
+FX[5195] = { selfPrevent: (s, t, tpid, src, o, amt) => o.combat && s.battle && isDefUid(s, t.uid) ? Math.min(2, amt) : 0 };
 FX[5196] = { sabotage: 'Ability', on: { sabotages: (s, c, d, pid) => { if (d.att === c.uid) trig(s, { id: 5196, k: 'dep', a: { uid: d.tgt } }); } },
     k: { dep: (s, a) => { const t = findCharacter(s, a.uid); if (t) { t.counters = { ...(t.counters || {}), depletion: ((t.counters || {}).depletion || 0) + 1 }; addTM(t, { k: 'noPowers', depletion: true }); } } } };
 FX[5199] = { enter: (s, c, pid) => trig(s, { id: 5199, k: 'look', a: { pid } }),
@@ -601,7 +601,7 @@ FX[5040] = { on: { endOfTurn: (s, c, d, pid) => trig(s, { id: 5040, k: 'kill', a
     k: { kill: (s, a) => alliesOf(me(s, a.pid)).filter(x => (x.damage || 0) >= hpOf(s, x)).forEach(x => destroy(s, x, { cause: 'damage' })) } };
 
 // Feign Death: "Play only if your hero is defending or the target of an opposing card or effect. Interrupt all cards and effects, then end the turn."
-FX[5050] = { canPlay: (s, pid) => { const h = me(s, pid).hero; return (s.battle && s.battle.def === h.uid) || (s.chain || []).some(x => isFoePid(s, pid, x.pl) && (x.targets || []).some(t => t.includes(h.uid))) || tr('Dein Held muss verteidigen oder Ziel einer gegnerischen Karte sein'); },
+FX[5050] = { canPlay: (s, pid) => { const h = me(s, pid).hero; return (s.battle && isDefUid(s, h.uid)) || (s.chain || []).some(x => isFoePid(s, pid, x.pl) && (x.targets || []).some(t => t.includes(h.uid))) || tr('Dein Held muss verteidigen oder Ziel einer gegnerischen Karte sein'); },
     resolve: (s, it) => {
         for (const x of [...s.chain]) { if (x === it) continue; s.chain.splice(s.chain.indexOf(x), 1); if (x.kind === 'card' && x.card) { L(s, tr`✋ ${x.card.name} wird unterbrochen.`); leaveChain(s, x, 'graveyard'); } }
         s.waitTrig = [];

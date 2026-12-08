@@ -409,7 +409,7 @@ FX[21011] = flip22(tr('4 Feuerschaden an ein in diesem Zug beschädigtes Ziel'),
 // Fama'sin the Lifeseer: "On your turn: (5), Flip Fama'sin >>> Put three 1 [Melee] / 1 [Health] Treant ally tokens into play."
 FX[21012] = flip22(tr('Drei 1/1 Treants'), 5, { myTurn: true, resolve: (s, it) => tok22(s, it.pl, 'treant', 3) });
 // Gaxtro, Bilgewater Marksman: "If Gaxtro is defending: (2), Flip Gaxtro >>> Remove target attacker from combat, and Gaxtro deals 1 ranged damage to it."
-FX[21013] = flip22(tr('Angreifer aus dem Kampf entfernen, 1 Fernkampfschaden'), 2, { canUse: (s, pid, src) => (!!s.battle && s.battle.def === src.uid) || tr('Nur wenn Gaxtro verteidigt'),
+FX[21013] = flip22(tr('Angreifer aus dem Kampf entfernen, 1 Fernkampfschaden'), 2, { canUse: (s, pid, src) => (!!s.battle && isDefUid(s, src.uid)) || tr('Nur wenn Gaxtro verteidigt'),
     slots: (s, pid) => [{ label: tr('Angreifer'), cands: s.battle ? targetCands(s, pid, { char: true, filter: c => c.uid === s.battle.att }) : [], harm: true }],
     resolve: (s, it) => { const t = T(it)[0]; if (!t) return; removeFromCombat(s, t); if (findCharacter(s, t)) dealDamage(s, { src: it.src, tgt: t, amt: 1, dt: 'Ranged' }); } });
 // Ghoulmaster Kalisa: "On your turn: (2), Discard an ally, flip Kalisa >>> Put a 3 [Melee] / 3 [Health] Ghoul ally token into play."
@@ -843,7 +843,7 @@ FX[21124] = { canProtect: (s, c, def) => hasType(def, 'Peasant'),
     on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 21124, k: 'go', a: { pid } }); } },
     k: { go: (s, a) => yesNo(s, a.pid, tr('Militia Commander Balor: zwei 1/1 Peasants ins Spiel?'), 'Militia Commander Balor', '21124:do', a, true), do: (s, a, v) => { if (v) tok22(s, a.pid, 'peasant', 2); } } };
 // Sebastian Malak: "This ally has +2 ATK while in combat with a Monster."
-FX[21125] = { aura: { atk: (s, src, sp, c) => { if (c.uid !== src.uid || !s.battle) return 0; const o = s.battle.att === c.uid ? s.battle.def : s.battle.def === c.uid ? s.battle.att : null; return o && isMonster22(findCharacter(s, o)) ? 2 : 0; } } };
+FX[21125] = { aura: { atk: (s, src, sp, c) => { if (c.uid !== src.uid || !s.battle) return 0; const o = s.battle.att === c.uid ? s.battle.def : isDefUid(s, c.uid) ? s.battle.att : null; return o && isMonster22(findCharacter(s, o)) ? 2 : 0; } } };
 // Shanla, Herald of Faith: "Empower Priest: … destroy target opposing ability, and all other opposing abilities with the same name as it."
 FX[21126] = empower22(21126, 'Priest', (s, a) => mustPick(s, a.pid, tr('Shanla: gegnerische Fähigkeit (und gleichnamige) zerstören'), 'Shanla, Herald of Faith', targetCands(s, a.pid, { ability: true, side: 'enemy' }), '21126:do', a));
 FX[21126].k.do = (s, a, v) => { const t = v && findCharacter(s, v); if (!t || !empowerOk22(s, a.pid, 'Priest', a.uid)) return; const nm = t.name;

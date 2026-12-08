@@ -252,7 +252,7 @@ FX[4080] = { modes: playerModes(-5, 3), resolve: (s, it) => addPE(s, it.mode, { 
 const CD_TM = ['untargetable', 'cantAttack', 'cantBeAttacked', 'preventAll', 'noHeal', 'noPowers', 'elusive'];
 FX[4081] = { resolve: (s, it) => { const h = heroOf(s, it.pl);
     attachedTo(s, h.uid).forEach(o => destroy(s, o));
-    if (s.battle && (s.battle.att === h.uid || s.battle.def === h.uid)) endBattle(s, tr`${h.name} wird aus dem Spiel entfernt`);
+    if (s.battle && (s.battle.att === h.uid || isDefUid(s, h.uid))) endBattle(s, tr`${h.name} wird aus dem Spiel entfernt`);
     CD_TM.forEach(k => addTM(h, { k, cheatDeath: true }));
     addPE(s, it.pl, { k: 'noCards', until: 'game', cheatDeath: true }); addPE(s, it.pl, { k: 'cheatDeath', until: 'game' });
     L(s, tr`${h.name} wird aus dem Spiel entfernt (Cheat Death).`, '', it.pl); } };
@@ -269,10 +269,10 @@ FX[4085] = { slots: slotAlly(tr('Ziel-Ally'), true), resolve: (s, it) => { it.at
     on: { exhausted: (s, c, d, pid) => { if (d.uid === c.attachedTo) trig(s, { id: 4085, k: 'kill', a: { uid: d.uid } }); } },
     k: { kill: (s, a) => { const c = findCharacter(s, a.uid); if (c && isInPlayZone((locate(s, a.uid) || {}).zone)) destroy(s, c); } } };
 FX[4086] = { slots: slotAlly(tr('Eigener Ally'), false, { side: 'friendly' }), resolve: (s, it) => { it.attachTo = T(it)[0]; },
-    on: { dmg: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); if (d.combat && d.src === c.attachedTo && t && t.type === 'Hero' && s.battle && s.battle.def === t.uid) trig(s, { k: 'discard', a: { pid: ctrlOf(s, t), n: 1, src: 'Rogue Training' } }); } } };
+    on: { dmg: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); if (d.combat && d.src === c.attachedTo && t && t.type === 'Hero' && s.battle && isDefUid(s, t.uid)) trig(s, { k: 'discard', a: { pid: ctrlOf(s, t), n: 1, src: 'Rogue Training' } }); } } };
 FX[4087] = { powers: [{ key: 'sprint', label: tr('Held bereit oder angreifende Allies aus dem Kampf'), act: true,
     modes: (s, pid) => [{ label: tr('Held bereit machen'), v: 0 }, { label: tr('Angreifende Allies aus dem Kampf entfernen (Held verteidigt)'), v: 1 }],
-    resolve: (s, it) => { const h = heroOf(s, it.pl); if (it.mode === 1) { if (s.battle && s.battle.def === h.uid && attackingAlly(s)) endBattle(s, tr`${nameOf(s, s.battle.att)} wird aus dem Kampf entfernt`); } else readyCard(s, h); } }] };
+    resolve: (s, it) => { const h = heroOf(s, it.pl); if (it.mode === 1) { if (s.battle && isDefUid(s, h.uid) && attackingAlly(s)) endBattle(s, tr`${nameOf(s, s.battle.att)} wird aus dem Kampf entfernt`); } else readyCard(s, h); } }] };
 FX[4088] = { aura: { kw: (s, src, sp, c, k) => (k === 'elusive' || k === 'untargetable') && c.type === 'Ally' && ctrlOf(s, c) === sp && hasStealth(s, c) } };
 FX[4089] = { finishingMove: true, xRange: (s, pid) => ({ min: 0, max: Math.min(5, combosInGy(s, pid).length) }), modes: playerModes(-4, 3),
     addCost: (s, it) => removeCombos(s, it), resolve: (s, it) => { if (it.x > 0) q(s, { op: 'call', k: 'E:discard', a: { pid: it.mode, n: it.x, src: 'Unfair Advantage' } }); } };
@@ -358,7 +358,7 @@ FX[4117] = { resolve: (s, it) => q(s, { op: 'call', k: '4117:pick', a: { pid: fo
             mustPick(s, a.pid, tr`Piercing Howl: Welchen Ally oben auf das Deck (noch ${a.left})?`, 'Piercing Howl', cands, '4117:do', a, u => -((findCharacter(s, u) || {}).cost || 0)); },
         do: (s, a, v) => { const c = findCharacter(s, v); if (c) leavePlay(s, c, 'deckTop', { destroyed: false }); q(s, { op: 'call', k: '4117:pick', a: { ...a, left: a.left - 1 } }); } } };
 FX[4118] = { slots: (s, pid) => [{ label: tr('Ally oder Ausrüstung'), cands: targetCands(s, pid, { ally: true, equipment: true }), harm: true }], resolve: (s, it) => { const t = T1(s, it); if (t) destroy(s, t); } };
-FX[4119] = { aura: { strike: (s, src, sp, pid, w) => pid === sp && w && w.slot === 'Melee' && s.battle && s.battle.def === heroOf(s, sp).uid ? -10 : 0 } };
+FX[4119] = { aura: { strike: (s, src, sp, pid, w) => pid === sp && w && w.slot === 'Melee' && s.battle && isDefUid(s, heroOf(s, sp).uid) ? -10 : 0 } };
 FX[4120] = { resolve: (s, it) => readyCard(s, heroOf(s, it.pl)), aura: { kw: (s, src, sp, c, k) => k === 'protector' && c.uid === heroOf(s, sp).uid } };
 FX[4121] = { resolve: (s, it) => { opposingChars(s, it.pl).filter(c => c.damage > 0).forEach(c => heroDmg(s, it.pl, c.uid, 1, 'Melee')); drawCards(s, me(s, it.pl), 1); } };
 FX[4122] = { aura: { watk: (s, src, sp, w) => w.twoHanded && ctrlOf(s, w) === sp ? 5 : 0 } };
@@ -396,7 +396,7 @@ FX[4131] = { resolve: (s, it) => makeToken(s, 9501, it.pl) };
 // ============================================================================
 // ALLIES – Allianz
 // ============================================================================
-const heroDefending = (s, pid) => !!s.battle && s.battle.def === heroOf(s, pid).uid;
+const heroDefending = (s, pid) => !!s.battle && isDefUid(s, heroOf(s, pid).uid);
 const heroAttacking = (s, pid) => !!s.battle && s.battle.att === heroOf(s, pid).uid;
 // "Target up to three heroes and/or allies … 3, 2, and 1 …, respectively": Ziele nacheinander, dann Wirkung in dieser Reihenfolge
 function upToThree(s, pid, src, harm, k, a) { q(s, { op: 'call', k: 'E:upTo3', a: { pid, src, harm, k, a, picked: [] } }); }
@@ -745,9 +745,9 @@ FX[4282] = { aura: { heal: (s, src, sp, healer, t, amt) => { const h = typeof he
 onEvt('allyEnters', (s, d) => { if (allPl(s).some(p => p.id !== d.pid && p.hero.weapons.some(w => w.id === 4283))) { const c = findCharacter(s, d.uid); if (c) addTM(c, { k: 'noPowers', horrid: d.pid }); } });
 onEvt('startOfTurn', (s, d) => allPl(s).forEach(p => p.allies.forEach(c => { if ((c.tm || []).some(m => m.horrid === d.pid)) c.tm = c.tm.filter(m => m.horrid !== d.pid); })));
 FX[4283] = {};
-FX[4284] = { on: strikeLongRange, aura: { watk: (s, src, sp, w) => { if (w.uid !== src.uid || !s.battle) return 0; const h = heroOf(s, sp).uid, o = s.battle.att === h ? s.battle.def : s.battle.def === h ? s.battle.att : null; const c = o && findCharacter(s, o); return c && c.type === 'Ally' && (c.cost || 0) >= 5 ? 4 : 0; } } };
+FX[4284] = { on: strikeLongRange, aura: { watk: (s, src, sp, w) => { if (w.uid !== src.uid || !s.battle) return 0; const h = heroOf(s, sp).uid, o = s.battle.att === h ? s.battle.def : isDefUid(s, h) ? s.battle.att : null; const c = o && findCharacter(s, o); return c && c.type === 'Ally' && (c.cost || 0) >= 5 ? 4 : 0; } } };
 FX[4285] = thirsty(4285);
-FX[4286] = { on: { dmg: (s, c, d) => { const t = findCharacter(s, d.tgt); if (d.combat && (d.weapon === c.uid || (d.weapons || []).includes(c.uid)) && t && t.type === 'Hero' && s.battle && s.battle.def === t.uid) trig(s, { k: 'discard', a: { pid: d.tpid, n: 1, src: 'Nexus Torch' } }); } } };
+FX[4286] = { on: { dmg: (s, c, d) => { const t = findCharacter(s, d.tgt); if (d.combat && (d.weapon === c.uid || (d.weapons || []).includes(c.uid)) && t && t.type === 'Hero' && s.battle && isDefUid(s, t.uid)) trig(s, { k: 'discard', a: { pid: d.tpid, n: 1, src: 'Nexus Torch' } }); } } };
 FX[4287] = { on: { drew: (s, c, d, pid) => { if (d.pid === pid) c.counters = { ...(c.counters || {}), verse: ((c.counters || {}).verse || 0) + 1 }; } },
     powers: [{ key: 'verse', label: tr('3 Vers-Marken: 3 Arkan an Ziel-Ally'), cost: 1, canUse: (s, pid, src) => ((src.counters || {}).verse || 0) >= 3 || tr('Braucht 3 Vers-Marken'),
         selfCost: (s, it, src) => { src.counters.verse -= 3; }, slots: slotAlly(tr('Ziel-Ally'), true), resolve: (s, it) => { const t = T(it)[0]; if (t) heroDmg(s, it.pl, t, 3, 'Arcane', { ability: false }); } }] };

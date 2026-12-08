@@ -71,7 +71,6 @@ Object.assign(CARD_ISSUES, {
     23021: 'Noch nicht umgesetzt (setgen).',   // Hunter's Focus
     23022: 'Noch nicht umgesetzt (setgen).',   // Interfering Shot
     23023: 'Noch nicht umgesetzt (setgen).',   // Obliterating Trap
-    23024: 'Noch nicht umgesetzt (setgen).',   // Uberserc
     23025: 'Noch nicht umgesetzt (setgen).',   // Boundless Magic
     23026: 'Noch nicht umgesetzt (setgen).',   // Firestarter
     23027: 'Noch nicht umgesetzt (setgen).',   // Polymorph: Pig
@@ -472,9 +471,8 @@ FX[23070] = { resolve: (s, it) => ownMonsters22(s, it.pl).forEach(c => addTM(c, 
 for (let id = 23010; id <= 23071; id++) if (FX[id] && Object.keys(FX[id]).length && CARD_ISSUES[id] === 'Noch nicht umgesetzt (setgen).') delete CARD_ISSUES[id];
 
 // ---------------------------------------------------------------- Allies (24, 41, 56, 73–120)
-// Uberserc: greift zwei Gegner gleichzeitig an – Kampf mit zwei Verteidigern kennt die Engine nicht
-CARD_ISSUES[23024] = 'Uberserc: „This ally can attack two opposing heroes and/or allies at the same time“ fehlt – Kämpfe mit zwei Verteidigern kann die Engine nicht abbilden. Spielt sich wie ein Ally ohne Text.';
-FX[23024] = {};
+// Uberserc: "This ally can attack two opposing heroes and/or allies at the same time." (Mehrere Verteidiger: engine.js multiAtkOf)
+FX[23024] = { multiAtk: 2 };
 // Shadowy Apparition: Ferocity; +1 ATK beim Angriff auf Helden je gegnerischer entfernter Karte; Schaden an einem Helden → stattdessen so viele oberste Karten seines Controllers entfernen; am Ende deines Zuges auf die Hand
 const foeRemoved24 = (s, pid) => foePids(s, pid).reduce((n, i) => n + ((me(s, i) || {}).removed || []).length, 0);
 FX[23041] = { aura: { atk: (s, src, sp, c, ctx) => c.uid === src.uid && ctx && ctx.attacking && ctx.target && ctx.target.type === 'Hero' ? foeRemoved24(s, sp) : 0 },
@@ -492,7 +490,7 @@ FX[23074] = { aura: { atk: (s, src, sp, c, ctx) => c.uid === src.uid && ctx && c
 // Ashton Barstow: (2) weniger, wenn ein Gegner einen Ally mit Kosten 4+ kontrolliert
 FX[23075] = { selfCost: (s, pid) => opposingChars(s, pid, true).some(c => (c.cost || 0) >= 4) ? -2 : 0 };
 // Darkstalker Soran: Elusive; erster Kampfschaden an verteidigendem Helden (einmal je Partie) → hat bis zum Verlassen "eigene Allies +2/+2"
-FX[23079] = { on: { dmg: (s, c, d, pid) => { if (c.soran24 || d.src !== c.uid || !d.combat || !(d.amt > 0) || !s.battle || s.battle.def !== d.tgt || (findCharacter(s, d.tgt) || {}).type !== 'Hero') return; if (s.soran24 && s.soran24[c.uid]) return;
+FX[23079] = { on: { dmg: (s, c, d, pid) => { if (c.soran24 || d.src !== c.uid || !d.combat || !(d.amt > 0) || !s.battle || !isDefUid(s, d.tgt) || (findCharacter(s, d.tgt) || {}).type !== 'Hero') return; if (s.soran24 && s.soran24[c.uid]) return;
         (s.soran24 = s.soran24 || {})[c.uid] = 1; c.soran24 = true; } },
     aura: { atk: (s, src, sp, c) => src.soran24 && isAllyLike(c) && ctrlOf(s, c) === sp ? 2 : 0, hp: (s, src, sp, c) => src.soran24 && isAllyLike(c) && ctrlOf(s, c) === sp ? 2 : 0 } };
 // Earthseer Dambrak: Harmonize; spielst du einen anderen Ally mit Kosten 4+, darfst du (1) zahlen und eine Karte ziehen

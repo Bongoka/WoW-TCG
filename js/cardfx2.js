@@ -11,7 +11,7 @@ const mineC = (s, c, pid) => !!c && ctrlOf(s, c) === pid;
 const attachedChar = (s, src) => src.attachedTo ? findCharacter(s, src.attachedTo) : null;
 // Trap: "You may exhaust your defending hero rather than pay this card's cost."
 const TRAP = { label: tr('Verteidigenden Helden erschöpfen (Trap)'), ai: 3,
-    can: (s, pid) => { const h = heroOf(s, pid); return !!s.battle && s.battle.def === h.uid && !h.exhausted; },
+    can: (s, pid) => { const h = heroOf(s, pid); return !!s.battle && isDefUid(s, h.uid) && !h.exhausted; },
     pay: (s, it) => { exhaust(s, heroOf(s, it.pl)); altDone(s); } };
 // "you may … target …" – optionale Wahl mit "Nein"
 function mayPick(s, pid, prompt, src, cands, k, a, aiFn) {
@@ -184,7 +184,7 @@ FX[1035] = { alt: TRAP, slots: (s, pid) => [{ label: tr('Angreifender Held oder 
     resolve: (s, it) => { it.attachTo = T(it)[0]; }, on: dotOnStart(2, 'Fire') };
 FX[1036] = { aura: { atk: (s, src, sp, c) => ctrlOf(s, c) !== sp && inCombatWith(s, c.uid, heroOf(s, sp).uid) ? -1 : 0 } };
 FX[1037] = { slots: (s, pid) => [{ label: tr('Angreifer'), cands: targetCands(s, pid, { char: true, filter: c => !!s.battle && s.battle.att === c.uid }), harm: true }],
-    resolve: (s, it) => { const t = T(it)[0]; const h = heroOf(s, it.pl); if (t && s.battle && s.battle.def === h.uid) heroDmg(s, it.pl, t, 3, 'Ranged'); } };
+    resolve: (s, it) => { const t = T(it)[0]; const h = heroOf(s, it.pl); if (t && s.battle && isDefUid(s, h.uid)) heroDmg(s, it.pl, t, 3, 'Ranged'); } };
 FX[1038] = { aura: { kw: (s, src, sp, c, k) => k === 'protector' && c.isPet && ctrlOf(s, c) === sp } };
 FX[1039] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid && alliesOf(me(s, pid)).some(a => a.isPet)) { const p = me(s, pid); [p.hero, ...alliesOf(p).filter(a => a.isPet)].forEach(x => heroHeal(s, pid, x.uid, 2)); } } } };
 FX[1040] = { slots: slotAlly(tr('Ally mit Kosten 4 oder mehr'), true, { filter: a => (a.cost || 0) >= 4 }), resolve: (s, it) => { const t = T1(s, it); if (t) destroy(s, t); } };
@@ -314,7 +314,7 @@ FX[1089] = { xRange: (s, pid) => ({ min: 0, max: Math.min(5, combosInGy(s, pid).
     slots: (s, pid, c, ctx) => [{ label: tr`Ziele (verteile ${ctx.x || 'X'} Nahkampfschaden)`, cands: targetCands(s, pid, CH), min: 1, max: Math.max(1, ctx.x || 1), harm: true }],
     addCost: (s, it) => { removeCombosOnly(s, it); divideAddCost((s2, it2) => it2.x || 0)(s, it); },
     resolve: (s, it) => T(it).forEach(u => heroDmg(s, it.pl, u, (it.extra.div || {})[u] || 0, 'Melee')) };
-FX[1090] = { resolve: (s, it) => { const h = heroOf(s, it.pl); addTM(h, { k: 'elusive', turn: s.turn }); if (s.battle && s.battle.def === h.uid) removeAttackers(s, false); },
+FX[1090] = { resolve: (s, it) => { const h = heroOf(s, it.pl); addTM(h, { k: 'elusive', turn: s.turn }); if (s.battle && isDefUid(s, h.uid)) removeAttackers(s, false); },
     aura: { kw: (s, src, sp, c, k) => k === 'stealth' && c.uid === heroOf(s, sp).uid },
     on: { dmg: (s, c, d, pid) => { if (d.src === heroOf(s, pid).uid) trig(s, { k: 'destroyOngoing', a: { uid: c.uid } }); } } };
 
@@ -421,9 +421,9 @@ FX[1127] = { aura: { kw: (s, src, sp, c, k) => k === 'dualWield' && c.uid === he
 FX[1128] = { aura: { cost: (s, src, sp, pid, card) => pid === sp && card.type === 'Ally' ? { min1: 1 } : 0 } };
 FX[1129] = { modes: (s, pid) => { const h = heroOf(s, pid).uid; const o = [];
         if (chainCards(s, c => c.type === 'Ability').some(u => { const it = s.chain.find(i => i.card && i.card.uid === u); return it && (it.targets || []).flat().includes(h); })) o.push({ label: tr('Fähigkeit unterbrechen, die deinen Helden als Ziel hat'), v: 0, ai: 5 });
-        o.push({ label: tr('Wenn dein Held verteidigt: alle Angreifer aus dem Kampf entfernen'), v: 1, ai: s.battle && s.battle.def === h ? 4 : -5 }); return o; },
+        o.push({ label: tr('Wenn dein Held verteidigt: alle Angreifer aus dem Kampf entfernen'), v: 1, ai: s.battle && isDefUid(s, h) ? 4 : -5 }); return o; },
     slots: (s, pid, c, ctx) => ctx.mode === 0 ? [{ label: tr('Fähigkeit, die deinen Helden als Ziel hat'), cands: chainCards(s, x => x.type === 'Ability').filter(u => { const it = s.chain.find(i => i.card && i.card.uid === u); return it && (it.targets || []).flat().includes(heroOf(s, pid).uid); }), harm: true, ai: () => 5 }] : [],
-    resolve: (s, it) => { if (it.mode === 0) { const u = T(it)[0]; if (u) interruptUid(s, u); } else if (s.battle && s.battle.def === heroOf(s, it.pl).uid) removeAttackers(s, false); } };
+    resolve: (s, it) => { if (it.mode === 0) { const u = T(it)[0]; if (u) interruptUid(s, u); } else if (s.battle && isDefUid(s, heroOf(s, it.pl).uid)) removeAttackers(s, false); } };
 FX[1130] = { powers: [{ key: 'presence', label: tr('Allies +1 ATK in diesem Zug'), cost: 2, resolve: (s, it) => alliesOf(me(s, it.pl)).forEach(a => addTM(a, { k: 'atk', v: 1, turn: s.turn })),
     aiSkip: (s, pid) => s.activePlayer !== pid || !alliesOf(me(s, pid)).some(a => !a.exhausted) }] };
 FX[1131] = { aura: { kw: (s, src, sp, c, k) => (k === 'elusive' || k === 'untargetable') && c.uid === heroOf(s, sp).uid },
@@ -497,7 +497,7 @@ FX[1152] = { modes: playerModes(-5, 3), resolve: (s, it) => playerDestroys(s, it
 PRED.staff = c => c.wsub === 'Staff';
 const selfDestroyThen = selfDestroyCost;
 // Ohne laufenden Kampf (angekündigter Angriff, isAttackerNow): der Angriff wird abgebrochen
-const removeFromCombat = (s, uid) => { if (s.battle) { if (s.battle.att === uid || s.battle.def === uid) endBattle(s, tr`${nameOf(s, uid)} wird aus dem Kampf entfernt`); return; } (s.chain || []).forEach(x => { if (x.kind === 'proposal' && (x.att === uid || x.def === uid)) x.removed = true; }); };
+const removeFromCombat = (s, uid) => { if (s.battle) { if (s.battle.att === uid || isDefUid(s, uid)) endBattle(s, tr`${nameOf(s, uid)} wird aus dem Kampf entfernt`); return; } (s.chain || []).forEach(x => { if (x.kind === 'proposal' && (x.att === uid || x.def === uid)) x.removed = true; }); };
 FX[1154] = { powers: [{ key: 'avan', label: tr('Aus dem Kampf entfernen'), cost: 1, canUse: (s, pid, src) => inCombat(s, src.uid) || tr('Nicht im Kampf'), resolve: (s, it) => removeFromCombat(s, it.src) }] };
 FX[1155] = { powers: [{ key: 'barn', label: tr('Schaden auf jedem Ally verdoppeln'), act: true, cost: 1, resolve: (s, it) => allPl(s).flatMap(p => alliesOf(p)).forEach(a => putDamage(s, a, a.damage || 0)),
     aiSkip: (s, pid) => alliesOf(foe(s, pid)).filter(a => a.damage > 0).length === 0 }] };
@@ -531,7 +531,7 @@ FX[1168] = { powers: [{ key: 'ilandre', label: tr('Hand unter das Deck, gleich v
 FX[1169] = { selfCost: (s, pid) => -alliesOf(me(s, pid)).filter(a => !a.isToken && facIs(a, 'Alliance') && a.type === 'Ally').length,
     aura: { noReady: (s, src, sp, c) => ctrlOf(s, c) !== sp && c.type !== 'Hero' } };
 FX[1171] = { aura: { atk: (s, src, sp, c) => isAllyLike(c) && c !== src && ctrlOf(s, c) === sp ? 1 : 0, hp: (s, src, sp, c) => isAllyLike(c) && c !== src && ctrlOf(s, c) === sp ? 1 : 0 } };
-FX[1172] = { on: { dmg: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); if (d.src === c.uid && d.combat && t && isAllyLike(t) && s.battle && s.battle.def === t.uid) drawCards(s, me(s, pid), 1); } } };
+FX[1172] = { on: { dmg: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); if (d.src === c.uid && d.combat && t && isAllyLike(t) && s.battle && isDefUid(s, t.uid)) drawCards(s, me(s, pid), 1); } } };
 FX[1173] = { powers: [{ key: 'kavai', label: tr('Zerstören: Fähigkeit oder Ausrüstung zerstören'), cost: 1, selfCost: selfDestroyThen,
     slots: (s, pid) => [{ label: tr('Fähigkeit oder Ausrüstung'), cands: [...new Set([...targetCands(s, pid, { ability: true }), ...targetCands(s, pid, { equipment: true })])], harm: true, ai: u => ctrlOf(s, findCharacter(s, u)) === pid ? -10 : 5 }],
     resolve: (s, it) => { const t = T1(s, it); if (t) destroy(s, t); } }] };
@@ -543,7 +543,7 @@ FX[1176] = { powers: [{ key: 'lilnas', label: tr('Zerstören: Alle Fähigkeiten 
 FX[1178] = { powers: [{ key: 'lynda', label: tr('Ziel-Ally muss angreifen'), cost: 1, slots: slotAlly('Ziel-Ally', true), resolve: (s, it) => { const t = T1(s, it); if (t) addTM(t, { k: 'mustAttack', turn: s.turn }); } }] };
 FX[1179] = { aura: { strike: (s, src, sp, pid) => pid === sp ? -1 : 1 } };
 FX[1180] = { powers: [{ key: 'windsor', label: tr('Zerstören: Ally mit Kosten 7+ zerstören'), cost: 3, selfCost: selfDestroyThen, slots: slotAlly(tr('Ally mit Kosten 7 oder mehr'), true, { filter: a => (a.cost || 0) >= 7 }), resolve: (s, it) => { const t = T1(s, it); if (t) destroy(s, t); } }] };
-FX[1181] = { on: { dmg: (s, c, d, pid) => { const src = findCharacter(s, d.src), t = findCharacter(s, d.tgt); if (d.combat && src && isAllyLike(src) && d.spid === pid && t && t.type === 'Hero' && s.battle && s.battle.def === t.uid) drawCards(s, me(s, pid), 1); } } };
+FX[1181] = { on: { dmg: (s, c, d, pid) => { const src = findCharacter(s, d.src), t = findCharacter(s, d.tgt); if (d.combat && src && isAllyLike(src) && d.spid === pid && t && t.type === 'Hero' && s.battle && isDefUid(s, t.uid)) drawCards(s, me(s, pid), 1); } } };
 FX[1182] = { powers: [{ key: 'meek', label: tr('Auf die Hand: Ziehe 1'), act: true, cost: 1, selfCost: (s, it, src) => bounce(s, src), resolve: (s, it) => drawCards(s, me(s, it.pl), 1), aiSkip: () => true }] };
 FX[1183] = { powers: [{ key: 'moggun', label: tr('Oberste 2 Karten in den Friedhof'), act: true, aiSkip: () => true,
     resolve: (s, it) => { const p = me(s, it.pl); for (let i = 0; i < 2 && p.deck.length; i++) p.graveyard.push(makeCardInst(p.deck.pop(), false, p.id)); s._hidden = true; } }] };
@@ -718,7 +718,7 @@ FX[1271] = { on: strikeLongRange };
 FX[1273] = { powers: [{ key: 'fel', label: tr('Zerstören: Ziel-Ally zerstören'), cost: 5, selfCost: selfDestroyThen, slots: slotAlly('Ziel-Ally', true), resolve: (s, it) => { const t = T1(s, it); if (t) destroy(s, t); } }] };
 FX[1274] = { on: strikeLongRange, powers: [{ key: 'guru', label: tr('Zerstören: Zwerg-Ally zerstören'), cost: 2, selfCost: selfDestroyThen, slots: slotAlly('Zwerg-Ally', true, { filter: a => a.race === 'Dwarf' }), resolve: (s, it) => { const t = T1(s, it); if (t) destroy(s, t); } }] };
 FX[1275] = { enter: (s, c, pid) => mayPick(s, pid, tr('Halberd of Smiting: Beschädigten Ally zerstören?'), 'Halberd of Smiting', targetCands(s, pid, { ally: true, damaged: true }), 'E:optDestroy', {}) };
-FX[1276] = { aura: { strike: (s, src, sp, pid, w) => w === src && s.battle && s.battle.def === heroOf(s, sp).uid ? -3 : 0 } };
+FX[1276] = { aura: { strike: (s, src, sp, pid, w) => w === src && s.battle && isDefUid(s, heroOf(s, sp).uid) ? -3 : 0 } };
 FX[1277] = { on: { drew: (s, c, d) => putDamage(s, heroOf(s, d.pid), 1) } };
 FX[1278] = { enter: (s, c, pid) => eachPlayerDestroys(s, 'resource', 'The Lobotomizer') };   // CR 802.1
 FX[1279] = { on: { cardPlayed: (s, c, d, pid) => { if (d.pid === pid && d.card.type === 'Ability' && (d.card.allowedClasses || []).includes('Hunter')) me(s, pid).hero.weapons.filter(w => w.slot === 'Ranged').forEach(w => addTM(w, { k: 'atk', v: 1, turn: s.turn })); } } };

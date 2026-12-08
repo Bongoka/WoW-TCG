@@ -70,7 +70,7 @@ FX[10506] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, 
 // ============================================================================
 FX[10001] = { powers: [flipPow(tr('Eigene Helden und Allies erhalten Elusive'), 1, { resolve: (s, it) => partyOf(me(s, it.pl)).forEach(c => addTM(c, { k: 'elusive', turn: s.turn })) })] };
 FX[10002] = { powers: [flipPow(tr('Gegnerische Allies -1 [Health], während Keward verteidigt'), 3, { resolve: (s, it) => addPE(s, it.pl, { k: 'keward11', uid: heroOf(s, it.pl).uid }) })] };
-STAT_MODS.push((s, c, st) => { if (st !== 'hp' || !isAllyLike(c) || !s.pe || !s.pe.length || !s.battle) return 0; const cp = ctrlOf(s, c); return -pes(s, null, 'keward11').filter(m => m.pid !== cp && s.battle.def === m.uid).length; });
+STAT_MODS.push((s, c, st) => { if (st !== 'hp' || !isAllyLike(c) || !s.pe || !s.pe.length || !s.battle) return 0; const cp = ctrlOf(s, c); return -pes(s, null, 'keward11').filter(m => m.pid !== cp && isDefUid(s, m.uid)).length; });
 FX[10003] = { powers: [flipPow(tr('Du kannst in diesem Zug keine Karten abwerfen'), 3, { resolve: (s, it) => addPE(s, it.pl, { k: 'noDiscard11' }) })], backAura: true,
     aura: { noDiscard: (s, src, sp, pid) => pid === sp && pes(s, sp, 'noDiscard11').length > 0 } };
 FX[10004] = { powers: [flipPow(tr('Ziel-Ally erschöpfen'), 2, { slots: slotAlly(tr('Ziel-Ally'), true), resolve: (s, it) => { const t = T1(s, it); if (t) exhaust(s, t); } })] };
@@ -159,7 +159,7 @@ FX[10039] = { xRange: () => ({ min: 0, max: 12 }), xValues: (s, pid) => [...new 
     k: { burn: (s, a) => { const c = findCharacter(s, a.uid); if (!c) return; const n = (c.counters || {}).burn || 0; const o = foe(s, a.pid); [...alliesOf(o), ...o.hero.weapons].filter(x => (x.cost || 0) === n).forEach(x => destroy(s, x));
             removeCounter(s, c, 'burn', 1); if (!((c.counters || {}).burn > 0)) destroy(s, c); } } };
 FX[10040] = { slots: slotAlly(tr('Ziel-Ally'), false), resolve: (s, it) => { const t = T1(s, it); if (!t) return; addTM(t, { k: 'protector', turn: s.turn }); addTM(t, { k: 'preventAll', turn: s.turn, cond: 'defending11' }); } };
-TM_COND.defending11 = (s, c) => !!s.battle && s.battle.def === c.uid;
+TM_COND.defending11 = (s, c) => !!s.battle && isDefUid(s, c.uid);
 FX[10041] = { aura: { atk: (s, src, sp, c) => isAllyLike(c) && ctrlOf(s, c) === sp ? (c.cost || 0) : 0, hp: (s, src, sp, c) => isAllyLike(c) && ctrlOf(s, c) === sp ? (c.cost || 0) : 0 } };
 FX[10042] = { aura: { noInterruptAbility: (s, src, sp, pid) => pid === sp, abilityInstant: (s, src, sp, pid, card) => pid === sp && card.type === 'Ability' } };
 FX[10043] = { slots: (s, pid) => [{ label: tr('Angreifender Ally'), cands: targetCands(s, pid, { ally: true, filter: c => isAttackerNow(s, c) }), harm: true }],
@@ -264,7 +264,7 @@ FX[10075] = { slots: slotChar(tr('Ziel'), true), resolve: (s, it) => { it.attach
     on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid && c.attachedTo) trig(s, { id: 10075, k: 'go', a: { pid, uid: c.uid } }); } },
     k: { go: (s, a) => { const c = findCharacter(s, a.uid), t = c && findCharacter(s, c.attachedTo); if (!c || !t) return; if (!(t.damage > 0)) destroy(s, c); else heroDmg(s, a.pid, t.uid, 2, 'Melee'); } } };
 const hasAttachment = (s, c) => allPl(s).some(p => p.ongoing.some(o => o.attachedTo === c.uid));
-FX[10076] = { aura: { atk: (s, src, sp, c) => { if (!isChar(c) || ctrlOf(s, c) !== sp || !s.battle) return 0; const o = s.battle.att === c.uid ? s.battle.def : s.battle.def === c.uid ? s.battle.att : null; const x = o && findCharacter(s, o); return x && hasAttachment(s, x) ? 1 : 0; } } };
+FX[10076] = { aura: { atk: (s, src, sp, c) => { if (!isChar(c) || ctrlOf(s, c) !== sp || !s.battle) return 0; const o = s.battle.att === c.uid ? s.battle.def : isDefUid(s, c.uid) ? s.battle.att : null; const x = o && findCharacter(s, o); return x && hasAttachment(s, x) ? 1 : 0; } } };
 FX[10077] = { slots: (s, pid) => [{ label: tr('Ziel-Held'), cands: targetCands(s, pid, { hero: true }), harm: true }], resolve: (s, it) => { it.attachTo = T(it)[0]; },
     on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid && c.attachedTo) trig(s, { id: 10077, k: 'go', a: { pid, uid: c.attachedTo } }); } },
     k: { go: (s, a) => { const h = findCharacter(s, a.uid); if (h) alliesOf(me(s, ctrlOf(s, h))).forEach(c => heroDmg(s, a.pid, c.uid, 1, 'Melee')); } } };
