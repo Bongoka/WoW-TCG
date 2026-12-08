@@ -4088,6 +4088,66 @@ function runRuleTests() {
         destroy(s5, c5); process(s5); autoResolve(s5);
         assert(!P(s5, 1).allies.includes(c5), 'Cairne: ohne Ankh nicht zerstört');
     });
+    test(323, "Karten oben vom Deck / aus der Ressourcenreihe spielen: The Caverns of Time (Kosten normal, nur solange die Karte oben liegt), Jingling Bell (ohne Kosten), Lor'themar Theron (gegnerische oberste Karte im eigenen Zug, offen), Bloodmage Kael'thas (Ressourcenreihe)", () => {
+        const deckAct = (s, o) => getLegalActions(s, 1).find(x => x.type === 'PLAY_CARD' && x.gyUid === 'deck:' + o);
+        // The Caverns of Time: Belohnung → Kor Cindervein (3) oben spielbar, mit Kosten; nach dem Ziehen nicht mehr
+        const s = fresh(); P(s, 1).resources = []; res(s, 1, 3); P(s, 1).deck.push(192); FX[24233].reward(s, 1);
+        const a = deckAct(s, 1); assert(a, 'Caverns: oberste Karte nicht spielbar'); const n0 = P(s, 1).deck.length;
+        act(s, a, 1); assert(P(s, 1).allies.some(c => c.id === 192) && P(s, 1).deck.length === n0 - 1 && getReadyRes(P(s, 1)) === 0, 'Caverns: nicht vom Deck gespielt oder Kosten nicht bezahlt');
+        const s1 = fresh(); res(s1, 1, 3); P(s1, 1).deck.push(192); FX[24233].reward(s1, 1); drawCards(s1, P(s1, 1), 1);
+        assert(!deckAct(s1, 1), 'Caverns: nach dem Ziehen weiter spielbar');
+        // Jingling Bell: ohne Ressourcen, ohne Kosten
+        const s2 = fresh(); P(s2, 1).resources = []; P(s2, 1).deck.push(192); FX[32308].powers[0].resolve(s2, { pl: 1 });
+        const b = deckAct(s2, 1); assert(b, 'Jingling Bell: oberste Karte nicht ohne Kosten spielbar'); act(s2, b, 1);
+        assert(P(s2, 1).allies.some(c => c.id === 192), 'Jingling Bell: nicht gespielt');
+        // Lor'themar: oberste Karte des Gegners offen und im eigenen Zug spielbar (Kosten normal), im gegnerischen Zug nicht
+        const s3 = fresh(); P(s3, 1).resources = []; res(s3, 1, 3); put(s3, 1, 23107); P(s3, 2).deck.push(192);
+        assert(topVisible(s3, P(s3, 2), 1) && topVisible(s3, P(s3, 1), 2), "Lor'themar: oberste Karten nicht offen");
+        const l = deckAct(s3, 2); assert(l, "Lor'themar: gegnerische oberste Karte nicht spielbar"); act(s3, l, 1);
+        assert(P(s3, 1).allies.some(c => c.id === 192), "Lor'themar: Karte nicht unter eigener Kontrolle im Spiel");
+        const s4 = fresh('alliance_hunter', 'horde_warrior', 2); res(s4, 1, 3); put(s4, 1, 23107); P(s4, 2).deck.push(192);
+        assert(!getLegalActions(s4, 1).some(x => x.gyUid === 'deck:2'), "Lor'themar: im gegnerischen Zug spielbar");
+        // Bloodmage Kael'thas: erst nach der Kraft Karten aus der Ressourcenreihe spielen
+        const s5 = fresh(); P(s5, 1).resources = []; res(s5, 1, 4); const rc = P(s5, 1).resources[0].card;   // Kor Cindervein als verdeckte Ressource
+        put(s5, 1, 33162); assert(!getLegalActions(s5, 1).some(x => x.gyUid === rc.uid), "Kael'thas: ohne Kraft spielbar");
+        addPE(s5, 1, { k: 'resPlay33' }); const k = getLegalActions(s5, 1).find(x => x.type === 'PLAY_CARD' && x.gyUid === rc.uid); assert(k, "Kael'thas: Ressource nicht spielbar");
+        act(s5, k, 1); assert(P(s5, 1).allies.some(c => c.uid === rc.uid) && P(s5, 1).resources.length === 3, "Kael'thas: Ressource nicht gespielt");
+    });
+    test(322, "Wyvern Sting / Living Roots (angreifen oder erschöpfen nur gegen (2): Angriff, Schützen, [Activate]; sonst nicht erschöpfbar), Blind Rage (zufälliges Angriffsziel), Hungry Ghoul (Angriff kostet zwei Karten aus Friedhöfen)", () => {
+        // Living Roots an eigenem Ally: Angriff kostet (2), Effekte erschöpfen ihn nicht, [Activate] kostet (2) mehr
+        const s = fresh(); P(s, 1).resources = []; P(s, 2).allies = []; const a = put(s, 1, 33091), lr = put(s, 2, 20032); lr.attachedTo = a.uid;
+        const h2 = P(s, 2).hero;
+        assert(exhaustTax(s, a) === 2 && winterCost(s, a, h2) === 2, `Living Roots: Steuer ${exhaustTax(s, a)}/${winterCost(s, a, h2)} statt 2/2`);
+        assert(!getLegalActions(s, 1).some(x => x.type === 'ATTACK' && x.attackerUid === a.uid), 'Living Roots: Angriff ohne Ressourcen erlaubt');
+        exhaust(s, a); assert(!a.exhausted, 'Living Roots: durch Effekt erschöpft');
+        const pw = { key: 'x', act: true, cost: 0 };
+        assert(canUsePower(s, 1, a, pw) && canUsePower(s, 1, a, pw) !== true, '[Activate] ohne (2) erlaubt');
+        res(s, 1, 2); assert(!canUsePower(s, 1, a, pw) || canUsePower(s, 1, a, pw) === true, `[Activate] mit (2) gesperrt: ${canUsePower(s, 1, a, pw)}`);
+        const atk = getLegalActions(s, 1).find(x => x.type === 'ATTACK' && x.attackerUid === a.uid && x.defenderUid === h2.uid); assert(atk, 'Living Roots: Angriff mit (2) nicht möglich');
+        act(s, atk, 1); assert(getReadyRes(P(s, 1)) === 0 && a.exhausted, `Living Roots: nach Angriff ${getReadyRes(P(s, 1))} Ressourcen bereit, erschöpft=${!!a.exhausted}`);
+        // Wyvern Sting: Protector nur mit (2) bereiten Ressourcen
+        const s2 = fresh(); P(s2, 2).resources = []; const at = put(s2, 1, 33091), pr = put(s2, 2, 33091), ws = put(s2, 1, 14052); ws.attachedTo = pr.uid;
+        addTM(pr, { k: 'protector', turn: s2.turn }); s2.battle = { att: at.uid, def: P(s2, 2).hero.uid, apid: 1, dpid: 2 };
+        assert(!protectorsFor(s2).includes(pr), 'Wyvern Sting: schützt ohne (2)');
+        res(s2, 2, 2); assert(protectorsFor(s2).includes(pr), 'Wyvern Sting: kann mit (2) nicht schützen');
+        // Blind Rage: Angriffsziel zufällig
+        const s3 = fresh(); const b = put(s3, 1, 33091), br = put(s3, 1, 24064); br.attachedTo = b.uid;
+        assert(ATTACK_RANDOM.some(f => f(s3, b)), 'Blind Rage: greift nicht zufällig an');
+        // Hungry Ghoul: ohne zwei Karten in Friedhöfen kein Angriff; sonst werden zwei aus dem Spiel entfernt
+        const s4 = fresh(); P(s4, 1).graveyard = []; P(s4, 2).graveyard = []; P(s4, 2).allies = []; const g = put(s4, 1, 33142);
+        assert(!getLegalActions(s4, 1).some(x => x.type === 'ATTACK' && x.attackerUid === g.uid), 'Hungry Ghoul: Angriff ohne Friedhofskarten');
+        P(s4, 1).graveyard.push(makeCardInst(192, false, 1)); P(s4, 2).graveyard.push(makeCardInst(192, false, 2));
+        assert(attackGyOk(s4, g) && !attackFree(s4, g), 'Hungry Ghoul: Angriff mit Friedhofskarten nicht möglich');
+        const ga = getLegalActions(s4, 1).find(x => x.type === 'ATTACK' && x.attackerUid === g.uid); assert(ga, 'Hungry Ghoul: keine Angriffsaktion'); act(s4, ga, 1);
+        assert(!P(s4, 1).graveyard.length && !P(s4, 2).graveyard.length && P(s4, 1).removed.length + P(s4, 2).removed.length === 2 && g.exhausted,
+            `Hungry Ghoul: Friedhöfe ${P(s4, 1).graveyard.length}/${P(s4, 2).graveyard.length}, entfernt ${P(s4, 1).removed.length + P(s4, 2).removed.length}, erschöpft=${!!g.exhausted}`);
+        // Frostweaver Dakar'sith: mit genau zwei bezahlbaren Karten bleibt der Angriff beim Auflösen gültig (Bezahlbarkeit nur bei der Ansage)
+        const s5 = fresh(); P(s5, 1).resources = []; P(s5, 1).allies = []; P(s5, 1).hero.weapons = []; P(s5, 1).hero.armors = []; P(s5, 1).ongoing = []; P(s5, 2).allies = [];
+        put(s5, 2, 13131); const fa = put(s5, 1, 33091); res(s5, 1, 2); P(s5, 1).hero.exhausted = true;
+        const fx5 = getLegalActions(s5, 1).find(x => x.type === 'ATTACK' && x.attackerUid === fa.uid && x.defenderUid === P(s5, 2).hero.uid); assert(fx5, 'Frostweaver: Angriff mit zwei Ressourcen nicht angeboten');
+        const d5 = P(s5, 2).hero.damage || 0; act(s5, fx5, 1);
+        assert(fa.exhausted && getReadyRes(P(s5, 1)) === 0 && (P(s5, 2).hero.damage || 0) > d5, `Frostweaver: Angriff verworfen (Schaden ${(P(s5, 2).hero.damage || 0) - d5})`);
+    });
     test(321, "Reign of Fire: Mulgore (Tauren-Allies Instant nur in diesem Zug, bis ein Tauren-Ally gespielt wird), Magnetic Totem (Ziel nur in legalem Zielplatz umlenken), Nether Rip (zwei Portale nacheinander)", () => {
         // Mulgore: Kraft mit drei Geist-Zählern → Tauren-Ally auf der Hand ist Instant; nach dem Spielen eines Tauren-Allys nicht mehr
         const s = fresh(); const m = put(s, 1, 33197); m.counters = { spirit: 3 }; const ta = makeCardInst(33111, false, 1); P(s, 1).hand.push(ta);

@@ -930,9 +930,16 @@ ASSAULT_EXTRA.push((s, c) => !s.pe || !s.pe.length || !isWorgen16(c) ? 0 : 2 * p
 FX[14270] = { powers: [actPow('isles', tr('Eigener Goblin: Assault 1 je eigener Ausrüstung'), { cost: 1, slots: slotChar(tr('Eigener Goblin'), false, { side: 'friendly', filter: isGoblin16 }),
     resolve: (s, it) => { const t = T1(s, it), n = equipOf16(s, it.pl).length; if (t && n) addTM(t, { k: 'assault', v: n, turn: s.turn }); } })] };
 
+// Wyvern Sting: an Ziel-Ally (mit eigener Ranged-Waffe auch Ziel-Held); angehängter Charakter greift an / erschöpft nur gegen (2)
+// (engine.js: atkTax beim Angriff, EXHAUST_TAX beim Schützen und bei [Activate]/"Exhaust your hero")
+const hasRanged16 = (s, pid) => me(s, pid).hero.weapons.some(w => w.slot === 'Ranged' && ctrlOf(s, w) === pid);
+const exTax16 = { atkTax: (s, src, sp, att) => att.uid === src.attachedTo ? 2 : 0 };
+FX[14052] = { slots: (s, pid) => [{ label: hasRanged16(s, pid) ? tr('Ziel-Held oder -Ally') : tr('Ziel-Ally'), cands: targetCands(s, pid, hasRanged16(s, pid) ? { char: true } : { ally: true }), harm: true }],
+    resolve: attachTo16, aura: exTax16 };
+EXHAUST_TAX.push((s, c) => { let n = 0; for (const p of allPl(s)) for (const o of p.ongoing) if (o.attachedTo === c.uid && (o.id === 14052 || o.id === 20032) && active(s, o)) n += 2; return n; });   // Wyvern Sting, Living Roots
+
 // ---------------------------------------------------------------- von Hand umzusetzen (siehe Bericht)
 Object.assign(CARD_ISSUES, {
-    14052: 'Wyvern Sting: "can\'t attack or exhaust unless its controller pays (2)" – Erschöpfen nur gegen Bezahlung (Schützen, [Activate], Kosten anderer Karten) kennt die Engine nicht.',   // Wyvern Sting
 });
 
 // Frostfire Bolt: "Your hero deals 2 unpreventable frostfire damage to target ally. This turn, an ally dealt damage this way can't attack or exhaust,

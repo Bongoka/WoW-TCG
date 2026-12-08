@@ -642,7 +642,8 @@ Object.assign(CARD_ISSUES, {
 // Frostweaver Dakar'sith: "Opposing heroes and allies can't attack unless their controller exhausts two other cards he controls for each attacker." (engine.js startAttack: ATTACK_EXHAUST)
 const frostweavers = (s, pid) => foe(s, pid).allies.filter(a => a.id === 13131 && active(s, a)).length;
 ATTACK_EXHAUST.push((s, att) => { const pid = ctrlOf(s, att); return pid ? 2 * frostweavers(s, pid) : 0; });
-CANT_ATTACK.push((s, c) => { const pid = ctrlOf(s, c); if (!pid || !isChar(c)) return false; const n = frostweavers(s, pid); return n > 0 && attackExhaustCands(s, me(s, pid), c).length < 2 * n; });
+// Bezahlbarkeit nur bei der Ansage prüfen – beim Auflösen (CR 601.3) sind die Karten schon erschöpft (früher wurde der Angriff dann verworfen)
+ATTACK_PAY_OK.push((s, c) => { const pid = ctrlOf(s, c); if (!pid || !isChar(c)) return true; const n = frostweavers(s, pid); return !(n > 0 && attackExhaustCands(s, me(s, pid), c).length < 2 * n); });
 EK.atkExhaust14 = (s, a, list) => { if ((list || []).length < a.n) return; const p = me(s, a.pid);
     list.forEach(u => { const r = p.resources.find(x => x.card.uid === u); if (r) r.exhausted = true; else { const c = findCharacter(s, u); if (c) exhaust(s, c); } });
     const att = findCharacter(s, a.a.attackerUid), def = findCharacter(s, a.a.defenderUid); if (att && def) startAttack(s, p, a.a); };

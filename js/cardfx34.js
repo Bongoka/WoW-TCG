@@ -83,7 +83,6 @@ Object.assign(CARD_ISSUES, {
     33159: 'Noch nicht umgesetzt (setgen).',   // Varimathras, Dreadlord Insurgent
     33160: 'Noch nicht umgesetzt (setgen).',   // Void Brute
     33161: 'Noch nicht umgesetzt (setgen).',   // Zalekor the Ferocious
-    33162: 'Fehlt: Karten aus der Ressourcenreihe spielen (keine Engine-Unterstützung).',   // Bloodmage Kael'thas
     33163: 'Noch nicht umgesetzt (setgen).',   // Goblin Tinker
     33166: 'Noch nicht umgesetzt (setgen).',   // Belt of Giant Strength
     33172: 'Noch nicht umgesetzt (setgen).',   // Robe of the Magi
@@ -781,7 +780,6 @@ FX[33119].k.do = (s, a, v) => { const t = v && findCharacter(s, v); if (t) addTM
 
 // ================================================================ Paket C: Monster-Allies
 Object.assign(CARD_ISSUES, {
-    33142: 'Engine fehlt: "can\'t attack unless you remove two cards in a graveyard from the game" braucht einen Angriffs-Kosten-Hook (Bezahlung beim Angriff deklarieren); ohne Engine-Unterstützung nicht exakt umsetzbar.',   // Hungry Ghoul
 });
 // ---- Paket C: Verhalten (FX) ab hier ----
 // Portal: portal26 (cardfx26.js) – kennt Varimathras (portalSix), Mal'Ganis (portalMulti) und Warp
@@ -1139,3 +1137,10 @@ FX[33196] = { aura: { cost: (s, src, sp, pid, card) => pid === sp && isNightElfA
 
 
 
+
+// Hungry Ghoul: "This ally can't attack unless you remove two cards in a graveyard from the game." – Angriffskosten (engine.js ATTACK_GY)
+ATTACK_GY.push((s, att) => att.id === 33142 && active(s, att) ? 2 : 0);
+
+// Bloodmage Kael'thas: (1) >>> in diesem Zug Karten aus der eigenen Ressourcenreihe spielen (Kosten normal; engine.js RES_PLAY)
+FX[33162] = { powers: [{ key: 'kael', label: tr('In diesem Zug Karten aus der Ressourcenreihe spielen'), cost: 1, resolve: (s, it) => addPE(s, it.pl, { k: 'resPlay33' }) }] };
+RES_PLAY.push((s, pid, c) => pes(s, pid, 'resPlay33').length > 0 && me(s, pid).resources.some(r => r.card === c));

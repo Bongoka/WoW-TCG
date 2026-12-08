@@ -128,6 +128,13 @@ function locCapBadge(node, c) {
     b.innerHTML = `<img src="Bottom Icons/Location Capacity.png" alt=""><span>${n}${c.capacity !== undefined ? `<small>/${c.capacity}</small>` : ''}</span>`;
     face.appendChild(b);
 }
+// Karte außerhalb von Hand/Friedhof spielen (oberste Deckkarte 'deck:<Spieler>' oder Ressource, engine.js zonePlayables): Menüeintrag
+function zonePlayOpts(key) {
+    if (validateAction(G, { type: 'PLAY_CARD', handIdx: -1, gyUid: key }, 1)) return [];
+    const src = playSource(G, G.p1, { gyUid: key }); if (!src) return [];
+    const free = src.deck && (deckTopPlay(G, 1, src.owner) || {}).free;
+    return [{ label: tr`${src.card.name} spielen (${free ? 0 : getPlayCost(G, G.p1, src.card, 0)})`, card: src.card, run: () => humanAct({ type: 'PLAY_CARD', handIdx: -1, gyUid: key }) }];
+}
 // ---------------------------------------------------------------- Ressourcen (getappt = erschöpft)
 function renderResourceTray(player, containerId, isHuman) {
     const box = document.getElementById(containerId); if (!box) return; box.innerHTML = "";
@@ -171,7 +178,7 @@ function renderResourceTray(player, containerId, isHuman) {
             slot.appendChild(back); miniRow.appendChild(slot);
             addStunMark(slot, r.card, r.exhausted);                                               // Thud!: verdeckte Ressource bleibt erschöpft
             // Verdeckte Ressource mit verliehener Kraft (Invocation: "resources you control have [Activate] >>> Draw a card")
-            const pows = isHuman ? cardActions(r.card) : [];
+            const pows = isHuman ? [...cardActions(r.card), ...zonePlayOpts(r.card.uid)] : [];   // zonePlayOpts: aus der Ressourcenreihe spielen (Bloodmage Kael'thas)
             if (pows.length) {
                 slot.classList.add("can-act"); slot.style.cursor = "pointer"; slot.title = pows.length === 1 ? pows[0].label : tr('Kraft nutzen');
                 slot.onclick = () => { if (pows.length === 1) { pows[0].run(); return; }
@@ -187,6 +194,13 @@ function renderResourceTray(player, containerId, isHuman) {
         const cardNode = createCardDOM(e.c, false); cardNode.classList.add("can-act"); wrap.appendChild(cardNode);
         wrap.title = e.zone === 'deck' ? tr('Klicken: oberste Deckkarte als Quest abschließen (wird entfernt)') : tr('Klicken: Quest aus dem Friedhof abschließen (wird entfernt)');
         wrap.onclick = () => humanAct({ type: 'COMPLETE_QUEST_ZONE', uid: e.uid });
+        activeRow.appendChild(wrap);
+    });
+    if (isHuman) allPl(G).forEach(o => { const key = 'deck:' + o.id; if (!o.deck.length || validateAction(G, { type: 'PLAY_CARD', handIdx: -1, gyUid: key }, 1)) return;
+        const wrap = document.createElement("div"); wrap.className = "quest-card-large quest-ready zone-quest";
+        const cardNode = createCardDOM(makeCardInst(o.deck[o.deck.length - 1], false, o.id), false); cardNode.classList.add("can-act"); wrap.appendChild(cardNode);
+        wrap.title = o.id === 1 ? tr('Klicken: oberste Deckkarte spielen') : tr`Klicken: oberste Deckkarte von ${o.hero.name} spielen`;
+        wrap.onclick = () => humanAct({ type: 'PLAY_CARD', handIdx: -1, gyUid: key });
         activeRow.appendChild(wrap);
     });
     if (miniRow.children.length > 0) box.appendChild(miniRow);
@@ -2974,7 +2988,10 @@ function decisionContext(d) {
 function priorityChoices() {
     const seen = new Set(), out = [];
     for (const a of getPriorityActions(G, 1)) {
-        if (a.type === 'PLAY_CARD') {
+        if (a.type === 'PLAY_CARD' && a.gyUid && (String(a.gyUid).startsWith('deck:') || G.p1.resources.some(r => r.card.uid === a.gyUid))) {
+            if (seen.has(a.gyUid)) continue; seen.add(a.gyUid); const o = zonePlayOpts(a.gyUid)[0]; if (!o) continue;
+            out.push({ card: o.card, caption: o.label.replace(o.card.name, '').trim(), run: o.run });
+        } else if (a.type === 'PLAY_CARD') {
             const c = G.p1.hand[a.handIdx]; if (!c || seen.has(c.uid)) continue; seen.add(c.uid);
             out.push({ card: c, caption: tr`Spielen (${getPlayCost(G, G.p1, c, a.x || 0)})`, run: () => openHandCardMenu(a.handIdx) });
         } else if (a.type === 'ACTIVATE') {

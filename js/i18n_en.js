@@ -7275,4 +7275,21 @@ var I18N_EN = {
     'Eredar Strategist: anderen eigenen Verbündeten zerstören (Kosten)': 'Eredar Strategist: destroy another ally you control (cost)',
     'Naga Siren: Monster erschöpfen (Kosten, noch {0})': 'Naga Siren: exhaust a Monster (cost, {0} left)',
     'Ziel-Held oder -Ally': 'Target hero or ally',
+    // Wyvern Sting / Living Roots, Hungry Ghoul
+    '{0}: ({1}) bezahlt, um zu erschöpfen.': '{0}: paid ({1}) to exhaust.',
+    '{0} schützt (zahle {1})': '{0} protects (pay {1})',
+    '{0}: {1} Karten in Friedhöfen aus dem Spiel entfernen, um anzugreifen': '{0}: remove {1} cards in graveyards from the game to attack',
+    // Karten vom Deck / aus der Ressourcenreihe spielen
+    ' (vom Deck)': ' (from deck)',
+    ' (aus der Ressourcenreihe)': ' (from resource row)',
+    'Die oberste Deckkarte kannst du nicht spielen': "You can't play the top card of the deck",
+    'Karten aus der Ressourcenreihe kannst du gerade nicht spielen': "You can't play cards from your resource row right now",
+    'Ohne Kosten gespielt: X ist 0': 'Played without paying its cost: X is 0',
+    'Klicken: oberste Deckkarte spielen': 'Click: play the top card of your deck',
+    'Klicken: oberste Deckkarte von {0} spielen': "Click: play the top card of {0}'s deck",
+    '{0} spielen ({1})': 'Play {0} ({1})',
+    'Oberste Karte aufdecken (in diesem Zug ohne Kosten spielbar)': 'Reveal the top card (playable without paying its cost this turn)',
+    '🔔 Kling, kling!': '🔔 Jingle, jingle!',
+    '👁 Jingling Bell: {0}': '👁 Jingling Bell: {0}',
+    'In diesem Zug Karten aus der Ressourcenreihe spielen': 'Play cards from your resource row this turn',
 };

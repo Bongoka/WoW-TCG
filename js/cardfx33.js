@@ -146,8 +146,12 @@ FX[32307] = { on: { ...sot33(32307), dmg: (s, c, d, pid) => { if (!d.combat || !
 // Held zerstören: Schaden bis zur Gesundheit (Zerstörung über die Zustandsprüfung, CR 103.1)
 const destroyHero33 = (s, h) => { if (!h || h.type !== 'Hero' || isIndestructible(s, h)) return; h.damage = Math.max(h.damage || 0, hpOf(s, h)); L(s, tr`💀 ${h.name} wird zerstört.`, 'log-hit', ctrlOf(s, h)); };
 // Jingling Bell: [Activate], Ansage >>> oberste Karte aufdecken; Fähigkeit/Ally/Ausrüstung darf in diesem Zug ohne Kosten gespielt werden
-FX[32308] = {};
-CARD_ISSUES[32308] = 'Jingling Bell: „you may play it this turn without paying its cost“ – die aufgedeckte Karte bleibt oben im Deck; Karten oben vom Deck den Rest des Zuges spielbar zu machen, unterstützt die Engine nicht.';
+// Jingling Bell: [Activate], Jingle-Geräusch >>> oberste Karte aufdecken; Fähigkeit, Ally oder Ausrüstung darf in diesem Zug ohne Kosten gespielt werden
+FX[32308] = { powers: [actPow('bell', tr('Oberste Karte aufdecken (in diesem Zug ohne Kosten spielbar)'), {
+    resolve: (s, it) => { const p = me(s, it.pl); L(s, tr('🔔 Kling, kling!'), '', it.pl); if (!p.deck.length) return; const id = p.deck[p.deck.length - 1], c = CARDS[id];
+        L(s, tr`👁 Jingling Bell: ${c.name}`, '', it.pl); fxReveal(s, it.pl, id, 'Jingling Bell');
+        if (c.type === 'Ability' || isAllyCard(c) || isEquip(c)) addPE(s, it.pl, { k: 'bell33', id, n: p.deck.length }); } })] };
+DECKTOP_PLAY.push((s, pid, owner, id) => deckTopMark(s, pid, owner, id, 'bell33') ? { free: true } : null);
 // Miniature Winter Veil Tree: [Basic] [Activate] >>> +1-ATK-Zähler auf diese Waffe, ein anderer Ziel-Spieler erhält die Kontrolle über sie
 FX[32309] = { powers: [actPow('tree', tr('+1-ATK-Zähler, Gegner erhält die Waffe'), { basic: true, modes: (s, pid) => foePids(s, pid).filter(o => !me(s, o).out).map(o => ({ label: me(s, o).hero.name, v: o, plFoe: true, ai: 0 })),
     aiSkip: () => true, resolve: (s, it) => { const w = findCharacter(s, it.src); if (!w) return; addCounter(s, w, 'atk1', 1); if (it.mode) moveEquip(s, w, it.mode); } })] };

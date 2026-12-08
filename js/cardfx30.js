@@ -40,7 +40,6 @@ Object.assign(CARDS, {
 // ---------------------------------------------------------------- von Hand umzusetzen (siehe Bericht)
 Object.assign(CARD_ISSUES, {
     29103: 'Noch nicht umgesetzt (setgen).',   // The Innkeeper's Daughter
-    29104: 'Noch nicht umgesetzt (setgen).',   // Puzzle Box of Yogg-Saron
     29105: 'Noch nicht umgesetzt (setgen).',   // Wisp Amulet
     29106: 'Noch nicht umgesetzt (setgen).',   // Nifflevar Bearded Axe
     29107: 'Noch nicht umgesetzt (setgen).',   // Ultramarine Qiraji Battle Tank
@@ -123,7 +122,7 @@ FX[29104] = { on: { startOfTurn: (s, c, d, pid) => trig(s, { id: 29104, k: 'sot'
         shuf: (s, a, v) => { if (v) { shuffleInPlace(me(s, v)); L(s, tr`${me(s, v).hero.name} mischt sein Deck.`, '', a.pid); } } },
     powers: [actPow('puzzle', tr('Deck eines Ziel-Spielers mischen'), { resolve: (s, it) => ask(s, { pid: it.pl, prompt: tr('Puzzle Box: Wessen Deck mischen?'), src: 'Puzzle Box of Yogg-Saron',
         opts: livePids(s).map(i => ({ label: me(s, i).hero.name, v: i, ai: 1, plFoe: isFoePid(s, it.pl, i), plSelf: i === it.pl })), k: '29104:shuf', a: { pid: it.pl } }) })] };
-CARD_ISSUES[29104] = 'Puzzle Box of Yogg-Saron: „Players play with the top card of their decks revealed“ – die oberste Deckkarte wird nicht dauerhaft offen angezeigt (dafür bräuchte die Oberfläche eine eigene Anzeige). Das Spielen zu Zugbeginn und das Mischen wirken.';
+TOP_VISIBLE.push(s => allPl(s).some(p => p.hero.armors.some(c => c.id === 29104 && active(s, c))));
 // Wisp Amulet: wird ein eigener Nicht-Token-Ally zerstört, 0/1-Wisp; eigene Wisps haben Harmonize
 FX[29105] = { on: { died: (s, c, d, pid) => { const sn = d.snap; if (sn && !sn.isToken && sn.wasCtrl === pid && isAllyCard(CARDS[sn.id] || {})) trig(s, { id: 29105, k: 'go', a: { pid } }); } }, k: { go: (s, a) => makeToken(s, 29601, a.pid) },
     aura: { kw: (s, src, sp, c, k) => k === 'harmonize' && isAllyLike(c) && ctrlOf(s, c) === sp && hasType(c, 'Wisp') } };

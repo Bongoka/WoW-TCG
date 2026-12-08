@@ -66,7 +66,6 @@ Object.assign(CARD_ISSUES, {
     20029: 'Noch nicht umgesetzt (setgen).',   // Twisted Death Pact
     20030: 'Noch nicht umgesetzt (setgen).',   // Favor of Nature
     20031: 'Noch nicht umgesetzt (setgen).',   // Fierce Cat Form
-    20032: 'Living Roots: "can\x27t attack or exhaust unless its controller pays (2)" – Erschöpfen nur gegen Bezahlung (Schützen, [Activate], Kosten anderer Karten) kennt die Engine nicht (wie Wyvern Sting, cardfx16.js).',   // Living Roots
     20034: 'Noch nicht umgesetzt (setgen).',   // Tears of Aessina
     20035: 'Noch nicht umgesetzt (setgen).',   // Twisted Wrath
     20036: 'Noch nicht umgesetzt (setgen).',   // Wild Growth
@@ -1405,3 +1404,6 @@ const windTok21 = (s, pid, dt, id) => { const l = ownAllies20(s, pid, c => c.atk
     makeToken(s, id, pid, { atk: x, hp: x, b: { ...(CARDS[id].b || {}), atk: x, hp: x } }); };
 FX[20078] = { resolve: (s, it) => { windTok21(s, it.pl, 'Fire', TOK21.fireX); windTok21(s, it.pl, 'Nature', TOK21.airX); } };
 [20153, 20103, 20078].forEach(id => delete CARD_ISSUES[id]);
+
+// Living Roots: an Ziel-Ally; "can't attack or exhaust unless its controller pays (2)" (Steuer wie Wyvern Sting, cardfx16.js exTax16/EXHAUST_TAX)
+FX[20032] = { slots: slotAlly(tr('Ziel-Ally'), true), resolve: attachTo16, aura: exTax16 };

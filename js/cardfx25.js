@@ -538,9 +538,9 @@ ATTACK_FILTER.push((s, att, list) => att.nim25 && ctrlOf(s, att) === att.nim25.c
 // Soul Trap: zusätzlich 5 Schaden auf deinen Helden legen; Ziel-Ally aus dem Spiel entfernen
 FX[24063] = { slots: slotAlly(tr('Ziel-Ally'), true), addCost: (s, it) => { putDamage(s, heroOf(s, it.pl), 5); finishPrep(s); },
     resolve: (s, it) => { const t = T1(s, it); if (t) leavePlay(s, t, 'removed'); } };
-// Blind Rage: angehängter Ally +3 / +3 und muss jeden Zug angreifen; zufällige Angriffsziele kann die Engine nicht
+// Blind Rage: angehängter Ally +3 / +3, greift zufällig an (engine.js ATTACK_RANDOM) und muss jeden Zug angreifen
 FX[24064] = { slots: slotAlly(tr('Ziel-Ally'), false), resolve: attachTo16, aura: { ...attachAura(3, 3), mustAttack: (s, src, sp, c) => c.uid === src.attachedTo } };
-CARD_ISSUES[24064] = 'Blind Rage: „attacks opposing heroes and allies at random“ fehlt – die Engine kann kein zufälliges Angriffsziel erzwingen. +3 / +3 und „must attack each turn if able“ wirken.';
+ATTACK_RANDOM.push((s, att) => attachedTo(s, att.uid, 24064).some(o => active(s, o)));
 // Bloodthirsty Shout: eigene Helden und Allies +2 ATK in diesem Zug
 FX[24065] = { resolve: (s, it) => ownChars20(s, it.pl).forEach(c => addTM(c, { k: 'atk', v: 2, turn: s.turn })) };
 // Combat Stance: nur Allies und Stances spielen, keine Quests; jeder eigene Ally hat Assault X (X = seine Kosten)
@@ -1037,8 +1037,10 @@ FX[24231] = { on: { dmg: (s, c, d, pid) => { if (d.combat && d.amt > 0 && d.src 
 FX[24232] = { reward: (s, pid) => drawCards(s, me(s, pid), 1) };
 FX[24233] = { questCond: (s, pid) => canActMain(s, pid) ? null : tr('[Basic]: nur in deiner Aktionsphase bei leerer Kette'),
     reward: (s, pid) => { const p = me(s, pid); if (!p.deck.length) return; const id = p.deck[p.deck.length - 1], c = CARDS[id]; L(s, tr`👁 The Caverns of Time: ${c.name}`, '', pid); fxReveal(s, pid, id, 'The Caverns of Time');
-        if (c.type === 'Ability' || isAllyCard(c) || isEquip(c)) addPE(s, pid, { k: 'cavern25', id }); } };
-CARD_ISSUES[24233] = 'The Caverns of Time: „you may play it this turn“ fehlt – Karten oben vom Deck spielen kann die Engine nicht. Die Karte wird nur aufgedeckt.';
+        if (c.type === 'Ability' || isAllyCard(c) || isEquip(c)) addPE(s, pid, { k: 'cavern25', id, n: p.deck.length }); } };
+// "you may play it this turn" – solange genau diese Karte oben liegt (gleiche Deckgröße: nicht gezogen, nichts darauf gelegt)
+const deckTopMark = (s, pid, owner, id, k) => owner === pid && pes(s, pid, k).some(m => m.id === id && m.n === me(s, owner).deck.length);
+DECKTOP_PLAY.push((s, pid, owner, id) => deckTopMark(s, pid, owner, id, 'cavern25') ? { free: false } : null);
 FX[24234] = { questSelfLess: (s, pid) => Math.floor(me(s, pid).graveyard.length / 5), reward: (s, pid) => drawCards(s, me(s, pid), 1) };
 FX[24235] = { questCond: (s, pid) => resCount22(s, pid) >= 8 ? null : tr('Du brauchst acht Ressourcen'), reward: (s, pid) => drawCards(s, me(s, pid), 1) };
 FX[24236] = { reward: (s, pid) => { const races = [...new Set(me(s, pid).graveyard.filter(c => isAllyCard(c)).map(c => c.race).filter(Boolean))];

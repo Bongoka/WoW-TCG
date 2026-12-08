@@ -376,7 +376,9 @@ FX[5175] = { on: { attacks: (s, c, d, pid) => { if (d.att === c.uid && enterComb
 const kindType7 = c => !c ? null : isEquip(c) ? 'Equipment' : c.isTotem ? 'Ability' : c.type;
 FX[5128] = { aura: { kw: (s, src, sp, c, k) => { if (k !== 'spellshield' || src.attachedTo || ctrlOf(s, c) !== sp) return false; const p = me(s, sp); if (!p.deck.length) return false; return kindType7(CARDS[p.deck[p.deck.length - 1]]) === kindType7(c); } } };
 // Oberste Deckkarte sichtbar? (Raith, Tian, Personal Weather Maker) – viewer: Spieler, der schaut
+const TOP_VISIBLE = [];   // (s, p, viewer) => true: oberste Deckkarte von p für viewer offen (Lor'themar, Puzzle Box, Farseer Nobundo)
 function topVisible(s, p, viewer) { const o = getOpponent(s, p.id);
+    if (TOP_VISIBLE.some(f => f(s, p, viewer))) return true;
     if (o.allies.some(a => a.id === 4231 && active(s, a))) return true;
     if ((p.ongoing || []).some(c => c.id === 5128 && !c.attachedTo && active(s, c))) return true;
     return viewer === p.id && p.allies.some(a => a.id === 4232 && active(s, a)); }

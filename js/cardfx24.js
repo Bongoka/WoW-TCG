@@ -147,7 +147,6 @@ Object.assign(CARD_ISSUES, {
     23103: 'Noch nicht umgesetzt (setgen).',   // Grok Goreblade
     23104: 'Noch nicht umgesetzt (setgen).',   // Harudu Cloudshot
     23105: 'Noch nicht umgesetzt (setgen).',   // Ishael Bloodlight
-    23107: 'Noch nicht umgesetzt (setgen).',   // Lor'themar Theron, Regent Lord
     23108: 'Noch nicht umgesetzt (setgen).',   // Nadina the Red
     23109: 'Noch nicht umgesetzt (setgen).',   // Raso'jin
     23110: 'Noch nicht umgesetzt (setgen).',   // Seraxa Brightmix
@@ -199,7 +198,6 @@ Object.assign(CARD_ISSUES, {
     23166: 'Noch nicht umgesetzt (setgen).',   // Flickering Cowl
     23167: 'Noch nicht umgesetzt (setgen).',   // Flickering Shoulders
     23168: 'Noch nicht umgesetzt (setgen).',   // Gloves of Dissolving Smoke
-    23169: 'Noch nicht umgesetzt (setgen).',   // Helm of Blazing Glory
     23170: 'Noch nicht umgesetzt (setgen).',   // Helm of Setesh
     23171: 'Noch nicht umgesetzt (setgen).',   // Mantle of Master Cho
     23172: 'Noch nicht umgesetzt (setgen).',   // Pauldrons of Roaring Flame
@@ -621,8 +619,11 @@ FX[23102] = { enter: (s, c, pid) => trig(s, { id: 23102, k: 'ask', a: { pid } })
         do: (s, a, v) => { if (v) tok24(s, a.pid, v); } } };
 delete CARD_ISSUES[23102];
 // Lor'themar Theron: oberste Karte jedes Spielers offen; in deinem Zug dürfen so offene Karten gespielt werden – Spielen vom Deck kennt die Engine nicht
-CARD_ISSUES[23107] = "Lor'themar Theron: „Each player plays with the top card of his deck revealed. On your turn, you may play any cards revealed this way.“ fehlt – Karten direkt vom Deck spielen kann die Engine nicht. Spielt sich wie ein Ally ohne Text.";
+// Lor'themar Theron: alle spielen mit offener oberster Deckkarte; im eigenen Zug darf sein Controller jede so aufgedeckte Karte spielen (Kosten normal)
+const lorOf24 = s => allPl(s).flatMap(p => p.allies.filter(a => a.id === 23107 && active(s, a)));
 FX[23107] = {};
+TOP_VISIBLE.push(s => lorOf24(s).length > 0);
+DECKTOP_PLAY.push((s, pid) => s.activePlayer === pid && lorOf24(s).some(a => ctrlOf(s, a) === pid) ? { free: false } : null);
 
 // ---------------------------------------------------------------- Allies (121–163)
 // General Husam: Protector, Sentinel; kommt mit vier +1/+1-Zählern; greift ein eigener Ally an → +1/+1-Zähler; Schaden an ihm → stattdessen so viele +1/+1-Zähler entfernen

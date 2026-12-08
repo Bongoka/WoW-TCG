@@ -679,7 +679,7 @@ FX[22167] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, 
         do: (s, a, v) => { const o = me(s, a.opp), p = me(s, a.pid); if (!o.deck.length || !p.deck.length) return; const mt = p.deck[p.deck.length - 1], ot = o.deck[o.deck.length - 1];
             L(s, tr`👁 Farseer Nobundo: ${CARDS[mt].name} gegen ${CARDS[ot].name}`, '', a.pid); fxReveal(s, a.pid, [mt, ot], 'Farseer Nobundo'); const m = CARDS[mt].cost || 0, n = CARDS[ot].cost || 0;
             if ((v === 'hi' && m > n) || (v === 'lo' && m < n)) drawCards(s, p, 1); } } };
-CARD_ISSUES[22167] = 'Farseer Nobundo: „You may look at the top card of any opponent\'s deck at any time“ wird nicht angezeigt (bräuchte eine eigene Anzeige). Das Raten zu Zugbeginn ist umgesetzt; die Kosten der gegnerischen obersten Karte stehen in der Frage.';
+TOP_VISIBLE.push((s, p, viewer) => viewer !== undefined && isFoePid(s, viewer, p.id) && me(s, viewer).allies.some(a => a.id === 22167 && active(s, a) && ctrlOf(s, a) === viewer));   // Nobundo: gegnerische oberste Karte jederzeit ansehen
 // Hyjal Stag: diesen Ally zerstören, einen bereiten eigenen Monster-Helden oder -Ally erschöpfen >>> dieser Ally heilt 4 bei jenem Charakter
 FX[22168] = { powers: [{ key: 'stag', label: tr('Monster erschöpfen, 4 heilen'), canUse: (s, pid) => ownMonsters22(s, pid).some(c => !c.exhausted && !cantExhaust(s, c)) || tr('Kein bereites Monster'),
     payExtra: (s, it, src) => ask(s, { pid: it.pl, prompt: tr('Hyjal Stag: Welches Monster erschöpfen?'), src: 'Hyjal Stag', opts: ownMonsters22(s, it.pl).filter(c => !c.exhausted && !cantExhaust(s, c)).map(c => ({ label: c.name, v: c.uid, ai: c.damage || 0 })), k: '22168:pay', a: { src: src.uid } }),
