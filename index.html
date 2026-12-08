@@ -23,17 +23,17 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black">
-    <link rel="manifest" href="manifest.json?v=202612082047">
+    <link rel="manifest" href="manifest.json?v=202612082157">
     <link rel="icon" href="icons/icon-192.png">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
     <title>WoW TCG – Azeroth vs CPU</title>
-    <link rel="stylesheet" href="css/style.css?v=202612082047">
-    <link rel="stylesheet" href="css/cards.css?v=202612082047">
-    <link rel="stylesheet" href="css/roguelike.css?v=202612082047">
-    <link rel="stylesheet" href="css/raid.css?v=202612082047">
-    <link rel="stylesheet" href="css/online.css?v=202612082047">
-    <link rel="stylesheet" href="css/play.css?v=202612082047">
-    <link rel="stylesheet" href="css/classic.css?v=202612082047">
+    <link rel="stylesheet" href="css/style.css?v=202612082157">
+    <link rel="stylesheet" href="css/cards.css?v=202612082157">
+    <link rel="stylesheet" href="css/roguelike.css?v=202612082157">
+    <link rel="stylesheet" href="css/raid.css?v=202612082157">
+    <link rel="stylesheet" href="css/online.css?v=202612082157">
+    <link rel="stylesheet" href="css/play.css?v=202612082157">
+    <link rel="stylesheet" href="css/classic.css?v=202612082157">
     <script>try { if (localStorage.getItem('wow_tcg_ui_style') === 'classic') document.documentElement.classList.add('classic'); } catch (e) {}</script>
 </head>
 <body>
@@ -245,17 +245,23 @@
                 <button id="db-filter-btn" title="Filter und Sortierung">Filter<span id="db-filter-badge"></span></button>
                 <span id="db-pool-count" class="db-dim"></span>
                 <span class="db-zoom"><button id="db-zoom-out" title="Karten kleiner">−</button><button id="db-zoom-in" title="Karten größer">+</button></span>
-                <button id="db-new-btn" title="Leeres Deck beginnen">Neu</button>
-                <button id="db-load-btn" title="Gespeichertes Deck aus der Deck-Übersicht laden">Laden</button>
-                <button id="db-import-btn" title="Kartenliste einfügen">Import</button>
-                <button id="db-export-btn" title="Deck als Kartenliste">Export</button>
-                <button id="db-delete-btn" class="danger" title="Gespeichertes Deck löschen">Löschen</button>
+                <button id="db-new-btn" class="db-deck-only" title="Leeres Deck beginnen">Neu</button>
+                <button id="db-load-btn" class="db-deck-only" title="Gespeichertes Deck aus der Deck-Übersicht laden">Laden</button>
+                <button id="db-import-btn" class="db-deck-only" title="Kartenliste einfügen">Import</button>
+                <button id="db-export-btn" class="db-deck-only" title="Deck als Kartenliste">Export</button>
+                <button id="db-delete-btn" class="danger db-deck-only" title="Gespeichertes Deck löschen">Löschen</button>
+                <!-- Sammlung (features.js collSetMode): gleicher Pool, Klick legt Karten in die Sammlung statt ins Deck -->
+                <span class="db-chips db-coll-only" id="db-own-chips">
+                    <button data-own="all" class="on">Alle</button><button data-own="have" title="Karten, die du besitzt">Vorhanden</button><button data-own="miss" title="Karten, die dir noch fehlen">Fehlend</button><button data-own="dup" title="Mehr als 4 Kopien – zum Tauschen">Doppelte</button>
+                </span>
+                <button id="db-coll-btn" title="Kartensammlung verwalten">Sammlung</button>
             </div>
             <!-- Filter für Fortgeschrittene: im Pop-up -->
             <div id="db-filter-pop">
                 <div class="db-fp-title">Klasse</div>
                 <div id="db-class-bar"></div>
                 <label class="db-toggle"><input type="checkbox" id="db-neutral-ab"><span class="db-toggle-sw"></span>Neutrale Fähigkeiten zeigen</label>
+                <label class="db-toggle db-deck-only" id="db-own-only-row"><input type="checkbox" id="db-own-only"><span class="db-toggle-sw"></span>Nur Karten aus meiner Sammlung</label>
                 <div class="db-fp-title">Typ</div>
                 <div class="db-chips" id="db-type-chips">
                     <button data-type="All" class="on">Alle</button>
@@ -265,6 +271,7 @@
                     <button data-type="Quest">Quests</button>
                     <button data-type="Location">Locations</button>
                     <button data-type="MasterHero">Master Heroes</button>
+                    <button data-type="Hero" class="db-coll-only">Helden</button>
                 </div>
                 <!-- Zusatzfilter je nach Typ (Ally, Ausrüstung, Fähigkeit): renderDBCtx (features.js) -->
                 <div id="db-ctx"></div>
@@ -292,7 +299,12 @@
         <div class="db-deck">
             <!-- Fester Kopf: Deckname, Fortschritt, Speichern/Spielen/Schließen -->
             <div class="db-deck-head">
-                <div class="db-dh-row">
+                <div class="db-dh-row db-coll-only">
+                    <b class="db-coll-title">Sammlung</b>
+                    <button id="db-coll-back" title="Zurück zum Deck">Zum Deck</button>
+                    <button id="db-coll-close" class="danger" title="Schließen">×</button>
+                </div>
+                <div class="db-dh-row db-deck-only">
                     <input type="text" id="db-name" placeholder="Name des Decks" maxlength="40">
                     <button id="db-save-only-btn" class="success" title="Speichern">Speichern</button>
                     <button id="db-save-btn" class="success" title="Speichern und mit diesem Deck spielen">Spielen</button>
@@ -308,7 +320,7 @@
                 <!-- Held: Klick öffnet die Auswahl aller (passenden) Helden mit Bildern -->
                 <div id="db-hero-slot" title="Held wählen"></div>
                 <div class="db-stats">
-                    <div class="db-stat-cols">
+                    <div class="db-stat-cols db-deck-only">
                         <div class="db-curve-box">
                             <div class="db-curve" id="db-curve"></div>
                         </div>
@@ -362,112 +374,112 @@
     <canvas id="booster-fx"></canvas>
 </div>
 
-<script src="js/i18n_en.js?v=202612082047"></script>
-<script src="js/i18n.js?v=202612082047"></script>
-<script src="js/utils.js?v=202612082047"></script>
-<script src="js/cards.js?v=202612082047"></script>
-<script src="js/cards2.js?v=202612082047"></script>
-<script src="js/cards3.js?v=202612082047"></script>
-<script src="js/cards4.js?v=202612082047"></script>
-<script src="js/cards5.js?v=202612082047"></script>
-<script src="js/cards6.js?v=202612082047"></script>
-<script src="js/cards7.js?v=202612082047"></script>
-<script src="js/cards8.js?v=202612082047"></script>
-<script src="js/cards9.js?v=202612082047"></script>
-<script src="js/cards10.js?v=202612082047"></script>
-<script src="js/cards11.js?v=202612082047"></script>
-<script src="js/cards12.js?v=202612082047"></script>
-<script src="js/cards13.js?v=202612082047"></script>
-<script src="js/cards14.js?v=202612082047"></script>
-<script src="js/cards15.js?v=202612082047"></script>
-<script src="js/cards16.js?v=202612082047"></script>
-<script src="js/cards17.js?v=202612082047"></script>
-<script src="js/cards18.js?v=202612082047"></script>
-<script src="js/cards19.js?v=202612082047"></script>
-<script src="js/cards20.js?v=202612082047"></script>
-<script src="js/cards21.js?v=202612082047"></script>
-<script src="js/cards22.js?v=202612082047"></script>
-<script src="js/cards23.js?v=202612082047"></script>
-<script src="js/cards24.js?v=202612082047"></script>
-<script src="js/cards25.js?v=202612082047"></script>
-<script src="js/cards26.js?v=202612082047"></script>
-<script src="js/cards27.js?v=202612082047"></script>
-<script src="js/cards28.js?v=202612082047"></script>
-<script src="js/cards29.js?v=202612082047"></script>
-<script src="js/cards30.js?v=202612082047"></script>
-<script src="js/cards31.js?v=202612082047"></script>
-<script src="js/cards32.js?v=202612082047"></script>
-<script src="js/cards33.js?v=202612082047"></script>
-<script src="js/cards34.js?v=202612082047"></script>
-<script src="js/decks.js?v=202612082047"></script>
-<script src="js/state.js?v=202612082047"></script>
-<script src="js/engine.js?v=202612082047"></script>
-<script src="js/cardfx.js?v=202612082047"></script>
-<script src="js/cardfx2.js?v=202612082047"></script>
-<script src="js/cardfx3.js?v=202612082047"></script>
-<script src="js/cardfx4.js?v=202612082047"></script>
-<script src="js/cardfx5.js?v=202612082047"></script>
-<script src="js/cardfx6.js?v=202612082047"></script>
-<script src="js/cardfx7.js?v=202612082047"></script>
-<script src="js/cardfx8.js?v=202612082047"></script>
-<script src="js/cardfx9.js?v=202612082047"></script>
-<script src="js/cardfx10.js?v=202612082047"></script>
-<script src="js/cardfx11.js?v=202612082047"></script>
-<script src="js/cardfx12.js?v=202612082047"></script>
-<script src="js/cardfx13.js?v=202612082047"></script>
-<script src="js/cardfx14.js?v=202612082047"></script>
-<script src="js/cardfx15.js?v=202612082047"></script>
-<script src="js/cardfx16.js?v=202612082047"></script>
-<script src="js/cardfx17.js?v=202612082047"></script>
-<script src="js/cardfx19.js?v=202612082047"></script>
-<script src="js/cardfx20.js?v=202612082047"></script>
-<script src="js/cardfx21.js?v=202612082047"></script>
-<script src="js/cardfx22.js?v=202612082047"></script>
-<script src="js/cardfx23.js?v=202612082047"></script>
-<script src="js/cardfx24.js?v=202612082047"></script>
-<script src="js/cardfx25.js?v=202612082047"></script>
-<script src="js/cardfx26.js?v=202612082047"></script>
-<script src="js/cardfx27.js?v=202612082047"></script>
-<script src="js/cardfx28.js?v=202612082047"></script>
-<script src="js/cardfx29.js?v=202612082047"></script>
-<script src="js/cardfx30.js?v=202612082047"></script>
-<script src="js/cardfx31.js?v=202612082047"></script>
-<script src="js/cardfx32.js?v=202612082047"></script>
-<script src="js/cardfx33.js?v=202612082047"></script>
-<script src="js/cardfx34.js?v=202612082047"></script>
-<script src="js/raid.js?v=202612082047"></script>
-<script src="js/raid_mc.js?v=202612082047"></script>
-<script src="js/dungeon.js?v=202612082047"></script>
-<script src="js/dungeon_sfk.js?v=202612082047"></script>
-<script src="js/dungeon_sm.js?v=202612082047"></script>
-<script src="js/dungeon_wc.js?v=202612082047"></script>
-<script src="js/dungeon_scholo.js?v=202612082047"></script>
-<script src="js/ai.js?v=202612082047"></script>
-<script src="js/renderer.js?v=202612082047"></script>
-<script src="js/ui.js?v=202612082047"></script>
-<script src="js/matchresult.js?v=202612082047"></script>
-<script src="js/spellfx.js?v=202612082047"></script>
-<script src="js/victorylap.js?v=202612082047"></script>
-<script src="js/simcore.js?v=202612082047"></script>
-<script src="js/tests.js?v=202612082047"></script>
-<script src="js/tourneydecks.js?v=202612082047"></script>
-<script src="js/deckarchive.js?v=202612082047"></script>
-<script src="js/features.js?v=202612082047"></script>
-<script src="js/coach.js?v=202612082047"></script>
-<script src="js/backgrounds.js?v=202612082047"></script>
-<script src="js/tutorial.js?v=202612082047"></script>
-<script src="js/online.js?v=202612082047"></script>
-<script src="js/changelog.js?v=202612082047"></script>
-<script src="js/classic.js?v=202612082047"></script>
-<script src="js/mainmenu.js?v=202612082047"></script>
-<script src="js/options.js?v=202612082047"></script>
-<script src="js/decksync.js?v=202612082047"></script>
-<script src="js/imgindex.js?v=202612082047"></script>
-<script src="js/main.js?v=202612082047"></script>
-<script src="js/raidui.js?v=202612082047"></script>
-<script src="js/playsetup.js?v=202612082047"></script>
-<script src="js/roguelike_data.js?v=202612082047"></script>
-<script src="js/roguelike.js?v=202612082047"></script>
-<script src="js/roguelike_debug.js?v=202612082047"></script>
+<script src="js/i18n_en.js?v=202612082157"></script>
+<script src="js/i18n.js?v=202612082157"></script>
+<script src="js/utils.js?v=202612082157"></script>
+<script src="js/cards.js?v=202612082157"></script>
+<script src="js/cards2.js?v=202612082157"></script>
+<script src="js/cards3.js?v=202612082157"></script>
+<script src="js/cards4.js?v=202612082157"></script>
+<script src="js/cards5.js?v=202612082157"></script>
+<script src="js/cards6.js?v=202612082157"></script>
+<script src="js/cards7.js?v=202612082157"></script>
+<script src="js/cards8.js?v=202612082157"></script>
+<script src="js/cards9.js?v=202612082157"></script>
+<script src="js/cards10.js?v=202612082157"></script>
+<script src="js/cards11.js?v=202612082157"></script>
+<script src="js/cards12.js?v=202612082157"></script>
+<script src="js/cards13.js?v=202612082157"></script>
+<script src="js/cards14.js?v=202612082157"></script>
+<script src="js/cards15.js?v=202612082157"></script>
+<script src="js/cards16.js?v=202612082157"></script>
+<script src="js/cards17.js?v=202612082157"></script>
+<script src="js/cards18.js?v=202612082157"></script>
+<script src="js/cards19.js?v=202612082157"></script>
+<script src="js/cards20.js?v=202612082157"></script>
+<script src="js/cards21.js?v=202612082157"></script>
+<script src="js/cards22.js?v=202612082157"></script>
+<script src="js/cards23.js?v=202612082157"></script>
+<script src="js/cards24.js?v=202612082157"></script>
+<script src="js/cards25.js?v=202612082157"></script>
+<script src="js/cards26.js?v=202612082157"></script>
+<script src="js/cards27.js?v=202612082157"></script>
+<script src="js/cards28.js?v=202612082157"></script>
+<script src="js/cards29.js?v=202612082157"></script>
+<script src="js/cards30.js?v=202612082157"></script>
+<script src="js/cards31.js?v=202612082157"></script>
+<script src="js/cards32.js?v=202612082157"></script>
+<script src="js/cards33.js?v=202612082157"></script>
+<script src="js/cards34.js?v=202612082157"></script>
+<script src="js/decks.js?v=202612082157"></script>
+<script src="js/state.js?v=202612082157"></script>
+<script src="js/engine.js?v=202612082157"></script>
+<script src="js/cardfx.js?v=202612082157"></script>
+<script src="js/cardfx2.js?v=202612082157"></script>
+<script src="js/cardfx3.js?v=202612082157"></script>
+<script src="js/cardfx4.js?v=202612082157"></script>
+<script src="js/cardfx5.js?v=202612082157"></script>
+<script src="js/cardfx6.js?v=202612082157"></script>
+<script src="js/cardfx7.js?v=202612082157"></script>
+<script src="js/cardfx8.js?v=202612082157"></script>
+<script src="js/cardfx9.js?v=202612082157"></script>
+<script src="js/cardfx10.js?v=202612082157"></script>
+<script src="js/cardfx11.js?v=202612082157"></script>
+<script src="js/cardfx12.js?v=202612082157"></script>
+<script src="js/cardfx13.js?v=202612082157"></script>
+<script src="js/cardfx14.js?v=202612082157"></script>
+<script src="js/cardfx15.js?v=202612082157"></script>
+<script src="js/cardfx16.js?v=202612082157"></script>
+<script src="js/cardfx17.js?v=202612082157"></script>
+<script src="js/cardfx19.js?v=202612082157"></script>
+<script src="js/cardfx20.js?v=202612082157"></script>
+<script src="js/cardfx21.js?v=202612082157"></script>
+<script src="js/cardfx22.js?v=202612082157"></script>
+<script src="js/cardfx23.js?v=202612082157"></script>
+<script src="js/cardfx24.js?v=202612082157"></script>
+<script src="js/cardfx25.js?v=202612082157"></script>
+<script src="js/cardfx26.js?v=202612082157"></script>
+<script src="js/cardfx27.js?v=202612082157"></script>
+<script src="js/cardfx28.js?v=202612082157"></script>
+<script src="js/cardfx29.js?v=202612082157"></script>
+<script src="js/cardfx30.js?v=202612082157"></script>
+<script src="js/cardfx31.js?v=202612082157"></script>
+<script src="js/cardfx32.js?v=202612082157"></script>
+<script src="js/cardfx33.js?v=202612082157"></script>
+<script src="js/cardfx34.js?v=202612082157"></script>
+<script src="js/raid.js?v=202612082157"></script>
+<script src="js/raid_mc.js?v=202612082157"></script>
+<script src="js/dungeon.js?v=202612082157"></script>
+<script src="js/dungeon_sfk.js?v=202612082157"></script>
+<script src="js/dungeon_sm.js?v=202612082157"></script>
+<script src="js/dungeon_wc.js?v=202612082157"></script>
+<script src="js/dungeon_scholo.js?v=202612082157"></script>
+<script src="js/ai.js?v=202612082157"></script>
+<script src="js/renderer.js?v=202612082157"></script>
+<script src="js/ui.js?v=202612082157"></script>
+<script src="js/matchresult.js?v=202612082157"></script>
+<script src="js/spellfx.js?v=202612082157"></script>
+<script src="js/victorylap.js?v=202612082157"></script>
+<script src="js/simcore.js?v=202612082157"></script>
+<script src="js/tests.js?v=202612082157"></script>
+<script src="js/tourneydecks.js?v=202612082157"></script>
+<script src="js/deckarchive.js?v=202612082157"></script>
+<script src="js/features.js?v=202612082157"></script>
+<script src="js/coach.js?v=202612082157"></script>
+<script src="js/backgrounds.js?v=202612082157"></script>
+<script src="js/tutorial.js?v=202612082157"></script>
+<script src="js/online.js?v=202612082157"></script>
+<script src="js/changelog.js?v=202612082157"></script>
+<script src="js/classic.js?v=202612082157"></script>
+<script src="js/mainmenu.js?v=202612082157"></script>
+<script src="js/options.js?v=202612082157"></script>
+<script src="js/decksync.js?v=202612082157"></script>
+<script src="js/imgindex.js?v=202612082157"></script>
+<script src="js/main.js?v=202612082157"></script>
+<script src="js/raidui.js?v=202612082157"></script>
+<script src="js/playsetup.js?v=202612082157"></script>
+<script src="js/roguelike_data.js?v=202612082157"></script>
+<script src="js/roguelike.js?v=202612082157"></script>
+<script src="js/roguelike_debug.js?v=202612082157"></script>
 </body>
 </html>

@@ -2012,3 +2012,49 @@ body:has(#decision-modal.peek[style*="flex"]) #bot-hand { transform: translate(c
     background: radial-gradient(circle at var(--gx, 50%) var(--gy, 30%), rgba(255,240,200,.32), rgba(255,240,200,.06) 35%, transparent 60%); mix-blend-mode: screen; }
 .db-tile.tilt::after { opacity: 1; }
 .db-scroll { padding: 18px 16px 20px; }   /* Platz, damit geneigte/angehobene Karten oben und seitlich nicht abgeschnitten werden */
+
+/* ===== Sammlung im Deck-Builder (features.js collSetMode): gleicher Pool, rechts Set-Fortschritt statt Deckliste ===== */
+#deck-builder-modal:not(.db-coll) .db-coll-only, #deck-builder-modal.db-coll .db-deck-only,
+#deck-builder-modal.db-coll #db-hero-slot, #deck-builder-modal.db-coll #db-coach, #deck-builder-modal.db-coll .db-progress-mark { display: none !important; }
+#db-coll-btn { opacity: .6; font-size: 12px; padding: 5px 9px; }
+#db-coll-btn:hover { opacity: 1; }
+.db-coll #db-coll-btn { opacity: 1; border-color: var(--gold); color: var(--gold-light); }
+#db-own-chips button { padding: 5px 8px; font-size: 12px; }
+.db-coll-title { flex: 1; font: bold 18px Georgia, serif; color: var(--gold-light); letter-spacing: .5px; }
+.db-coll .db-stats { padding: 0 10px; border-bottom: 0; }
+.db-coll #db-warnings:not(:empty) { padding: 8px 0 0; }
+#db-progress-fill.coll { background: linear-gradient(90deg, #7a5a12, #c9a84c, #fde68a); }
+#db-count.coll { color: var(--gold-light); font-size: 15px; }
+/* Pool: fehlende Karten blass, „−“ links oben an vorhandenen */
+.db-tile.coll-miss .db-card { opacity: .42; }
+.db-tile.coll-miss:hover .db-card { opacity: .8; }
+.db-coll-minus { position: absolute; top: -6px; left: -6px; z-index: 60; width: 24px; height: 24px; padding: 0; border-radius: 50%; font: bold 16px/20px Georgia, serif;
+    background: #2a1d14; color: #fca5a5; border: 1px solid #7f1d1d; box-shadow: 0 2px 5px rgba(0,0,0,.8); opacity: 0; transition: opacity .12s; }
+.db-tile:hover .db-coll-minus { opacity: 1; }
+@media (pointer: coarse) { .db-coll-minus { opacity: 1; width: 28px; height: 28px; } }
+/* Rechte Seite: Kennzahlen, Sets, Decks, Optionen */
+.dbc-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0 4px; }
+.dbc-sum div { display: flex; flex-direction: column; align-items: center; padding: 8px 4px; background: #1a1512; border: 1px solid var(--border); border-radius: 6px; }
+.dbc-sum b { font: 900 20px Georgia, serif; color: var(--gold-light); }
+.dbc-sum span { font-size: 11px; color: var(--text-dim); text-align: center; }
+.dbc-set { display: grid; grid-template-columns: minmax(0, 1.5fr) 1fr 64px; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 4px; font-size: 12.5px; cursor: pointer; border-left: 3px solid transparent; }
+.dbc-set:hover { background: rgba(201,168,76,.1); }
+.dbc-set.on { background: rgba(201,168,76,.18); border-left-color: var(--gold); }
+.dbc-set-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dbc-bar { height: 8px; background: #000; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
+.dbc-bar i { display: block; height: 100%; background: linear-gradient(90deg, #7a5a12, #c9a84c); }
+.dbc-set.done .dbc-bar i { background: linear-gradient(90deg, #15803d, #4ade80); }
+.dbc-set.done .dbc-set-n { color: #4ade80; }
+.dbc-set-n { text-align: right; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.dbc-deck { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 4px; font-size: 12.5px; cursor: pointer; }
+.dbc-deck:hover { background: rgba(201,168,76,.1); }
+.dbc-deck img { width: 20px; height: 20px; }
+.dbc-deck-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dbc-deck-st { color: #fb923c; font-size: 11.5px; white-space: nowrap; }
+.dbc-deck.ok .dbc-deck-st { color: #4ade80; }
+.dbc-opts .db-toggle { margin: 6px 6px 0; }
+.dbc-btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 6px 4px; }
+.dbc-btns button { padding: 5px 10px; font-size: 12.5px; }
+/* Deck-Modus: mehr Kopien im Deck als in der Sammlung */
+.db-row.short .db-row-n { color: #fb923c; text-decoration: underline dotted; }
+.db-warn.db-warn-coll { color: #fdba74; background: rgba(124,45,18,.35); border-color: #9a3412; }

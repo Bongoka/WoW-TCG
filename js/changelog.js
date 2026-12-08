@@ -91,6 +91,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-08', [
+            ["Neu: Kartensammlung im Deck-Builder (Knopf „Sammlung“ oben). Gleiche Filter wie beim Deckbau, ein Klick legt Karten in die Sammlung; rechts Fortschritt je Set und welche deiner Decks sich daraus bauen lassen. Import/Export als Liste, Liste fehlender Karten, auf Wunsch kommen geöffnete Booster dazu. Beim Deckbau: Filter „Nur Karten aus meiner Sammlung“ und Hinweis auf fehlende Kopien.",
+             "New: card collection in the deck builder (“Collection” button at the top). Same filters as deck building, one click adds cards to the collection; on the right, progress per set and which of your decks you can build from it. Import/export as a list, a list of missing cards, and optionally opened boosters are added. While building decks: filter “Only cards from my collection” and a note about missing copies."],
             ["Roguelike verbessert: viele neue und überarbeitete Inhalte, Gegner-Übersicht im Kampf (👁) und Feinschliff.",
              "Roguelike improved: lots of new and reworked content, an opponent overview in battle (👁) and polish."],
             ["Sabotage: Nach dem Klick auf einen Charakter mit Sabotage wählst du erst „Angreifen“ oder „Sabotieren“, dann das Ziel – ohne zweite Rückfrage.",
