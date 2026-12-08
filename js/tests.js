@@ -4062,6 +4062,48 @@ function runRuleTests() {
         dealDamage(s6, { src: P(s6, 2).hero.uid, tgt: h6.uid, amt: 2, dt: 'Fire' }); process(s6); autoResolve(s6);
         assert(h6.damage === 2, `Pocket Watch: ${h6.damage} Schaden statt 2`);
     });
+    test(320, "Reign of Fire: Warp beim Aufdecken aus dem Deck (CR-Glossar Warp: entfernen und sofort kostenlos spielen), Timewalker-Auslöser beim Aufdecken, Zalekor (Ferocity nur ohne Spielen aus der Hand), Power Word: Bravery (Health verdoppeln), Cairne (Ankh-Zähler statt Zerstörung)", () => {
+        // Warp: Flames from Beyond (Mage) oben im Deck eines Magiers, drei Karten aufdecken → wird entfernt und kostenlos gespielt (5 Feuerschaden an einen Helden)
+        const s = fresh('alliance_mage'); const d = P(s, 1).deck; d.push(33022); const dmg0 = P(s, 1).hero.damage + P(s, 2).hero.damage;
+        revealTop(s, 1, 3, 'Test'); process(s); autoResolve(s);
+        assert(!d.slice(-3).includes(33022) && P(s, 1).graveyard.some(c => c.id === 33022), 'Warp: Flames from Beyond nicht gespielt');
+        assert(P(s, 1).hero.damage + P(s, 2).hero.damage === dmg0 + 5, `Warp: ${P(s, 1).hero.damage + P(s, 2).hero.damage - dmg0} Schaden statt 5`);
+        // Timewalker: Valik aufgedeckt → eigener Ally +2 ATK in diesem Zug
+        const s2 = fresh(); const a2 = put(s2, 1, 33091); const atk2 = atkOf(s2, a2); P(s2, 1).deck.push(33117);
+        revealTop(s2, 1, 1, 'Test'); process(s2); autoResolve(s2);
+        assert(atkOf(s2, a2) === atk2 + 2, `Valik: ATK ${atkOf(s2, a2)} statt ${atk2 + 2}`);
+        // Zalekor: ins Spiel gebrachter (nicht aus der Hand gespielter) Ally hat Ferocity, ein aus der Hand gespielter nicht
+        const s3 = fresh(); put(s3, 1, 33161); const a3 = makeCardInst(33091, false, 1); putIntoPlay(s3, a3, 1); process(s3); autoResolve(s3);
+        assert(kwHas(s3, a3, 'ferocity'), 'Zalekor: kein Ferocity für ins Spiel gebrachten Ally');
+        res(s3, 1, 3); const i3 = hand(s3, 1, 33091); act(s3, { type: 'PLAY_CARD', handIdx: i3 }, 1); process(s3); autoResolve(s3);
+        const b3 = P(s3, 1).allies.filter(c => c.id === 33091 && c.uid !== a3.uid)[0];
+        assert(b3 && !kwHas(s3, b3, 'ferocity'), 'Zalekor: aus der Hand gespielter Ally hat Ferocity');
+        // Power Word: Bravery: Health eigener Allies verdoppelt (nach allen +N), gegnerische nicht
+        const s4 = fresh(); const a4 = put(s4, 1, 33091), e4 = put(s4, 2, 33091); const h4 = hpOf(s4, a4); put(s4, 1, 33034);
+        assert(hpOf(s4, a4) === 2 * h4 && hpOf(s4, e4) === h4, `Bravery: ${hpOf(s4, a4)}/${hpOf(s4, e4)} statt ${2 * h4}/${h4}`);
+        // Cairne: erste Zerstörung kostet den Ankh-Zähler und entfernt allen Schaden, die zweite zerstört
+        const s5 = fresh(); const c5 = put(s5, 1, 33102); c5.counters = { ankh: 1 }; c5.damage = 3;
+        destroy(s5, c5); process(s5); autoResolve(s5);
+        assert(P(s5, 1).allies.includes(c5) && !c5.damage && !(c5.counters.ankh > 0), 'Cairne: Ankh hat nicht gerettet');
+        destroy(s5, c5); process(s5); autoResolve(s5);
+        assert(!P(s5, 1).allies.includes(c5), 'Cairne: ohne Ankh nicht zerstört');
+    });
+    test(321, "Reign of Fire: Mulgore (Tauren-Allies Instant nur in diesem Zug, bis ein Tauren-Ally gespielt wird), Magnetic Totem (Ziel nur in legalem Zielplatz umlenken), Nether Rip (zwei Portale nacheinander)", () => {
+        // Mulgore: Kraft mit drei Geist-Zählern → Tauren-Ally auf der Hand ist Instant; nach dem Spielen eines Tauren-Allys nicht mehr
+        const s = fresh(); const m = put(s, 1, 33197); m.counters = { spirit: 3 }; const ta = makeCardInst(33111, false, 1); P(s, 1).hand.push(ta);
+        const pw = getLegalActions(s, 1).find(a => a.type === 'ACTIVATE' && a.srcUid === m.uid); assert(pw, 'Mulgore: Kraft nicht nutzbar'); act(s, pw, 1); process(s); autoResolve(s);
+        assert(isInstantFor(s, P(s, 1), ta), 'Mulgore: Tauren-Ally nicht Instant');
+        evt(s, 'cardPlayed', { pid: 1, card: makeCardInst(33111, false, 1) });
+        assert(!isInstantFor(s, P(s, 1), ta), 'Mulgore: nach gespieltem Tauren-Ally weiterhin Instant');
+        // Magnetic Totem: gegnerische Wild Harmony zielt auf eigenen Ally → Ziel wird das Totem
+        const s2 = fresh(); const a2 = put(s2, 1, 33091), tt = put(s2, 1, 33047); const it = { kind: 'card', pl: 2, card: makeCardInst(33014, false, 2), targets: [[a2.uid]], extra: {} }; s2.chain = [it];
+        const spots = magSpots34(s2, it, tt.uid); assert(spots.length === 1, `Magnetic Totem: ${spots.length} Umlenk-Möglichkeiten statt 1`);
+        FX[33047].k.pick(s2, { pid: 1, uid: tt.uid }, '0:0:0'); assert(it.targets[0][0] === tt.uid, 'Magnetic Totem: Ziel nicht geändert');
+        // Nether Rip: beide Portale decken je drei Karten auf (sechs Karten wandern unter das Deck)
+        const s3 = fresh('horde_warlock'); const d3 = P(s3, 1).deck; const top = d3.slice(-6); const it3 = { kind: 'card', pl: 1, card: makeCardInst(33053, false, 1), targets: [], extra: {} };
+        FX[33053].resolve(s3, it3); process(s3); autoResolve(s3);
+        assert(top.every(id => d3.slice(0, 6).includes(id) || P(s3, 1).allies.some(c => c.id === id)), 'Nether Rip: nicht beide Portale aufgedeckt');
+    });
     test(311, "War of the Ancients: [Basic]-Kräfte nur bei leerer Kette in der eigenen Aktionsphase (CR-Glossar Basic), Haste, Divinity (100 [Health] mit vier Divinity im Friedhof), Spirit Shield (Heilung je verhindertem Schaden), Strife (unverhinderbar, keine Heilung)", () => {
         // [Basic]: Zin-Azshari-artige Kraft – im eigenen Zug bei leerer Kette erlaubt, im gegnerischen Zug nicht
         const s = fresh(); const pw = { key: 'x', basic: true, cost: 0 }; const src = put(s, 1, 24217);

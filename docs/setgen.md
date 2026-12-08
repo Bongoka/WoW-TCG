@@ -1,7 +1,7 @@
 # Set-Generator `bin/setgen.js`
 
 Baut ein neues Set aus der Card Reference (`docs/wow_ocr_110329.txt`, für Sets ab Elements zusätzlich `docs/wow_ocr_130305.txt` = Card Reference 2013, erzeugt mit `node bin/ocr2013.js docs/src/ocr2013_pdftotext.txt`) ohne Claude ein, soweit das sicher geht.
-Neue Kürzel 2013: `Elements`, `Twilight`, `Throne`, `Crown`, `Tomb`, `Ancients`, `Betrayal`, `Aspects Treasure`, `Timewalkers`, `Timewalkers Justice`, `Timewalkers Crafted`, `Aftermath Justice`, `Aftermath Crafted` (in `SETS`), weitere per Option. Klassen-Decks (`Alliance Mage` …): beide Helden tragen die Nummer 1 (1 und 1U) → setgen vergibt dieselbe ID; die Helden stehen deshalb von Hand umnummeriert in `js/cards31.js`.
+Neue Kürzel 2013: `Elements`, `Twilight`, `Throne`, `Crown`, `Tomb`, `Ancients`, `Betrayal`, `Aspects Treasure`, `Timewalkers`, `Timewalkers Justice`, `Timewalkers Crafted`, `Aftermath Justice`, `Aftermath Crafted`, `Reign` (in `SETS`), weitere per Option. **Reign of Fire** fehlt in beiden Card References: der Text steht in `docs/wow_ocr_reign.txt` (von den Scans `D:\warcraft tcg\Scans\Reign of Fire` abgeschrieben, gleiches Format) und wird zusätzlich eingelesen. Nachdrucke erkennt setgen an Name **und** Kartenart (Reign-„Lust for Battle“ ist eine Fähigkeit, die Azeroth-Karte ein Ally). Klassen-Decks (`Alliance Mage` …): beide Helden tragen die Nummer 1 (1 und 1U) → setgen vergibt dieselbe ID; die Helden stehen deshalb von Hand umnummeriert in `js/cards31.js`.
 Claude braucht es danach nur noch für die Karten im Bericht.
 
 ## Ablauf

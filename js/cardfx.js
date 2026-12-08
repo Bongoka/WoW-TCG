@@ -72,9 +72,13 @@ const playerModes = (selfAi, oppAi) => (s, pid) => [{ label: tr('Du selbst'), v:
 // Oberste Karten ansehen / aufdecken und eine nehmen
 EK.lookPick = (s, a) => {
     const p = me(s, a.pid);
-    const n = Math.min(a.n, p.deck.length);
-    const ids = p.deck.splice(p.deck.length - n, n).reverse();   // ids[0] = oberste Karte
-    if (a.reveal) L(s, tr`👁 ${p.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ') || '–'}`);
+    let ids = a.ids;                                              // nach Warp: übrige aufgedeckte Karten (deckRevealed)
+    if (!ids) {
+        const n = Math.min(a.n, p.deck.length);
+        ids = p.deck.splice(p.deck.length - n, n).reverse();   // ids[0] = oberste Karte
+        if (a.reveal) L(s, tr`👁 ${p.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ') || '–'}`);
+        if (a.reveal && deckRevealed(s, a.pid, ids, a.src, { k: 'E:lookPick', a })) return;   // Warp / "revealed from your deck" (Reign of Fire)
+    }
     // "When this ally is revealed from your deck by a quest, draw a card." (Jubilee Arcspark, CR 703.3b)
     if (a.reveal && a.byQuest) ids.forEach(id => { if (FX[id] && FX[id].revealedByQuest) pushTrig(s, a.pid, id, [{ op: 'call', k: 'E:drawOne', a: { pid: a.pid } }]); });
     s._hidden = true;

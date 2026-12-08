@@ -835,12 +835,25 @@ FX[25159] = { enter: (s, c, pid) => { if (rokad26(s, pid)) trig(s, { id: 25159, 
 // Spawn of Shadikith: [Basic] (4) >>> alle gegnerischen Helden und Allies erschöpfen
 FX[25160] = { powers: [{ key: 'shadikith', label: tr('Alle gegnerischen Helden und Allies erschöpfen'), cost: 4, basic: true, resolve: (s, it) => opposingChars(s, it.pl).forEach(c => exhaust(s, c)) }] };
 // Portal (CR-Glossar): oberste drei Karten aufdecken; darf einen aufgedeckten Demon-Ally mit Kosten < Kosten dieser Karte ins Spiel bringen; Rest unter das Deck
-function portal26(s, pid, limit, src) { const p = me(s, pid); const n = Math.min(3, p.deck.length); if (!n) return; const ids = p.deck.splice(p.deck.length - n, n).reverse();
+// Reign of Fire: Varimathras ("If you would reveal three cards with a Portal power, reveal six cards instead"), Mal'Ganis (beliebig viele statt einer Karte),
+// Warp / "revealed from your deck" über deckRevealed (engine.js)
+const portalMod26 = (s, pid, k) => inPlay(s).some(e => e.pid === pid && FX[e.c.id] && FX[e.c.id][k] && active(s, e.c));
+function portal26(s, pid, limit, src) { const p = me(s, pid); const n = Math.min(portalMod26(s, pid, 'portalSix') ? 6 : 3, p.deck.length); if (!n) return; const ids = p.deck.splice(p.deck.length - n, n).reverse();
     L(s, tr`👁 ${src}: ${ids.map(id => CARDS[id].name).join(', ')}`, '', pid); fxReveal(s, pid, ids, src);
+    if (deckRevealed(s, pid, ids, src, { k: 'E:portal26b', a: { pid, limit, src } })) return;
+    EK.portal26b(s, { pid, limit, src, ids }); }
+EK.portal26b = (s, a) => { const { pid, limit, src } = a, ids = a.ids;
     const ok = ids.map((id, i) => ({ id, i })).filter(x => isAllyCard(CARDS[x.id]) && isDemon26(CARDS[x.id]) && (CARDS[x.id].cost || 0) < limit);
     if (!ok.length) { putBottom(s, pid, ids); return; }
-    ask(s, { pid, prompt: tr`${src}: Demon-Ally ins Spiel bringen?`, src, opts: [...ok.map(x => ({ label: CARDS[x.id].name, v: x.i + 1, card: x.id, ai: (CARDS[x.id].cost || 0) + 1 })), { label: tr('Keinen'), v: 0, ai: 0 }], k: 'E:portal26', a: { pid, ids } }); }
-EK.portal26 = (s, a, v) => { const ids = [...a.ids]; if (v) { const id = ids.splice(v - 1, 1)[0]; putIntoPlay(s, makeCardInst(id, false, a.pid), a.pid); } putBottom(s, a.pid, ids); };
+    ask(s, { pid, prompt: tr`${src}: Demon-Ally ins Spiel bringen?`, src, opts: [...ok.map(x => ({ label: CARDS[x.id].name, v: x.i + 1, card: x.id, ai: (CARDS[x.id].cost || 0) + 1 })), { label: tr('Keinen'), v: 0, ai: 0 }], k: 'E:portal26', a: { pid, ids, limit, src, multi: portalMod26(s, pid, 'portalMulti'), taken: [] } }); };
+EK.portal26 = (s, a, v) => {
+    const taken = [...(a.taken || [])]; if (v) taken.push(v - 1);
+    if (v && a.multi) {   // Mal'Ganis: "you may choose any number of cards and put them into play instead"
+        const ok = a.ids.map((id, i) => ({ id, i })).filter(x => !taken.includes(x.i) && isAllyCard(CARDS[x.id]) && isDemon26(CARDS[x.id]) && (CARDS[x.id].cost || 0) < a.limit);
+        if (ok.length) { ask(s, { pid: a.pid, prompt: tr`${a.src}: weiteren Demon-Ally ins Spiel bringen?`, src: a.src, opts: [...ok.map(x => ({ label: CARDS[x.id].name, v: x.i + 1, card: x.id, ai: (CARDS[x.id].cost || 0) + 1 })), { label: tr('Keinen'), v: 0, ai: 0 }], k: 'E:portal26', a: { ...a, taken } }); return; }
+    }
+    taken.forEach(i => putIntoPlay(s, makeCardInst(a.ids[i], false, a.pid), a.pid));
+    putBottom(s, a.pid, a.ids.filter((x, i) => !taken.includes(i))); };
 // Terestian Illhoof: beim Eintreten Portal; am Ende deines Zuges darfst du einen anderen eigenen Demon-Ally zerstören → Schattenschaden = dessen Kosten an gegnerischen Ziel-Helden oder -Ally
 FX[25161] = { enter: (s, c, pid) => trig(s, { id: 25161, k: 'portal', a: { pid, cost: c.cost || 5 } }),
     on: { endOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 25161, k: 'ask', a: { pid, uid: c.uid } }); } },
@@ -883,9 +896,15 @@ FX[25173] = { enter: (s, c, pid) => trig(s, { id: 25173, k: 'ask', a: { pid, uid
 // "Reveal the top N cards. Put a revealed [Karte] into your hand and the rest on the bottom of your deck."
 function revealPick26(s, pid, n, pred, src) { const p = me(s, pid); n = Math.min(n, p.deck.length); if (!n) return; const ids = p.deck.splice(p.deck.length - n, n).reverse();
     L(s, tr`👁 ${src}: ${ids.map(id => CARDS[id].name).join(', ')}`, '', pid); fxReveal(s, pid, ids, src);
-    const ok = ids.map((id, i) => ({ id, i })).filter(x => pred(x.id)); if (!ok.length) { putBottom(s, pid, ids); return; }
+    const okPos = ids.map((id, i) => i).filter(i => pred(ids[i]));   // passende Karten jetzt bestimmen (Prädikat ist keine JSON-Fortsetzung)
+    if (deckRevealed(s, pid, ids, src, { k: 'E:revealPick26b', a: { pid, src, all: ids, okPos } })) return;   // Warp (Reign of Fire)
+    EK.revealPick26b(s, { pid, src, all: ids, okPos, ids, warpOut: [] }); }
+EK.revealPick26b = (s, a) => { const { pid, src } = a, ids = a.ids;
+    const okIds = a.okPos.filter(i => !a.warpOut.includes(i)).map(i => a.all[i]);
+    const ok = ids.map((id, i) => ({ id, i })).filter(x => { const k = okIds.indexOf(x.id); if (k < 0) return false; okIds.splice(k, 1); return true; });
+    if (!ok.length) { putBottom(s, pid, ids); return; }
     if (ok.length === 1) { EK.revealPick26(s, { pid, ids }, ok[0].i + 1); return; }
-    ask(s, { pid, prompt: tr`${src}: Karte auf die Hand nehmen`, src, opts: ok.map(x => ({ label: CARDS[x.id].name, v: x.i + 1, card: x.id, ai: CARDS[x.id].cost || 0 })), k: 'E:revealPick26', a: { pid, ids } }); }
+    ask(s, { pid, prompt: tr`${src}: Karte auf die Hand nehmen`, src, opts: ok.map(x => ({ label: CARDS[x.id].name, v: x.i + 1, card: x.id, ai: CARDS[x.id].cost || 0 })), k: 'E:revealPick26', a: { pid, ids } }); };
 EK.revealPick26 = (s, a, v) => { const ids = [...a.ids]; const id = ids.splice(v - 1, 1)[0]; me(s, a.pid).hand.push(makeCardInst(id, false, a.pid)); putBottom(s, a.pid, ids); };
 // Dark Portal Hearthstone: [Basic] [Activate] >>> eigenen Ziel-Ally auf die Hand seines Besitzers
 FX[25174] = { powers: [actPow('dph', tr('Eigenen Ally auf die Hand'), { basic: true, slots: slotAlly(tr('Eigener Ziel-Ally'), false, { side: 'friendly' }), resolve: (s, it) => { const t = T1(s, it); if (t) bounce(s, t); } })] };

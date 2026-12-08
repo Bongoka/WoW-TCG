@@ -8,6 +8,8 @@
 // ============================================================================
 const CHANGELOG = {
     top: [
+        ['2026-12-08', "Neues Set: Reign of Fire (197 Karten) – Warp-Karten „from Beyond“, Timewalker, die beim Aufdecken aus dem Deck auslösen, Mal'Ganis, Varimathras, Cairne, Frostmourne und der Corrupted Ashbringer",
+                       "New set: Reign of Fire (197 cards) – Warp cards “from Beyond”, Timewalkers that trigger when revealed from your deck, Mal'Ganis, Varimathras, Cairne, Frostmourne and the Corrupted Ashbringer"],
         ['2026-12-05', 'Neues Set: Timewalkers – 29 Helden aus der Geschichte Azeroths (Thrall, Arthas, Illidan, Sylvanas, Archimonde …), jeder mit Flip-Kraft und einer Kraft einmal je Partie',
                        'New set: Timewalkers – 29 heroes from Azeroth\'s history (Thrall, Arthas, Illidan, Sylvanas, Archimonde …), each with a flip power and a once-per-game power'],
         ['2026-12-05', 'Neues Set: Aspects of Azeroth (75 Karten) – Murozond als Master Hero, Thrall the World-Shaman, The Dragon Soul und die Drachenaspekt-Waffen',
@@ -88,6 +90,12 @@ const CHANGELOG = {
                        'First version: Heroes of Azeroth against the CPU'],
     ],
     days: [
+        ['2026-12-08', [
+            ['Neues Set Reign of Fire: Kartentexte von den Original-Scans abgeschrieben, alle Kartenbilder. Warp (beim Aufdecken aus dem Deck entfernen und sofort kostenlos spielen) wirkt bei allen Aufdeck-Effekten mit Auswahl, Portal, Feedback und den Reign-Karten selbst',
+             'New set Reign of Fire: card texts transcribed from the original scans, all card images. Warp (remove it as it is revealed from your deck and play it for free) works with all reveal-and-pick effects, Portal, Feedback and the Reign cards themselves'],
+            ["Noch nicht spielbar (mit ⚠ markiert): Medivh the Prophet, Kil'jaeden the Deceiver, High Warlord Gorebelly, Hungry Ghoul und Bloodmage Kael'thas – ihnen fehlen Regeln, die das Spiel noch nicht kennt",
+             "Not playable yet (marked with ⚠): Medivh the Prophet, Kil'jaeden the Deceiver, High Warlord Gorebelly, Hungry Ghoul and Bloodmage Kael'thas – they need rules the game does not support yet"],
+        ]],
         ['2026-12-05', [
             ['Die letzten vier fehlenden Karten sind im Spiel: High Oracle Naseem (Tomb), Tauren Sunhoof, Vile Watcher und Wrathguard Defender (Betrayal). Damit sind alle Karten der Card Reference eingebaut.',
              'The last four missing cards are in the game: High Oracle Naseem (Tomb), Tauren Sunhoof, Vile Watcher and Wrathguard Defender (Betrayal). Every card of the Card Reference is now included.'],

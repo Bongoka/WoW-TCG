@@ -51,7 +51,7 @@ const DB_SETS = [
     [12, '10 · Scourgewar', 'block4'], [13, '11 · Wrathgate', 'block4'], [14, '12 · Icecrown', 'block4'], [30, '13 · Worldbreaker', 'block5'],
     [55, '14 · War of the Elements', 'block5'], [56, '15 · Twilight of the Dragons', 'block5'],
     [57, '16 · Throne of the Tides', 'block6'], [58, '17 · Crown of the Heavens', 'block6'], [59, '18 · Tomb of the Forgotten', 'block6'],
-    [60, '19 · War of the Ancients', 'block7'], [61, '20 · Betrayal of the Guardian', 'block7'],
+    [60, '19 · War of the Ancients', 'block7'], [61, '20 · Betrayal of the Guardian', 'block7'], [94, '21 · Reign of Fire', 'block7'],
     // Raid-Loot (Onyxia, Molten Core, Magtheridon, Black Temple + Raid Deck, Naxxramas, Icecrown Citadel, Battle of the Aspects)
     ['4,5,16,17,33,18,19,62', tr('Raid-Beute'), 'raid'],
     [52, 'Dungeon Treasure', 'dungeon'],

@@ -51,6 +51,8 @@ const SETS = {
     'Timewalkers Crafted': { set: 65, base: 28100, file: 29, folder: 'timewalkers crafted', prefix: 'TIMEWALKERS CRAFTED', tokens: 28601 },
     'Aftermath Justice':  { set: 66, base: 29000, file: 30, folder: 'aftermath justice', prefix: 'AFTERMATH JUSTICE', tokens: 29501 },
     'Aftermath Crafted':  { set: 67, base: 29100, file: 30, folder: 'aftermath crafted', prefix: 'AFTERMATH CRAFTED', tokens: 29601 },
+    // Reign of Fire: fehlt in der Card Reference 2013 → Texte von den Scans abgeschrieben (docs/wow_ocr_reign.txt)
+    'Reign':              { set: 94, base: 33000, file: 34, folder: 'reign', prefix: 'REIGN', tokens: 33501 },
 };
 const CODE_NAMES = ['Azeroth', 'Dark Portal', 'Outland', 'Legion', 'Betrayer', 'Illidan', 'Drums', 'Gladiators', 'Honor', 'Scourgewar', 'Wrathgate', 'Icecrown', 'Worldbreaker',
     'Class', 'Citadel Raid', 'Citadel', 'Black Temple Raid', 'Black Temple', 'Onyxia', 'Molten Core', 'Magtheridon', 'Naxxramas', 'Knight', 'Crafted', 'Winter Veil', 'Grand Melee',
@@ -59,7 +61,7 @@ const CODE_NAMES = ['Azeroth', 'Dark Portal', 'Outland', 'Legion', 'Betrayer', '
     'WOTLK Promo', 'Blizzard 2010', 'Blizzard 2009', 'Outland Loot', 'Honor Loot', 'Drums Loot', 'Legion Loot', 'Icecrown Loot', 'Wrathgate Loot', 'Worldbreaker Loot', 'Scourgewar Loot', 'Illidan Loot', 'Betrayer Loot', 'Azeroth Loot', 'Dark Portal Loot', 'Gladiators Loot',
     // Card Reference 2013
     'Elements', 'Twilight', 'Throne', 'Crown', 'Tomb', 'Ancients', 'Betrayal', 'Aspects Treasure', 'Timewalkers', 'Dungeon Treasure', 'Class Promo', 'Champ Promo',
-    'Aftermath Justice', 'Aftermath Crafted', 'Timewalkers Justice', 'Timewalkers Crafted', 'Jaina', 'Hogger', 'Elderlimb', 'Sylvanas', 'Murkdeep', 'BlizzCon', 'Blizzard',
+    'Aftermath Justice', 'Aftermath Crafted', 'Timewalkers Justice', 'Reign', 'Timewalkers Crafted', 'Jaina', 'Hogger', 'Elderlimb', 'Sylvanas', 'Murkdeep', 'BlizzCon', 'Blizzard',
     ...['Elements', 'Twilight', 'Throne', 'Crown', 'Tomb', 'Ancients', 'Betrayal'].map(x => x + ' Loot'),
     ...['Alliance', 'Horde'].flatMap(f => ['DK', 'Druid', 'Hunter', 'Mage', 'Paladin', 'Priest', 'Rogue', 'Shaman', 'Warlock', 'Warrior'].map(c => f + ' ' + c))]
     .sort((a, b) => b.length - a.length);
@@ -77,7 +79,9 @@ function parseCodes(inner) {
 // deren Name 2011 noch fehlt (neuere Sets: Elements, Twilight …). Ältere Karten behalten den Text von 2011 (CLAUDE.md Regel 3).
 function parseOCR() {
     const a = parseOCRFile('docs/wow_ocr_110329.txt'), have = new Set(a.map(c => normName(c.name)));
-    return fs.existsSync(path.join(ROOT, 'docs/wow_ocr_130305.txt')) ? [...a, ...parseOCRFile('docs/wow_ocr_130305.txt').filter(c => !have.has(normName(c.name)))] : a;
+    const b = fs.existsSync(path.join(ROOT, 'docs/wow_ocr_130305.txt')) ? [...a, ...parseOCRFile('docs/wow_ocr_130305.txt').filter(c => !have.has(normName(c.name)))] : a;
+    // Reign of Fire (2013, nach der Card Reference erschienen): Regeltext von den Scans abgeschrieben
+    return fs.existsSync(path.join(ROOT, 'docs/wow_ocr_reign.txt')) ? [...b, ...parseOCRFile('docs/wow_ocr_reign.txt')] : b;
 }
 function parseOCRFile(file) {
     // OCR: Karte ohne Kosten (Quest) an den Text der vorigen Karte angehängt – "… this way. Reoccupation (Throne-256U) Quest On your turn: …" → eigene Zeilen
@@ -135,8 +139,8 @@ function splitHead(c) {
 }
 
 // ---------------------------------------------------------------- Engine laden (Kartendaten bzw. alles)
-const CARD_FILES = ['i18n_en', 'i18n', 'utils', 'cards', 'cards2', 'cards3', 'cards4', 'cards5', 'cards6', 'cards7', 'cards8', 'cards9', 'cards10', 'cards11', 'cards12', 'cards13', 'cards14', 'cards15', 'cards16', 'cards17', 'cards18', 'cards19', 'cards20', 'cards21', 'cards22', 'cards23', 'cards24', 'cards25', 'cards26', 'cards27', 'cards28', 'cards29', 'cards30', 'cards31', 'cards32', 'cards33'];
-const FX_FILES = ['decks', 'state', 'engine', 'cardfx', 'cardfx2', 'cardfx3', 'cardfx4', 'cardfx5', 'cardfx6', 'cardfx7', 'cardfx8', 'cardfx9', 'cardfx10', 'cardfx11', 'cardfx12', 'cardfx13', 'cardfx14', 'cardfx15', 'cardfx16', 'cardfx17', 'cardfx19', 'cardfx20', 'cardfx21', 'cardfx22', 'cardfx23', 'cardfx24', 'cardfx25', 'cardfx26', 'cardfx27', 'cardfx28', 'cardfx29', 'cardfx30', 'cardfx31', 'cardfx32', 'cardfx33', 'raid', 'raid_mc', 'dungeon', 'dungeon_sfk', 'dungeon_sm', 'dungeon_wc', 'dungeon_scholo', 'ai', 'simcore', 'coach', 'tests'];
+const CARD_FILES = ['i18n_en', 'i18n', 'utils', 'cards', 'cards2', 'cards3', 'cards4', 'cards5', 'cards6', 'cards7', 'cards8', 'cards9', 'cards10', 'cards11', 'cards12', 'cards13', 'cards14', 'cards15', 'cards16', 'cards17', 'cards18', 'cards19', 'cards20', 'cards21', 'cards22', 'cards23', 'cards24', 'cards25', 'cards26', 'cards27', 'cards28', 'cards29', 'cards30', 'cards31', 'cards32', 'cards33', 'cards34'];
+const FX_FILES = ['decks', 'state', 'engine', 'cardfx', 'cardfx2', 'cardfx3', 'cardfx4', 'cardfx5', 'cardfx6', 'cardfx7', 'cardfx8', 'cardfx9', 'cardfx10', 'cardfx11', 'cardfx12', 'cardfx13', 'cardfx14', 'cardfx15', 'cardfx16', 'cardfx17', 'cardfx19', 'cardfx20', 'cardfx21', 'cardfx22', 'cardfx23', 'cardfx24', 'cardfx25', 'cardfx26', 'cardfx27', 'cardfx28', 'cardfx29', 'cardfx30', 'cardfx31', 'cardfx32', 'cardfx33', 'cardfx34', 'raid', 'raid_mc', 'dungeon', 'dungeon_sfk', 'dungeon_sm', 'dungeon_wc', 'dungeon_scholo', 'ai', 'simcore', 'coach', 'tests'];
 function loadEngine(full, extraCards = [], extraFx = []) {
     globalThis.window = globalThis; globalThis.alert = () => {};
     globalThis.localStorage = { getItem: () => null, setItem: () => {} };
@@ -532,8 +536,10 @@ function setCfg(code) {
 }
 function cmdGen(code) {
     const cfg = setCfg(code), cards = parseOCR(); loadEngine(false);
-    const have = new Set(Object.values(CARDS).filter(x => !x.isToken).map(x => normName(x.name)));
-    const all = setEntries(cards, code), entries = all.filter(x => !have.has(normName(x.e.name))), reprints = all.length - entries.length;
+    // Nachdruck = gleicher Name UND gleiche Kartenart (Reign: "Lust for Battle" ist eine Schamanen-Fähigkeit, die Azeroth-Karte ein Ally)
+    const have = {}; for (const x of Object.values(CARDS)) if (!x.isToken) (have[normName(x.name)] = have[normName(x.name)] || []).push(x.type);
+    const isReprint = e => (have[normName(e.name)] || []).some(t => (e.typeLine || '').includes(t));
+    const all = setEntries(cards, code), entries = all.filter(x => !isReprint(x.e)), reprints = all.length - entries.length;
     if (!entries.length) { console.log(`${code}: keine neuen Karten (${reprints} Nachdrucke)`); EXIT(1); }
     const fCards = path.join(ROOT, `js/cards${cfg.file}.js`), fFx = path.join(ROOT, `js/cardfx${cfg.file}.js`), slug = cfg.folder.replace(/\s+/g, '_');
     if (!arg('--force') && (fs.existsSync(fCards) || fs.existsSync(fFx))) { console.log(`js/cards${cfg.file}.js oder js/cardfx${cfg.file}.js gibt es schon (--force überschreibt)`); EXIT(1); }

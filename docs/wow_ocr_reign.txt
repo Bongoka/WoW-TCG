@@ -1,0 +1,589 @@
+WoW TCG OCR – Reign of Fire (197 Karten, Regeltext von den Scans D:\warcraft tcg\Scans\Reign of Fire abgeschrieben; fehlt in der Card Reference 2013)
+Abomination, 4 (Reign-120U)
+Monster Ally—Scourge Abomination, 2 [Melee] / 5 Health
+Protector <p> At the start of your turn, you may remove target card in a graveyard from the game. If you do, this ally heals 2 damage from itself.
+Adonal Brokenhoof, 0, Horde (Reign-94U)
+Ally—Tauren Warrior, 0 [Melee] / 1 Health
+Protector
+Agile Cat Form, 1, Druid (Reign-9U)
+Instant Ability—Feral Cat Form, Form (1)
+Ongoing: Your hero has Assault 1.
+Alana the Hopebringer, 6, Alliance (Reign-68E)
+Ally—Human Priest, 2 [Holy] / 8 Health
+At the start of your turn, you may draw the top half of your deck, rounded up.
+Alethar the Blightspreader, 5, Alliance (Reign-69R)
+Ally—Night Elf Death Knight, 3 [Shadow] / 2 Health
+Haste 3 <p> If an ally you controlled dealt damage to an opposing hero this turn, you can play this ally from your graveyard.
+Amulet of Spell Shield, 1, MaLo (Reign-173U)
+Equipment—Item, Neck (1)
+Your hero has Spellshield.
+Ancestral Renewal, 9, Shaman (Reign-44R)
+Basic Ability—Restoration
+Destroy all opposing cards attached to cards you own. <p> Shuffle your graveyard into your deck. <p> Draw cards until you reach your maximum hand size. <p> Your hero heals all damage from itself.
+Anti-magic Potion, 1, DkDrHuMaPaPrRoShLoWa (Reign-174C)
+Instant Equipment—Item—Potion
+(2), Destroy this item >>> Prevent all magical damage that would be dealt to target hero or ally this turn. (Arcane [Arcane], Fire [Fire], Frost [Frost], Holy [Holy], Nature [Nature], and Shadow [Shadow] are the magical damage types)
+Anub'arak, The Traitor King, 6 (Reign-121E)
+Monster Ally—Scourge Crypt Lord, Anub'arak (1), 6 [Melee] / 6 Health
+Protector <p> [Basic] (2), Remove six cards in a graveyard from the game >>> Put Anub'arak from your graveyard into play.
+Arcane Breach, 5, Mage (Reign-21U)
+Instant Ability—Arcane
+Interrupt target ability, ally, or equipment. Draw a card.
+Ashenvale Acolyte, 7, Alliance (Reign-70C)
+Ally—Night Elf Priest, 4 [Holy] / 2 Health
+Haste 5 (You pay (5) less to play this ally if an ally you controlled dealt damage to an opposing hero this turn.)
+Ashenvale Archer, 1, Alliance (Reign-71C)
+Ally—Night Elf Hunter, 2 [Ranged] / 1 Health
+At the start of your turn, if you control an ally with cost 4 or more, this ally deals 2 ranged damage to target hero.
+Ashenvale Illusionist, 1, Alliance (Reign-72C)
+Ally—Night Elf Mage, 1 [Arcane] / 1 Health
+Elusive (This ally can't be attacked.) <p> Spellshield (This ally can't be targeted by opponents.)
+Ashenvale, Alliance (Reign-196R)
+Location
+Night Elf allies in your hand have Haste 1.
+Banshee, 5 (Reign-122U)
+Monster Ally—Scourge Banshee, 1 [Shadow] / 5 Health
+When this ally deals combat damage to a hero, you may destroy this ally. If you do, gain control of target ally that hero's controller controls.
+Belt of Giant Strength, 4, DkPaWa (Reign-166R)
+Equipment—Armor—Plate, Waist (1), 2 DEF
+When this armor enters play, choose "Demon," a [Alliance] race, or an [Horde] race. <p> Allies you control of the chosen race have +2 [Health]. <p> Your hero can protect allies you control of the chosen race.
+Blackhorn Fearmonger, 4 (Reign-123C)
+Monster Ally—Satyr Demon Warlock, 3 [Shadow] / 4 Health
+When this ally enters play, he deals 3 shadow damage to target opposing hero unless its controller puts an ally he controls into its owner's hand.
+Blackrock Shooter, 5, Horde (Reign-95C)
+Ally—Orc Hunter, 4 [Ranged] / 3 Health
+Bloodrush: When this ally enters play, if an opposing hero has more damage on it than your hero, this ally deals 4 ranged damage to target opposing hero.
+Blade Strike, 2, Warrior (Reign-57U)
+Instant Ability—Arms
+Your hero deals 2 melee damage to target ally for each equipment you control.
+Bladewhirl, 6, Warrior (Reign-56R)
+Basic Ability—Arms
+You pay (1) less to play this ability for each armor you control. <p> Your hero deals melee damage to each opposing ally equal to the ATK of a Melee weapon you control.
+Blaze of Light, 2, Paladin (Reign-27C)
+Instant Ability—Holy
+Your hero deals 2 unpreventable holy damage to target ally. If that ally is a Demon, remove it from the game instead.
+Bleakheart Hellcaller, 4 (Reign-124C)
+Monster Ally—Satyr Demon Warlock, 3 [Shadow] / 3 Health
+When this ally is destroyed, Portal. (Reveal the top three cards of your deck. You may put a revealed Demon ally with cost less than this ally's cost into play. Put the remaining cards on the bottom of your deck.)
+Blessing from Beyond, 4, Paladin (Reign-28U)
+Basic Ability—Holy Blessing Attachment
+Warp (As this ability is revealed from your deck, you may remove it from the game. If you do, you may play it immediately without paying its cost.) <p> Attach to target ally. <p> Ongoing: Attached ally has +3 / +3.
+Blinding Word, 2, Paladin (Reign-29R)
+Instant Ability—Protection
+Exhaust target hero. Its controller can't play cards this turn.
+Blood in the Water, 2, Druid (Reign-10R)
+Basic Ability—Feral
+Feral Talent (You can't put Balance Talents or Restoration Talents in your deck.) <p> Ongoing: When your hero deals combat damage to a hero, add a frenzy counter to this ability. <p> Your hero has Assault 1 for each frenzy counter on this ability.
+Bloodmage Kael'thas, 7 (Reign-162R)
+Ally—Blood Elf Mage, Kael'thas (1), 6 [Fire] / 8 Health
+(1) >>> You can play cards from your resource row this turn. (Pay costs as normal.)
+Blurg Firekin, 5, Horde (Reign-96U)
+Ally—Orc Shaman, 3 [Fire] / 2 Health
+When this ally enters play, put target ally from your graveyard into your hand. If you put an Orc into your hand this way, this ally has Ferocity this turn.
+Boots of Quel'Thalas, 4, HuSh (Reign-167U)
+Equipment—Armor—Mail, Feet (1), 2 DEF
+If an ally you controlled was destroyed this turn: [Activate] >>> Target hero or ally has Assault 2 this turn.
+Boots of Speed, 1, DrRo (Reign-168U)
+Equipment—Armor—Leather, Feet (1), 1 DEF
+(2) >>> Put this card into your resource row face down and exhausted.
+Bor Breakfist, 1, Horde (Reign-97U)
+Ally—Orc Shaman, 1 [Fire] / 1 Health
+[Basic] [Activate] >>> Target Orc ally has Ferocity this turn.
+Bounty Hunt, 4, Rogue (Reign-39C)
+Instant Ability—Assassination
+Destroy target ally with cost less than or equal to the number of allies you control.
+Brood Mother, 5 (Reign-125R)
+Monster Ally—Spider Beast, 4 [Nature] / 6 Health
+When this or another Beast ally you control deals fatal combat damage while attacking, put two 1 [Nature] / 1 [Health] Spider Beast Monster ally tokens into play.
+Call of C'Thun, 9 (Reign-62R)
+Basic Ability
+Monster Hero Required <p> Ongoing: [Activate] >>> Cards in your deck have Warp this turn until you use a Warp power that was granted this way.
+Call of Yogg-Saron, 8 (Reign-63R)
+Basic Ability—Attachment
+Monster Hero Required <p> Attach to target hero. Its controller searches his hand and deck for four cards, removes them from the game face down, and puts the remaining cards into his graveyard. <p> Ongoing: If attached hero's controller would draw a card, he puts a card removed this way into his hand instead. If he can't, destroy his hero.
+Circlet of Nobility, 4, DkDrHuMaPaPrRoShLoWa (Reign-169C)
+Equipment—Armor—Cloth, Head (1), 1 DEF
+When this armor enters play, draw a card. <p> Your hero has Assault 1. (It has +1 ATK on your turn.)
+Claws of Attack, 6, Ro (Reign-181R)
+Equipment—1H Weapon—Fist, Melee (1), 0 [Melee], 0 Strike
+Dual Wield <p> Assault 6
+Cloak of Flames, 4, HuMaShLo (Reign-170U)
+Equipment—Armor—Cloth, Back (1), 1 DEF
+When your hero deals damage to an opposing hero, it may deal 1 fire damage to target ally.
+Corrupted Ashbringer, 4, DkPaWa (Reign-182R)
+Equipment—2H Weapon—Sword, Melee (1), 6 [Shadow], 0 Strike
+This weapon enters play with three corruption counters. <p> When you strike with this weapon, choose and destroy a card you control for each corruption counter on this weapon, then remove a corruption counter. <p> While this weapon has no corruption counters, its damage type is [Holy] and it has Invincible.
+Counterattack, 1, Hunter (Reign-15R)
+Basic Ability—Survival
+Survival Talent (You can't put Beast Mastery Talents or Marksmanship Talents in your deck.) <p> Play this ability only if your hero has 5 or less remaining health. <p> Take an additional turn after this one.
+Cult Master Kel'Thuzad, 4 (Reign-126R)
+Monster Ally—Scourge Necromancer, Kel'Thuzad (1), 3 [Shadow] / 5 Health
+[Basic] (1) >>> Target player puts the top card of his deck into his graveyard. <p> [Basic] (2) >>> You may play target ally in a graveyard this turn. (Pay costs as normal.)
+Cunning Crypt Fiend, 5 (Reign-127C)
+Monster Ally—Scourge Crypt Fiend, 2 [Melee] / 5 Health
+When this ally enters play, you may destroy target ally with ATK 2 or less.
+Curse from Beyond, 4, Warlock (Reign-50U)
+Basic Ability—Affliction Curse Attachment
+Warp (As this ability is revealed from your deck, you may remove it from the game. If you do, you may play it immediately without paying its cost.) <p> Attach to target hero. <p> Ongoing: At the start of your turn, your hero deals 2 shadow damage to attached hero.
+Dakota, 5, Hunter (Reign-16R)
+Monster Ally—Wolf Beast, Pet (1), 4 [Melee] / 8 Health
+Your hero can't be destroyed.
+Daniel Darkheart, 4, Alliance (Reign-73U)
+Ally—Human Warlock, 4 [Shadow] / 3 Health
+(1), Put 1 damage on this ally >>> Put a 1 [Melee] / 1 [Health] [Alliance] Human Warrior ally token into play with Protector.
+Darkflame Dreadlord, 6 (Reign-128C)
+Monster Ally—Dreadlord Demon, 6 [Shadow] / 4 Health
+When another ally you control is destroyed, this ally may deal 2 shadow damage to target hero.
+Dawnstrider Sunward, 4, Horde (Reign-98C)
+Instant Ally—Tauren Paladin, 1 [Holy] / 4 Health
+Protector (This ally may exhaust to become the defender when an opposing hero or ally attacks.)
+Disciple of the Light, 6, Alliance (Reign-74C)
+Ally—Human Paladin, 5 [Holy] / 5 Health
+Protector (This ally may exhaust to become the defender when an opposing hero or ally attacks.)
+Disrupting Shot, 3, Hunter (Reign-17U)
+Instant Ability—Marksmanship
+Your hero deals 1 ranged damage to target hero or ally. If your hero dealt damage to a hero this way, you may interrupt an ability played by its controller.
+Dodge, 1 (Reign-64C)
+Instant Ability
+Prevent the next 1 damage that would be dealt to target hero or ally this turn.
+Doomguard Invader, 1 (Reign-129C)
+Monster Ally—Doomguard Demon, 4 [Melee] / 3 Health
+As an additional cost to play, choose and destroy an ally you control.
+Doomhammer, 4, DrPaPrSh (Reign-183E)
+Equipment—1H Weapon—Mace, Melee (1), 2 [Melee], 4 Strike
+Allies you control with restriction tags have +3 / +3. (Examples of restriction tags on allies include Pet (1), Thrall (1), Totem (1), and Unique.)
+Dreadhound, 2 (Reign-130C)
+Monster Ally—Felhunter Demon, 2 [Shadow] / 1 Health
+When this ally enters play, you may destroy another ally you control. If you do, destroy target ability.
+Drek'Thar, Frostwolf General, 7, Horde (Reign-99R)
+Ally—Orc Shaman, Drek'Thar (1), 6 [Melee] / 7 Health
+Bloodrush: At the start of your turn, if an opposing hero has more damage on it than your hero, put X 1 [Melee] / 1 [Health] Wolf Beast Monster ally tokens into play with Ferocity, where X is the difference in damage between your hero and the opposing hero with the most damage.
+Druid of the Talon, 1, Alliance (Reign-75U)
+Ally—Night Elf Druid, 0 [Nature] / 1 Health
+Elusive <p> [Basic] [Activate] >>> If target hero or ally would be dealt damage this turn, it's dealt that much +1 instead.
+Elwynn Burglar, 3, Alliance (Reign-76C)
+Ally—Human Rogue, 1 [Melee] / 4 Health
+Unity: When this ally deals combat damage to a hero, if you control three or more Human allies, that hero's controller chooses and discards a card.
+Elwynn Huntsman, 5, Alliance (Reign-77C)
+Ally—Human Hunter, 3 [Ranged] / 5 Health
+Unity: While you control three or more Human allies, this ally has Assault 2 and Sentinel. (When it exhausts for the first time each turn, ready it.)
+Emora Delwin, 2, Alliance (Reign-78U)
+Ally—Human Mage, 1 [Arcane] / 2 Health
+[Activate] >>> This turn, target ally can't attack or protect, loses and can't have powers, and is also a Sheep.
+Eredar Chaosbringer, 7 (Reign-131U)
+Monster Ally—Eredar Demon Warlock, 5 [Fire] / 5 Health
+When this ally enters play, Portal. (Reveal the top three cards of your deck. You may put a revealed Demon ally with cost less than this ally's cost into play. Put the remaining cards on the bottom of your deck.)
+Eredar Strategist, 2 (Reign-132U)
+Monster Ally—Eredar Demon Warlock, 3 [Shadow] / 2 Health
+Once per turn: [Basic] Destroy another ally you control >>> Demon allies you control have +2 ATK this turn.
+Eternity's End, Alliance (Reign-189U)
+Quest
+Pay (2) to complete this quest. <p> Reward: Put any number of cards from your hand on the bottom of your deck, then draw that many cards.
+Feedback, 1, Shaman (Reign-45R)
+Basic Ability—Elemental
+Elemental Talent (You can't put Enhancement Talents or Restoration Talents in your deck.) <p> Ongoing: When you play an ability, reveal the top card of your deck. If it has the same cost as that ability, you may put it into your hand.
+Fel Imp, 1 (Reign-133U)
+Monster Ally—Imp Demon, 2 [Fire] / 1 Health
+When this ally is destroyed, you may put it into your deck third from the top.
+Felguard Basher, 1 (Reign-134C)
+Monster Ally—Felguard Demon, 1 [Melee] / 2 Health
+Ferocity (This ally can attack immediately.)
+Felwood Grovestalker, 5, Alliance (Reign-79C)
+Ally—Night Elf Druid, 3 [Melee] / 4 Health
+Elusive (This ally can't be attacked.) <p> Stealth (This ally can't be protected against.)
+Flames from Beyond, 4, Mage (Reign-22U)
+Instant Ability—Fire
+Warp (As this ability is revealed from your deck, you may remove it from the game. If you do, you may play it immediately without paying its cost.) <p> Your hero deals 5 fire damage to target hero.
+Frost Wyrm, 6 (Reign-135R)
+Monster Ally—Scourge Dragonkin, 6 [Frost] / 4 Health
+At the start of each opponent's turn, you may remove three cards in a graveyard from the game. If you do, this ally deals 3 frost damage to target hero or ally. A character dealt damage this way can't attack this turn.
+Frostmourne, 5, DkPaWa (Reign-184E)
+Equipment—2H Weapon—Sword, Melee (1), 4 [Frost], 2 Strike
+When an ally you control is destroyed, add a +1 ATK counter to this weapon and your hero heals 3 damage from itself. <p> When your hero deals combat damage to an opposing hero while undamaged, you may put target ally from your graveyard into play.
+Furbolg Champion, 4 (Reign-136U)
+Monster Ally—Furbolg Warrior, 4 [Melee] / 4 Health
+At the start of your turn, you may put the top two cards of target player's deck into his graveyard.
+Furbolg Spiritbinder, 6 (Reign-137C)
+Monster Ally—Furbolg Shaman, 3 [Nature] / 6 Health
+When this ally enters play, if you have eight or more cards in your graveyard, this ally heals 8 damage from your hero.
+Glyph of Omniscience, 1, DkDrHuMaPaPrRoShLoWa (Reign-175C)
+Equipment—Item
+[Activate] >>> Reveal the top card of your deck. You may draw that card. If you do, destroy this item.
+Goblin Tinker, 4 (Reign-163R)
+Ally—Goblin, 0 [Fire] / 6 Health
+Time is Money (This ally may use [Activate] powers immediately.) <p> [Basic] (1), [Activate] >>> This ally deals 1 fire damage to target hero or ally. <p> [Basic] (1), [Activate] >>> Draw a card, then choose and discard a card. <p> [Basic] (1), [Activate] >>> Ready another target card. <p> [Basic] (1) >>> Ready this ally.
+Goran, Timewalker Lavacaller, 4, Alliance (Reign-80U)
+Ally—Dwarf Shaman, 2 [Fire] / 3 Health
+When this ally enters play and when he is revealed from your deck, you may destroy target ability.
+Grand Admiral Daelin Proudmoore, 4, Alliance (Reign-81R)
+Ally—Human Warrior, Daelin (1), 2 [Melee] / 6 Health
+Protector <p> While you control a Jaina ally, allies you control have Assault 1 for each exhausted opposing resource.
+Gravebound, 3, Death Knight (Reign-3C)
+Basic Ability—Unholy Attachment
+Attach to target ally you control. <p> Ongoing: Attached ally has Assault 3. <p> When attached ally is destroyed, put a 3 [Melee] / 3 [Health] Ghoul ally token into play.
+Grom Hellscream, 6, Horde (Reign-100R)
+Ally—Orc Warrior, Grom (1), 4 [Melee] / 8 Health
+Smash <p> Grom has +X ATK while attacking, where X is the cost of a defender.
+Haro Setting-Sun, 3, Horde (Reign-101U)
+Ally—Tauren Priest, 2 [Shadow] / 3 Health
+Tribe: When this or another Tauren ally enters play under your control, target opposing ally has -1 [Health] this turn.
+Hateful Darkweaver, 3 (Reign-138U)
+Monster Ally—Satyr Demon Warlock, 2 [Shadow] / 4 Health
+Opposing Night Elf allies lose and can't have Stealth and have Conspicuous. (Opposing heroes and allies can protect against them.)
+Hateful Fiend, 2 (Reign-139U)
+Monster Ally—Imp Demon, 2 [Fire] / 3 Health
+If an opposing Orc ally would deal damage, prevent 1 of it.
+Hateful Infernal, 4 (Reign-140U)
+Monster Ally—Infernal Demon, 2 [Fire] / 2 Health
+When this ally enters play, he deals 2 fire damage to each opposing Human ally.
+Hateful Seductress, 5 (Reign-141U)
+Monster Ally—Succubus Demon, 3 [Shadow] / 4 Health
+When this ally enters play, you may remove target Tauren ally from the game.
+Havoc, 2, Warlock (Reign-51R)
+Basic Ability—Destruction Attachment
+Destruction Talent (You can't put Affliction Talents or Demonology Talents in your deck.) <p> Attach to target ally. <p> Ongoing: When attached ally is dealt damage, your hero deals that much fire damage to that ally's controller's hero. <p> When attached ally is destroyed, you may put this ability from its owner's graveyard into his hand.
+Healing Wards, 2, DrPaPrSh (Reign-176U)
+Equipment—Item
+This item enters play with three ward counters on it. <p> [Activate], Remove a ward counter from this item >>> Put a 0 [Nature] / 1 [Health] Totem token into play with "Ongoing: Mend 1". <p> When the last ward counter is removed from this item, destroy it.
+Health Stone, 3, DkDrHuMaPaPrRoShLoWa (Reign-177C)
+Equipment—Item
+At the start of your turn, your hero heals 1 damage from itself. <p> (1), Destroy this item >>> Your hero heals 5 damage from itself.
+Heroic Bulwark, 1, Paladin (Reign-30U)
+Instant Ability—Protection
+Armor you control have +3 DEF this turn.
+High Chieftain Cairne Bloodhoof, 7, Horde (Reign-102R)
+Ally—Tauren Warrior, Cairne (1), 0 [Melee] / 8 Health
+Protector <p> Cairne enters play with an ankh counter. <p> If Cairne would be destroyed, you may remove an ankh counter from him. If you do, remove all damage from Cairne instead. <p> Each ally you control has +X ATK, where X is its [Health].
+High Warlord Gorebelly, 5, Horde (Reign-103R)
+Ally—Orc Warrior, 5 [Melee] / 5 Health
+Hardiness (If this ally would be dealt damage, prevent 1 of it.) <p> This ally can attack any number of opposing heroes and/or allies at the same time. (This ally deals combat damage to each defender, and each defender deals combat damage back to this ally.)
+Howl from Beyond, 4, Warrior (Reign-58U)
+Instant Ability—Fury
+Warp (As this ability is revealed from your deck, you may remove it from the game. If you do, you may play it immediately without paying its cost.) <p> Put target ally on top of its owner's deck.
+Howling Blast, X, Death Knight (Reign-4R)
+Instant Ability—Frost
+Frost Talent (You can't put Blood Talents or Unholy Talents in your deck.) <p> Your hero deals X frost damage divided as you choose to any number of target heroes and/or allies. Each opponent pays (1) more to play allies this turn for each damage dealt this way to a hero he controls.
+Hungry Ghoul, 1 (Reign-142C)
+Monster Ally—Scourge Ghoul, 3 [Melee] / 3 Health
+This ally can't attack unless you remove two cards in a graveyard from the game.
+Huntress, 3, Alliance (Reign-82C)
+Ally—Night Elf Hunter, 3 [Ranged] / 2 Health
+When this ally deals combat damage to a defender, she may deal 1 ranged damage to a second target hero or ally.
+Impale, 5, Warrior (Reign-59R)
+Basic Ability—Arms Attachment
+Arms Talent (You can't put Fury Talents or Protection Talents in your deck.) <p> Attach to target hero or ally, and your hero deals melee damage to it equal to the ATK of a Melee weapon you control. <p> Ongoing: At the start of your turn, your hero deals melee damage to attached character equal to the ATK of a Melee weapon you control.
+Jaina, Apprentice of Antonidas, 3, Alliance (Reign-83R)
+Ally—Human Mage, Jaina (1), 3 [Frost] / 3 Health
+At the start of your turn, put a 2 [Frost] / 1 [Health] Water Elemental ally token into play. <p> While you control a Daelin ally, opponents pay (1) more to play cards.
+Johnny B. Goode, 2, Alliance (Reign-84U)
+Ally—Human Rogue, 3 [Melee] / 2 Health
+Unity: When this ally enters play, if you control three or more Human allies, he may deal 3 melee damage to target exhausted hero or ally.
+Joru the Blinding Light, 3, Horde (Reign-104R)
+Ally—Tauren Priest, 4 [Holy] / 3 Health
+Discard a card >>> Remove this ally from the game. At end of turn, its owner puts it into play. (It enters play ready and undamaged.)
+Kelen's Dagger of Escape, 2, RoSh (Reign-185C)
+Equipment—1H Weapon—Dagger, Melee (1), 2 [Melee], 2 Strike
+(1) >>> Remove your hero from combat. If you do, put this weapon into its owner's hand.
+Kil'jaeden the Deceiver, 10 (Reign-2E)
+Monster Master Hero—Eredar Demon Warlock, 2 [Shadow] / 40 Health
+At the start of your turn, each player draws a card. <p> Opponents play with their hands revealed and can't play cards during your turn. <p> You can play cards in opposing hands during your turn.
+Komma, Timewalker Graveguard, 2, Alliance (Reign-85U)
+Ally—Draenei Death Knight, 2 [Shadow] / 2 Health
+When this ally enters play and when she is revealed from your deck, target opposing ally has -2 ATK this turn.
+Kurala Deadshot, 2, Horde (Reign-105U)
+Ally—Orc Hunter, 3 [Melee] / 1 Health
+When this ally attacks, you may reveal the top card of your deck. If it's an Orc ally, put a 2 [Melee] / 2 [Health] [Horde] Orc Warrior ally token into play with Ferocity and "This ally can attack only heroes."
+Ky'lai Darkblood, 5, Alliance (Reign-86U)
+Ally—Night Elf Death Knight, 4 [Melee] / 4 Health
+While you control another ally with Elusive, this ally has Elusive. <p> While you control another ally with Spellshield, this ally has Spellshield.
+Legacy of Lordaeron, 7, DkPa (Reign-66E)
+Basic Ability
+Put up to one target ally from your graveyard into play under your control. <p> Put up to one target ally from an opposing graveyard into play under your control.
+Legacy of the Damned (Reign-192C)
+Quest
+[Basic] Destroy an ally you control and pay (4) to complete this quest. <p> Reward: Draw two cards.
+Legacy of the Horde, 6, PrSh (Reign-65E)
+Basic Ability
+Ongoing: If a friendly hero or ally would deal damage, it deals double that much instead. <p> If a friendly hero or ally would be dealt damage, prevent half that damage, rounded up.
+Life Drain, 6, Warlock (Reign-52C)
+Basic Ability—Affliction
+Your hero deals 6 shadow damage to target ally and heals 6 damage from itself.
+Lightlance, 1, Priest (Reign-33U)
+Basic Ability—Holy
+Your hero deals 1 unpreventable holy damage to target hero or ally, or 5 if your hero is undamaged.
+Lunar Barrage, 5, Druid (Reign-11R)
+Basic Ability—Balance
+When you play this ability, you may exhaust any number of Ongoing abilities you control. Copy this ability for each ability you exhausted this way. (You may choose new targets for the copies.) <p> Your hero deals 2 arcane damage to target hero or ally.
+Lunaris Silverfrost, 4, Alliance (Reign-87U)
+Ally—Night Elf Death Knight, 2 [Frost] / 2 Health
+Elusive (This ally can't be attacked.) <p> This ally has Assault X, where X is the highest cost among other allies you control.
+Lust for Battle, 2, Shaman (Reign-46C)
+Instant Ability—Enhancement
+Allies you control have +2 ATK this turn.
+Magnetic Totem, 2, Shaman (Reign-47U)
+Instant Ability Ally—Enhancement, Air Totem (1), 0 [Nature] / 4 Health
+When this Totem enters play, you may change a target of target opposing card or effect to this Totem. <p> Ongoing: Opposing cards and effects must target this Totem if able. <p> (Totems can't attack.)
+Mal'Ganis, 8 (Reign-143E)
+Monster Ally—Dreadlord Demon, Mal'Ganis (1), 9 [Melee] / 9 Health
+When Mal'Ganis enters play and when he attacks, Portal. <p> If a Portal power would let you choose one card and put it into play, you may choose any number of cards and put them into play instead. (Each of those cards must still be a legal choice.)
+Malice from Beyond, 3, Rogue (Reign-40U)
+Basic Ability—Subtlety
+Warp (As this ability is revealed from your deck, you may remove it from the game. If you do, you may play it immediately without paying its cost.) <p> Your hero has +3 ATK and Stealth this turn.
+Mask of Death, 2, DkPaWa (Reign-171U)
+Equipment—Armor—Plate, Head (1), 2 DEF
+(1), [Activate], Destroy this armor >>> Target ally and all other opposing allies with the same name as that ally have -[Health] equal to this armor's DEF this turn.
+Mass Redemption, 10, Paladin (Reign-31R)
+Basic Ability—Holy
+Put all allies from your graveyard into play.
+Mass Teleport, 3, Mage (Reign-23R)
+Instant Ability—Arcane
+Remove any number of allies you control from the game. <p> Ongoing: [Basic] Destroy this ability >>> Put all cards removed this way into play under your control.
+Medivh the Prophet, 5 (Reign-1E)
+Master Hero—Human Prophet, 1 [Arcane] / 30 Health
+[Basic] (8) >>> Search your deck and/or hand for a master hero that does not have the same name as a card you control. Put that hero into play as an ally. (It is no longer a hero.)
+Mias the Fair, 2, Alliance (Reign-88C)
+Ally—Human Warlock, 1 [Shadow] / 1 Health
+When this ally enters play, draw a card.
+Mo'arg Punisher, 3 (Reign-144C)
+Monster Ally—Mo'arg Demon, 1 [Melee] / 4 Health
+When this ally enters play, you may destroy another ally you control. If you do, destroy target equipment.
+Mulgore, Horde (Reign-197R)
+Location
+Tribe: When a Tauren ally enters play under your control, add a spirit counter to this location. <p> [Activate], Remove three spirit counters from this location >>> Tauren allies in your hand are Instant this turn until you play a Tauren ally.
+Muradin, Bronzebeard Adventurer, 3, Alliance (Reign-89R)
+Ally—Dwarf Warrior, Muradin (1), 2 [Melee] / 4 Health
+Protector <p> Once per game: [Basic] (5), Say "For Khaz Modan!" >>> Muradin has +4 / +4, Smash, and Spellshield, until he leaves play.
+Naga Royal Guard, 3 (Reign-145U)
+Monster Ally—Naga Warrior, 0 [Melee] / 4 Health
+Monster Hero Required <p> Protector <p> This ally has +3 ATK on opposing turns.
+Naga Siren, 4 (Reign-146U)
+Monster Ally—Naga Mage, 4 [Frost] / 3 Health
+Exhaust two Monster heroes and/or allies you control >>> Exhaust target hero or ally.
+Naisha, 2, Alliance (Reign-90R)
+Ally—Night Elf Hunter, Naisha (1), 1 [Ranged] / 4 Health
+As this ally enters play, name a card. <p> Opponents can't play cards with that name.
+Necromancer, 3 (Reign-147U)
+Monster Ally—Scourge Necromancer, 1 [Shadow] / 4 Health
+At the start of your turn, you may remove target card in a graveyard from the game. If you do, put a 1 [Melee] / 1 [Health] Skeleton Monster ally token into play.
+Nether Rip, 4, Warlock (Reign-53R)
+Basic Ability—Demonology
+Portal, Portal
+Nuada Windwaker, 5, Horde (Reign-106U)
+Ally—Tauren Shaman, 3 [Nature] / 4 Health
+Tribe: When this or another Tauren ally enters play under your control, you may ready target hero or ally.
+Numbing Cold, 1, Death Knight (Reign-5U)
+Instant Ability—Frost
+Interrupt target card if it has the same name as a card in its controller's graveyard.
+Nurture, 3, Druid (Reign-12R)
+Basic Ability—Restoration Attachment
+Attach to target hero or ally. <p> Ongoing: Attached character has Mend 2 if it's a hero. <p> Attached character has +2 / +2 if it's an ally. <p> When attached character is destroyed, you may put this ability from its owner's graveyard into play under your control attached to target hero or ally.
+Orb of Darkness, 4, DkPrLo (Reign-178U)
+Equipment—Item
+(1), [Activate] >>> Target opponent puts the top three cards of his deck into his graveyard unless he chooses and discards a card.
+Orc Raider, 1, Horde (Reign-107C)
+Ally—Orc Warrior, 2 [Melee] / 1 Health
+[Basic] (1) >>> Exhaust target hero or ally.
+Orc Shaman, 4, Horde (Reign-108C)
+Ally—Orc Shaman, 3 [Nature] / 5 Health
+[Basic] (3) >>> Heroes and allies you control have +2 ATK while attacking heroes this turn.
+Pandaren Brewmaster, 5 (Reign-164R)
+Ally—Pandaren Monk, 5 [Melee] / 5 Health
+When this ally enters play— <p> If your hero has less remaining health than an opposing hero, this ally heals 5 damage from your hero. <p> If you control fewer allies than an opponent, this ally deals 1 melee damage to all opposing allies. <p> If you have fewer cards in hand than an opponent, draw a card.
+Path of the Damned (Reign-193C)
+Quest
+Pay (1) to complete this quest. <p> Reward: Target player puts the top three cards of his deck into his graveyard.
+Permafrost, 4, Mage (Reign-24R)
+Basic Ability—Frost
+Frost Talent (You can't put Arcane Talents or Fire Talents in your deck.) <p> Ongoing: At the start of your turn, your hero deals 1 frost damage to each opposing hero for each ready non-hero card that its controller controls.
+Phoenix, 4, Mage (Reign-25R)
+Monster Ally—Phoenix Elemental, Pet (1), 6 [Fire] / 3 Health
+When this ally enters play, it deals 1 fire damage to each opposing hero and ally. <p> When your hero deals fire [Fire] damage while this ally is in your graveyard, you may put this ally from your graveyard into your hand.
+Power Word: Bravery, 4, Priest (Reign-34R)
+Basic Ability—Discipline
+Ongoing: Double the [Health] of all friendly allies.
+Priestess of Horror, 2 (Reign-148C)
+Monster Ally—Shivarra Demon, 3 [Shadow] / 2 Health
+Absorb (When this ally deals combat damage to a hero, she heals that much damage from your hero.)
+Priestess of Ruin, 5 (Reign-149C)
+Monster Ally—Shivarra Demon, 5 [Shadow] / 2 Health
+When this ally enters play, Portal. (Reveal the top three cards of your deck. You may put a revealed Demon ally with cost less than this ally's cost into play. Put the remaining cards on the bottom of your deck.)
+Quillbeast, 5 (Reign-150C)
+Monster Ally—Quillbeast Beast, 3 [Melee] / 3 Health
+Long-Range (Defenders deal no combat damage to this ally.)
+Ravenous Frenzy, 3, Hunter (Reign-18C)
+Instant Ability—Beast Mastery
+Target ally has +4 ATK this turn. <p> Target ally has -4 ATK this turn.
+Rexxar the Wanderer, 4 (Reign-165R)
+Ally—Orc Ogre Hunter, Rexxar (1), 4 [Melee] / 4 Health
+When Rexxar enters play, search your deck for a Beast ally and put it into your hand. <p> Beast allies you control have +1 / +1.
+Ring of Protection, 1, DkDrHuMaPaPrRoShLoWa (Reign-179C)
+Equipment—Item, Ring (2)
+(1), [Activate] >>> Target ally has Protector this turn. (It can exhaust to become the defender when an opposing hero or ally attacks.)
+Robe of the Magi, 6, MaPrLo (Reign-172R)
+Equipment—Armor—Cloth, Back (1), 1 DEF
+When this armor enters play, choose "Demon," a [Horde] race, or an [Alliance] race. <p> When you play a non-Ongoing ability, if you control two or more allies of the chosen race, you may copy that ability. (You may choose new targets for the copy.)
+Rod of Necromancy, 6, MaPrLo (Reign-186R)
+Equipment—Weapon—Wand, Ranged (1), 1 [Shadow], 1 Strike
+When this weapon enters play, remove all allies in your graveyard from the game. <p> At the start of your turn, choose an ally removed this way at random and put it into your hand.
+Rokhan, 5, Horde (Reign-109R)
+Ally—Troll Hunter, Rokhan (1), 5 [Melee] / 4 Health
+As Rokhan enters play, name a card. <p> Opposing cards in play with that name lose and can't have powers.
+Roza the Star-Mother, 5, Horde (Reign-110R)
+Ally—Tauren Druid, 0 [Nature] / 0 Health
+This ally has +1 / +1 for each resource you control.
+Rune of Vengeance, 2, Death Knight (Reign-6R)
+Instant Ability—Blood Attachment
+Attach to target weapon you control. Remove target ally in a graveyard from the game. <p> Ongoing: Attached weapon has +ATK equal to the ATK of that removed ally.
+Runetotem Guardian, 1, Horde (Reign-111C)
+Ally—Tauren Druid, 2 [Melee] / 2 Health
+Protector (This ally may exhaust to become the defender when an opposing hero or ally attacks.) <p> This ally can't attack.
+Savage Beatdown, 4 (Reign-67C)
+Basic Ability
+Target ally has +5 ATK and Smash this turn. (If that ally would deal more than fatal combat damage to a defending ally, it deals the rest to that ally's controller's hero.)
+Savage Combat, 2, Rogue (Reign-41R)
+Basic Ability—Combat
+Combat Talent (You can't put Assassination Talents or Subtlety Talents in your deck.) <p> This turn, when your hero deals combat damage to a hero, it also deals that much melee damage to each opposing ally.
+Savage Wrathguard, 3 (Reign-151C)
+Monster Ally—Wrathguard Demon, 3 [Melee] / 3 Health
+Smash (If this ally would deal more than fatal combat damage to a defending ally, it deals the rest to that ally's controller's hero.)
+Scheming Watcher, 2 (Reign-152C)
+Monster Ally—Floating Eye Demon, 2 [Shadow] / 2 Health
+When this ally enters play, you may draw two cards. If you do, put two cards from your hand on top of your deck in any order.
+Scroll of Town Portal, 1, DkDrHuMaPaPrRoShLoWa (Reign-180C)
+Equipment—Item
+[Basic] (1), Destroy this item >>> Put target ally you control into its owner's hand.
+Seres, Timewalker Assassin, 5, Horde (Reign-112U)
+Ally—Blood Elf Rogue, 3 [Melee] / 2 Health
+When this ally enters play and when she is revealed from your deck, you may destroy target equipment.
+Shadows from Beyond, 4, Priest (Reign-35U)
+Basic Ability—Shadow
+Warp (As this ability is revealed from your deck, you may remove it from the game. If you do, you may play it immediately without paying its cost.) <p> Your hero deals 3 shadow damage to target ally. If fatal damage is dealt this way, its controller chooses and discards a card.
+Shattered Hand Cutthroat, 2, Horde (Reign-113C)
+Ally—Orc Rogue, 3 [Melee] / 2 Health
+When this ally attacks, you may exhaust target armor.
+Sister of Seduction, 3 (Reign-153C)
+Monster Ally—Succubus Demon, 3 [Shadow] / 2 Health
+When this ally is destroyed, Portal. (Reveal the top three cards of your deck. You may put a revealed Demon ally with cost less than this ally's cost into play. Put the remaining cards on the bottom of your deck.)
+Sixto the Earth-Blessed, 4, Horde (Reign-114R)
+Ally—Tauren Shaman, 2 [Nature] / 6 Health
+Tribe: When this or another Tauren ally enters play under your control, you may complete target quest you control without paying its cost.
+Smoke Screen, 2, Rogue (Reign-42U)
+Instant Ability—Subtlety
+Your hero has Elusive and Spellshield this turn.
+Snare from Beyond, 4, Druid (Reign-13U)
+Basic Ability—Balance Attachment
+Warp (As this ability is revealed from your deck, you may remove it from the game. If you do, you may play it immediately without paying its cost.) <p> Attach to target ability, ally, or equipment and exhaust it. <p> Ongoing: Attached card can't ready during its controller's ready step.
+Sogoridon the Savage, 7 (Reign-154U)
+Monster Ally—Pit Lord Demon, 7 [Melee] / 7 Health
+Monster Hero Required <p> This ally has +7 / +7 while an opponent controls a [Horde] or [Alliance] hero.
+Soul Warding, 3, Priest (Reign-36R)
+Basic Ability—Discipline Attachment
+Discipline Talent (You can't put Holy Talents or Shadow Talents in your deck.) <p> Attach to target ally. <p> Ongoing: Attached ally can't be destroyed.
+Soulbond, 4, Warlock (Reign-54U)
+Instant Ability—Demonology Attachment
+Attach to target Demon ally. <p> Ongoing: If your hero would be dealt damage, it's dealt to attached ally instead.
+Splintered Thought, X, Priest (Reign-37R)
+Basic Ability—Shadow
+Remove the top X cards of target opponent's deck from the game. You may put an ally with cost X or less removed this way into play under your control.
+Spook, 1, Priest (Reign-38C)
+Instant Ability—Shadow
+Target player puts an ally he controls into its owner's hand.
+Staff of Silence, 3, DrMaPrShLo (Reign-187U)
+Equipment—2H Weapon—Staff, Melee (1), 1 [Arcane], 4 Strike
+When an opponent plays an ability, add a silence counter to this weapon. <p> Opponents pay (1) more to play abilities for each silence counter on this weapon.
+Stormwind Recruit, 3, Alliance (Reign-91C)
+Instant Ally—Human Warrior, 3 [Melee] / 1 Health
+Protector (This ally may exhaust to become the defender when an opposing hero or ally attacks.)
+Sunwalker Lighthorn, 6, Horde (Reign-115C)
+Ally—Tauren Paladin, 4 [Holy] / 8 Health
+Tactical Mastery, 2, Warrior (Reign-60R)
+Instant Ability—Protection
+Opposing heroes and allies must attack this turn if able. <p> When an opponent proposes a combat this turn, you may change the proposed defender. (It must be a legal choice for the attacker.)
+Tempest Elemental, 4, Shaman (Reign-48U)
+Monster Ally—Air Elemental, Pet (1), 5 [Nature] / 5 Health
+At the start of your turn, put an ally you control into its owner's hand.
+Temporal Shift, 1, Mage (Reign-26C)
+Instant Ability—Arcane
+Remove target defending ally from combat. It has Elusive this turn. (It can't be attacked.)
+Terror Hound, 1 (Reign-155C)
+Monster Ally—Void Terror Demon, 1 [Melee] / 2 Health
+When this ally enters play, you may switch the ATK and [Health] of target ally this turn.
+Terror of the Tides (Reign-195C)
+Quest
+Pay (3) to complete this quest. <p> Reward: Reveal the top five cards of your deck. Put a revealed ability, ally, or equipment with cost 3 or more into your hand and the rest on the bottom of your deck.
+Terrorguard Detonator, 4 (Reign-156C)
+Monster Ally—Terrorguard Demon, 4 [Shadow] / 2 Health
+When this ally enters play, you may destroy another ally you control. If you do, destroy target ally.
+The Founding of Durotar, Horde (Reign-190U)
+Quest
+Pay (2) to complete this quest. <p> Reward: Draw two cards, then discard a card at random.
+The Invasion of Kalimdor (Reign-191C)
+Quest
+Pay (3) to complete this quest. <p> Reward: Reveal the top five cards of your deck. Put a revealed ability, ally, or equipment with cost 3 or less into your hand and the rest on the bottom of your deck.
+The Scourge of Lordaeron (Reign-194C)
+Quest
+Pay (1) to complete this quest. <p> Reward: Remove all cards in target player's graveyard from the game.
+The Widow Deadsie, 3, Alliance (Reign-93R)
+Ally—Human Priest, 4 [Holy] / 3 Health
+Unity: While you control three or more Human allies, prevent all damage that would be dealt to this ally.
+Thunder Hawk, 4 (Reign-157C)
+Monster Ally—Hawk Beast, 4 [Melee] / 3 Health
+Stealth (This ally can't be protected against.)
+Thundercrash, 1, Warrior (Reign-61C)
+Instant Ability—Protection
+Your hero deals 1 melee damage to target hero or ally. A character dealt damage this way has -1 ATK this turn.
+Thunderhorn Wildwalker, 6, Horde (Reign-116C)
+Ally—Tauren Hunter, 2 [Ranged] / 7 Health
+Long-Range (Defenders deal no combat damage to this character.)
+Torrid Abyssal, 4 (Reign-158C)
+Monster Ally—Abyssal Demon, 6 [Fire] / 2 Health
+Torturous Poison, 1, Rogue (Reign-43R)
+Basic Ability—Assassination Poison Attachment
+Attach to target hero or ally that was dealt combat damage by your hero this turn. <p> Ongoing: At the start of your turn, add a poison counter to this ability. Then, your hero deals 1 nature damage to attached character for each poison counter on this ability.
+Totem from Beyond, 4, Shaman (Reign-49U)
+Ability Ally—Elemental, Fire Totem (1), 0 [Fire] / 3 Health
+Warp (As this Totem is revealed from your deck, you may remove it from the game. If you do, you may play it immediately without paying its cost.) <p> Ongoing: At the start of your turn, this Totem deals 2 fire damage to target opposing hero or ally.
+Track from Beyond, 3, Hunter (Reign-19U)
+Instant Ability—Survival
+Warp (As this ability is revealed from your deck, you may remove it from the game. If you do, you may play it immediately without paying its cost.) <p> Look at the top four cards of your deck. Put one into your hand and the rest on the bottom of your deck.
+Unleash the Beasts, 9, Hunter (Reign-20R)
+Basic Ability—Beast Mastery
+Ongoing: When this ability enters play, reveal the top five cards of your deck. Put any number of revealed Pet and/or Beast allies into play, and the rest on the bottom of your deck. <p> You can control any number of Pets. <p> Pet and Beast allies you control have Ferocity and Smash.
+Valik, Timewalker Sharpshooter, 2, Horde (Reign-117U)
+Ally—Undead Hunter, 2 [Ranged] / 2 Health
+When this ally enters play and when he is revealed from your deck, target friendly ally has +2 ATK this turn.
+Varimathras, Dreadlord Insurgent, 5 (Reign-159R)
+Monster Ally—Dreadlord Demon, Varimathras (1), 3 [Shadow] / 4 Health
+Monster Hero Required <p> When Varimathras enters play, Portal. <p> If you would reveal three cards with a Portal power, reveal six cards instead.
+Vilegut, 3, Death Knight (Reign-7R)
+Monster Ally—Abomination, Pet (1), 3 [Melee] / 3 Health
+Protector <p> This ally has +1 / +1 for each ally in opposing graveyards.
+Void Brute, 4 (Reign-160C)
+Monster Ally—Voidwalker Demon, 1 [Shadow] / 6 Health
+Opposing heroes and allies can attack only this ally if able.
+Wand of Mana Stealing, 4, MaPrLo (Reign-188U)
+Equipment—Weapon—Wand, Ranged (1), 1 [Shadow], 4 Strike
+When your hero deals combat damage with this weapon to a hero, that hero's controller chooses and discards a card and you draw a card.
+Warden Maiev, 10, Alliance (Reign-92E)
+Ally—Night Elf Rogue, Maiev (1), 5 [Ranged] / 1 Health
+Elusive, Ferocity, Long-Range, Protector, Spellshield, Stealth <p> Haste X, where X is the highest cost among allies you controlled that dealt damage to an opposing hero this turn.
+Warsong Deadblade, 3, Horde (Reign-118C)
+Ally—Orc Death Knight, 5 [Shadow] / 2 Health
+Wild Harmony, 4, Druid (Reign-14C)
+Instant Ability—Balance
+Choose one: Your hero deals 4 arcane damage to target hero or ally; or your hero heals 4 damage from target hero or ally.
+Will from Beyond, 5, Death Knight (Reign-8U)
+Basic Ability—Blood
+Warp (As this ability is revealed from your deck, you may remove it from the game. If you do, you may play it immediately without paying its cost.) <p> Ongoing: Your hero has +10 [Health] and Protector.
+Winterhoof Frostheart, 2, Horde (Reign-119C)
+Ally—Tauren Death Knight, 1 [Frost] / 4 Health
+Tribe: When this or another Tauren ally enters play under your control, target opposing ally has -1 ATK this turn.
+Zalekor the Ferocious, 6 (Reign-161R)
+Monster Ally—Doomguard Demon, 4 [Melee] / 3 Health
+Ferocity <p> When this ally enters play, Portal. <p> When a non-token ally enters play under your control, if you didn't play it from your hand, it has Ferocity this turn.
+Zealotry, 3, Paladin (Reign-32R)
+Basic Ability—Retribution
+Retribution Talent (You can't put Holy Talents or Protection Talents in your deck.) <p> Ongoing: Heroes and weapons you control have Sentinel. (When each one exhausts for the first time each turn, ready it.)
+Zhar'doom, 3, Warlock (Reign-55R)
+Monster Ally—Felhunter Demon, Pet (1), 3 [Shadow] / 3 Health
+(1), Remove three ability cards in your graveyard from the game >>> This ally deals 3 shadow damage to target hero or ally and heals 3 damage from your hero.

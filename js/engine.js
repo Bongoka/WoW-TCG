@@ -375,9 +375,11 @@ function hpOf(s, c) {
     if (c.id === 189 && alliesOf(p).length >= 4) v += 2;                                  // Kailis
     if (c.id === 241 && alliesOf(p).length === 1) v += 3;                                 // Halnar
     if (c.id === 261) v += faceDownRes(p);                                                // Tewa
-    if (STAT_SET.length) { const o = statSetOf(s, c, 'hp'); if (o !== null) return o; }   // Marundal / Windstriker Larun (Set honor)
+    if (STAT_SET.length) { const o = statSetOf(s, c, 'hp'); if (o !== null) v = o; }     // Marundal / Windstriker Larun (Set honor)
+    for (const f of HP_MULT) v *= f(s, c) || 1;                                           // "Double the [Health] of all friendly allies" (Power Word: Bravery, Reign) – nach allen +N
     return v;
 }
+const HP_MULT = [];   // (s, Ally) => Faktor (2 = verdoppeln)
 const DEF_MULT = [];   // (s, Rüstung) => Faktor (2 = verdoppeln), nach allen +N
 function defOf(s, a) {
     let v = a.b ? a.b.def || 0 : a.def || 0;
@@ -1635,6 +1637,7 @@ function isInstantFor(s, p, card) {
     if (card.type === 'Ally' && pes(s, p.id, 'alliesInstant').some(m => !m.used)) return true; // The Fare of Lar'korwi
     if (card.isPet && pes(s, p.id, 'petsInstant').length) return true;                     // Bildros Nullvoid (Set 6)
     if (card.type === 'Ally' && auraAny(s, 'allyInstant', p.id, card)) return true;          // Magistrix Oleinas (Set 6)
+    if (card.type === 'Ally' && pes(s, p.id, 'typeInstant').some(m => hasType(card, m.t))) return true;   // Mulgore (Reign): "Tauren allies in your hand are Instant this turn until you play a Tauren ally"
     if (card.type === 'Ability' && auraAny(s, 'abilityInstant', p.id, card)) return true;   // Concentration Aura (Set honor)
     if (INSTANT_EXTRA.some(f => f(s, p, card))) return true;                                  // Warbringer (Set icecrown)
     return false;
@@ -1916,9 +1919,41 @@ function canPlayImmediately(s, pid, card, o = {}) {
 // card: Karteninstanz, schon aus ihrer Zone genommen; o.free = ohne Kosten (X = 0), o.fromDeck = Besitzer-ID (Abbruch: zurück oben aufs Deck)
 function playImmediately(s, pid, card, o = {}) {
     s.chainPrep = { kind: 'card', pl: pid, card, x: card.xCost && o.free ? 0 : null, mode: null, targets: null, extra: {}, firstTarget: null,
-        altPaid: !!o.free, altAsked: !!o.free, fromDeck: o.fromDeck || undefined };
+        altPaid: !!o.free, altAsked: !!o.free, fromDeck: o.fromDeck || undefined, fromRfg: o.fromRfg || undefined };   // fromRfg: Abbruch → zurück ins RFG (Warp)
     q(s, { op: 'call', k: 'E:prepItem', a: {} });
 }
+// ---------------------------------------------------------------- Karten aus dem Deck aufgedeckt (Reign of Fire)
+// Aufrufen, sobald Karten oben vom Deck von pid aufgedeckt wurden (ids schon aus dem Deck genommen, ids[0] = oberste).
+// 1) "When this ally … is revealed from your deck" (CR 703.3a: Kraft nur aktiv, solange die Karte im Deck aufgedeckt ist): FX[id].revealed(s, pid)
+// 2) Warp (CR-Glossar): "As this card is revealed from your deck, you may remove it from the game. If you do, you may play it immediately
+//    without paying its cost." – sofort entscheiden (vor dem Rest des Links); gespielt kommt die Karte über den auflösenden Link (playImmediately).
+// Ohne Warp-Karte: false (Aufrufer macht synchron weiter). Mit Warp-Karte: true – die Fortsetzung then {k, a} bekommt a.ids = übrige Karten.
+function warpOk(s, pid, id) { return !!(FX[id] && FX[id].warp) || pes(s, pid, 'warpDeck').length > 0; }
+function deckRevealed(s, pid, ids, src, then) {
+    ids.forEach(id => { if (FX[id] && FX[id].revealed) FX[id].revealed(s, pid, id); });
+    const w = ids.map((id, i) => i).filter(i => warpOk(s, pid, ids[i]));
+    if (!w.length || !then) return false;
+    s.warpRev = { pid, ids: ids.slice(), out: [] };
+    w.forEach(i => { const c = CARDS[ids[i]], can = !canPlayImmediately(s, pid, makeCardInst(ids[i], false, pid), { free: true });
+        ask(s, { pid, prompt: tr`Warp: ${c.name} aus dem Spiel entfernen? (Danach darfst du sie sofort ohne Kosten spielen.)`, src: c.name, show: [ids[i]],
+            opts: [{ label: tr('Entfernen'), v: 1, ai: can ? 2 : 0 }, { label: tr('Nicht entfernen'), v: 0, ai: 1 }], k: 'E:warpRemove', a: { pid, i, id: ids[i] } }); });
+    q(s, { op: 'call', k: 'E:warpDone', a: { then } });
+    return true;
+}
+EK.warpRemove = (s, a, v) => {
+    const w = s.warpRev; if (!v || !w) return;
+    const p = getPlayer(s, a.pid), c = makeCardInst(a.id, false, p.deckOwner || a.pid);
+    w.out.push(a.i); p.removed.push(c); L(s, tr`Warp: ${c.name} wird aus dem Spiel entfernt.`, '', a.pid);
+    if (canPlayImmediately(s, a.pid, c, { free: true })) return;
+    ask(s, { pid: a.pid, prompt: tr`Warp: ${c.name} sofort ohne Kosten spielen?`, src: c.name, show: [a.id], opts: [{ label: tr('Spielen'), v: 1, ai: 2 }, { label: tr('Nicht spielen'), v: 0, ai: 1 }], k: 'E:warpPlay', a: { pid: a.pid, uid: c.uid, own: !!(FX[a.id] && FX[a.id].warp) } });
+};
+EK.warpPlay = (s, a, v) => {
+    if (!v) return; const p = getPlayer(s, a.pid), i = p.removed.findIndex(c => c.uid === a.uid); if (i < 0) return;
+    const c = p.removed[i]; if (canPlayImmediately(s, a.pid, c, { free: true })) return;
+    if (!a.own) { const m = pes(s, a.pid, 'warpDeck')[0]; if (m) s.pe.splice(s.pe.indexOf(m), 1); }   // Call of C'Thun: "until you use a Warp power that was granted this way"
+    p.removed.splice(i, 1); playImmediately(s, a.pid, c, { free: true, fromRfg: a.pid });
+};
+EK.warpDone = (s, a) => { const w = s.warpRev; s.warpRev = null; const ids = w ? w.ids.filter((x, i) => !w.out.includes(i)) : []; callK(s, a.then.k, { ...a.then.a, ids, warpOut: w ? w.out : [] }); };   // warpOut: Positionen (in den ursprünglich aufgedeckten Karten), die Warp entfernt hat
 function startPlay(s, p, a) {
     const src = playSource(s, p, a); const card = src.card;
     const it = { kind: 'card', pl: p.id, card, x: a.x, mode: a.mode, targets: a.targets ? a.targets.map(t => [...t]) : null, extra: {}, firstTarget: a.firstTarget || null };
@@ -2173,7 +2208,7 @@ function resolveCard(s, it) {
         // "entered" (Zustand beim Eintreten, kein Auslöser) wurde bisher nur bei Fähigkeiten aufgerufen – Allies und Ausrüstung
         // bekamen es nie (Fist of the Deity +2 ATK, Reaper of Dark Souls X Zähler, Millhouse Manastorm …; fand die Kartenprüfung)
         if (f.entered) f.entered(s, c, p.id, it);
-        evt(s, 'allyEnters', { uid: c.uid, pid: p.id });
+        evt(s, 'allyEnters', { uid: c.uid, pid: p.id, fromHand: !it.fromGy && !it.fromRfg && !it.fromDeck });   // fromHand: Zalekor (Reign) "if you didn't play it from your hand"
         if (f.enter) asTrigger(s, c, p.id, () => f.enter(s, c, p.id, it));
         return;
     }
@@ -2201,7 +2236,7 @@ EK.placeAbility = (s, a) => {
             c.isTotem = true; c.b = c.b || {}; c.b.hp = c.totemHp; c.hp = c.totemHp; c.b.atk = 0; c.atk = 0;
             p.allies.push(c);
             
-            evt(s, 'allyEnters', { uid: c.uid, pid: p.id });
+            evt(s, 'allyEnters', { uid: c.uid, pid: p.id, fromHand: !it.fromGy && !it.fromRfg && !it.fromDeck });
             const tf = fx(c);
             if (tf.enterCounters) c.counters = { ...(c.counters || {}), ...tf.enterCounters };
             if (tf.enterTrig) asTrigger(s, c, p.id, () => tf.enterTrig(s, c, p.id, it));    // "When this ability enters play, …"
@@ -2643,7 +2678,7 @@ function dmgApply(s, st) {
         if (src && src.type === 'Hero' && dtHas(st, 'Fire')) addPE(s, ctrlOf(s, src), { k: 'heroFire' });   // Eye of Flame
         if (st.dt) addTM(t, { k: 'dealtDt', dt: st.dt, turn: s.turn });
         if (st.dt2) addTM(t, { k: 'dealtDt', dt: st.dt2, turn: s.turn });                  // "was dealt fire damage this turn" (Blaize Brightspark, Set 6)
-        if (t.type === 'Hero' && src && src.type === 'Ally' && ctrlOf(s, src) !== tl.pid) addPE(s, ctrlOf(s, src), { k: 'allyHitHero' }); // Torek's Assault
+        if (t.type === 'Hero' && src && src.type === 'Ally' && ctrlOf(s, src) !== tl.pid) addPE(s, ctrlOf(s, src), { k: 'allyHitHero', cost: src.cost || 0 }); // Torek's Assault
         // Zug-Daten für Set 2/3 (Savin, Venomstrike, Thysta, Victory Rush, Incinerate, Tundra MacGrann …)
         s.dmgTurn = s.turn;
         const spid = src ? ctrlOf(s, src) : st.sp;

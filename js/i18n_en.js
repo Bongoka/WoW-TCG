@@ -7029,4 +7029,250 @@ var I18N_EN = {
     "Jingling Bell: „you may play it this turn without paying its cost“ – die aufgedeckte Karte bleibt oben im Deck; Karten oben vom Deck den Rest des Zuges spielbar zu machen, unterstützt die Engine nicht.": "Jingling Bell: \"you may play it this turn without paying its cost\" – the revealed card stays on top of the deck; making cards on top of the deck playable for the rest of the turn is not supported by the engine.",
     "Krazal the Eggregator: „When this ally is revealed from your deck“ – Aufdecken aus dem Deck ist in der Engine kein einheitliches Ereignis (jede Karte deckt selbst auf); der Auslöser fehlt.": "Krazal the Eggregator: \"When this ally is revealed from your deck\" – revealing from the deck is not a uniform event in the engine (each card reveals on its own); the trigger is missing.",
     'Vile Watcher: oberste Karte von {0} ist {1}.': "Vile Watcher: the top card of {0}'s deck is {1}.",
+    // Reign of Fire, Paket M (cardfx34.js)
+
+
+
+
+
+
+    // Ende Paket M
+
+
+
+
+
+    // Reign of Fire, Paket A (cardfx34.js)
+    "{0} mischt den Friedhof ins Deck.": "{0} shuffles the graveyard into the deck.",
+    "{0} kommt ins Spiel.": "{0} enters play.",
+
+    "Eigener Ally": "Own ally",
+    "Zielkarte auf der Kette": "Target card on the chain",
+    "Zielwaffe, die du kontrollierst": "Target weapon you control",
+    "Ziel-Ally in einem Friedhof": "Target ally in a graveyard",
+    "Ziel-Held oder Ally": "Target hero or ally",
+    "4 Arkanschaden an Held oder Ally": "4 arcane damage to hero or ally",
+    "4 heilen an Held oder Ally": "Heal 4 to hero or ally",
+    "Nurture: ins Spiel bringen und an Held oder Ally anlegen?": "Nurture: Put into play and attach to a hero or ally?",
+    "{0} unterbrechen": "Interrupt {0}",
+    "Disrupting Shot: Fähigkeit des Gegners unterbrechen?": "Disrupting Shot: Interrupt an opponent's ability?",
+    "Fähigkeit, Ally oder Ausrüstung auf der Kette": "Ability, ally, or equipment on the chain",
+    "Phoenix: aus dem Friedhof auf die Hand nehmen?": "Phoenix: Return from your graveyard to hand?",
+    "Ziel-Held": "Target hero",
+    "Spook: Eigenen Ally auf die Hand zurückgeben": "Spook: Return an ally you control to its owner's hand",
+    "Ziel-Held oder Ally (Kampfschaden von deinem Helden diesen Zug)": "Target hero or ally (dealt combat damage by your hero this turn)",
+    "Magnetic Totem: Ziel einer gegnerischen Karte/eines Effekts auf dieses Totem umlenken?": "Magnetic Totem: Redirect a target of an opposing card or effect to this Totem?",
+    "Nicht ändern": "Don't change",
+    "Magnetic Totem: Ziel geändert.": "Magnetic Totem: Target changed.",
+    "{0}: Ziel {1} → Totem": "{0}: target {1} → Totem",
+    "Tempest Elemental: Eigenen Ally auf die Hand zurückgeben": "Tempest Elemental: Return an ally you control to its owner's hand",
+    "Havoc: zurück auf die Hand?": "Havoc: Return to hand?",
+    "3 Schattenschaden + 3 heilen": "3 shadow damage + heal 3",
+    "Zhar'doom: Fähigkeit aus Friedhof entfernen ({0} übrig)": "Zhar'doom: Remove ability from graveyard ({0} left)",
+
+    // Ende Paket A
+
+
+
+
+
+    // Reign of Fire, Paket B (cardfx34.js)
+
+
+
+
+
+
+    // Ende Paket B
+
+
+
+
+
+    // Reign of Fire, Paket C (cardfx34.js)
+    "Abomination: Karte aus einem Friedhof aus dem Spiel entfernen?": "Abomination: Remove a card in a graveyard from the game?",
+    "Banshee: Banshee zerstören und Kontrolle über einen Verbündeten übernehmen?": "Banshee: Destroy Banshee and gain control of an ally?",
+    "Blackhorn Fearmonger: gegnerischen Helden wählen": "Blackhorn Fearmonger: Choose an opposing hero",
+    "3 Schattenschaden erleiden": "Suffer 3 shadow damage",
+    "{0} auf die Hand zurückgeben": "Return {0} to its owner's hand",
+    "Blackhorn Fearmonger: Verbündeten auf die Hand geben oder 3 Schattenschaden erleiden?": "Blackhorn Fearmonger: Put an ally into its owner's hand or suffer 3 shadow damage?",
+    "Cunning Crypt Fiend: Verbündeten mit ATK 2 oder weniger zerstören?": "Cunning Crypt Fiend: Destroy an ally with ATK 2 or less?",
+    "Darkflame Dreadlord: 2 Schattenschaden an einem Helden verursachen?": "Darkflame Dreadlord: Deal 2 shadow damage to a hero?",
+    "Du brauchst einen Verbündeten, den du zerstören kannst": "You need an ally you can destroy",
+    "Doomguard Invader: Verbündeten zerstören (Zusatzkosten)": "Doomguard Invader: Destroy an ally (additional cost)",
+    "Dreadhound: anderen eigenen Verbündeten zerstören?": "Dreadhound: Destroy another ally you control?",
+    "Dreadhound: Fähigkeit zerstören": "Dreadhound: Destroy an ability",
+    "Anderen eigenen Verbündeten zerstören: Dämonen +2 ATK": "Destroy another ally you control: Demons +2 ATK",
+    "Kein anderer eigener Verbündeter": "No other ally you control",
+    "Anderer eigener Verbündeter": "Other ally you control",
+    "Fel Imp: ins Deck als drittes von oben legen?": "Fel Imp: Put it into your deck third from the top?",
+    "↩ {0} wird drittes von oben ins Deck gelegt.": "↩ {0} is put third from the top of your deck.",
+    "Frostwyrm: 3 Karten aus Friedhöfen entfernen, um 3 Frostschaden zu verursachen?": "Frost Wyrm: Remove three cards in graveyards from the game to deal 3 frost damage?",
+    "Frostwyrm: 1. Karte aus Friedhof entfernen": "Frost Wyrm: Remove 1st card from a graveyard",
+    "Frostwyrm: 2. Karte aus Friedhof entfernen": "Frost Wyrm: Remove 2nd card from a graveyard",
+    "Frostwyrm: 3. Karte aus Friedhof entfernen": "Frost Wyrm: Remove 3rd card from a graveyard",
+    "Frostwyrm: 3 Frostschaden an Held oder Verbündeten": "Frost Wyrm: Deal 3 frost damage to a hero or ally",
+    "Furbolg Champion: Oberste 2 Karten vom Deck eines Spielers in den Friedhof legen?": "Furbolg Champion: Put the top two cards of a player's deck into their graveyard?",
+    "Nein": "No",
+    "Hateful Seductress: Tauren-Verbündeten aus dem Spiel entfernen?": "Hateful Seductress: Remove a Tauren ally from the game?",
+    "Mo'arg Punisher: anderen eigenen Verbündeten zerstören?": "Mo'arg Punisher: Destroy another ally you control?",
+    "Mo'arg Punisher: Ausrüstung zerstören": "Mo'arg Punisher: Destroy an equipment",
+    "2 Monster-Helden/-Verbündete erschöpfen: Ziel erschöpfen": "Exhaust 2 Monster heroes and/or allies: Exhaust a target",
+    "Braucht 2 bereite Monster-Helden/-Verbündete": "Needs 2 ready Monster heroes and/or allies",
+    "Naga Siren: 1. Monster erschöpfen (Kosten)": "Naga Siren: Exhaust 1st Monster (cost)",
+    "Naga Siren: 2. Monster erschöpfen (Kosten)": "Naga Siren: Exhaust 2nd Monster (cost)",
+    "Naga Siren: Held oder Verbündeten erschöpfen": "Naga Siren: Exhaust a hero or ally",
+    "Necromancer: Karte aus einem Friedhof aus dem Spiel entfernen?": "Necromancer: Remove a card in a graveyard from the game?",
+    "Scheming Watcher: 2 Karten ziehen und 2 Karten oben aufs Deck legen?": "Scheming Watcher: Draw 2 cards and put 2 cards from your hand on top of your deck?",
+    "Scheming Watcher: Welche Karte soll ganz oben liegen?": "Scheming Watcher: Which card should be on top?",
+    "Scheming Watcher: Welche Karte soll direkt darunter liegen?": "Scheming Watcher: Which card should be directly below it?",
+    "Terrorguard Detonator: anderen eigenen Verbündeten zerstören?": "Terrorguard Detonator: Destroy another ally you control?",
+    "Terrorguard Detonator: Verbündeten zerstören": "Terrorguard Detonator: Destroy an ally",
+    "Rexxar the Wanderer: Beast-Verbündeten aus dem Deck wählen": "Rexxar the Wanderer: Choose a Beast ally from your deck",
+    "Nichts nehmen": "Take nothing",
+
+    // Ende Paket C
+
+
+
+
+
+    // Reign of Fire, Paket D (cardfx34.js)
+    'Ziel erhält Assault 2 diesen Zug': 'Target gains Assault 2 this turn',
+    'In diesem Zug wurde kein eigener Ally zerstört': 'No friendly ally was destroyed this turn',
+    'Ziel-Held oder Ally': 'Target hero or ally',
+    'In Ressourcenreihe legen (verdeckt, erschöpft)': 'Put into resource row face down and exhausted',
+    'Cloak of Flames: 1 Feuerschaden an ein Ziel-Ally?': 'Cloak of Flames: Deal 1 fire damage to a target ally?',
+    'Namensgleiche Gegner-Allies: -DEF Leben diesen Zug': 'Same-named opposing allies: -DEF health this turn',
+    'Ziel-Ally': 'Target ally',
+    'Allen magischen Schaden diesen Zug verhindern': 'Prevent all magical damage this turn',
+    'Glyph of Omniscience: {0} ziehen? (Dann wird dieses Item zerstört.)': 'Glyph of Omniscience: Draw {0}? (If you do, destroy this item.)',
+    'Oberste Karte aufdecken (ziehen = zerstört dieses Item)': 'Reveal top card (draw = destroy this item)',
+    'Heilendes Schutz-Totem beschwören': 'Summon a healing ward totem',
+    'Keine Schutzmarken': 'No ward counters',
+    'Zerstören: Held heilt 5': 'Destroy: Your hero heals 5',
+    'Gegner millt 3 oder wirft 1 ab': 'Opponent mills 3 or discards 1',
+    'Ziel-Gegner': 'Target opponent',
+    '3 oberste Karten ins Grab legen': 'Put the top 3 cards into the graveyard',
+    '1 Karte abwerfen': 'Discard a card',
+    'Orb of Darkness: 1 Karte abwerfen oder die 3 obersten Karten ins Grab legen?': 'Orb of Darkness: Discard a card or put the top 3 cards of your deck into your graveyard?',
+    'Ziel-Ally erhält Protector diesen Zug': 'Target ally has Protector this turn',
+    'Eigenen Ally auf die Hand zurückgeben': 'Return a friendly ally to hand',
+    'Eigener Ally': 'Friendly ally',
+    'Held aus dem Kampf entfernen (Waffe auf die Hand)': 'Remove your hero from combat (return weapon to hand)',
+    'Dein Held ist nicht im Kampf': 'Your hero is not in combat',
+    "Eternity's End: Karten unter dein Deck legen (gewählt: {0})": "Eternity's End: Put cards on the bottom of your deck (chosen: {0})",
+    'Fertig': 'Done',
+    'Legacy of the Damned: Welchen eigenen Ally zerstören?': 'Legacy of the Damned: Which friendly ally to destroy?',
+    'Du brauchst einen eigenen Ally': 'You need a friendly ally',
+    'Path of the Damned: Welcher Spieler legt die obersten 3 Karten ins Grab?': 'Path of the Damned: Which player puts the top 3 cards of their deck into their graveyard?',
+    'Du selbst': 'Yourself',
+    'The Scourge of Lordaeron: Wessen Friedhof wird komplett aus dem Spiel entfernt?': "The Scourge of Lordaeron: Whose graveyard is removed from the game entirely?",
+    'Dein Friedhof': 'Your graveyard',
+    'Friedhof von {0}': "{0}'s graveyard",
+    '{0} legt {1} Karte(n) ins Grab.': '{0} puts {1} card(s) into the graveyard.',
+    '{0} Karte(n) aus {1}s Friedhof werden aus dem Spiel entfernt.': '{0} card(s) are removed from {1}\'s graveyard from the game.',
+    '{0} legt {1} Karte(n) unter das Deck und zieht {2}.': '{0} puts {1} card(s) on the bottom of the deck and draws {2}.',
+    '{0} nimmt {1} auf die Hand.': '{0} puts {1} into hand.',
+    '👁 {0} deckt auf: {1}': '👁 {0} reveals: {1}',
+    // Ende Paket D
+
+
+
+
+
+    // Reign of Fire (cardfx34.js): Paket M und B
+    'Ziel: Fähigkeit, Ally oder Ausrüstung': 'Target: ability, ally or equipment',
+    'Totem from Beyond: 2 Feuerschaden an gegnerischen Helden oder Ally': 'Totem from Beyond: 2 fire damage to an opposing hero or ally',
+    'Goran: Fähigkeit zerstören?': 'Goran: destroy an ability?',
+    'Komma: gegnerischer Ally -2 ATK in diesem Zug': 'Komma: opposing ally has -2 ATK this turn',
+    'Seres: Ausrüstung zerstören?': 'Seres: destroy an equipment?',
+    'Valik: eigener Ally +2 ATK in diesem Zug': 'Valik: friendly ally has +2 ATK this turn',
+    'Karten im Deck haben Warp (bis einmal genutzt)': 'Cards in your deck have Warp (until used once)',
+    'Zerstören: entfernte Karten ins Spiel': 'Destroy: put removed cards into play',
+    'Nichts entfernt': 'Nothing removed',
+    'Ally im eigenen Friedhof (optional)': 'Ally in your graveyard (optional)',
+    'Ally in gegnerischem Friedhof (optional)': 'Ally in an opposing graveyard (optional)',
+    'Terror Hound: ATK und [Health] eines Ziel-Allys tauschen?': 'Terror Hound: switch the ATK and [Health] of a target ally?',
+    'Ziel: Demon-Ally': 'Target: Demon ally',
+    'Karte abwerfen: Joru verlässt das Spiel bis Zugende': 'Discard a card: Joru leaves play until end of turn',
+    'Joru: Karte abwerfen': 'Joru: discard a card',
+    'Sechs Karten eines Friedhofs entfernen: zurück ins Spiel': 'Remove six cards in a graveyard: return to play',
+    'Kein Friedhof mit sechs anderen Karten': 'No graveyard with six other cards',
+    'Ziel-Spieler legt die oberste Karte in den Friedhof': 'Target player puts the top card into his graveyard',
+    'Ally in einem Friedhof in diesem Zug spielbar': 'Ally in a graveyard playable this turn',
+    '1 Feuerschaden an Ziel-Held oder -Ally': '1 fire damage to target hero or ally',
+    'Goblin Tinker bereit machen': 'Ready Goblin Tinker',
+    'Nicht erschöpft': 'Not exhausted',
+    'Ressource (verdeckt)': 'Resource (face down)',
+    'Frostmourne: Ally aus deinem Friedhof ins Spiel bringen?': 'Frostmourne: put an ally from your graveyard into play?',
+    'Tauren-Allies auf der Hand sind Instant': 'Tauren allies in your hand are Instant',
+    'Weniger als drei Geist-Zähler': 'Fewer than three spirit counters',
+    'Unleash the Beasts: Pet/Beast-Ally ins Spiel bringen?': 'Unleash the Beasts: put a Pet/Beast ally into play?',
+    'Keinen weiteren': 'No more',
+    'Splintered Thought: Ally ins Spiel bringen?': 'Splintered Thought: put an ally into play?',
+    'Einmal je Partie: +4/+4, Smash, Spellshield': 'Once per game: +4/+4, Smash, Spellshield',
+    'Cairne: Ankh-Zähler entfernen und allen Schaden entfernen statt zerstört zu werden?': 'Cairne: remove an ankh counter and remove all damage instead of being destroyed?',
+    'Naisha: Karte benennen': 'Naisha: name a card',
+    'Rokhan: Karte benennen': 'Rokhan: name a card',
+    'Robe of the Magi: die Fähigkeit kopieren?': 'Robe of the Magi: copy the ability?',
+    ' (Hand)': ' (hand)',
+    ' (Deck)': ' (deck)',
+    'Call of Yogg-Saron: entfernte Karte auf die Hand nehmen (statt zu ziehen)': 'Call of Yogg-Saron: put a removed card into your hand (instead of drawing)',
+    'Kein eigener Ally hat in diesem Zug einem gegnerischen Helden Schaden zugefügt': 'No ally you controlled dealt damage to an opposing hero this turn',
+    'Ashenvale Archer: 2 Fernkampfschaden an Ziel-Helden': 'Ashenvale Archer: 2 ranged damage to target hero',
+    '1/1 Human Warrior Token ins Spiel bringen': 'Put a 1/1 Human Warrior token into play',
+    'Nicht genug Gesundheit': 'Not enough health',
+    'Ziel: erleidet diesen Zug +1 Schaden': 'Target is dealt +1 damage this turn',
+    'Huntress: 1 Fernkampfschaden an zweites Ziel?': 'Huntress: 1 ranged damage to a second target?',
+    'Johnny B. Goode: 3 Nahkampfschaden an erschöpftes Ziel?': 'Johnny B. Goode: 3 melee damage to an exhausted target?',
+    'Blackrock Shooter: 4 Fernkampfschaden an gegnerischen Helden': 'Blackrock Shooter: 4 ranged damage to an opposing hero',
+    'Blurg Firekin: Ally aus deinem Friedhof auf die Hand': 'Blurg Firekin: ally from your graveyard into your hand',
+    'Ziel-Orc-Ally erhält Ferocity': 'Target Orc ally gains Ferocity',
+    'Haro Setting-Sun: gegnerischer Ally erhält -1 Gesundheit': 'Haro Setting-Sun: opposing ally has -1 health',
+    'Kurala Deadshot: Oberste Karte des Decks aufdecken?': 'Kurala Deadshot: reveal the top card of your deck?',
+    'Nuada Windwaker: Held oder Ally spielbereit machen?': 'Nuada Windwaker: ready a hero or ally?',
+    'Held oder Ally erschöpfen': 'Exhaust a hero or ally',
+    'Eigene Helden und Allies +2 ATK beim Angriff auf Helden': 'Your heroes and allies +2 ATK while attacking heroes',
+    'Shattered Hand Cutthroat: Rüstung erschöpfen?': 'Shattered Hand Cutthroat: exhaust an armor?',
+    'Sixto the Earth-Blessed: Quest ohne Kosten abschließen?': 'Sixto the Earth-Blessed: complete a quest without paying its cost?',
+    'Winterhoof Frostheart: gegnerischer Ally erhält -1 ATK': 'Winterhoof Frostheart: opposing ally has -1 ATK',
+    'Anub\'arak: aus welchem Friedhof sechs Karten entfernen?': 'Anub\'arak: remove six cards from which graveyard?',
+    '⏳ Counterattack: {0} bekommt nach diesem Zug einen zusätzlichen Zug.': '⏳ Counterattack: {0} takes an additional turn after this one.',
+    'Tactical Mastery: Verteidiger ist jetzt {0}.': 'Tactical Mastery: the defender is now {0}.',
+    'Mass Teleport: {0} aus dem Spiel entfernen?': 'Mass Teleport: remove {0} from the game?',
+    '👁 Feedback: {0} deckt auf: {1}': '👁 Feedback: {0} reveals: {1}',
+    'Feedback: {0} auf die Hand nehmen?': 'Feedback: put {0} into your hand?',
+    'Feedback: {0} kommt auf die Hand.': 'Feedback: {0} goes into the hand.',
+    'Anub\'arak: Karte aus dem Friedhof entfernen (noch {0})': 'Anub\'arak: remove a card from the graveyard ({0} left)',
+    '{0} legt die oberste Karte in den Friedhof.': '{0} puts the top card into the graveyard.',
+    'Corrupted Ashbringer: zerstöre eine eigene Karte (noch {0})': 'Corrupted Ashbringer: destroy a card you control ({0} left)',
+    'Rod of Necromancy: {0} Allies aus dem Friedhof entfernt.': 'Rod of Necromancy: {0} allies removed from the graveyard.',
+    'Rod of Necromancy: {0} kommt auf die Hand.': 'Rod of Necromancy: {0} goes into the hand.',
+    '👁 Unleash the Beasts: {0}': '👁 Unleash the Beasts: {0}',
+    'Splintered Thought: {0} aus dem Spiel entfernt.': 'Splintered Thought: {0} removed from the game.',
+    'Cairne: Ankh-Zähler entfernt – aller Schaden entfernt statt zerstört.': 'Cairne: ankh counter removed – all damage removed instead of being destroyed.',
+    'Ziele (verteile {0} Frostschaden)': 'Targets (divide {0} frost damage)',
+    'Naisha: {0} benannt.': 'Naisha: {0} named.',
+    '{0} wurde von Naisha benannt': '{0} was named by Naisha',
+    'Rokhan: {0} benannt.': 'Rokhan: {0} named.',
+    '{0}: Rasse wählen': '{0}: choose a race',
+    '{0}: {1} gewählt.': '{0}: {1} chosen.',
+    'Lunar Barrage: Ongoing-Fähigkeit erschöpfen ({0} gewählt)?': 'Lunar Barrage: exhaust an Ongoing ability ({0} chosen)?',
+    'Call of Yogg-Saron: Karte verdeckt aus dem Spiel entfernen (noch {0})': 'Call of Yogg-Saron: remove a card from the game face down ({0} left)',
+    'Call of Yogg-Saron: {0} legt {1} Karten in den Friedhof.': 'Call of Yogg-Saron: {0} puts {1} cards into the graveyard.',
+    'Call of Yogg-Saron: {0} nimmt eine entfernte Karte auf die Hand.': 'Call of Yogg-Saron: {0} puts a removed card into the hand.',
+    'Call of Yogg-Saron: {0} kann keine entfernte Karte nehmen – der Held wird zerstört.': 'Call of Yogg-Saron: {0} can\'t take a removed card – the hero is destroyed.',
+    'Alana the Hopebringer: {0} Karten ziehen?': 'Alana the Hopebringer: draw {0} cards?',
+    // Warp (engine.js deckRevealed), Portal (cardfx26.js)
+    'Nicht entfernen': 'Don\'t remove',
+    'Nicht spielen': 'Don\'t play',
+    'Warp: {0} aus dem Spiel entfernen? (Danach darfst du sie sofort ohne Kosten spielen.)': 'Warp: remove {0} from the game? (Then you may play it immediately without paying its cost.)',
+    'Warp: {0} wird aus dem Spiel entfernt.': 'Warp: {0} is removed from the game.',
+    'Warp: {0} sofort ohne Kosten spielen?': 'Warp: play {0} immediately without paying its cost?',
+    '{0}: weiteren Demon-Ally ins Spiel bringen?': '{0}: put another Demon ally into play?',
+    // Reign of Fire: Korrekturen Paket C
+    'Eredar Strategist: anderen eigenen Verbündeten zerstören (Kosten)': 'Eredar Strategist: destroy another ally you control (cost)',
+    'Naga Siren: Monster erschöpfen (Kosten, noch {0})': 'Naga Siren: exhaust a Monster (cost, {0} left)',
+    'Ziel-Held oder -Ally': 'Target hero or ally',
 };
