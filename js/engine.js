@@ -3051,9 +3051,26 @@ function makeToken(s, tokenId, pid, extra = {}) {
         if (f.enter) asTrigger(s, c, pid, () => f.enter(s, c, pid, null));
         return c;
     }
+    if (c.type === 'Ally' && !WA_ADDING) waNote(s, c, pid, extra);
     putIntoPlay(s, c, pid, extra);
     return c;
 }
+// Wild Attunement (Set Ancients): "If one or more token allies with the same type would be put into play under your control, put that many +1 into play instead."
+// Ein Effekt bringt seine Tokens synchron ins Spiel; der erste Token einer Gruppe (Spieler + Typ) stellt einen Schritt vor die Warteschlange,
+// der nach der Gruppe je Wild Attunement einen weiteren gleichen Token ins Spiel bringt (Ersatz-Modifikator, CR 716.1 – zwei Exemplare: +2).
+let WA_ADDING = false;
+const waKey = c => [...(c.allyTypes || []), ...(c.race ? [c.race] : [])].sort().join('/');
+function waNote(s, c, pid, extra) {
+    if (!getPlayer(s, pid).ongoing.some(o => o.id === 24014)) return;
+    const key = waKey(c); if (!key) return;
+    const g = s.waGrp || (s.waGrp = {}), gk = pid + ':' + key; if (g[gk]) return;
+    g[gk] = 1; s.queue.unshift({ op: 'call', k: 'E:waAdd', a: { pid, id: c.id, gk, extra: deepCopy(extra) } });
+}
+EK.waAdd = (s, a) => {
+    if (s.waGrp) { delete s.waGrp[a.gk]; if (!Object.keys(s.waGrp).length) delete s.waGrp; }
+    const n = getPlayer(s, a.pid).ongoing.filter(o => o.id === 24014).length;
+    WA_ADDING = true; try { for (let i = 0; i < n; i++) makeToken(s, a.id, a.pid, deepCopy(a.extra)); } finally { WA_ADDING = false; }
+};
 
 // Forbidden Knowledge: statt zu ziehen eine entfernte Karte wählen
 function fkDraw(s, pid) {

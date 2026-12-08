@@ -65,7 +65,6 @@ Object.assign(CARD_ISSUES, {
     24011: 'Noch nicht umgesetzt (setgen).',   // Lions, Tigers, and Bears
     24012: 'Noch nicht umgesetzt (setgen).',   // Mark of Growth
     24013: 'Noch nicht umgesetzt (setgen).',   // Mark of Malorne
-    24014: 'Noch nicht umgesetzt (setgen).',   // Wild Attunement
     24015: 'Noch nicht umgesetzt (setgen).',   // Wild Seeds
     24016: 'Noch nicht umgesetzt (setgen).',   // Arrowstorm
     24017: 'Noch nicht umgesetzt (setgen).',   // Bear Trap
@@ -325,7 +324,6 @@ FX[24012] = { slots: (s, pid) => [{ label: tr('Ziel-Held'), cands: targetCands(s
 FX[24013] = { slots: slotAlly(tr('Ziel-Ally'), false), resolve: attachTo16, aura: attachAura(2, 3) };
 // Wild Attunement: kommen Token-Allies eines Typs unter deiner Kontrolle ins Spiel, so viele +1
 FX[24014] = {};
-CARD_ISSUES[24014] = 'Wild Attunement: „put that many +1 into play instead“ fehlt – die Engine bringt Tokens einzeln ins Spiel und kennt keine zusammengehörige Gruppe gleichen Typs. Spielt sich wie eine Fähigkeit ohne Text.';
 // Wild Seeds: 1 Natur an bis zu drei Ziel-Allies; je tödlich verletztem ein Treant
 FX[24015] = { slots: (s, pid) => [{ label: tr('Bis zu drei Ziel-Allies'), cands: targetCands(s, pid, { ally: true }), harm: true, min: 0, max: 3 }],
     resolve: (s, it) => { const l = T(it); l.forEach(u => heroDmg(s, it.pl, u, 1, 'Nature', { after: { k: 'E:seeds25', a: { pid: it.pl, u } } })); } };

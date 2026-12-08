@@ -4150,6 +4150,19 @@ function runRuleTests() {
         const ea = getLegalActions(s6, 1).find(x => x.type === 'PLAY_CARD' && x.handIdx === 0); assert(ea, 'Arcane Potency: Evocation nicht spielbar'); act(s6, ea, 1);
         assert(ap.exhausted && p6.ongoing.some(c => c.id === 1050), 'Arcane Potency: nicht als Zahler erschöpft oder Evocation nicht im Spiel');
     });
+    test(326, 'Wild Attunement: Token-Allies gleichen Typs unter deiner Kontrolle – so viele +1 (je Typ eine Gruppe, zwei Exemplare +2, Gegner unberührt)', () => {
+        const cnt = (s, pid, id) => P(s, pid).allies.filter(c => c.id === id).length;
+        const wa = (s, n) => { for (let i = 0; i < n; i++) P(s, 1).ongoing.push(makeCardInst(24014, false, 1)); };
+        const s = fresh(); wa(s, 1);
+        FX[24011].resolve(s, { pl: 1 }); process(s); autoResolve(s);   // Lions, Tigers, and Bears: drei verschiedene Typen
+        assert(cnt(s, 1, 24503) === 2 && cnt(s, 1, 24504) === 2 && cnt(s, 1, 24505) === 2, 'Lions, Tigers, and Bears: nicht je zwei Tokens');
+        const s2 = fresh(); wa(s2, 1); tok25(s2, 1, 'treant', 2); tok25(s2, 2, 'treant', 2); process(s2); autoResolve(s2);
+        assert(cnt(s2, 1, 24501) === 3, 'zwei Treants: nicht drei (' + cnt(s2, 1, 24501) + ')');
+        assert(cnt(s2, 2, 24501) === 2, 'Treants des Gegners verändert');
+        assert(!s2.waGrp, 'Gruppe nicht aufgeräumt');
+        const s3 = fresh(); wa(s3, 2); tok25(s3, 1, 'treant', 2); process(s3); autoResolve(s3);
+        assert(cnt(s3, 1, 24501) === 4, 'zwei Wild Attunements: nicht vier Treants (' + cnt(s3, 1, 24501) + ')');
+    });
     test(323, "Karten oben vom Deck / aus der Ressourcenreihe spielen: The Caverns of Time (Kosten normal, nur solange die Karte oben liegt), Jingling Bell (ohne Kosten), Lor'themar Theron (gegnerische oberste Karte im eigenen Zug, offen), Bloodmage Kael'thas (Ressourcenreihe)", () => {
         const deckAct = (s, o) => getLegalActions(s, 1).find(x => x.type === 'PLAY_CARD' && x.gyUid === 'deck:' + o);
         // The Caverns of Time: Belohnung → Kor Cindervein (3) oben spielbar, mit Kosten; nach dem Ziehen nicht mehr
