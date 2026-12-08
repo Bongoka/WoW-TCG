@@ -147,7 +147,7 @@ function retK(id) {
 }
 // Bear Form: "Destroy this card when you strike with a weapon or play a non-Feral ability."
 const bearOn = {
-    cardPlayed: (s, c, d, pid) => { if (d.pid === pid && d.card.type === 'Ability' && d.card.school !== 'Feral') trig(s, { k: 'destroyOngoing', a: { uid: c.uid, byAbility: true } }); },
+    cardPlayed: (s, c, d, pid) => { if (d.pid === pid && d.card.type === 'Ability' && d.card.school !== 'Feral' && !formKept(s, pid)) trig(s, { k: 'destroyOngoing', a: { uid: c.uid, byAbility: true } }); },
 };
 // "At the start of your turn, your hero deals N <type> damage to attached character"
 function dotOnStart(n, dt) {
@@ -430,7 +430,7 @@ FX[119] = { slots: (s, pid) => [{ label: tr('Eigene Nahkampfwaffe'), cands: me(s
 FX[120] = { slots: slotChar(tr('Ziel'), true), resolve: (s, it) => { it.attachTo = T(it)[0]; }, on: dotOnStart(1, 'Shadow') };
 FX[121] = { slots: slotChar(tr('Ziel'), true), resolve: (s, it) => { it.attachTo = T(it)[0]; },
     on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid && c.attachedTo) trig(s, { id: 121, k: 'agony', a: { uid: c.uid, pid } }); } },
-    k: { agony: (s, a) => { const c = findCharacter(s, a.uid); if (!c || !c.attachedTo) return; c.counters = c.counters || {}; c.counters.agony = (c.counters.agony || 0) + 1; heroDmg(s, a.pid, c.attachedTo, c.counters.agony, 'Shadow'); } } };
+    k: { agony: (s, a) => { const c = findCharacter(s, a.uid); if (!c || !c.attachedTo) return; c.counters = c.counters || {}; c.counters.agony = (c.counters.agony || 0) + 1; heroDmg(s, a.pid, c.attachedTo, c.counters.agony, 'Shadow', { abilityId: 121, abilityUid: c.uid }); } } };   // Quelle: die angehängte Fähigkeit (wie dotOnStart)
 FX[122] = { canPlay: (s, pid) => alliesOf(me(s, pid)).some(a => a.isPet) || tr('Du brauchst ein Pet zum Zerstören'),
     addCost: (s, it) => { const pets = alliesOf(me(s, it.pl)).filter(a => a.isPet); ask(s, { pid: it.pl, prompt: tr('Dark Pact: Welches Pet zerstören?'), src: 'Dark Pact', opts: pets.map(a => ({ label: `${a.name} (ziehe ${a.cost})`, v: a.uid, ai: a.cost })), k: '122:pay', a: {} }); },
     resolve: (s, it) => drawCards(s, me(s, it.pl), it.extra.x || 0),
@@ -752,8 +752,7 @@ FX[330] = { powers: [{ key: 'focal', label: tr('Angehängte Fähigkeit umhängen
     slots: (s, pid) => [{ label: tr('Angehängte Fähigkeit'), cands: abilityInPlay(s, pid, o => !!o.attachedTo && isChar(findCharacter(s, o.attachedTo))), harm: false }],
     resolve: (s, it) => { const t = T1(s, it); if (!t || !t.attachedTo) return; const cands = targetCands(s, it.pl, CH).filter(u => u !== t.attachedTo);
         ask(s, { pid: it.pl, prompt: tr`Inventor's Focal Sword: ${t.name} an wen anhängen?`, src: "Inventor's Focal Sword", opts: cands.map(u => ({ label: targetLabel(s, u, it.pl), v: u, ai: 0 })), k: '330:do', a: { uid: t.uid } }); } }],
-    k: { do: (s, a, v) => { const t = findCharacter(s, a.uid); if (!t) return; const old = findCharacter(s, t.attachedTo); t.attachedTo = v; L(s, tr`${t.name} hängt jetzt an ${nameOf(s, v)}.`);
-            if (t.id === 81) { if (old && locate(s, old.uid).zone === 'party') changeControl(s, old, old.owner); const nt = findCharacter(s, v); if (nt && isAllyCard(nt)) changeControl(s, nt, ctrlOf(s, t)); } } } };
+    k: { do: (s, a, v) => { const t = findCharacter(s, a.uid); if (!t) return; reattachTo(s, t, v); L(s, tr`${t.name} hängt jetzt an ${nameOf(s, v)}.`); } } };
 FX[332] = { powers: [{ key: 'ogre', label: tr('1 Feuerschaden'), act: true, cost: 2, exhaustHero: true, slots: slotChar(tr('Ziel'), true), resolve: (s, it) => { const t = T(it)[0]; if (t) heroDmg(s, it.pl, t, 1, 'Fire', { ability: false }); } }] };
 FX[335] = { powers: [{ key: 'teebu', label: tr('+1 ATK diesen Zug'), cost: 2, resolve: (s, it) => { const w = findCharacter(s, it.src); if (w) addTM(w, { k: 'atk', v: 1, turn: s.turn }); } }] };
 FX[338] = { powers: [{ key: 'twig', label: tr('Ressource zerstören: nächster Schlag (3) billiger'), canUse: (s, pid) => me(s, pid).resources.length > 0 || tr('Keine Ressource'),

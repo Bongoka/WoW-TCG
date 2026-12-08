@@ -11,7 +11,7 @@ const UI = {
     handSeen: new Set(), handFly: new Map(),   // Handkarten, die schon gezeigt wurden / gerade anfliegen (uid -> Startzeit)
     oppSeen: new Set(), oppFly: new Map(),     // dasselbe für die Kartenrücken der CPU-Hand
     resPrev: {}, overFor: null,                // letzter Ressourcen-Zustand je Spieler; Partie, deren Endbildschirm schon lief
-    reset() { this.attacker = null; this.drag = null; }
+    reset() { this.attacker = null; this.sabMode = null; this.drag = null; }
 };
 
 // ---------------------------------------------------------------- Spielfeld-Größe (Zoomstufe im Menü)
@@ -528,6 +528,7 @@ function render() {
     renderPlayerHand(G.p1);
     updateHandAuto(document.getElementById('bot-hand'));
     layoutBoard();
+    markSabotagePlayerZones();
     renderPendingPanel();
     playFxEvents(prevRects);
     syncAim();
@@ -1307,10 +1308,32 @@ function playFxEvents(prevRects) {
 // ---------------------------------------------------------------- Karten im Spiel
 // Sabotage (Set 6): gewählter Angreifer darf dieses Ding (Fähigkeit, Ausrüstung, Ressource, Quest) angreifen → anklickbar
 function markSabotageTarget(node, uid) {
-    const att = UI.attacker && findCharacter(G, UI.attacker); if (!att || !canMain()) return;
+    const att = UI.attacker && findCharacter(G, UI.attacker); if (!att || !canMain() || UI.sabMode !== att.uid) return;
+    if (['Player', 'Hand', 'Deck', 'Graveyard'].includes(sabotageKind(G, att))) return;   // Spieler-Sabotage: eigene Bereiche (markSabotagePlayerZones), nicht der Held
     if (!sabotageTargets(G, att).some(d => d.uid === uid) || validateAction(G, { type: 'ATTACK', attackerUid: att.uid, defenderUid: uid, sabotage: true }, 1)) return;
     node.classList.add('target-pulsing'); node.style.cursor = 'crosshair';
     node.onclick = (e) => { e.stopPropagation(); UI.attacker = null; UI.preStrike = null; humanAct({ type: 'ATTACK', attackerUid: att.uid, defenderUid: uid, sabotage: true }); };
+}
+// Sabotage gegen den gegnerischen SPIELER (Sabotage: Player / Hand / Deck / Graveyard, z. B. Retainer Ryn): Ziel ist nicht der Held,
+// sondern ein eigener Bereich des Gegners – Spielerzeile, Handfächer, Deckanzeige bzw. Friedhofsstapel. Die Engine vertritt den
+// Spieler durch seinen Helden (sabotageTargets), der Held bleibt in der Oberfläche nur normales Angriffsziel.
+function markSabotagePlayerZones() {
+    document.querySelectorAll('.sab-zone').forEach(n => { n.classList.remove('sab-zone', 'target-pulsing'); n.onclick = null; n.style.cursor = ''; n.removeAttribute('data-sab'); });
+    const att = G && UI.attacker && findCharacter(G, UI.attacker); if (!att || !canMain() || UI.sabMode !== att.uid) return;
+    const kind = sabotageKind(G, att), hero = G.p2.hero;
+    if (!['Player', 'Hand', 'Deck', 'Graveyard'].includes(kind)) return;
+    const act = { type: 'ATTACK', attackerUid: att.uid, defenderUid: hero.uid, sabotage: true };
+    if (!sabotageTargets(G, att).some(d => d.uid === hero.uid) || validateAction(G, act, 1)) return;
+    const label = kind === 'Player' ? tr`Spieler ${hero.name}` : kind === 'Graveyard' ? tr`Friedhof von ${hero.name}` : kind === 'Hand' ? tr`Hand von ${hero.name}` : tr`Deck von ${hero.name}`;
+    const byId = id => document.getElementById(id);
+    const zones = kind === 'Player' ? [byId('top-deck-label') && byId('top-deck-label').parentElement]
+        : kind === 'Deck' ? [byId('p2-deck-count') && byId('p2-deck-count').parentElement]
+        : kind === 'Graveyard' ? [byId('p2-deck-stack'), byId('p2-grave-count') && byId('p2-grave-count').parentElement]
+        : [byId('top-hand')];
+    zones.filter(Boolean).forEach(z => {
+        z.classList.add('sab-zone', 'target-pulsing'); z.style.cursor = 'crosshair'; z.dataset.sab = '1'; z.title = tr`${att.name} sabotiert ${label}`;
+        z.onclick = (e) => { e.stopPropagation(); UI.attacker = null; UI.preStrike = null; humanAct(act); };
+    });
 }
 // Gemeinsame Interaktion für jede Karte im Spiel (Held, Ally, Ausrüstung, laufende Fähigkeit)
 // Protector (gedruckt, verliehen oder per Dauereffekt – hasProtector): Schild oben auf der Karte, dreht beim Erschöpfen mit
@@ -1351,7 +1374,7 @@ function decorateInPlay(node, c) {
     // 2) Angriffsziel wählen (nach Klick auf "Angriff")
     else if (UI.attacker && canMain()) {
         const att = findCharacter(G, UI.attacker);
-        if (att && attackTargets(G, att).some(d => d.uid === uid) && !validateAction(G, { type: 'ATTACK', attackerUid: att.uid, defenderUid: uid }, 1)) {
+        if (att && UI.sabMode !== att.uid && attackTargets(G, att).some(d => d.uid === uid) && !validateAction(G, { type: 'ATTACK', attackerUid: att.uid, defenderUid: uid }, 1)) {
             node.classList.add('target-pulsing'); node.style.cursor = 'crosshair';
             node.onclick = (e) => { e.stopPropagation(); doHumanAttack(att.uid, uid, UI.preStrike); };
         }
@@ -1426,10 +1449,17 @@ function weaponSwing(c) {
 // Was ein Klick auf eine eigene Karte tun kann: angreifen (Ziel danach anklicken), mit dieser Waffe angreifen, Kräfte
 function cardActions(c) {
     const out = [];
-    if (canMain() && isChar(c) && canAttackNow(G, c, G.p1))
-        out.push({ label: UI.attacker === c.uid ? tr('Angriff abbrechen') : tr('Angreifen'), cls: 'success', run: () => { UI.attacker = UI.attacker === c.uid ? null : c.uid; UI.preStrike = null; render(); } });
+    if (canMain() && isChar(c) && canAttackNow(G, c, G.p1)) {
+        const canSab = sabotageTargets(G, c).length > 0, canHitNow = attackTargets(G, c).length > 0;
+        if (UI.attacker === c.uid) out.push({ label: tr('Angriff abbrechen'), cls: 'success', run: () => { UI.attacker = null; UI.sabMode = null; UI.preStrike = null; render(); } });
+        else {
+            // Charaktere mit Sabotage: erst wählen, ob normaler Angriff ODER Sabotage (CR: Sabotage-Kampf oder normaler Kampf, 601.1)
+            if (!canSab || canHitNow) out.push({ label: tr('Angreifen'), cls: 'success', run: () => { UI.attacker = c.uid; UI.sabMode = null; UI.preStrike = null; render(); } });
+            if (canSab) out.push({ label: tr('Sabotieren'), cls: 'success', run: () => { UI.attacker = c.uid; UI.sabMode = c.uid; UI.preStrike = null; render(); } });
+        }
+    }
     if (weaponSwing(c))
-        out.push({ label: tr`Mit ${c.name} angreifen`, cls: 'success', run: () => { UI.attacker = G.p1.hero.uid; UI.preStrike = c.uid; render(); } });
+        out.push({ label: tr`Mit ${c.name} angreifen`, cls: 'success', run: () => { UI.attacker = G.p1.hero.uid; UI.sabMode = null; UI.preStrike = c.uid; render(); } });
     usablePowers(c).forEach(pw => {
         const cost = pw.cost === 'X' ? 'X' : (pw.cost || 0);
         out.push({ label: `${pw.flip ? '' : ''}${pw.label}${cost ? ` (${cost})` : ''}`, run: () => humanAct({ type: 'ACTIVATE', srcUid: c.uid, key: pw.key }) });

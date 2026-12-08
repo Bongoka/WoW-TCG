@@ -120,7 +120,7 @@ FX[2043] = { modes: playerModes(-5, 4),
     entered: (s, c, pid, it) => { c.counters = { ...(c.counters || {}), silenced: (it.extra.silenced || []).slice() }; },
     aura: { kw: (s, src, sp, c, k) => (k === 'cantAttack' || k === 'cantProtect') && !!src.counters && (src.counters.silenced || []).includes(c.uid) } };
 FX[2044] = { powers: [{ key: 'molten', label: tr('Fähigkeit im Friedhof entfernen: 1 Feuer an Angreifer'), cost: 1,
-    canUse: (s, pid) => (me(s, pid).graveyard.some(c => c.type === 'Ability') ? true : tr('Keine Fähigkeit im Friedhof')),
+    canUse: (s, pid) => (!s.battle || s.battle.def !== heroOf(s, pid).uid ? tr('Dein Held verteidigt nicht') : me(s, pid).graveyard.some(c => c.type === 'Ability') ? true : tr('Keine Fähigkeit im Friedhof')),
     slots: (s, pid) => [{ label: tr('Angreifer'), cands: targetCands(s, pid, { char: true, filter: c => !!s.battle && s.battle.att === c.uid }), harm: true }],
     payExtra: (s, it) => ask(s, { pid: it.pl, prompt: tr('Molten Armor: Welche Fähigkeit aus dem Friedhof entfernen?'), src: 'Molten Armor', opts: gyCands(s, it.pl, c => c.type === 'Ability').map(u => ({ label: nameOf(s, u), v: u, ai: -(findCharacter(s, u).cost || 0) })), k: '2044:pay', a: {} }),
     resolve: (s, it) => { const t = T(it)[0]; if (t && s.battle && s.battle.def === heroOf(s, it.pl).uid) heroDmg(s, it.pl, t, 1, 'Fire', { ability: false }); } }],
@@ -237,7 +237,7 @@ FX[2088] = { resolve: (s, it) => alliesOf(foe(s, it.pl)).forEach(c => heroDmg(s,
 FX[2089] = { on: { defends: (s, c, d, pid) => { const att = findCharacter(s, d.att); if (d.def === heroOf(s, pid).uid && att && isAllyLike(att)) { const o = ctrlOf(s, att); alliesOf(me(s, o)).forEach(a => exhaust(s, a)); } } } };
 FX[2090] = { slots: slotChar(tr('Ziel'), true), resolve: (s, it) => { it.attachTo = T(it)[0]; }, on: dotOnStart(2, 'Shadow'),
     leave: (s, snap, dest, info) => { if (info.destroyed && snap.attachedTo) pushTrig(s, snap.wasCtrl, 2090, [{ op: 'call', k: '2090:boom', a: { pid: snap.wasCtrl, t: snap.attachedTo } }]); },
-    k: { boom: (s, a) => heroDmg(s, a.pid, a.t, 4, 'Shadow') } };
+    k: { boom: (s, a) => heroDmg(s, a.pid, a.t, 4, 'Shadow', { abilityId: 2090 }) } };   // Schaden mit dieser (andauernden) Fähigkeit
 
 // ============================================================================
 // FÄHIGKEITEN – Krieger

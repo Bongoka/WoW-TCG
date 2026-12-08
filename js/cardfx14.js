@@ -546,7 +546,17 @@ FX[13189] = { strikeLR: true, on: { damaged: (s, c, d, pid) => { const t = findC
 FX[13190] = { on: { strike: (s, c, d, pid) => { if (d.weapon === c.uid && s.activePlayer !== pid) trig(s, { id: 13190, k: 'go', a: { pid } }); } },
     k: { go: (s, a) => mayPick(s, a.pid, tr('Black Ice: 1 Frostschaden?'), 'Black Ice', targetCands(s, a.pid, { char: true }), '13190:do', a), do: (s, a, v) => { if (v) heroDmg(s, a.pid, v, 1, 'Frost', { ability: false, after: { k: 'E:frozen', a: { uid: v } } }); } } };
 const DT8b = ['Arcane', 'Fire', 'Frost', 'Holy', 'Melee', 'Nature', 'Ranged', 'Shadow'];
-FX[13191] = { entered: (s, c, pid) => ask(s, { pid, prompt: tr('Chilly Slobberknocker: Erste Schadensart (+1)'), src: 'Chilly Slobberknocker', opts: DT8b.map(dt => ({ label: dtName(dt), v: dt, ai: dt === 'Frost' ? 2 : 1 })), k: '13191:a', a: { uid: c.uid, pid } }),
+// KI-Wahl der ersten Schadensart (+1): die Art, die die eigenen Karten am meisten verursachen (Charaktere im Spiel mit dieser ATK-Art,
+// Karten in Hand, Deck und Friedhof mit "<art> damage" im Text oder dieser ATK-Art) – vorher pauschal Frost
+function ownDtWeight(s, pid, dt) {
+    const p = me(s, pid), re = new RegExp('\\b' + dt.toLowerCase() + ' damage', 'i');
+    const cd = x => (x && typeof x === 'object') ? CARDS[x.id] || x : CARDS[x];
+    const one = c => c ? ((c.atkType === dt ? 1 : 0) + (re.test(c.text || '') ? 1 : 0)) : 0;
+    let n = [p.hero, ...p.allies, ...p.hero.weapons].reduce((v, c) => v + one(c) * 2, 0);
+    for (const x of [...p.hand, ...p.deck, ...p.graveyard]) n += one(cd(x));
+    return n;
+}
+FX[13191] = { entered: (s, c, pid) => ask(s, { pid, prompt: tr('Chilly Slobberknocker: Erste Schadensart (+1)'), src: 'Chilly Slobberknocker', opts: DT8b.map(dt => ({ label: dtName(dt), v: dt, ai: ownDtWeight(s, pid, dt) })), k: '13191:a', a: { uid: c.uid, pid } }),
     k: { a: (s, a, v) => { const c = findCharacter(s, a.uid); if (!c) return; c.chilly14 = [v]; ask(s, { pid: a.pid, prompt: tr('Chilly Slobberknocker: Zweite Schadensart (-1)'), src: 'Chilly Slobberknocker', opts: DT8b.filter(x => x !== v).map(dt => ({ label: dtName(dt), v: dt, ai: foeDtWeight(s, a.pid, dt) })), k: '13191:b', a }); },
         b: (s, a, v) => { const c = findCharacter(s, a.uid); if (c && c.chilly14) c.chilly14[1] = v; } } };
 DMG_PRE.push((s, o) => { if (!(o.amt > 0) || !o.dt) return; for (const p of [s.p1, s.p2]) for (const w of p.hero.weapons) { if (w.id !== 13191 || !w.chilly14 || !active(s, w)) continue; if (o.dt === w.chilly14[0]) o.amt += 1; else if (o.dt === w.chilly14[1]) o.amt = Math.max(0, o.amt - 1); } });

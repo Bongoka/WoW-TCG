@@ -14,13 +14,17 @@ function gyToDeck(s, pid, uids) {
     p.deck = shuffleDeck(p.deck);
 }
 // Genau n Karten nacheinander wählen (Zusatzkosten "… three allies …"), danach k mit der Liste
-function pickN(s, pid, prompt, src, cands, n, k, a, aiFn) { q(s, { op: 'call', k: 'E:pickN', a: { pid, prompt, src, cands, n, k, a, list: [], ai: aiFn ? 1 : 0 } }); }
+// upTo: "bis zu n Ziele" – der Spieler darf vorher mit "Fertig" aufhören (auch ohne Ziel). Mit harm schadet die Wirkung: die KI wählt nur gegnerische Ziele und hört dann auf.
+function pickN(s, pid, prompt, src, cands, n, k, a, aiFn, o) { q(s, { op: 'call', k: 'E:pickN', a: { pid, prompt, src, cands, n, k, a, list: [], ai: aiFn ? 1 : 0, upTo: !!(o && o.upTo), harm: !!(o && o.harm) } }); }
 EK.pickN = (s, a) => {
     const left = a.cands.filter(u => !a.list.includes(u) && (findCharacter(s, u) || gyCard(s, u)));
     if (a.list.length >= a.n || !left.length) { q(s, { op: 'call', k: a.k, a: a.a, v: a.list }); return; }
-    ask(s, { pid: a.pid, prompt: `${a.prompt} (${a.list.length + 1}/${a.n})`, src: a.src, opts: left.map(u => ({ label: targetLabel(s, u, a.pid), v: u, ai: -((findCharacter(s, u) || {}).cost || 0) })), k: 'E:pickNAdd', a });
+    const aiOf = u => a.harm ? ((findCharacter(s, u) && ctrlOf(s, findCharacter(s, u)) !== a.pid) ? 3 : -5) : -((findCharacter(s, u) || {}).cost || 0);
+    const opts = left.map(u => ({ label: targetLabel(s, u, a.pid), v: u, ai: aiOf(u) }));
+    if (a.upTo) opts.push({ label: tr('Fertig'), v: '__done', ai: 0 });
+    ask(s, { pid: a.pid, prompt: `${a.prompt} (${a.list.length + 1}/${a.n})`, src: a.src, opts, k: 'E:pickNAdd', a });
 };
-EK.pickNAdd = (s, a, v) => q(s, { op: 'call', k: 'E:pickN', a: { ...a, list: [...a.list, v] } });
+EK.pickNAdd = (s, a, v) => { if (v === '__done') { q(s, { op: 'call', k: a.k, a: a.a, v: a.list }); return; } q(s, { op: 'call', k: 'E:pickN', a: { ...a, list: [...a.list, v] } }); };
 const isDemon8 = (s, c) => typeof isDemonS7 === 'function' ? isDemonS7(s, c) : ((c.allyTypes || []).includes('Demon') || /\bDemon\b/.test(c.race || ''));
 // Resistenzen (Set illidan): "<Art> Resistance (Prevent all <art> damage that this ally would be dealt.)"
 // Winter's Icy Embrace (Set icecrown): "Opposing heroes and allies lose and can't have Resistances."
@@ -440,9 +444,9 @@ FX[6153] = { on: { dmg: (s, c, d) => { const t = findCharacter(s, d.tgt); if (d.
 FX[6154] = { enter: (s, c, pid) => trig(s, { id: 6154, k: 'ask', a: { pid } }),
     k: { ask: (s, a) => mustPick(s, a.pid, tr("Flame Bender Ta'jin: Kontrolle über Ziel-Fähigkeit"), "Flame Bender Ta'jin", targetCands(s, a.pid, { ability: true, side: 'enemy' }), '6154:do', a),
         do: (s, a, v) => { const c = findCharacter(s, v); if (!c) return; takeAbility(s, c, a.pid); if (c.attachedTo) mayPick(s, a.pid, tr("Flame Bender Ta'jin: Neu anhängen?"), "Flame Bender Ta'jin", targetCands(s, a.pid, { char: true }).filter(u => u !== c.attachedTo), '6154:re', { uid: c.uid }, () => 0); },
-        re: (s, a, v) => { const c = findCharacter(s, a.uid); if (c && v) c.attachedTo = v; } } };
+        re: (s, a, v) => { const c = findCharacter(s, a.uid); if (c && v) reattachTo(s, c, v); } } };
 // Kontrolle über eine Fähigkeit im Spiel übernehmen (bleibt angehängt, wo sie ist)
-function takeAbility(s, c, pid) { const l = locate(s, c.uid); if (!l || l.pid === pid || l.zone !== 'ongoing') return; const from = me(s, l.pid); from.ongoing.splice(from.ongoing.indexOf(c), 1); me(s, pid).ongoing.push(c); L(s, tr`${me(s, pid).hero.name} übernimmt ${c.name}.`, '', pid); }
+function takeAbility(s, c, pid) { const l = locate(s, c.uid); if (!l || l.pid === pid || l.zone !== 'ongoing') return; const from = me(s, l.pid); from.ongoing.splice(from.ongoing.indexOf(c), 1); me(s, pid).ongoing.push(c); L(s, tr`${me(s, pid).hero.name} übernimmt ${c.name}.`, '', pid); if (CTRL_ATTACH_IDS.includes(c.id)) ctrlAttachApply(s, c); }
 const drawOnReady = id => ({ on: { readied: (s, c, d, pid) => { if (d.uid === c.uid) trig(s, { id, k: 'draw', a: { pid } }); } }, k: { draw: (s, a) => drawCards(s, me(s, a.pid), 1) } });
 FX[6155] = drawOnReady(6155);
 FX[6156] = drawOnReady(6156);

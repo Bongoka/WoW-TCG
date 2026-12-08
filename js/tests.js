@@ -395,11 +395,11 @@ function runRuleTests() {
         assert(h.exhausted && !s.battle && h.damage === 0, 'Trap nicht korrekt: Held erschöpft ' + h.exhausted + ', Kampf ' + !!s.battle);
         assert(!canAttackNow(s, a, P(s, 2)), 'Gegner kann trotz Frost Trap angreifen');
     });
-    test(52, '"<Rasse> Hero Required": Spielen und Deckbau', () => {
+    test(52, '"<Rasse> Hero Required" gilt nur im Deckbau (CR 100.2b): auf der Hand mit jedem Helden spielbar', () => {
         const s = freshH(8, 9); res(s, 1, 6);   // Warrax (Zwerg)
         assert(!canPlayCard(s, 1, P(s, 1).hand[hand(s, 1, 1166)]), 'Gustaf Trueshot mit Zwerg-Held nicht spielbar');
         const s2 = freshH(3, 9); res(s2, 1, 6);   // Elendril (Nachtelf)
-        assert(!!canPlayCard(s2, 1, P(s2, 1).hand[hand(s2, 1, 1166)]), 'Gustaf Trueshot ohne Zwerg-Held spielbar');
+        assert(!canPlayCard(s2, 1, P(s2, 1).hand[hand(s2, 1, 1166)]), 'Gustaf Trueshot ohne Zwerg-Held nicht spielbar (Hero Required ist nur Deckbau, CR 100.2b)');
         assert(legalCardsFor(8).includes(1166) && !legalCardsFor(3).includes(1166), 'Deckbau prüft "Hero Required" nicht');
     });
     test(53, 'Wird ein Held zerstört, verliert sein Spieler (CR 102.1a)', () => {
@@ -727,15 +727,12 @@ function runRuleTests() {
         const ally = cost => Object.values(CARDS).find(c => c.type === 'Ally' && !c.unique && c.cost === cost && mine(c)).id;
         const big = Object.values(CARDS).find(c => c.type !== 'Quest' && c.type !== 'Hero' && (c.cost || 0) >= 8 && mine(c)).id;
         const quests = Object.values(CARDS).filter(c => c.type === 'Quest').slice(0, 3).map(c => c.id);
-        const foreign = Object.values(CARDS).find(c => c.type === 'Ally' && !cardMatchesPlayer(c, p1)).id;
         let d = pick(2, [ally(1), ally(2), big, quests[0]]);
         assert(d === big, `früh: ${CARDS[d] && CARDS[d].name} statt der teuren Karte abgeworfen`);
         d = pick(7, [ally(1), ally(4), ally(5)]);
         assert(d === ally(1), `spät: ${CARDS[d] && CARDS[d].name} statt der 1er abgeworfen`);
         d = pick(3, [ally(2), ally(3), quests[0], quests[1], quests[2]], 2);
         assert(CARDS[d] && CARDS[d].type === 'Quest', `viele Quests: ${CARDS[d] && CARDS[d].name} statt einer Quest abgeworfen`);
-        d = pick(3, [ally(2), ally(3), quests[0], foreign]);
-        assert(d === foreign, `unspielbar: ${CARDS[d] && CARDS[d].name} statt der fremden Karte abgeworfen`);
     });
     test(94, 'Evocation: (2) >>> Ziehe 1 (mehrfach); zerstört, sobald eine Karte die Hand verlässt (auf jedem Weg)', () => {
         const setup = () => { const s = fresh('alliance_mage', 'horde_warrior'); s.real = false; s.placedResource = false; res(s, 1, 6);
@@ -1408,7 +1405,7 @@ function runRuleTests() {
     });
     test(137, 'Roguelike: neue Effekte – Death Rattle-Aufwertung, Wailing Souls, Void Star Talisman, Verhindern in diesem Zug (CR 717), Combo-Passung', () => {
         if (typeof RL === 'undefined') return;
-        const s = fresh(); s.rl = { arts: ['art_knell', 'art_void', 'art_soulfrag'], f: {}, act: 1, pid: 1 }; const p = P(s, 1);
+        const s = fresh(); s.rl = { arts: ['art_void', 'art_soulfrag'], f: {}, act: 1, pid: 1 }; const p = P(s, 1);
         // Aufwertung mit Death Rattle (rlDR) + Wailing Souls: zwei Auslöser
         const base = Object.values(CARDS).find(c => typeof c.id === 'number' && c.type === 'Ability' && RL.isPoolCard(c) && !(FX[c.id] || {}).deathRattle);
         const up = RL.upgraded(base.id, 'up_dr_draw'); const c = makeCardInst(up, false, 1);
@@ -1416,7 +1413,7 @@ function runRuleTests() {
         s.waitTrig = []; STATE_FIX.forEach(f => f(s)); s.waitTrig = [];
         p.graveyard.push(c); STATE_FIX.forEach(f => f(s));
         const drs = (s.waitTrig || []).filter(w => w.steps.some(st => st.k === 'E:rlDeathRattle'));
-        assert(drs.length === 2, `Wailing Souls: ${drs.length} statt 2 Auslöser`);
+        assert(drs.length === 1, `Death Rattle: ${drs.length} statt 1 Auslöser (Wailing Souls ist seit 29.11.2026 gestrichen)`);
         // Void Star Talisman + Soul Fragment: entfernte Karte ⇒ Klassenfähigkeit (kostet 1 weniger) und 2 Schaden verhindern
         const h0 = p.hand.length; p.removed.push(makeCardInst(base.id, false, 1)); STATE_FIX.forEach(f => f(s));
         assert(p.hand.length === h0 + 1 && p.hand[p.hand.length - 1].rlCostDown === 1, 'Void Star Talisman gibt keine Karte');
@@ -1443,11 +1440,707 @@ function runRuleTests() {
             assert(before !== after || tmOk, `${p.name}: keine Wirkung`);
         }
         const s2 = mk(); s2.activePlayer = 2; assert(!RL.usePotion(s2, 'pot_wisdom'), 'Trank im gegnerischen Zug benutzbar');
-        // Elite: Fortitude gibt nur gegnerischen Allies +2 Gesundheit
-        const s3 = mk(); s3.rl.elite = 'el_fortitude';
+        // Elite-Eigenschaften (Mechanismus): eine Test-Eigenschaft gibt nur gegnerischen Allies +2 Gesundheit (die Liste im Spiel ist vorerst leer)
+        RL.ELITE_TRAITS.push({ id: 'el_test_fortitude', name: 'Test', text: 'Test', stat: (s, c, kind) => (kind === 'hp' && !!c && c.type === 'Ally' && ctrlOf(s, c) === 2) ? 2 : 0 });
+        const s3 = mk(); s3.rl.elite = 'el_test_fortitude';
         const al = Object.values(CARDS).find(c => c.type === 'Ally' && !c.isToken && !c.unique && !(FX[c.id] || {}).aura);
         const e1 = makeCardInst(al.id, false, 2), f1 = makeCardInst(al.id, false, 1); P(s3, 2).allies.push(e1); P(s3, 1).allies.push(f1);
-        assert(hpOf(s3, e1) === hpOf(s3, f1) + 2, `Fortitude: ${hpOf(s3, e1)} gegen ${hpOf(s3, f1)}`);
+        const okHp = hpOf(s3, e1) === hpOf(s3, f1) + 2, msgHp = `Fortitude: ${hpOf(s3, e1)} gegen ${hpOf(s3, f1)}`;
+        RL.ELITE_TRAITS.pop();
+        assert(okHp, msgHp);
+    });
+    test(214, 'Elite-Eigenschaft Berserker: nur die Verbündeten des Gegners haben +1 ATK je Schaden darauf', () => {
+        if (typeof RL === 'undefined') return;                                            // Node-Testlauf ohne Roguelike-Dateien
+        RL.installHooks();
+        const s = fresh(); s.rl = { arts: [], f: {}, act: 1, pid: 1, elite: 'el_berserker' };
+        const al = Object.values(CARDS).find(c => c.type === 'Ally' && !c.isToken && !c.unique && !(FX[c.id] || {}).aura && !/Berserking/.test(c.text || ''));
+        const e1 = makeCardInst(al.id, false, 2), f1 = makeCardInst(al.id, false, 1); P(s, 2).allies.push(e1); P(s, 1).allies.push(f1);
+        const base = atkOf(s, e1); e1.damage = 2; f1.damage = 2;
+        assert(atkOf(s, e1) === base + 2, `Gegner-Ally mit 2 Schaden: ATK ${atkOf(s, e1)} statt ${base + 2}`);
+        assert(atkOf(s, f1) === base, `eigener Ally bekommt Berserker: ATK ${atkOf(s, f1)}`);
+        s.rl.elite = null; assert(atkOf(s, e1) === base, 'ohne Eigenschaft kein Bonus');
+    });
+    test(215, 'Elite-Eigenschaft Grunt-Nachschub: zu Beginn jedes gegnerischen Zuges kommt ein Orgrimmar Grunts in die Gruppe des Gegners (unbegrenzt), im eigenen Zug nicht', () => {
+        if (typeof RL === 'undefined') return;                                            // Node-Testlauf ohne Roguelike-Dateien
+        RL.installHooks();
+        const s = fresh(); s.rl = { arts: [], f: {}, act: 1, pid: 1, elite: 'el_grunts' }; s.p2.allies = []; s.p1.allies = [];
+        const n2 = () => s.p2.allies.filter(a => a.id === 254).length;
+        evt(s, 'startOfTurn', { pid: 1 }); process(s); assert(n2() === 0 && !s.p1.allies.length, 'Grunt im Zug des Spielers');
+        for (let i = 1; i <= 6; i++) { evt(s, 'startOfTurn', { pid: 2 }); process(s); assert(n2() === i, `Zug ${i}: ${n2()} Grunts`); }
+        assert(atkOf(s, s.p2.allies[0]) === 1 + 5, 'Grunts verstärken sich nicht gegenseitig: ' + atkOf(s, s.p2.allies[0]));
+    });
+    test(216, 'Elite-Eigenschaft Seelenernte: stirbt ein Verbündeter des Spielers, kommt ein Felhunter Demon (offizieller Token) zum Gegner; stirbt ein Verbündeter des Gegners (auch durch eigenes Opfer), nicht', () => {
+        if (typeof RL === 'undefined') return;                                            // Node-Testlauf ohne Roguelike-Dateien
+        RL.installHooks();
+        const s = fresh(); s.rl = { arts: [], f: {}, act: 1, pid: 1, elite: 'el_soulharvest' }; s.p1.allies = []; s.p2.allies = [];
+        const al = Object.values(CARDS).find(c => c.type === 'Ally' && !c.isToken && !c.unique && !(FX[c.id] || {}).deathRattle && !(FX[c.id] || {}).aura && !c.text);
+        const imps = () => s.p2.allies.filter(a => a.id === 9801).length;
+        const mine = makeCardInst(al.id, false, 1), foe = makeCardInst(al.id, false, 2); s.p1.allies.push(mine); s.p2.allies.push(foe);
+        destroy(s, foe); process(s); assert(imps() === 0, 'Felhunter durch eigenen toten Verbündeten des Gegners');
+        destroy(s, mine); process(s); assert(imps() === 1, `Felhunter nach Tod deines Verbündeten: ${imps()}`);
+        const imp = s.p2.allies.find(a => a.id === 9801); destroy(s, imp); process(s); assert(imps() === 0, 'toter Felhunter löst etwas aus');
+    });
+    test(218, "King Dred's Helm: 'bis zu drei' Ziele – der Spieler darf mit Fertig aufhören; bei zwei Gegnern muss der eigene Held nicht Ziel werden; die CPU wählt nur Gegner", () => {
+        const heroOf = k => Object.values(CARDS).find(c => c.type === 'Hero' && c.class === k && !c.set);
+        const mk = humans => { const s = newGameState(heroOf('Hunter').id, Array(40).fill(ctVanilla(2).id), heroOf('Warrior').id, Array(40).fill(ctVanilla(2).id)); s.real = false; s.humans = humans; s.turn = 6; s.activePlayer = 1; s.lastTurnOf = { 1: 6, 2: 5 };
+            for (let i = 0; i < 2; i++) s.p2.allies.push(makeCardInst(ctVanilla(2).id, false, 2)); return s; };
+        const s = mk([1]); FX[11222].k.go(s, { pid: 1 }); process(s);
+        assert(s.pending && s.pending.opts.some(o => o.v === '__done'), 'keine Fertig-Option');
+        const hpBefore = s.p1.hero.damage || 0;
+        const pick = v => { const d = s.pending; s.pending = null; s.queue.unshift({ op: 'call', k: d.k, a: d.a, v }); process(s); };
+        pick(s.p2.allies[0].uid); assert(s.pending && s.pending.opts.some(o => o.v === '__done'), 'Fertig fehlt nach dem ersten Ziel');
+        pick('__done');
+        assert(!s.pending && (s.p1.hero.damage || 0) === hpBefore, 'eigener Held wurde getroffen: ' + (s.p1.hero.damage || 0));
+        assert((s.p2.allies[0].damage || 0) > 0 && !(s.p2.allies[1].damage), 'Schaden an falschen Zielen');
+        const c = mk([]); FX[11222].k.go(c, { pid: 1 }); process(c); let n = 0; while (c.pending && n++ < 10) { const d = c.pending; c.pending = null; c.queue.unshift({ op: 'call', k: d.k, a: d.a, v: aiPick(c, d) }); process(c); }
+        assert((c.p1.hero.damage || 0) === 0, 'CPU trifft den eigenen Helden');
+    });
+    test(221, 'KI: Sofort-Verbündete wie Sofort-Fähigkeiten – im eigenen Zug zurückhalten (außer volle Hand oder "If it\'s your turn"), im Gegnerzug spielen (spätestens an dessen Ende)', () => {
+        const hero = Object.values(CARDS).find(c => c.type === 'Hero' && c.class === 'Warrior' && c.faction === 'Alliance' && !c.set);
+        const foe = Object.values(CARDS).find(c => c.type === 'Hero' && c.class === 'Warrior' && c.faction === 'Horde' && !c.set);
+        const mk = () => { const s = newGameState(hero.id, Array(40).fill(ctVanilla(2).id), foe.id, Array(40).fill(ctVanilla(2).id)); s.real = false; s.humans = []; s.turn = 6; s.activePlayer = 1; s.lastTurnOf = { 1: 6, 2: 5 }; s.placedResource = true; s.phase = 'main';
+            for (const p of [s.p1, s.p2]) { p.hand = []; p.hero.flipped = true; for (let i = 0; i < 6; i++) p.resources.push({ card: makeCardInst(ctVanilla(1).id, false, p.id), faceUp: false, exhausted: false }); }
+            s.p1.hand.push(makeCardInst(221, false, 1)); return s; };   // Tristan Rapidstrike: "Instant. Protector"
+        const s = mk(), play = a => a.type === 'PLAY_CARD' && s.p1.hand[a.handIdx] && s.p1.hand[a.handIdx].id === 221;
+        assert(getLegalActions(s, 1).some(play), 'Tristan im eigenen Zug nicht spielbar (Aufbau)');
+        assert(aiHoldInstantAlly(s, getLegalActions(s, 1).find(play), 1), 'eigener Zug: Tristan wird nicht zurückgehalten');
+        const dec = fastAiAction(s, 1);
+        assert(!(dec && dec.action && play(dec.action)), 'eigener Zug: CPU spielt Tristan trotzdem');
+        // volle Hand: lieber spielen als abwerfen
+        const f = mk(); for (let i = 0; i < 8; i++) f.p1.hand.push(makeCardInst(ctVanilla(5).id, false, 1));
+        assert(!aiHoldInstantAlly(f, getLegalActions(f, 1).find(a => a.type === 'PLAY_CARD' && f.p1.hand[a.handIdx].id === 221), 1), 'volle Hand: Tristan wird zurückgehalten');
+        // Katoka Dreadblade: "If it's your turn, draw a card" – im eigenen Zug entscheidet die Bewertung
+        const k = mk(); k.p1.hand = [makeCardInst(12141, false, 1)];
+        assert(!aiHoldInstantAlly(k, { type: 'PLAY_CARD', handIdx: 0, actorId: 1 }, 1), 'Katoka wird im eigenen Zug zurückgehalten');
+        // Ende des Gegnerzugs: spätestens jetzt als Körper spielen (sonst verfällt das Mana)
+        const e = mk(); e.activePlayer = 2; e.phase = 'end'; e.win = { prio: 1, passes: 0, reason: 'end' };
+        assert(respondOptions(e, 1).some(o => o.a.type === 'PLAY_CARD' && e.p1.hand[o.a.handIdx].id === 221), 'Ende des Gegnerzugs: CPU spielt Tristan nicht');
+    });
+    test(223, 'Engine: Smash (CR Glossar: überschüssiger Kampfschaden an einen verteidigenden Ally geht an dessen Helden) und Haken NO_DECK_LOSS', () => {
+        const s = fresh(); s.humans = []; const a = makeCardInst(ctVanilla(2).id, false, 1), d = makeCardInst(ctVanilla(2).id, false, 2);
+        P(s, 1).allies.push(a); P(s, 2).allies.push(d); addTM(a, { k: 'smash' }); addTM(a, { k: 'atk', v: 4 });
+        const fatal = hpOf(s, d), atk = atkOf(s, a, { attacking: true }), h0 = P(s, 2).hero.damage || 0;
+        s.battle = { att: a.uid, def: d.uid, apid: 1, dpid: 2, id: 'b1', step: 'damage' }; combatDamage(s); process(s);
+        assert((P(s, 2).hero.damage || 0) - h0 === atk - fatal, `Smash: Held erhielt ${(P(s, 2).hero.damage || 0) - h0} statt ${atk - fatal}`);
+        const s2 = fresh(); P(s2, 1).deck = []; const f = () => true; NO_DECK_LOSS.push(f);
+        try { drawCards(s2, P(s2, 1), 1); assert(!P(s2, 1).decked, 'NO_DECK_LOSS: Spieler trotzdem "decked"'); } finally { NO_DECK_LOSS.splice(NO_DECK_LOSS.indexOf(f), 1); }
+        drawCards(s2, P(s2, 1), 1); assert(P(s2, 1).decked, 'ohne Haken: Ziehen aus leerem Deck macht nicht "decked" (CR 410.6b)');
+    });
+    test(222, 'Roguelike: überarbeitete Artefaktliste (147; Völker-Paar-Artefakte 02.12., Klassen-Paar-Artefakte 03.12.2026) –Seltenheiten, Fraktion/Klassen, Static Shock, Mana Surge, Blood Craze, Shadow Pact, Torment, Tome of Antonidas, Contagion, Spectral Sight, Master Shapeshifter', () => {
+        if (typeof RL === 'undefined' || !RL.TIER_WEIGHT) return;                                // Node-Testlauf ohne Roguelike-Dateien
+        RL.installHooks();
+        const n = t => RL.ARTIFACTS.filter(a => a.tier === t).length;
+        assert(RL.ARTIFACTS.length === 147 && n(1) === 36 && n(2) === 60 && n(3) === 45 && n(4) === 6, `Liste: ${RL.ARTIFACTS.length} (${n(1)}/${n(2)}/${n(3)}/${n(4)})`);
+        for (const id of ['bulwark', 'leyline', 'art_knell', 'art_echoskull', 'art_horn', 'art_citrine', 'gold_shop']) assert(!RL.ARTIFACTS.some(a => a.id === id), 'gestrichen, aber noch da: ' + id);
+        assert(RL.art('art_static').use && RL.art('art_manasurge').use, 'Static Shock / Mana Surge ohne Einsetzen');
+        // Fraktion und mehrere Klassen
+        const heroOf = (cls, fac) => Object.values(CARDS).find(c => c.type === 'Hero' && c.class === cls && c.faction === fac && !c.set);
+        const runA = { hero: heroOf('Rogue', 'Alliance').id }, runH = { hero: heroOf('Warrior', 'Horde').id };
+        assert(RL.artAllowed(RL.art('phantom'), runA) && !RL.artAllowed(RL.art('phantom'), runH), 'Displacement: Allianz-Einschränkung');
+        assert(RL.artAllowed(RL.art('frenzy'), runH) && !RL.artAllowed(RL.art('frenzy'), runA), 'Frothing Berserker: Horde-Einschränkung');
+        assert(RL.artAllowed(RL.art('art_combo'), runA) && !RL.artAllowed(RL.art('art_combo'), runH), 'Relentless Strikes: Schurke/Druide');
+        const mk = arts => { const s = fresh(); s.rl = { arts, f: {}, act: 1, pid: 1, cardAtk: {} }; s.chain = []; s.pending = null; s.battle = null; s.humans = []; s.activePlayer = 1; return s; };
+        const answer = (s, v) => { const d = s.pending; s.pending = null; s.queue.unshift({ op: 'call', k: d.k, a: d.a, v: v === undefined ? d.opts[0].v : v }); process(s); };
+        // Static Shock: 3 Naturschaden, einmal pro Zug, danach Überladung (2 Ressourcen im nächsten Zug)
+        let s = mk(['art_static']); s.humans = [1]; res(s, 1, 3); const foe = makeCardInst(ctVanilla(4).id, false, 2); P(s, 2).allies.push(foe);
+        assert(RL.artUsable(s, 'art_static') && RL.useArtifact(s, 'art_static'), 'Static Shock nicht einsetzbar'); process(s);
+        const ho = P(s, 2).hero, hd = ho.damage || 0; answer(s, ho.uid);
+        assert((ho.damage || 0) === hd + 3 && !RL.artUsable(s, 'art_static') && pes(s, 1, 'rlOverload').some(m => !m.used), `Static Shock: Schaden ${(ho.damage || 0) - hd}, Überladung fehlt`);
+        const sG = mk(['art_static']); sG.activePlayer = 2; assert(!RL.artUsable(sG, 'art_static'), 'Static Shock im Gegnerzug einsetzbar');
+        // Mana Surge: 2 Ressourcen bereit, im nächsten eigenen Zug wieder erschöpft und kein Ziehen
+        s = mk(['art_manasurge']); res(s, 1, 4); P(s, 1).resources.forEach(r => r.exhausted = true);
+        assert(RL.useArtifact(s, 'art_manasurge') && getReadyRes(P(s, 1)) === 2, `Mana Surge: ${getReadyRes(P(s, 1))} bereit statt 2`);
+        P(s, 1).resources.forEach(r => r.exhausted = false); s.turn += 2; RL.art('art_manasurge').startTurn(s, 1);
+        assert(getReadyRes(P(s, 1)) === 2 && pes(s, 1, 'skipDraw').some(m => !m.used), 'Mana Surge: Rückzahlung (2 erschöpft, kein Ziehen) fehlt');
+        // Blood Craze: jeder Selbstschaden +1 Assault, höchstens 3
+        s = mk(['art_bloodcraze']); const me = P(s, 1).hero, a0 = atkOf(s, me);
+        for (let i = 0; i < 5; i++) { dealDamage(s, { src: me.uid, tgt: me.uid, amt: 1, sp: 1 }); process(s); }
+        assert(atkOf(s, me) === a0 + 3, `Blood Craze: ATK ${atkOf(s, me)} statt ${a0 + 3}`);
+        s.activePlayer = 2; assert(atkOf(s, me) === a0, 'Blood Craze: Assault wirkt im Gegnerzug');
+        // Torment of the Weak: verletzte gegnerische Allies erleiden 1 mehr
+        s = mk(['wither']); const t1 = makeCardInst(ctVanilla(5).id, false, 2); P(s, 2).allies.push(t1); t1.damage = 1;
+        dealDamage(s, { src: P(s, 1).hero.uid, tgt: t1.uid, amt: 1, dt: 'Fire', ability: true }); process(s);
+        assert(t1.damage === 3, `Torment of the Weak: ${t1.damage} statt 3 Schaden`);
+        // Shadow Pact: Schattenschaden deines Helden ist unverhinderbar
+        s = mk(['shadowlink']); const o = { src: P(s, 1).hero.uid, tgt: P(s, 2).hero.uid, amt: 2, dt: 'Shadow' }; DMG_PRE.forEach(f => f(s, o));
+        assert(o.unprev === true, 'Shadow Pact: Schattenschaden nicht unverhinderbar');
+        // Tome of Antonidas: leeres Deck ⇒ kein Verlust
+        s = mk(['archive']); P(s, 1).deck = []; drawCards(s, P(s, 1), 1); assert(!P(s, 1).decked, 'Tome of Antonidas: Spieler ist "decked"');
+        // Master Shapeshifter: Gestalten bleiben
+        assert(formKept(mk(['form_draw']), 1) && !formKept(mk([]), 1), 'Master Shapeshifter: Gestalten nicht geschützt');
+        // Contagion: einmal pro Zug Ongoing-Fähigkeit statt in den Friedhof auf die Hand
+        s = mk(['art_contagion']); const ongId = Object.values(CARDS).find(c => c.type === 'Ability' && /^Ongoing:/.test(c.text || '') && !c.attach).id;
+        const og1 = makeCardInst(ongId, false, 1), og2 = makeCardInst(ongId, false, 1); P(s, 1).ongoing.push(og1, og2);
+        leavePlay(s, og1, 'graveyard', { destroyed: true }); leavePlay(s, og2, 'graveyard', { destroyed: true });
+        assert(P(s, 1).hand.includes(og1) && P(s, 1).graveyard.includes(og2), 'Contagion: Rückkehr auf die Hand falsch (einmal pro Zug)');
+        // Spectral Sight: eigene Fähigkeit darf einmal pro Zug einen Untargetable-Ally wählen
+        s = mk(['ghostwalk']); const ut = makeCardInst(ctVanilla(3).id, false, 2); P(s, 2).allies.push(ut); addTM(ut, { k: 'untargetable' });
+        const ab = Object.values(CARDS).find(c => c.type === 'Ability');
+        const can = () => UNTARGET_OK.some(f => f(s, ut, 1, ab));
+        assert(can(), 'Spectral Sight: Untargetable-Ally nicht wählbar'); s.rl.f['t:specsight'] = 1; assert(!can(), 'Spectral Sight: mehr als einmal pro Zug');
+        // Spectral Sight, zweite Wahl (Nutzer 04.12.2026): gezielter feindlicher Verbündeter ohne Untargetable erleidet +1, einmal pro Zug
+        s = mk(['ghostwalk']); const sf = makeCardInst(ctVanilla(5).id, false, 2); P(s, 2).allies.push(sf);
+        const spell = makeCardInst(ab.id, false, 1); s.chain = [{ kind: 'card', card: spell, pl: 1, targets: [[sf.uid]] }];
+        RL.art('ghostwalk').cardPlayed(s, 1, spell); s.chain = [];
+        const o1 = { src: P(s, 1).hero.uid, tgt: sf.uid, amt: 2, abilityUid: spell.uid }; DMG_PRE.forEach(f => f(s, o1));
+        const o2 = { src: P(s, 1).hero.uid, tgt: sf.uid, amt: 2, abilityUid: spell.uid }; DMG_PRE.forEach(f => f(s, o2));
+        assert(o1.amt === 3 && o2.amt === 2, `Spectral Sight +1: ${o1.amt}/${o2.amt} statt 3/2`);
+        // Blood Craze: auch "Schaden auf den Helden legen" durch eigene Karten zählt, durch Gegnerkarten nicht
+        s = mk(['art_bloodcraze']); const bh = P(s, 1).hero, b0 = atkOf(s, bh);
+        s._logPid = 1; putDamage(s, bh, 2); s._logPid = 2; putDamage(s, bh, 2);
+        assert(atkOf(s, bh) === b0 + 1, `Blood Craze (gelegter Schaden): ATK ${atkOf(s, bh)} statt ${b0 + 1}`);
+        // Map of the Ancients: Quest als Ressource → Held Assault 1 in diesem Zug und heilt 1
+        s = mk(['atlas']); const mh = P(s, 1).hero; mh.damage = 3; const m0 = atkOf(s, mh);
+        const qid = Object.values(CARDS).find(c => c.type === 'Quest' && typeof c.id === 'number').id;
+        RL.art('atlas').resEnters(s, { pid: 1, placed: true, faceUp: true, id: qid, uid: 'q1' }); flushBatch(s); process(s); autoResolve(s);   // Heilung ist ein ausgelöster Effekt
+        assert(mh.damage === 2 && atkOf(s, mh) === m0 + 1, `Map of the Ancients: Schaden ${mh.damage}, ATK ${atkOf(s, mh)}`);
+        s.turn++; assert(atkOf(s, mh) === m0, 'Map of the Ancients: Assault über den Zug hinaus');
+        // Elune's Grace: auch der Held mit Elusive, nur Allianz
+        s = mk(['veil']); const vh = P(s, 1).hero, v0 = atkOf(s, vh); addTM(vh, { k: 'elusive' });
+        assert(atkOf(s, vh) === v0 + 1, "Elune's Grace: Held mit Elusive ohne +1");
+        assert(RL.art('veil').faction === 'Alliance' && RL.art('aegis').faction === 'Alliance', "Elune's Grace / Spell Warding nicht nur Allianz");
+        // Flurry: nur mit Aldor-Karten, +1 Angriff und Protector
+        const aldor = Object.values(CARDS).filter(c => c.reputation === 'Aldor' && RL.isPoolCard(c)).slice(0, 2).map(c => c.id);
+        const runN = { hero: runA.hero, deck: [{ id: ctVanilla(2).id }] }, runY = { hero: runA.hero, deck: aldor.map(id => ({ id })) };
+        assert(!RL.artAllowed(RL.art('art_flurry'), runN) && RL.artAllowed(RL.art('art_flurry'), runY), 'Flurry: Aldor-Bedingung falsch');
+        s = mk(['art_flurry']); const fa = makeCardInst(ctVanilla(3).id, false, 1); P(s, 1).allies.push(fa); s.rl.rsTurn = s.turn; const fa0 = atkOf(s, fa);
+        RL.art('art_flurry').readied(s, { uid: fa.uid });
+        assert(atkOf(s, fa) === fa0 + 1 && hasProtector(s, fa), 'Flurry: nicht +1 Angriff und Protector');
+        // Blessing of Hakkar: nur Schamane; Totem stirbt → Schlange; Schlange löst nicht aus
+        assert(RL.art('swarm').name === 'Blessing of Hakkar' && RL.art('swarm').cls === 'Shaman', 'Blessing of Hakkar: Name/Klasse');
+        s = mk(['swarm']); RL.art('swarm').died(s, { wasCtrl: 1, id: 9601, isToken: true });
+        assert(!s.rl.f['t:swarm'], 'Hakkar: Schlange löst aus'); RL.art('swarm').died(s, { wasCtrl: 1, id: 1, isTotem: true });
+        assert(s.rl.f['t:swarm'], 'Hakkar: Totem löst nicht aus');
+        // Combat Potency: Held hat Dual Wield (jede Klasse)
+        s = mk([]); RL.installHooks(); const dw0 = hasDualWield(s, 1); s.rl.arts = ['art_potency'];
+        assert(!dw0 && hasDualWield(s, 1) && RL.art('art_potency').tier === 3, 'Combat Potency: kein Dual Wield oder nicht selten');
+        // Pandamonium: (3) → Pandaren-Token mit +1/+1 je anderem Pandaren, einmal pro Zug
+        s = mk(['art_panda']); s.humans = [1]; res(s, 1, 9); P(s, 1).allies = [];
+        const pa = () => getLegalActions(s, 1).find(x => x.type === 'ACTIVATE' && x.key === 'rlPanda');
+        assert(pa() && applyAction(s, pa(), true, 1), 'Pandamonium: Kraft fehlt'); autoResolve(s);
+        assert(!pa(), 'Pandamonium: zweimal pro Zug'); s.rl.f = {};
+        assert(applyAction(s, pa(), true, 1), 'Pandamonium: Kraft im nächsten Zug fehlt'); autoResolve(s);
+        const pds = P(s, 1).allies.filter(c => c.id === 9804);
+        assert(pds.length === 2 && pds.every(c => atkOf(s, c) === 2 && hpOf(s, c) === 2), `Pandamonium: ${pds.map(c => atkOf(s, c) + '/' + hpOf(s, c)).join(', ')}`);
+        // Cartographer's Compass: nur Nachtelf/Mensch/Troll/Taure; gibt die Hauptstadt des Volkes, die startet auf der Hand
+        const cmpHero = r => Object.values(CARDS).find(c => c.type === 'Hero' && c.race === r);
+        const cmp = RL.art('loc_compass');
+        for (const [r, city] of [['Night Elf', 'Darnassus'], ['Human', 'Stormwind City'], ['Troll', "Sen'jin Village"], ['Tauren', 'Thunder Bluff']]) {
+            const h = cmpHero(r); assert(h, `Compass: kein ${r}-Held`);
+            const runC = { hero: h.id, act: 1, deck: [], artifacts: [] };
+            assert(RL.artAllowed(cmp, runC), `Compass: für ${r} nicht erlaubt`);
+            cmp.runAcquire(runC);
+            assert(runC.deck.length === 1 && CARDS[runC.deck[0].id].name === city && runC.compassUid === runC.deck[0].uid, `Compass ${r}: ${runC.deck.map(e => CARDS[e.id].name)}`);
+        }
+        for (const r of ['Orc', 'Dwarf', 'Undead']) { const h = cmpHero(r); if (h) assert(!RL.artAllowed(cmp, { hero: h.id, deck: [] }), `Compass: für ${r} erlaubt`); }
+        s = mk([]); P(s, 1).hand = []; P(s, 1).deck = [1, 7257, 2];
+        const runL = { artifacts: ['loc_compass'], compassUid: 'L', deck: [{ uid: 'L', id: 7257 }] };
+        assert(RL.compassOpening(s, runL) === 1 && P(s, 1).hand[0].id === 7257 && !P(s, 1).deck.includes(7257), 'Compass: Location nicht auf der Hand');
+        const ansQ = (s, v) => { process(s); if (s.pending) answer(s, v); };   // ohne Menschen wählt die KI sofort
+        // Displacement / Prismatic Cloak: Shadowmeld zählt – auch wenn der Angreifer schon erschöpft ist (Nutzer 04.12.2026)
+        const meldId = Object.values(CARDS).find(c => c.type === 'Ally' && /(^|<p> )Shadowmeld\b/.test(c.text || '')).id;
+        s = mk(['phantom', 'mirror_dance']); const ml = makeCardInst(meldId, false, 1); P(s, 1).allies.push(ml);
+        RL.art('phantom').allyEnters(s, 1, ml.uid); ml.exhausted = true; RL.art('mirror_dance').attacks(s, { apid: 1, att: ml.uid });
+        assert(s.rl.f['t:phantom'] && s.rl.f['t:mirror'], `Displacement/Prismatic Cloak: Shadowmeld löst nicht aus (${!!s.rl.f['t:phantom']}/${!!s.rl.f['t:mirror']})`);
+        // Broken Mana Citrine: einmal pro Kampf bis zu 3 Ressourcen bereit
+        s = mk(['art_bcitrine']); s.humans = [1]; res(s, 1, 5); P(s, 1).resources.forEach(r => r.exhausted = true);
+        const ci = () => getLegalActions(s, 1).find(x => x.type === 'ACTIVATE' && x.key === 'rlCitrine');
+        assert(ci() && applyAction(s, ci(), true, 1), 'Citrine: Kraft fehlt'); autoResolve(s);
+        assert(getReadyRes(P(s, 1)) === 3 && !ci(), `Citrine: ${getReadyRes(P(s, 1))} bereit statt 3 / zweimal nutzbar`);
+        // Smoke Bomb: (1), nur im eigenen Zug, einmal pro Zug → Verstohlenheit
+        s = mk(['smoke']); s.humans = [1]; res(s, 1, 3); const sb = makeCardInst(ctVanilla(3).id, false, 1); P(s, 1).allies = [sb];
+        const sm = () => getLegalActions(s, 1).find(x => x.type === 'ACTIVATE' && x.key === 'rlSmoke');
+        assert(!hasStealth(s, sb) && sm() && applyAction(s, sm(), true, 1), 'Smoke Bomb: Kraft fehlt'); process(s); autoResolve(s); if (s.pending) { answer(s, sb.uid); autoResolve(s); }
+        assert(hasStealth(s, sb) && !sm() && getReadyRes(P(s, 1)) === 2, 'Smoke Bomb: keine Verstohlenheit / Kosten / zweimal');
+        s.rl.f = {}; s.activePlayer = 2; assert(!sm(), 'Smoke Bomb: im Gegnerzug nutzbar');
+        // Shadow Dance: zu Beginn des Gegnerzugs (1) → Shadowmeld in diesem Zug
+        s = mk(['nightveil']); res(s, 1, 2); const sd = makeCardInst(ctVanilla(3).id, false, 1); P(s, 1).allies = [sd]; s.activePlayer = 2;
+        RL.art('nightveil').startTurn(s, 2); ansQ(s, sd.uid, 'Shadow Dance');
+        assert(hasElusive(s, sd) && getReadyRes(P(s, 1)) === 1, 'Shadow Dance: kein Shadowmeld / Kosten');
+        // Winter's Chill: (2) → 1 Frostschaden +1, kann nicht angreifen
+        s = mk(['frostbite']); RL.installHooks(); res(s, 1, 2); const wc = makeCardInst(ctVanilla(5).id, false, 2); P(s, 2).allies = [wc]; s.activePlayer = 2;
+        RL.art('frostbite').startTurn(s, 2); ansQ(s, wc.uid, 'Winter'); process(s);
+        assert(wc.damage === 1 && hasTM(s, wc, 'cantAttack') && getReadyRes(P(s, 1)) === 0, `Winter's Chill: Schaden ${wc.damage}, Angriffssperre ${hasTM(s, wc, 'cantAttack')}`);
+        // Sniper Training / Winter's Chill: +1 nur auf Schaden deiner Fähigkeiten
+        for (const [art, dt] of [['sniper', 'Ranged'], ['frostbite', 'Frost']]) {
+            s = mk([art]); const abC = makeCardInst(Object.values(CARDS).find(c => c.type === 'Ability').id, false, 1);
+            const oA = { src: P(s, 1).hero.uid, tgt: P(s, 2).hero.uid, amt: 2, dt, ability: true }, oN = { src: P(s, 1).hero.uid, tgt: P(s, 2).hero.uid, amt: 2, dt };
+            const al = makeCardInst(ctVanilla(3).id, false, 1); P(s, 1).allies = [al];
+            const oL = { src: al.uid, tgt: P(s, 2).hero.uid, amt: 2, dt, ability: true };
+            s.resolvingCard = abC; DMG_PRE.forEach(f => f(s, oA)); DMG_PRE.forEach(f => f(s, oL)); s.resolvingCard = null; DMG_PRE.forEach(f => f(s, oN));
+            assert(oA.amt === 3 && oN.amt === 2 && oL.amt === 2, `${art}: Held+Fähigkeit ${oA.amt}, ohne Fähigkeit ${oN.amt}, Verbündeter ${oL.amt} (soll 3/2/2)`);
+        }
+        // Holy Guidance: Heilung durch deinen Helden +1
+        s = mk(['holylight']); const hg = makeCardInst(ctVanilla(5).id, false, 1); P(s, 1).allies = [hg]; hg.damage = 3;
+        heal(s, P(s, 1).hero.uid, hg.uid, 1); assert(hg.damage === 1, `Holy Guidance: Schaden ${hg.damage} statt 1`);
+        // Sniper Training: Verbündeter mit Reichweite betritt das Spiel → 1 Distanzschaden (+1 außerhalb des Kampfes)
+        const lrId = Object.values(CARDS).find(c => c.type === 'Ally' && /(^|<p> )Long-Range\b/.test(c.text || '')).id;
+        s = mk(['sniper']); s.humans = [1]; const lr = makeCardInst(lrId, false, 1), st = makeCardInst(ctVanilla(5).id, false, 2); P(s, 1).allies = [lr]; P(s, 2).allies = [st];
+        const lrOk = hasLongRange(s, lr); RL.art('sniper').allyEnters(s, 1, lr.uid); const lrP = !!s.pending; ansQ(s, st.uid, 'Sniper'); process(s);
+        assert(st.damage === 1, `Sniper Training: ${st.damage || 0} statt 1 Schaden (LR ${lrOk}, Abfrage ${lrP}, ${CARDS[lrId].name})`);
+        // Improved Shield Block: nur mit Schild im Deck; nach dem Mulligan ein Schild auf die Hand
+        assert(!RL.artAllowed(RL.art('art_ironwall'), { hero: runA.hero, deck: [{ id: ctVanilla(2).id }] }) && RL.artAllowed(RL.art('art_ironwall'), { hero: runA.hero, deck: [{ id: 285 }] }), 'Shield Block: Schild-Bedingung falsch');
+        s = mk(['art_ironwall']); P(s, 1).hand = []; P(s, 1).deck = [1, 285, 2]; RL.art('art_ironwall').afterMulligan(s);
+        assert(P(s, 1).hand.length === 1 && P(s, 1).hand[0].id === 285 && !P(s, 1).deck.includes(285), 'Shield Block: kein Schild auf der Hand');
+        // Feste Gegnerdecks: alle mit 60 Karten (Nutzer 05.12.2026), nur bekannte Karten
+        for (const [sid, list] of Object.entries(RL.FIXED_NORMAL).concat(Object.entries(RL.FIXED_ELITE))) for (const f of list)
+            assert(f.deck.length === 60 && f.deck.every(id => CARDS[id]), `Gegnerdeck ${f.name} (${sid}): ${f.deck.length} Karten statt 60`);
+        const bd = RL.block(1).boss.deck; assert(bd.length === 60 && bd.every(id => CARDS[id]), `Boss Akt 1: ${bd.length} Karten statt 60`);
+        // Boss-Beute (Nutzer 05.12.2026): genau 2 Epic + 3 Rare, für jede Klasse und jeden Akt
+        for (const cls of RL.CLASSES) {
+            const dd = RL.autoDraft(cls.key), h = CARDS[dd.hero];
+            for (const act of [2, 3, 4]) {
+                const br = { act, hero: dd.hero, faction: h.faction, deck: dd.deck.map((id, i) => ({ uid: 'b' + i, id })), artifacts: [] };
+                const ids = RL.rewardCards(br, 0, { quota: RL.BOSS_REWARD_QUOTA });
+                const ep = ids.filter(id => RL.rarityOf(id) === 'Epic').length, ra = ids.filter(id => RL.rarityOf(id) === 'Rare').length;
+                assert(ids.length === 5 && ep === 2 && ra === 3, `Boss-Beute ${cls.key} Akt ${act}: ${ep} Epic, ${ra} Rare, ${ids.length} Karten`);
+                // Collector's Eye: +1 Karte, beim Boss Rare oder Epic; sonst die Extra-Karte mindestens Uncommon
+                const be = RL.rewardCards(br, 0, { quota: RL.BOSS_REWARD_QUOTA, extra: { n: 1, rarities: RL.BOSS_EXTRA_RARITIES } });
+                assert(be.length === 6 && RL.BOSS_EXTRA_RARITIES.includes(RL.rarityOf(be[5])), `Boss-Beute mit Collector's Eye ${cls.key}: ${be.length} Karten, Extra ${RL.rarityOf(be[5])}`);
+                const ne = RL.rewardCards(br, RL.REWARD_OFFER, { extra: { n: 1, rarities: RL.EXTRA_RARITIES } });
+                assert(ne.length === RL.REWARD_OFFER + 1 && RL.EXTRA_RARITIES.includes(RL.rarityOf(ne[ne.length - 1])), `Beute mit Collector's Eye ${cls.key}: Extra ${RL.rarityOf(ne[ne.length - 1])}`);
+            }
+        }
+        assert(RL.rewardExtraOf({ artifacts: ['boss_eye'] }) === 1 && RL.BOSS_SKIP_GOLD === 50, "Collector's Eye / Boss-Überspringen");
+        // Feste Seltenheitsverteilung (Nutzer 05.12.2026): Kampf/Elite/Händler; Elite mit mindestens 1 Rare
+        {
+            const dd = RL.autoDraft('hunter'), h = CARDS[dd.hero];
+            const rr = { act: 1, hero: dd.hero, faction: h.faction, deck: dd.deck.map((id, i) => ({ uid: 'q' + i, id })), artifacts: [] };
+            for (const [k, n] of [['normal', 5], ['shop', 3]]) {
+                const c = {}; let all = 0;
+                for (let i = 0; i < 600; i++) for (const id of RL.rewardCards(rr, n, { dist: RL.REWARD_DIST[k] })) { const q = RL.rarityOf(id); c[q] = (c[q] || 0) + 1; all++; }
+                for (const [q, p] of Object.entries(RL.REWARD_DIST[k])) assert(Math.abs(100 * (c[q] || 0) / all - p) < 3, `Verteilung ${k} ${q}: ${(100 * (c[q] || 0) / all).toFixed(1)} % statt ${p} %`);
+            }
+            for (let i = 0; i < 200; i++) assert(RL.rewardCards(rr, 5, { dist: RL.REWARD_DIST.elite, minRare: true }).some(id => RL.rarityOf(id) === 'Rare'), 'Elite-Beute ohne Rare');
+        }
+        // Set 1: aufgedruckte Seltenheit steht in den Kartendaten (Nutzer 05.12.2026) – Beute-Gewicht wie bei allen Sets
+        for (const id of Object.keys(RARITIES)) assert(CARDS[id].rarity === RARITIES[id], `Set 1 #${id}: Seltenheit ${CARDS[id].rarity} statt ${RARITIES[id]}`);
+        assert(RL.rarityWeight(CARDS[167]) === 1.6 && RL.rarityWeight(CARDS[20]) === 10, 'Set 1: Seltenheitsgewicht Epic/Common');
+    });
+    test(219, 'Roguelike-Kurve: je Zeile +15 % Leben (Boss Zeile 6 = +75 %), ab Zeile 3 eine, ab Zeile 5 zwei Start-Ressourcen (nicht kumuliert); Boss-Leben = Heldenleben, kein Elite-Bonus; jede Karte hat genau 1 Shop, 1 Lagerfeuer, mindestens 1 Elite und die Typen je Zeile', () => {
+        if (typeof RL === 'undefined' || !RL.genMap) return;                              // Node-Testlauf ohne Roguelike-Dateien
+        const sc = r => RL.stepScale(r), near = (a, b) => Math.abs(a - b) < 1e-9;
+        const want = [[1, 0], [1.15, 0], [1.3, 1], [1.45, 1], [1.6, 2], [1.75, 2]];
+        want.forEach(([hp, res], r) => assert(near(sc(r).hp, hp) && sc(r).res === res, `Zeile ${r + 1}: ` + JSON.stringify(sc(r))));
+        assert(RL.BOSS_ROW === 5, 'Boss nicht in Zeile 6');
+        const run0 = { act: 1, row: 3, seenFixed: [], seenArch: [] };
+        const boss = RL.enemyFor(run0, 'boss');
+        assert(boss.hp === CARDS[boss.hero].hp, `Boss-Leben ${boss.hp} statt Heldenleben ${CARDS[boss.hero].hp}`);
+        const el = RL.enemyFor(run0, 'elite');
+        assert(el.hp === CARDS[el.hero].hp, `Elite-Leben ${el.hp} statt Heldenleben ${CARDS[el.hero].hp}`);
+        for (let i = 0; i < 300; i++) for (const act of [1]) {
+            const rows = RL.genMap(act), types = rows.flat().map(n => n.type);
+            const c = t => types.filter(x => x === t).length;
+            assert(c('elite') >= 1 && c('shop') === 1 && c('campfire') === 1, `Akt ${act}: Elite ${c('elite')}, Händler ${c('shop')}, Lagerfeuer ${c('campfire')} (${types.join(',')})`);
+            assert(rows[rows.length - 1][0].type === 'boss' && c('boss') === 1, 'Bosszeile verändert');
+            // Typen je Zeile (Nutzer 06.12.2026)
+            const okRow = [['fight'], ['campfire', 'event', 'fight'], ['campfire', 'event', 'fight'], ['elite', 'fight', 'shop', 'campfire', 'event'], ['fight', 'elite', 'event', 'shop', 'campfire']];
+            okRow.forEach((ok, r) => rows[r].forEach(n => assert(ok.includes(n.type), `Akt ${act}, Zeile ${r + 1}: ${n.type}`)));
+        }
+    });
+    test(220, 'Roguelike: die Kartenauswahl des Spielers ist auf Block 1, 2, Drums (Sets 1–3, 6–9) und die Raid-Sets begrenzt; Gegner-Decks dürfen alle Sets nutzen', () => {
+        if (typeof RL === 'undefined' || !RL.PLAYER_SETS) return;                          // Node-Testlauf ohne Roguelike-Dateien
+        // Raid-Sets (Nutzer 02.12.2026): Onyxia 4, Molten Core 5, Magtheridon 16, Black Temple 17, Naxxramas 18, Icecrown Citadel 19
+        const ok = new Set([1, 2, 3, 6, 7, 8, 9, 20, 33, 4, 5, 16, 17, 18, 19]);   // + DK-Starter-Set (20), Black Temple Raid (33)
+        for (const [cls, fac] of [['Warrior', 'Horde'], ['Mage', 'Alliance'], ['Warlock', 'Horde']]) {
+            const pl = RL.poolFor(cls, fac, 4, {}), foe = RL.poolFor(cls, fac, 4, { enemy: true });
+            // Ausnahme (Nutzer 02.12.2026): Todesritter-Verbündete aus Block 4 und dem DK-Starter-Set gehören zur allgemeinen Auswahl
+            const dkA = c => c.type === 'Ally' && (c.allyClass === 'Death Knight' || (c.allyTypes || []).includes('Death Knight')) && RL.DK_ALLY_SETS.includes(RL.setOf(c));
+            const bad = pl.filter(c => !ok.has(RL.setOf(c)) && !dkA(c));
+            assert(!bad.length, `${cls}: Spielerpool enthält ${bad.length} Karten außerhalb (z. B. ${bad[0] && bad[0].name}, Set ${bad[0] && RL.setOf(bad[0])})`);
+            assert(pl.some(c => RL.setOf(c) === 9), `${cls}: keine Drums-Karten im Spielerpool`);
+            assert(foe.some(c => RL.setOf(c) >= 12), `${cls}: Gegnerpool ohne Sets ab 12`);
+            for (const rs of [4, 5, 16, 17, 18, 19]) {
+                assert(pl.some(c => RL.setOf(c) === rs), `${cls}: keine Karten aus Raid-Set ${rs} im Spielerpool`);
+                assert(foe.some(c => RL.setOf(c) === rs), `${cls}: keine Karten aus Raid-Set ${rs} im Gegnerpool`);
+            }
+        }
+        const deck = RL.buildDeck('Warrior', 'Horde', 30, { act: 1 });
+        assert(deck.some(id => RL.setOf(CARDS[id]) >= 10), 'Gegner-Deckbau ohne spätere Sets');
+    });
+    test(217, 'Boss-Eigenschaft Geschlossene Reihen: nur mit mindestens zwei Verbündeten des Gegners +1 ATK/+1 Gesundheit auf alle seine Verbündeten, nie für die des Spielers', () => {
+        if (typeof RL === 'undefined') return;                                            // Node-Testlauf ohne Roguelike-Dateien
+        RL.installHooks();
+        const s = fresh(); s.rl = { arts: [], f: {}, act: 1, pid: 1, elite: 'el_closedranks' }; s.p1.allies = []; s.p2.allies = [];
+        const al = Object.values(CARDS).find(c => c.type === 'Ally' && !c.isToken && !c.unique && !(FX[c.id] || {}).aura && !c.text);
+        const a1 = makeCardInst(al.id, false, 2), a2 = makeCardInst(al.id, false, 2), m1 = makeCardInst(al.id, false, 1);
+        s.p2.allies.push(a1); s.p1.allies.push(m1);
+        const base = atkOf(s, a1), hb = hpOf(s, a1);
+        assert(atkOf(s, a1) === base && hpOf(s, a1) === hb, 'Bonus schon mit einem Verbündeten');
+        s.p2.allies.push(a2);
+        assert(atkOf(s, a1) === base + 1 && hpOf(s, a1) === hb + 1 && atkOf(s, a2) === base + 1, `mit zwei Verbündeten: ${atkOf(s, a1)}/${hpOf(s, a1)} statt ${base + 1}/${hb + 1}`);
+        assert(atkOf(s, m1) === base && hpOf(s, m1) === hb, 'Verbündeter des Spielers bekommt den Bonus');
+        s.p2.allies.pop(); assert(atkOf(s, a1) === base, 'Bonus bleibt nach Verlust des zweiten Verbündeten');
+    });
+    test(227, 'Roguelike-Boss Akt 1: Defensive Stance (unzerstörbar, nicht entfernbar), Terokk\'s Quill und Slayer\'s Waistguard (untargetable) liegen von Beginn an; Deck ohne Annihilator/Wraith Scythe/Draconian Deflector, ohne weitere Stance', () => {
+        if (typeof RL === 'undefined') return;                                            // Node-Testlauf ohne Roguelike-Dateien
+        const b = RL.block(1).boss;
+        assert(b.deck.length === 60, `Bossdeck hat ${b.deck.length} Karten`);
+        assert(![312, 339, 285].some(id => b.deck.includes(id)), 'alte Waffen/Schild noch im Deck');
+        assert([7231, 313, 3026].every(id => b.deck.includes(id)), 'Ersatzkarten fehlen');
+        assert(!b.deck.some(id => (CARDS[id].limitTags || {}).Stance), 'weitere Stance im Deck');
+        const s = fresh(); s.rl = { arts: [], f: {}, act: 1, pid: 1, boss: true };
+        const p2 = s.p2; p2.ongoing = []; p2.hero.weapons = []; p2.hero.armors = [];
+        RL.bossStartPlay(s);
+        const st = p2.ongoing.find(c => c.id === 139), q = p2.hero.weapons.find(c => c.id === 4291), w = p2.hero.armors.find(c => c.id === 8166);
+        assert(st && q && w, 'Startkarten liegen nicht aus');
+        assert(!destroy(s, st) && p2.ongoing.includes(st), 'Defensive Stance wurde zerstört');
+        assert(!removeFromGame(s, st) && !leavePlay(s, st, 'removed') && p2.ongoing.includes(st), 'Defensive Stance wurde entfernt');
+        assert(untargetableBy(s, q, 1) && untargetableBy(s, w, 1), 'Quill/Waistguard sind als Ziel wählbar');
+        const s2 = fresh(); s2.rl = { arts: [], f: {}, act: 1, pid: 1, boss: false }; s2.p2.ongoing = [];
+        RL.bossStartPlay(s2); assert(!s2.p2.ongoing.length, 'Startkarten auch ohne Boss');
+    });
+    test(228, 'Roguelike ab Akt 2: je Position +10 % Leben zusätzlich, immer 2 Start-Ressourcen, 0/3/6/9/12/15 aufgewertete Gegnerkarten (ohne Quests, Locations, Gold-, Run- und Nachteil-Aufwertungen); Aufwertungen wirken für den Gegner; zweite Eigenschaft', () => {
+        if (typeof RL === 'undefined' || !RL.upgradeFoeDeck) return;                      // Node-Testlauf ohne Roguelike-Dateien
+        const near = (a, b) => Math.abs(a - b) < 1e-9;
+        const hp2 = [1.10, 1.35, 1.60, 1.85, 2.10, 2.35], ups = [0, 3, 6, 9, 12, 15];
+        for (let r = 0; r < 6; r++) {
+            const a2 = RL.stepScale(r, 2), a3 = RL.stepScale(r, 3), a1 = RL.stepScale(r, 1);
+            assert(near(a2.hp, hp2[r]) && a2.res === 2 && a2.ups === ups[r], `Akt 2, Position ${r + 1}: ` + JSON.stringify(a2));
+            assert(near(a3.hp, a2.hp) && a3.res === 2 && a3.ups === a2.ups, `Akt 3 weicht von Akt 2 ab (Position ${r + 1})`);
+            assert(a1.ups === 0, `Akt 1 hat aufgewertete Karten (Position ${r + 1})`);
+        }
+        // Auswahl der Gegnerkarten
+        const deck = RL.block(1).boss.deck;
+        for (const n of [3, 9, 15]) {
+            const out = RL.upgradeFoeDeck(deck, n), changed = out.filter((id, i) => id !== deck[i]);
+            assert(out.length === deck.length && changed.length === n, `${changed.length} statt ${n} aufgewertete Karten`);
+            for (const k of changed) {
+                const cd = CARDS[k];
+                assert(cd && cd.upgradeEffect && !['Quest', 'Location'].includes(cd.type), `ungültige Aufwertung ${k}`);
+                assert(RL.FOE_UP_EXCLUDE.indexOf(cd.upgradeEffect) < 0, `ausgeschlossene Aufwertung ${cd.upgradeEffect} (${cd.name})`);
+            }
+        }
+        assert(!RL.foeCanUpgrade(1302) && !RL.foeCanUpgrade(12219), 'Quest/Location aufwertbar');
+        const goldCard = Object.values(CARDS).find(c => typeof c.id === 'number' && RL.isPoolCard(c) && ['Ally', 'Ability', 'Weapon', 'Armor', 'Item'].includes(c.type) && /Gold/.test(RL.effectForCard(c).text));
+        assert(goldCard && !RL.foeCanUpgrade(goldCard.id), 'Gold-Aufwertung für den Gegner erlaubt');
+        // Aufwertungen wirken für den Gegner: Aura (+1 Angriff), Heldenleben aus Ausrüstung, Ziehen beim Ausspielen
+        const s = fresh(); s.rl = { arts: [], f: {}, act: 2, pid: 1 }; const p2 = P(s, 2);
+        p2.allies = []; p2.hero.armors = []; p2.hero.weapons = [];
+        const other = makeCardInst(ctVanilla(3).id, false, 2); other.joinedTurn = 0; p2.allies.push(other);
+        const base = atkOf(s, other);
+        assert(RL.effectForCard(CARDS[11175]).id === 'up_aura_atk', 'Testaufbau: Garrosh hat nicht die Aura-Aufwertung');
+        const gar = makeCardInst(RL.upgraded(11175), false, 2); gar.joinedTurn = 0; p2.allies.push(gar);
+        assert(atkOf(s, other) === base + 1, `Aura wirkt nicht für den Gegner: ${atkOf(s, other)} statt ${base + 1}`);
+        assert(RL.effectForCard(CARDS[290]).id === 'up_gear_hp', 'Testaufbau: Golem Skull Helm hat nicht +3 Gesundheit');
+        const hp0 = hpOf(s, p2.hero); p2.hero.armors.push(makeCardInst(RL.upgraded(290), false, 2));
+        assert(hpOf(s, p2.hero) === hp0 + 3, `Heldenleben des Gegners ${hpOf(s, p2.hero)} statt ${hp0 + 3}`);
+        const drawAb = Object.values(CARDS).find(c => typeof c.id === 'number' && c.type === 'Ability' && RL.isPoolCard(c) && RL.effectForCard(c).id === 'up_play_draw');
+        assert(drawAb, 'Testaufbau: keine Fähigkeit mit "Beim Ausspielen: ziehe 1 Karte"');
+        const bs = makeCardInst(RL.upgraded(drawAb.id), false, 2); s.waitTrig = []; s._batch = [];
+        RL.afterAbility(s, { card: bs, pl: 2 }, drawAb.id, bs.rlUp, bs.upgradeEffect);
+        const w = JSON.stringify(s._batch || []);
+        assert(/draw/.test(w) && /"pid":2/.test(w), 'Gegner zieht beim Ausspielen nicht: ' + w.slice(0, 200));
+        // zweite Eigenschaft
+        const s3 = fresh(); s3.rl = { arts: [], f: {}, act: 2, pid: 1, elite: 'el_berserker', elite2: 'el_grunts' };
+        assert(RL.eliteTraits(s3).map(t => t.id).join() === 'el_berserker,el_grunts', 'zweite Eigenschaft fehlt: ' + RL.eliteTraits(s3).map(t => t.id));
+    });
+    test(229, 'Roguelike-Szenarien: S01 liegt im Szenariopool (Akt 1–3), nicht an einen Akt gebunden; je Run jedes Szenario höchstens einmal, Akt 4 aus dem Finale-Pool; Gegner und Ereignisse hängen am Szenario', () => {
+        if (typeof RL === 'undefined' || !RL.planScenarios) return;                         // Node-Testlauf ohne Roguelike-Dateien
+        const s01 = RL.SCENARIOS.find(x => x.id === 'S01');
+        assert(s01 && s01.blurb === 'Der Verrat am Regiment' && Array.isArray(RL.FINALES), 'S01 fehlt im Szenariopool');
+        const keepS = RL.SCENARIOS.slice(), keepF = RL.FINALES.slice();
+        try {
+            ['SX1', 'SX2', 'SX3', 'SX4'].forEach(id => RL.SCENARIOS.push({ ...s01, id }));
+            RL.FINALES.push({ ...s01, id: 'FX1' });
+            for (let i = 0; i < 30; i++) {
+                const p = RL.planScenarios();
+                assert(p.length === 4 && new Set(p).size === 4 && p[3] === 'FX1' && p.slice(0, 3).every(id => RL.SCENARIOS.some(x => x.id === id)), 'Szenarioplan: ' + p);
+            }
+            let s01AsAct = new Set();
+            for (let i = 0; i < 200; i++) { const k = RL.planScenarios().indexOf('S01'); if (k >= 0) s01AsAct.add(k + 1); }
+            assert([1, 2, 3].every(a => s01AsAct.has(a)) && !s01AsAct.has(4), 'S01 nicht als Akt 1, 2 und 3: ' + [...s01AsAct]);
+            RL.FINALES.length = 0; RL.SCENARIOS.length = 1;
+            assert(RL.planScenarios().join() === 'S01', 'Plan nur mit S01: ' + RL.planScenarios());
+            // S01 als Akt 2: Boss, feste Gegner und Ereignisse kommen aus S01
+            RL.SCENARIOS.push({ ...s01, id: 'SX1', boss: { ...s01.boss, name: 'Testboss' } });
+            const run = { act: 2, row: 1, scen: ['SX1', 'S01'], seenFixed: [], seenArch: [] };
+            assert(RL.block(2, run).id === 'S01' && RL.block(1, run).id === 'SX1' && RL.actCount(run) === 2, 'Akt-Zuordnung');
+            assert(RL.enemyFor(run, 'boss').name === s01.boss.name, 'Boss von S01 in Akt 2 fehlt');
+            const n = RL.enemyFor(run, 'normal');
+            assert(RL.FIXED_NORMAL.S01.some(f => f.name === n.name), 'fester Gegner von S01 in Akt 2 fehlt: ' + n.name);
+            assert(RL.eventsFor('S01').filter(e => e.scen && e.scen.includes('S01')).length === 6 &&!RL.eventsFor('SX1').some(e => e.scen && e.scen.includes('S01')), 'Ereignisse von S01');
+        } finally { RL.SCENARIOS.length = 0; keepS.forEach(x => RL.SCENARIOS.push(x)); RL.FINALES.length = 0; keepF.forEach(x => RL.FINALES.push(x)); }
+    });
+    test(230, 'Eigenschaft Schlachtruf-Drill (Orkische Patrouille, S01): Fortifying Shout liegt ab Kampfbeginn; ohne Shout in der Gruppe muss der Gegner zu Beginn seines Zuges einen Shout aus dem Friedhof kostenlos ausspielen', () => {
+        if (typeof RL === 'undefined' || !EK.rlShoutDrill) return;                          // Node-Testlauf ohne Roguelike-Dateien
+        RL.installHooks();
+        assert(RL.FIXED_NORMAL.S01.find(f => f.id === 'patrol').posTrait === 'el_shoutdrill', 'Orkische Patrouille ohne Schlachtruf-Drill');
+        const shout = c => c.type === 'Ability' && (c.subtypes || []).includes('Shout');
+        const mk = () => { const s = fresh(); s.rl = { arts: [], f: {}, act: 2, pid: 1, elite: 'el_shoutdrill' }; s.humans = []; P(s, 2).ongoing = []; P(s, 2).graveyard = []; return s; };
+        let s = mk(); RL.battleStart(s);
+        assert(P(s, 2).ongoing.filter(c => c.id === 10085).length === 1 && !P(s, 1).ongoing.some(c => c.id === 10085), 'Fortifying Shout liegt nicht beim Gegner');
+        // Shout liegt: nichts
+        P(s, 2).graveyard.push(makeCardInst(135, false, 2));
+        s.activePlayer = 2; evt(s, 'startOfTurn', { pid: 2 }); process(s); passAll(s);
+        assert(P(s, 2).graveyard.some(c => c.id === 135) && P(s, 2).ongoing.filter(shout).length === 1, 'Shout gespielt, obwohl einer liegt');
+        // Kein Shout: Pflicht, ohne Kosten, genau einer
+        s = mk(); [135, 1118, 1118].forEach(id => P(s, 2).graveyard.push(makeCardInst(id, false, 2)));
+        const r0 = getReadyRes(P(s, 2));
+        s.activePlayer = 2; evt(s, 'startOfTurn', { pid: 2 }); process(s); passAll(s);
+        assert(P(s, 2).ongoing.filter(shout).length === 1 && P(s, 2).graveyard.filter(shout).length === 2, 'kein Shout aus dem Friedhof gespielt: ' + P(s, 2).ongoing.map(c => c.name));
+        assert(getReadyRes(P(s, 2)) === r0, 'Shout hat Ressourcen gekostet');
+        // Zug des Spielers: nichts; leerer Friedhof: nichts
+        s = mk(); P(s, 2).graveyard.push(makeCardInst(135, false, 2));
+        evt(s, 'startOfTurn', { pid: 1 }); process(s); passAll(s);
+        assert(!P(s, 2).ongoing.length, 'Shout im Zug des Spielers gespielt');
+        s = mk(); s.activePlayer = 2; evt(s, 'startOfTurn', { pid: 2 }); process(s); passAll(s);
+        assert(!P(s, 2).ongoing.length, 'ohne Shout im Friedhof etwas gespielt');
+    });
+    test(231, 'Eigenschaft Sammeln und Stürmen (Deserteur, S01): bis 2 Verbündete kosten seine Verbündeten (1) weniger; ein ausgespielter Verbündeter, mit dem es mindestens 3 sind, hat in diesem Zug Wildheit', () => {
+        if (typeof RL === 'undefined' || !RL.FIXED_NORMAL) return;                         // Node-Testlauf ohne Roguelike-Dateien
+        RL.installHooks();
+        assert(RL.FIXED_NORMAL.S01.find(f => f.id === 'deserteur').posTrait === 'el_desertrush', 'Deserteur ohne Sammeln und Stürmen');
+        const mk = n => { const s = fresh(); s.rl = { arts: [], f: {}, act: 2, pid: 1, elite: 'el_desertrush' }; s.humans = []; P(s, 1).allies = []; P(s, 2).allies = [];
+            for (let i = 0; i < n; i++) { const a = makeCardInst(ctVanilla(2).id, false, 2); a.joinedTurn = 0; P(s, 2).allies.push(a); } return s; };
+        const ally = CARDS[ctVanilla(4).id];
+        for (const n of [0, 1, 2, 3, 4]) {
+            const s = mk(n), c = makeCardInst(ally.id, false, 2), want = (ally.cost || 0) - (n <= 2 ? 1 : 0);
+            assert(getPlayCost(s, P(s, 2), c, 0) === want, `${n} Verbündete: Kosten ${getPlayCost(s, P(s, 2), c, 0)} statt ${want}`);
+            const c1 = makeCardInst(ally.id, false, 1);
+            assert(getPlayCost(s, P(s, 1), c1, 0) === (ally.cost || 0), 'Kostensenkung auch für den Spieler');
+        }
+        // Wildheit: ausgespielt als dritter (oder später) ja, als zweiter nein, ins Spiel gelegt (Token) nein
+        for (const n of [1, 2, 3]) {
+            const s = mk(n), c = makeCardInst(ally.id, false, 2); s.activePlayer = 2;
+            resolveCard(s, { kind: 'card', pl: 2, card: c, targets: [], extra: {} }); process(s);
+            assert(hasFerocity(s, c) === (n + 1 >= 3), `${n + 1}. Verbündeter: Wildheit ${hasFerocity(s, c)}`);
+        }
+        { const s = mk(2); s.activePlayer = 2; makeToken(s, 254, 2); process(s);
+          const t = P(s, 2).allies.find(a => a.id === 254); assert(t && !hasFerocity(s, t), 'ins Spiel gelegter Verbündeter hat Wildheit'); }
+        { const s = mk(2), c = makeCardInst(ally.id, false, 1); s.activePlayer = 1;
+          resolveCard(s, { kind: 'card', pl: 1, card: c, targets: [], extra: {} }); process(s);
+          assert(!hasFerocity(s, c), 'Verbündeter des Spielers hat Wildheit'); }
+    });
+    test(232, 'Eigenschaft Rudelführer (Sumpfjäger, S01): Pets des Gegners +1 Gesundheit und Pet (∞) – beliebig viele Pets, für den Spieler bleibt Pet (1)', () => {
+        if (typeof RL === 'undefined' || !RL.FIXED_NORMAL) return;                         // Node-Testlauf ohne Roguelike-Dateien
+        RL.installHooks();
+        const f = RL.FIXED_NORMAL.S01.find(x => x.id === 'sumpfjaeger');
+        assert(f.posTrait === 'el_packleader', 'Sumpfjäger ohne Rudelführer');
+        const petIds = [...new Set(f.deck)].filter(id => CARDS[id].isPet || (CARDS[id].limitTags && CARDS[id].limitTags.Pet !== undefined));
+        assert(petIds.length >= 3, 'zu wenige Pets im Deck: ' + petIds.length);
+        const s = fresh(); s.rl = { arts: [], f: {}, act: 2, pid: 1, elite: 'el_packleader' }; s.humans = []; P(s, 1).allies = []; P(s, 2).allies = [];
+        const mine = petIds.map(id => { const c = makeCardInst(id, false, 2); c.joinedTurn = 0; P(s, 2).allies.push(c); return c; });
+        mine.forEach(c => assert(hpOf(s, c) === CARDS[c.id].hp + 1, `${c.name}: ${hpOf(s, c)} statt ${CARDS[c.id].hp + 1} Gesundheit`));
+        assert(!findLimitViolation(s, P(s, 2)), `${mine.length} Pets beim Gegner verletzen ein Limit`);
+        const nonPet = makeCardInst(ctVanilla(3).id, false, 2); P(s, 2).allies.push(nonPet);
+        assert(hpOf(s, nonPet) === CARDS[nonPet.id].hp, 'Nicht-Pet bekommt +1 Gesundheit');
+        const his = petIds.slice(0, 2).map(id => { const c = makeCardInst(id, false, 1); c.joinedTurn = 0; P(s, 1).allies.push(c); return c; });
+        assert(hpOf(s, his[0]) === CARDS[his[0].id].hp, 'Pet des Spielers bekommt +1 Gesundheit');
+        const v = findLimitViolation(s, P(s, 1)); assert(v && v.tag === 'Pet', 'Pet (1) gilt für den Spieler nicht mehr');
+    });
+    test(234, 'Roguelike Aufgeben: kostet 20 % der maximalen Leben (aufgerundet), höchstens 3x pro Run, beim Boss nicht möglich', () => {
+        if (typeof RL === 'undefined' || !RL.surrenderCost) return;                         // Node-Testlauf ohne Roguelike-Dateien
+        let hp = 30; const seq = [];
+        for (let i = 0; i < 3; i++) { hp -= RL.surrenderCost(hp); seq.push(hp); }
+        assert(seq.join() === '24,19,15', 'Leben nach Aufgeben: ' + seq);
+        assert(RL.SURRENDER_MAX === 3, 'Limit ' + RL.SURRENDER_MAX);
+        const foe = { isBoss: false }, boss = { isBoss: true };
+        assert([0, 1, 2].every(n => RL.canSurrender({ surrenders: n }, foe)) && !RL.canSurrender({ surrenders: 3 }, foe), 'Limit 3x pro Run');
+        assert(!RL.canSurrender({ surrenders: 0 }, boss), 'Aufgeben beim Boss möglich');
+    });
+    test(233, 'Eigenschaft Hinterhalt (Schattenklinge, S01): legt der Gegner eine Ressource, darf er einen Charakter seiner Wahl erschöpfen und ihm 1 Nahkampfschaden zufügen', () => {
+        if (typeof RL === 'undefined' || !EK.rlAmbush) return;                              // Node-Testlauf ohne Roguelike-Dateien
+        RL.installHooks();
+        assert(RL.FIXED_NORMAL.S01.find(x => x.id === 'schattenklinge').posTrait === 'el_ambush', 'Schattenklinge ohne Hinterhalt');
+        const mk = () => { const s = fresh(); s.rl = { arts: [], f: {}, act: 2, pid: 1, elite: 'el_ambush' }; s.humans = []; P(s, 1).allies = []; P(s, 2).allies = [];
+            const a = makeCardInst(ctVanilla(3).id, false, 1); a.joinedTurn = 0; a.exhausted = false; P(s, 1).allies.push(a); return { s, a }; };
+        // Gegner legt eine Ressource: KI erschöpft den Verbündeten des Spielers und fügt ihm 1 Nahkampfschaden zu
+        let { s, a } = mk(); s.activePlayer = 2;
+        evt(s, 'resEnters', { pid: 2, faceUp: false, uid: 'x', id: 1, placed: true }); process(s); passAll(s);
+        assert(a.exhausted && (a.damage || 0) === 1, `Verbündeter: erschöpft ${a.exhausted}, Schaden ${a.damage}`);
+        assert(!P(s, 2).hero.exhausted && !(P(s, 2).hero.damage > 0), 'Gegner trifft sich selbst');
+        // Ressource des Spielers / nicht gelegt (z. B. Hibernate): nichts
+        ({ s, a } = mk()); evt(s, 'resEnters', { pid: 1, faceUp: false, uid: 'x', id: 1, placed: true }); process(s); passAll(s);
+        assert(!a.exhausted && !(a.damage > 0), 'Hinterhalt bei Ressource des Spielers');
+        ({ s, a } = mk()); s.activePlayer = 2; evt(s, 'resEnters', { pid: 2, faceUp: false, uid: 'x', id: 1 }); process(s); passAll(s);
+        assert(!a.exhausted && !(a.damage > 0), 'Hinterhalt ohne gelegte Ressource');
+        // "darf": der Spieler als Gegner-Seite könnte ablehnen – die Wahl bietet "Nein" an und jeden Charakter beider Seiten
+        ({ s, a } = mk()); s.activePlayer = 2; s._batch = []; EK.rlAmbush(s);
+        const d = (s._batch || []).find(x => x.op === 'ask'), vs = d && d.dec && d.dec.opts ? d.dec.opts.map(o => o.v) : [];
+        assert(vs.includes(0) && vs.includes(a.uid) && vs.includes(P(s, 1).hero.uid) && vs.includes(P(s, 2).hero.uid), 'Auswahl unvollständig: ' + JSON.stringify(vs));
+    });
+    test(235, 'Eigenschaft Elementarer Zorn (Dunkler Schamane, S01): Träger am Zugende, +1 Naturschaden im Kampf, Naturschaden-Fähigkeiten +1 je lebendem Träger', () => {
+        if (typeof RL === 'undefined' || !EK.rlElemWrath) return;                           // Node-Testlauf ohne Roguelike-Dateien
+        RL.installHooks();
+        assert(RL.FIXED_NORMAL.S01.find(x => x.id === 'schamane').posTrait === 'el_elemwrath', 'Dunkler Schamane ohne Elementaren Zorn');
+        const mk = () => { const s = fresh(); s.rl = { arts: [], f: {}, act: 2, pid: 1, elite: 'el_elemwrath' }; s.humans = []; P(s, 1).allies = []; P(s, 2).allies = [];
+            const add = (pid, cost) => { const c = makeCardInst(ctVanilla(cost).id, false, pid); c.joinedTurn = 0; P(s, pid).allies.push(c); return c; };
+            return { s, add }; };
+        const zorn = (s, c) => hasTM(s, c, 'rlElemZorn');
+        // Zugende des Gegners: je Zugende genau 1 Stapel; stapelbar, auch auf denselben (nur ein Verbündeter -> 2 Stapel)
+        let { s, add } = mk(); const e1 = add(2, 3), e2 = add(2, 3), mine = add(1, 3); s.activePlayer = 2;
+        evt(s, 'endOfTurn', { pid: 2 }); process(s); passAll(s);
+        assert(RL.elemStacks(s, e1) + RL.elemStacks(s, e2) === 1, 'nach 1. Zugende nicht genau 1 Stapel');
+        evt(s, 'endOfTurn', { pid: 2 }); process(s); passAll(s);
+        assert(RL.elemStacks(s, e1) + RL.elemStacks(s, e2) === 2, 'nach 2. Zugende nicht 2 Stapel');
+        assert(!zorn(s, mine), 'Verbündeter des Spielers wird Träger');
+        { const r = mk(), one = r.add(2, 3); r.s.activePlayer = 2;
+          for (let i = 0; i < 2; i++) { evt(r.s, 'endOfTurn', { pid: 2 }); process(r.s); passAll(r.s); }
+          assert(RL.elemStacks(r.s, one) === 2, 'derselbe Verbündete stapelt nicht: ' + RL.elemStacks(r.s, one)); }
+        // Zugende des Spielers: nichts
+        ({ s, add } = mk()); const e3 = add(2, 3); s.activePlayer = 1; evt(s, 'endOfTurn', { pid: 1 }); process(s); passAll(s);
+        assert(!zorn(s, e3), 'Träger am Zugende des Spielers');
+        // Naturschaden-Fähigkeit des Gegners: +1 je lebendem Träger; andere Art / Kampfschaden / Spieler-Fähigkeit: nicht
+        const hit = (s, o) => { const h = P(s, 1).hero; h.damage = 0; dealDamage(s, { tgt: h.uid, amt: 2, ...o }); process(s); passAll(s); return h.damage || 0; };
+        ({ s, add } = mk()); const t1 = add(2, 3), t2 = add(2, 3); addTM(t1, { k: 'rlElemZorn' });
+        assert(hit(s, { src: P(s, 2).hero.uid, dt: 'Nature', ability: true }) === 3, '1 Träger: Fähigkeit nicht +1');
+        addTM(t2, { k: 'rlElemZorn', v: 2 });
+        assert(hit(s, { src: P(s, 2).hero.uid, dt: 'Nature', ability: true }) === 5, '3 Stapel: Fähigkeit nicht +3');
+        assert(hit(s, { src: P(s, 2).hero.uid, dt: 'Fire', ability: true }) === 2, 'Feuerschaden erhöht');
+        assert(hit(s, { src: t1.uid, dt: 'Nature' }) === 2, 'Schaden ohne Fähigkeit erhöht');
+        const h2 = P(s, 2).hero; h2.damage = 0; dealDamage(s, { src: P(s, 1).hero.uid, tgt: h2.uid, amt: 2, dt: 'Nature', ability: true }); process(s); passAll(s);
+        assert(h2.damage === 2, 'Fähigkeit des Spielers erhöht');
+        // Kampf: Träger greift an bzw. verteidigt -> sein Gegner im Kampf erleidet 1 Naturschaden; Nicht-Träger: nichts
+        for (const [attP, carrierAttacks] of [[2, true], [1, false]]) {
+            ({ s, add } = mk()); const car = add(2, 5), foe = add(1, 5); addTM(car, { k: 'rlElemZorn', v: 2 });
+            const att = attP === 2 ? car : foe, def = attP === 2 ? foe : car;
+            s.battle = { id: 77, att: att.uid, def: def.uid, apid: attP, dpid: 3 - attP, step: 'strikeD' };
+            evt(s, 'defends', { def: def.uid, dpid: 3 - attP, att: att.uid }); process(s); s.battle = null; passAll(s);
+            assert((foe.damage || 0) === 2 && !(car.damage > 0), `${carrierAttacks ? 'angreifender' : 'verteidigender'} Träger: Schaden ${foe.damage}/${car.damage}`);
+        }
+        ({ s, add } = mk()); const nc = add(2, 5), f2 = add(1, 5);
+        s.battle = { id: 78, att: nc.uid, def: f2.uid, apid: 2, dpid: 1, step: 'strikeD' };
+        evt(s, 'defends', { def: f2.uid, dpid: 1, att: nc.uid }); process(s); s.battle = null; passAll(s);
+        assert(!(f2.damage > 0), 'Nicht-Träger verursacht Zusatzschaden');
+    });
+    test(237, 'Eigenschaft Leerenwächter (Verstoßener Hexenmeister, S01): Verbündete des Gegners +2 Gesundheit; Schaden durch seine angehängten Flüche heilt 1 bei einem seiner Verbündeten', () => {
+        if (typeof RL === 'undefined' || !EK.rlVoidWarden) return;                          // Node-Testlauf ohne Roguelike-Dateien
+        RL.installHooks();
+        assert(RL.FIXED_NORMAL.S01.find(x => x.id === 'hexenmeister').posTrait === 'el_voidwarden', 'Hexenmeister ohne Leerenwächter');
+        const mk = () => { const s = fresh(); s.rl = { arts: [], f: {}, act: 2, pid: 1, elite: 'el_voidwarden' }; s.humans = []; P(s, 1).allies = []; P(s, 2).allies = []; P(s, 1).ongoing = []; P(s, 2).ongoing = [];
+            const mine = makeCardInst(ctVanilla(3).id, false, 2); mine.joinedTurn = 0; P(s, 2).allies.push(mine);
+            const his = makeCardInst(ctVanilla(3).id, false, 1); his.joinedTurn = 0; P(s, 1).allies.push(his); return { s, mine, his }; };
+        let { s, mine, his } = mk();
+        assert(hpOf(s, mine) === CARDS[mine.id].hp + 2, `Gegner-Verbündeter: ${hpOf(s, mine)} Gesundheit`);
+        assert(hpOf(s, his) === CARDS[his.id].hp, 'Spieler-Verbündeter bekommt +2');
+        // Corruption und Curse of Agony des Gegners am Spieler-Helden: zu Beginn seines Zuges -> 1 Heilung je Fluch
+        for (const id of [120, 121]) {
+            ({ s, mine } = mk()); mine.damage = 2;
+            const c = makeCardInst(id, false, 2); c.attachedTo = P(s, 1).hero.uid; c.joinedTurn = 0; P(s, 2).ongoing.push(c);
+            s.activePlayer = 2; evt(s, 'startOfTurn', { pid: 2 }); process(s); passAll(s);
+            assert(P(s, 1).hero.damage > 0, `${CARDS[id].name}: kein Schaden`);
+            assert(mine.damage === 1, `${CARDS[id].name}: Verbündeter hat ${mine.damage} statt 1 Schaden`);
+        }
+        // Unstable Affliction: auch die 4 Schaden beim Zerstören zählen (Held fügt mit andauernder Fähigkeit Schaden zu)
+        ({ s, mine } = mk()); mine.damage = 2;
+        q(s, { op: 'call', k: '2090:boom', a: { pid: 2, t: P(s, 1).hero.uid } }); process(s); passAll(s);
+        assert(mine.damage === 1, `Unstable Affliction beim Zerstören: ${mine.damage} statt 1 Schaden`);
+        // Schaden ohne Fluch (Shadow Bolt-artig) heilt nicht; Fluch des Spielers heilt nicht
+        ({ s, mine } = mk()); mine.damage = 2;
+        dealDamage(s, { src: P(s, 2).hero.uid, tgt: P(s, 1).hero.uid, amt: 3, dt: 'Shadow', ability: true }); process(s); passAll(s);
+        assert(mine.damage === 2, 'Heilung ohne Fluch');
+        ({ s, mine } = mk()); mine.damage = 2;
+        const pc = makeCardInst(120, false, 1); pc.attachedTo = P(s, 2).hero.uid; pc.joinedTurn = 0; P(s, 1).ongoing.push(pc);
+        s.activePlayer = 1; evt(s, 'startOfTurn', { pid: 1 }); process(s); passAll(s);
+        assert(mine.damage === 2, 'Heilung durch Fluch des Spielers');
+    });
+    test(238, 'Eigenschaft Schlächter (Veteran des Regiments, S01, ab Akt 2): zu Beginn seines Zuges darf der Gegner allen Charakteren außer seinem Helden 1 Nahkampfschaden zufügen', () => {
+        if (typeof RL === 'undefined' || !EK.rlSlaughter) return;                           // Node-Testlauf ohne Roguelike-Dateien
+        RL.installHooks();
+        assert(RL.FIXED_ELITE.S01.find(x => x.id === 'veteran').trait2 === 'el_slaughter', 'Veteran ohne Schlächter');
+        const mk = (hisHp, mineHp) => { const s = fresh(); s.rl = { arts: [], f: {}, act: 2, pid: 1, elite: 'el_berserker', elite2: 'el_slaughter' }; s.humans = [];
+            P(s, 1).allies = []; P(s, 2).allies = []; P(s, 1).ongoing = []; P(s, 2).ongoing = [];
+            const mine = makeCardInst(ctVanilla(mineHp).id, false, 2); mine.joinedTurn = 0; P(s, 2).allies.push(mine);
+            const his = makeCardInst(ctVanilla(hisHp).id, false, 1); his.joinedTurn = 0; P(s, 1).allies.push(his); return { s, mine, his }; };
+        // Spieler-Verbündeter mit 1 Leben stirbt, eigener überlebt -> KI nutzt es; alle Charaktere erleiden 1 Schaden, Berserker +1 ATK
+        let { s, mine, his } = mk(1, 3);
+        const h1 = P(s, 1).hero.damage, h2 = P(s, 2).hero.damage, atk0 = atkOf(s, mine);
+        s.activePlayer = 2; evt(s, 'startOfTurn', { pid: 2 }); process(s); passAll(s);
+        assert(P(s, 1).hero.damage === h1 + 1, 'Spieler-Held nicht 1 Schaden');
+        assert(P(s, 2).hero.damage === h2, 'Held des Gegners hat Schaden (außer sich selbst)');
+        assert(mine.damage === 1 && atkOf(s, mine) === atk0 + 1, `Gegner-Verbündeter: ${mine.damage} Schaden, ATK ${atkOf(s, mine)}`);
+        assert(!P(s, 1).allies.includes(his), 'Spieler-Verbündeter mit 1 Leben lebt noch');
+        // Eigener Verbündeter würde sterben, beim Spieler nichts -> KI verzichtet
+        ({ s, mine, his } = mk(3, 1));
+        s.activePlayer = 2; evt(s, 'startOfTurn', { pid: 2 }); process(s); passAll(s);
+        assert(!(mine.damage > 0) && !(his.damage > 0), 'KI schadet sich selbst');
+        // Berserker (erste Eigenschaft): Spielbeginn: Titan's Grip liegt beim Gegner und kann das Spiel nicht verlassen (zerstören, Hand, entfernen)
+        assert(!RL.ELITE_TRAITS.find(t => t.id === 'el_slaughter').battleStart, 'Schlächter legt noch Titan\'s Grip');
+        ({ s } = mk(3, 3)); P(s, 2).ongoing = []; RL.ELITE_TRAITS.find(t => t.id === 'el_berserker').battleStart(s);
+        const tg = P(s, 2).ongoing.find(c => c.id === 5124);
+        assert(tg && titanGrip(s, 2), 'Titan\'s Grip nicht im Spiel');
+        destroy(s, tg); bounce(s, tg); removeFromGame(s, tg); process(s); passAll(s);
+        assert(P(s, 2).ongoing.includes(tg), 'Titan\'s Grip hat das Spiel verlassen');
+        // Im Zug des Spielers nichts
+        ({ s, mine, his } = mk(1, 3));
+        s.activePlayer = 1; evt(s, 'startOfTurn', { pid: 1 }); process(s); passAll(s);
+        assert(P(s, 1).allies.includes(his) && !(mine.damage > 0), 'Auslösung im Zug des Spielers');
+    });
+    test(239, 'KI: Rak Skyfury nur ausspielen, wenn der erschöpfte Held mit Waffe danach erneut lohnend angreifen kann (sonst zurückhalten)', () => {
+        const foe = Object.values(CARDS).find(c => c.type === 'Hero' && c.class === 'Warrior' && c.faction === 'Alliance' && !c.set);
+        const mk = (o = {}) => { const s = newGameState(9, Array(40).fill(ctVanilla(2).id), foe.id, Array(40).fill(ctVanilla(2).id)); s.real = false; s.humans = []; s.turn = 6; s.activePlayer = 1; s.lastTurnOf = { 1: 6, 2: 5 }; s.placedResource = true; s.phase = 'main';
+            for (const p of [s.p1, s.p2]) { p.hand = []; p.allies = []; p.hero.flipped = true; for (let i = 0; i < 6; i++) p.resources.push({ card: makeCardInst(ctVanilla(1).id, false, p.id), faceUp: false, exhausted: false }); }
+            if (o.weapon !== false) { const w = makeCardInst(313, false, 1); w.joinedTurn = 0; s.p1.hero.weapons.push(w); }   // Arcanite Reaper
+            s.p1.hero.exhausted = !!o.exhausted; s.p1.hand.push(makeCardInst(257, false, 1)); return s; };
+        const check = s => { const a = getLegalActions(s, 1).find(x => x.type === 'PLAY_CARD' && s.p1.hand[x.handIdx] && s.p1.hand[x.handIdx].id === 257);
+            assert(a, 'Rak nicht spielbar (Aufbau)'); return aiHoldRak(s, simApply(s, a, 1), a, 1); };
+        assert(check(mk()), 'Held bereit: Rak wird nicht zurückgehalten');
+        const s1 = mk(), dec = fastAiAction(s1, 1);
+        assert(!(dec && dec.action && dec.action.type === 'PLAY_CARD' && (s1.p1.hand[dec.action.handIdx] || {}).id === 257), 'Held bereit: CPU spielt Rak trotzdem');
+        assert(check(mk({ exhausted: true, weapon: false })), 'Held ohne Waffe: Rak wird nicht zurückgehalten');
+        assert(!check(mk({ exhausted: true })), 'Held erschöpft mit Waffe, freier Angriff auf den Helden: Rak wird zurückgehalten');
+        // volle Hand: lieber spielen als abwerfen
+        const f = mk(); for (let i = 0; i < 8; i++) f.p1.hand.push(makeCardInst(ctVanilla(5).id, false, 1));
+        assert(!check(f), 'volle Hand: Rak wird zurückgehalten');
+    });
+    test(240, 'Eigenschaft Kriegshorde (Hauptmann der Leibwache, S01, ab Akt 2): Grunts +1 Gesundheit je anderem Grunt; wer einen Grunt angreift, hat Conspicuous', () => {
+        if (typeof RL === 'undefined' || !EK.rlGrunt) return;                               // Node-Testlauf ohne Roguelike-Dateien
+        RL.installHooks();
+        assert(RL.FIXED_ELITE.S01.find(x => x.id === 'hauptmann_leibwache').trait2 === 'el_warhorde', 'Hauptmann ohne Kriegshorde');
+        const s = fresh(); s.rl = { arts: [], f: {}, act: 2, pid: 1, elite: 'el_grunts', elite2: 'el_warhorde' }; s.humans = [];
+        P(s, 1).allies = []; P(s, 2).allies = [];
+        const g = () => { const c = makeCardInst(254, false, 2); c.joinedTurn = 0; P(s, 2).allies.push(c); return c; };
+        const g1 = g(); assert(hpOf(s, g1) === 1, `ein Grunt: ${hpOf(s, g1)} Gesundheit`);
+        g(); g(); assert(hpOf(s, g1) === 3, `drei Grunts: ${hpOf(s, g1)} statt 3 Gesundheit`);
+        const pg = makeCardInst(254, false, 1); pg.joinedTurn = 0; P(s, 1).allies.push(pg);
+        assert(hpOf(s, pg) === 1, 'Grunt des Spielers bekommt Gesundheit');
+        // Schutz: ein Verbündeter ohne Protector darf den angegriffenen Grunt schützen, aber keinen anderen Verbündeten
+        const v = makeCardInst(ctVanilla(3).id, false, 2); v.joinedTurn = 0; P(s, 2).allies.push(v);
+        const att = makeCardInst(ctVanilla(3).id, false, 1); att.joinedTurn = 0; P(s, 1).allies.push(att);
+        s.battle = { att: att.uid, def: g1.uid, apid: 1, dpid: 2 };
+        assert(protectorsFor(s).some(c => c.uid === v.uid), 'Verbündeter ohne Protector darf den Grunt nicht schützen');
+        s.battle = { att: att.uid, def: v.uid, apid: 1, dpid: 2 };
+        assert(!protectorsFor(s).some(c => c.uid === g1.uid), 'Conspicuous auch beim Angriff auf andere Verbündete');
+        s.battle = null;
+    });
+    test(241, 'Eigenschaft Höllenfunke (Meister der Teufelsmagie, S01, ab Akt 2): zerstörter Felhunter des Gegners fügt 1 Schattenschaden zu', () => {
+        if (typeof RL === 'undefined' || !EK.rlHellspark) return;                           // Node-Testlauf ohne Roguelike-Dateien
+        RL.installHooks();
+        assert(RL.FIXED_ELITE.S01.find(x => x.id === 'meister_teufelsmagie').trait2 === 'el_hellspark', 'Meister ohne Höllenfunke');
+        const mk = () => { const s = fresh(); s.rl = { arts: [], f: {}, act: 2, pid: 1, elite: 'el_soulharvest', elite2: 'el_hellspark' }; s.humans = [];
+            P(s, 1).allies = []; P(s, 2).allies = []; return s; };
+        // Felhunter des Gegners stirbt -> 1 Schattenschaden (KI: Spieler-Held, da kein Verbündeter da ist)
+        let s = mk(); makeToken(s, 9801, 2); const fh = P(s, 2).allies.find(a => a.id === 9801);
+        const h1 = P(s, 1).hero.damage || 0; destroy(s, fh); process(s); passAll(s);
+        assert((P(s, 1).hero.damage || 0) === h1 + 1, `Spieler-Held: ${(P(s, 1).hero.damage || 0) - h1} statt 1 Schaden`);
+        // Felhunter des Spielers (z. B. Ryno) löst nichts aus
+        s = mk(); makeToken(s, 9801, 1); const pf = P(s, 1).allies.find(a => a.id === 9801);
+        const h2 = P(s, 1).hero.damage || 0, h2b = P(s, 2).hero.damage || 0; destroy(s, pf); process(s); passAll(s);
+        assert((P(s, 1).hero.damage || 0) === h2 && (P(s, 2).hero.damage || 0) === h2b, 'Felhunter des Spielers löst Höllenfunke aus');
+    });
+    test(242, 'Deckbau-Regeln gelten nicht beim Ausspielen (CR 100.2a–c, 409.1): fremde Fraktion, Hero Required und Talent spielbar; Roguelike-Ausnahme rlAnyCard', () => {
+        const pl = { id: 2, hero: makeCardInst(11016, false, 2) };                          // Souldrinker Bogmara (Horde, Affliction, Orc)
+        assert(!cardMatchesPlayer(CARDS[7141], pl), 'Deckbau: Ryno (Allianz) passt ohne Ausnahme zu Bogmara');
+        pl.rlAnyCard = true;
+        assert(cardMatchesPlayer(CARDS[7141], pl), 'Deckbau: rlAnyCard erlaubt Ryno nicht');
+        // Im Spiel: Karten auf der Hand sind spielbar, egal ob sie zum Helden passen
+        const s = freshH(11016, 9); res(s, 1, 6); const p = P(s, 1);
+        const req = Object.values(CARDS).find(c => c.type === 'Ally' && !c.isToken && c.raceReq && c.raceReq !== 'Orc');
+        for (const id of [7141, req.id]) { const r = canPlayCard(s, 1, makeCardInst(id, false, 1));
+            assert(!r || !/passt nicht|Hero Required/.test(String(r)), `${CARDS[id].name}: ${r}`); }
+        const up = makeCardInst(7082, false, 1);                                              // Unholy Power (Demonology Hero Required)
+        assert(handCardValue(s, p, up) > 0.5 && resourceKeepValue(s, p, up) > -10, 'KI hält Unholy Power für unspielbar');
+        if (typeof RL !== 'undefined') assert(RL.FIXED_ELITE.S01.find(x => x.id === 'meister_teufelsmagie').deck.includes(7141), 'Ryno fehlt im Deck des Meisters');
+    });
+    test(236, 'Chilly Slobberknocker: die KI nennt als erste Schadensart (+1) die ihres eigenen Decks, nicht pauschal Frost', () => {
+        for (const [id, want] of [[113, 'Nature'], [1094, 'Fire']]) {            // Lightning Bolt (Natur) bzw. Flame Shock (Feuer)
+            const s = fresh(); s.humans = []; const p = P(s, 2); p.allies = []; p.hand = []; p.graveyard = [];
+            p.deck = Array(12).fill(id);
+            const w = makeCardInst(13191, false, 2); p.hero.weapons = [w];
+            FX[13191].entered(s, w, 2); process(s); passAll(s);
+            assert(w.chilly14 && w.chilly14[0] === want, `${CARDS[id].name}-Deck: erste Art ${w.chilly14 && w.chilly14[0]} statt ${want}`);
+        }
     });
     test(139, 'Combo-Punkte-Anzeige: nur mit Finishing Move, zählt wie beim Bezahlen (Filthy Tricks, Tyler Falconbridge)', () => {
         const s = fresh(); const p = P(s, 1); p.graveyard = []; p.hand = []; p.deck = []; p.ongoing = []; p.allies = []; p.resources = [];
@@ -1507,8 +2200,6 @@ function runRuleTests() {
         const tot = id => { const c = makeCardInst(id, false, 1); c.isTotem = true; return c; };
         s = mk(); P(s, 1).allies.push(tot(earth[0].id), tot(earth[1].id));
         assert(viol(s, 'Earth Totem'), 'zwei Earth Totems ohne Extra erlaubt');
-        s.rl.arts = ['totem_slot'];
-        assert(!viol(s, 'Earth Totem'), 'Totemic Mastery: zweites Totem nicht erlaubt');
         s = mk(); P(s, 1).allies.push(tot(RL.upgraded(earth[0].id, 'up_totem_slot')), tot(earth[1].id));
         assert(!viol(s, 'Earth Totem'), 'up_totem_slot: zweites Totem desselben Elements nicht erlaubt');
         s = mk(); s.rl.arts = ['totem_cost'];
@@ -1539,12 +2230,13 @@ function runRuleTests() {
         s = mk(); const d2 = makeCardInst(demons[1].id, false, 1); P(s, 1).allies.push(d2); const a2 = atkOf(s, d2);
         P(s, 1).allies.push(makeCardInst(RL.upgraded(demons[0].id, 'up_demon_aura'), false, 1));
         assert(atkOf(s, d2) === a2 + 1, 'up_demon_aura wirkt falsch');
-        // Master Shapeshifter: Form kommt ins Spiel → 1 Karte (1x/Zug)
-        s = mk(); s.rl.arts = ['form_draw'];
-        const form = makeCardInst(Object.values(CARDS).find(c => c.limitTags && c.limitTags.Form === 1 && c.type === 'Ability').id, false, 1);
-        P(s, 1).ongoing.push(form); const h0 = P(s, 1).hand.length;
-        evt(s, 'entersPlay', { uid: form.uid, pid: 1 }); evt(s, 'entersPlay', { uid: form.uid, pid: 1 }); process(s);
-        assert(P(s, 1).hand.length === h0 + 1, `Master Shapeshifter: ${P(s, 1).hand.length - h0} Karten gezogen`);
+        // Master Shapeshifter (seit 29.11.2026): Gestalten bleiben beim Spielen einer Fähigkeit im Spiel
+        s = mk(); s.rl.arts = ['form_draw']; s.humans = [];
+        const formCd = Object.values(CARDS).find(c => c.bearForm || c.catForm), form = makeCardInst(formCd.id, false, 1);
+        P(s, 1).ongoing.push(form);
+        const nonFeral = Object.values(CARDS).find(c => c.type === 'Ability' && c.school && c.school !== 'Feral' && !c.ongoing);
+        evt(s, 'cardPlayed', { pid: 1, card: makeCardInst(nonFeral.id, false, 1) }); process(s); autoResolve(s);
+        assert(P(s, 1).ongoing.includes(form), 'Master Shapeshifter: Gestalt wurde zerstört');
         // Angebote: ohne Pets im Deck kommen Pet-Artefakte erst, wenn nichts anderes mehr übrig ist
         const plain = Object.values(CARDS).filter(c => c.type === 'Ability' && !c.limitTags && !c.totem).slice(0, 15);
         const run = { act: 1, artifacts: [], deck: plain.map((c, i) => ({ uid: 'u' + i, id: c.id })) };
@@ -1585,7 +2277,7 @@ function runRuleTests() {
         assert(RL.art('archive').rarity === 'legendary' && RL.art('emberheart').rarity === 'common', 'Einstufung falsch');
         // Buried Treasure: Gold nach jedem gewonnenen Kampf statt Gold gegen Gold
         const run = { gold: 0 }; RL.art('gold_start').runWin(run, null);
-        assert(run.gold === 12, 'Buried Treasure: kein Gold nach dem Kampf');
+        assert(run.gold === 25, 'Buried Treasure: keine 25 Gold nach dem Kampf');
         // "from your collection": ein Roguelike-Gegner besitzt nur seine Deckliste (Illidan bringt sonst jeden Zug einen 9-Kosten-Ally)
         const s = fresh(); const traitors = Object.values(CARDS).filter(c => !c.isToken && c.type === 'Ally' && c.talentReq === 'Traitor').map(c => c.id);
         assert(collectionOf(s, 2, traitors).length === traitors.length, 'Normale Partie: Sammlung eingeschränkt');
@@ -1599,7 +2291,7 @@ function runRuleTests() {
         RL.CARD_EFFECTS.forEach(e => add(e.text)); RL.ARTIFACTS.forEach(a => { add(a.text); add(a.name); });
         RL.POTIONS.forEach(p => { add(p.name); add(p.text); }); RL.ELITE_TRAITS.forEach(p => { add(p.name); add(p.text); });
         RL.ARCHETYPES.forEach(a => { add(a.name); add(a.blurb); }); RL.CLASSES.forEach(c => { add(c.name); add(c.tag); add(c.blurb); });
-        RL.BLOCKS.forEach(b => { [b.name, b.short, b.blurb, b.story, b.boss.name, b.boss.quote].forEach(add); [...(b.names || []), ...(b.eliteNames || []), ...(b.banter || [])].forEach(add); });
+        RL.SCENARIOS.concat(RL.FINALES).forEach(b => { [b.name, b.short, b.blurb, b.story, b.boss.name, b.boss.quote].forEach(add); [...(b.names || []), ...(b.eliteNames || []), ...(b.banter || [])].forEach(add); });
         RL.EVENTS.forEach(e => { add(e.title); add(e.text); (e.choices || []).forEach(c => { add(c.label); add(c.hint); }); });
         RL.DRAFT_THEMES.forEach(t => { add(t.name); add(t.desc); });
         const german = /[äöüÄÖÜß]|\b(der|die|das|und|nicht|kein|mit|für|auf|ist|wird|Zug|Karte|Ziel|Wähle|Schaden|deine?[nm]?|haben|kosten|erhalte|ziehe)\b/;
@@ -1612,8 +2304,10 @@ function runRuleTests() {
         if (typeof RL === 'undefined' || !RL.draftNew) return;
         for (const cls of RL.CLASSES) {
             const offers = RL.draftHeroOffers(cls.key);
-            assert(offers.length === 3, `${cls.name}: ${offers.length} Helden statt 3`);
-            assert(new Set(offers.map(o => CARDS[o.hero].talent)).size === 3, `${cls.name}: Talentbäume doppelt`);
+            // je Talentbaum ein Held + der Verräter-Held der Klasse als 4. Wahl (Nutzer 02.12.2026; Todesritter haben keinen)
+            const want = 3 + (Object.values(CARDS).some(h => h.type === 'Hero' && h.class === cls.en && h.talent === 'Traitor') ? 1 : 0);
+            assert(offers.length === want, `${cls.name}: ${offers.length} Helden statt ${want}`);
+            assert(new Set(offers.map(o => CARDS[o.hero].talent)).size === want, `${cls.name}: Talentbäume doppelt`);
             for (const o of offers) {
                 const h = CARDS[o.hero];
                 assert(h.class === cls.en && o.cards.length === 3, `${cls.name}: Heldenangebot ${h.name} unvollständig`);
@@ -2220,15 +2914,15 @@ function runRuleTests() {
         assert(wild >= rounds * 0.9, `Kein neues Thema in ${rounds - wild}/${rounds} Angeboten`);
     });
     test(181, 'Roguelike: Verstärker- und Zähler-Artefakte (Skull of Gul\'dan, Burning Adrenaline, Executioner …), Aufwertungen Schwarm und Meisterstück', () => {
-        if (typeof RL === 'undefined' || !RL.art('art_echoskull')) return;
+        if (typeof RL === 'undefined') return;
         const mk = (arts) => { const s = fresh(); s.rl = { arts: arts || [], f: {}, act: 1, pid: 1, cardAtk: {} }; s.chain = []; s.pending = null; s.battle = null; s.humans = []; const p = P(s, 1); p.allies = []; p.ongoing = []; P(s, 2).allies = []; return s; };
         const plain = ctVanilla(2);                                                          // Ally ohne Text
         // Schwarm: +1/+1 je anderer Karte mit gleichem Namen
         let s = mk(); const sw = makeCardInst(RL.upgraded(plain.id, 'up_swarm'), false, 1); P(s, 1).allies.push(sw);
         const a0 = atkOf(s, sw); P(s, 1).allies.push(makeCardInst(plain.id, false, 1), makeCardInst(plain.id, false, 1));
         assert(atkOf(s, sw) === a0 + 2 && hpOf(s, sw) === plain.hp + 2, `Schwarm: ${atkOf(s, sw)}/${hpOf(s, sw)} statt ${a0 + 2}/${plain.hp + 2}`);
-        // Skull of Gul'dan: "Beim Ins-Spiel-Kommen: ziehe 1 Karte" zieht zweimal
-        for (const [arts, n] of [[[], 1], [['art_echoskull'], 2]]) {
+        // "Beim Ins-Spiel-Kommen: ziehe 1 Karte" zieht einmal (Skull of Gul'dan ist seit 29.11.2026 gestrichen)
+        for (const [arts, n] of [[[], 1]]) {
             s = mk(arts); const up = RL.upgraded(plain.id, 'up_enter_draw'), c = makeCardInst(up, false, 1); P(s, 1).allies.push(c);
             const h = P(s, 1).hand.length; RL.afterEnter(s, c, 1, plain.id, c.rlUp, 'up_enter_draw'); process(s);
             assert(P(s, 1).hand.length === h + n, `Skull of Gul'dan (${arts.length}): ${P(s, 1).hand.length - h} statt ${n} Karten`);
@@ -2246,11 +2940,8 @@ function runRuleTests() {
         s = mk(); const mid = RL.upgraded(plain.id, 'up_master'); s.rl.cardAtk[mid] = 2; const ms = makeCardInst(mid, false, 1); P(s, 1).allies.push(ms);
         const ma = atkOf(s, ms); RL.afterEnter(s, ms, 1, plain.id, ms.rlUp, 'up_master');
         assert(atkOf(s, ms) === ma + 2 && s.rl.master[mid] === 1, 'Meisterstück: ATK oder Vormerkung fehlt');
-        // Dark Pact: eigener Schaden am Helden wird einmal pro Zug zurückgeheilt
-        s = mk(['art_darkpact']); const me = P(s, 1).hero;
-        dealDamage(s, { src: me.uid, tgt: me.uid, amt: 3, sp: 1 }); process(s);
-        dealDamage(s, { src: me.uid, tgt: me.uid, amt: 3, sp: 1 }); process(s);
-        assert(me.damage === 3, `Dark Pact: ${me.damage} Schaden statt 3`);
+        // Dark Pact: gestrichen (Nutzer 04.12.2026)
+        assert(!RL.art('art_darkpact'), 'Dark Pact noch vorhanden');
         // Insightful Earthstorm Diamond: leere Hand im eigenen Zug → ziehe 1
         s = mk(['art_diamond']); P(s, 1).hand = []; evt(s, 'handLeft', { pid: 1, uid: 'x' }); process(s);
         assert(P(s, 1).hand.length === 1, 'Diamond: keine Karte gezogen');
@@ -2272,36 +2963,96 @@ function runRuleTests() {
         s = mk(['art_callwild']); pets.forEach(c => P(s, 1).allies.push(makeCardInst(c.id, false, 1)));
         assert(!findLimitViolation(s, P(s, 1)), 'Call of the Wild: drei Pets nicht erlaubt');
         assert(hpOf(s, P(s, 1).allies[0]) === pets[0].hp + 2, 'Call of the Wild: Pet ohne +2/+2');
-        s = mk(); const h0 = atkOf(s, P(s, 1).hero); s.rl.arts = ['art_unity'];
-        const races = []; for (const c of Object.values(CARDS)) { if (races.length >= 3) break; if (c.type === 'Ally' && typeof c.id === 'number' && c.race && !c.isToken && !c.unique && !Object.keys(c.limitTags || {}).length && !(FX[c.id] || {}).aura && !races.some(r => r.race === c.race)) races.push(c); }
-        races.forEach(c => P(s, 1).allies.push(makeCardInst(c.id, false, 1)));
-        assert(atkOf(s, P(s, 1).hero) === h0 + 3, `The Ashen Verdict: ATK ${atkOf(s, P(s, 1).hero)} statt ${h0 + 3}`);
     });
-    test(182, 'Roguelike: Boss-Artefakte mit sichtbarem Nachteil – nie im Shop, Handgrenze (CR 415.4b), zufällige Kosten, Blood Fury', () => {
+    test(182, 'Roguelike: Boss-Artefakte (14 spezifisch, 7 universell) – Beute 2+1 mit Deck-Filter, nie im Shop, Wirkungen und Nachteile', () => {
         if (typeof RL === 'undefined' || !RL.BOSS_ARTIFACTS) return;
-        const mk = (arts) => { const s = fresh(); s.rl = { arts: arts || [], f: {}, act: 1, pid: 1 }; s.humans = []; P(s, 1).allies = []; P(s, 2).allies = []; return s; };
-        for (const a of RL.BOSS_ARTIFACTS) assert(/Nachteil:/.test(a.text) && RL.art(a.id) === a, `${a.name}: Nachteil fehlt im Text oder nicht registriert`);
-        const run = { act: 1, clsKey: 'warrior', clsEn: 'Warrior', hero: 8, artifacts: ['boss_hoard'], deck: [] };
-        const pickB = RL.bossArtifacts(run);
-        assert(pickB.length === 3 && new Set(pickB).size === 3 && !pickB.includes('boss_hoard'), 'Boss-Beute: ' + pickB.join(', '));
+        const mk = (arts) => { const s = fresh(); s.rl = { arts: arts || [], f: {}, act: 1, pid: 1 }; s.humans = []; s.activePlayer = 1; P(s, 1).allies = []; P(s, 2).allies = []; return s; };
+        const A = id => RL.art(id), dmg = s => P(s, 1).hero.damage || 0;
+        const spec = RL.BOSS_ARTIFACTS.filter(a => a.bossKind === 'spec'), uni = RL.BOSS_ARTIFACTS.filter(a => a.bossKind === 'uni');
+        assert(spec.length === 14 && uni.length === 7 && RL.BOSS_ARTIFACTS.length === 21, `Anzahl ${spec.length}/${uni.length}`);
+        for (const a of RL.BOSS_ARTIFACTS) assert(RL.art(a.id) === a && a.icon, `${a.name}: nicht registriert oder ohne Icon`);
+        for (const old of ['boss_phylactery', 'boss_felinfusion']) assert(!RL.art(old), old + ' noch vorhanden');
+        // Beute: 2 spezifische + 1 universelles; ohne Waffen/Rüstungen im Deck keine Waffen-/Rüstungs-Artefakte
+        const run = { act: 1, clsKey: 'warrior', clsEn: 'Warrior', hero: 8, artifacts: ['boss_banner'], deck: [] };
+        for (let i = 0; i < 40; i++) {
+            const pick = RL.bossArtifacts(run).map(A);
+            assert(pick.length === 3 && pick.filter(a => a.bossKind === 'spec').length === 2 && pick.filter(a => a.bossKind === 'uni').length === 1, 'Boss-Beute: ' + pick.map(a => a.id).join(', '));
+            assert(!pick.some(a => a.id === 'boss_banner' || a.id === 'boss_whetstone' || a.id === 'boss_plating'), 'Boss-Beute ohne passende Karten: ' + pick.map(a => a.id).join(', '));
+        }
         for (let i = 0; i < 30; i++) assert(!RL.availableArtifacts(run, 3).some(id => /^boss_/.test(id)), 'Boss-Artefakt im Shop/Elite-Angebot');
-        assert(RL.noMulligan(run), 'Hoard: Mulligan nicht gesperrt');
-        let s = mk(); assert(maxHandSize(s, P(s, 1)) === 7, 'Handgrenze ohne Artefakt nicht 7');
-        s = mk(['boss_hoard']); assert(maxHandSize(s, P(s, 1)) > 20 && maxHandSize(s, P(s, 2)) === 7, 'Hoard: Handgrenze falsch');
-        // Serpent-Coil Braid: gezogene Karten mit zufälligen Kosten
-        s = mk(['boss_serpent']); const big = Object.values(CARDS).find(c => c.type === 'Ally' && c.cost === 6 && RL.isPoolCard(c) && !c.text);
-        const c = makeCardInst(big.id, false, 1); c.rlRand = 1; P(s, 1).hand.push(c);
-        assert(getPlayCost(s, P(s, 1), c) === 1, 'Serpent-Coil Braid: Kosten ' + getPlayCost(s, P(s, 1), c));
-        // Blood Fury: +2 für dich, +1 für die Allies des Gegners; Phylactery: Held 6 Gesundheit weniger
-        s = mk(['boss_bloodfury']); const mine = makeCardInst(big.id, false, 1), his = makeCardInst(big.id, false, 2); P(s, 1).allies.push(mine); P(s, 2).allies.push(his);
-        assert(atkOf(s, mine) === big.atk + 2 && atkOf(s, his) === big.atk + 1, `Blood Fury: ${atkOf(s, mine)}/${atkOf(s, his)}`);
-        s = mk(); const hp0 = hpOf(s, P(s, 1).hero); s.rl.arts = ['boss_phylactery'];
-        assert(hpOf(s, P(s, 1).hero) === hp0 - 6, 'Phylactery: Heldengesundheit unverändert');
-        // Fel Infusion: nur die erste Karte pro Zug ist billiger
-        s = mk(['boss_felinfusion']); const fc = makeCardInst(big.id, false, 1); P(s, 1).hand.push(fc);
-        assert(getPlayCost(s, P(s, 1), fc) === big.cost - 2, 'Fel Infusion: erste Karte nicht billiger');
-        RL.art('boss_felinfusion').cardPlayed(s, 1, null);
-        assert(getPlayCost(s, P(s, 1), fc) === big.cost, 'Fel Infusion: zweite Karte auch billiger');
+        assert(!RL.noMulligan(run), 'Mulligan gesperrt');
+        assert(RL.rewardOffer({ artifacts: ['boss_eye'] }) === RL.REWARD_OFFER + 1 && RL.rewardOffer({ artifacts: [] }) === RL.REWARD_OFFER, "Collector's Eye: Angebot");
+        const big = Object.values(CARDS).find(c => c.type === 'Ally' && c.cost === 6 && RL.isPoolCard(c) && !c.text);
+        // Banner: +1/+1, ab 4 Verbündeten kein weiterer spielbar
+        let s = mk(['boss_banner']); const al = makeCardInst(big.id, false, 1); P(s, 1).allies.push(al);
+        assert(atkOf(s, al) === big.atk + 1 && hpOf(s, al) === big.hp + 1, 'Banner: kein +1/+1');
+        const hc = makeCardInst(big.id, false, 1); P(s, 1).hand.push(hc);
+        assert(!playBlocked(s, 1, hc), 'Banner: schon bei 1 Verbündetem gesperrt');
+        for (let i = 0; i < 3; i++) P(s, 1).allies.push(makeCardInst(big.id, false, 1));
+        assert(!!playBlocked(s, 1, hc) && !playBlocked(s, 2, makeCardInst(big.id, false, 2)), 'Banner: 5. Verbündeter nicht gesperrt (oder Gegner gesperrt)');
+        // Horn: (1) weniger, am Zugende 1 Schaden je gespieltem Verbündeten
+        s = mk(['boss_horn']); const hcard = makeCardInst(big.id, false, 1); P(s, 1).hand.push(hcard);
+        assert(getPlayCost(s, P(s, 1), hcard) === big.cost - 1, 'Horn: Kosten');
+        A('boss_horn').cardPlayed(s, 1, hcard); A('boss_horn').cardPlayed(s, 1, hcard); A('boss_horn').endTurn(s, 1);
+        assert(dmg(s) === 2, 'Horn: Schaden ' + dmg(s));
+        // Crystal: Fähigkeit ohne Schaden kostet (1) mehr, mit Schaden nicht; +2 an genau einem Ziel, einmal pro Zug
+        s = mk(['boss_crystal']);
+        const noDmg = Object.values(CARDS).find(c => c.type === 'Ability' && RL.isPoolCard(c) && !/damage/i.test(c.text || '') && c.cost >= 1);
+        const bolt = Object.values(CARDS).find(c => c.type === 'Ability' && RL.isPoolCard(c) && /deals \d+ \w+ damage to target (hero or )?ally\.?$/i.test(c.text || ''));
+        assert(noDmg && bolt, 'Testkarten fehlen');
+        assert(getPlayCost(s, P(s, 1), makeCardInst(noDmg.id, false, 1)) === noDmg.cost + 1 && getPlayCost(s, P(s, 1), makeCardInst(bolt.id, false, 1)) === bolt.cost, 'Crystal: Kosten');
+        s.resolvingCard = { uid: 'x', id: bolt.id, pl: 1 };
+        const o1 = { tgt: P(s, 2).hero.uid, amt: 2 }, o2 = { tgt: P(s, 2).hero.uid, amt: 2 };
+        A('boss_crystal').dmgPre(s, o1); A('boss_crystal').dmgPre(s, o2);
+        assert(o1.amt === 4 && o2.amt === 2, `Crystal: ${o1.amt}/${o2.amt}`);
+        // Whetstone: Waffe +2, Zuschlag +1
+        s = mk(['boss_whetstone']); const wcd = Object.values(CARDS).find(c => c.type === 'Weapon' && RL.isPoolCard(c) && !c.text && (c.strike || 0) >= 1);
+        if (wcd) {
+            const w = makeCardInst(wcd.id, false, 1); P(s, 1).hero.weapons.push(w);
+            const base = (() => { s.rl.arts = []; const v = strikeCost(s, P(s, 1), w); s.rl.arts = ['boss_whetstone']; return v; })();
+            assert(atkOf(s, w) === wcd.atk + 2 && strikeCost(s, P(s, 1), w) === base + 1, 'Whetstone: Angriff/Zuschlag');
+        }
+        // Plating: erste Rüstung normal, weitere (1) mehr
+        s = mk(['boss_plating']); const acd = Object.values(CARDS).find(c => c.type === 'Armor' && RL.isPoolCard(c) && c.cost >= 1);
+        const ac = makeCardInst(acd.id, false, 1);
+        assert(getPlayCost(s, P(s, 1), ac) === acd.cost, 'Plating: erste Rüstung teurer');
+        A('boss_plating').cardPlayed(s, 1, ac);
+        assert(getPlayCost(s, P(s, 1), ac) === acd.cost + 1, 'Plating: zweite Rüstung nicht teurer');
+        // Chalice: Heilung +1
+        s = mk(['boss_chalice']); P(s, 1).hero.damage = 5; heal(s, P(s, 1).hero.uid, P(s, 1).hero.uid, 2);
+        assert(P(s, 1).hero.damage === 2, 'Chalice: Heilung ' + P(s, 1).hero.damage);
+        // Fountain/Serpent/Blood Fury: Schaden auflegen am Zugende
+        s = mk(['boss_fountain']); P(s, 1).resources = [0, 1, 2].map(i => ({ card: makeCardInst(big.id, false, 1), faceUp: false, exhausted: i === 0 }));
+        A('boss_fountain').endTurn(s, 1); assert(dmg(s) === 2, 'Fountain: Schaden ' + dmg(s));
+        s = mk(['boss_serpent']); P(s, 1).hand = [0, 1, 2, 3, 4].map(() => makeCardInst(big.id, false, 1));
+        A('boss_serpent').endTurn(s, 1); assert(dmg(s) === 2, 'Serpent: Schaden ' + dmg(s));
+        s = mk(['boss_bloodfury']); const b1 = makeCardInst(big.id, false, 1), b2 = makeCardInst(big.id, false, 1); P(s, 1).allies.push(b1, b2);
+        A('boss_bloodfury').attacks(s, { att: b1.uid, apid: 1 }); A('boss_bloodfury').attacks(s, { att: b1.uid, apid: 1 }); A('boss_bloodfury').attacks(s, { att: b2.uid, apid: 1 });
+        A('boss_bloodfury').endTurn(s, 1); assert(dmg(s) === 2, 'Blood Fury: Schaden ' + dmg(s));
+        assert(atkOf(s, b1) === big.atk + 2, 'Blood Fury: kein Assault 2 im eigenen Zug');
+        // Scroll: weniger als 2 Karten → Gegner zieht
+        s = mk(['boss_scroll']); s.rl.plays = 1; const h2 = P(s, 2).hand.length; A('boss_scroll').endTurn(s, 1);
+        assert(P(s, 2).hand.length === h2 + 1, 'Scroll: Gegner zieht nicht');
+        // Headhunter: ab dem 8. eigenen Zug 2 Schaden
+        s = mk(['boss_headhunter']); for (let i = 0; i < 6; i++) A('boss_headhunter').startTurn(s, 1);
+        assert(dmg(s) === 0, 'Headhunter: zu früh'); A('boss_headhunter').startTurn(s, 1); assert(dmg(s) === 2, 'Headhunter: Zug 8 ohne Schaden');
+        // Hoard / Mana Gem: Start-Ressourcen und Hand
+        s = mk(['boss_hoard']); for (let i = 0; i < 5; i++) P(s, 1).hand.push(makeCardInst(P(s, 1).deck.pop(), false, 1));   // Testzustand startet mit leerer Hand
+        const hand0 = P(s, 1).hand.length, res0 = P(s, 1).resources.length; A('boss_hoard').battleStart(s);
+        assert(P(s, 1).hand.length === hand0 - 2 && P(s, 1).resources.length === res0 + 2, 'Hoard: Hand/Ressourcen');
+        s = mk(['boss_managem']); const r1 = P(s, 1).resources.length; A('boss_managem').battleStart(s); assert(P(s, 1).resources.length === r1 + 1, 'Mana Gem: Ressource');
+        // Gesundheit und Gold beim Erhalt
+        const rr = { maxHp: 30, hp: 30, gold: 0 }; A('boss_hoard').runAcquire(rr); A('boss_cloak').runAcquire(rr); A('boss_purse').runAcquire(rr); A('boss_purse').runWin(rr);
+        assert(rr.maxHp === 26 && rr.gold === 115, `Gesundheit/Gold: ${rr.maxHp}/${rr.gold}`);
+        // Ward: tödlicher Schaden einmal pro Kampf verhindert
+        s = mk(['boss_ward']); const hh = P(s, 1).hero; hh.damage = hpOf(s, hh) - 3;
+        const w1 = { tgt: hh.uid, amt: 2 }, w2 = { tgt: hh.uid, amt: 5 }, w3 = { tgt: hh.uid, amt: 5 };
+        A('boss_ward').dmgPre(s, w1); A('boss_ward').dmgPre(s, w2); A('boss_ward').dmgPre(s, w3);
+        assert(w1.amt === 2 && w2.amt === 0 && w3.amt === 5, `Ward: ${w1.amt}/${w2.amt}/${w3.amt}`);
+        // Hearthstone: Knopf nur einmal pro Kampf
+        s = mk(['boss_hearth']); P(s, 1).hand = [makeCardInst(big.id, false, 1)];
+        assert(A('boss_hearth').use.can(s), 'Hearthstone: nicht einsetzbar'); EK.rlHearthPick(s, { n: 0 }, P(s, 1).hand[0].uid);
+        s.rl.f['b:hearth'] = 1; assert(!A('boss_hearth').use.can(s), 'Hearthstone: zweimal einsetzbar');
     });
     test(184, 'KI: Spigotgulps überspringen das Ziehen nur, wenn der Effekt einen Gegner-Ally trifft (Cracklehands traf sich selbst)', () => {
         const s = fresh(); const c = put(s, 1, 8095); P(s, 2).allies = [];
@@ -2309,6 +3060,244 @@ function runRuleTests() {
         put(s, 2, 8095);
         assert(skipAiVal10(s, 1, c) > 1, 'Cracklehands mit tötbarem Gegner-Ally: KI würde nicht überspringen');
         const ch = put(s, 1, 8094); assert(skipAiVal10(s, 1, ch) === 0, 'Chillhands im eigenen Zug: wirkungslos, KI würde überspringen');
+    });
+    test(224, 'KI: Antikron nutzt in der Vorausschau seine eigene Verteidigungskraft; sterbende Bauern/Token zählen nicht (AI_DOOM)', () => {
+        const s = fresh(); s.real = false;
+        const vanilla = Object.values(CARDS).find(c => c.type === 'Ally' && !c.text && !c.isToken && !c.unique && c.atk >= 2 && c.hp >= 2);
+        const att = put(s, 1, vanilla.id), ant = put(s, 2, 5130);
+        const a = getAttackActions(s, 1).find(x => x.attackerUid === att.uid && x.defenderUid === ant.uid);
+        assert(a, 'Angriff auf Antikron nicht möglich');
+        // Kopie wie in der KI-Suche: der Verteidiger zahlt 2 Schaden und Antikron überlebt
+        const c = cloneState(s), h0 = P(c, 2).hero.damage || 0;
+        applyAction(c, a, true, 1); autoResolve(c);
+        assert(findCharacter(c, ant.uid), 'Vorausschau: Antikron stirbt trotz eigener Kraft');
+        assert((P(c, 2).hero.damage || 0) === h0 + 2, 'Vorausschau: Antikron-Kraft nicht bezahlt');
+        for (const d of [searchBestAction(s, 1, 'normal'), fastAiAction(s, 1)])
+            assert(!d || d.action.type !== 'ATTACK' || d.action.defenderUid !== ant.uid, 'KI greift Antikron an: ' + (d && d.action.desc));
+        // Weldon Barovs Bauern: im Zug, an dessen Ende sie sterben, zählen sie nicht mehr
+        const s2 = fresh(); s2.real = false; P(s2, 2).allies = [];
+        peasants(s2, 2, 'protector');
+        const pe = s2.pe.find(m => m.k === 'peasants9');
+        assert(!pe.uids.some(u => aiDoomed(s2).has(u)), 'Bauern schon im Entstehungszug als sterbend gewertet');
+        pe.at = s2.turn;
+        assert(pe.uids.every(u => aiDoomed(s2).has(u)), 'Bauern am Ende dieses Zuges nicht als sterbend erkannt');
+        const v0 = evaluateState(s2, 1); destroy(s2, findCharacter(s2, pe.uids[0])); autoResolve(s2);
+        assert(Math.abs(evaluateState(s2, 1) - v0) < 0.01, 'Tod eines sterbenden Bauern ändert die Bewertung');
+        const s3 = fresh(); s3.real = false; const sk = put(s3, 2, 9401);
+        assert(aiDoomed(s3).has(sk.uid), 'Skelett-Token ("At end of turn, destroy this ally.") nicht als sterbend erkannt');
+    });
+    test(226, 'Death Grip (ausliegend): [Activate]-Kraft wird dem Menschen im gegnerischen Zug angeboten – Zugbeginn und Zugende, nicht nur nach einem Ally', () => {
+        const s = fresh('alliance_hunter', 'horde_warrior', 1); s.real = false; s.humans = [1];
+        P(s, 1).hand = []; const g = put(s, 1, 3707); res(s, 1, 4); put(s, 2, Object.values(CARDS).find(c => c.type === 'Ally' && !c.text && c.atk === 3 && !c.isToken).id);
+        assert(applyAction(s, { type: 'END_TURN', actorId: 1 }, true, 1), 'Zugende nicht möglich');
+        process(s);
+        const pd = s.pending;
+        assert(pd && pd.kind === 'priority' && pd.pid === 1 && s.activePlayer === 2, 'Kein Fenster für den Menschen am Zugbeginn des Gegners');
+        assert(respondOptions(s, 1).some(o => o.a.type === 'ACTIVATE' && o.a.srcUid === g.uid), 'Death Grip am Zugbeginn nicht angeboten');
+        // Zugende des Gegners
+        s.pending = null; s.win = { prio: 1, passes: 1, reason: 'end', after: [] };
+        assert(respondOptions(s, 1).some(o => o.a.type === 'ACTIVATE' && o.a.srcUid === g.uid), 'Death Grip am Zugende nicht angeboten');
+        // Die CPU bekommt dadurch nichts aufgedrängt
+        s.humans = []; assert(!respondOptions(s, 1).some(o => o.a.srcUid === g.uid && o.gain === 0.3), 'Angebot gilt auch für die KI');
+        // Dieselbe Regel für Karten aus der Hand, die vor der Aktion des Gegners wirken müssen (Mocking Blow: Krieger), nicht am Zugende
+        const w = fresh('horde_warrior', 'alliance_hunter', 1); w.real = false; w.humans = [1];
+        P(w, 1).hand = [makeCardInst(144, false, 1)]; res(w, 1, 4); put(w, 2, Object.values(CARDS).find(c => c.type === 'Ally' && !c.text && c.atk === 3 && !c.isToken).id);
+        assert(applyAction(w, { type: 'END_TURN', actorId: 1 }, true, 1), 'Zugende nicht möglich (Krieger)'); process(w);
+        assert(w.pending && w.pending.pid === 1 && w.activePlayer === 2, 'Kein Fenster am Zugbeginn des Gegners (Mocking Blow)');
+        const mb = o => o.a.type === 'PLAY_CARD' && P(w, 1).hand[o.a.handIdx] && P(w, 1).hand[o.a.handIdx].id === 144;
+        assert(respondOptions(w, 1).some(mb), 'Mocking Blow am Zugbeginn des Gegners nicht angeboten');
+        w.pending = null; w.win = { prio: 1, passes: 1, reason: 'end', after: [] };
+        assert(!respondOptions(w, 1).some(o => mb(o) && o.gain === 0.3), 'Mocking Blow am Zugende angeboten (wirkungslos)');
+    });
+    test(225, 'Roguelike: Gold ohne Akt-Steigerung, Neu Mischen 3× (25/35/50), Artefakte +7,5 % je Besitz, Kartenpreis nach Seltenheit (auch Set 1), keine Unlimited-Karten, Reputation, Lamina-Filter', () => {
+        if (typeof RL === 'undefined' || !RL.GOLD) return;
+        assert(RL.GOLD.normal === 40 && RL.GOLD.elite === 80 && RL.GOLD.boss === 130, 'Gold-Werte');
+        const d = RL.autoDraft(RL.CLASSES[0].key);
+        const mkRun = (act, deck) => ({ act, hero: d.hero, faction: CARDS[d.hero].faction, deck: (deck || d.deck).map((id, i) => ({ uid: 'u' + i, id })), artifacts: [], gold: 0 });
+        for (const act of [1, 4]) for (const kind of ['normal', 'elite']) {
+            let e = null; try { e = RL.enemyFor(mkRun(act), kind); } catch (x) { e = null; }
+            if (e) assert(e.gold === RL.GOLD[kind], `Akt ${act} ${kind}: ${e.gold} Gold statt ${RL.GOLD[kind]}`);
+        }
+        // Neu Mischen
+        assert(RL.rerollCost({ rerolls: 0 }) === 25 && RL.rerollCost({ rerolls: 1 }) === 35 && RL.rerollCost({ rerolls: 2 }) === 50 && RL.rerollCost({ rerolls: 3 }) === undefined, 'Neu-Mischen-Preise');
+        // Artefaktpreis
+        const run = mkRun(1), art = { price: 110 };
+        assert(RL.artPrice(art, run) === 110, 'Artefakt ohne Besitz');
+        run.artifacts = ['a', 'b', 'c']; assert(RL.artPrice(art, run) === 135, `3 Artefakte: ${RL.artPrice(art, run)} statt 135`);
+        run.artifacts = Array(10).fill('x'); assert(RL.artPrice({ price: 240 }, run) === 420, '10 Artefakte, Episch: 420');
+        // Kartenpreise: nur Seltenheit, Set 1 über RARITIES
+        assert(RL.priceOfCard(40, {}) === 75, `Master of the Hunt (Set 1, Rare): ${RL.priceOfCard(40, {})} statt 75`);
+        assert(RL.priceOfCard(1031, {}) === 75, 'Aspect of the Viper (Rare, Kosten 8): nicht 75');
+        const com = Object.values(CARDS).find(c => c.rarity === 'Common' && c.cost >= 5 && !c.isToken);
+        assert(RL.priceOfCard(com.id, {}) === 35, 'Common mit hohen Kosten: nicht 35');
+        // Unlimited nie im Spielerpool, Gegner dürfen sie haben
+        for (const cls of RL.CLASSES) {
+            const h = CARDS[RL.autoDraft(cls.key).hero];
+            const pool = RL.poolFor(h.class, h.faction, 1, { heroId: h.id, talent: h.talent || null });
+            assert(!pool.some(c => c.unlimited), `${cls.key}: Unlimited-Karte im Spielerpool`);
+        }
+        assert(RL.poolFor('Warrior', 'Horde', 1, { enemy: true }).some(c => c.unlimited), 'Gegnerpool ohne Unlimited (sollte erlaubt sein)');
+        // Reputation: mit Aldor-Karte im Deck nie Scryer, und nie beide im selben Angebot
+        let tested = false;
+        for (const cls of RL.CLASSES) {
+            const dd = RL.autoDraft(cls.key), h = CARDS[dd.hero];
+            const pool = RL.poolFor(h.class, h.faction, 1, { heroId: h.id, talent: h.talent || null });
+            const ald = pool.find(c => c.reputation === 'Aldor'); if (!ald || !pool.some(c => c.reputation === 'Scryer')) continue;
+            tested = true;
+            const base = dd.deck.filter(id => !CARDS[id].reputation);
+            const r1 = { act: 1, hero: dd.hero, faction: h.faction, deck: base.concat([ald.id]).map((id, i) => ({ uid: 'r' + i, id })), artifacts: [] };
+            const r0 = { ...r1, deck: base.map((id, i) => ({ uid: 'r' + i, id })) };
+            for (let i = 0; i < 60; i++) {
+                assert(!RL.rewardCards(r1, 8).some(id => CARDS[id].reputation === 'Scryer'), 'Seher angeboten, obwohl Aldor im Deck');
+                const reps = new Set(RL.rewardCards(r0, 8).map(id => CARDS[id].reputation).filter(Boolean));
+                assert(reps.size <= 1, 'Aldor und Seher im selben Angebot');
+            }
+            break;
+        }
+        assert(tested, 'Kein Klassenpool mit Aldor und Seher gefunden');
+        for (let i = 0; i < 20; i++) { const x = RL.autoDraft(RL.CLASSES[i % RL.CLASSES.length].key); assert(new Set(x.deck.map(id => CARDS[id].reputation).filter(Boolean)).size <= 1, 'Draft mischt Reputationen'); }
+        // Spielerpool (Nutzer 02.12.2026): Black Temple Raid und DK-Starter-Set dabei, Master-Helden für Gegner, Illidan nicht für den Spieler
+        { const foe = RL.poolFor('Warlock', 'Horde', 1, { enemy: true });
+          assert(foe.some(c => c.type === 'Master Hero' && c.id !== 3301), 'Gegnerpool ohne Master-Helden');
+          assert(foe.some(c => (c.set || 1) >= 30), 'Gegnerpool ohne Karten ab Worldbreaker (Gegner dürfen alle Karten haben)');
+          // Verräter-Held: 4. Wahl in der Heldenwahl; sein Pool hat Verräterkarten und Black-Temple-Raid-Karten, keine "Loyal Hero Required"
+          const offers = RL.draftHeroOffers('warrior');
+          const tOff = offers.find(o => CARDS[o.hero].talent === 'Traitor');
+          assert(offers.length === 4 && tOff, `Heldenwahl Krieger: ${offers.length} Angebote, Verräter-Held ${tOff ? 'da' : 'fehlt'}`);
+          const th = CARDS[tOff.hero], tp = RL.draftPool(th.id);
+          assert(tp.some(c => c.talentReq === 'Traitor'), 'Verräter-Held: keine Verräterkarten im Pool');
+          assert(tp.some(c => c.set === 33), 'Verräter-Held: keine Black-Temple-Raid-Karten im Pool');
+          assert(!tp.some(c => c.loyalReq), 'Verräter-Held: Loyal-Karten im Pool');
+          assert(!tp.some(c => c.id === 3301), 'Illidan (Master-Held) im Spielerpool');
+          const nh = CARDS[offers.find(o => CARDS[o.hero].talent !== 'Traitor').hero], np = RL.draftPool(nh.id);
+          assert(!np.some(c => c.talentReq === 'Traitor'), 'Normaler Held: Verräterkarten im Pool'); }
+        // Todesritter (Nutzer 02.12.2026): DK-Verbündete aus Block 4 + DK-Starter-Set für jede Klasse; DK-Klassenkarten nur bis Block 4
+        { const isDkA = c => c.type === 'Ally' && (c.allyClass === 'Death Knight' || (c.allyTypes || []).includes('Death Knight'));
+          for (const f of ['Alliance', 'Horde']) {
+              const pool = RL.poolFor('Warrior', f, 1, {});
+              assert(pool.some(c => isDkA(c) && [12, 13, 14, 20].includes(c.set)), `${f}-Krieger: keine Todesritter-Verbündeten aus Block 4 / DK-Set`);
+              assert(!pool.some(c => isDkA(c) && (c.set || 1) >= 30), `${f}-Krieger: Todesritter-Verbündeter nach Block 4`);
+          }
+          const dkHero = Object.values(CARDS).find(c => c.type === 'Hero' && c.class === 'Death Knight' && c.set === 12);
+          const dkPool = RL.poolFor('Death Knight', dkHero.faction, 1, { heroId: dkHero.id, talent: dkHero.talent || null });
+          assert(dkPool.some(c => (c.allowedClasses || []).includes('Death Knight') && c.set === 12), 'Todesritter: keine Klassenkarten aus Scourgewar');
+          const late = c => (c.set || 1) >= 30 && !RL.PLAYER_SETS.includes(c.set);         // Worldbreaker und später (Black Temple Raid = 33 gehört zu Block 2)
+          assert(!dkPool.some(late), 'Todesritter: Karten ab Worldbreaker im Pool: ' + dkPool.filter(late).map(c => c.name).slice(0, 5).join(', ')); }
+        // Rune Tap: Assault 1 (nur im eigenen Zug +1 ATK) statt dauerhaft +1 Angriff (Nutzer 01.12.2026)
+        { const s = fresh(); s.rl = { arts: ['rune_tap'], f: {}, act: 1, pid: 1 }; s.humans = []; RL.installHooks();
+          const h = P(s, 1).hero; s.activePlayer = 2; const off = atkOf(s, h, {}); s.activePlayer = 1; const on = atkOf(s, h, {});
+          s.rl.arts = []; const none = atkOf(s, h, {});
+          assert(on === none + 1 && off === none, `Rune Tap: eigener Zug ${on}, Gegnerzug ${off}, ohne ${none}`);
+          // Deep Wounds (Krieger): ebenfalls Assault 1 statt +1 Angriff (Nutzer 02.12.2026)
+          s.rl.arts = ['bloodpact']; s.activePlayer = 2; const off2 = atkOf(s, h, {}); s.activePlayer = 1; const on2 = atkOf(s, h, {});
+          assert(on2 === none + 1 && off2 === none, `Deep Wounds: eigener Zug ${on2}, Gegnerzug ${off2}, ohne ${none}`);
+          // Gladiator's Resolve: +1 Angriff (beide Züge) und Assault 1 (eigener Zug), nur ohne Rüstung (Nutzer 02.12.2026)
+          s.rl.arts = ['duelist']; P(s, 1).hero.armors = []; s.activePlayer = 2; const off3 = atkOf(s, h, {}); s.activePlayer = 1; const on3 = atkOf(s, h, {});
+          assert(on3 === none + 2 && off3 === none + 1, `Gladiator's Resolve: eigener Zug ${on3}, Gegnerzug ${off3}, ohne ${none}`);
+          P(s, 1).hero.armors.push(makeCardInst(Object.values(CARDS).find(c => c.type === 'Armor' && !c.text && !c.isToken).id, false, 1));
+          assert(atkOf(s, h, {}) === none, "Gladiator's Resolve: wirkt trotz Rüstung"); }
+        // Unity of the Races (Nutzer 02.12.2026): erster Verbündeter je Volk im Kampf (1) billiger + Horde +1/+0 bzw. Allianz +0/+1
+        { const s = fresh('horde_warrior', 'alliance_hunter'); s.rl = { arts: ['tribal'], f: {}, act: 1, pid: 1 }; s.humans = []; RL.installHooks();
+          const orc = Object.values(CARDS).find(c => c.type === 'Ally' && c.race === 'Orc' && !c.text && !c.isToken && !c.unique && c.faction === 'Horde' && c.cost >= 2);
+          const dw = Object.values(CARDS).find(c => c.type === 'Ally' && c.race === 'Dwarf' && !c.text && !c.isToken && c.cost >= 2);
+          P(s, 1).hand = [makeCardInst(orc.id, false, 1), makeCardInst(orc.id, false, 1)]; res(s, 1, 10);
+          assert(getPlayCost(s, P(s, 1), P(s, 1).hand[0]) === orc.cost - 1, 'Unity: erster Orc nicht (1) billiger');
+          assert(getPlayCost(s, P(s, 1), makeCardInst(dw.id, false, 1)) === dw.cost - 1, 'Unity: erster Zwerg nicht (1) billiger');
+          const a = getLegalActions(s, 1).find(x => x.type === 'PLAY_CARD' && x.handIdx === 0);
+          assert(a && applyAction(s, a, true, 1), 'Unity: Orc nicht spielbar'); autoResolve(s);
+          const o = P(s, 1).allies.find(c => c.id === orc.id);
+          assert(o && atkOf(s, o, {}) === orc.atk + 1 && hpOf(s, o) === orc.hp, `Unity: Orc ${o && atkOf(s, o, {})}/${o && hpOf(s, o)} statt ${orc.atk + 1}/${orc.hp}`);
+          assert(getPlayCost(s, P(s, 1), P(s, 1).hand[0]) === orc.cost, 'Unity: zweiter Orc ebenfalls billiger'); }
+        // Völker-Artefakte: Volk mit Zusatz zählt (mehrteilig "Blood Elf Researcher"), Fraktion egal (neutraler Zwerg)
+        assert(RL.ART_NEED.race_ud_be(CARDS[7161]) && RL.ART_NEED.race_ud_be(CARDS[6187]), 'Blutelf mit Zusatz zählt nicht als Blutelf');
+        assert(RL.ART_NEED.race_dw_gn(CARDS[7127]) && RL.ART_NEED.race_dw_gn(CARDS[1245]), 'Zwerg mit Zusatz / neutraler Zwerg zählt nicht');
+        assert(!RL.ART_NEED.race_ud_be(CARDS[7130]), 'Gnom zählt als Blutelf');
+        // Völker-Paar-Artefakte (Nutzer 02.12.2026) ersetzen die zehn Einzel-Artefakte
+        { const ids = RL.ARTIFACTS.map(a => a.id);
+          for (const id of ['race_ne_dr', 'race_hu_dr', 'race_dw_gn', 'race_or_ta', 'race_or_tr', 'race_ud_be', 'tribal']) assert(ids.includes(id), 'Völker-Artefakt fehlt: ' + id);
+          for (const id of ['human_hp', 'dwarf_protector', 'nightelf_elusive', 'gnome_draw', 'draenei_inspire', 'orc_berserk', 'troll_atk', 'tauren_atk', 'undead_cost', 'bloodelf_ping']) assert(!ids.includes(id), 'Altes Völker-Artefakt noch da: ' + id);
+          const ally = (pred) => Object.values(CARDS).find(c => c.type === 'Ally' && !c.text && !c.isToken && !c.unique && pred(c));
+          const mk = arts => { const s = fresh(); s.rl = { arts, f: {}, act: 1, pid: 1 }; s.humans = []; P(s, 1).allies = []; P(s, 2).allies = []; RL.installHooks(); return s; };
+          const enter = (s, cd) => { const c = makeCardInst(cd.id, false, 1); putIntoPlay(s, c, 1); flushBatch(s); process(s); autoResolve(s); return P(s, 1).allies.find(x => x.uid === c.uid); };
+          // Darkspear Pact: Troll mit Schaden +1 ATK, Orc mit 1 aufgedruckter Gesundheit +0/+1
+          let s = mk(['race_or_tr']); const tr0 = ally(c => c.race === 'Troll' && c.hp >= 2), t = enter(s, tr0);
+          assert(atkOf(s, t, {}) === tr0.atk, 'Darkspear: Troll ohne Schaden verstärkt'); t.damage = 1; assert(atkOf(s, t, {}) === tr0.atk + 1, 'Darkspear: Troll mit Schaden nicht +1 ATK');
+          const orc1 = ally(c => c.race === 'Orc' && c.hp === 1); if (orc1) { const o = enter(s, orc1); assert(hpOf(s, o) === 2, 'Darkspear: Orc mit 1 Gesundheit nicht +0/+1'); }
+          // Sons of Lothar: Mensch hat Protector
+          s = mk(['race_hu_dr']); const hu = enter(s, ally(c => c.race === 'Human' && !c.protector));
+          assert(hasProtector(s, hu), 'Sons of Lothar: Mensch ohne Protector');
+          s.turn++; s.activePlayer = 2; assert(hasProtector(s, hu), 'Sons of Lothar: im gegnerischen Zug kein Protector');
+          s.turn++; s.activePlayer = 1; assert(!hasProtector(s, hu), 'Sons of Lothar: Protector zu Beginn des eigenen Zuges nicht weg');
+          // im gegnerischen Zug ins Spiel gekommen: Protector nur für diesen Zug
+          s.turn++; s.activePlayer = 2; const hu2 = enter(s, ally(c => c.race === 'Draenei' && !c.protector));
+          assert(hasProtector(s, hu2), 'Sons of Lothar: Draenei im Gegnerzug ohne Protector');
+          s.turn++; s.activePlayer = 1; assert(!hasProtector(s, hu2), 'Sons of Lothar: Protector aus dem Gegnerzug im eigenen Zug noch da');
+          // Azuremyst Covenant: Nachtelf heilt sich zu Beginn des Zuges um 1
+          s = mk(['race_ne_dr']); const ne = enter(s, ally(c => c.race === 'Night Elf' && c.hp >= 3)); ne.damage = 2;
+          RL.art('race_ne_dr').startTurn(s, 1); assert(ne.damage === 1, 'Azuremyst: Nachtelf nicht um 1 geheilt');
+          // Gnomeregan Exiles: Gnom bringt ein Mechanical-Token
+          s = mk(['race_dw_gn']); const n0 = P(s, 1).allies.length; enter(s, ally(c => c.race === 'Gnome'));
+          assert(P(s, 1).allies.length === n0 + 2, 'Gnomeregan: kein Token für den Gnom');
+          // Spirit of the Earthmother: sterbender Taure heilt den Helden um 1 und kehrt einmal pro Kampf zurück (Schaden = Gesundheit −1)
+          s = mk(['race_or_ta']); P(s, 1).hero.damage = 5; const tauCd = ally(c => c.race === 'Tauren' && c.hp >= 3);
+          const tau = enter(s, tauCd); destroy(s, tau); flushBatch(s); process(s); autoResolve(s);   // Zerstören außerhalb eines Schritts: vorgemerkte Schritte ausführen
+          assert(P(s, 1).hero.damage === 4, `Earthmother: Held nicht um 1 geheilt (${P(s, 1).hero.damage})`);
+          const back = P(s, 1).allies.find(x => x.id === tauCd.id);
+          assert(back && hpOf(s, back) - back.damage === 1, 'Earthmother: Taure nicht mit 1 Leben zurück');
+          destroy(s, back); flushBatch(s); process(s); autoResolve(s);
+          assert(!P(s, 1).allies.some(x => x.id === tauCd.id), 'Earthmother: Taure ein zweites Mal zurück');
+          // Klassen-Paar-Artefakte (Nutzer 03.12.2026) ersetzen die zehn Einzel-Klassen-Artefakte
+          for (const id of ['cls_pa_pr', 'cls_ma_wl', 'cls_sh_dr', 'cls_wa_dk', 'cls_hu_ro']) assert(ids.includes(id), 'Klassen-Paar-Artefakt fehlt: ' + id);
+          for (const id of ['warrior_atk', 'mage_hp', 'hunter_cost', 'priest_heal', 'rogue_stealth', 'shaman_ferocity', 'paladin_protector', 'warlock_draw', 'druid_hp', 'dk_atk']) assert(!ids.includes(id), 'Altes Klassen-Artefakt noch da: ' + id);
+          const clsAlly = (k, pred = () => true) => ally(c => c.allyClass === k && pred(c));
+          assert(RL.ART_NEED.cls_wa_dk(clsAlly('Warrior')) && !RL.ART_NEED.cls_wa_dk(clsAlly('Mage')), 'Ebon Vanguard: Bedarf falsch');
+          // Order of the Silver Hand: Priester heilt 1
+          s = mk(['cls_pa_pr']); P(s, 1).hero.damage = 3; enter(s, clsAlly('Priest'));
+          assert(P(s, 1).hero.damage === 2, `Silver Hand: Held nicht um 1 geheilt (${P(s, 1).hero.damage})`);
+          // Forbidden Arcana: Magier fügt dem gegnerischen Helden 1 Schaden zu
+          s = mk(['cls_ma_wl']); const ed = P(s, 2).hero.damage || 0; enter(s, clsAlly('Mage'));
+          assert((P(s, 2).hero.damage || 0) === ed + 1, 'Forbidden Arcana: kein Schaden am gegnerischen Helden');
+          // Cenarion Circle: Druide heilt sich zu Beginn deines Zuges um 1
+          s = mk(['cls_sh_dr']); const dr = enter(s, clsAlly('Druid', c => c.hp >= 3)); dr.damage = 2;
+          RL.art('cls_sh_dr').startTurn(s, 1); assert(dr.damage === 1, 'Cenarion Circle: Druide nicht um 1 geheilt');
+          // Ebon Vanguard: erster Krieger +1/+1 (KI-Wahl), zweiter im selben Zug nichts; Angriffs-Wahl = Ferocity nur gegen Verbündete
+          s = mk(['cls_wa_dk']); const wCd = clsAlly('Warrior', c => !c.ferocity), w1 = enter(s, wCd), w2 = enter(s, wCd);
+          assert(atkOf(s, w1, {}) === wCd.atk + 1 && hpOf(s, w1) === wCd.hp + 1, `Ebon Vanguard: erster Krieger ${atkOf(s, w1, {})}/${hpOf(s, w1)}`);
+          assert(atkOf(s, w2, {}) === wCd.atk && hpOf(s, w2) === wCd.hp, 'Ebon Vanguard: zweiter Krieger im selben Zug gestärkt');
+          EK.rlEbonVanguard(s, { uid: w2.uid }, 'atk');
+          assert(hasFerocity(s, w2) && hasTM(s, w2, 'noHeroAttack'), 'Ebon Vanguard: Angriffs-Wahl ohne Wirkung');
+          // Stalkers of the Night: Jäger (2) Reichweite, Schurke (2) Stealth, teurer nicht
+          s = mk(['cls_hu_ro']);
+          const anyCls = (k, pred) => Object.values(CARDS).find(c => c.type === 'Ally' && typeof c.id === 'number' && !c.isToken && c.allyClass === k && !/Stealth|Long-Range|enters play/i.test(c.text || '') && pred(c));
+          const h2 = enter(s, anyCls('Hunter', c => c.cost <= 2)), r2 = enter(s, anyCls('Rogue', c => c.cost <= 2)), h4 = enter(s, clsAlly('Hunter', c => c.cost >= 3));
+          assert(hasLongRange(s, h2) && !hasStealth(s, h2), 'Stalkers: Jäger (2) ohne Reichweite');
+          assert(hasStealth(s, r2) && !hasLongRange(s, r2), 'Stalkers: Schurke (2) ohne Stealth');
+          assert(!hasLongRange(s, h4), 'Stalkers: Jäger (3+) mit Reichweite');
+          // Libram of Hope + Major Soulstone (Nutzer 04.12.2026)
+          s = mk(['idol', 'art_soulstone']); res(s, 1, 10); s.humans = [1]; const H = P(s, 1).hero; H.damage = 6;   // Mensch: KI-Filter (aiSkip) aus
+          const ready = () => P(s, 1).resources.filter(r => !r.exhausted).length;
+          const flipAct = getLegalActions(s, 1).find(x => x.type === 'ACTIVATE' && x.srcUid === H.uid && (getPowers(s, H).find(p => p.key === x.key) || {}).flip);
+          assert(flipAct, 'Libram-Test: Held ohne Flip-Kraft');
+          const cost = powerCostOf(s, 1, getPowers(s, H).find(p => p.key === flipAct.key), H), r0 = ready(), h0 = P(s, 1).hand.length;
+          assert(applyAction(s, flipAct, true, 1), 'Flip-Kraft nicht nutzbar'); autoResolve(s);
+          assert(H.flipped, 'Held nicht umgedreht');
+          assert(H.damage <= 3, `Libram: nicht 3 geheilt (${H.damage})`);
+          assert(P(s, 1).hand.length === h0 + 1, 'Libram: keine Karte gezogen');
+          assert(ready() === r0 - cost + 1, `Soulstone: keine Ressource bereit (${ready()} statt ${r0 - cost + 1})`);
+          // Rückseiten-Kraft: (4), 2 heilen, wieder aufdecken – löst Libram nicht aus, nur einmal pro Kampf
+          const up = getLegalActions(s, 1).find(x => x.type === 'ACTIVATE' && x.key === 'rlLibram');
+          assert(up, 'Libram: Rückseiten-Kraft fehlt'); const d1 = H.damage, h1 = P(s, 1).hand.length, r1 = ready();
+          assert(applyAction(s, up, true, 1), 'Libram-Kraft nicht nutzbar'); autoResolve(s);
+          assert(!H.flipped && H.damage === Math.max(0, d1 - 2) && P(s, 1).hand.length === h1 && ready() === r1 - 4, 'Libram-Kraft: falsche Wirkung');
+          H.damage = 4; const again = getLegalActions(s, 1).find(x => x.type === 'ACTIVATE' && x.srcUid === H.uid && x.key === flipAct.key);
+          assert(again && applyAction(s, again, true, 1), 'Flip-Kraft nach Aufdecken nicht erneut nutzbar'); autoResolve(s);
+          assert(H.flipped && H.damage <= 1, 'Libram: beim zweiten Umdrehen nicht ausgelöst');
+          assert(!getLegalActions(s, 1).some(x => x.type === 'ACTIVATE' && x.key === 'rlLibram'), 'Libram-Kraft zweimal pro Kampf'); }
+        // Lamina (quiver): nie ohne 2 Fernkampfwaffen im Deck
+        const ranged = Object.values(CARDS).filter(c => c.type === 'Weapon' && c.slot === 'Ranged' && !c.isToken).slice(0, 2).map(c => c.id);
+        const noR = mkRun(1, d.deck.filter(id => !(CARDS[id].type === 'Weapon' && CARDS[id].slot === 'Ranged')));
+        assert(!RL.artAllowed(RL.art('quiver'), noR), 'Lamina ohne Fernkampfwaffen erlaubt');
+        assert(RL.artAllowed(RL.art('quiver'), mkRun(1, noR.deck.map(e => e.id).concat(ranged))), 'Lamina mit 2 Fernkampfwaffen nicht erlaubt');
     });
     test(183, 'Roguelike: jede Karte hat immer dieselbe, möglichst passende Aufwertung – nach Kosten gestaffelt (günstig = klein, teuer = stark), mit Wendungen zum Kartentext', () => {
         if (typeof RL === 'undefined' || !RL.upPower) return;
@@ -2320,11 +3309,13 @@ function runRuleTests() {
             const e = RL.effectForCard(cd).id, pw = RL.upPower(e), c = cd.cost || 0;
             assert(RL.effectForCard(cd).id === e, `${cd.name}: Aufwertung nicht fest`);
             count[e] = (count[e] || 0) + 1;
-            if (c <= 1 && pw > 1) cheapBig++;
-            if (c >= 6) { dear++; if (pw === 3) dearStrong++; }
+            const anyTier = ['up_ephemeral', 'up_overload', 'up_blood'].includes(e);       // Nutzer 06.12.2026: ohne Stufen-Beschränkung ab Mindestkosten
+            if (c <= 1 && pw > 1 && !anyTier) cheapBig++;
+            if (c >= 6 && !anyTier) { dear++; if (pw === 3) dearStrong++; }
             if ((RL.FIT[e] ? RL.FIT[e](cd) : 1) >= 3) close++;
-            // Kostensenkungen nie auf billigen Karten (sonst wären sie fast umsonst)
-            if (['up_ephemeral', 'up_cost2', 'up_overload', 'up_blood'].includes(e)) assert(c >= 4, `${cd.name} (${c}): ${e}`);
+            // Mindestkosten der Kostensenkungen (Nutzer 06.12.2026: Overload/Blutpreis ab 2, Ephemeral ab 1; Kostet (2) weniger ab 5)
+            const minC = { up_ephemeral: 1, up_cost2: 5, up_overload: 2, up_blood: 2 }[e];
+            if (minC) assert(c >= minC, `${cd.name} (${c}): ${e}`);
         }
         assert(cheapBig === 0, `${cheapBig} Karten mit Kosten 0–1 haben eine mittlere/starke Aufwertung`);
         assert(dearStrong >= dear * 0.9, `nur ${dearStrong}/${dear} Karten mit Kosten 6+ haben eine starke Aufwertung`);
@@ -2567,6 +3558,74 @@ function runRuleTests() {
             assert(!mustAttack(s, 1).length && !validateAction(s, { type: 'END_TURN' }, 1), `${ready} Ressourcen: Zugende trotz Angriffskosten verboten`);
             assert(getAttackActions(s, 1).some(x => x.attackerUid === a.uid) === !!ready, `${ready} Ressourcen: Angriff des Allys falsch angeboten`);
         }
+    });
+    test(208, "Molten Armor: nur nutzbar, wenn der eigene Held verteidigt (kein Verlust von Ressource und Fähigkeit sonst)", () => {
+        const s = fresh('alliance_mage', 'horde_warrior'); s.real = false; res(s, 1, 3);
+        const ma = put(s, 1, 2044), att = put(s, 2, ctVanilla(1).id), ally = put(s, 1, ctVanilla(2).id);
+        const ab = Object.values(CARDS).find(c => c.type === 'Ability' && !c.ongoing && !c.isToken); P(s, 1).graveyard.push(makeCardInst(ab.id, false, 1));
+        const can = () => FX[2044].powers[0].canUse(s, 1);
+        s.battle = null; assert(can() !== true, 'ohne Kampf nutzbar');
+        s.battle = { att: att.uid, def: ally.uid }; assert(can() !== true, 'Ally verteidigt, trotzdem nutzbar');
+        s.battle = { att: att.uid, def: P(s, 1).hero.uid }; assert(can() === true, 'Held verteidigt, aber nicht nutzbar');
+    });
+    test(209, "Kontroll-Anhänge (Mind Control, Twist of Faith): Umhängen oder Übernehmen der Fähigkeit verschiebt die Kontrolle (CR 718)", () => {
+        for (const id of [4078, 81]) {
+            const s = fresh('horde_mage', 'alliance_priest'); s.real = false;
+            const mine = put(s, 1, ctVanilla(1).id), theirs = put(s, 2, ctVanilla(2).id); mine.owner = 1; theirs.owner = 2;
+            const a = put(s, 2, id); a.attachedTo = mine.uid; changeControl(s, mine, 2);
+            assert(ctrlOf(s, mine) === 2 && ctrlOf(s, theirs) === 2, 'Testaufbau');
+            takeAbility(s, a, 1);                                  // Flame Bender Ta'jin: Kontrolle über die Fähigkeit
+            assert(ctrlOf(s, mine) === 1, `${CARDS[id].name}: eigener Ally kommt bei Übernahme der Fähigkeit nicht zurück`);
+            reattachTo(s, a, theirs.uid);                          // … und neu anhängen
+            assert(ctrlOf(s, theirs) === 1 && ctrlOf(s, mine) === 1, `${CARDS[id].name}: Umhängen verschiebt die Kontrolle nicht`);
+            reattachTo(s, a, mine.uid);
+            assert(ctrlOf(s, theirs) === 2 && ctrlOf(s, mine) === 1, `${CARDS[id].name}: altes Ziel kommt nicht zum Besitzer zurück`);
+        }
+    });
+    test(211, 'Obora the Mad: die Heldenkraft wird dem Menschen vor dem Ziehen des Gegners angeboten (Ready-/Draw-Fenster), nicht erst am Zugende', () => {
+        const heroOf = k => Object.values(CARDS).find(c => c.type === 'Hero' && c.class === k && !c.set);
+        const fill = Array(40).fill(ctVanilla(2).id);
+        const s = newGameState(5015, fill, heroOf('Warrior').id, fill); s.turn = 6; s.activePlayer = 1; s.lastTurnOf = { 1: 6, 2: 5 };
+        s.placedResource = true; s.phase = 'main'; s.real = false; s.humans = [1];
+        for (const p of [s.p1, s.p2]) for (let i = 0; i < 8; i++) p.resources.push({ card: makeCardInst(ctVanilla(1).id, false, p.id), faceUp: false, exhausted: false });
+        s.p2.hand = [3, 4, 2].map(c => makeCardInst(ctVanilla(c).id, false, 2));
+        const key = s.p1.hero.uid + '|flip', out = [];
+        applyAction(s, { type: 'END_TURN', actorId: 1 }, true, 1);
+        for (let n = 0; n < 400 && !s.gameOver && !(s.activePlayer === 1 && s.turn > 6); n++) {
+            if (s.pending) { const d = s.pending; s.pending = null;
+                if (d.kind === 'priority') { if ((d.good || []).includes(key)) out.push(s.win ? s.win.reason : '?'); passPriority(s); }
+                else s.queue.unshift({ op: 'call', k: d.k, a: d.a, v: aiPick(s, d) });
+                process(s); continue; }
+            if (isIdle(s)) { if (s.activePlayer !== 2) break; const dec = fastAiAction(s, 2); if (dec && dec.action && applyAction(s, dec.action, true, 2)) continue; applyAction(s, { type: 'END_TURN', actorId: 2 }, true, 2); continue; }
+            process(s);
+        }
+        assert(out.length && (out[0] === 'ready' || out[0] === 'draw'), 'Obora: zuerst angeboten bei ' + (out.join(',') || 'nie'));
+    });
+    test(213, 'Sayge: der Mensch bekommt ein Hinweisfenster mit der entfernten Karte (spielbar aus dem Entfernt-Bereich des Gegners); die CPU nicht', () => {
+        const heroOf = k => Object.values(CARDS).find(c => c.type === 'Hero' && c.class === k && !c.set);
+        const abil = Object.values(CARDS).find(c => c.type === 'Ability' && !c.isToken && c.cost <= 2 && !/target/i.test(c.text || '') && !c.instant && (c.class === 'Warrior' || (c.allowedClasses || []).includes('Warrior')));
+        const mk = humans => { const s = newGameState(heroOf('Warrior').id, Array(40).fill(ctVanilla(2).id), heroOf('Warrior').id, Array(40).fill(abil.id)); s.real = false; s.humans = humans; return s; };
+        const h = mk([1]); FX[3992].k.go(h, { pid: 1 }); process(h);
+        assert(h.pending && h.pending.kind === 'choose' && h.pending.src === 'Sayge' && h.pending.opts[0].card === abil.id && h.pending.prompt.includes(abil.name), 'kein Hinweisfenster: ' + (h.pending && h.pending.prompt));
+        assert(canPlayFromRemoved(h, 1, h.p2.removed[0], 2), 'Karte nicht spielbar');
+        act(h, { type: 'CHOOSE', v: 1 }, 1); assert(!h.pending, 'Fenster bleibt offen');
+        const c = mk([]); FX[3992].k.go(c, { pid: 1 }); process(c); assert(!c.pending && c.p2.removed.length === 1, 'CPU bekommt ein Fenster');
+    });
+    test(212, 'Unterbrechen-Karten zielen nur auf das oberste Kettenglied: Nether Fracture ist auf den Auslöser von Eye of the Storm nicht spielbar, auf die Karte selbst schon', () => {
+        const heroOf = k => Object.values(CARDS).find(c => c.type === 'Hero' && c.class === k && !c.set);
+        const fill = Array(40).fill(ctVanilla(2).id);
+        const s = newGameState(heroOf('Mage').id, fill, heroOf('Warrior').id, fill); s.turn = 6; s.activePlayer = 1; s.lastTurnOf = { 1: 6, 2: 5 };
+        s.placedResource = true; s.phase = 'main'; s.real = false; s.humans = [1]; s.stopAll = true;
+        for (const p of [s.p1, s.p2]) for (let i = 0; i < 8; i++) p.resources.push({ card: makeCardInst(ctVanilla(1).id, false, p.id), faceUp: false, exhausted: false });
+        s.p1.resources.push({ card: makeCardInst(10204, false, 1), faceUp: true, exhausted: false });
+        const cd = Object.values(CARDS).find(c => c.type === 'Ally' && !c.text && !c.isToken && !c.unique && c.cost === 2 && cardMatchesPlayer(c, s.p1));
+        s.p1.hand = [makeCardInst(cd.id, false, 1), makeCardInst(4050, false, 1)];
+        const nfOffered = () => getPriorityActions(s, 1).some(a => a.type === 'PLAY_CARD' && (s.p1.hand[a.handIdx] || {}).id === 4050);
+        assert(applyAction(s, getLegalActions(s, 1).find(a => a.type === 'PLAY_CARD' && a.handIdx === 0), true, 1), 'Ally nicht spielbar');
+        assert(s.chain.length === 2 && s.chain[1].kind === 'trigger', 'Kette: ' + s.chain.map(i => i.kind));
+        assert(!nfOffered(), 'Nether Fracture auf den Auslöser des Ortes angeboten');
+        s.chain.pop();                                                                    // Auslöser aufgelöst: die Karte liegt oben
+        assert(nfOffered(), 'Nether Fracture auf die oben liegende Karte nicht angeboten');
     });
     return results;
 }

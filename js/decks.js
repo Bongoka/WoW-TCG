@@ -31,3 +31,7 @@ const RARITIES = {
     281:'Rare',282:'Uncommon',283:'Rare',284:'Uncommon',285:'Uncommon',286:'Uncommon',287:'Rare',288:'Uncommon',289:'Rare',290:'Uncommon',291:'Uncommon',292:'Rare',293:'Rare',294:'Uncommon',295:'Rare',296:'Epic',297:'Uncommon',298:'Rare',299:'Epic',300:'Epic',301:'Uncommon',302:'Epic',303:'Uncommon',304:'Rare',305:'Epic',306:'Epic',307:'Uncommon',308:'Uncommon',309:'Rare',310:'Rare',311:'Uncommon',312:'Uncommon',313:'Rare',314:'Rare',315:'Uncommon',316:'Uncommon',317:'Rare',318:'Epic',319:'Epic',320:'Rare',321:'Rare',322:'Rare',323:'Uncommon',324:'Epic',325:'Epic',326:'Uncommon',327:'Rare',328:'Uncommon',329:'Uncommon',330:'Rare',331:'Uncommon',332:'Uncommon',333:'Uncommon',334:'Uncommon',335:'Epic',336:'Rare',337:'Rare',338:'Rare',339:'Rare',
     340:'Common',341:'Uncommon',342:'Uncommon',343:'Uncommon',344:'Uncommon',345:'Common',346:'Uncommon',347:'Common',348:'Common',349:'Common',350:'Common',351:'Common',352:'Common',353:'Common',354:'Common',355:'Common',356:'Common',357:'Common',358:'Common',359:'Rare',360:'Common',361:'Common'
 };
+
+// Set 1 (Heroes of Azeroth) hat in den Kartendaten kein rarity-Feld: die aufgedruckte Seltenheit aus RARITIES übernehmen,
+// damit überall (Roguelike-Beute, Draft, A Rare Bean …) dieselbe Seltenheit gilt wie auf der Karte (Nutzer 05.12.2026)
+for (const id in RARITIES) if (CARDS[id] && !CARDS[id].rarity) CARDS[id].rarity = RARITIES[id];

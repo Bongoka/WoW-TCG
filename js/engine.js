@@ -134,6 +134,9 @@ function resAllowance(s) { return 1 + [s.p1, s.p2].reduce((n, p) => n + unattach
 function unattachedOngoing(p, id) { return (p.ongoing || []).filter(o => !o.attachedTo && o.id === id); }
 // Set drums: Helden-Form "this turn" (Oakenclaw, Maleo: PE heroForm) und Master Instinct (Karte hat diesen Zug Cat statt Bear Form: o.catTurn)
 function heroFormOn(s, pid, form) { return pes(s, pid, 'heroForm').some(m => m.form === form && !m.ended); }
+// Gestalten (Bear/Cat Form) werden beim Zuschlagen bzw. Spielen einer Fähigkeit nicht zerstört (Roguelike: Master Shapeshifter)
+const FORM_KEEP = [];   // (s, pid) => true
+function formKept(s, pid) { return FORM_KEEP.length > 0 && FORM_KEEP.some(f => f(s, pid)); }
 function hasBearForm(s, pid) { return (getPlayer(s, pid).ongoing || []).some(o => CARDS[o.id] && CARDS[o.id].bearForm && o.catTurn !== s.turn) || heroFormOn(s, pid, 'bear'); }
 function catForms(s, pid) { const p = getPlayer(s, pid); return (p.ongoing || []).filter(o => CARDS[o.id] && (CARDS[o.id].catForm || o.catTurn === s.turn) && active(s, o)).concat(heroFormOn(s, pid, 'cat') ? [p.hero] : []); }
 function hasCatForm(s, pid) { return catForms(s, pid).length > 0; }
@@ -237,7 +240,9 @@ function rollD6(s, label, k, a, want = {}) {
     }
     q(s, { op: 'call', k, a: { ...a, roll: r } });
 }
-EK.rollSet = (s, a, v) => q(s, { op: 'call', k: a.k, a: { ...a.a, roll: v } });
+// Heldenkraft abgehandelt: 'heroFlipPowerDone', wenn es eine Flip-Kraft war (Umdrehen als Kosten oder als Wirkung)
+EK.heroPowerDone = (s, a) => { const h = findCharacter(s, a.uid); if (h && h.type === 'Hero' && h.flipped && (a.flipPw || !a.was)) evt(s, 'heroFlipPowerDone', { pid: a.pid, uid: a.uid }); };
+EK.rollSet = (s, a, v) =>q(s, { op: 'call', k: a.k, a: { ...a.a, roll: v } });
 function addCounter(s, c, kind, n = 1) {
     if (!c || n <= 0) return 0;
     c.counters = { ...(c.counters || {}) };
@@ -440,9 +445,11 @@ function hasStealth(s, c) {
 // Long-Range: "While this character is attacking, defenders can't deal combat damage."
 function hasLongRange(s, c) { return kwHas(s, c, 'longRange'); }
 // "can't be targeted by opponents" (Spellshield) bzw. "can't be targeted" (Untargetable) – nur im Spiel
+const UNTARGET_OK = [];   // (s, c, byPid, Karte, deren Ziele bestimmt werden) => true: darf trotz Untargetable gewählt werden
 function untargetableBy(s, c, byPid) {
     const pid = ctrlOf(s, c); if (!pid) return false;
     const l = locate(s, c.uid); if (!l || !isInPlayZone(l.zone)) return false;
+    if (UNTARGET_OK.length && UNTARGET_OK.some(f => f(s, c, byPid, typeof _tgtCard !== 'undefined' ? _tgtCard : null))) return false;
     if (kwHas(s, c, 'untargetable')) return true;                                         // Untargetable (alle Spieler)
     if (pid === byPid) return false;
     if (hasTM(s, c, 'spellshield')) return true;                                          // Divine Shield / Veil of Night
@@ -512,6 +519,7 @@ function addValue(s, uid, kind, n, val = n, victimPid = null) {
     const v = (s.vals || (s.vals = {}))[uid] || (s.vals[uid] = { uid, id: c.id, name: c.name, pid, dmg: 0, heal: 0, kills: 0, v: 0 });
     v[kind] += n; v.v += val;
 }
+const HEAL_EXTRA = [];   // (s, healer, target, amt) => zusätzliche Heilung ("heals 1 more"), nur wenn das Ziel Schaden hat
 function heal(s, healerUid, tgtUid, amt) {
     const t = findCharacter(s, tgtUid); if (!t || !isChar(t) || !isInPlayZone((locate(s, tgtUid) || {}).zone)) return 0;
     if (hasTM(s, t, 'noHeal')) return 0;                                                  // Mortal Strike
@@ -520,6 +528,7 @@ function heal(s, healerUid, tgtUid, amt) {
     const healer = healerUid ? findCharacter(s, healerUid) : null;
     if (healer && healer.type === 'Hero' && amt !== 'all') amt += countCtrl(s, ctrlOf(s, healer), 294); // Hide of the Wild
     if (amt !== 'all' && (t.damage || 0) > 0) amt += auraSum(s, 'heal', healer, t, amt);   // "that much +N is healed instead"
+    if (amt !== 'all' && (t.damage || 0) > 0) for (const f of HEAL_EXTRA) amt += f(s, healer, t, amt) || 0;
     const v = amt === 'all' ? (t.damage || 0) : Math.min(t.damage || 0, Math.max(0, amt));
     t.damage -= v;
     if (v > 0) {
@@ -531,9 +540,16 @@ function heal(s, healerUid, tgtUid, amt) {
     return v;
 }
 // "Put" damage (nicht "deal"): nie mehr als tödlicher Schaden (CR 405.3)
-function putDamage(s, c, n) { if (c && n > 0) { const d = c.damage || 0; c.damage = Math.min(d + n, Math.max(d, hpOf(s, c))); } }
+function putDamage(s, c, n) {
+    if (c && n > 0) {
+        const d = c.damage || 0; c.damage = Math.min(d + n, Math.max(d, hpOf(s, c)));
+        // "Schaden auf … legen" (kein Zufügen): Ereignis mit dem Spieler, dessen Karte das tut (Kosten: chainPrep, sonst der auflösende Link) – Roguelike Blood Craze
+        if (c.damage > d) evt(s, 'damagePut', { uid: c.uid, n: c.damage - d, by: s.chainPrep ? s.chainPrep.pl : (s._logPid || s.activePlayer) });
+    }
+}
 function drawCard(s, p, isSim) { return drawCards(s, p, 1); }
 const DRAW_REPLACE = [];   // (s, p) => true: dieses Ziehen wird ersetzt (die Funktion erledigt Log und Zähler)
+const NO_DECK_LOSS = [];   // (s, p) => true: Ziehen aus leerem Deck macht p nicht "decked" (CR 410.6b außer Kraft)
 function drawCards(s, p, n) {
     let got = 0;
     if (p.allies.some(a => a.id === 4245 && active(s, a))) n *= 2;                           // Voren'thal the Seer (Set 6): "If you would draw a card, draw two instead."
@@ -549,7 +565,7 @@ function drawCards(s, p, n) {
             q(s, { op: 'fkDraw', pid: p.id }); got++; continue;
         }
         // Ziehen aus leerem Deck: der Spieler ist "decked" und verliert bei der nächsten Vorprüfung (CR 410.6b, 102.1a)
-        if (p.deck.length === 0) { p.decked = true; return got; }
+        if (p.deck.length === 0) { if (!NO_DECK_LOSS.some(f => f(s, p))) p.decked = true; return got; }   // NO_DECK_LOSS: "Du verlierst nicht …" (Roguelike: Tome of Antonidas)
         const c = makeCardInst(p.deck.pop(), false, p.deckOwner || p.id);
         p.hand.push(c); got++; p.drawn = { turn: s.turn, n: ((p.drawn || {}).turn === s.turn ? p.drawn.n : 0) + 1 };
         s._hidden = true;
@@ -573,6 +589,8 @@ function leavePlay(s, c, dest = 'graveyard', info = {}) {
     const l = locate(s, c.uid); if (!l || !isInPlayZone(l.zone)) return false;
     if (info.cause !== 'damage' && info.cause !== 'limit' && kwHas(s, c, 'forsaken') && !((c.damage || 0) >= hpOf(s, c))) { L(s, tr`${c.name} kann das Spiel nicht verlassen (Will of the Forsaken).`, '', l.pid); return false; }
     if (info.cause !== 'limit' && hasTM(s, c, 'invincible')) { L(s, tr`${c.name} kann das Spiel nicht verlassen (Invincible).`, '', l.pid); return false; }   // Invincible (CR Glossar)
+    if (info.cause !== 'limit' && hasTM(s, c, 'rlNoLeave')) { L(s, tr`${c.name} kann das Spiel nicht verlassen.`, '', l.pid); return false; }   // Roguelike: Schlächter (Titan's Grip)
+    if (dest === 'removed' && info.cause !== 'limit' && hasTM(s, c, 'rlNoRemove')) { L(s, tr`${c.name} kann nicht aus dem Spiel entfernt werden.`, '', l.pid); return false; }   // Roguelike-Boss Akt 1: Defensive Stance
     if (info.destroyed) for (const f of DESTROY_PRE) f(s, c);
     const p = getPlayer(s, l.pid);
     const hpEff = isReal(s) && l.zone === 'party' ? hpOf(s, c) : null;                   // nur Anzeige: Stärke der Tod-Animation (deathAnim, ui.js)
@@ -585,6 +603,7 @@ function leavePlay(s, c, dest = 'graveyard', info = {}) {
     const wasCtrl = l.pid;
     // Ersatzeffekte "If … would be put into your graveyard …, remove it from the game instead" (Dramla, Readiness)
     if (dest === 'graveyard' && gyReplaced(s, c, owner.id, wasCtrl, true)) dest = 'removed';
+    else if (dest === 'graveyard' && GY_TO_HAND.some(f => f(s, c, owner.id, wasCtrl))) dest = 'hand';   // "… stattdessen auf deine Hand" (Roguelike: Contagion)
     const snapshot = { id: c.id, uid: c.uid, name: c.name, type: c.type, atk: c.atk, hpBase: c.b ? c.b.hp : c.hp, attachedTo: c.attachedTo, wasCtrl, owner: owner.id, cost: c.cost, race: c.race, tm: c.tm, counters: c.counters, isToken: !!c.isToken,
         corruption: attachedTo(s, c.uid, 120).length, damage: c.damage || 0, isPet: !!c.isPet, totem: c.totem || null, faction: c.faction, allyTypes: c.allyTypes || null, dest,
         rlUp: c.rlUp, upgradeEffect: c.upgradeEffect, exhausted: !!c.exhausted, isTotem: !!c.isTotem };   // Roguelike: Aufwertung, Zustand beim Verlassen
@@ -611,6 +630,7 @@ function leavePlay(s, c, dest = 'graveyard', info = {}) {
     return true;
 }
 const GY_REPLACE_UID = [];
+const GY_TO_HAND = [];   // (s, Karte, Besitzer, Kontrolleur) => true: kommt statt in den Friedhof auf die Hand des Besitzers
 function gyReplaced(s, c, ownerPid, ctrlPid, fromPlay) {
     if (c.type === 'Ability' && pes(s, ownerPid, 'abilityToRfg').length) return true;     // Readiness
     if (GY_REPLACE_UID.some(f => f(s, c))) return true;                                    // Cremate (Set honor)
@@ -638,7 +658,7 @@ function removeFromGame(s, c) { if (cantLeavePlay(s, c) || auraAny(s, 'noRemove'
     return leavePlay(s, c, 'removed', { destroyed: false }); }
 function isIndestructible(s, c) { return hasTM(s, c, 'indestructible') || !!auraAny(s, 'kw', c, 'indestructible'); }
 // Will of the Forsaken / Invincible-artige Effekte (FX.aura.kw 'cantLeave')
-function cantLeavePlay(s, c) { return hasTM(s, c, 'invincible') || !!auraAny(s, 'kw', c, 'cantLeave'); }   // Invincible (CR Glossar): "can't leave play, be targeted, or be dealt damage"
+function cantLeavePlay(s, c) { return hasTM(s, c, 'invincible') || hasTM(s, c, 'rlNoLeave') || !!auraAny(s, 'kw', c, 'cantLeave'); }   // Invincible (CR Glossar): "can't leave play, be targeted, or be dealt damage"
 function bounce(s, c) { L(s, tr`↩ ${c.name}`, '', pidOf(s, c)); return leavePlay(s, c, 'hand', { destroyed: false }); }
 
 // Kontrolle wechseln (Mind Control, Helwen, Infernal, Barak)
@@ -662,6 +682,18 @@ function changeControl(s, c, toPid) {
     L(s, tr`🔀 ${c.name}`, '', to.id);
     if (s.battle && (s.battle.att === c.uid || s.battle.def === c.uid)) endBattle(s, tr('Kontrollwechsel'));
     const fc = FX[c.id]; if (fc && fc.ctrlChanged) fc.ctrlChanged(s, c, l.pid, toPid);   // Nyn'jah (Set 2)
+}
+// Kontroll-Anhänge (Mind Control 81, Twist of Faith 4078): "You control attached ally" – die Kontrolle folgt dem Anhang
+// (CR 718). Wird die Fähigkeit übernommen oder umgehängt, muss sie vom alten Ziel zurück und auf das neue Ziel.
+const CTRL_ATTACH_IDS = [81, 4078];
+function ctrlAttachHost(s, a) { const t = a.attachedTo && findCharacter(s, a.attachedTo), l = t && locate(s, t.uid); return l && l.zone === 'party' ? t : null; }
+function ctrlAttachRelease(s, a) { const t = ctrlAttachHost(s, a); if (t) changeControl(s, t, t.owner || (a.counters && a.counters.mcFrom)); }
+function ctrlAttachApply(s, a) { const t = ctrlAttachHost(s, a); if (t) changeControl(s, t, ctrlOf(s, a)); }
+function reattachTo(s, a, host) {
+    const ctl = CTRL_ATTACH_IDS.includes(a.id);
+    if (ctl) ctrlAttachRelease(s, a);
+    a.attachedTo = host;
+    if (ctl) ctrlAttachApply(s, a);
 }
 
 // ---------------------------------------------------------------- Warteschlange / Ereignisse
@@ -973,6 +1005,7 @@ function priorityStep(s) {
     if (s.look && !isHuman(s, pid)) {
         // Ausspielen des Gegnerzugs (respondPlayout): an späteren Gelegenheiten anhalten, um die Antwort dort zu probieren
         if (_respondHalt && _respondHalt.s === s && _respondHalt.pid === pid && respondHaltAt(s, pid)) { s.pending = { kind: 'priority', pid, halt: true }; return false; }
+        if (aiLookDefend(s, pid)) return true;
         passPriority(s); return true;
     }
     // Kartentests (stopAll): der Mensch hält in jedem Fenster an, in dem er etwas tun kann
@@ -991,6 +1024,20 @@ function priorityStep(s) {
     if (isReal(s)) s._oppDecided = true;
     doAction(s, opts[0].a, pid);
     return true;
+}
+// Vorausschau der KI: Verteidigungskräfte, die auf dem Verteidiger selbst stehen und nichts außer einer kleinen Zahlung kosten
+// (Antikron the Unyielding: "If this ally is defending: Put 2 damage on your hero >>> Prevent all combat damage …"), nutzt der
+// Verteidiger in den Kopien – sonst sah die KI einen Angriff, der den Verteidiger tötet, und griff vergeblich an.
+// Kennzeichen: power.aiDefend(s, pid) → true, wenn sich die Kraft jetzt lohnt. Einmal je Kampf.
+function aiLookDefend(s, pid) {
+    const b = s.battle; if (!b || b.step !== 'damage' || b.aiDef || s.chain.length) return false;
+    const d = findCharacter(s, b.def); if (!d || d.type !== 'Ally' || ctrlOf(s, d) !== pid) return false;
+    const pw = ((FX[d.id] || {}).powers || []).find(p => p.aiDefend); if (!pw) return false;
+    let ok = false; try { ok = !!pw.aiDefend(s, pid); } catch (e) { ok = false; }
+    if (!ok) return false;
+    const a = getPriorityActions(s, pid).find(x => x.type === 'ACTIVATE' && x.srcUid === d.uid && x.key === pw.key);
+    if (!a) return false;
+    b.aiDef = true; doAction(s, a, pid); return true;
 }
 // Wann eine Antwort überhaupt in Frage kommt (kein Regelbestandteil – Passen ist immer erlaubt, CR 410.2):
 //  - 'react': ein Link des Gegners liegt oben auf der Kette, oder ein Kampf steht im letzten Fenster vor dem
@@ -1020,8 +1067,7 @@ const RESPOND_MAX = 8;
 // Reaktionskarten bleiben über ihren Haltewert (handCardValue/AI_HOLD_DEF) trotzdem eher auf der Hand.
 // Nur für den Menschen (er entscheidet selbst): bei der KI drehte es im Vergleich 18 Partien zur Niederlage, 7 zum Sieg – sie
 // verbrauchte am Zugende Karten, die später mehr gebracht hätten.
-const RESPOND_TEMPO = 0.6;
-function respondSpent(s, pid, a) {
+const RESPOND_TEMPO = 0.6;function respondSpent(s, pid, a) {
     // Gemessen, sobald die Antwort auf der Kette liegt (bezahlt ist) – später im eigenen Ready-Schritt wären die Ressourcen
     // schon wieder bereit (so maß es vorher immer 0, das Tempo wirkte nie)
     const c = cloneState(s), n0 = c.chain.length, before = getReadyRes(getPlayer(s, pid));
@@ -1051,7 +1097,21 @@ function respondOptions(s, pid) {
     if (!acts.length) return [];
     const vPass = respondValue(s, pid, null, false);
     if (vPass === null) return [];
-    if (moment === 'start') return respondTurnOptions(s, pid, acts, true, vPass);
+    if (moment === 'start') {
+        const out = respondTurnOptions(s, pid, acts, true, vPass);
+        // Kräfte, die erst beim Ziehen des Gegners wirken (Obora the Mad: "When an opponent draws a card this turn, …"), passen nur
+        // ins Ready-Fenster – vor dem Ziehen. Die Bewertung sieht dort nur den Verlust des einmaligen Umdrehens und den kleinen
+        // Schaden und bietet sie nie an; der Mensch entscheidet selbst (Draw-Fenster: das Ziehen ist schon vorbei).
+        if (isHuman(s, pid) && s.win && s.win.reason === 'ready' && getPlayer(s, pid === 1 ? 2 : 1).deck.length) {
+            for (const a of acts) {
+                if (a.type !== 'ACTIVATE' || out.some(o => respondKey(s, pid, o.a) === respondKey(s, pid, a))) continue;
+                const src = findCharacter(s, a.srcUid), pw = src && getPower(s, src, a.key);
+                if (pw && pw.offerAtDraw) out.push({ a, gain: 0.3 });
+            }
+        }
+        respondOfferOppTurn(s, pid, acts, out);
+        return out.sort((x, y) => y.gain - x.gain);
+    }
     // Der Mensch entscheidet selbst, ob sich ein teurer Konter lohnt: Antworten auf den Link selbst (Counterspell)
     // halten immer an, sonst reicht beim Reagieren "kaum schlechter als Passen" (die Bewertung ist nur eine Schätzung)
     const human = isHuman(s, pid), top = s.chain[s.chain.length - 1];
@@ -1079,7 +1139,34 @@ function respondOptions(s, pid) {
         let rest = acts.filter(a => !have.has(respondKey(s, pid, a)));
         out.push(...respondTurnOptions(s, pid, rest, false, vPass));
     }
+    respondOfferOppTurn(s, pid, acts, out);
     return out.sort((x, y) => y.gain - x.gain);
+}
+// Karten, deren Wirkung die Bewertung im Fenster nicht sieht (sie wirkt erst bei den Aktionen/Angriffen des Gegners) und die
+// VOR dieser Aktion wirken müssen, bietet das Spiel dem Menschen in jedem Fenster des gegnerischen Zugs an (Zugbeginn, nach jeder
+// Aktion; Kräfte auch am Zugende) – er entscheidet selbst. Sonst wurde das Fenster übersprungen (Nutzer 02.12.2026: Death Grip).
+//  - Angriff erzwingen/umlenken: Death Grip, Lynda Steele, Helm of Wrath, Karta Foultongue, Triton (Flip), Mocking Blow,
+//    Challenging Shout, Taunting Blows, Defender's Vigil, Devastate
+//  - Ausspielen verbieten: Blind, Pin, Arcane Torrent, Ice Nova
+// "can't attack"-Karten brauchen das nicht: sie stoppen einen angekündigten Angriff (CR 601.3, stopsProposal).
+// Kraft einzeln kennzeichenbar: power.offerOppTurn.
+const OFFER_OPP_TURN = new Set([3707, 1178, 3013, 8136, 11018, 144, 1117, 6113, 14115, 2092, 4080, 10088, 1133, 12047]);
+function respondOfferOppTurn(s, pid, acts, out) {
+    if (!isHuman(s, pid) || s.activePlayer === pid) return;
+    // Zugbeginn: nur im Draw-Fenster (das letzte vor der Aktionsphase) – nicht zusätzlich im Ready-Fenster direkt davor
+    if (s.win && s.win.reason === 'ready' && !s.chain.length && !s.battle) return;
+    const end = !!(s.win && s.win.reason === 'end' && !s.chain.length && !s.battle);
+    const p = getPlayer(s, pid);
+    for (const a of acts) {
+        if (out.some(o => respondKey(s, pid, o.a) === respondKey(s, pid, a))) continue;
+        if (a.type === 'ACTIVATE') {
+            const src = findCharacter(s, a.srcUid), pw = src && getPower(s, src, a.key);
+            if (pw && (pw.offerOppTurn || OFFER_OPP_TURN.has(src.id))) out.push({ a, gain: 0.3 });
+        } else if (a.type === 'PLAY_CARD' && !a.gyUid && !end) {                          // Karte aus der Hand: am Zugende wirkungslos
+            const c = p.hand[a.handIdx];
+            if (c && OFFER_OPP_TURN.has(c.id)) out.push({ a, gain: 0.3 });
+        }
+    }
 }
 // 'start': Eine Antwort zu Beginn des gegnerischen Zugs lohnt nur, wenn sie mehr bringt als jede spätere Gelegenheit in
 // diesem Zug. Dafür wird der Gegnerzug in Kopien zu Ende gespielt (Gegner: fastAiAction, wie in der Simulation): einmal mit
@@ -1411,6 +1498,9 @@ function strikeCost(s, p, w) {
 // ---------------------------------------------------------------- Karten spielen
 function cardMatchesPlayer(card, player) {
     if (!card || !player) return false;
+    // Roguelike-Gegner: feste, von Hand geplante Decks dürfen Karten fremder Fraktionen/Klassen enthalten (Nutzer 08.12.2026: Ryno beim
+    // Meister der Teufelsmagie). Talent- und "<Race>/<Faction> Hero Required"-Bedingungen gelten weiter (Nutzer 08.12.2026).
+    if (player.rlAnyCard) return heroReqOk(player.hero || player, card);
     const hero0 = player.hero || player;
     if (typeof HERO_DECK_RULES !== 'undefined' && hero0 && HERO_DECK_RULES[hero0.id]) return HERO_DECK_RULES[hero0.id](card, hero0);   // Dämonen-Helden (Set illidan): eigene Deckbau-Regel
     const fac = player.faction || (player.hero && player.hero.faction);
@@ -1458,8 +1548,12 @@ function canActMain(s, pid) { return isIdle(s) && s.activePlayer === pid; }
 function canActInstant(s, pid) { return canActMain(s, pid) || hasPriority(s, pid) || (s.phase === 'end' && s.win && s.win.prio === pid); }
 
 // Ziel-Slots einer Karte/Kraft: [{label, cands:[uid], min, max}]
+// Karte, deren Ziele gerade bestimmt werden (UNTARGET_OK: "mit einer deiner Fähigkeiten" – Roguelike-Artefakt Spectral Sight)
+let _tgtCard = null;
 function targetSlots(s, pid, f, card, ctx) {
-    const sl = f && f.slots ? f.slots(s, pid, card, ctx || {}) : [];
+    const prevTc = _tgtCard; _tgtCard = card || null;
+    let sl;
+    try { sl = f && f.slots ? f.slots(s, pid, card, ctx || {}) : []; } finally { _tgtCard = prevTc; }
     // KI: Heil-Ziele (Text "heals", Ziel ohne harm und ohne eigene Bewertung) nach geheiltem Schaden ordnen – sonst wählte sie
     // den wertvollsten eigenen Charakter, auch unverletzt (Soothing Wave, Piana, Tribemother Torra, Boris Brightbeard)
     const txt = (card && CARDS[card.id] && CARDS[card.id].text) || '';
@@ -1479,9 +1573,9 @@ function targetsPossible(s, pid, f, card, x, mode) {
 function canPlayCard(s, pid, card, opts = {}) {
     const p = getPlayer(s, pid);
     if (!card || card.type === 'Quest' || card.type === 'Location' || card.type === 'Hero') return tr('Diese Karte kann nicht gespielt werden');
-    if (!cardMatchesPlayer(card, p)) return tr`Karte passt nicht zu ${p.hero.name}`;
+    // Klassen-/Fraktionssymbole, "[Trait] Hero Required" und Talente sind reine Deckbau-Regeln (CR 100.2a–c): eine Karte, die man
+    // im Spiel auf die Hand bekommt, darf man ausspielen (CR 409.1 kennt keine solche Bedingung)
     if (cantPlayCards(s, pid)) return tr('Du kannst in diesem Zug keine Karten spielen (Fang of the Crystal Spider)');
-    if (!heroReqOk(p.hero, card)) return `${card.raceReq || card.factionReq} Hero Required`;
     const blk = playBlocked(s, pid, card); if (blk) return blk;
     const inst = isInstantFor(s, p, card);
     if (!inst && !canActMain(s, pid)) return tr('Nur in deiner Aktionsphase bei leerer Kette');
@@ -1676,11 +1770,13 @@ function playSource(s, p, a) {
 // Set gladiator: aus dem Exil spielen – Echo Totem (eine bestimmte Karte, ohne Kosten), Felshroud (Fähigkeiten im eigenen Zug)
 function canPlayFromRemoved(s, pid, card, ownerPid) { return pes(s, pid, 'rfgPlayUid').some(m => m.uid === card.uid) || !!auraAny(s, 'playFromRemoved', pid, card, ownerPid); }
 // Darf pid diese Karte aus dem Friedhof von ownerPid spielen? (Dramla Lifebender, Readiness, Greed Before Need)
+const GY_PLAY_OK = [];   // (s, pid, Karte, Besitzer) => true: pid darf diese Karte aus dem Friedhof spielen
 function canPlayFromGy(s, pid, card, ownerPid) {
     { const l = locate(s, card.uid); if (l && l.zone === 'removed') return canPlayFromRemoved(s, pid, card, ownerPid); }
     if (ownerPid === pid && FX[card.id] && FX[card.id].playFromGySelf) return true;                // Twinblade of the Phoenix (Set gladiator)
     if (card.type === 'Ability' && ownerPid === pid && pes(s, pid, 'abilitiesFromGy').length) return true;
     if (pes(s, pid, 'gyPlayUid').some(m => m.uid === card.uid)) return true;                // Morn Walks-the-Path / Salts-the-Land (Set 7): "You can play target ability from … graveyard this turn"
+    if (GY_PLAY_OK.length && GY_PLAY_OK.some(f => f(s, pid, card, ownerPid))) return true;   // Roguelike: Animate Dead
     return !!auraAny(s, 'playFromGy', pid, card, ownerPid);
 }
 function startPlay(s, p, a) {
@@ -1896,7 +1992,13 @@ function resolveTop(s) {
         return;
     }
     if (it.kind === 'card') resolveCard(s, it);
-    else { const src = findCharacter(s, it.src) || { uid: it.src, id: it.srcId, name: it.srcName, gone: true }; const pw = powerDef(it); if (pw && pw.resolve) pw.resolve(s, it, src); }
+    else {
+        const src = findCharacter(s, it.src) || { uid: it.src, id: it.srcId, name: it.srcName, gone: true }; const pw = powerDef(it);
+        const was = !!src.flipped;
+        if (pw && pw.resolve) pw.resolve(s, it, src);
+        // Heldenkraft fertig abgehandelt (nach allen ihren Schritten): Roguelike Major Soulstone ("nachdem die Flip-Kraft abgehandelt wurde")
+        if (src.type === 'Hero' && pw) q(s, { op: 'call', k: 'E:heroPowerDone', a: { pid: it.pl, uid: src.uid, flipPw: !!pw.flip, was } });
+    }
 }
 const GY_REDIRECT = [];   // (s, it) => 'hand' | null (A Taste of Divinity)
 function leaveChain(s, it, dest) {
@@ -2998,7 +3100,7 @@ EK.strikeDo = (s, a, v) => {
             if (w.id === 311 || w.id === 319 || w.ranged8029 || (FX[w.id] && FX[w.id].strikeLR && active(s, w))) { if (a.side === 'A') b.longRange = true; }   // Set drums: "When you strike with this weapon, your hero has Long-Range this combat"  // Long-Range
             if (w.id === 337) addTM(p.hero, { k: 'shield', v: 3, turn: s.turn, combat: b.id }); // Truesilver Champion
             // Bear Form / Cat Form: "Destroy this card when you strike with a weapon"
-            (p.ongoing || []).filter(o => (CARDS[o.id].bearForm || CARDS[o.id].catForm) && !o.attachedTo).forEach(o => asTrigger(s, o, pid, () => trig(s, { k: 'destroyOngoing', a: { uid: o.uid } })));
+            if (!formKept(s, pid)) (p.ongoing || []).filter(o => (CARDS[o.id].bearForm || CARDS[o.id].catForm) && !o.attachedTo).forEach(o => asTrigger(s, o, pid, () => trig(s, { k: 'destroyOngoing', a: { uid: o.uid } })));
             // Dual Wield (406.2): mit einer zweiten Nahkampfwaffe zuschlagen
             if ((!first && ((w.slot === 'Melee' && hasDualWield(s, pid)) || (w.slot === 'Ranged' && hasRangedDualWield(s, pid)))) || (w.slot === 'Melee' && sextupleWield(s, pid))) {
                 const more = strikeOptions(s, pid).filter(x => x.slot === w.slot && x.uid !== w.uid && ![b.strikeA, b.strikeA2, b.strikeD, b.strikeD2, ...((b.strikeMore || {}).A || []), ...((b.strikeMore || {}).D || [])].includes(x.uid));
@@ -3015,10 +3117,12 @@ EK.strikeDo = (s, a, v) => {
     b.step = a.side === 'A' ? 'win1' : 'win2';
 };
 function titanGrip(s, pid) { return unattachedOngoing(getPlayer(s, pid), 5124).length > 0; }   // Two-Handed Dual Wield (Titan's Grip, Set 7)
-function hasDualWield(s, pid) { return titanGrip(s, pid) || !!auraAny(s, 'kw', getPlayer(s, pid).hero, 'dualWield') || hasTM(s, getPlayer(s, pid).hero, 'dualWield'); }
+function hasDualWield(s, pid) { const h = getPlayer(s, pid).hero; return titanGrip(s, pid) || !!auraAny(s, 'kw', h, 'dualWield') || hasTM(s, h, 'dualWield') || kwGain(s, h, 'dualWield'); }   // kwGain: Roguelike Combat Potency
 function hasRangedDualWield(s, pid) { return !!auraAny(s, 'kw', getPlayer(s, pid).hero, 'rangedDualWield'); }
 // Schadensart eines Allies (Alchemist Norrin'thal, Set 7: "This ally becomes an [Arcane] ally this turn")
 function allyDt(s, c) { const m = tms(s, c, 'dtAs'); return m.length ? m[m.length - 1].dt : (c.atkType || 'Melee'); }
+const SMASH_EXTRA = [];   // (s, c) => true: c hat Smash (ohne gedrucktes Schlüsselwort, z. B. Roguelike-Artefakt Frothing Berserker)
+function hasSmash(s, c) { return !!c && (hasTM(s, c, 'smash') || (SMASH_EXTRA.length > 0 && SMASH_EXTRA.some(f => f(s, c)))); }
 function combatDamage(s) {
     const b = s.battle;
     // Sabotage (CR 603.1): kein Kampfschaden, stattdessen lösen "when … sabotages"-Kräfte aus
@@ -3042,6 +3146,15 @@ function combatDamage(s) {
     
     b.step = 'done';
     const aWs = [aw, aw2, ...awM].filter(Boolean).map(w => w.uid), dWs = [dw, dw2, ...dwM].filter(Boolean).map(w => w.uid);
+    // Smash (CR Glossar): "If this character would deal more than fatal combat damage to a defending ally, it deals exactly fatal
+    // damage to that ally, and the rest to that ally's controller's hero instead."
+    if (aDmg > 0 && isAllyLike(def) && hasSmash(s, att)) {
+        const fatal = Math.max(0, hpOf(s, def) - (def.damage || 0));
+        if (aDmg > fatal) {
+            const rest = aDmg - fatal; aDmg = fatal;
+            dealDamage(s, { src: att.uid, tgt: getPlayer(s, ctrlOf(s, def)).hero.uid, amt: rest, dt: aType, combat: true, weapon: aWs[0] || null, weapons: aWs });
+        }
+    }
     if (aDmg > 0) dealDamage(s, { src: att.uid, tgt: def.uid, amt: aDmg, dt: aType, combat: true, weapon: aWs[0] || null, weapons: aWs });
     if (dDmg > 0) dealDamage(s, { src: def.uid, tgt: att.uid, amt: dDmg, dt: dType, combat: true, weapon: dWs[0] || null, weapons: dWs });
     q(s, { op: 'battle', step: 'done' });
@@ -3502,7 +3615,7 @@ function doPartialMulligan(s, pid, uids) {
 }
 function aiWantsMulligan(s, pid) {
     const p = getPlayer(s, pid);
-    const playable = p.hand.filter(c => c.type !== 'Quest' && c.type !== 'Location' && cardMatchesPlayer(c, p));
+    const playable = p.hand.filter(c => c.type !== 'Quest' && c.type !== 'Location');   // Deckbau-Regeln gelten im Spiel nicht (CR 100.2)
     const cheap = playable.filter(c => (c.cost || 0) <= 3).length;
     return cheap === 0 || playable.length <= 2;
 }

@@ -126,7 +126,15 @@ const AI_WIN = 2e6, AI_LOSS = -1e6;
 // Karten, deren Zerstörung schon fest eingeplant ist (verzögerte Effekte in s.pe) – je Eintrag: s → Liste von uids
 const AI_DOOM = [
     s => (s.pe || []).filter(m => m.k === 'sacrifice10' && !m.done).map(m => m.uid),   // A Final Sacrifice: "At the start of the next turn, destroy it."
+    // Weldon/Alexi Barov: "At the end of the next turn, destroy them." – im Zug, an dessen Ende sie sterben, zählen sie nicht mehr
+    // (vorher verschwendete die CPU z. B. Lionars Flip auf einen Bauern und griff in sterbende Beschützer an)
+    s => [].concat(...(s.pe || []).filter(m => m.k === 'peasants9' && !m.done && m.at <= s.turn).map(m => m.uids || [])),
+    // Token mit "At end of turn, destroy this ally." (Peasant 9004, Skeleton 9401, Spirit of Northrend 3654)
+    s => [...alliesOf(s.p1), ...alliesOf(s.p2)].filter(a => AI_EOT_TOKENS.has(a.id)).map(a => a.uid),
+    // X-51 Nether-Rocket: "At end of turn, destroy it."
+    s => (s.delayed || []).filter(d => d.k === '5216:boom' && d.a).map(d => d.a.uid),
 ];
+const AI_EOT_TOKENS = new Set([9004, 9401, 3654]);
 function aiDoomed(s) { const out = new Set(); for (const f of AI_DOOM) for (const u of f(s)) out.add(u); return out; }
 // Leben linear (je Punkt); bei wenig Leben kommen oben die starken Zuschläge dazu
 const AI_HP_W = { me: 1.0, opp: 1.6 };
@@ -226,7 +234,9 @@ function aiHoldValue(s, p) {
     const ready = getReadyRes(p); if (!ready) return 0;
     let best = 0;
     for (const c of p.hand) {
-        if (c.type === 'Quest' || c.type === 'Location' || !c.instant || !(aiOld(p.id, 'reactive') ? AI_REACTIVE_OLD : AI_REACTIVE).test(c.text || '') || !cardMatchesPlayer(c, p)) continue;
+        // Sofort-Verbündete zählen wie Sofort-Fähigkeiten: sie wirken im Gegnerzug (erschöpfen, abfangen, Schaden) und bringen einen Körper mit
+        const instAlly = c.type === 'Ally' && c.instant && !aiOld(p.id, 'instally');
+        if (c.type === 'Quest' || c.type === 'Location' || !c.instant || !(instAlly || (aiOld(p.id, 'reactive') ? AI_REACTIVE_OLD : AI_REACTIVE).test(c.text || ''))) continue;
         const cost = getPlayCost(s, p, c); if (cost > ready) continue;
         best = Math.max(best, aiOld(p.id, 'holddef') ? 3 + cost * 1.2 : 1.5 + cost * 0.8);
     }
@@ -239,7 +249,6 @@ function handCardValue(s, p, c) {
     if (!c) return 0;
     if (c.type === 'Quest') return 2.5;
     if (c.type === 'Location') return locsOf(p).length ? 1.2 : 2.6;              // Location (Set drums): eine offene lohnt, weitere kaum
-    if (!cardMatchesPlayer(c, p) || !talentReqOk(c, p.hero)) return 0.5;
     const R = p.resources.length, cost = c.xCost ? 4 : (c.cost || 0);
     let v = awp(s, p.id, 'card') + Math.min(cost, 8) * 0.18;
     // Noch nicht spielbar: je Zug Wartezeit 15 % weniger (ab dem nächsten Zug mit einer Ressource mehr). Vorher zog die KI erst
@@ -260,7 +269,7 @@ function aiDefensive(c) { const d = c && CARDS[c.id]; return !!(d && d.instant &
 // Teuerste nützliche Karte in Hand und Deck (X-Kosten zählen wie 6): so viele Ressourcen braucht man höchstens
 function maxUsefulCost(p) {
     let m = 0;
-    const look = c => { if (!c || c.type === 'Quest' || c.type === 'Location' || !cardMatchesPlayer(c, p)) return; m = Math.max(m, c.xCost ? 6 : (c.cost || 0)); };
+    const look = c => { if (!c || c.type === 'Quest' || c.type === 'Location') return; m = Math.max(m, c.xCost ? 6 : (c.cost || 0)); };
     p.hand.forEach(look); p.deck.forEach(id => look(CARDS[id]));
     return Math.min(m, 10);
 }
@@ -275,7 +284,6 @@ function wantResource(s, p) {
 // früh sind sehr teure Karten (7–8 bei 2–3 Ressourcen) nutzlos, spät (ab 5 Ressourcen) billige Karten.
 function resourceKeepValue(s, p, c) {
     if (!c) return 0;
-    if (!cardMatchesPlayer(c, p) || !talentReqOk(c, p.hero)) return -10;   // unspielbar: zuerst weg
     const R = p.resources.length + 1, cost = c.xCost ? 4 : (c.cost || 0);
     let v = 5 + cost * 0.3 + (c.type === 'Ally' ? 0.8 : 0);
     if (cost > R + 2) v -= (cost - R - 2) * 1.5;                         // zu teuer für die nächsten Züge
@@ -372,6 +380,36 @@ function attackPlans(s, pid) {
     return plans;
 }
 
+// Lethal über mehrere eigene Aktionen ohne Angriff (Nutzer 08.12.2026): Searing Light – "(2), Discard an ability >>> 3" zweimal,
+// dann "Destroy this ability >>> 3" = 9. Die Einzelbewertung zerstörte die Fähigkeit sofort (spart Mana und Handkarte) und verpasste
+// so den Sieg. Gesucht wird nur, wenn der gegnerische Held wenig Leben hat, und nur über Aktionen, die ihm Schaden zufügen
+// (Tiefe 4, höchstens 80 Simulationen). Angriffe deckt attackPlans ab. Ergebnis: erste Aktion eines Siegwegs oder null.
+const AI_BURN_HP = 12, AI_BURN_DEPTH = 4, AI_BURN_NODES = 80;
+function burnLethal(s, pid, clock) {
+    const oppLeft = st => { const h = getOpponent(st, pid).hero; return hpOf(st, h) - (h.damage || 0); };
+    if (!s || s.gameOver || oppLeft(s) > AI_BURN_HP) return null;
+    let nodes = 0;
+    const acts = st => aiDistinct(st, getLegalActions(st, pid).filter(a => a.type !== 'ATTACK' && a.type !== 'PLACE_RESOURCE'));
+    const wins = (st, depth) => {                                   // gibt es von hier einen Siegweg nur über Schaden am Helden?
+        const left = oppLeft(st);
+        for (const a of acts(st)) {
+            if (++nodes > AI_BURN_NODES || (clock && !aiTimeLeft())) return false;
+            const ns = simApply(st, a, pid); if (!ns) continue;
+            if (ns.gameOver) { if (ns.winner === pid) return true; continue; }
+            if (depth < AI_BURN_DEPTH && oppLeft(ns) < left && wins(ns, depth + 1)) return true;
+        }
+        return false;
+    };
+    const left0 = oppLeft(s);
+    for (const a of acts(s)) {
+        if (++nodes > AI_BURN_NODES || (clock && !aiTimeLeft())) return null;
+        const ns = simApply(s, a, pid); if (!ns) continue;
+        if (ns.gameOver) { if (ns.winner === pid) return a; continue; }
+        if (oppLeft(ns) < left0 && wins(ns, 2)) return a;
+    }
+    return null;
+}
+
 // Wirkungslose Aktion (Fähigkeit oder Kraft, deren Ergebnis am Spiel nichts ändert – Strength of Battle ohne Shaman/Warrior,
 // Piana ohne Ziel): ein Mensch würde sie nie wählen. Vergleich über eine knappe Signatur ohne Hand, Friedhof und Bezahlen.
 // noPay: Erschöpfen offener Ressourcen ignorieren (beim Ausspielen ist das Bezahlen, keine Wirkung – Healing Touch mit Locations bezahlt)
@@ -380,8 +418,43 @@ function aiStateSig(s, skipUid, noPay) {
     const side = p => [p.hero, ...p.allies, ...p.hero.weapons, ...p.hero.armors, ...(p.ongoing || [])].map(card).join(',') + `|h${p.hand.length}|d${p.deck.length}|r${p.resources.length}|f${p.resources.filter(r => r.faceUp).map(r => r.card.id + (r.exhausted && !noPay ? 'x' : '')).join('.')}|${p.hero.flipped ? 'F' : ''}`;
     return side(s.p1) + '#' + side(s.p2) + '#' + (s.pe || []).filter(m => m.k !== 'playedCard').length + '#' + (s.gameOver ? 1 : 0) + '#' + (s.battle ? s.battle.att + '>' + s.battle.def : '');   // Kampf: "aus dem Kampf entfernen" ist eine Wirkung
 }
+// Sofort-Verbündete (Instant Ally: Tristan Rapidstrike, Bhenn Checks-the-Sky, Katoka Dreadblade …) sind wie Sofort-Fähigkeiten
+// mit Körper: ihr Effekt wirkt vor allem im Zug des Gegners (abfangen, erschöpfen vor dem Angriff, Schaden). Im eigenen Zug spielt
+// die KI sie deshalb nicht – gespielt werden sie im Gegnerzug (respondOptions), notfalls am Ende des Gegnerzugs als Körper.
+// Ausnahmen: Lethal (vor aiUseless geprüft), volle Hand (sonst Abwurf) und Karten mit eigenem Effekt im eigenen Zug
+// ("If it's your turn …", Katoka) – dort entscheidet die Bewertung.
+function aiInstantAlly(c) { const d = c && CARDS[c.id]; return !!(d && d.type === 'Ally' && d.instant); }
+function aiHoldInstantAlly(s, act, pid) {
+    if (act.type !== 'PLAY_CARD' || act.gyUid || s.activePlayer !== pid || aiOld(pid, 'instally')) return false;
+    const p = getPlayer(s, pid), c = p.hand[act.handIdx];
+    if (!aiInstantAlly(c) || /\bif it'?s your turn\b/i.test(CARDS[c.id].text || '')) return false;
+    return p.hand.length <= maxHandSize(s, p);
+}
+// Rak Skyfury (Nutzer 08.12.2026): als 1/1 für 1 wertlos, seine Stärke ist "ready your hero and a Weapon". Im eigenen Zug nur ausspielen,
+// wenn der Held erschöpft ist und eine Waffe trägt, danach genug Ressourcen zum erneuten Zuschlagen bleiben und der zweite Angriff
+// etwas bringt (gegnerischer Held erleidet Schaden oder ein gegnerischer Verbündeter stirbt). Sonst zurückhalten.
+// Ausnahmen: Lethal (vor aiUseless geprüft) und volle Hand.
+function aiHoldRak(s, sim, act, pid) {
+    if (act.type !== 'PLAY_CARD' || act.gyUid || s.activePlayer !== pid) return false;
+    const p = getPlayer(s, pid), c = p.hand[act.handIdx];
+    if (!c || c.id !== 257 || p.hand.length > maxHandSize(s, p)) return false;
+    if (!p.hero.exhausted || !p.hero.weapons.length) return true;
+    const sp = getPlayer(sim, pid), opp = getOpponent(sim, pid);
+    if (sp.hero.exhausted || !sp.hero.weapons.some(w => !w.exhausted && getReadyRes(sp) >= strikeCost(sim, sp, w))) return true;
+    const hp0 = opp.hero.damage || 0, al0 = opp.allies.map(a => a.uid);
+    for (const a of getAttackActions(sim, pid)) {
+        if (a.attackerUid !== sp.hero.uid) continue;
+        const r = simApply(sim, a, pid); if (!r) continue;
+        const o = getOpponent(r, pid);
+        if (r.gameOver && r.winner === pid) return false;
+        if ((o.hero.damage || 0) > hp0 || al0.some(u => !o.allies.some(x => x.uid === u))) return false;
+    }
+    return true;
+}
 function aiUseless(s, sim, act, pid) {
     if (!sim || !act) return false;
+    if (aiHoldInstantAlly(s, act, pid)) return true;
+    if (aiHoldRak(s, sim, act, pid)) return true;
     if (act.type === 'ACTIVATE') { const a = cloneState(s), src = findCharacter(a, act.srcUid), b = findCharacter(sim, act.srcUid); if (src && b) src.exhausted = b.exhausted; return aiStateSig(a) === aiStateSig(sim); }
     if (act.type === 'PLAY_CARD') { const c = getPlayer(s, pid).hand[act.handIdx]; if (!c || c.type !== 'Ability' || CARDS[c.id].ongoing || /\b(reveal|look at|search)\b/i.test(CARDS[c.id].text || '')) return false;
         // Hand: die gespielte Karte fehlt danach – in einer Kopie ebenfalls entfernen
@@ -440,6 +513,7 @@ function searchBestActionCore(state, playerId, difficulty = 'normal') {
     // Lethal durch mehrere Angriffe zuerst prüfen – sonst kann die Zeit schon beim Bewerten der Einzelaktionen ablaufen
     // und der Angriffsplan unten wird gar nicht mehr betrachtet (fand die Suche nach dummen Fehlern: "Lethal verpasst")
     if (difficulty !== 'easy') for (const pl of attackPlans(state, playerId)) if (pl.state.gameOver && pl.state.winner === playerId) return { action: pl.first, score: 99999, reason: 'Lethal (Angriffsplan): ' + pl.first.desc };
+    if (difficulty !== 'easy') { const bl = burnLethal(state, playerId, true); if (bl) return { action: bl, score: 99999, reason: 'Lethal (Schadensfolge): ' + bl.desc }; }
     const scored = [];
     for (const act of legal) {
         const sim = simApply(state, act, playerId);
@@ -466,7 +540,7 @@ function searchBestActionCore(state, playerId, difficulty = 'normal') {
         for (const it of beam) {
             if (it.state.gameOver || !it.firstAction || !aiTimeLeft()) continue;
             // die vielversprechendsten statt der ersten Aktionen weiterverfolgen; Ressourcen regelt chooseResourceAction
-            const acts = quickOrder(it.state, playerId, aiDistinct(it.state, getLegalActions(it.state, playerId).filter(a => a.type !== 'PLACE_RESOURCE')), width2);
+            const acts = quickOrder(it.state, playerId, aiDistinct(it.state, getLegalActions(it.state, playerId).filter(a => a.type !== 'PLACE_RESOURCE' && !aiHoldInstantAlly(it.state, a, playerId))), width2);
             for (const act of acts) { const ns = simApply(it.state, act, playerId); if (!ns) continue; cands.push({ state: ns, firstAction: it.firstAction, score: evaluateState(ns, playerId) }); }
         }
         cands.sort((a, b) => b.score - a.score);
@@ -514,6 +588,7 @@ function fastAiActionCore(state, pid, maxCands = 40) {
     if (!legal.length) return null;
     const ra = chooseResourceAction(state, pid, legal);   // gleiche Ressourcen-Regel wie die große Suche
     if (ra) return { action: ra, reason: ra.desc };
+    const bl = burnLethal(state, pid, false); if (bl) return { action: bl, reason: 'Lethal (Schadensfolge)' };
     const base = evaluateState(state, pid);
     let best = null, bv = base + 0.5;
     const cands = aiDistinct(state, legal.filter(a => a.type !== 'PLACE_RESOURCE'));

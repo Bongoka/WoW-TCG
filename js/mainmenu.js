@@ -271,5 +271,6 @@ function mmMusicStart() {
         }, 50);
     }).catch(() => {});
 }
-mmMusicStart();
-['pointerdown', 'keydown'].forEach(t => addEventListener(t, mmMusicStart, true));
+// Nutzer 02.12.2026: Musik beim Spielstart abgeschaltet (Funktion bleibt erhalten, wird aber nicht mehr gestartet)
+// mmMusicStart();
+// ['pointerdown', 'keydown'].forEach(t => addEventListener(t, mmMusicStart, true));
