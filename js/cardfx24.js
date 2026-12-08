@@ -539,7 +539,8 @@ FX[23092] = { enter: (s, c, pid) => trig(s, { id: 23092, k: 'go', a: { pid, uid:
         do: (s, a, v) => { if (v && findCharacter(s, a.uid)) dealDamage(s, { src: a.uid, tgt: v, amt: 2, dt: 'Melee' }); } } };
 // Shadowseer Thraner: Eintritt → oberste Karte aufdecken; Fähigkeit/Ally/Ausrüstung → Ziel-Gegner entfernt so viele oberste Karten wie deren Kosten
 FX[23093] = { enter: (s, c, pid) => trig(s, { id: 23093, k: 'go', a: { pid } }),
-    k: { go: (s, a) => { const top = revealTop22(s, a.pid, 'Shadowseer Thraner'); const cd = top && CARDS[top]; if (!cd || !(cd.type === 'Ability' || isAllyCard(cd) || isEquip(cd)) || !(cd.cost > 0)) return; pickOpp22(s, a.pid, 'Shadowseer Thraner', '23093:opp', { ...a, n: cd.cost }); },
+    k: { go: (s, a) => revealTop22(s, a.pid, 'Shadowseer Thraner', '23093:chk', a),
+        chk: (s, a) => { const cd = CARDS[a.top]; /* aufgedeckte Karte (auch nach Warp) */ if (!cd || !(cd.type === 'Ability' || isAllyCard(cd) || isEquip(cd)) || !(cd.cost > 0)) return; pickOpp22(s, a.pid, 'Shadowseer Thraner', '23093:opp', { ...a, n: cd.cost }); },
         opp: (s, a, v) => { if (v) rfgTop24(s, v, a.n, 'Shadowseer Thraner'); } } };
 // Taliax the Ironjaw: Protector; mit Waffe doppelte ATK, mit Rüstung doppelte [Health]
 FX[23094] = { aura: { atk: (s, src, sp, c, ctx) => { if (c.uid !== src.uid || !heroOf(s, sp).weapons.length || src._tal24) return 0; src._tal24 = 1; try { return atkOf(s, c, ctx); } finally { delete src._tal24; } },
@@ -584,7 +585,8 @@ FX[23110] = { aura: { atk: (s, src, sp, c) => isAllyLike(c) && ctrlOf(s, c) === 
 // Sludgelauncher Krillzix: Eintritt → darfst oberste Karte aufdecken; Fähigkeit/Ally/Ausrüstung → Naturschaden in Höhe ihrer Kosten an jeden anderen Helden und Ally
 FX[23111] = { enter: (s, c, pid) => trig(s, { id: 23111, k: 'ask', a: { pid, uid: c.uid } }),
     k: { ask: (s, a) => yesNo(s, a.pid, tr('Sludgelauncher Krillzix: oberste Karte aufdecken?'), 'Sludgelauncher Krillzix', '23111:do', a, true),
-        do: (s, a, v) => { if (!v) return; const top = revealTop22(s, a.pid, 'Sludgelauncher Krillzix'); const cd = top && CARDS[top]; if (!cd || !(cd.type === 'Ability' || isAllyCard(cd) || isEquip(cd)) || !(cd.cost > 0) || !findCharacter(s, a.uid)) return;
+        do: (s, a, v) => { if (v) revealTop22(s, a.pid, 'Sludgelauncher Krillzix', '23111:hit', a); },
+        hit: (s, a) => { const cd = CARDS[a.top]; /* "If you reveal …": auch nach Warp */ if (!cd || !(cd.type === 'Ability' || isAllyCard(cd) || isEquip(cd)) || !(cd.cost > 0) || !findCharacter(s, a.uid)) return;
             allPl(s).flatMap(p => partyOf(p)).filter(c => c.uid !== a.uid).forEach(c => dealDamage(s, { src: a.uid, tgt: c.uid, amt: cd.cost, dt: 'Nature' })); } } };
 // Soulstealer Adams: tödlicher Kampfschaden beim Angriff → Karte ziehen
 FX[23112] = { on: { dmg: (s, c, d, pid) => { if (d.src === c.uid && d.combat && d.fatal && d.amt > 0 && s.battle && s.battle.att === c.uid) trig(s, { id: 23112, k: 'go', a: { pid } }); } }, k: { go: (s, a) => drawCards(s, me(s, a.pid), 1) } };
@@ -891,9 +893,11 @@ FX[23195] = { powers: [exhAllyPow24('zoid', tr('charge counter hinzufügen'), "Z
 const allyClasses24 = (s, pid) => CLASSES14.filter(cl => ownAllies20(s, pid, c => isClassAlly(c, cl)).length > 0);
 FX[23196] = { questCond: (s, pid) => allyClasses24(s, pid).length >= 2 ? null : tr('Du brauchst Allies mit zwei Klassen'), reward: (s, pid) => drawCards(s, me(s, pid), 2) };
 FX[23197] = { questCond: myTurnQ12, reward: (s, pid) => { const p = me(s, pid); if (!p.deck.length) return; const id = p.deck[p.deck.length - 1];
-        L(s, tr`👁 The Fall of Neferset City: ${CARDS[id].name}`, '', pid); fxReveal(s, pid, id, 'The Fall of Neferset City'); if (!isAllyCard(CARDS[id])) return;
+        L(s, tr`👁 The Fall of Neferset City: ${CARDS[id].name}`, '', pid); fxReveal(s, pid, id, 'The Fall of Neferset City');
+        if (deckRevealedTop(s, pid, 1, 'The Fall of Neferset City', { k: '23197:chk', a: { pid, id } })) return; FX[23197].k.chk(s, { pid, id }); },
+    k: { chk: (s, a) => { const pid = a.pid; if (!isAllyCard(CARDS[a.id])) return;   // aufgedeckte Karte (auch nach Warp)
         mustPick(s, pid, tr('The Fall of Neferset City: eigener Ziel-Ally +2 ATK und Ferocity'), 'The Fall of Neferset City', targetCands(s, pid, { ally: true, side: 'friendly' }), '23197:do', { pid }, u => findCharacter(s, u).exhausted ? 0 : 2); },
-    k: { do: (s, a, v) => { const t = v && findCharacter(s, v); if (t) { addTM(t, { k: 'atk', v: 2, turn: s.turn }); addTM(t, { k: 'ferocity', turn: s.turn }); } } } };
+        do: (s, a, v) => { const t = v && findCharacter(s, v); if (t) { addTM(t, { k: 'atk', v: 2, turn: s.turn }); addTM(t, { k: 'ferocity', turn: s.turn }); } } } };
 // Gnomebliteration: (5) zahlen und beliebig viele Allies aus deinem Friedhof entfernen; Belohnung: eine Karte, bei fünf oder mehr zwei
 FX[23198] = { questExtra: (s, pid) => q(s, { op: 'call', k: '23198:pick', a: { pid, n: 0 } }),
     reward: (s, pid) => { const g = s.gnome24 && s.gnome24.pid === pid ? s.gnome24.n : 0; delete s.gnome24; drawCards(s, me(s, pid), g >= 5 ? 2 : 1); },

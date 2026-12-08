@@ -85,8 +85,10 @@ FX[32209] = { selfCost: (s, pid) => -Math.floor((heroOf(s, pid).damage || 0) / 5
 // Core of Ripeness: beim Eintritt oberste zwei aufdecken und erschöpft als zusätzliche Ressourcen legen; verlässt es das Spiel, drei eigene Ressourcen zerstören
 FX[32210] = { enter: (s, c, pid) => trig(s, { id: 32210, k: 'go', a: { pid } }),
     leave: (s, snap) => { const pid = snap.wasCtrl || snap.owner; if (pid) pushTrig(s, pid, 32210, [{ op: 'call', k: '32210:lose', a: { pid, n: 3 } }]); },
-    k: { go: (s, a) => { const p = me(s, a.pid), n = Math.min(2, p.deck.length); if (!n) return; const ids = p.deck.splice(p.deck.length - n, n).reverse();
-            L(s, tr`👁 Core of Ripeness: ${ids.map(id => CARDS[id].name).join(', ')}`, '', a.pid); fxReveal(s, a.pid, ids, 'Core of Ripeness');
+    k: { go: (s, a) => { const p = me(s, a.pid); let ids = a.ids;   // a.ids: nach Warp übrige Karten
+            if (!ids) { const n = Math.min(2, p.deck.length); if (!n) return; ids = p.deck.splice(p.deck.length - n, n).reverse();
+                L(s, tr`👁 Core of Ripeness: ${ids.map(id => CARDS[id].name).join(', ')}`, '', a.pid); fxReveal(s, a.pid, ids, 'Core of Ripeness');
+                if (deckRevealed(s, a.pid, ids, 'Core of Ripeness', { k: '32210:go', a })) return; }
             ids.forEach(id => { const x = makeCardInst(id, false, a.pid); p.resources.push({ card: x, faceUp: false, exhausted: true }); evt(s, 'resEnters', { pid: a.pid, faceUp: false, uid: x.uid, id }); }); },
         lose: (s, a) => { const l = me(s, a.pid).resources.map(r => r.card.uid); if (!l.length || a.n <= 0) return;
             mustPick(s, a.pid, tr`Core of Ripeness: eigene Ressource zerstören (${a.n})`, 'Core of Ripeness', l, '32210:do', a, u => { const r = me(s, a.pid).resources.find(x => x.card.uid === u); return r && r.exhausted ? 1 : 0; }); },
@@ -150,7 +152,8 @@ const destroyHero33 = (s, h) => { if (!h || h.type !== 'Hero' || isIndestructibl
 FX[32308] = { powers: [actPow('bell', tr('Oberste Karte aufdecken (in diesem Zug ohne Kosten spielbar)'), {
     resolve: (s, it) => { const p = me(s, it.pl); L(s, tr('🔔 Kling, kling!'), '', it.pl); if (!p.deck.length) return; const id = p.deck[p.deck.length - 1], c = CARDS[id];
         L(s, tr`👁 Jingling Bell: ${c.name}`, '', it.pl); fxReveal(s, it.pl, id, 'Jingling Bell');
-        if (c.type === 'Ability' || isAllyCard(c) || isEquip(c)) addPE(s, it.pl, { k: 'bell33', id, n: p.deck.length }); } })] };
+        if (deckRevealedTop(s, it.pl, 1, 'Jingling Bell', { k: '32308:pe', a: { pid: it.pl } })) return; FX[32308].k.pe(s, { pid: it.pl, ids: [id] }); } })],
+    k: { pe: (s, a) => { const id = a.ids[0], c = id && CARDS[id]; if (c && (c.type === 'Ability' || isAllyCard(c) || isEquip(c))) addPE(s, a.pid, { k: 'bell33', id, n: me(s, a.pid).deck.length }); } } };   // nach Warp: Karte weg
 DECKTOP_PLAY.push((s, pid, owner, id) => deckTopMark(s, pid, owner, id, 'bell33') ? { free: true } : null);
 // Miniature Winter Veil Tree: [Basic] [Activate] >>> +1-ATK-Zähler auf diese Waffe, ein anderer Ziel-Spieler erhält die Kontrolle über sie
 FX[32309] = { powers: [actPow('tree', tr('+1-ATK-Zähler, Gegner erhält die Waffe'), { basic: true, modes: (s, pid) => foePids(s, pid).filter(o => !me(s, o).out).map(o => ({ label: me(s, o).hero.name, v: o, plFoe: true, ai: 0 })),
@@ -160,7 +163,9 @@ FX[32309] = { powers: [actPow('tree', tr('+1-ATK-Zähler, Gegner erhält die Waf
 // Winter Garb: (2), [Activate] >>> 0/1-Present-Token ("can't attack"); wird ein eigenes Present zerstört, oberste Karte aufdecken und auf die Hand
 FX[32401] = { powers: [actPow('garb', tr('Present-Token ins Spiel bringen'), { cost: 2, resolve: (s, it) => makeToken(s, 32490, it.pl) })],
     on: { died: (s, c, d, pid) => { const sn = d.snap; if (sn && sn.wasCtrl === pid && (sn.id === 32490 || (sn.allyTypes || []).includes('Present'))) trig(s, { id: 32401, k: 'draw', a: { pid } }); } },
-    k: { draw: (s, a) => { const p = me(s, a.pid); if (!p.deck.length) return; const id = p.deck.pop(); p.hand.push(makeCardInst(id, false, a.pid)); L(s, tr`👁 Winter Garb: ${CARDS[id].name}`, '', a.pid); fxReveal(s, a.pid, id, 'Winter Garb'); } } };
+    k: { draw: (s, a) => { const p = me(s, a.pid); if (!p.deck.length) return; const id = p.deck.pop(); L(s, tr`👁 Winter Garb: ${CARDS[id].name}`, '', a.pid); fxReveal(s, a.pid, id, 'Winter Garb');
+            if (deckRevealed(s, a.pid, [id], 'Winter Garb', { k: '32401:put', a })) return; p.hand.push(makeCardInst(id, false, a.pid)); },
+        put: (s, a) => a.ids.forEach(id => me(s, a.pid).hand.push(makeCardInst(id, false, a.pid))) } };   // nach Warp: Karte weg
 // Winter Veil Disguise Kit: [Activate] >>> eigener Ziel-Ally ist in diesem Zug auch ein Snowman; verteidigt ein eigener Snowman gegen einen Nicht-[Fire]-Charakter, aus dem Kampf entfernen
 FX[32402] = { powers: [actPow('kit', tr('Eigener Ally wird Snowman'), { slots: slotAlly(tr('Eigener Ziel-Ally'), false, { side: 'friendly' }), resolve: (s, it) => { const t = T1(s, it); if (t) addTM(t, { k: 'addType', t: 'Snowman', turn: s.turn }); } })],
     on: { defends: (s, c, d, pid) => { const b = s.battle; if (!b) return; const df = findCharacter(s, b.def), at = findCharacter(s, b.att);
@@ -176,8 +181,8 @@ FX[32404] = { powers: [actPow('rocket', tr('Oberste Karte aufdecken: Ally bereit
         selfCost: (s, it) => { const p = me(s, it.pl), id = p.deck[p.deck.length - 1]; it.extra = it.extra || {}; it.extra.rev33 = id; L(s, tr`👁 Big Love Rocket: ${CARDS[id].name}`, '', it.pl); fxReveal(s, it.pl, id, 'Big Love Rocket'); },
         resolve: (s, it) => { const id = (it.extra || {}).rev33, c = CARDS[id]; if (!c || (c.type !== 'Location' && c.type !== 'Quest')) return; const t = T1(s, it); if (!t) return; readyCard(s, t); addTM(t, { k: 'atk', v: 2, turn: s.turn }); } })] };
 // Krazal the Eggregator: "When this ally is revealed from your deck"
-FX[32405] = {};
-CARD_ISSUES[32405] = 'Krazal the Eggregator: „When this ally is revealed from your deck“ – Aufdecken aus dem Deck ist in der Engine kein einheitliches Ereignis (jede Karte deckt selbst auf); der Auslöser fehlt.';
+// revealed: von deckRevealed (engine.js) gerufen, solange die Karte aus dem Deck aufgedeckt ist (CR 703.3a) → ausgelöster Effekt auf die Kette
+FX[32405] = { revealed: (s, pid) => pushTrig(s, pid, 32405, [{ op: 'trig', id: 32405, k: 'go', a: { pid } }]), k: { go: (s, a) => makeToken(s, 32491, a.pid) } };
 // Spring Rabbit: (1), diesen und einen anderen eigenen Rabbit erschöpfen >>> 1/1-Bunny-Egg-Token
 const rabbits33 = (s, pid, src) => ownAllies20(s, pid, c => c.uid !== src.uid && hasType(c, 'Rabbit') && !isExhausted(s, c) && !cantExhaust(s, c)).map(c => c.uid);
 FX[32406] = { powers: [{ key: 'egg', label: tr('Zwei Rabbits erschöpfen: Bunny-Egg-Token'), cost: 1, canUse: (s, pid, src) => (!isExhausted(s, src) && !cantExhaust(s, src) && rabbits33(s, pid, src).length > 0) || tr('Kein zweiter spielbereiter Rabbit'),
@@ -207,4 +212,6 @@ ARMOR_PV_MODS.push((s, x, st) => x.id === 32411 ? st.amt : 0);
 // Sinister Squashling: zu deinem Zugbeginn oberste Karte aufdecken; Fähigkeit, Ally oder Ausrüstung → +ATK = deren Kosten in diesem Zug
 FX[32412] = { on: sot33(32412), k: { sot: (s, a) => { const p = me(s, a.pid), c = findCharacter(s, a.uid); if (!p.deck.length || !c) return; const id = p.deck[p.deck.length - 1], d = CARDS[id];
     L(s, tr`👁 Sinister Squashling: ${d.name}`, '', a.pid); fxReveal(s, a.pid, id, 'Sinister Squashling');
+    if (deckRevealedTop(s, a.pid, 1, 'Sinister Squashling', { k: '32412:atk', a: { ...a, id } })) return; FX[32412].k.atk(s, { ...a, id }); },
+    atk: (s, a) => { const c = findCharacter(s, a.uid), d = CARDS[a.id]; if (!c) return;   // aufgedeckte Karte (auch nach Warp)
     if ((d.type === 'Ability' || isAllyCard(d) || isEquip(d)) && (d.cost || 0) > 0) addTM(c, { k: 'atk', v: d.cost, turn: s.turn }); } } };

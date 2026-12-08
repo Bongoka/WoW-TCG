@@ -292,8 +292,10 @@ function triggerCard26(s, c, pid) {
 EK.search26 = (s, a) => { const p = me(s, a.pid); s._hidden = true; const ids = [...new Set(p.deck)].filter(id => !a.filter || DECK_FILTER26[a.filter](CARDS[id]));
     if (!ids.length) { shuffleInPlace(p); return; }
     ask(s, { pid: a.pid, prompt: tr`${a.src}: Karte aus dem Deck suchen`, src: a.src, opts: ids.map(id => ({ label: CARDS[id].name, v: id, card: id, ai: CARDS[id].cost || 0 })), k: 'E:search26Do', a }); };
-EK.search26Do = (s, a, v) => { const p = me(s, a.pid), i = p.deck.lastIndexOf(v); if (i < 0) return; p.deck.splice(i, 1); p.hand.push(makeCardInst(v, false, a.pid)); shuffleInPlace(p);
-    L(s, tr`👁 ${a.src}: ${CARDS[v].name}`, '', a.pid); fxReveal(s, a.pid, v, a.src); };
+EK.search26Do = (s, a, v) => { const p = me(s, a.pid), i = p.deck.lastIndexOf(v); if (i < 0) return; p.deck.splice(i, 1);
+    L(s, tr`👁 ${a.src}: ${CARDS[v].name}`, '', a.pid); fxReveal(s, a.pid, v, a.src);
+    if (searchReveals(a.src) && deckRevealed(s, a.pid, [v], a.src, { k: 'E:searchPut22', a: { pid: a.pid } })) return;   // "… reveal it": Warp (Reign of Fire)
+    p.hand.push(makeCardInst(v, false, a.pid)); shuffleInPlace(p); };
 const DECK_FILTER26 = { ally: c => isAllyCard(c) };
 ATK_MULT.push((s, c) => { const n = tms(s, c, 'atkX2').length; return n ? 2 ** n : 1; });
 const ownAllyAura26 = (atk, hp) => ({ atk: (s, src, sp, c) => isAllyLike(c) && ctrlOf(s, c) === sp ? atk : 0, hp: (s, src, sp, c) => isAllyLike(c) && ctrlOf(s, c) === sp ? hp : 0 });
@@ -369,8 +371,10 @@ EK.shock26 = (s, a) => { const c = findCharacter(s, a.u); if (c && a.dealt > 0) 
 FX[25021] = { resolve: (s, it) => { const p = me(s, it.pl); const seen = new Set(); let n = 0;
         for (let i = p.deck.length - 1; i >= 0; i--) { const c = CARDS[p.deck[i]]; n++; fxReveal(s, it.pl, c.id, 'Critical Mass'); const k = c.cost || 0; if (seen.has(k)) break; seen.add(k); }
         L(s, tr`Critical Mass: ${n} Karte(n) aufgedeckt.`, '', it.pl);
-        if (n > 0) opposingChars(s, it.pl).forEach(c => heroDmg(s, it.pl, c.uid, n, 'Fire'));
-        shuffleInPlace(p); } };
+        if (deckRevealedTop(s, it.pl, n, 'Critical Mass', { k: '25021:dmg', a: { pl: it.pl, n } })) return; FX[25021].k.dmg(s, { pl: it.pl, n }); },
+    k: { dmg: (s, a) => { const n = a.n;   // zählt auch per Warp entfernte Karten ("for each card revealed")
+        if (n > 0) opposingChars(s, a.pl).forEach(c => heroDmg(s, a.pl, c.uid, n, 'Fire'));
+        shuffleInPlace(me(s, a.pl)); } } };
 // Frost Stasis: an gegnerischen Ally; kann nicht angreifen oder erschöpfen; wird er verletzt, zerstören und drei 2/1-Wasserelementare
 FX[25023] = { slots: slotAlly(tr('Gegnerischer Ziel-Ally'), true, { side: 'enemy' }), resolve: attachTo16,
     aura: { ...attachedKw16('cantAttack'), cantExhaust: (s, src, sp, c) => !!src.attachedTo && c.uid === src.attachedTo },
@@ -556,7 +560,8 @@ FX[25068] = { enter: (s, c, pid) => trig(s, { id: 25068, k: 'go', a: { pid } }),
 // Gnomish Flying Machine: [Basic] (1), [Activate] >>> oberste Karte aufdecken; Ally → andere eigene Allies +1 ATK
 FX[25069] = { powers: [actPow('gfm', tr('Oberste Karte aufdecken'), { cost: 1, basic: true,
     resolve: (s, it) => { const p = me(s, it.pl); if (!p.deck.length) return; const id = p.deck[p.deck.length - 1]; L(s, tr`👁 Gnomish Flying Machine: ${CARDS[id].name}`, '', it.pl); fxReveal(s, it.pl, id, 'Gnomish Flying Machine');
-        if (isAllyCard(CARDS[id])) ownAllies20(s, it.pl, c => c.uid !== it.src).forEach(c => addTM(c, { k: 'atk', v: 1, turn: s.turn })); } })] };
+        const a = { pl: it.pl, src: it.src, id }; if (deckRevealedTop(s, it.pl, 1, 'Gnomish Flying Machine', { k: '25069:chk', a })) return; FX[25069].k.chk(s, a); } })],
+    k: { chk: (s, it) => { if (isAllyCard(CARDS[it.id])) ownAllies20(s, it.pl, c => c.uid !== it.src).forEach(c => addTM(c, { k: 'atk', v: 1, turn: s.turn })); } } };   // aufgedeckte Karte (auch nach Warp)
 // Unity-Auslöser beim Eintreten (Bedingung beim Auslösen und Auflösen, CR 703.2)
 const unityEnter26 = (id, go) => ({ enter: (s, c, pid) => { if (unity26(s, pid)) trig(s, { id, k: 'u', a: { pid, uid: c.uid } }); }, k: { u: (s, a) => { if (unity26(s, a.pid)) go(s, a); } } });
 // Human Darkweaver: Unity: Ziel-Gegner entfernt die obersten drei Karten seines Decks
@@ -805,7 +810,9 @@ FX[25129] = {}; FX[25132] = {};
 Object.assign(CARDS, { 25520: { id: 25520, name: 'Infernal', type: 'Ally', cost: 0, atk: 6, hp: 6, atkType: 'Fire', faction: 'Neutral', race: 'Infernal Demon', allyTypes: ['Infernal', 'Demon'], text: '', monster: true, isToken: true } });
 FX[25151] = { on: onStart26(25151),
     k: { sot: (s, a) => { const p = me(s, a.pid); if (!p.deck.length) return; const id = p.deck[p.deck.length - 1], c = CARDS[id]; L(s, tr`👁 Prince Malchezaar: ${c.name}`, '', a.pid); fxReveal(s, a.pid, id, 'Prince Malchezaar');
-            if ((c.cost || 0) % 2 === 1) { const inst = makeCardInst(id, false, a.pid); if (canPlayImmediately(s, a.pid, inst, { free: true, fromDeck: true })) return;
+            if (deckRevealedTop(s, a.pid, 1, 'Prince Malchezaar', { k: '25151:chk', a: { ...a, id } })) return; FX[25151].k.chk(s, { ...a, id, ids: [id] }); },
+        chk: (s, b) => { const { ids, warpOut, ...a } = b, id = a.id, c = CARDS[id];   // Kosten der aufgedeckten Karte (auch nach Warp); spielen nur, wenn noch oben
+            if ((c.cost || 0) % 2 === 1) { if (!ids.length) return; const inst = makeCardInst(id, false, a.pid); if (canPlayImmediately(s, a.pid, inst, { free: true, fromDeck: true })) return;
                 yesNo(s, a.pid, tr`Prince Malchezaar: ${c.name} ohne Kosten spielen?`, 'Prince Malchezaar', '25151:play', { ...a, id }, true); }
             else makeToken(s, 25520, a.pid); },
         play: (s, a, v) => { if (!v) return; const p = me(s, a.pid); if (!p.deck.length || p.deck[p.deck.length - 1] !== a.id) return; const c = makeCardInst(p.deck.pop(), false, a.pid); playImmediately(s, a.pid, c, { free: true, fromDeck: true }); } } };
@@ -927,12 +934,15 @@ FX[25178] = { powers: [actPow('bfg', tr('Ziel-Ally erschöpfen'), { cost: 3, slo
 // Moroes' Lucky Pocket Watch: (2), [Activate] >>> oberste Karte aufdecken; das nächste Mal in diesem Zug Schaden an deinem Helden um deren Kosten verhindern
 FX[25179] = { powers: [actPow('watch', tr('Oberste Karte aufdecken (Schaden verhindern)'), { cost: 2,
     resolve: (s, it) => { const p = me(s, it.pl); if (!p.deck.length) return; const id = p.deck[p.deck.length - 1], n = CARDS[id].cost || 0; L(s, tr`👁 Moroes' Lucky Pocket Watch: ${CARDS[id].name}`, '', it.pl); fxReveal(s, it.pl, id, "Moroes' Lucky Pocket Watch");
-        addTM(heroOf(s, it.pl), { k: 'shield', v: n, once: true, turn: s.turn }); } })] };
+        if (deckRevealedTop(s, it.pl, 1, "Moroes' Lucky Pocket Watch", { k: '25179:sh', a: { pl: it.pl, n } })) return; FX[25179].k.sh(s, { pl: it.pl, n }); } })],
+    k: { sh: (s, a) => addTM(heroOf(s, a.pl), { k: 'shield', v: a.n, once: true, turn: s.turn }) } };   // Kosten der aufgedeckten Karte (auch nach Warp)
 // Despair: Kampfschaden deines Helden mit dieser Waffe an einem Helden → dessen Controller deckt die obersten drei auf; +1-ATK-Zähler je aufgedecktem Ally, dann alle in den Friedhof ihres Besitzers
 FX[25290] = { on: { damaged: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); if (d.combat && d.amt > 0 && t && t.type === 'Hero' && (d.weapon === c.uid || (d.weapons || []).includes(c.uid))) trig(s, { id: 25290, k: 'go', a: { opp: ctrlOf(s, t), uid: c.uid } }); } },
     k: { go: (s, a) => { const p = me(s, a.opp); if (!p) return; const n = Math.min(3, p.deck.length); if (!n) return; const ids = p.deck.splice(p.deck.length - n, n).reverse();
         L(s, tr`👁 Despair: ${ids.map(id => CARDS[id].name).join(', ')}`, '', a.opp); fxReveal(s, a.opp, ids, 'Despair');
-        const w = findCharacter(s, a.uid), k = ids.filter(id => isAllyCard(CARDS[id])).length; if (w && k) addCounter(s, w, 'atk1', k);
+        if (deckRevealed(s, a.opp, ids, 'Despair', { k: '25290:gy', a: { ...a, all: ids } })) return; FX[25290].k.gy(s, { ...a, all: ids, ids }); },
+    gy: (s, a) => { const p = me(s, a.opp), ids = a.ids;   // Zähler je aufgedecktem Ally (auch per Warp entfernt), Friedhof nur für die übrigen
+        const w = findCharacter(s, a.uid), k = a.all.filter(id => isAllyCard(CARDS[id])).length; if (w && k) addCounter(s, w, 'atk1', k);
         ids.forEach(id => p.graveyard.push(makeCardInst(id, false, p.deckOwner || a.opp))); } } };
 // Fool's Bane: (1) mehr je Karte in gegnerischen Händen
 FX[25180] = { selfCost: (s, pid) => foePids(s, pid).reduce((n, i) => n + me(s, i).hand.length, 0) };
@@ -1005,9 +1015,11 @@ FX[25196] = { reward: (s, pid) => { const p = me(s, pid), n = Math.min(3, p.deck
 // The Master's Touch: oberste zwei aufdecken, eine auf die Hand, die andere in den Friedhof
 FX[25197] = { questCond: basicQ26, reward: (s, pid) => { const p = me(s, pid), n = Math.min(2, p.deck.length); if (!n) return; const ids = p.deck.splice(p.deck.length - n, n).reverse();
         L(s, tr`👁 The Master's Touch: ${ids.map(id => CARDS[id].name).join(', ')}`, '', pid); fxReveal(s, pid, ids, "The Master's Touch");
+        if (deckRevealed(s, pid, ids, "The Master's Touch", { k: '25197:go', a: { pid } })) return; FX[25197].k.go(s, { pid, ids }); },
+    k: { go: (s, a) => { const pid = a.pid, p = me(s, pid), ids = a.ids, n = ids.length; if (!n) return;   // a.ids: nach Warp übrige Karten
         if (n === 1) { p.hand.push(makeCardInst(ids[0], false, pid)); return; }
         ask(s, { pid, prompt: tr("The Master's Touch: Karte auf die Hand"), src: "The Master's Touch", opts: ids.map((id, i) => ({ label: CARDS[id].name, v: i + 1, card: id, ai: CARDS[id].cost || 0 })), k: '25197:do', a: { pid, ids } }); },
-    k: { do: (s, a, v) => { const ids = [...a.ids], p = me(s, a.pid); const h = ids.splice((v || 1) - 1, 1)[0]; p.hand.push(makeCardInst(h, false, a.pid)); for (const id of ids) p.graveyard.push(makeCardInst(id, false, a.pid)); } } };
+        do: (s, a, v) => { const ids = [...a.ids], p = me(s, a.pid); const h = ids.splice((v || 1) - 1, 1)[0]; p.hand.push(makeCardInst(h, false, a.pid)); for (const id of ids) p.graveyard.push(makeCardInst(id, false, a.pid)); } } };
 // Medivh's Journal: Hand eines Ziel-Spielers ansehen
 FX[25198] = { reward: (s, pid) => ask(s, { pid, prompt: tr("Medivh's Journal: Wessen Hand ansehen?"), src: "Medivh's Journal", opts: livePids(s).map(i => ({ label: me(s, i).hero.name, v: i, ai: i === pid ? 0 : 1, plFoe: isFoePid(s, pid, i), plSelf: i === pid })), k: '25198:do', a: { pid } }),
     k: { do: (s, a, v) => { if (v && v !== a.pid) showHand(s, a.pid, v, "Medivh's Journal"); } } };

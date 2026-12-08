@@ -317,7 +317,8 @@ FX[24009] = { aura: { ...heroKw23('protector'), hp: (s, src, sp, c) => c.uid ===
 // Euphoria: [Basic] [Activate] >>> oberste Karte aufdecken, Kosten ≥ 4 → bliss counter; ab drei bliss counters zahlst du (4) weniger für Karten
 FX[24010] = { powers: [actPow('euphoria', tr('Oberste Karte aufdecken (bliss counter)'), { basic: true,
         resolve: (s, it, src) => { const p = me(s, it.pl); if (!p.deck.length) return; const id = p.deck[p.deck.length - 1]; L(s, tr`👁 Euphoria: ${CARDS[id].name}`, '', it.pl); fxReveal(s, it.pl, id, 'Euphoria');
-            const c = src || findCharacter(s, it.src); if (c && (CARDS[id].cost || 0) >= 4) addCounter(s, c, 'bliss', 1); } })],
+            const a = { uid: (src || {}).uid || it.src, id }; if (deckRevealedTop(s, it.pl, 1, 'Euphoria', { k: '24010:chk', a })) return; FX[24010].k.chk(s, a); } })],
+    k: { chk: (s, a) => { const c = findCharacter(s, a.uid); if (c && (CARDS[a.id].cost || 0) >= 4) addCounter(s, c, 'bliss', 1); } },   // Kosten der aufgedeckten Karte (auch nach Warp)
     aura: { cost: (s, src, sp, pid) => pid === sp && ((src.counters || {}).bliss || 0) >= 3 ? -4 : 0 } };
 // Lions, Tigers, and Bears
 FX[24011] = { resolve: (s, it) => { tok25(s, it.pl, 'lion'); tok25(s, it.pl, 'tiger'); tok25(s, it.pl, 'bear'); } };
@@ -356,7 +357,9 @@ const george25 = (s, c, d, pid) => { if (d.def === c.uid || d.uid === c.uid) tri
 FX[24020] = { on: { defends: (s, c, d, pid) => { if (d.def === c.uid) george25(s, c, d, pid); } },
     powers: [actPow('george', tr('3 Feuerschaden an Ziel-Held'), { slots: tgtHero16(tr('Ziel-Held'), true), resolve: (s, it, src) => { const t = T(it)[0], c = src || findCharacter(s, it.src); if (t && c) dealDamage(s, { src: c.uid, tgt: t, amt: 3, dt: 'Fire' }); } })],
     k: { def: (s, a) => { const p = me(s, a.pid); if (!p.deck.length) return; const id = p.deck.pop(), c = CARDS[id]; L(s, tr`👁 Furious George: ${c.name}`, '', a.pid); fxReveal(s, a.pid, id, 'Furious George');
-            if ((c.type === 'Ability' || isAllyCard(c) || isEquip(c)) && (c.cost || 0) % 2 === 0) removeFromCombat(s, a.uid); putBottom(s, a.pid, [id]); } } };
+            if (deckRevealed(s, a.pid, [id], 'Furious George', { k: '24020:bot', a: { ...a, id } })) return; FX[24020].k.bot(s, { ...a, id, ids: [id] }); },
+        bot: (s, a) => { const c = CARDS[a.id];   // Bedingung mit der aufgedeckten Karte (auch nach Warp); unter das Deck nur, wenn noch da
+            if ((c.type === 'Ability' || isAllyCard(c) || isEquip(c)) && (c.cost || 0) % 2 === 0) removeFromCombat(s, a.uid); if (a.ids.length) putBottom(s, a.pid, a.ids); } } };
 // Skitter: Elusive; Kampfschaden an Helden → venom counter; zu deinem Zugbeginn jeden gegnerischen Helden mit 3+ venom counters zerstören
 FX[24021] = { on: { dmg: (s, c, d, pid) => { if (d.src === c.uid && d.combat && d.amt > 0 && (findCharacter(s, d.tgt) || {}).type === 'Hero') trig(s, { id: 24021, k: 'ven', a: { t: d.tgt } }); },
         startOfTurn: (s, c, d, pid) => { if (d.pid === pid && foePids(s, pid).some(i => ((heroOf(s, i).counters || {}).venom || 0) >= 3)) trig(s, { id: 24021, k: 'kill', a: { pid } }); } },
@@ -749,7 +752,8 @@ FX[24147] = { enter: (s, c, pid) => trig(s, { id: 24147, k: 'go', a: { pid, left
 ATTACK_FILTER.push((s, att, list) => att.id === 24148 ? list.filter(d => d.type === 'Hero') : list);
 FX[24148] = { on: { attacks: (s, c, d, pid) => { if (d.att === c.uid) trig(s, { id: 24148, k: 'go', a: { pid, dp: ctrlOf(s, findCharacter(s, d.def)) } }); } },
     k: { go: (s, a) => { const o = a.dp && me(s, a.dp); if (!o || !o.deck.length) return; const id = o.deck[o.deck.length - 1]; L(s, tr`👁 Takara: ${CARDS[id].name}`, '', a.dp); fxReveal(s, a.dp, id, 'Takara, Timewalker Warlord');
-            if (isAllyCard(CARDS[id])) { o.deck.pop(); o.hand.push(makeCardInst(id, false, a.dp)); } } } };
+            if (deckRevealedTop(s, a.dp, 1, 'Takara, Timewalker Warlord', { k: '24148:put', a })) return; FX[24148].k.put(s, { ...a, ids: [id] }); },
+        put: (s, a) => { const o = me(s, a.dp), id = a.ids[0]; if (id && isAllyCard(CARDS[id])) { o.deck.pop(); o.hand.push(makeCardInst(id, false, a.dp)); } } } };   // nach Warp: Karte weg
 // Thunder Bluff Spiritwalker: Tribe – Held Assault 2 / Steelsnout: darfst Ziel erschöpfen / Wildheart: heilt 2 an Ziel
 FX[24149] = tribe25(24149, (s, a) => addTM(heroOf(s, a.pid), { k: 'assault', v: 2, turn: s.turn }));
 FX[24150] = tribe25(24150, (s, a) => mayPick(s, a.pid, tr('Thunder Bluff Steelsnout: Held oder Ally erschöpfen?'), 'Thunder Bluff Steelsnout', targetCands(s, a.pid, { char: true }).filter(u => !findCharacter(s, u).exhausted), 'E:optExhaust', a));
@@ -1037,7 +1041,8 @@ FX[24231] = { on: { dmg: (s, c, d, pid) => { if (d.combat && d.amt > 0 && d.src 
 FX[24232] = { reward: (s, pid) => drawCards(s, me(s, pid), 1) };
 FX[24233] = { questCond: (s, pid) => canActMain(s, pid) ? null : tr('[Basic]: nur in deiner Aktionsphase bei leerer Kette'),
     reward: (s, pid) => { const p = me(s, pid); if (!p.deck.length) return; const id = p.deck[p.deck.length - 1], c = CARDS[id]; L(s, tr`👁 The Caverns of Time: ${c.name}`, '', pid); fxReveal(s, pid, id, 'The Caverns of Time');
-        if (c.type === 'Ability' || isAllyCard(c) || isEquip(c)) addPE(s, pid, { k: 'cavern25', id, n: p.deck.length }); } };
+        if (deckRevealedTop(s, pid, 1, 'The Caverns of Time', { k: '24233:pe', a: { pid } })) return; FX[24233].k.pe(s, { pid, ids: [id] }); },
+    k: { pe: (s, a) => { const id = a.ids[0], c = id && CARDS[id]; if (c && (c.type === 'Ability' || isAllyCard(c) || isEquip(c))) addPE(s, a.pid, { k: 'cavern25', id, n: me(s, a.pid).deck.length }); } } };   // nach Warp: Karte weg
 // "you may play it this turn" – solange genau diese Karte oben liegt (gleiche Deckgröße: nicht gezogen, nichts darauf gelegt)
 const deckTopMark = (s, pid, owner, id, k) => owner === pid && pes(s, pid, k).some(m => m.id === id && m.n === me(s, owner).deck.length);
 DECKTOP_PLAY.push((s, pid, owner, id) => deckTopMark(s, pid, owner, id, 'cavern25') ? { free: false } : null);

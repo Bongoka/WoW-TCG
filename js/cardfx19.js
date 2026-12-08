@@ -61,6 +61,8 @@ FX[18013] = { on: { endOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { 
             ask(s, { pid: a.pid, prompt: tr('Lieutenant Horatio Laine: Welcher Gegner deckt auf?'), src: 'Lieutenant Horatio Laine', k: '18013:rev', a, opts: l.map(i => ({ label: me(s, i).hero.name, v: i, ai: me(s, i).deck.length })) }); },
         rev: (s, a, v) => { const o = v && me(s, v); if (!o || !o.deck.length) return; const id = o.deck[o.deck.length - 1], cd = CARDS[id]; if (!cd) return;
             L(s, tr`👁 ${o.hero.name} deckt auf: ${cd.name}`, '', a.pid); fxReveal(s, o.id, id, 'Lieutenant Horatio Laine', isAllyCard(cd) ? 'removed' : 'reveal');
+            if (deckRevealedTop(s, o.id, 1, 'Lieutenant Horatio Laine', { k: '18013:chk', a: { pid: a.pid, o: o.id } })) return; FX[18013].k.chk(s, { pid: a.pid, o: o.id, ids: [id] }); },
+        chk: (s, a) => { const o = me(s, a.o), id = a.ids[0], cd = id && CARDS[id]; if (!cd) return;   // nach Warp: Karte weg
             if (isAllyCard(cd)) { o.deck.pop(); o.removed.push(makeCardInst(id, false, o.deckOwner || o.id)); L(s, tr`${cd.name} wird aus dem Spiel entfernt.`, '', o.id); return; }
             if (cd.type === 'Weapon') ask(s, { pid: a.pid, prompt: tr`Lieutenant Horatio Laine: ${cd.name} unter deiner Kontrolle ins Spiel bringen?`, src: 'Lieutenant Horatio Laine', k: '18013:take', a: { pid: a.pid, from: o.id, id }, auto: false,
                 opts: [{ label: tr('Ja'), v: 1, ai: 1 + (cd.atk || 0) / 5 }, { label: tr('Nein'), v: 0, ai: 0.5 }] }); },
@@ -163,10 +165,13 @@ function cookieReveal19(s, c, pid) {
     const ids = p.deck.splice(p.deck.length - n, n).reverse();   // ids[0] = oberste Karte
     L(s, tr`👁 ${c.name} deckt auf: ${ids.map(id => (CARDS[id] || {}).name).join(', ')}`, '', pid); fxReveal(s, pid, ids, c.name);
     const rest = [];
-    for (const id of ids) { if (isMurloc19(id)) { p.removed.push(makeCardInst(id, false, p.deckOwner || pid)); if (!c.cookie19.includes(id)) c.cookie19.push(id); } else rest.push(id); }
+    for (const id of ids) { if (isMurloc19(id)) { p.removed.push(makeCardInst(id, false, p.deckOwner || pid)); if (!c.cookie19.includes(id)) c.cookie19.push(id); if (FX[id] && FX[id].revealed) FX[id].revealed(s, pid, id); } else rest.push(id); }
     if (c.cookie19.length) L(s, tr`${c.name} erhält die Kräfte von: ${c.cookie19.map(id => CARDS[id].name).join(', ')}`, '', pid);
+    // Warp / "revealed from your deck" (Reign of Fire) für die übrigen; Murlocs entfernt Cookie selbst (Ersatzeffekt beim Eintreten)
+    if (deckRevealed(s, pid, rest, c.name, { k: 'E:cookieRest19', a: { pid } })) return;
     p.deck.unshift(...rest.reverse());
 }
+EK.cookieRest19 = (s, a) => me(s, a.pid).deck.unshift(...a.ids.slice().reverse());
 FX[18034] = { entered: (s, c, pid) => cookieReveal19(s, c, pid), enter: (s, c, pid) => cookieReveal19(s, c, pid) };
 // Mining Monkey: "When this ally enters play, each friendly player may draw a card (including you)."
 FX[18035] = fxMix(onEnter(18035, 'go'), { k: {
@@ -237,6 +242,8 @@ FX[18051] = { on: { strike: (s, c, d, pid) => { if (d.weapon === c.uid && d.pid 
                 opts: [...l.map(i => ({ label: me(s, i).hero.name, v: i, ai: 1 })), { label: tr('Nein'), v: 0, ai: 0 }] }); },
         rev: (s, a, v) => { const o = v && me(s, v); if (!o || !o.deck.length) return; const cd = CARDS[o.deck[o.deck.length - 1]]; if (!cd) return;
             L(s, tr`👁 ${o.hero.name} deckt auf: ${cd.name}`, '', a.pid); fxReveal(s, o.id, cd.id, 'Meteor Shard', 'reveal', { to: 'deck' });
+            if (deckRevealedTop(s, o.id, 1, 'Meteor Shard', { k: '18051:chk', a: { ...a, id: cd.id } })) return; FX[18051].k.chk(s, { ...a, id: cd.id }); },
+        chk: (s, a) => { const cd = CARDS[a.id];   // aufgedeckte Karte (auch nach Warp)
             const w = findCharacter(s, a.uid); if (w && (cd.type === 'Ability' || isAllyCard(cd) || isEquip(cd)) && (cd.cost || 0) <= 4) addTM(w, { k: 'atk', v: 3, turn: s.turn }); } } };
 // Mograine's Might: "When a [Holy] ally enters play under your control, this weapon has +X ATK this turn, where X is that ally's ATK."
 FX[18052] = { on: { allyEnters: (s, c, d, pid) => { const a = findCharacter(s, d.uid); if (d.pid === pid && a && isAllyLike(a) && a.atkType === 'Holy') trig(s, { id: 18052, k: 'go', a: { uid: c.uid, ally: d.uid } }); } },

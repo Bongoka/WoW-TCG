@@ -455,8 +455,12 @@ FX[1138] = { powers: [
         resolve: (s, it) => (it.extra.list || []).forEach(u => { for (const p of allPl(s)) { const c = p.removed.find(x => x.uid === u); if (c) { p.removed.splice(p.removed.indexOf(c), 1); putIntoPlay(s, c, it.pl); } } }) }],
     k: { rem: (s, a, v) => { const c = findCharacter(s, v); const b = findCharacter(s, a.uid); if (!c) return; if (removeFromGame(s, c) && b) { b.counters = b.counters || {}; b.counters.boat = [...(b.counters.boat || []), v]; } } } };
 FX[1139] = { slots: slotChar(tr('Ziel'), false), resolve: (s, it) => { const t = T1(s, it); if (t) addTM(t, { k: 'shield', v: 2, turn: s.turn }); } };
-FX[1140] = { resolve: (s, it) => { for (const p of allPl(s)) { const ids = p.deck.slice(); L(s, tr`👁 ${p.hero.name} deckt sein Deck auf.`); fxReveal(s, p.id, ids, 'Echoes of the Shifting Sands', 'reveal', { to: 'deck' }); const al = ids.filter(id => isAllyCard(CARDS[id]) && CARDS[id].type === 'Ally');
-        p.deck = ids.filter(id => !(isAllyCard(CARDS[id]) && CARDS[id].type === 'Ally')); al.forEach(id => putIntoPlay(s, makeCardInst(id, false, p.id), p.id)); shuffleInPlace(p); } s._hidden = true; } };
+// Erst decken alle ihr Deck auf (Warp / "revealed from your deck" je Spieler über deckRevealedTop), dann kommen alle Allies ins Spiel
+FX[1140] = { resolve: (s, it) => FX[1140].k.rev(s, { pids: allPl(s).map(p => p.id), i: 0 }),
+    k: { rev: (s, a) => { for (let i = a.ids ? a.i + 1 : a.i; i < a.pids.length; i++) { const p = me(s, a.pids[i]); L(s, tr`👁 ${p.hero.name} deckt sein Deck auf.`); fxReveal(s, p.id, p.deck.slice(), 'Echoes of the Shifting Sands', 'reveal', { to: 'deck' });
+            if (deckRevealedTop(s, p.id, p.deck.length, 'Echoes of the Shifting Sands', { k: '1140:rev', a: { pids: a.pids, i } })) return; }
+        for (const pid of a.pids) { const p = me(s, pid); if (!p) continue; const ids = p.deck, al = ids.filter(id => isAllyCard(CARDS[id]) && CARDS[id].type === 'Ally');
+            p.deck = ids.filter(id => !(isAllyCard(CARDS[id]) && CARDS[id].type === 'Ally')); al.forEach(id => putIntoPlay(s, makeCardInst(id, false, p.id), p.id)); shuffleInPlace(p); } s._hidden = true; } } };
 FX[1141] = { slots: (s, pid) => [{ label: tr('Schützender Ally'), cands: targetCands(s, pid, { ally: true, filter: c => !!s.battle && s.battle.protecting === c.uid }), harm: true }], resolve: (s, it) => { const t = T1(s, it); if (t) destroy(s, t); } };
 FX[1142] = { slots: slotChar(tr('3 Nahkampfschaden'), true), resolve: (s, it) => { const t = T(it)[0]; if (t) heroDmg(s, it.pl, t, 3, 'Melee'); } };
 FX[1143] = { aiSkip: () => true, resolve: (s, it) => { const p = me(s, it.pl); p.deck.reverse(); p.deckFaceUp = !p.deckFaceUp; s._hidden = true; L(s, tr`${p.hero.name} dreht sein Deck um${p.deckFaceUp && p.deck.length ? tr(tr(tr(' – oben liegt jetzt offen '))) + CARDS[p.deck[p.deck.length - 1]].name : ''}.`); } };
@@ -665,8 +669,10 @@ FX[1247] = { aura: { def: (s, src, sp, a) => a === src ? heroOf(s, sp).damage ||
 FX[1248] = { on: { exhausted: (s, c, d, pid) => { if (d.uid === c.uid) trig(s, { id: 1248, k: 'ask', a: { pid } }); } },
     k: { ask: (s, a) => mayPick(s, a.pid, tr('Argent Defender: Karte in einem Friedhof aus dem Spiel entfernen?'), 'Argent Defender', allPl(s).flatMap(p => p.graveyard).map(c => c.uid), 'E:optRemoveGy', a, u => locate(s, u).pid === a.pid ? -1 : 1) } };
 FX[1249] = { enter: (s, c, pid) => trig(s, { id: 1249, k: 'go', a: { pid } }),
-    k: { go: (s, a) => { const p = me(s, a.pid); const n = Math.min(3, p.deck.length); const ids = p.deck.splice(p.deck.length - n, n).reverse(); s._hidden = true;
-        L(s, tr`👁 ${p.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ') || '–'}`); fxReveal(s, a.pid, ids, 'Belt of the Archmage');
+    k: { go: (s, a) => { const p = me(s, a.pid); let ids = a.ids; s._hidden = true;   // a.ids: nach Warp übrige Karten (deckRevealed)
+        if (!ids) { const n = Math.min(3, p.deck.length); ids = p.deck.splice(p.deck.length - n, n).reverse();
+            L(s, tr`👁 ${p.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ') || '–'}`); fxReveal(s, a.pid, ids, 'Belt of the Archmage');
+            if (deckRevealed(s, a.pid, ids, 'Belt of the Archmage', { k: '1249:go', a })) return; }
         ids.filter(id => CARDS[id].type === 'Ability').forEach(id => p.hand.push(makeCardInst(id, false, p.id)));
         putBottom(s, p.id, ids.filter(id => CARDS[id].type !== 'Ability')); } } };
 FX[1250] = { powers: [{ key: 'eclipse', label: tr('Deck entfernen, Friedhof wird das Deck'), cost: 1, aiSkip: () => true,
@@ -807,17 +813,22 @@ FX[1312] = { reward: (s, pid) => ask(s, { pid, prompt: tr('As the Crow Flies: Ha
 FX[1313] = { questCond: (s, pid) => foe(s, pid).resources.length > me(s, pid).resources.length ? null : tr('Ein Gegner muss mehr Ressourcen haben'), reward: (s, pid) => topToResource(s, pid) };
 FX[1314] = { reward: (s, pid) => { drawCards(s, me(s, pid), 2); q(s, { op: 'call', k: 'E:discard', a: { pid, n: 2, src: 'A Donation of Silk' } }); } };
 FX[1315] = { reward: (s, pid) => q(s, { op: 'call', k: '1315:go', a: { pid } }),
-    k: { go: (s, a) => { const p = me(s, a.pid); const n = Math.min(2, p.deck.length); const ids = p.deck.splice(p.deck.length - n, n).reverse(); s._hidden = true;
-            L(s, tr`👁 ${p.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ') || '–'}`); fxReveal(s, a.pid, ids, 'The Dying Balance', 'reveal', { skip: ids.length === 2 && CARDS[ids[0]].type !== CARDS[ids[1]].type ? a.pid : null, to: 'deck' });
-            ids.forEach(id => { if (FX[id] && FX[id].revealedByQuest) pushTrig(s, a.pid, id, [{ op: 'call', k: 'E:drawOne', a: { pid: a.pid } }]); });
-            if (ids.length === 2 && CARDS[ids[0]].type !== CARDS[ids[1]].type) { p.looking = ids; ask(s, { pid: a.pid, prompt: tr('The Dying Balance: Welche Karte auf die Hand?'), src: 'The Dying Balance', opts: ids.map((id, i) => ({ label: CARDS[id].name, v: i, card: id, ai: CARDS[id].cost || 0 })), k: 'E:lookPickDo', a: { pid: a.pid, reveal: true } }); return; }
+    k: { go: (s, a) => { const p = me(s, a.pid); let ids = a.ids; s._hidden = true;   // a.ids: nach Warp übrige Karten; a.all: alle aufgedeckten (Typvergleich)
+            if (!ids) { const n = Math.min(2, p.deck.length); ids = p.deck.splice(p.deck.length - n, n).reverse();
+                L(s, tr`👁 ${p.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ') || '–'}`); fxReveal(s, a.pid, ids, 'The Dying Balance', 'reveal', { skip: ids.length === 2 && CARDS[ids[0]].type !== CARDS[ids[1]].type ? a.pid : null, to: 'deck' });
+                ids.forEach(id => { if (FX[id] && FX[id].revealedByQuest) pushTrig(s, a.pid, id, [{ op: 'call', k: 'E:drawOne', a: { pid: a.pid } }]); });
+                if (deckRevealed(s, a.pid, ids, 'The Dying Balance', { k: '1315:go', a: { ...a, all: ids } })) return; }
+            const all = a.all || ids;
+            if (all.length === 2 && CARDS[all[0]].type !== CARDS[all[1]].type && ids.length) { p.looking = ids; ask(s, { pid: a.pid, prompt: tr('The Dying Balance: Welche Karte auf die Hand?'), src: 'The Dying Balance', opts: ids.map((id, i) => ({ label: CARDS[id].name, v: i, card: id, ai: CARDS[id].cost || 0 })), k: 'E:lookPickDo', a: { pid: a.pid, reveal: true } }); return; }
             putBottom(s, p.id, ids); } } };
 FX[1316] = { questCond: onMyTurnQ, reward: (s, pid) => mayPick(s, pid, tr('Finkle Einhorn: Ally mit Kosten 2 oder weniger aus dem Friedhof ins Spiel'), 'Finkle Einhorn', gyCands(s, pid, c => isAllyCard(c) && (c.cost || 0) <= 2), '1316:do', { pid }, u => 3 + (findCharacter(s, u).cost || 0)),
     k: { do: (s, a, v) => { if (v) fromGyToPlay(s, v, a.pid); } } };
 FX[1317] = { reward: (s, pid) => q(s, { op: 'call', k: '1317:go', a: { pid } }),
-    k: { go: (s, a) => { const p = me(s, a.pid); const n = Math.min(3, p.deck.length); const ids = p.deck.splice(p.deck.length - n, n).reverse(); s._hidden = true;
-            L(s, tr`👁 ${p.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ') || '–'}`); fxReveal(s, a.pid, ids, 'The Green Hills of Stranglethorn');
-            ids.forEach(id => { if (FX[id] && FX[id].revealedByQuest) pushTrig(s, a.pid, id, [{ op: 'call', k: 'E:drawOne', a: { pid: a.pid } }]); });
+    k: { go: (s, a) => { const p = me(s, a.pid); let ids = a.ids; s._hidden = true;   // a.ids: nach Warp übrige Karten (deckRevealed)
+            if (!ids) { const n = Math.min(3, p.deck.length); ids = p.deck.splice(p.deck.length - n, n).reverse();
+                L(s, tr`👁 ${p.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ') || '–'}`); fxReveal(s, a.pid, ids, 'The Green Hills of Stranglethorn');
+                ids.forEach(id => { if (FX[id] && FX[id].revealedByQuest) pushTrig(s, a.pid, id, [{ op: 'call', k: 'E:drawOne', a: { pid: a.pid } }]); });
+                if (deckRevealed(s, a.pid, ids, 'The Green Hills of Stranglethorn', { k: '1317:go', a })) return; }
             ids.filter(id => CARDS[id].name === 'The Green Hills of Stranglethorn').forEach(id => p.hand.push(makeCardInst(id, false, p.id)));
             putBottom(s, p.id, ids.filter(id => CARDS[id].name !== 'The Green Hills of Stranglethorn')); } } };
 FX[1318] = { questCond: (s, pid) => [...me(s, pid).hero.weapons, ...me(s, pid).hero.armors].some(e => !e.exhausted) ? null : tr('Braucht eine bereite Ausrüstung'),

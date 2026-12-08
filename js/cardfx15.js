@@ -131,8 +131,11 @@ FX[3217] = { canPlay: (s, pid) => weaponsOf(s, pid).length > 0 || tr('Du brauchs
         startOfTurn: (s, c, d, pid) => { if (d.pid === pid && me(s, pid).deck.length) trig(s, { id: 3217, k: 'ask', a: { pid } }); } },
     k: { att: (s, a, v) => { const c = findCharacter(s, a.uid); if (c && v) c.attachedTo = v; },
         ask: (s, a) => yesNo(s, a.pid, tr('Superior Mana Oil: Oberste Karte aufdecken?'), 'Superior Mana Oil', '3217:rev', a, true),
-        rev: (s, a, v) => { if (!v) return; const p = me(s, a.pid); if (!p.deck.length) return; const id = p.deck.pop(); const c = makeCardInst(id, false, p.deckOwner || a.pid);
-            L(s, tr`Superior Mana Oil deckt auf: ${c.name}`, '', a.pid); fxReveal(s, a.pid, c, 'Superior Mana Oil', 'reveal', { to: CARDS[id].type === 'Ability' ? 'hand' : null }); if (CARDS[id].type === 'Ability') { p.hand.push(c); } else p.graveyard.push(c); } } };
+        rev: (s, a, v) => { if (!v) return; const p = me(s, a.pid); if (!p.deck.length) return; const id = p.deck.pop();
+            L(s, tr`Superior Mana Oil deckt auf: ${CARDS[id].name}`, '', a.pid); fxReveal(s, a.pid, id, 'Superior Mana Oil', 'reveal', { to: CARDS[id].type === 'Ability' ? 'hand' : null });
+            if (deckRevealed(s, a.pid, [id], 'Superior Mana Oil', { k: '3217:put', a })) return; FX[3217].k.put(s, { ...a, ids: [id] }); },
+        put: (s, a) => { const p = me(s, a.pid), id = a.ids[0]; if (!id) return; const c = makeCardInst(id, false, p.deckOwner || a.pid);   // nach Warp: Karte weg
+            if (CARDS[id].type === 'Ability') { p.hand.push(c); } else p.graveyard.push(c); } } };
 // Crystalheart Pulse-Staff: "On your turn: (2), [Activate] >>> Remove a friendly ally from the game. If you do, its owner puts it into play at the end of your turn."
 FX[3218] = { powers: [actPow('pulse', tr('Eigenen Ally entfernen, am Zugende zurück'), { cost: 2, myTurn: true,
     resolve: (s, it) => { const l = friendAllies(s, it.pl); if (l.length) mustPick(s, it.pl, tr('Crystalheart Pulse-Staff: Welchen eigenen Ally entfernen?'), 'Crystalheart Pulse-Staff', l.map(c => c.uid), '3218:rm', { pid: it.pl }, u => { const c = findCharacter(s, u); return c && c.damage ? 3 : 1; }); } })],
@@ -688,10 +691,12 @@ FX[3910] = { aura: { kw: (s, src, sp, c, k) => k === 'stealth' && c.uid === hero
 const cardType17 = c => isEquip(c) ? 'Equipment' : c.type;   // CR: Waffe, Rüstung und Gegenstand sind alle "Equipment"
 FX[3911] = { powers: [actPow('alch', tr('Oberste Karte aufdecken, Handkarte anderen Typs abwerfen: aufgedeckte nehmen'), {
     resolve: (s, it) => { const p = me(s, it.pl); if (!p.deck.length) return; const top = p.deck[p.deck.length - 1]; L(s, tr`👁 ${p.hero.name} deckt auf: ${CARDS[top].name}`); fxReveal(s, it.pl, top, "Alchemist's Stone", 'reveal', { to: 'deck' });
+        if (deckRevealedTop(s, it.pl, 1, "Alchemist's Stone", { k: '3911:ask', a: { pid: it.pl } })) return; FX[3911].k.ask(s, { pid: it.pl, ids: [top] }); } })],
+    k: { ask: (s, a) => { const p = me(s, a.pid), top = a.ids[0]; if (!top) return; const it = { pl: a.pid };   // nach Warp: Karte weg
         const l = p.hand.filter(c => cardType17(c) !== cardType17(CARDS[top])).map(c => c.uid); if (!l.length) return;
         mayPick(s, it.pl, tr`Alchemist's Stone: Karte abwerfen, um ${CARDS[top].name} auf die Hand zu nehmen?`, "Alchemist's Stone", l, '3911:go', { pid: it.pl, top },
-            u => { const c = p.hand.find(x => x.uid === u); return (CARDS[top].cost || 0) - (c ? c.cost || 0 : 0) - 1; }); } })],
-    k: { go: (s, a, u) => { if (!u) return; const p = me(s, a.pid); const c = p.hand.find(x => x.uid === u); if (!c) return; EK.discardDo(s, {}, u); if (p.hand.includes(c)) return;
+            u => { const c = p.hand.find(x => x.uid === u); return (CARDS[top].cost || 0) - (c ? c.cost || 0 : 0) - 1; }); },
+        go: (s, a, u) => { if (!u) return; const p = me(s, a.pid); const c = p.hand.find(x => x.uid === u); if (!c) return; EK.discardDo(s, {}, u); if (p.hand.includes(c)) return;
         if (p.deck.length && p.deck[p.deck.length - 1] === a.top) { p.hand.push(makeCardInst(p.deck.pop(), false, p.id)); L(s, tr`${p.hero.name} nimmt ${CARDS[a.top].name} auf die Hand.`, '', a.pid); } } } };
 // Bindings of Lightning Reflexes: "When you play an ability, add a bolt counter. <p> Heroes and allies in combat with your hero have -1 ATK for each bolt counter."
 FX[3912] = { on: { cardPlayed: (s, c, d, pid) => { if (d.pid === pid && d.card.type === 'Ability') trig(s, { id: 3912, k: 'add', a: { uid: c.uid } }); } },

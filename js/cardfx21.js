@@ -896,7 +896,8 @@ FX[20204] = { on: { strike: (s, c, d, pid) => {
 FX[20194] = { on: { dmg: (s, c, d, pid) => { if (d.amt > 0 && d.src === heroOf(s, pid).uid && (d.weapons || []).includes(c.uid)) trig(s, { id: 20194, k: 'go', a: { pid, uid: c.uid } }); } },
     k: { go: (s, a) => { const p = me(s, a.pid); if (!p.deck.length) return; const id = p.deck[p.deck.length - 1], cd = CARDS[id];
         L(s, tr`👁 ${p.hero.name} deckt auf: ${cd.name}`, '', a.pid); const arc = dtCard20(cd, 'Arcane'); fxReveal(s, a.pid, id, "Cookie's Stirring Rod", 'reveal', { to: arc ? 'hand' : 'deck' });
-        if (arc) { p.deck.pop(); p.hand.push(makeCardInst(id, false, p.deckOwner || a.pid)); } } } };
+        if (deckRevealedTop(s, a.pid, 1, "Cookie's Stirring Rod", { k: '20194:put', a })) return; FX[20194].k.put(s, { ...a, ids: [id] }); },
+    put: (s, a) => { const p = me(s, a.pid), id = a.ids[0]; if (id && dtCard20(CARDS[id], 'Arcane')) { p.deck.pop(); p.hand.push(makeCardInst(id, false, p.deckOwner || a.pid)); } } } };   // nach Warp: Karte weg
 FX[20130] = fxMix(TIM16, { powers: [actPow('azizi', tr('Ziel-Ally mit Kosten 4 oder weniger erschöpfen'), { slots: (s, pid) => [{ label: tr('Ziel-Ally'), cands: targetCands(s, pid, { ally: true, filter: c => (c.cost || 0) <= 4 }), harm: true }], resolve: (s, it) => { const t = T1(s, it); if (t) exhaust(s, t); } })] });
 
 FX[20148] = fxMix(TIM16, { powers: [actPow('vaxxod', tr('2 Schattenschaden an Ziel-Ally und sich selbst'), { slots: slotAlly(tr('Ziel-Ally'), true), resolve: (s, it) => { const t = T1(s, it); const src = findCharacter(s, it.src); if (!t || !src) return; dealDamage(s, { src: it.src, tgt: t.uid, amt: 2, dt: 'Shadow' }); dealDamage(s, { src: it.src, tgt: it.src, amt: 2, dt: 'Shadow' }); } })] });
@@ -924,13 +925,15 @@ FX[20198] = { powers: [actPow('poleaxe', tr('Held erhält Assault 1 je Token-All
 FX[20190] = { powers: [actPow('burningSun', tr('Oberste Karte aufdecken: Allies erhalten Assault X'), { exhaustHero: true, resolve: (s, it) => {
     const p = me(s, it.pl); if (!p.deck.length) return;
     const id = p.deck[p.deck.length - 1];
-    const cd = CARDS[id];
-    L(s, tr`👁 ${p.hero.name} deckt auf: ${cd ? cd.name : id}`, '', it.pl);
+    L(s, tr`👁 ${p.hero.name} deckt auf: ${CARDS[id] ? CARDS[id].name : id}`, '', it.pl);
+    if (deckRevealedTop(s, it.pl, 1, 'Blade of the Burning Sun', { k: '20190:chk', a: { pl: it.pl, id } })) return; FX[20190].k.chk(s, { pl: it.pl, id }); } })],
+    k: { chk: (s, it) => {   // aufgedeckte Karte (auch nach Warp)
+    const cd = CARDS[it.id];
     const fire = !!cd && ((isAllyCard(cd) && cd.atkType === 'Fire') || (isEquip(cd) && (cd.dmgType === 'Fire' || cd.atkType === 'Fire')));
     if (fire && cd.cost) {
         ownAllies20(s, it.pl).forEach(c => addTM(c, { k: 'assault', v: cd.cost, turn: s.turn }));
     }
-} })] };
+} } };
 
 // Heirloom stash allies
 FX[20113] = heirloom16(20113);
@@ -1298,15 +1301,19 @@ const shareType21 = (a, b) => cardTypes21(a).some(x => cardTypes21(b).includes(x
 FX[20073] = { modes: (s, pid) => foePids(s, pid).map(o => ({ label: me(s, o).hero.name, v: o, plFoe: true, ai: me(s, o).hand.length })),
     resolve: (s, it) => { const p = me(s, it.mode); if (!p || !p.deck.length) return; const id = p.deck[p.deck.length - 1];
         L(s, tr`👁 ${p.hero.name} deckt auf: ${CARDS[id].name}`, '', it.mode); fxReveal(s, it.mode, id, 'Revealing Strike', 'reveal');
+        const a = { mode: it.mode, id }; if (deckRevealedTop(s, it.mode, 1, 'Revealing Strike', { k: '20073:hand', a })) return; FX[20073].k.hand(s, a); },
+    k: { hand: (s, it) => { const p = me(s, it.mode), id = it.id; if (!p) return;   // Kartentyp der aufgedeckten Karte (auch nach Warp)
         if (p.hand.length) { L(s, tr`👁 ${p.hero.name} zeigt die Hand: ${p.hand.map(c => c.name).join(', ')}`, '', it.mode); fxReveal(s, it.mode, p.hand.map(c => c.id), 'Revealing Strike', 'reveal', { skip: it.mode }); }
-        p.hand.filter(c => shareType21(CARDS[c.id], CARDS[id])).forEach(c => q(s, { op: 'call', k: 'E:discardDo', a: {}, v: c.uid })); } };
+        p.hand.filter(c => shareType21(CARDS[c.id], CARDS[id])).forEach(c => q(s, { op: 'call', k: 'E:discardDo', a: {}, v: c.uid })); } } };
 // Chaos Bolt: "Destruction Talent <p> Reveal the top card of target opponent's deck and remove it from the game. If it's an ability, ally, or equipment, your hero deals shadow damage to that opponent's hero equal to the cost of that revealed card, and you may play it this turn. (Pay costs as normal.)" (rfgPlayUid: canPlayFromRemoved)
 FX[20086] = { modes: (s, pid) => foePids(s, pid).map(o => ({ label: me(s, o).hero.name, v: o, plFoe: true, ai: 1 })),
-    resolve: (s, it) => { const p = me(s, it.mode); if (!p || !p.deck.length) return; const c = makeCardInst(p.deck.pop(), false, p.deckOwner || it.mode); p.removed.push(c);
-        L(s, tr`👁 ${p.hero.name} deckt auf: ${c.name} – aus dem Spiel entfernt.`, '', it.pl); fxReveal(s, it.mode, c.id, 'Chaos Bolt', 'removed');
-        if (!cardTypes21(CARDS[c.id]).some(t => t === 'Ability' || t === 'Ally' || t === 'Equipment')) return;
-        if ((c.cost || 0) > 0) heroDmg(s, it.pl, p.hero.uid, c.cost, 'Shadow');
-        addPE(s, it.pl, { k: 'rfgPlayUid', uid: c.uid }); } };
+    resolve: (s, it) => { const p = me(s, it.mode); if (!p || !p.deck.length) return; const id = p.deck.pop();
+        L(s, tr`👁 ${p.hero.name} deckt auf: ${CARDS[id].name} – aus dem Spiel entfernt.`, '', it.pl); fxReveal(s, it.mode, id, 'Chaos Bolt', 'removed');
+        const a = { pl: it.pl, mode: it.mode, id }; if (deckRevealed(s, it.mode, [id], 'Chaos Bolt', { k: '20086:rm', a })) return; FX[20086].k.rm(s, { ...a, ids: [id] }); },
+    k: { rm: (s, a) => { const p = me(s, a.mode); if (!p) return; const c = a.ids.length ? makeCardInst(a.id, false, p.deckOwner || a.mode) : null; if (c) p.removed.push(c);   // nach Warp: schon entfernt (Warp)
+        const cd = CARDS[a.id]; if (!cardTypes21(cd).some(t => t === 'Ability' || t === 'Ally' || t === 'Equipment')) return;
+        if ((cd.cost || 0) > 0) heroDmg(s, a.pl, p.hero.uid, cd.cost, 'Shadow');   // Kosten der aufgedeckten Karte (auch nach Warp)
+        if (c) addPE(s, a.pl, { k: 'rfgPlayUid', uid: c.uid }); } } };
 // Dark Simulacrum: "Play target ability in an opposing graveyard immediately without paying its cost." (playImmediately, engine.js – wie Tyrygosa)
 FX[20023] = { slots: (s, pid) => [{ label: tr('Fähigkeit in einem gegnerischen Friedhof'), cands: foePids(s, pid).flatMap(o => me(s, o).graveyard.filter(c => c.type === 'Ability').map(c => c.uid)), harm: false, ai: u => (gyCard(s, u).c.cost || 0) }],
     resolve: (s, it) => { const u = T(it)[0], l = u && gyCard(s, u); if (!l || gyLocked(s, l.pid)) return; if (canPlayImmediately(s, it.pl, l.c, { free: true })) { L(s, tr`Dark Simulacrum: ${l.c.name} kann nicht gespielt werden.`, '', it.pl); return; }
@@ -1376,8 +1383,9 @@ DMG_PRE.push((s, o) => { if (!o.combat || !o.src) return; const c = findCharacte
 FX[20208] = { questCond: (s, pid) => me(s, pid).resources.filter(r => r.faceUp && r.card.type === 'Quest').every(r => r.card.name === 'Devoured') ? null : tr('Alle deine Quests müssen Devoured heißen'), reward: (s, pid) => drawCards(s, me(s, pid), 1) };
 // Mr. Goldmine's Wild Ride: "Pay (6) to complete this quest. <p> Reward: Reveal the top three cards of your deck. You may put any number of revealed cards with different card types into your hand and the rest on the bottom of your deck."
 FX[20216] = { reward: (s, pid) => { const p = me(s, pid), top = topN16(p, 3); if (!top.length) return; L(s, tr`👁 ${p.hero.name} deckt auf: ${top.map(x => CARDS[x].name).join(', ')}`, '', pid); fxReveal(s, pid, top, "Mr. Goldmine's Wild Ride", 'reveal', { skip: pid });
+        if (deckRevealedTop(s, pid, top.length, "Mr. Goldmine's Wild Ride", { k: '20216:start', a: { pid } })) return;   // Warp (Reign of Fire)
         q(s, { op: 'call', k: '20216:pick', a: { pid, n: top.length, top, took: [] } }); },
-    k: { pick: (s, a) => { const used = a.took.flatMap(i => cardTypes21(CARDS[a.top[i]])); const opts = a.top.map((x, i) => ({ x, i })).filter(e => !a.took.includes(e.i) && !cardTypes21(CARDS[e.x]).some(t => used.includes(t)))
+    k: { start: (s, a) => { if (a.ids.length) q(s, { op: 'call', k: '20216:pick', a: { pid: a.pid, n: a.ids.length, top: a.ids, took: [] } }); }, pick: (s, a) => { const used = a.took.flatMap(i => cardTypes21(CARDS[a.top[i]])); const opts = a.top.map((x, i) => ({ x, i })).filter(e => !a.took.includes(e.i) && !cardTypes21(CARDS[e.x]).some(t => used.includes(t)))
             .map(e => ({ label: CARDS[e.x].name, v: e.i, card: e.x, ai: 1 + (CARDS[e.x].cost || 0) / 10 }));
             if (!opts.length) { q(s, { op: 'call', k: '20216:done', a }); return; }
             ask(s, { pid: a.pid, prompt: tr("Mr. Goldmine's Wild Ride: Karte mit anderer Kartenart auf die Hand?"), src: "Mr. Goldmine's Wild Ride", show: a.top, opts: [...opts, { label: tr('Fertig'), v: -1, ai: 0 }], k: '20216:add', a }); },

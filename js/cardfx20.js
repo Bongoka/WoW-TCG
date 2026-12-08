@@ -69,19 +69,18 @@ FX[19202] = { questCond: (s, pid) => dealtDt20(s, pid, 'Arcane') ? null : tr('Ei
 FX[19203] = { reward: (s, pid) => { const p = me(s, pid); if (gyLocked(s, pid)) return; const allies = p.graveyard.filter(c => isAllyCard(c)); allies.forEach(c => { const i = p.graveyard.indexOf(c); if (i >= 0) { p.graveyard.splice(i, 1); p.deck.push(deckId(c)); } }); if (allies.length) { shuffleInPlace(p); L(s, tr`${p.hero.name} mischt ${allies.length} Karte(n) aus dem Friedhof ins Deck.`, '', pid); } } };
 
 // A Bird in Hand: "Pay (2) to complete this quest. <p> Reward: Reveal the top card of your deck. If it's an ally, put it into your hand."
-FX[19204] = { reward: (s, pid) => { const p = me(s, pid); if (!p.deck.length) return; const id = p.deck[p.deck.length - 1]; L(s, tr`👁 ${p.hero.name} deckt auf: ${CARDS[id].name}`, '', pid); fxReveal(s, pid, id, CARDS[19204].name, 'reveal', { to: CARDS[id].type === 'Ally' ? 'hand' : 'deck' }); if (CARDS[id].type === 'Ally') { p.deck.pop(); p.hand.push(makeCardInst(id, false, p.deckOwner || pid)); } } };
+const bird20 = topToHand16(19204, 'A Bird in Hand', c => c.type === 'Ally');
+FX[19204] = { reward: (s, pid) => bird20.go(s, pid), k: { top16: bird20.top16 } };
 
 // Breaking the Bonds: "You pay (1) less to complete this quest for each ally you control. <p> Pay (7) to complete this quest. <p> Reward: Draw a card."
 FX[19205] = { questSelfLess: (s, pid) => ownAllies20(s, pid).length, reward: (s, pid) => drawCards(s, me(s, pid), 1) };
 
 // Defending the Rift: "Pay (2) to complete this quest. <p> Reward: Reveal the top card of your deck. If it's an ability, put it into your hand."
-FX[19206] = { reward: (s, pid) => { const p = me(s, pid); if (!p.deck.length) return; const id = p.deck[p.deck.length - 1]; L(s, tr`👁 ${p.hero.name} deckt auf: ${CARDS[id].name}`, '', pid); fxReveal(s, pid, id, CARDS[19206].name, 'reveal', { to: CARDS[id].type === 'Ability' ? 'hand' : 'deck' }); if (CARDS[id].type === 'Ability') { p.deck.pop(); p.hand.push(makeCardInst(id, false, p.deckOwner || pid)); } } };
+const rift20 = topToHand16(19206, 'Defending the Rift', c => c.type === 'Ability');
+FX[19206] = { reward: (s, pid) => rift20.go(s, pid), k: { top16: rift20.top16 } };
 
 // Dragon, Unchained: "Pay (2) to complete this quest. <p> Reward: Reveal the top four cards of your deck. Put a revealed Dragonkin into your hand and the rest on the bottom of your deck."
-const reveal4_20 = (id, pred, label) => ({ reward: (s, pid) => { const p = me(s, pid), top = topN16(p, 4); if (!top.length) return; L(s, tr`👁 ${p.hero.name} deckt auf: ${top.map(x => CARDS[x].name).join(', ')}`, '', pid); fxReveal(s, pid, top, CARDS[id].name, 'reveal', { skip: pid });
-    const opts = top.map((x, i) => ({ x, i })).filter(e => pred(CARDS[e.x])).map(e => ({ label: CARDS[e.x].name, v: e.i, card: e.x, ai: CARDS[e.x].cost || 0 }));
-    if (!opts.length) { q(s, { op: 'call', k: 'E:reveal5_16', a: { pid, n: top.length }, v: -1 }); return; }
-    ask(s, { pid, prompt: tr`${CARDS[id].name}: Welche Karte (${label}) auf die Hand?`, src: CARDS[id].name, show: top, opts, k: 'E:reveal5_16', a: { pid, n: top.length } }); } });
+const reveal4_20 = (id, pred, label) => reveal5_16(id, pred, label, 4);
 FX[19207] = reveal4_20(19207, isDragonkin20, tr('Dragonkin'));
 
 // Elemental Energy: "Pay (5) to complete this quest. <p> Reward: Draw a card, or two cards if you control an Elemental."
@@ -913,7 +912,8 @@ WATK_MODS.push((s, w) => felFlame20(s, w));
 FX[19160] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 19160, k: 'go', a: { pid, uid: c.uid } }); } },
     k: { go: (s, a) => { const p = me(s, a.pid); if (!p.deck.length) return; const id = p.deck[p.deck.length - 1];
             L(s, tr`👁 ${p.hero.name} deckt auf: ${CARDS[id].name}`, '', a.pid); fxReveal(s, a.pid, id, 'Tyrygosa', 'reveal');
-            if (CARDS[id].type !== 'Ability') return;
+            if (deckRevealedTop(s, a.pid, 1, 'Tyrygosa', { k: '19160:chk', a })) return; FX[19160].k.chk(s, { ...a, ids: [id] }); },
+        chk: (s, a) => { const p = me(s, a.pid), id = a.ids[0]; if (!id || CARDS[id].type !== 'Ability') return;   // nach Warp: Karte weg
             const card = makeCardInst(id, false, p.deckOwner || a.pid); if (canPlayImmediately(s, a.pid, card, { free: true })) return;
             yesNo(s, a.pid, tr`Tyrygosa: ${CARDS[id].name} sofort ohne Kosten spielen?`, 'Tyrygosa', '19160:play', { pid: a.pid, id }, true); },
         play: (s, a, v) => { const p = me(s, a.pid); if (!v || !p.deck.length || p.deck[p.deck.length - 1] !== a.id) return;

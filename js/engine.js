@@ -1983,6 +1983,15 @@ EK.warpPlay = (s, a, v) => {
     if (!a.own) { const m = pes(s, a.pid, 'warpDeck')[0]; if (m) s.pe.splice(s.pe.indexOf(m), 1); }   // Call of C'Thun: "until you use a Warp power that was granted this way"
     p.removed.splice(i, 1); playImmediately(s, a.pid, c, { free: true, fromRfg: a.pid });
 };
+// Aufgedeckte Karten, die im Deck bleiben ("Reveal the top card of your deck. If …"; CR-Glossar Reveal: "A revealed card stays in the
+// zone from which it was revealed"): für deckRevealed kurz herausnehmen, übrige danach wieder oben drauf (Reihenfolge bleibt).
+// Rückgabe wie deckRevealed; then {k, a} bekommt a.ids (übrige, wieder oben im Deck) und a.warpOut.
+function deckRevealedTop(s, pid, n, src, then) {
+    const p = getPlayer(s, pid), ids = p.deck.splice(p.deck.length - n, n).reverse();
+    if (deckRevealed(s, pid, ids, src, { k: 'E:revealBack', a: { pid, then } })) return true;
+    p.deck.push(...ids.slice().reverse()); return false;
+}
+EK.revealBack = (s, a) => { getPlayer(s, a.pid).deck.push(...a.ids.slice().reverse()); callK(s, a.then.k, { ...a.then.a, ids: a.ids, warpOut: a.warpOut }); };
 EK.warpDone = (s, a) => { const w = s.warpRev; s.warpRev = null; const ids = w ? w.ids.filter((x, i) => !w.out.includes(i)) : []; callK(s, a.then.k, { ...a.then.a, ids, warpOut: w ? w.out : [] }); };   // warpOut: Positionen (in den ursprünglich aufgedeckten Karten), die Warp entfernt hat
 function startPlay(s, p, a) {
     const src = playSource(s, p, a); const card = src.card;

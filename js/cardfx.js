@@ -135,17 +135,26 @@ EK.searchStep = (s, a) => {
     ask(s, { pid: p.id, prompt: tr`${a.src}: Wähle aus deinem Deck`, src: a.src, opts, k: 'E:searchDo', a, auto: false });
 };
 // Sagt die suchende Karte "reveal"? Nur dann ist die gefundene Karte öffentlich (Meeting Stone, Anduin Wrynn: nicht)
-const searchReveals = name => { const c = Object.values(CARDS).find(x => x.name === name && !x.isToken); return !!c && /\breveal/i.test(c.text || ''); };
+const SEARCH_REVEALS = new Map();
+const searchReveals = name => { if (!SEARCH_REVEALS.has(name)) { const c = Object.values(CARDS).find(x => x.name === name && !x.isToken); SEARCH_REVEALS.set(name, !!c && /\breveal/i.test(c.text || '')); } return SEARCH_REVEALS.get(name); };
 EK.searchDo = (s, a, id) => {
     const p = me(s, a.pid);
     if (!id) { shuffleInPlace(p); return; }
     const i = p.deck.indexOf(id); if (i < 0) return;
     p.deck.splice(i, 1);
     L(s, tr`🔎 ${p.hero.name} sucht und zeigt ${CARDS[id].name}.`);
-    if (isReal(s) && searchReveals(a.src)) fxReveal(s, p.id, id, a.src, 'reveal', { skip: p.id, to: a.dest === 'top' ? 'deck' : 'hand' });   // "… reveal it" (Keys to the Armory …): öffentlich
-    if (a.dest === 'top') { shuffleInPlace(p); p.deck.push(id); return; }
-    if (a.dest === 'play') { shuffleInPlace(p); putIntoPlay(s, makeCardInst(id, false, p.id), p.id); return; }   // Meeting Stone (Set 6)
-    p.hand.push(makeCardInst(id, false, p.id));
+    if (searchReveals(a.src)) {   // "… reveal it" (Keys to the Armory …): öffentlich, und aus dem Deck aufgedeckt (Warp, CR-Glossar Reveal)
+        fxReveal(s, p.id, id, a.src, 'reveal', { skip: p.id, to: a.dest === 'top' ? 'deck' : 'hand' });
+        if (deckRevealed(s, a.pid, [id], a.src, { k: 'E:searchPut', a })) return;
+    }
+    EK.searchPut(s, { ...a, ids: [id] });
+};
+// Gefundene Karte ablegen (a.ids: [id] oder [] nach Warp)
+EK.searchPut = (s, b) => {
+    const { ids, warpOut, ...a } = b, p = me(s, a.pid), id = ids[0];
+    if (id && a.dest === 'top') { shuffleInPlace(p); p.deck.push(id); return; }
+    if (id && a.dest === 'play') { shuffleInPlace(p); putIntoPlay(s, makeCardInst(id, false, p.id), p.id); return; }   // Meeting Stone (Set 6)
+    if (id) p.hand.push(makeCardInst(id, false, p.id));
     if (a.n > 1) { q(s, { op: 'call', k: 'E:searchStep', a: { ...a, n: a.n - 1, took: true } }); return; }
     shuffleInPlace(p);
 };

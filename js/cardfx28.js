@@ -113,7 +113,11 @@ tw28(27013, front28(tr('Umdrehen: oberste Karten vergleichen'), 2, { resolve: (s
     { label: tr('+4 ATK und Smash'), cost: 6, resolve: (s, it, src) => { const h = hero28(s, it, src); addTM(h, { k: 'atk', v: 4, turn: s.turn }); addTM(h, { k: 'smash', turn: s.turn }); } });
 FX[27013].k = { opp: (s, a, v) => { const p = me(s, a.pid), o = v && me(s, v); if (!o || !p.deck.length) return; const mine = p.deck[p.deck.length - 1], his = o.deck.length ? o.deck[o.deck.length - 1] : null;
     L(s, tr`👁 Cho'gall: ${CARDS[mine].name}${his ? ' / ' + CARDS[his].name : ''}`, '', a.pid); fxReveal(s, a.pid, his ? [mine, his] : [mine], "Cho'gall");
-    if ((CARDS[mine].cost || 0) > (his ? CARDS[his].cost || 0 : -1)) { p.deck.pop(); p.hand.push(makeCardInst(mine, false, a.pid)); } } };
+    const b = { pid: a.pid, opp: v, mine, his }; if (deckRevealedTop(s, a.pid, 1, "Cho'gall", { k: '27013:rev2', a: b })) return; FX[27013].k.rev2(s, { ...b, ids: [mine] }); },   // Warp je Deckbesitzer
+    rev2: (s, a) => { const b = { pid: a.pid, opp: a.opp, mine: a.mine, his: a.his, kept: a.ids.length > 0 };
+        if (a.his && deckRevealedTop(s, a.opp, 1, "Cho'gall", { k: '27013:cmp', a: b })) return; FX[27013].k.cmp(s, b); },
+    cmp: (s, a) => { const p = me(s, a.pid), mine = a.mine, his = a.his;   // Kostenvergleich mit beiden aufgedeckten Karten (auch nach Warp)
+    if (a.kept && (CARDS[mine].cost || 0) > (his ? CARDS[his].cost || 0 : -1)) { p.deck.pop(); p.hand.push(makeCardInst(mine, false, a.pid)); } } };
 // 27014 Garona Halforcen: in diesem Zug: verursacht ein eigener Ally Schaden an einem gegnerischen Helden, Garona +1 ATK
 onEvt('dmg', (s, d) => { if (!(d.amt > 0) || !s.pe) return; const c = d.src && findCharacter(s, d.src); if (!c || !isAllyLike(c)) return; const pid = ctrlOf(s, c);
     if (!pid || !isFoePid(s, pid, d.tpid) || (findCharacter(s, d.tgt) || {}).type !== 'Hero') return;

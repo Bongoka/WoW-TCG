@@ -334,7 +334,9 @@ FX[8112] = { on: { readied: (s, c, d, pid) => { const t = findCharacter(s, d.uid
 FX[8113] = { powers: [actPow('miranda', tr('Karte nennen, oberste Karte aufdecken'), { resolve: (s, it) => { const p = me(s, it.pl); if (!p.deck.length) return; const names = [...new Set(p.deck.map(id => CARDS[id].name))].sort();
         ask(s, { pid: it.pl, prompt: tr('Miranda McMiserson: Nenne eine Karte'), src: 'Miranda McMiserson', opts: names.map(n => ({ label: n, v: n, ai: p.deck.filter(id => CARDS[id].name === n).length })), k: '8113:do', a: { pid: it.pl } }); } })],
     k: { do: (s, a, v) => { const p = me(s, a.pid); if (!p.deck.length) return; const id = p.deck[p.deck.length - 1]; L(s, tr`Miranda: genannt ${v}, aufgedeckt ${CARDS[id].name}.`, '', a.pid);
-        if (CARDS[id].name === v) drawCards(s, p, 1); else p.deck.unshift(p.deck.pop()); } } };
+        if (deckRevealedTop(s, a.pid, 1, 'Miranda McMiserson', { k: '8113:chk', a: { ...a, v } })) return; FX[8113].k.chk(s, { ...a, v, ids: [id] }); },
+        chk: (s, a) => { const p = me(s, a.pid), id = a.ids[0]; if (!id) return;   // nach Warp: Karte weg
+        if (CARDS[id].name === a.v) drawCards(s, p, 1); else p.deck.unshift(p.deck.pop()); } } };
 FX[8114] = fxMix(inspiring, { aura: { prevent: (s, src, sp, t, from, o, amt) => o.combat ? amt : 0 } });
 FX[8115] = { on: { endOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 8115, k: 'ask', a: { pid } }); } },
     k: { ask: (s, a) => mayPick(s, a.pid, tr('Pappy Ironbane: Ziel-Fähigkeit oder -Ausrüstung zerstören?'), 'Pappy Ironbane', targetCands(s, a.pid, { ability: true, equipment: true }), 'E:optDestroy', a, u => ctrlOf(s, findCharacter(s, u)) === a.pid ? -5 : 3) } };
@@ -423,6 +425,8 @@ FX[8154] = fxMix(onEnter(8154, 'search'), { k: { search: (s, a) => { const p = m
         p.deck.forEach(id => { const c = CARDS[id]; if (!isEquip(c) || seen.has(id)) return; seen.add(id); opts.push({ label: c.name + (c.arena ? ' (Arena)' : ''), v: id, card: id, ai: (c.arena ? 5 : 0) + (c.cost || 0) * 0.1 }); });
         if (!opts.length) { p.deck = shuffleDeck(p.deck); return; } ask(s, { pid: a.pid, prompt: tr('Short John Mithril: Ausrüstung suchen'), src: 'Short John Mithril', opts, k: '8154:do', a }); },
     do: (s, a, v) => { const p = me(s, a.pid), i = p.deck.lastIndexOf(v); if (i < 0) return; p.deck.splice(i, 1); p.deck = shuffleDeck(p.deck); L(s, tr`Short John Mithril deckt ${CARDS[v].name} auf.`, '', a.pid); fxReveal(s, a.pid, v, 'Short John Mithril', 'reveal', { skip: a.pid });
+        if (deckRevealed(s, a.pid, [v], 'Short John Mithril', { k: '8154:put', a })) return; FX[8154].k.put(s, { ...a, ids: [v] }); },
+    put: (s, a) => { const p = me(s, a.pid), v = a.ids[0]; if (!v) return;   // nach Warp: Karte weg
         if (CARDS[v].arena) p.hand.push(makeCardInst(v, false, p.id)); else p.deck.push(v); } } });
 FX[8155] = { aura: { prevent: (s, src, sp, t, from, o, amt) => t.uid === src.uid && from && isAllyLike(from) && isArena(s, from) ? amt : 0 } };
 

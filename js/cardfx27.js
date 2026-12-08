@@ -226,7 +226,9 @@ FX[26028] = { on: onStart27(26028), k: { sot: (s, a) => foePids(s, a.pid).filter
 FX[26029] = { resolve: (s, it) => { const p = me(s, it.pl), n = Math.min(5, p.deck.length); if (!n) return; const ids = p.deck.splice(p.deck.length - n, n).reverse(); s._hidden = true;
         const ok = ids.map((id, i) => ({ id, i })).filter(x => isAllyCard(CARDS[x.id])); if (!ok.length) { putBottom(s, it.pl, ids); return; }
         ask(s, { pid: it.pl, prompt: tr('Nether Vision: Ally aufdecken und auf die Hand nehmen'), src: 'Nether Vision', opts: ok.map(x => ({ label: CARDS[x.id].name, v: x.i + 1, card: x.id, ai: CARDS[x.id].cost || 0 })), k: '26029:do', a: { pid: it.pl, ids } }); },
-    k: { do: (s, a, v) => { const ids = [...a.ids]; const id = ids.splice((v || 1) - 1, 1)[0]; me(s, a.pid).hand.push(makeCardInst(id, false, a.pid)); L(s, tr`👁 Nether Vision: ${CARDS[id].name}`, '', a.pid); fxReveal(s, a.pid, id, 'Nether Vision'); putBottom(s, a.pid, ids); } } };
+    k: { do: (s, a, v) => { const ids = [...a.ids]; const id = ids.splice((v || 1) - 1, 1)[0]; L(s, tr`👁 Nether Vision: ${CARDS[id].name}`, '', a.pid); fxReveal(s, a.pid, id, 'Nether Vision');
+            if (deckRevealed(s, a.pid, [id], 'Nether Vision', { k: '26029:put', a: { pid: a.pid, rest: ids } })) return; FX[26029].k.put(s, { pid: a.pid, rest: ids, ids: [id] }); },   // aufgedeckt: Warp
+        put: (s, a) => { a.ids.forEach(id => me(s, a.pid).hand.push(makeCardInst(id, false, a.pid))); putBottom(s, a.pid, a.rest); } } };
 // Raging Stance: Two-Handed Dual Wield; keine Quests, Fähigkeiten, Allies, Rüstungen, Items; Zuschlagen (2) weniger; (4), [Activate] >>> Held und Waffen spielbereit
 FX[26030] = { aura: { kw: (s, src, sp, c, k) => (k === 'titanGrip' || k === 'dualWield') && c.uid === heroOf(s, sp).uid,
         noPlay: (s, src, sp, pid, card) => pid === sp && (card.type === 'Ability' || isAllyCard(card) || card.type === 'Armor' || card.type === 'Item'),
@@ -341,8 +343,10 @@ FX[26055] = { enter: enter27(26055, 'ask'), on: onStart27(26055),
             yesNo(s, a.pid, tr`Tyrygosa: ${CARDS[m.id].name} kopieren und ohne Kosten spielen?`, 'Tyrygosa the Blue', '26055:play', { ...a, id: m.id }, true); },
         play: (s, a, v) => { if (!v) return; const cp = makeCardInst(a.id, false, a.pid); cp.isCopy = true; playImmediately(s, a.pid, cp, { free: true }); } } };
 // Valeera: oberste drei aufdecken; Quests und Locations erschöpft als zusätzliche Ressourcen legen, Rest unter das Deck
-FX[26056] = { enter: enter27(26056), k: { go: (s, a) => { const p = me(s, a.pid), n = Math.min(3, p.deck.length); if (!n) return; const ids = p.deck.splice(p.deck.length - n, n).reverse();
-        L(s, tr`👁 Valeera: ${ids.map(id => CARDS[id].name).join(', ')}`, '', a.pid); fxReveal(s, a.pid, ids, 'Valeera');
+FX[26056] = { enter: enter27(26056), k: { go: (s, a) => { const p = me(s, a.pid); let ids = a.ids;   // a.ids: nach Warp übrige Karten
+        if (!ids) { const n = Math.min(3, p.deck.length); if (!n) return; ids = p.deck.splice(p.deck.length - n, n).reverse();
+            L(s, tr`👁 Valeera: ${ids.map(id => CARDS[id].name).join(', ')}`, '', a.pid); fxReveal(s, a.pid, ids, 'Valeera');
+            if (deckRevealed(s, a.pid, ids, 'Valeera', { k: '26056:go', a })) return; }
         const res = ids.filter(id => CARDS[id].type === 'Quest' || CARDS[id].type === 'Location'); putBottom(s, a.pid, ids.filter(id => !res.includes(id)));
         res.forEach(id => q(s, { op: 'call', k: '26056:res', a: { pid: a.pid, id } })); },
     res: (s, a) => { const card = CARDS[a.id]; const up = card.type === 'Location' || !questFaceUpBlocked(s, a.pid);
@@ -356,7 +360,9 @@ FX[26057] = { on: onEach27(26057), k: { sot: (s, a) => { const l = ownCards26(s,
     do: (s, a, v) => { const l = v && locate(s, v); if (!l) return; if (l.zone === 'resource') destroyResource(s, v); else destroy(s, l.c); } } };
 // Wyrmrest Captain: zu deinem Zugbeginn oberste Karte aufdecken; +ATK = deren Kosten in diesem Zug
 FX[26058] = { on: onStart27(26058), k: { sot: (s, a) => { const c = findCharacter(s, a.uid), p = me(s, a.pid); if (!c || !p.deck.length) return; const id = p.deck[p.deck.length - 1];
-    L(s, tr`👁 Wyrmrest Captain: ${CARDS[id].name}`, '', a.pid); fxReveal(s, a.pid, id, 'Wyrmrest Captain'); if ((CARDS[id].cost || 0) > 0) addTM(c, { k: 'atk', v: CARDS[id].cost, turn: s.turn }); } } };
+    L(s, tr`👁 Wyrmrest Captain: ${CARDS[id].name}`, '', a.pid); fxReveal(s, a.pid, id, 'Wyrmrest Captain');
+    if (deckRevealedTop(s, a.pid, 1, 'Wyrmrest Captain', { k: '26058:atk', a: { ...a, id } })) return; FX[26058].k.atk(s, { ...a, id }); },
+    atk: (s, a) => { const c = findCharacter(s, a.uid), id = a.id; if (c && (CARDS[id].cost || 0) > 0) addTM(c, { k: 'atk', v: CARDS[id].cost, turn: s.turn }); } } };   // Kosten der aufgedeckten Karte (auch nach Warp)
 // Wyrmrest Protector: eigene Allies haben "Verursacht dieser Ally Schaden an einem gegnerischen Helden, heilt er ebenso viel an deinem Helden"
 onEvt('dmg', (s, d) => { if (!(d.amt > 0)) return; const c = d.src && findCharacter(s, d.src); if (!c || !isAllyLike(c) || !active(s, c)) return; const pid = ctrlOf(s, c); const t = findCharacter(s, d.tgt);
     if (!pid || !t || t.type !== 'Hero' || !isFoePid(s, pid, d.tpid)) return; const n = alliesOf(me(s, pid)).filter(x => x.id === 26059 && active(s, x)).length;
@@ -404,8 +410,10 @@ FX[26068] = { on: { dmg: (s, c, d, pid) => { if (d.combat && d.amt > 0 && d.src 
         exh: (s, a) => { for (const u of a.got) { const t = findCharacter(s, u); if (t) { exhaust(s, t); addTM(t, { k: 'noReady', turn: undefined, once: true }); } } },
         poison: (s, a) => { const p = me(s, a.pid); if (a.n <= 0) { shuffleInPlace(p); return; } const ids = [...new Set(p.deck)].filter(id => isPoison(CARDS[id])); s._hidden = true; if (!ids.length) { shuffleInPlace(p); return; }
             ask(s, { pid: a.pid, prompt: tr`Fangs of the Father: Poison suchen (noch ${a.n})`, src: 'Fangs of the Father', opts: [...ids.map(id => ({ label: CARDS[id].name, v: id, card: id, ai: 1 + (CARDS[id].cost || 0) })), { label: tr('Keine weitere'), v: 0, ai: 0 }], k: '26068:pDo', a }); },
-        pDo: (s, a, v) => { const p = me(s, a.pid); if (!v) { shuffleInPlace(p); return; } const i = p.deck.lastIndexOf(v); if (i >= 0) { p.deck.splice(i, 1); p.hand.push(makeCardInst(v, false, a.pid)); L(s, tr`👁 Fangs of the Father: ${CARDS[v].name}`, '', a.pid); fxReveal(s, a.pid, v, 'Fangs of the Father'); }
-            q(s, { op: 'call', k: '26068:poison', a: { ...a, n: a.n - 1 } }); } } };
+        pDo: (s, a, v) => { const p = me(s, a.pid); if (!v) { shuffleInPlace(p); return; } const i = p.deck.lastIndexOf(v); if (i >= 0) { p.deck.splice(i, 1); L(s, tr`👁 Fangs of the Father: ${CARDS[v].name}`, '', a.pid); fxReveal(s, a.pid, v, 'Fangs of the Father');
+                if (deckRevealed(s, a.pid, [v], 'Fangs of the Father', { k: '26068:pPut', a })) return; p.hand.push(makeCardInst(v, false, a.pid)); }   // "reveal them": Warp
+            q(s, { op: 'call', k: '26068:poison', a: { ...a, n: a.n - 1 } }); },
+        pPut: (s, b) => { const { ids, warpOut, ...a } = b; ids.forEach(v => me(s, a.pid).hand.push(makeCardInst(v, false, a.pid))); q(s, { op: 'call', k: '26068:poison', a: { ...a, n: a.n - 1 } }); } } };
 // Gurthalak: ohne Handkarten +2 ATK und (2) weniger zum Zuschlagen
 FX[26069] = { aura: { watk: (s, src, sp, w) => w.uid === src.uid && !me(s, sp).hand.length ? 2 : 0, strike: (s, src, sp, pid, w) => w && w.uid === src.uid && !me(s, sp).hand.length ? -2 : 0 } };
 // Maw of the Dragonlord: (1) weniger je eigener Quest; schließt du eine Quest ab, heilt dein Held 4

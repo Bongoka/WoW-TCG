@@ -308,9 +308,13 @@ FX[smId(31)] = { resolve: (s, it) => { addPE(s, dgPid(s), { k: 'smPray' }); L(s,
 // Punish the Wicked
 FX[smId(32)] = { resolve: (s, it) => { const p = dgP(s); dgRefill(s); if (!p.deck.length) return;
         const did = p.deck.pop(); L(s, tr`Punish the Wicked: Der Dungeon deckt ${CARDS[did].name} auf.`, '', p.id); fxReveal(s, p.id, did, 'Punish the Wicked');
-        for (const r of smRaiderPls(s)) { if (!r.deck.length) continue; const id = r.deck.pop(); L(s, tr`Punish the Wicked: ${r.hero.name} deckt ${CARDS[id].name} auf.`, '', r.id); fxReveal(s, r.id, id, 'Punish the Wicked');
-            if (smType(id) === smType(did)) smHolyUnprev(s, r.hero.uid, 5); r.deck.unshift(id); }
-        p.deck.unshift(did); } };
+        p.deck.unshift(did); EK.smPunish(s, { pids: smRaiderPls(s).map(r => r.id), i: 0, did }); } };
+// Raider decken ihre oberste Karte auf (Warp / "revealed from your deck" je Raider über deckRevealed), Vergleich mit der Karte des Dungeons (auch nach Warp)
+EK.smPunish = (s, b) => { const a = { pids: b.pids, i: b.i, did: b.did };
+    if (b.ids) { const r = getPlayer(s, a.pids[a.i]); if (smType(b.id) === smType(a.did)) smHolyUnprev(s, r.hero.uid, 5); r.deck.unshift(...b.ids); a.i++; }
+    for (; a.i < a.pids.length; a.i++) { const r = getPlayer(s, a.pids[a.i]); if (!r || !r.deck.length) continue; const id = r.deck.pop(); L(s, tr`Punish the Wicked: ${r.hero.name} deckt ${CARDS[id].name} auf.`, '', r.id); fxReveal(s, r.id, id, 'Punish the Wicked');
+        if (deckRevealed(s, r.id, [id], 'Punish the Wicked', { k: 'E:smPunish', a: { ...a, id } })) return;
+        if (smType(id) === smType(a.did)) smHolyUnprev(s, r.hero.uid, 5); r.deck.unshift(id); } };
 // Reinforcements: zehn Scarlet Trainees; Raider-Karten erhalten "(1), [Activate] >>> Destroy target Scarlet Trainee."
 FX[smId(33)] = { resolve: (s, it) => { for (let i = 0; i < 10; i++) makeToken(s, SM.TRAINEE, it.pl); } };
 FX_GRANT.smTrainee = { label: tr('Scarlet Trainee zerstören (Reinforcements)'), act: true, cost: 1,

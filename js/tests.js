@@ -4088,6 +4088,24 @@ function runRuleTests() {
         destroy(s5, c5); process(s5); autoResolve(s5);
         assert(!P(s5, 1).allies.includes(c5), 'Cairne: ohne Ankh nicht zerstört');
     });
+    test(324, 'Warp / "revealed from your deck" auch bei älteren Aufdeck-Karten (deckRevealed, CR-Glossar Warp/Reveal): Belt of the Archmage, Coilfang Myrmidon, Echoes of the Shifting Sands, Krazal the Eggregator', () => {
+        const dmg = s => P(s, 1).hero.damage + P(s, 2).hero.damage;
+        // Belt of the Archmage: oberste drei aufdecken – Flames from Beyond per Warp gespielt (5 Feuer), die übrige Fähigkeit auf die Hand, Krazal (aufgedeckt) bringt einen Spring Rabbit
+        const s = fresh('alliance_mage'), p = P(s, 1), ab = p.deck.find(id => CARDS[id].type === 'Ability' && !(FX[id] && FX[id].warp)); p.deck.push(32405, ab, 33022);
+        const d0 = dmg(s), h0 = p.hand.length; FX[1249].k.go(s, { pid: 1 }); process(s); autoResolve(s);
+        assert(p.graveyard.some(c => c.id === 33022) && dmg(s) === d0 + 5, `Belt: Flames from Beyond nicht per Warp gespielt (${dmg(s) - d0} Schaden)`);
+        assert(p.hand.length === h0 + 1 && p.hand.some(c => c.id === ab), 'Belt: übrige Fähigkeit nicht auf der Hand');
+        assert(p.allies.some(c => c.id === 32491), 'Krazal: kein Spring Rabbit beim Aufdecken');
+        // Coilfang Myrmidon: oberste Karte aufdecken (bleibt im Deck) – Warp nimmt sie heraus und spielt sie
+        const s2 = fresh('alliance_mage'), p2 = P(s2, 1); p2.deck.push(33022); const d2 = dmg(s2), n2 = p2.deck.length;
+        FX[5208].k.died(s2, { pid: 1 }); process(s2); autoResolve(s2);
+        assert(p2.deck.length === n2 - 1 && !p2.deck.includes(33022) && dmg(s2) === d2 + 5, `Coilfang: Warp nicht gespielt (${dmg(s2) - d2} Schaden)`);
+        // Echoes of the Shifting Sands: ganzes Deck aufgedeckt – auch eine Warp-Karte mitten im Deck wird gespielt, Allies kommen ins Spiel
+        const s3 = fresh('alliance_mage'), p3 = P(s3, 1); p3.deck.splice(5, 0, 33022); const d3 = dmg(s3), al3 = p3.deck.filter(id => CARDS[id].type === 'Ally').length;
+        FX[1140].k.rev(s3, { pids: [1, 2], i: 0 }); process(s3); autoResolve(s3);
+        assert(!p3.deck.includes(33022) && p3.graveyard.some(c => c.id === 33022) && dmg(s3) >= d3 + 5, `Echoes: Warp nicht gespielt (${dmg(s3) - d3} Schaden)`);   // Allies mit Eintritts-Schaden kommen dazu
+        assert(!p3.deck.some(id => CARDS[id].type === 'Ally') && p3.allies.length >= al3, 'Echoes: Allies nicht ins Spiel gebracht');
+    });
     test(323, "Karten oben vom Deck / aus der Ressourcenreihe spielen: The Caverns of Time (Kosten normal, nur solange die Karte oben liegt), Jingling Bell (ohne Kosten), Lor'themar Theron (gegnerische oberste Karte im eigenen Zug, offen), Bloodmage Kael'thas (Ressourcenreihe)", () => {
         const deckAct = (s, o) => getLegalActions(s, 1).find(x => x.type === 'PLAY_CARD' && x.gyUid === 'deck:' + o);
         // The Caverns of Time: Belohnung → Kor Cindervein (3) oben spielbar, mit Kosten; nach dem Ziehen nicht mehr

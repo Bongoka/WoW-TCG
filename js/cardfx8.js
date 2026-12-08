@@ -619,8 +619,10 @@ FX[6238] = { questNoPay: true, questCond: (s, pid) => getReadyRes(me(s, pid)) >=
         ask(s, { pid, prompt: tr('Battle of the Crimson Watch: Wie viel bezahlen?'), src: 'Battle of the Crimson Watch', opts, k: '6238:pay', a: { pid } }); },
     reward: (s, pid) => { const m = pes(s, pid, 'crimson').pop(); if (m && m.v >= 3) drawCards(s, me(s, pid), Math.floor(m.v / 3)); },
     k: { pay: (s, a, v) => { if (!payRes(me(s, a.pid), v)) return; addPE(s, a.pid, { k: 'crimson', v }); EK.questPay(s, {}); } } };
-FX[6239] = { reward: (s, pid) => { const p = me(s, pid); const n = Math.min(2, p.deck.length); if (!n) return; const ids = p.deck.splice(p.deck.length - n, n); L(s, tr`${p.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ')}`); fxReveal(s, pid, ids, 'The Cipher of Damnation');
-    if (n === 2 && CARDS[ids[0]].type !== CARDS[ids[1]].type) ids.forEach(id => p.hand.push(makeCardInst(id, false, pid))); else p.deck.unshift(...ids); } };
+FX[6239] = { reward: (s, pid) => { const p = me(s, pid); const n = Math.min(2, p.deck.length); if (!n) return; const ids = p.deck.splice(p.deck.length - n, n).reverse(); L(s, tr`${p.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ')}`); fxReveal(s, pid, ids, 'The Cipher of Damnation');
+        if (deckRevealed(s, pid, ids, 'The Cipher of Damnation', { k: '6239:put', a: { pid, all: ids } })) return; FX[6239].k.put(s, { pid, all: ids, ids }); },
+    k: { put: (s, a) => { const p = me(s, a.pid), all = a.all, ids = a.ids;   // Typvergleich mit allen aufgedeckten (auch per Warp entfernten)
+        if (all.length === 2 && CARDS[all[0]].type !== CARDS[all[1]].type) ids.forEach(id => p.hand.push(makeCardInst(id, false, a.pid))); else putBottom(s, a.pid, ids); } } };
 FX[6240] = { questCond: (s, pid) => me(s, pid).graveyard.filter(c => isEquip(c)).length >= 3 ? null : tr('Braucht drei Ausrüstungen im Friedhof'),
     questExtra: (s, pid) => pickN(s, pid, tr('The Deathforge: Ausrüstung aus dem Friedhof entfernen'), 'The Deathforge', gyCands(s, pid, c => isEquip(c)), 3, '6240:pay', { pid }),
     k: { pay: (s, a, list) => { (list || []).forEach(u => gyRemove(s, u)); EK.questPay(s, {}); } }, reward: Qd(1) };

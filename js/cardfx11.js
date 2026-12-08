@@ -111,7 +111,9 @@ FX[10020] = { on: { cardPlayed: (s, c, d, pid) => { if (d.pid === pid && isAllyC
 FX[10021] = { on: bearOn, aura: { atk: (s, src, sp, c) => isChar(c) && ctrlOf(s, c) === sp && !c.exhausted ? 2 : 0 } };
 FX[10022] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 10022, k: 'ask', a: { pid } }); } },
     k: { ask: (s, a) => { const p = me(s, a.pid); if (p.deck.length) yesNo(s, a.pid, tr('Omen of Clarity: oberste Karte aufdecken?'), 'Omen of Clarity', '10022:do', a, true); },
-        do: (s, a, v) => { if (!v) return; const p = me(s, a.pid), id = p.deck[p.deck.length - 1]; L(s, tr`Omen of Clarity: ${CARDS[id].name} aufgedeckt.`, '', a.pid); addPE(s, a.pid, { k: 'omen11', name: CARDS[id].name }); } } };
+        do: (s, a, v) => { if (!v) return; const p = me(s, a.pid), id = p.deck[p.deck.length - 1]; L(s, tr`Omen of Clarity: ${CARDS[id].name} aufgedeckt.`, '', a.pid);
+            addPE(s, a.pid, { k: 'omen11', name: CARDS[id].name }); deckRevealedTop(s, a.pid, 1, 'Omen of Clarity', { k: '10022:none', a: {} }); },   // Name zählt auch nach Warp
+        none: () => {} } };
 COST_MODS.push((s, pid, card) => pes(s, pid, 'omen11').some(m => !m.used && m.name === card.name) ? -2 : 0);
 onEvt('cardPlayed', (s, d) => pes(s, d.pid, 'omen11').forEach(m => { if (!m.used && m.name === d.card.name) m.used = true; }));
 FX[10023] = { on: catOn, aura: { atk: (s, src, sp, c) => isAllyLike(c) && ctrlOf(s, c) === sp ? 1 : 0, hp: (s, src, sp, c) => isAllyLike(c) && ctrlOf(s, c) === sp ? 1 : 0 } };
@@ -132,6 +134,8 @@ FX[10031] = { resolve: (s, it) => { readyCard(s, heroOf(s, it.pl)); const l = me
 FX[10032] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 10032, k: 'ask', a: { pid } }); } },
     k: { ask: (s, a) => { const o = foe(s, a.pid); if (o.deck.length) yesNo(s, a.pid, tr('Track Hidden: Gegner deckt die oberste Karte auf?'), 'Track Hidden', '10032:rev', a, true); },
         rev: (s, a, v) => { if (!v) return; const o = foe(s, a.pid), id = o.deck[o.deck.length - 1]; if (!id) return; L(s, tr`Track Hidden: ${CARDS[id].name} aufgedeckt.`, '', a.pid); fxReveal(s, o.id, id, 'Track Hidden', 'reveal', { skip: a.pid, to: 'deck' });
+            if (deckRevealedTop(s, o.id, 1, 'Track Hidden', { k: '10032:bot', a })) return; FX[10032].k.bot(s, { ...a, ids: [id] }); },
+        bot: (s, a) => { const id = a.ids[0]; if (!id) return;   // nach Warp: Karte weg
             ask(s, { pid: a.pid, prompt: tr`Track Hidden: ${CARDS[id].name} unter sein Deck legen?`, src: 'Track Hidden', opts: [{ label: tr('Unter das Deck'), v: 1, card: id, ai: CARDS[id].cost || 1 }, { label: tr('Oben lassen'), v: 0, card: id, ai: 1 }], k: '10032:do', a }); },
         do: (s, a, v) => { const o = foe(s, a.pid); if (v && o.deck.length) o.deck.unshift(o.deck.pop()); } } };
 FX[10033] = { enterTrig: (s, c, pid) => mayPick(s, pid, tr('Brittilize: Ziel-Rüstung zerstören?'), 'Brittilize', targetCands(s, pid, { armor: true }), 'E:optDestroy', {}, u => ctrlOf(s, findCharacter(s, u)) === pid ? -5 : 3),
@@ -500,8 +504,10 @@ FX[10186] = staffKill(10186, 'Alliance', ['Frost']);
 // QUESTS (187–201)
 // ============================================================================
 FX[10187] = { reward: (s, pid) => { drawCards(s, me(s, pid), 1); addPE(s, pid, { k: 'questLess', v: 4 }); addHonorMay(s, pid); } };
-FX[10188] = { reward: (s, pid) => { const p = me(s, pid); const n = Math.min(3, p.deck.length); const ids = p.deck.splice(p.deck.length - n, n).reverse(); L(s, tr`👁 ${p.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ') || '–'}`); fxReveal(s, pid, ids, 'Call to Arms: Arathi Basin');
-        const take = ids.filter(id => { const c = CARDS[id]; return c.type === 'Ability' || isAllyCard(c) || isEquip(c); }); take.forEach(id => p.hand.push(makeCardInst(id, false, p.id))); putBottom(s, p.id, ids.filter(id => !take.includes(id))); addHonorMay(s, pid); } };
+FX[10188] = { reward: (s, pid) => FX[10188].k.go(s, { pid }), k: { go: (s, a) => { const pid = a.pid, p = me(s, pid); let ids = a.ids;
+        if (!ids) { const n = Math.min(3, p.deck.length); ids = p.deck.splice(p.deck.length - n, n).reverse(); L(s, tr`👁 ${p.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ') || '–'}`); fxReveal(s, pid, ids, 'Call to Arms: Arathi Basin');
+            if (deckRevealed(s, pid, ids, 'Call to Arms: Arathi Basin', { k: '10188:go', a })) return; }
+        const take = ids.filter(id => { const c = CARDS[id]; return c.type === 'Ability' || isAllyCard(c) || isEquip(c); }); take.forEach(id => p.hand.push(makeCardInst(id, false, p.id))); putBottom(s, p.id, ids.filter(id => !take.includes(id))); addHonorMay(s, pid); } } };
 FX[10189] = { questCond: myTurnQuest, reward: (s, pid) => { drawCards(s, me(s, pid), 1); q(s, { op: 'call', k: '10189:ask', a: { pid } }); },
     k: { ask: (s, a) => { mustPick(s, a.pid, tr('Eye of the Storm: Ziel kann im nächsten Bereitmachen nicht bereit werden'), 'Call to Arms: Eye of the Storm', targetCands(s, a.pid, { char: true }), '10189:do', a); addHonorMay(s, a.pid); },
         do: (s, a, v) => { const c = v && findCharacter(s, v); if (c) addTM(c, { k: 'noReady', once: true }); } } };

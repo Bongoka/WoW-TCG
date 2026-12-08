@@ -434,7 +434,9 @@ FX[5202] = { leave: onDestroyed(5202),
 FX[5203] = { sabotage: 'Equipment', on: { sabotages: (s, c, d, pid) => { if (d.att === c.uid) trig(s, { id: 5203, k: 'take', a: { pid, uid: d.tgt } }); } },
     k: { take: (s, a) => { const t = findCharacter(s, a.uid), l = locate(s, a.uid); if (!t || !l || l.zone !== 'equip') return; const from = me(s, l.pid).hero, to = me(s, a.pid).hero; const arr = t.type === 'Weapon' ? 'weapons' : 'armors'; from[arr].splice(from[arr].indexOf(t), 1); to[arr].push(t); L(s, tr`Retainer Cara übernimmt ${t.name}.`, '', a.pid); } } };
 FX[5206] = { aura: { atk: (s, src, sp, c) => c.uid === src.uid ? -allPl(s).flatMap(p => partyOf(p)).filter(x => hasProtector(s, x)).length : 0, hp: (s, src, sp, c) => c.uid === src.uid ? -allPl(s).flatMap(p => partyOf(p)).filter(x => hasProtector(s, x)).length : 0 } };
-FX[5208] = { leave: onDestroyed(5208), k: { died: (s, a) => { const p = me(s, a.pid); if (!p.deck.length) return; const id = p.deck[p.deck.length - 1]; L(s, tr`Coilfang Myrmidon deckt auf: ${CARDS[id].name}`); fxReveal(s, p.id, id, 'Coilfang Myrmidon', 'reveal', { to: CARDS[id].name === 'Coilfang Myrmidon' ? 'hand' : 'deck' }); if (CARDS[id].name === 'Coilfang Myrmidon') drawCards(s, p, 1); } } };
+FX[5208] = { leave: onDestroyed(5208), k: { died: (s, a) => { const p = me(s, a.pid); if (!p.deck.length) return; const id = p.deck[p.deck.length - 1]; L(s, tr`Coilfang Myrmidon deckt auf: ${CARDS[id].name}`); fxReveal(s, p.id, id, 'Coilfang Myrmidon', 'reveal', { to: CARDS[id].name === 'Coilfang Myrmidon' ? 'hand' : 'deck' });
+        if (deckRevealedTop(s, p.id, 1, 'Coilfang Myrmidon', { k: '5208:chk', a })) return; FX[5208].k.chk(s, { ...a, ids: [id] }); },
+    chk: (s, a) => { const id = a.ids[0]; if (id && CARDS[id].name === 'Coilfang Myrmidon') drawCards(s, me(s, a.pid), 1); } } };   // nach Warp: Karte weg
 FX[5210] = { on: { endOfTurn: (s, c, d, pid) => trig(s, { id: 5210, k: 'roll', a: { pid } }) }, k: { roll: (s, a) => rollD6(s, 'Lady Vashj', '5210:apply', a, { [a.pid]: 6 }), apply: (s, a) => { const n = a.roll; L(s, tr`Lady Vashj: Wurf ${n}`); for (let i = 0; i < n; i++) makeToken(s, 9603, a.pid); } } };
 // Millhouse Manastorm: drei Monolog-Marken; greift nicht an, solange er welche hat; jeder Satz nur einmal pro Spiel
 const millSay = (key, cost, line) => ({ key, label: tr`Sagen: „${line}“`, cost, canUse: (s, pid, src) => (((src.counters || {}).said || {})[key] ? tr('Schon gesagt') : ((src.counters || {}).mono || 0) > 0 || tr('Keine Monolog-Marke')),
@@ -515,10 +517,12 @@ FX[5252] = { questCond: (s, pid) => s.activePlayer === pid ? null : tr('Nur in d
             if (!ids.length) return; if (ids.length === 1) { p.deck.push(ids[0]); return; }
             ask(s, { pid: a.pid, prompt: tr('Information Gathering: Welche Karte oben auf das Deck? (die andere kommt darunter)'), src: 'Information Gathering', show: ids, opts: ids.map((id, j) => ({ label: CARDS[id].name, v: j, card: id, ai: CARDS[id].cost || 0 })), k: '5252:top', a: { pid: a.pid, ids }, auto: false }); },
         top: (s, a, j) => { const p = me(s, a.pid); p.deck.unshift(a.ids[1 - j]); p.deck.push(a.ids[j]); } } };
-FX[5253] = { reward: (s, pid) => { const p = me(s, pid); const n = Math.min(5, p.deck.length); const ids = p.deck.splice(p.deck.length - n, n).reverse(); L(s, tr`${p.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ') || '–'}`); fxReveal(s, pid, ids, "Kim'jael Indeed!");
+FX[5253] = { reward: (s, pid) => FX[5253].k.go(s, { pid }), k: { go: (s, a) => { const pid = a.pid, p = me(s, pid); let ids = a.ids;
+        if (!ids) { const n = Math.min(5, p.deck.length); ids = p.deck.splice(p.deck.length - n, n).reverse(); L(s, tr`${p.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ') || '–'}`); fxReveal(s, pid, ids, "Kim'jael Indeed!");
+            if (deckRevealed(s, pid, ids, "Kim'jael Indeed!", { k: '5253:go', a })) return; }
         const names = new Set([p.hero, ...p.allies, ...p.hero.weapons, ...p.hero.armors, ...(p.ongoing || [])].map(c => c.name)); const ok = ids.map((id, i) => ({ id, i })).filter(x => names.has(CARDS[x.id].name));
         if (!ok.length) { putBottom(s, pid, ids); return; } p.looking = ids;
-        ask(s, { pid, prompt: tr("Kim'jael Indeed!: Welche Karte auf die Hand?"), src: "Kim'jael Indeed!", opts: ok.map(x => ({ label: CARDS[x.id].name, v: x.i, card: x.id, ai: CARDS[x.id].cost || 0 })), k: 'E:lookPickDo', a: { pid, reveal: true } }); } };
+        ask(s, { pid, prompt: tr("Kim'jael Indeed!: Welche Karte auf die Hand?"), src: "Kim'jael Indeed!", opts: ok.map(x => ({ label: CARDS[x.id].name, v: x.i, card: x.id, ai: CARDS[x.id].cost || 0 })), k: 'E:lookPickDo', a: { pid, reveal: true } }); } } };
 FX[5254] = { questCond: (s, pid) => alliesOf(me(s, pid)).some(a => (a.cost || 0) >= 5) ? null : tr('Braucht einen Ally mit Kosten 5 oder mehr'), reward: Qd(3) };
 FX[5255] = { reward: (s, pid) => { const n = Math.floor(me(s, pid).resources.length / 5); if (n) drawCards(s, me(s, pid), n); } };
 FX[5256] = { questCond: (s, pid) => s.activePlayer === pid ? null : tr('Nur in deinem Zug'), reward: (s, pid) => makeToken(s, 9605, pid) };
@@ -774,7 +778,11 @@ FX[5205] = { sabotage: 'Player', on: { sabotages: (s, c, d, pid) => { if (d.att 
             const c = findCharacter(s, v); if (c) leavePlay(s, c, 'deckTop', { destroyed: false }); } } };
 // Spymaster Thalodien: "When this ally sabotages a deck, reveal cards from the top until you reveal a non-quest. Remove that card from the game and put the rest on the bottom. You may play that card without paying its cost this turn. (If it has X in its cost, X is 0.)"
 FX[5207] = { sabotage: 'Deck', on: { sabotages: (s, c, d, pid) => { if (d.att === c.uid) trig(s, { id: 5207, k: 'go', a: { pid, opp: sabotagedPid(s, d) } }); } },
-    k: { go: (s, a) => { const o = me(s, a.opp); const rev = []; let hit = null; while (o.deck.length) { const id = o.deck.pop(); if (CARDS[id].type === 'Quest') { rev.push(id); continue; } hit = id; break; }
-        L(s, tr`👁 Spymaster Thalodien deckt auf: ${[...rev, hit].filter(Boolean).map(id => CARDS[id].name).join(', ') || '–'}`, '', a.pid); fxReveal(s, o.id, [...rev, hit].filter(Boolean), 'Spymaster Thalodien', hit ? 'removed' : 'reveal'); putBottom(s, o.id, rev);
+    k: { go: (s, a) => { const o = me(s, a.opp); let all = a.all;   // a.all: aufgedeckte Karten (oberste zuerst), nach Warp mit a.warpOut
+        if (!all) { all = []; while (o.deck.length) { const id = o.deck.pop(); all.push(id); if (CARDS[id].type !== 'Quest') break; }
+            L(s, tr`👁 Spymaster Thalodien deckt auf: ${all.map(id => CARDS[id].name).join(', ') || '–'}`, '', a.pid); fxReveal(s, o.id, all, 'Spymaster Thalodien', all.length && CARDS[all[all.length - 1]].type !== 'Quest' ? 'removed' : 'reveal');
+            if (deckRevealed(s, o.id, all, 'Spymaster Thalodien', { k: '5207:go', a: { ...a, all } })) return; }
+        const out = a.warpOut || [], hp = all.length && CARDS[all[all.length - 1]].type !== 'Quest' ? all.length - 1 : -1;   // Warp: Karte weg (CR-Glossar Warp)
+        const rev = all.filter((id, i) => i !== hp && !out.includes(i)), hit = hp >= 0 && !out.includes(hp) ? all[hp] : null; putBottom(s, o.id, rev);
         if (!hit) return; const c = makeCardInst(hit, false, o.id); o.removed.push(c); addPE(s, a.pid, { k: 'rfgPlayUid', uid: c.uid }); addPE(s, a.pid, { k: 'freePlayUid', uid: c.uid }); } } };
 COST_MODS.push((s, pid, card) => card.uid && pes(s, pid, 'freePlayUid').some(m => m.uid === card.uid) ? -(card.cost || 0) : 0);

@@ -264,8 +264,10 @@ FX[12078] = { slots: slotAlly(tr('Ziel-Ally'), false), resolve: (s, it) => { con
 // ============================================================================
 FX[12079] = { slots: slotAlly(tr('Gegnerischer Ally'), true, { side: 'enemy' }), resolve: (s, it) => { it.attachTo = T(it)[0]; },
     on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid && c.attachedTo) trig(s, { id: 12079, k: 'go', a: { pid, host: c.attachedTo } }); } },
-    k: { go: (s, a) => { const h = findCharacter(s, a.host); if (!h || !destroy(s, h)) return; const p = me(s, a.pid), X = p.resources.length, n = Math.min(X, p.deck.length);
-            const ids = p.deck.splice(p.deck.length - n, n).reverse(); L(s, tr`👁 ${p.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ') || '–'}`); fxReveal(s, a.pid, ids, 'Curse of Doom');
+    k: { go: (s, a) => { const h = findCharacter(s, a.host); if (!h || !destroy(s, h)) return; FX[12079].k.rev(s, a); },
+        rev: (s, a) => { const p = me(s, a.pid), X = a.X !== undefined ? a.X : p.resources.length; let ids = a.ids;   // a.ids: nach Warp übrige Karten
+            if (!ids) { const n = Math.min(X, p.deck.length); ids = p.deck.splice(p.deck.length - n, n).reverse(); L(s, tr`👁 ${p.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ') || '–'}`); fxReveal(s, a.pid, ids, 'Curse of Doom');
+                if (deckRevealed(s, a.pid, ids, 'Curse of Doom', { k: '12079:rev', a: { ...a, X } })) return; }
             const ok = ids.filter(id => isAllyCard(CARDS[id]) && isDemon8(s, CARDS[id]) && (CARDS[id].cost || 0) <= X);
             if (!ok.length) { p.deck.push(...ids); shuffleInPlace(p); return; }
             p.looking = ids; ask(s, { pid: a.pid, prompt: tr('Curse of Doom: Welchen Demon ins Spiel bringen?'), src: 'Curse of Doom', opts: [...[...new Set(ok)].map(id => ({ label: CARDS[id].name, v: id, card: id, ai: CARDS[id].cost || 0 })), { label: tr('Keinen'), v: 0, ai: -1 }], k: '12079:put', a, auto: false }); },
@@ -557,9 +559,11 @@ FX[12200] = { on: { strike: (s, c, d, pid) => { if (d.weapon === c.uid && s.batt
 // ============================================================================
 // QUESTS (201–217)
 // ============================================================================
-FX[12201] = { questCond: myTurnQ12, reward: (s, pid) => { const p = me(s, pid); if (!p.deck.length) return; const id = p.deck.pop(); const c = makeCardInst(id, false, pid); L(s, tr`👁 ${p.hero.name} deckt auf: ${c.name}`, '', pid); fxReveal(s, pid, c, 'No Mere Dream');
+FX[12201] = { questCond: myTurnQ12, reward: (s, pid) => { const p = me(s, pid); if (!p.deck.length) return; const id = p.deck.pop(); L(s, tr`👁 ${p.hero.name} deckt auf: ${CARDS[id].name}`, '', pid); fxReveal(s, pid, id, 'No Mere Dream');
+    if (deckRevealed(s, pid, [id], 'No Mere Dream', { k: '12201:res', a: { pid } })) return; FX[12201].k.res(s, { pid, ids: [id] }); },
+    k: { res: (s, a) => { const pid = a.pid, p = me(s, pid), id = a.ids[0]; if (!id) return; const c = makeCardInst(id, false, pid);   // nach Warp: Karte weg
     p.resources.push({ card: c, faceUp: false, exhausted: true }); if (c.type === 'Location' || c.type === 'Quest') yesNo(s, pid, tr`No Mere Dream: ${c.name} offen umdrehen?`, 'No Mere Dream', '12201:up', { uid: c.uid }, true); },
-    k: { up: (s, a, v) => { const l = locate(s, a.uid); if (v && l && l.res) { l.res.faceUp = true; evt(s, 'resEnters', { pid: l.pid, faceUp: true, uid: a.uid, id: l.c.id }); } } } };
+        up: (s, a, v) => { const l = locate(s, a.uid); if (v && l && l.res) { l.res.faceUp = true; evt(s, 'resEnters', { pid: l.pid, faceUp: true, uid: a.uid, id: l.c.id }); } } } };
 FX[12202] = { reward: (s, pid) => mustPick(s, pid, tr('Paladin Training: eigenes Ziel erhält Protector'), 'Paladin Training', targetCands(s, pid, { char: true, side: 'friendly' }), '12202:do', { pid }),
     k: { do: (s, a, v) => { const c = v && findCharacter(s, v); if (!c) return; addTM(c, { k: 'protector', turn: s.turn }); addTM(c, { k: 'protPrev13', turn: s.turn }); } } };
 DMG_PRE.push((s, o) => { if (o.unprev || !s.battle) return; const t = o.tgt && findCharacter(s, o.tgt); if (t && hasTM(s, t, 'protPrev13') && s.battle.protectedBy === t.uid) o.amt = 0; });
@@ -582,9 +586,11 @@ onEvt('dmg', (s, d) => { if (d.amt <= 0) return; const t = findCharacter(s, d.tg
 FX[12210] = { questCond: (s, pid) => { const m = (s.heroDmg13 || {})[pid]; return m && m.turn === s.turn && m.n >= 5 ? null : tr('Dein Held muss in diesem Zug 5 Schaden erlitten haben'); }, reward: (s, pid) => drawCards(s, me(s, pid), 1) };
 FX[12211] = { questCond: myTurnQ12, reward: (s, pid) => makeToken(s, 12506, pid) };
 FX[12212] = { reward: (s, pid) => { const p = me(s, pid); const n = Math.min(2, p.deck.length); if (!n) return; const ids = p.deck.splice(p.deck.length - n, n).reverse(); L(s, tr`👁 ${p.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ')}`); fxReveal(s, pid, ids, 'Planning for the Future', 'reveal', { skip: oppId(s, pid) });
-    if (n === 1) { p.hand.push(makeCardInst(ids[0], false, pid)); return; } p.looking = ids;
+    if (deckRevealed(s, pid, ids, 'Planning for the Future', { k: '12212:go', a: { pid } })) return; FX[12212].k.go(s, { pid, ids }); },
+    k: { go: (s, a) => { const pid = a.pid, p = me(s, pid), ids = a.ids; if (!ids.length) return;   // nach Warp: übrige Karten
+    if (ids.length === 1) { p.hand.push(makeCardInst(ids[0], false, pid)); return; } p.looking = ids;
     ask(s, { pid: oppPid(s, pid), prompt: tr('Planning for the Future: Welche Karte kommt auf seine Hand?'), src: 'Planning for the Future', opts: ids.map((id, i) => ({ label: CARDS[id].name, v: i, card: id, ai: -(CARDS[id].cost || 0) })), k: '12212:do', a: { pid } }); },
-    k: { do: (s, a, i) => { const p = me(s, a.pid); const ids = p.looking || []; p.looking = null; ids.forEach((id, j) => { if (j === i) p.hand.push(makeCardInst(id, false, a.pid)); else p.graveyard.push(makeCardInst(id, false, a.pid)); }); } } };
+        do: (s, a, i) => { const p = me(s, a.pid); const ids = p.looking || []; p.looking = null; ids.forEach((id, j) => { if (j === i) p.hand.push(makeCardInst(id, false, a.pid)); else p.graveyard.push(makeCardInst(id, false, a.pid)); }); } } };
 // "Exhaust N cards you control to complete this quest."
 const exhaustQuest = (id, n) => ({ questNoPay: true, questCond: (s, pid) => exhCands13(s, pid).length >= n ? null : tr`Du brauchst ${n} bereite Karten`,
     questExtra: (s, pid, r) => pickN(s, pid, tr`${CARDS[id].name}: ${n} eigene Karten erschöpfen`, CARDS[id].name, exhCands13(s, pid), n, 'E:exhQuest13', { pid, n }) });
@@ -594,7 +600,9 @@ FX[12213] = { ...exhaustQuest(12213, 10), reward: (s, pid) => drawCards(s, me(s,
 FX[12214] = { questSelfLess: (s, pid) => alliesOf(me(s, pid)).filter(c => c.scourge || (CARDS[c.id] && CARDS[c.id].scourge) || scourgeAlly(s, c)).length, reward: (s, pid) => drawCards(s, me(s, pid), 1) };
 const scourgeAlly = (s, c) => !!c && isAllyLike(c) && ((CARDS[c.id] && CARDS[c.id].scourge) || (typeof LICHKING_SCOURGE !== 'undefined' && LICHKING_SCOURGE(s, c)));
 FX[12215] = { ...exhaustQuest(12215, 7), reward: (s, pid) => drawCards(s, me(s, pid), 2) };
-FX[12216] = { reward: (s, pid) => { const p = me(s, pid); if (!p.deck.length) return; const id = p.deck.pop(); const c = makeCardInst(id, false, pid); p.hand.push(c); L(s, tr`👁 ${p.hero.name} deckt auf und nimmt: ${c.name}`, '', pid); fxReveal(s, pid, c, 'A Tale of Valor', 'reveal', { to: 'hand' }); if (c.cost) heroHeal(s, pid, p.hero.uid, c.cost); } };
+FX[12216] = { reward: (s, pid) => { const p = me(s, pid); if (!p.deck.length) return; const id = p.deck.pop(); L(s, tr`👁 ${p.hero.name} deckt auf und nimmt: ${CARDS[id].name}`, '', pid); fxReveal(s, pid, id, 'A Tale of Valor', 'reveal', { to: 'hand' });
+        if (deckRevealed(s, pid, [id], 'A Tale of Valor', { k: '12216:put', a: { pid, id } })) return; FX[12216].k.put(s, { pid, id, ids: [id] }); },
+    k: { put: (s, a) => { const p = me(s, a.pid); if (a.ids.length) p.hand.push(makeCardInst(a.id, false, a.pid)); const n = CARDS[a.id].cost || 0; if (n) heroHeal(s, a.pid, p.hero.uid, n); } } };   // Kosten der aufgedeckten Karte (auch nach Warp)
 FX[12217] = { ...exhaustQuest(12217, 4), reward: (s, pid) => drawCards(s, me(s, pid), 1) };
 
 // ============================================================================

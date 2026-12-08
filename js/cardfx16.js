@@ -88,10 +88,19 @@ const heirlooms16 = c => (c && c.counters && c.counters.heirloom) || 0;
 function extraRes16(s, pid, o = {}) {
     const p = me(s, pid); if (!p.deck.length) return;
     const id = p.deck[p.deck.length - 1]; L(s, tr`👁 ${p.hero.name} deckt auf: ${CARDS[id].name}`, '', pid); fxReveal(s, pid, id, o.src || CARDS[id].name);
-    const a = { pid, id, exh: !!o.exhausted, src: o.src || '' };
-    if (o.may) yesNo(s, pid, tr`${a.src}: ${CARDS[id].name} als zusätzliche Ressource legen?`, a.src, 'E:extraRes16', a, true);
-    else q(s, { op: 'call', k: 'E:extraRes16', a, v: 1 });
+    const a = { pid, id, exh: !!o.exhausted, src: o.src || '', may: !!o.may };
+    if (deckRevealedTop(s, pid, 1, o.src || CARDS[id].name, { k: 'E:extraRes16a', a })) return;   // Warp (Reign of Fire)
+    EK.extraRes16a(s, { ...a, ids: [id] });
 }
+EK.extraRes16a = (s, b) => { const { ids, warpOut, may, ...a } = b; if (!ids.length) return;   // nach Warp: Karte weg
+    if (may) yesNo(s, a.pid, tr`${a.src}: ${CARDS[a.id].name} als zusätzliche Ressource legen?`, a.src, 'E:extraRes16', a, true);
+    else q(s, { op: 'call', k: 'E:extraRes16', a, v: 1 });
+};
+// "Reveal the top card of your deck. If it's <X>, put it into your hand." – als FX-Teil (fxMix): go(s, pid) aufdecken, Fortsetzung k.top16
+const topToHand16 = (fxId, src, pred) => ({ go: (s, pid) => { const p = me(s, pid); if (!p.deck.length) return; const id = p.deck[p.deck.length - 1];
+        L(s, tr`👁 ${p.hero.name} deckt auf: ${CARDS[id].name}`, '', pid); fxReveal(s, pid, id, src, 'reveal', { to: pred(CARDS[id]) ? 'hand' : 'deck' });
+        if (deckRevealedTop(s, pid, 1, src, { k: fxId + ':top16', a: { pid } })) return; FX[fxId].k.top16(s, { pid, ids: [id] }); },
+    top16: (s, a) => { const p = me(s, a.pid), id = a.ids[0]; if (id && pred(CARDS[id])) { p.deck.pop(); p.hand.push(makeCardInst(id, false, p.deckOwner || a.pid)); } } });   // nach Warp: Karte weg
 EK.extraRes16 = (s, a, v) => {
     if (!v) return; const p = me(s, a.pid); if (!p.deck.length || p.deck[p.deck.length - 1] !== a.id) return;
     const card = CARDS[a.id], fu = FX[a.id] && FX[a.id].faceUpCost;
@@ -739,8 +748,8 @@ FX[14204] = fxMix(resDown16(14204, 'go'), { k: { go: (s, a) => mustPick(s, a.pid
 FX[14205] = {};
 QUEST_COST_MODS.push((s, p) => { const n = alliesOf(p).filter(c => c.id === 14205 && active(s, c) && ctrlOf(s, c) === p.id).length; if (!n) return 0; return n * partyOf(p).filter(c => ctrlOf(s, c) === p.id && (isClassChar(c, 'Druid') || isClassChar(c, 'Hunter'))).length; });
 // Emerald Lifewarden: "You can place an additional resource on each of your turns. <p> Stash: Reveal the top card of your deck. If it's a quest, put it into your hand."
-FX[14206] = fxMix({ aura: { resAllow: (s, src, sp, pid) => pid === sp ? 1 : 0 } }, stash16(tr('Oberste Karte aufdecken: Quest auf die Hand'), (s, a) => { const p = me(s, a.pid); if (!p.deck.length) return; const id = p.deck[p.deck.length - 1];
-    L(s, tr`👁 ${p.hero.name} deckt auf: ${CARDS[id].name}`, '', a.pid); fxReveal(s, a.pid, id, 'Emerald Lifewarden', 'reveal', { to: CARDS[id].type === 'Quest' ? 'hand' : 'deck' }); if (CARDS[id].type === 'Quest') { p.deck.pop(); p.hand.push(makeCardInst(id, false, p.deckOwner || a.pid)); } }));
+const lifewarden16 = topToHand16(14206, 'Emerald Lifewarden', c => c.type === 'Quest');
+FX[14206] = fxMix({ aura: { resAllow: (s, src, sp, pid) => pid === sp ? 1 : 0 }, k: { top16: lifewarden16.top16 } }, stash16(tr('Oberste Karte aufdecken: Quest auf die Hand'), (s, a) => lifewarden16.go(s, a.pid)));
 // Emerald Soldier: "… this ally heals 2 damage from target hero or ally."
 FX[14207] = fxMix(resDown16(14207, 'go'), { k: { go: (s, a) => mustPick(s, a.pid, tr('Emerald Soldier: heile 2'), 'Emerald Soldier', targetCands(s, a.pid, { char: true }), '14207:do', a, u => ctrlOf(s, findCharacter(s, u)) === a.pid ? findCharacter(s, u).damage : -3),
     do: (s, a, v) => { if (v && findCharacter(s, a.uid)) heal(s, a.uid, v, 2); } } });
@@ -874,10 +883,12 @@ FX[14250] = { on: { dmg: (s, c, d, pid) => { if (d.amt > 0 && (d.weapons || []).
 // QUESTS (251–268) und LOCATIONS (269–270)
 // ============================================================================
 // "Reward: Reveal the top five cards of your deck. Put a revealed <X> into your hand and the rest on the bottom of your deck."
-const reveal5_16 = (id, pred, label) => ({ reward: (s, pid) => { const p = me(s, pid), top = topN16(p, 5); if (!top.length) return; L(s, tr`👁 ${p.hero.name} deckt auf: ${top.map(x => CARDS[x].name).join(', ')}`, '', pid); fxReveal(s, pid, top, CARDS[id].name, 'reveal', { skip: pid });
+const reveal5_16 = (id, pred, label, N = 5) => ({ reward: (s, pid) => { const p = me(s, pid), top = topN16(p, N); if (!top.length) return; L(s, tr`👁 ${p.hero.name} deckt auf: ${top.map(x => CARDS[x].name).join(', ')}`, '', pid); fxReveal(s, pid, top, CARDS[id].name, 'reveal', { skip: pid });
+        if (deckRevealedTop(s, pid, top.length, CARDS[id].name, { k: id + ':pick', a: { pid } })) return; FX[id].k.pick(s, { pid, ids: top }); },   // Warp (Reign of Fire)
+    k: { pick: (s, a) => { const pid = a.pid, top = a.ids; if (!top.length) return;   // a.ids: übrige, wieder oben im Deck
         const opts = top.map((x, i) => ({ x, i })).filter(e => pred(CARDS[e.x])).map(e => ({ label: CARDS[e.x].name, v: e.i, card: e.x, ai: CARDS[e.x].cost || 0 }));
         if (!opts.length) { q(s, { op: 'call', k: 'E:reveal5_16', a: { pid, n: top.length }, v: -1 }); return; }
-        ask(s, { pid, prompt: tr`${CARDS[id].name}: Welche Karte (${label}) auf die Hand?`, src: CARDS[id].name, show: top, opts, k: 'E:reveal5_16', a: { pid, n: top.length } }); } });
+        ask(s, { pid, prompt: tr`${CARDS[id].name}: Welche Karte (${label}) auf die Hand?`, src: CARDS[id].name, show: top, opts, k: 'E:reveal5_16', a: { pid, n: top.length } }); } } });
 EK.reveal5_16 = (s, a, v) => { const p = me(s, a.pid), ids = p.deck.splice(p.deck.length - a.n, a.n).reverse(); const keep = v >= 0 ? ids[v] : null;
     if (keep !== null && keep !== undefined) p.hand.push(makeCardInst(keep, false, p.deckOwner || a.pid)); p.deck.unshift(...ids.filter((x, i) => i !== v)); };
 // Leader of the Pack: "On your turn: Pay (6) to complete this quest. <p> Reward: Put four 1/1 Mastiff ally tokens into play with Ferocity."

@@ -253,8 +253,10 @@ FX[22004] = flip16(22004, 8, { aura: { ...flipLess22((s, pid) => atk6_23(s, pid)
 // Cenarius, Lord of the Forest (Master Hero, Druid Demigod): (4) weniger mit zwei eigenen Allies mit Kosten 4+; wird dein Held zu Cenarius → oberste zehn aufdecken, alle Allies ins Spiel, Rest unter das Deck
 CARDS[22005].class = 'Druid';
 FX[22005] = { selfCost: (s, pid) => ownAllies20(s, pid, c => (c.cost || 0) >= 4).length >= 2 ? -4 : 0,
-    becomes: true, k: { becomes: (s, a) => { const p = me(s, a.pid), h = p.hero; if (h.id !== 22005) return; const n = Math.min(10, p.deck.length); const ids = p.deck.splice(p.deck.length - n, n).reverse();
-        L(s, tr`👁 ${h.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ') || '–'}`, '', a.pid); fxReveal(s, a.pid, ids, 'Cenarius, Lord of the Forest');
+    becomes: true, k: { becomes: (s, a) => { const p = me(s, a.pid), h = p.hero; if (h.id !== 22005) return; let ids = a.ids;   // a.ids: nach Warp übrige Karten
+        if (!ids) { const n = Math.min(10, p.deck.length); ids = p.deck.splice(p.deck.length - n, n).reverse();
+            L(s, tr`👁 ${h.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ') || '–'}`, '', a.pid); fxReveal(s, a.pid, ids, 'Cenarius, Lord of the Forest');
+            if (deckRevealed(s, a.pid, ids, 'Cenarius, Lord of the Forest', { k: '22005:becomes', a })) return; }
         p.deck.unshift(...ids.filter(id => !isAllyCard(CARDS[id])).reverse()); for (const id of ids.filter(id => isAllyCard(CARDS[id]))) putIntoPlay(s, makeCardInst(id, false, a.pid), a.pid); } } };
 for (let id = 22001; id <= 22005; id++) delete CARD_ISSUES[id];
 
@@ -351,6 +353,8 @@ FX[22036] = { slots: slotAllyF23(tr('Erschöpfter Ally'), true, c => !!c.exhaust
 FX[22037] = fxMix(eternal22('Boundless Thievery'), { resolve: (s, it) => pickOpp22(s, it.pl, 'Boundless Thievery', '22037:opp', { pid: it.pl }),
     k: { opp: (s, a, v) => { const o = v && me(s, v); if (!o) return; const n = Math.min(resCount22(s, a.pid), o.deck.length); if (!n) return; const ids = o.deck.splice(o.deck.length - n, n).reverse();
             L(s, tr`👁 ${o.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ')}`, '', a.pid); fxReveal(s, v, ids, 'Boundless Thievery');
+            if (deckRevealed(s, v, ids, 'Boundless Thievery', { k: '22037:choose', a: { ...a, opp: v } })) return; FX[22037].k.choose(s, { ...a, opp: v, ids }); },   // Warp: Besitzer des Decks entscheidet
+        choose: (s, b) => { const { ids, warpOut, ...a } = b, v = a.opp;
             const ok = ids.filter(id => (isAllyCard(CARDS[id]) || isEquip(CARDS[id])) && canPlayImmediately(s, a.pid, makeCardInst(id, false, v)) === true && getPlayCost(s, me(s, a.pid), CARDS[id], 0) <= getReadyRes(me(s, a.pid)));
             const opts = [...new Set(ok)].map(id => ({ label: CARDS[id].name, v: id, card: id, ai: (CARDS[id].cost || 0) + 1 })); opts.push({ label: tr('Nichts spielen'), v: 0, ai: 0 });
             ask(s, { pid: a.pid, prompt: tr('Boundless Thievery: Karte sofort spielen?'), src: 'Boundless Thievery', opts, k: '22037:play', a: { ...a, opp: v, ids }, auto: false }); },
@@ -525,8 +529,11 @@ for (const id of [22099, 22112]) FX[id] = fxMix(onEnter(id, 'go'), { k: { go: (s
 // Zazzo Dizzleflame: in deinem Zug [Activate] >>> anderen Ziel-Ally zerstören; wenn ja, deckt dessen Controller bis zu einem Ally auf, bringt ihn ins Spiel, Rest ins Deck mischen
 FX[22100] = { powers: [actPow('zazzo', tr('Anderen Ally zerstören, Ersatz aus dem Deck'), { myTurn: true, slots: (s, pid, card, it) => [{ label: tr('Anderer Ally'), cands: targetCands(s, pid, { ally: true }).filter(u => !it || u !== it.src), harm: true }],
     resolve: (s, it) => { const t = T1(s, it); if (!t || t.uid === it.src) return; const pid = ctrlOf(s, t); if (!destroy(s, t)) return; const p = me(s, pid), seen = [];
-        while (p.deck.length) { const id = p.deck.pop(); seen.push(id); if (isAllyCard(CARDS[id])) { L(s, tr`👁 ${p.hero.name} deckt auf: ${seen.map(x => CARDS[x].name).join(', ')}`, '', it.pl); fxReveal(s, pid, seen, 'Zazzo Dizzleflame'); seen.pop(); p.deck.push(...seen); p.deck = shuffleDeck(p.deck); putIntoPlay(s, makeCardInst(id, false, pid), pid); return; } }
-        p.deck.push(...seen); p.deck = shuffleDeck(p.deck); } })] };
+        while (p.deck.length) { const id = p.deck.pop(); seen.push(id); if (isAllyCard(CARDS[id])) { L(s, tr`👁 ${p.hero.name} deckt auf: ${seen.map(x => CARDS[x].name).join(', ')}`, '', it.pl); fxReveal(s, pid, seen, 'Zazzo Dizzleflame'); break; } }
+        if (deckRevealed(s, pid, seen, 'Zazzo Dizzleflame', { k: '22100:put', a: { pid, all: seen } })) return; FX[22100].k.put(s, { pid, all: seen, ids: seen, warpOut: [] }); } })],
+    k: { put: (s, a) => { const p = me(s, a.pid), last = a.all.length - 1, hit = last >= 0 && isAllyCard(CARDS[a.all[last]]) && !a.warpOut.includes(last) ? a.all[last] : null;   // per Warp entfernte Karten fehlen
+        p.deck.push(...a.all.filter((x, i) => !a.warpOut.includes(i) && !(hit && i === last))); p.deck = shuffleDeck(p.deck);
+        if (hit) putIntoPlay(s, makeCardInst(hit, false, a.pid), a.pid); } } };
 // Abasha Windstorm: greift sie zum ersten Mal in einem Zug an, darfst du sie bereit machen
 FX[22101] = { on: { attacks: (s, c, d, pid) => { if (d.att === c.uid && d.first) trig(s, { id: 22101, k: 'go', a: { pid, uid: c.uid } }); } },
     k: { go: (s, a) => { if (findCharacter(s, a.uid)) yesNo(s, a.pid, tr('Abasha Windstorm: bereit machen?'), 'Abasha Windstorm', '22101:do', a, true); }, do: (s, a, v) => { const c = v && findCharacter(s, a.uid); if (c) readyCard(s, c); } } };
@@ -581,8 +588,9 @@ FX[22126] = fxMix(onEnter(22126, 'go'), { k: { go: (s, a) => mustPick(s, a.pid, 
     do: (s, a, v) => { const t = v && findCharacter(s, v); if (t) addTM(t, { k: 'longRange', turn: s.turn }); } } });
 // Witch Doctor Ka'booma: Kampfschaden an verteidigendem Helden → oberste Karte aufdecken, Schatten an deinen Helden in Höhe ihrer Kosten, dann auf die Hand
 FX[22127] = { on: { dmg: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); if (d.src === c.uid && d.combat && d.amt > 0 && t && t.type === 'Hero' && s.battle && s.battle.def === t.uid) trig(s, { id: 22127, k: 'go', a: { pid, uid: c.uid } }); } },
-    k: { go: (s, a) => { const p = me(s, a.pid), top = revealTop22(s, a.pid, "Witch Doctor Ka'booma"); if (!top) return; const n = CARDS[top].cost || 0; if (n > 0 && findCharacter(s, a.uid)) dealDamage(s, { src: a.uid, srcPl: a.pid, tgt: heroOf(s, a.pid).uid, amt: n, dt: 'Shadow' });
-        const i = p.deck.lastIndexOf(top); if (i >= 0) { p.deck.splice(i, 1); p.hand.push(makeCardInst(top, false, a.pid)); } } } };
+    k: { go: (s, a) => revealTop22(s, a.pid, "Witch Doctor Ka'booma", '22127:dmg', a),
+        dmg: (s, a) => { const p = me(s, a.pid), top = a.top; const n = CARDS[top].cost || 0; /* Kosten auch nach Warp; auf die Hand nur, wenn noch im Deck */ if (n > 0 && findCharacter(s, a.uid)) dealDamage(s, { src: a.uid, srcPl: a.pid, tgt: heroOf(s, a.pid).uid, amt: n, dt: 'Shadow' });
+        const i = a.ids.length ? p.deck.lastIndexOf(top) : -1; if (i >= 0) { p.deck.splice(i, 1); p.hand.push(makeCardInst(top, false, a.pid)); } } } };
 // Zaza'jun: beim Eintritt zwei 1/1 Treants; eigene Token-Allies haben Assault 1
 FX[22128] = fxMix(enterTreants23(22128, 2), { aura: { assault: (s, src, sp, c) => isAllyLike(c) && c.isToken && ctrlOf(s, c) === sp ? 1 : 0 } });
 // Brogre: in deinem Zug (2) >>> Ziel-Ogre-Ally +3 ATK in diesem Zug
@@ -677,7 +685,10 @@ FX[22167] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, 
         opp: (s, a, v) => { const o = v && me(s, v), p = me(s, a.pid); if (!o || !o.deck.length || !p.deck.length) return; const oc = CARDS[o.deck[o.deck.length - 1]].cost || 0;
             ask(s, { pid: a.pid, prompt: tr`Farseer Nobundo: Kostet deine oberste Karte mehr oder weniger als die von ${o.hero.name} (${oc})?`, src: 'Farseer Nobundo', opts: [{ label: tr('Mehr'), v: 'hi', ai: oc < 3 ? 2 : 0 }, { label: tr('Weniger'), v: 'lo', ai: oc >= 3 ? 2 : 0 }], k: '22167:do', a: { ...a, opp: v } }); },
         do: (s, a, v) => { const o = me(s, a.opp), p = me(s, a.pid); if (!o.deck.length || !p.deck.length) return; const mt = p.deck[p.deck.length - 1], ot = o.deck[o.deck.length - 1];
-            L(s, tr`👁 Farseer Nobundo: ${CARDS[mt].name} gegen ${CARDS[ot].name}`, '', a.pid); fxReveal(s, a.pid, [mt, ot], 'Farseer Nobundo'); const m = CARDS[mt].cost || 0, n = CARDS[ot].cost || 0;
+            L(s, tr`👁 Farseer Nobundo: ${CARDS[mt].name} gegen ${CARDS[ot].name}`, '', a.pid); fxReveal(s, a.pid, [mt, ot], 'Farseer Nobundo');
+            const b = { pid: a.pid, opp: a.opp, v, mt, ot }; if (deckRevealedTop(s, a.pid, 1, 'Farseer Nobundo', { k: '22167:rev2', a: b })) return; FX[22167].k.rev2(s, b); },   // beide decken auf: Warp je Deckbesitzer
+        rev2: (s, a) => { if (deckRevealedTop(s, a.opp, 1, 'Farseer Nobundo', { k: '22167:chk', a: { pid: a.pid, v: a.v, mt: a.mt, ot: a.ot } })) return; FX[22167].k.chk(s, a); },
+        chk: (s, a) => { const p = me(s, a.pid), v = a.v, m = CARDS[a.mt].cost || 0, n = CARDS[a.ot].cost || 0;   // Kosten der aufgedeckten Karten (auch nach Warp)
             if ((v === 'hi' && m > n) || (v === 'lo' && m < n)) drawCards(s, p, 1); } } };
 TOP_VISIBLE.push((s, p, viewer) => viewer !== undefined && isFoePid(s, viewer, p.id) && me(s, viewer).allies.some(a => a.id === 22167 && active(s, a) && ctrlOf(s, a) === viewer));   // Nobundo: gegnerische oberste Karte jederzeit ansehen
 // Hyjal Stag: diesen Ally zerstören, einen bereiten eigenen Monster-Helden oder -Ally erschöpfen >>> dieser Ally heilt 4 bei jenem Charakter
@@ -686,8 +697,10 @@ FX[22168] = { powers: [{ key: 'stag', label: tr('Monster erschöpfen, 4 heilen')
     resolve: (s, it) => { const t = it.extra.stag23 && findCharacter(s, it.extra.stag23); if (t) heal(s, it.src, t.uid, 4); } }],
     k: { pay: (s, a, v) => { const it = s.chainPrep, c = v && findCharacter(s, v), self = findCharacter(s, a.src); if (!it || !c) return abortPrep(s, tr('Kein Monster')); exhaust(s, c); it.extra.stag23 = v; if (self) destroy(s, self, { cause: 'cost' }); finishPrep(s); } } };
 // Muln Earthfury: Harmonize, Protector (Daten); beim Eintritt so viele Karten aufdecken wie eigene Karten mit Harmonize; Allies mit Kosten 4+ auf die Hand, Rest unter das Deck
-FX[22169] = fxMix(onEnter(22169, 'go'), { k: { go: (s, a) => { const p = me(s, a.pid), n = Math.min(harmonizeN23(s, a.pid), p.deck.length); if (!n) return; const ids = p.deck.splice(p.deck.length - n, n).reverse();
-    L(s, tr`👁 ${p.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ')}`, '', a.pid); fxReveal(s, a.pid, ids, 'Muln Earthfury');
+FX[22169] = fxMix(onEnter(22169, 'go'), { k: { go: (s, a) => { const p = me(s, a.pid); let ids = a.ids;   // a.ids: nach Warp übrige Karten
+    if (!ids) { const n = Math.min(harmonizeN23(s, a.pid), p.deck.length); if (!n) return; ids = p.deck.splice(p.deck.length - n, n).reverse();
+        L(s, tr`👁 ${p.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ')}`, '', a.pid); fxReveal(s, a.pid, ids, 'Muln Earthfury');
+        if (deckRevealed(s, a.pid, ids, 'Muln Earthfury', { k: '22169:go', a })) return; }
     const ok = id => isAllyCard(CARDS[id]) && (CARDS[id].cost || 0) >= 4; p.deck.unshift(...ids.filter(id => !ok(id)).reverse()); for (const id of ids.filter(ok)) p.hand.push(makeCardInst(id, false, a.pid)); } } });
 for (let id = 22073; id <= 22169; id++) if (FX[id] && CARD_ISSUES[id] === 'Noch nicht umgesetzt (setgen).') delete CARD_ISSUES[id];
 
@@ -753,9 +766,13 @@ FX[22177] = { enter: (s, c, pid) => trig(s, { id: 22177, k: 'pick', a: { pid, ui
             opts.push({ label: tr('Nichts (mehr) nehmen'), v: 0, ai: -1 });
             ask(s, { pid: a.pid, prompt: tr`Vial of Stolen Memories: Karte mit anderem Namen wählen (${a.ids.length + 1}/3)`, src: 'Vial of Stolen Memories', opts, k: '22177:add', a, auto: false }); },
         add: (s, a, v) => q(s, { op: 'call', k: v ? '22177:pick' : '22177:rm', a: v ? { ...a, ids: [...a.ids, v] } : a }),
-        rm: (s, a) => { const p = me(s, a.pid), c = findCharacter(s, a.uid), l = [];
-            for (const id of a.ids) { const i = p.deck.lastIndexOf(id); if (i < 0) continue; p.deck.splice(i, 1); const x = makeCardInst(id, false, a.pid); x.faceDown = true; (p.removed = p.removed || []).push(x); l.push(x.uid); }
-            if (a.ids.length) { L(s, tr`👁 Vial of Stolen Memories: ${a.ids.map(id => CARDS[id].name).join(', ')}`, '', a.pid); fxReveal(s, a.pid, a.ids, 'Vial of Stolen Memories'); }
+        rm: (s, a) => { const p = me(s, a.pid), got = [];
+            for (const id of a.ids) { const i = p.deck.lastIndexOf(id); if (i < 0) continue; p.deck.splice(i, 1); got.push(id); }
+            if (got.length) { L(s, tr`👁 Vial of Stolen Memories: ${got.map(id => CARDS[id].name).join(', ')}`, '', a.pid); fxReveal(s, a.pid, got, 'Vial of Stolen Memories'); }
+            if (deckRevealed(s, a.pid, got, 'Vial of Stolen Memories', { k: '22177:rm2', a: { pid: a.pid, uid: a.uid } })) return;   // "reveal them": Warp (Reign of Fire)
+            FX[22177].k.rm2(s, { pid: a.pid, uid: a.uid, ids: got }); },
+        rm2: (s, a) => { const p = me(s, a.pid), c = findCharacter(s, a.uid), l = [];
+            for (const id of a.ids) { const x = makeCardInst(id, false, a.pid); x.faceDown = true; (p.removed = p.removed || []).push(x); l.push(x.uid); }
             shuffleInPlace(p); if (c) c.vial23 = l; },
         nm: (s, a, v) => { const it = s.chainPrep; if (!it) return; it.vialName23 = v; finishPrep(s); },
         take: (s, a, v) => { if (!v) return; const p = me(s, a.pid), i = (p.removed || []).findIndex(x => x.uid === a.uid); if (i < 0) return; const x = p.removed.splice(i, 1)[0]; delete x.faceDown;

@@ -794,7 +794,8 @@ FX[4302] = { reward: (s, pid) => revealTop(s, pid, 2, 'Forge Camp: Annihilated',
 FX[4303] = { reward: (s, pid) => { const p = me(s, pid); const n = Math.min(4, p.deck.length); const ids = p.deck.splice(p.deck.length - n, n).reverse();
         L(s, tr`${p.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ') || '–'}`); fxReveal(s, pid, ids, 'The Formation of Felbane');
         ids.forEach(id => { if (FX[id] && FX[id].revealedByQuest) pushTrig(s, pid, id, [{ op: 'call', k: 'E:drawOne', a: { pid } }]); });
-        q(s, { op: 'call', k: '4303:pick', a: { pid, ids, kinds: ['Ability', 'Ally', 'Equipment', 'Quest'] } }); },
+        const kinds = ['Ability', 'Ally', 'Equipment', 'Quest']; if (deckRevealed(s, pid, ids, 'The Formation of Felbane', { k: '4303:pick', a: { pid, kinds } })) return;
+        q(s, { op: 'call', k: '4303:pick', a: { pid, ids, kinds } }); },
     k: { pick: (s, a) => { const kind = a.kinds[0]; if (!kind) { putBottom(s, a.pid, a.ids); return; }
             const isK = id => kind === 'Equipment' ? isEquip(CARDS[id]) : kind === 'Ally' ? isAllyCard(CARDS[id]) : CARDS[id].type === kind;
             const cands = a.ids.map((id, i) => ({ id, i })).filter(x => isK(x.id)); const rest = { ...a, kinds: a.kinds.slice(1) };

@@ -359,8 +359,8 @@ ATTACK_FILTER.push((s, att, list) => att.barathex22 ? list.filter(d => d.type ==
 const typeModes22 = (list) => (s, pid) => list.map(t => ({ label: { ability: tr('Fähigkeit'), ally: tr('Ally'), equipment: tr('Ausrüstung'), quest: tr('Quest') }[t], v: t, ai: t === 'ally' ? 3 : t === 'ability' ? 2 : 1 }));
 const isKind22 = (c, t) => !!c && (t === 'ability' ? c.type === 'Ability' : t === 'ally' ? isAllyCard(c) : t === 'equipment' ? isEquip(c) : t === 'quest' ? c.type === 'Quest' : false);
 FX[21003] = flip22(tr('Typ wählen, oberste Karte aufdecken'), 1, { modes: typeModes22(['ability', 'ally', 'equipment']),
-    resolve: (s, it) => { const p = me(s, it.pl); if (!p.deck.length) return; const id = p.deck[p.deck.length - 1]; L(s, tr`👁 ${p.hero.name} deckt auf: ${CARDS[id].name}`, '', it.pl); fxReveal(s, it.pl, [id], 'High Magus Olvek');
-        if (isKind22(CARDS[id], it.mode)) { p.deck.pop(); p.hand.push(makeCardInst(id, false, it.pl)); L(s, tr`${CARDS[id].name} kommt auf die Hand.`, '', it.pl); } } });
+    resolve: (s, it) => revealTop22(s, it.pl, 'High Magus Olvek', '21003:chk', { pid: it.pl, mode: it.mode }) });
+FX[21003].k = { chk: (s, a) => { const p = me(s, a.pid), id = a.ids[0]; if (id && isKind22(CARDS[id], a.mode)) { p.deck.pop(); p.hand.push(makeCardInst(id, false, a.pid)); L(s, tr`${CARDS[id].name} kommt auf die Hand.`, '', a.pid); } } };
 // Janvaru the Thunderspeaker: "(4), Flip Janvaru >>> Choose one: Janvaru deals 4 nature damage to target hero; or Janvaru heals 4 damage from himself."
 FX[21004] = flip22(tr('4 Naturschaden an Ziel-Held oder 4 heilen'), 4, { modes: (s, pid) => [{ label: tr('4 Naturschaden an Ziel-Held'), v: 1, ai: 3 }, { label: tr('Janvaru heilt 4 Schaden von sich'), v: 2, ai: Math.min(4, heroOf(s, pid).damage || 0) - 1 }],
     slots: (s, pid, c, ctx) => ctx.mode === 1 ? tgtHero16(tr('Ziel-Held'), true)(s, pid) : [],
@@ -398,8 +398,11 @@ const SEARCH22 = { attach: c => isAttach22(c), petDemon: c => isAllyCard(c) && (
 EK.search22 = (s, a) => { const p = me(s, a.pid), f = SEARCH22[a.pred]; const ids = [...new Set(p.deck.filter(id => f(CARDS[id])))];
     const opts = ids.map(id => ({ label: CARDS[id].name, v: id, card: id, ai: (CARDS[id].cost || 0) + 1 })); opts.push({ label: tr('Nichts nehmen'), v: 0, ai: 0 });
     s._hidden = true; ask(s, { pid: a.pid, prompt: tr`${a.src}: Welche Karte aus dem Deck?`, src: a.src, opts, k: 'E:searchDo22', a, auto: false }); };
-EK.searchDo22 = (s, a, v) => { const p = me(s, a.pid); if (v) { const i = p.deck.lastIndexOf(v); if (i >= 0) { p.deck.splice(i, 1); p.hand.push(makeCardInst(v, false, a.pid)); L(s, tr`🔎 ${p.hero.name} sucht ${CARDS[v].name} und nimmt sie auf die Hand.`, '', a.pid); fxReveal(s, a.pid, [v], a.src); } }
+EK.searchDo22 = (s, a, v) => { const p = me(s, a.pid); if (v) { const i = p.deck.lastIndexOf(v); if (i >= 0) { p.deck.splice(i, 1); L(s, tr`🔎 ${p.hero.name} sucht ${CARDS[v].name} und nimmt sie auf die Hand.`, '', a.pid); fxReveal(s, a.pid, [v], a.src);
+        if (searchReveals(a.src) && deckRevealed(s, a.pid, [v], a.src, { k: 'E:searchPut22', a: { pid: a.pid } })) return;   // "… reveal it": Warp (Reign of Fire)
+        p.hand.push(makeCardInst(v, false, a.pid)); } }
     p.deck = shuffleDeck(p.deck); };
+EK.searchPut22 = (s, a) => { const p = me(s, a.pid); a.ids.forEach(v => p.hand.push(makeCardInst(v, false, a.pid))); p.deck = shuffleDeck(p.deck); };
 // Drazul the Molten: "(3), Flip Drazul >>> Drazul deals 4 fire damage to target hero or ally that was dealt damage this turn."
 FX[21011] = flip22(tr('4 Feuerschaden an ein in diesem Zug beschädigtes Ziel'), 3, { slots: (s, pid) => slotChar(tr('Ziel (in diesem Zug beschädigt)'), true, { filter: c => hurtThisTurn(s, c.uid) })(s, pid),
     resolve: (s, it) => { const t = T(it)[0]; if (t) dealDamage(s, { src: it.src, tgt: t, amt: 4, dt: 'Fire' }); } });
@@ -433,10 +436,12 @@ FX[21019] = flip22(tr('Delve'), 1, { resolve: (s, it) => delve22(s, it.pl, 'Sama
 FX[21020] = flip22(tr('X Karten aufdecken, einen Dämon auf die Hand'), 'X', {
     resolve: (s, it) => { const p = me(s, it.pl), n = Math.min(it.x || 0, p.deck.length); if (!n) return; const ids = p.deck.splice(p.deck.length - n, n).reverse();
         L(s, tr`👁 ${p.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ')}`, '', it.pl); fxReveal(s, it.pl, ids, "Voidbringer Jindal'an");
+        if (deckRevealed(s, it.pl, ids, "Voidbringer Jindal'an", { k: '21020:pick', a: { pid: it.pl } })) return; FX[21020].k.pick(s, { pid: it.pl, ids }); } });
+FX[21020].k = { pick: (s, a) => { const it = { pl: a.pid }, p = me(s, a.pid), ids = a.ids;   // a.ids: nach Warp übrige Karten
         const dem = ids.map((id, i) => ({ id, i })).filter(o => isAllyCard(CARDS[o.id]) && hasType(CARDS[o.id], 'Demon'));
         if (!dem.length) { p.deck.unshift(...ids.slice().reverse()); return; }
-        s.jindal22 = ids; ask(s, { pid: it.pl, prompt: tr("Voidbringer Jindal'an: Welchen Dämon auf die Hand?"), src: "Voidbringer Jindal'an", opts: dem.map(o => ({ label: CARDS[o.id].name, v: o.i, card: o.id, ai: CARDS[o.id].cost || 0 })), k: '21020:take', a: { pid: it.pl } }); } });
-FX[21020].k = { take: (s, a, i) => { const p = me(s, a.pid), ids = s.jindal22 || []; delete s.jindal22; const id = ids[i]; if (id) p.hand.push(makeCardInst(id, false, a.pid)); const rest = ids.filter((x, j) => j !== i); p.deck.unshift(...rest.reverse()); } };
+        s.jindal22 = ids; ask(s, { pid: it.pl, prompt: tr("Voidbringer Jindal'an: Welchen Dämon auf die Hand?"), src: "Voidbringer Jindal'an", opts: dem.map(o => ({ label: CARDS[o.id].name, v: o.i, card: o.id, ai: CARDS[o.id].cost || 0 })), k: '21020:take', a: { pid: it.pl } }); },
+    take: (s, a, i) => { const p = me(s, a.pid), ids = s.jindal22 || []; delete s.jindal22; const id = ids[i]; if (id) p.hand.push(makeCardInst(id, false, a.pid)); const rest = ids.filter((x, j) => j !== i); p.deck.unshift(...rest.reverse()); } };
 for (let id = 21001; id <= 21020; id++) delete CARD_ISSUES[id];
 
 // ---------------------------------------------------------------- Monster-Helden (21–24): "[Front]: (8) >>> Flip … face down. You pay (8) less to flip … if …"
@@ -474,8 +479,10 @@ FX[21024] = flip16(21024, 8, { aura: { ...flipLess22((s, pid) => ownAllies20(s, 
 // "Tidal Surge" ist nur ein Name der Kraft (kein Schlüsselwort).
 const nep22 = (s, src, sp, c) => isAllyLike(c) && ctrlOf(s, c) === sp ? src.nep22 || 0 : 0;
 FX[21025] = fxMix(resist('Fire'), { aura: { atk: nep22, hp: nep22 },
-    becomes: true, k: { becomes: (s, a) => { const p = me(s, a.pid), h = p.hero; if (h.id !== 21025) return; const n = Math.min(10, p.deck.length); const ids = p.deck.splice(p.deck.length - n, n).reverse();
-        L(s, tr`👁 ${h.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ') || '–'}`, '', a.pid); fxReveal(s, a.pid, ids, 'Neptulon');
+    becomes: true, k: { becomes: (s, a) => { const p = me(s, a.pid), h = p.hero; if (h.id !== 21025) return; let ids = a.ids;   // a.ids: nach Warp übrige Karten
+        if (!ids) { const n = Math.min(10, p.deck.length); ids = p.deck.splice(p.deck.length - n, n).reverse();
+            L(s, tr`👁 ${h.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ') || '–'}`, '', a.pid); fxReveal(s, a.pid, ids, 'Neptulon');
+            if (deckRevealed(s, a.pid, ids, 'Neptulon', { k: '21025:becomes', a })) return; }
         const fr = ids.filter(id => isFrostCard(CARDS[id])); for (const id of fr) p.removed.push(makeCardInst(id, false, a.pid));
         p.deck.unshift(...ids.filter(id => !isFrostCard(CARDS[id])).reverse()); h.nep22 = (h.nep22 || 0) + fr.length; L(s, tr`${fr.length} Frost-Karten aus dem Spiel entfernt (Tidal Surge +${fr.length} / +${fr.length}).`, '', a.pid); } } });
 for (let id = 21021; id <= 21025; id++) delete CARD_ISSUES[id];
@@ -574,11 +581,14 @@ FX[21046] = { slots: tgtHero16(tr('Ziel-Held'), true), resolve: attachTo16,
     k: { tick: (s, a) => { const c = findCharacter(s, a.uid), h = c && c.attachedTo && findCharacter(s, c.attachedTo); if (!h) return; const n = me(s, ctrlOf(s, h)).hand.length; if (n > 0) heroDmg(s, a.pid, h.uid, n, 'Fire', { abilityId: 21046, abilityUid: a.uid }); } } };
 // Focus Magic: "Arcane Talent <p> Reveal the top card of your deck and put it into your hand. Then, search your deck for up to three cards with the same name as
 // the revealed card, reveal them, and put them into your hand." (Suchen: danach mischen, CR 415.9h)
+// Warp / "revealed from your deck": erst die oberste Karte, dann die gesuchten (beide Male aufgedeckt); der Name gilt auch nach Warp
 FX[21047] = { resolve: (s, it) => { const p = me(s, it.pl); if (!p.deck.length) return; const id = p.deck.pop(); L(s, tr`👁 ${p.hero.name} deckt auf: ${CARDS[id].name}`, '', it.pl); fxReveal(s, it.pl, [id], 'Focus Magic');
-    p.hand.push(makeCardInst(id, false, it.pl)); const nm = CARDS[id].name, got = [];
-    for (let i = p.deck.length - 1; i >= 0 && got.length < 3; i--) if (CARDS[p.deck[i]] && CARDS[p.deck[i]].name === nm) { got.push(p.deck[i]); p.deck.splice(i, 1); }
-    for (const x of got) p.hand.push(makeCardInst(x, false, it.pl)); if (got.length) { L(s, tr`🔎 ${p.hero.name} nimmt ${got.length}× ${nm} aus dem Deck.`, '', it.pl); fxReveal(s, it.pl, got, 'Focus Magic'); }
-    p.deck = shuffleDeck(p.deck); } };
+        const a = { pid: it.pl, nm: CARDS[id].name }; if (deckRevealed(s, it.pl, [id], 'Focus Magic', { k: '21047:search', a })) return; FX[21047].k.search(s, { ...a, ids: [id] }); },
+    k: { search: (s, a) => { const p = me(s, a.pid), nm = a.nm, got = []; a.ids.forEach(id => p.hand.push(makeCardInst(id, false, a.pid)));
+        for (let i = p.deck.length - 1; i >= 0 && got.length < 3; i--) if (CARDS[p.deck[i]] && CARDS[p.deck[i]].name === nm) { got.push(p.deck[i]); p.deck.splice(i, 1); }
+        if (got.length) { L(s, tr`🔎 ${p.hero.name} nimmt ${got.length}× ${nm} aus dem Deck.`, '', a.pid); fxReveal(s, a.pid, got, 'Focus Magic'); }
+        if (got.length && deckRevealed(s, a.pid, got, 'Focus Magic', { k: '21047:take', a: { pid: a.pid } })) return; FX[21047].k.take(s, { pid: a.pid, ids: got }); },
+        take: (s, a) => { const p = me(s, a.pid); for (const x of a.ids) p.hand.push(makeCardInst(x, false, a.pid)); p.deck = shuffleDeck(p.deck); } } };
 // Glacial Tomb: "Attach to target ally. <p> Ongoing: Attached ally can't attack or exhaust."
 FX[21048] = { slots: slotAlly(tr('Ziel-Ally'), true), resolve: attachTo16, aura: { kw: (s, src, sp, c, k) => k === 'cantAttack' && c.uid === src.attachedTo, cantExhaust: (s, src, sp, c) => c.uid === src.attachedTo } };
 // Molten Scorch: "Your hero deals 3 fire damage to target hero or ally. <p> Delve"
@@ -689,7 +699,9 @@ FX[21075] = { on: { startOfTurn: (s, c, d, pid) => { if (isFoePid(s, pid, d.pid)
         do: (s, a, v) => { if (v) ownAllies20(s, a.pid).forEach(c => readyCard(s, c)); } } };
 // Fel Summon: "Delve <p> Reveal the top two cards of your deck. Put all revealed allies into your hand and the rest on the bottom of your deck."
 FX[21076] = { resolve: (s, it) => { delve22(s, it.pl, 'Fel Summon'); q(s, { op: 'call', k: '21076:rev', a: { pid: it.pl } }); },
-    k: { rev: (s, a) => { const p = me(s, a.pid), n = Math.min(2, p.deck.length); if (!n) return; const ids = p.deck.splice(p.deck.length - n, n).reverse(); L(s, tr`👁 ${p.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ')}`, '', a.pid); fxReveal(s, a.pid, ids, 'Fel Summon');
+    k: { rev: (s, a) => { const p = me(s, a.pid); let ids = a.ids;   // a.ids: nach Warp übrige Karten
+        if (!ids) { const n = Math.min(2, p.deck.length); if (!n) return; ids = p.deck.splice(p.deck.length - n, n).reverse(); L(s, tr`👁 ${p.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ')}`, '', a.pid); fxReveal(s, a.pid, ids, 'Fel Summon');
+            if (deckRevealed(s, a.pid, ids, 'Fel Summon', { k: '21076:rev', a })) return; }
         for (const id of ids) if (isAllyCard(CARDS[id])) p.hand.push(makeCardInst(id, false, a.pid)); p.deck.unshift(...ids.filter(id => !isAllyCard(CARDS[id])).reverse()); } } };
 // Grimnar: "Protector <p> This ally has +1 /+1 for each ally in your graveyard."
 const grim22 = (s, src, sp, c) => c.uid === src.uid ? me(s, sp).graveyard.filter(x => isAllyCard(CARDS[x.id])).length : 0;
@@ -742,8 +754,10 @@ FX[21089] = { slots: slotChar(tr('Ziel'), true), resolve: (s, it) => { const t =
 FX[21090] = { resolve: (s, it) => ownAllies20(s, it.pl, isMurloc22).forEach(c => { addTM(c, { k: 'atk', v: 1, turn: s.turn }); addTM(c, { k: 'ferocity', turn: s.turn }); }) };
 // Unleash the Swarm!: "Reveal the top seven cards of your deck. Put all revealed Murloc allies with cost 1 or less into play and the rest on the bottom of your deck."
 FX[21091] = { resolve: (s, it) => { const p = me(s, it.pl), n = Math.min(7, p.deck.length); if (!n) return; const ids = p.deck.splice(p.deck.length - n, n).reverse(); L(s, tr`👁 ${p.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ')}`, '', it.pl); fxReveal(s, it.pl, ids, 'Unleash the Swarm!');
+        if (deckRevealed(s, it.pl, ids, 'Unleash the Swarm!', { k: '21091:put', a: { pid: it.pl } })) return; FX[21091].k.put(s, { pid: it.pl, ids }); },
+    k: { put: (s, a) => { const it = { pl: a.pid }, p = me(s, a.pid), ids = a.ids;   // a.ids: nach Warp übrige Karten
     const ok = id => isAllyCard(CARDS[id]) && hasType(CARDS[id], 'Murloc') && (CARDS[id].cost || 0) <= 1; p.deck.unshift(...ids.filter(id => !ok(id)).reverse());
-    for (const id of ids.filter(ok)) putIntoPlay(s, makeCardInst(id, false, it.pl), it.pl); } };
+    for (const id of ids.filter(ok)) putIntoPlay(s, makeCardInst(id, false, it.pl), it.pl); } } };
 // Face of Fear: "Put target ally into its owner's hand."
 FX[21092] = { slots: slotAlly(tr('Ziel-Ally'), true), resolve: (s, it) => { const t = T1(s, it); if (t) bounce(s, t); } };
 // Rallying Cry of the Dragonslayer / Strength of Will: "Attach to target ally. <p> Ongoing: Attached ally has +1 / +1." / "+2 / +2."
@@ -846,11 +860,15 @@ FX[21131] = { on: { attacks: (s, c, d, pid) => { if (d.att === c.uid && me(s, pi
             mustPick(s, a.pid, tr`Valak the Vortex: ${n} Arkanschaden an Ziel-Ally`, 'Valak the Vortex', targetCands(s, a.pid, { ally: true }), '21131:do', { ...a, n }); },
         do: (s, a, v) => { if (a.n > 0) allyDmg20(s, a, v, a.n, 'Arcane'); } } };
 // Vandos, Herald of War / Akasi, Herald of Nature: "reveal the top five cards of your deck. Put all revealed equipment/attachments into your hand and the rest on the bottom"
-const top5ToHand22 = (s, pid, src, pred) => { const p = me(s, pid), n = Math.min(5, p.deck.length); if (!n) return; const ids = p.deck.splice(p.deck.length - n, n).reverse();
+// kind: 'equip' | 'attach' | Typ für isKind22 (Fortsetzung nach Warp braucht einen JSON-Schlüssel statt einer Funktion)
+const TOP5_22 = { equip: c => isEquip(c), attach: c => isAttach22(c) };
+const top5ToHand22 = (s, pid, src, kind) => { const p = me(s, pid), n = Math.min(5, p.deck.length); if (!n) return; const ids = p.deck.splice(p.deck.length - n, n).reverse();
     L(s, tr`👁 ${p.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ')}`, '', pid); fxReveal(s, pid, ids, src);
+    if (deckRevealed(s, pid, ids, src, { k: 'E:top5ToHand22', a: { pid, kind } })) return; EK.top5ToHand22(s, { pid, kind, ids }); };
+EK.top5ToHand22 = (s, a) => { const p = me(s, a.pid), pid = a.pid, ids = a.ids, pred = TOP5_22[a.kind] || (c => isKind22(c, a.kind));
     for (const id of ids) if (pred(CARDS[id])) p.hand.push(makeCardInst(id, false, pid)); p.deck.unshift(...ids.filter(id => !pred(CARDS[id])).reverse()); };
-FX[21132] = empower22(21132, 'Warrior', (s, a) => top5ToHand22(s, a.pid, 'Vandos, Herald of War', isEquip));
-FX[21137] = empower22(21137, 'Druid', (s, a) => top5ToHand22(s, a.pid, 'Akasi, Herald of Nature', isAttach22));
+FX[21132] = empower22(21132, 'Warrior', (s, a) => top5ToHand22(s, a.pid, 'Vandos, Herald of War', 'equip'));
+FX[21137] = empower22(21137, 'Druid', (s, a) => top5ToHand22(s, a.pid, 'Akasi, Herald of Nature', 'attach'));
 // Vindicator Saaris: "When this ally enters play, each opponent destroys an equipment he controls until he controls only one."
 const eqOf22 = (s, pid) => [...me(s, pid).hero.weapons, ...me(s, pid).hero.armors].filter(e => ctrlOf(s, e) === pid);
 FX[21133] = fxMix(onEnter(21133, 'go'), { k: { go: (s, a) => foePids(s, a.pid).forEach(o => q(s, { op: 'call', k: '21133:one', a: { opp: o } })),
@@ -971,11 +989,17 @@ const enrage22 = (id) => ({ asEnters: (s, it) => { if (!me(s, it.pl).deck.length
     enter: (s, c, pid) => { if (c.enr22 === s.turn) trig(s, { id, k: 'enr', a: { pid, uid: c.uid } }); },
     k: { enr: (s, a) => { const c = findCharacter(s, a.uid); if (c) { addTM(c, { k: 'atk', v: 2, turn: s.turn }); addTM(c, { k: 'ferocity', turn: s.turn }); } } } });
 EK.enrage22 = (s, a, v) => { const set = { enr22: 0 }, p = me(s, a.it.pl);
-    if (v && p.deck.length) { const top = p.deck[p.deck.length - 1]; L(s, tr`👁 ${p.hero.name} deckt auf: ${CARDS[top].name}`, '', p.id); fxReveal(s, p.id, top, CARDS[a.id].name); if (isAllyCard(CARDS[top])) set.enr22 = s.turn; }
+    if (v && p.deck.length) { const top = p.deck[p.deck.length - 1]; L(s, tr`👁 ${p.hero.name} deckt auf: ${CARDS[top].name}`, '', p.id); fxReveal(s, p.id, top, CARDS[a.id].name); if (isAllyCard(CARDS[top])) set.enr22 = s.turn;
+        if (deckRevealedTop(s, p.id, 1, CARDS[a.id].name, { k: 'E:enrage22b', a: { it: a.it, set } })) return; }   // Warp: "When you reveal an ally" gilt trotzdem
     q(s, { op: 'call', k: 'E:asEntered', a: { it: a.it, set } }); };
+EK.enrage22b = (s, a) => q(s, { op: 'call', k: 'E:asEntered', a: { it: a.it, set: a.set } });
 const murlocEnters22 = (id, k) => ({ on: { allyEnters: (s, c, d, pid) => { const a = findCharacter(s, d.uid); if (d.pid === pid && a && isMurloc22(a)) trig(s, { id, k, a: { pid, uid: c.uid, who: d.uid } }); } } });
 const murlocAura22 = (v) => (s, src, sp, c) => isMurloc22(c) && ctrlOf(s, c) === sp ? v : 0;
-const revealTop22 = (s, pid, src) => { const p = me(s, pid); if (!p.deck.length) return null; const top = p.deck[p.deck.length - 1]; L(s, tr`👁 ${p.hero.name} deckt auf: ${CARDS[top].name}`, '', pid); fxReveal(s, pid, top, src); return top; };
+// "Reveal the top card of your deck." – Karte bleibt oben; Warp / "revealed from your deck" über deckRevealedTop. Fortsetzung k bekommt
+// a.top (die aufgedeckte Karte, auch nach Warp – für "its cost" u. ä.) und a.ids ([top], oder [] wenn Warp sie entfernt hat). Leeres Deck: k wird nicht gerufen.
+const revealTop22 = (s, pid, src, k, a = {}) => { const p = me(s, pid); if (!p.deck.length) return; const top = p.deck[p.deck.length - 1]; L(s, tr`👁 ${p.hero.name} deckt auf: ${CARDS[top].name}`, '', pid); fxReveal(s, pid, top, src);
+    const b = { ...a, top }; if (deckRevealedTop(s, pid, 1, src, { k, a: b })) return; callK(s, k, { ...b, ids: [top], warpOut: [] }); };
+EK.noop22 = () => {};
 // Gilblin Deathscrounger: nur Helden angreifen; zu Zugbeginn aus dem Friedhof zurück (anderen Monster-Ally aus dem Friedhof entfernen)
 ATTACK_FILTER.push((s, att, list) => att.id === 21178 && active(s, att) ? list.filter(d => d.type === 'Hero') : list);
 onEvt('startOfTurn', (s, d) => { const p = me(s, d.pid); if (p) p.graveyard.filter(c => c.id === 21178).forEach(c => pushTrig(s, p.id, 21178, [{ op: 'trig', id: 21178, k: 'gy', a: { pid: p.id, uid: c.uid } }], c.uid)); });
@@ -1014,7 +1038,8 @@ FX[21189] = fxMix(murlocEnters22(21189, 'go'), { k: { go: (s, a) => mustPick(s, 
     do: (s, a, v) => { if (v && findCharacter(s, v) && findCharacter(s, a.who)) dealDamage(s, { src: a.who, srcPl: a.pid, tgt: v, amt: 1, dt: 'Melee' }); } } });
 // Swarmtooth: Murloc kommt ins Spiel → darf oberste Karte aufdecken; Murloc → auf die Hand
 FX[21192] = fxMix(murlocEnters22(21192, 'go'), { k: { go: (s, a) => { if (me(s, a.pid).deck.length) yesNo(s, a.pid, tr('Swarmtooth: oberste Karte aufdecken?'), 'Swarmtooth', '21192:do', a, true); },
-    do: (s, a, v) => { if (!v) return; const p = me(s, a.pid), top = revealTop22(s, a.pid, 'Swarmtooth'); if (top && hasType(CARDS[top], 'Murloc')) { p.deck.pop(); p.hand.push(makeCardInst(top, false, a.pid)); } } } });
+    do: (s, a, v) => { if (v) revealTop22(s, a.pid, 'Swarmtooth', '21192:put', a); },
+    put: (s, a) => { const p = me(s, a.pid), top = a.ids[0]; if (top && hasType(CARDS[top], 'Murloc')) { p.deck.pop(); p.hand.push(makeCardInst(top, false, a.pid)); } } } });
 // Buldrug / Zor'chal the Shadowseer / Faceless Sapper: Enrage
 FX[21193] = enrage22(21193); FX[21198] = enrage22(21198); FX[21200] = enrage22(21200);
 // Neph'Lahim: Smash (Kartendaten) – andere eigene Ogre-Helden und -Allies haben Assault 2 und Smash
@@ -1070,7 +1095,7 @@ FX[21210].k.do = (s, a, v) => { if (v && gyCard(s, v) && empowerOk22(s, a.pid, '
 // Abyssal Seahorse: (1), [Activate] >>> oberste Karte aufdecken; Quest oder Location → erschöpft als zusätzliche Ressource
 FX[21211] = { powers: [actPow('seahorse', tr('Oberste Karte aufdecken'), { cost: 1, canUse: (s, pid) => me(s, pid).deck.length > 0 || tr('Deck leer'),
     resolve: (s, it) => { const p = me(s, it.pl); if (!p.deck.length) return; const id = p.deck[p.deck.length - 1]; const t = CARDS[id].type;
-        if (t === 'Quest' || t === 'Location') extraRes16(s, it.pl, { exhausted: true, src: 'Abyssal Seahorse' }); else revealTop22(s, it.pl, 'Abyssal Seahorse'); } })] };
+        if (t === 'Quest' || t === 'Location') extraRes16(s, it.pl, { exhausted: true, src: 'Abyssal Seahorse' }); else revealTop22(s, it.pl, 'Abyssal Seahorse', 'E:noop22'); } })] };
 // Gnash: "When Gnash enters play, destroy all allies with cost 3 or less."
 FX[21212] = fxMix(onEnter(21212, 'go'), { k: { go: (s, a) => allPl(s).flatMap(p => alliesOf(p)).filter(c => (c.cost || 0) <= 3).forEach(c => destroy(s, c)) } });
 // Kolorath: "When Kolorath enters play, put all non-[Frost] allies into their owner's hands."
@@ -1099,7 +1124,8 @@ FX[21218] = { on: { dmg: (s, c, d, pid) => { if (d.src === c.uid && d.combat && 
 // Wasteland Tallstrider: Angriff → darf oberste Karte aufdecken; Quest oder Location → dieser und andere eigene Allies +2 ATK und Ferocity in diesem Zug
 FX[21219] = { on: { attacks: (s, c, d, pid) => { if (d.att === c.uid) trig(s, { id: 21219, k: 'go', a: { pid } }); } },
     k: { go: (s, a) => { if (me(s, a.pid).deck.length) yesNo(s, a.pid, tr('Wasteland Tallstrider: oberste Karte aufdecken?'), 'Wasteland Tallstrider', '21219:do', a, true); },
-        do: (s, a, v) => { if (!v) return; const top = revealTop22(s, a.pid, 'Wasteland Tallstrider'); const t = top && CARDS[top].type; if (t !== 'Quest' && t !== 'Location') return;
+        do: (s, a, v) => { if (v) revealTop22(s, a.pid, 'Wasteland Tallstrider', '21219:atk', a); },
+        atk: (s, a) => { const t = CARDS[a.top].type; if (t !== 'Quest' && t !== 'Location') return;   // "If you revealed …": auch nach Warp
             ownAllies20(s, a.pid).forEach(c => { addTM(c, { k: 'atk', v: 2, turn: s.turn }); addTM(c, { k: 'ferocity', turn: s.turn }); }); } } };
 // Bloat the Bubble Fish: "(1) >>> This ally has +1 ATK this turn."
 FX[21220] = { powers: [{ key: 'bloat', label: tr('+1 ATK in diesem Zug'), cost: 1, resolve: (s, it, src) => { const c = findCharacter(s, src.uid); if (c) addTM(c, { k: 'atk', v: 1, turn: s.turn }); } }] };
@@ -1238,7 +1264,7 @@ for (let id = 21223; id <= 21253; id++) if (FX[id] && CARD_ISSUES[id]) delete CA
 // ---------------------------------------------------------------- Quests (254–262) und Location (263)
 // The Culmination of Our Efforts: Typ wählen, oberste fünf aufdecken, eine passende auf die Hand, Rest unter das Deck
 FX[21254] = { reward: (s, pid) => ask(s, { pid, prompt: tr('The Culmination of Our Efforts: Kartentyp wählen'), src: 'The Culmination of Our Efforts', opts: typeModes22(['ability', 'ally', 'equipment', 'quest'])(s, pid), k: '21254:do', a: { pid } }),
-    k: { do: (s, a, v) => top5ToHand22(s, a.pid, 'The Culmination of Our Efforts', c => isKind22(c, v)) } };
+    k: { do: (s, a, v) => top5ToHand22(s, a.pid, 'The Culmination of Our Efforts', v) } };
 FX[21255] = { questCond: myTurnQ12, reward: (s, pid) => { const h = heroOf(s, pid); heal(s, h.uid, h.uid, 3); drawCards(s, me(s, pid), 1); } };
 // Reoccupation: Friedhof ins Deck mischen, dann alle Karten der gegnerischen Friedhöfe aus dem Spiel entfernen (Karte fehlte bisher: OCR hatte sie an Renzo Soulfang angehängt)
 FX[21256] = { questCond: myTurnQ12, reward: (s, pid) => { const p = me(s, pid); p.graveyard.splice(0).forEach(c => p.deck.push(c.id)); shuffleInPlace(p);
@@ -1248,7 +1274,8 @@ FX[21257] = { questCond: (s, pid) => me(s, pid).hand.length === 0 ? null : tr('D
 FX[21258] = { reward: (s, pid) => delve22(s, pid, 'Seeds of Their Demise') };
 FX[21259] = { questCond: (s, pid) => myTurnQ12(s, pid) || (me(s, pid).graveyard.filter(c => isAllyCard(CARDS[c.id])).length >= 3 ? null : tr('Du brauchst drei Allies im Friedhof')), reward: (s, pid) => drawCards(s, me(s, pid), 1) };
 FX[21260] = { questCond: (s, pid) => ownMonsters22(s, pid).length >= 2 ? null : tr('Du brauchst zwei Monster'), reward: (s, pid) => drawCards(s, me(s, pid), 1) };
-FX[21261] = { reward: (s, pid) => { const p = me(s, pid), top = revealTop22(s, pid, 'Waking the Beast'); if (top && isAllyCard(CARDS[top]) && isMonster22(CARDS[top])) { p.deck.pop(); p.hand.push(makeCardInst(top, false, pid)); } } };
+FX[21261] = { reward: (s, pid) => revealTop22(s, pid, 'Waking the Beast', '21261:put', { pid }),
+    k: { put: (s, a) => { const p = me(s, a.pid), top = a.ids[0]; if (top && isAllyCard(CARDS[top]) && isMonster22(CARDS[top])) { p.deck.pop(); p.hand.push(makeCardInst(top, false, a.pid)); } } } };
 FX[21262] = { questCond: myTurnQ12, reward: (s, pid) => drawCards(s, me(s, pid), 1) };
 // Throne of the Tides: (1), [Activate] >>> Delve
 FX[21263] = { powers: [actPow('throne', tr('Delve'), { cost: 1, resolve: (s, it) => delve22(s, it.pl, 'Throne of the Tides') })] };

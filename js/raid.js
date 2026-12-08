@@ -319,8 +319,11 @@ evFx(14, { resolve: (s, it) => drawCards(s, me(s, it.pl), s.raid.stage) });
 evFx(15, { resolve: (s, it) => foePids(s, it.pl).forEach(i => getPlayer(s, i).resources.forEach(r => { r.exhausted = true; })) });
 // Hidden Reserves: jeder Gegner deckt die obersten zwei auf, darf einen Ally davon auf die Hand nehmen, Rest unter das Deck
 evFx(16, { resolve: (s, it) => foePids(s, it.pl).forEach(i => q(s, { op: 'call', k: '17116:look', a: { pid: i } })),
-    k: { look: (s, a) => { const p = getPlayer(s, a.pid); const ids = p.deck.slice(-2).reverse(); if (!ids.length) return; p.deck.splice(p.deck.length - ids.length, ids.length);
-            L(s, tr`Hidden Reserves: ${p.hero.name} deckt ${ids.map(id => CARDS[id].name).join(', ')} auf.`, '', a.pid); fxReveal(s, p.id, ids, 'Hidden Reserves', 'reveal', { skip: p.id });
+    k: { look: (s, a) => { const p = getPlayer(s, a.pid); let ids = a.ids;   // a.ids: nach Warp übrige Karten
+            if (!ids) { ids = p.deck.slice(-2).reverse(); if (!ids.length) return; p.deck.splice(p.deck.length - ids.length, ids.length);
+                L(s, tr`Hidden Reserves: ${p.hero.name} deckt ${ids.map(id => CARDS[id].name).join(', ')} auf.`, '', a.pid); fxReveal(s, p.id, ids, 'Hidden Reserves', 'reveal', { skip: p.id });
+                if (deckRevealed(s, a.pid, ids, 'Hidden Reserves', { k: '17116:look', a })) return; }
+            if (!ids.length) return;
             const allies = ids.filter(id => isAllyCard(CARDS[id]));
             if (!allies.length) { p.deck.unshift(...ids); return; }
             ask(s, { pid: a.pid, prompt: tr('Hidden Reserves: Ally auf die Hand nehmen?'), src: 'Hidden Reserves', opts: [...allies.map(id => ({ label: CARDS[id].name, v: id, ai: 2 + (CARDS[id].cost || 0) })), { label: tr('Keinen'), v: 0, ai: 0 }], k: '17116:take', a: { pid: a.pid, ids }, auto: false }); },

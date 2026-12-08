@@ -277,10 +277,12 @@ FX[15002] = { on: { dmg: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); 
     k: { go: (s, a) => mayPick(s, a.pid, tr('Sylvanas: Horde-Ally aus dem Friedhof ins Spiel?'), 'Sylvanas, Lady of Undercity', gyCands(s, a.pid, c => isAllyCard(CARDS[c.id]) && (CARDS[c.id].allowedFactions || []).includes('Horde') && (CARDS[c.id].cost || 0) <= a.n), '15002:do', a, u => gyCard(s, u).c.cost || 0),
         do: (s, a, v) => { if (v) fromGyToPlay(s, v, a.pid); } } };
 // "Reveal the top two cards of your deck. Put all revealed <X> into your hand and the rest on the bottom of your deck."
-const reveal2_17 = pred => (s, pid) => { const p = me(s, pid), n = Math.min(2, p.deck.length); if (!n) return; const ids = p.deck.splice(p.deck.length - n, n).reverse();
-    L(s, tr`👁 ${p.hero.name} deckt auf: ${ids.map(x => CARDS[x].name).join(', ')}`, '', pid); fxReveal(s, pid, ids, tr('Quest-Belohnung')); ids.forEach(id => { if (pred(CARDS[id])) p.hand.push(makeCardInst(id, false, p.deckOwner || pid)); else p.deck.unshift(id); }); };
-FX[15003] = { reward: reveal2_17(c => isAllyCard(c)) };
-FX[15006] = { reward: reveal2_17(c => c.type === 'Ability' || isEquip(c)) };
+const reveal2_17 = (fxId, pred) => ({ reward: (s, pid) => { const p = me(s, pid), n = Math.min(2, p.deck.length); if (!n) return; const ids = p.deck.splice(p.deck.length - n, n).reverse();
+        L(s, tr`👁 ${p.hero.name} deckt auf: ${ids.map(x => CARDS[x].name).join(', ')}`, '', pid); fxReveal(s, pid, ids, tr('Quest-Belohnung'));
+        if (deckRevealed(s, pid, ids, CARDS[fxId].name, { k: fxId + ':put', a: { pid } })) return; FX[fxId].k.put(s, { pid, ids }); },   // Warp (Reign of Fire)
+    k: { put: (s, a) => { const p = me(s, a.pid); a.ids.forEach(id => { if (pred(CARDS[id])) p.hand.push(makeCardInst(id, false, p.deckOwner || a.pid)); else p.deck.unshift(id); }); } } });
+FX[15003] = reveal2_17(15003, c => isAllyCard(c));
+FX[15006] = reveal2_17(15006, c => c.type === 'Ability' || isEquip(c));
 // "Reward: Draw a card for each different [Horde]/[Alliance] race among heroes and allies you control."
 const RACES17 = { Horde: ['Orc', 'Troll', 'Tauren', 'Undead', 'Blood Elf', 'Goblin'], Alliance: ['Human', 'Dwarf', 'Gnome', 'Night Elf', 'Draenei', 'Worgen'] };
 const raceCount17 = (s, pid, fac) => new Set(partyOf(me(s, pid)).filter(c => ctrlOf(s, c) === pid).flatMap(c => RACES17[fac].filter(r => raceIs(r)(c)))).size;
@@ -428,7 +430,9 @@ FX[16072] = { aura: { kw: (s, src, sp, c, k) => k === 'protector' && (c.uid === 
 // Red Rider Air Rifle: "Long-Range <p> This weapon enters play with two eye counters. <p> This weapon has +2 ATK for each eye counter on it. <p> When you strike with this weapon, reveal the top card of your deck. If it has an odd cost, remove an eye counter from this weapon."
 FX[16081] = { enterCounters: { eye: 2 }, aura: { watk: (s, src, sp, w) => w.uid === src.uid ? 2 * ((src.counters || {}).eye || 0) : 0 },
     on: { strike: (s, c, d, pid) => { if (d.weapon === c.uid && d.pid === pid) trig(s, { id: 16081, k: 'go', a: { pid, uid: c.uid } }); } },
-    k: { go: (s, a) => { const p = me(s, a.pid); if (!p.deck.length) return; const id = p.deck[p.deck.length - 1]; L(s, tr`👁 ${p.hero.name} deckt auf: ${CARDS[id].name}`, '', a.pid); fxReveal(s, a.pid, id, 'Red Rider Air Rifle', 'reveal', { to: 'deck' }); if ((CARDS[id].cost || 0) % 2 === 1) { const w = findCharacter(s, a.uid); if (w) removeCounter(s, w, 'eye', 1); } } } };
+    k: { go: (s, a) => { const p = me(s, a.pid); if (!p.deck.length) return; const id = p.deck[p.deck.length - 1]; L(s, tr`👁 ${p.hero.name} deckt auf: ${CARDS[id].name}`, '', a.pid); fxReveal(s, a.pid, id, 'Red Rider Air Rifle', 'reveal', { to: 'deck' });
+            if (deckRevealedTop(s, a.pid, 1, 'Red Rider Air Rifle', { k: '16081:chk', a: { ...a, id } })) return; FX[16081].k.chk(s, { ...a, id }); },
+        chk: (s, a) => { if ((CARDS[a.id].cost || 0) % 2 === 1) { const w = findCharacter(s, a.uid); if (w) removeCounter(s, w, 'eye', 1); } } } };   // Kosten der aufgedeckten Karte (auch nach Warp)
 // Kwee Q. Peddlefeet: "Long-Range <p> When this ally deals combat damage to an ally while attacking, gain control of that ally while this ally remains under your control."
 FX[16082] = { on: { dmg: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); if (d.src === c.uid && d.combat && d.amt > 0 && t && isAllyLike(t) && s.battle && s.battle.att === c.uid) trig(s, { id: 16082, k: 'go', a: { pid, uid: c.uid, t: t.uid } }); } },
     k: { go: (s, a) => { const t = findCharacter(s, a.t), c = findCharacter(s, a.uid); if (!t || !c || ctrlOf(s, c) !== a.pid || ctrlOf(s, t) === a.pid) return; const from = ctrlOf(s, t); changeControl(s, t, a.pid); t.kwee17 = { src: c.uid, ctrl: a.pid, from }; } } };

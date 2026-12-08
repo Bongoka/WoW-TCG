@@ -99,6 +99,8 @@ const CHANGELOG = {
              'New set Reign of Fire: card texts transcribed from the original scans, all card images. Warp (remove it as it is revealed from your deck and play it for free) works with all reveal-and-pick effects, Portal, Feedback and the Reign cards themselves'],
             ["Noch nicht spielbar (mit ⚠ markiert): Medivh the Prophet, Kil'jaeden the Deceiver, High Warlord Gorebelly, Hungry Ghoul und Bloodmage Kael'thas – ihnen fehlen Regeln, die das Spiel noch nicht kennt",
              "Not playable yet (marked with ⚠): Medivh the Prophet, Kil'jaeden the Deceiver, High Warlord Gorebelly, Hungry Ghoul and Bloodmage Kael'thas – they need rules the game does not support yet"],
+            ['Warp und Timewalker-Auslöser („when … is revealed from your deck“) greifen jetzt bei jeder Karte, die Karten aus dem Deck aufdeckt – auch bei älteren Sets (Belt of the Archmage, Echoes of the Shifting Sands, Deck-Suchen mit „reveal it“ …). Neu spielbar: Krazal the Eggregator',
+             'Warp and Timewalker triggers (“when … is revealed from your deck”) now work with every card that reveals cards from a deck – older sets included (Belt of the Archmage, Echoes of the Shifting Sands, deck searches that “reveal it” …). Now playable: Krazal the Eggregator'],
         ]],
         ['2026-12-05', [
             ['Die letzten vier fehlenden Karten sind im Spiel: High Oracle Naseem (Tomb), Tauren Sunhoof, Vile Watcher und Wrathguard Defender (Betrayal). Damit sind alle Karten der Card Reference eingebaut.',
