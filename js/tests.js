@@ -5194,6 +5194,17 @@ function runRuleTests() {
         assert(P(s5, 1).hand.length === h0 - 1 && P(s5, 1).graveyard.some(c => c.id === 24108), 'Shandris: keine Shandris abgeworfen');
         assert(multiAtkOf(s5, sh) === 2 && hasLongRange(s5, sh) && !sh.exhausted, 'Shandris: Long-Range/zwei Ziele fehlen');
         const s6 = fresh(); const sh6 = put(s6, 1, 24108); assert(!getLegalActions(s6, 1).some(x => x.type === 'ACTIVATE' && x.srcUid === sh6.uid && x.key === 'shan'), 'Shandris: Kraft ohne zweite Shandris');
+        // KI-Vorausschau (aiLookDefend): Antikron als ZWEITER Verteidiger nutzt seine Kraft ebenfalls (vorher nur b.def)
+        const s7 = fresh(); s7.real = false; const u7 = put(s7, 1, 23024), x7 = van(s7, 2, 1, 5), ant7 = put(s7, 2, 5130);
+        const c7 = cloneState(s7), h7 = P(c7, 2).hero.damage || 0; c7.humans = [1];   // Spieler 1 wählt den 2. Verteidiger fest, Spieler 2 = KI-Vorausschau
+        applyAction(c7, { type: 'ATTACK', attackerUid: u7.uid, defenderUid: x7.uid, actorId: 1 }, true, 1);
+        let add7 = false;
+        for (let n = 0; n < 400 && !isIdle(c7) && !c7.gameOver; n++) {
+            if (c7.pending) { const d = c7.pending; c7.pending = null; if (d.kind === 'priority') passPriority(c7); else { const v = d.k === 'E:multiDefAdd' ? (add7 ? '__done' : (add7 = true, ant7.uid)) : aiPick(c7, d); c7.queue.unshift({ op: 'call', k: d.k, a: d.a, v }); } }
+            process(c7);
+        }
+        assert(add7, 'Antikron-Vorausschau: kein zweiter Verteidiger gefragt');
+        assert((P(c7, 2).hero.damage || 0) === h7 + 2 && !(findCharacter(c7, ant7.uid) || {}).damage, 'Antikron als 2. Verteidiger: Kraft in der Vorausschau nicht genutzt');
     });
     test(323, "Karten oben vom Deck / aus der Ressourcenreihe spielen: The Caverns of Time (Kosten normal, nur solange die Karte oben liegt), Jingling Bell (ohne Kosten), Lor'themar Theron (gegnerische oberste Karte im eigenen Zug, offen), Bloodmage Kael'thas (Ressourcenreihe)", () => {
         const deckAct = (s, o) => getLegalActions(s, 1).find(x => x.type === 'PLAY_CARD' && x.gyUid === 'deck:' + o);

@@ -1202,14 +1202,19 @@ function respondDecide(s, pid, opts, stopAll) {
 // Verteidiger in den Kopien – sonst sah die KI einen Angriff, der den Verteidiger tötet, und griff vergeblich an.
 // Kennzeichen: power.aiDefend(s, pid) → true, wenn sich die Kraft jetzt lohnt. Einmal je Kampf.
 function aiLookDefend(s, pid) {
-    const b = s.battle; if (!b || b.step !== 'damage' || b.aiDef || s.chain.length) return false;
-    const d = findCharacter(s, b.def); if (!d || d.type !== 'Ally' || ctrlOf(s, d) !== pid) return false;
-    const pw = ((FX[d.id] || {}).powers || []).find(p => p.aiDefend); if (!pw) return false;
-    let ok = false; try { ok = !!pw.aiDefend(s, pid); } catch (e) { ok = false; }
-    if (!ok) return false;
-    const a = getPriorityActions(s, pid).find(x => x.type === 'ACTIVATE' && x.srcUid === d.uid && x.key === pw.key);
-    if (!a) return false;
-    b.aiDef = true; doAction(s, a, pid); return true;
+    const b = s.battle; if (!b || b.step !== 'damage' || s.chain.length) return false;
+    // Mehrere Verteidiger (defUids): jeder eigene Verteidiger mit aiDefend-Kraft, je Verteidiger einmal pro Kampf
+    const done = b.aiDefs || (b.aiDefs = []);
+    for (const u of defUids(s)) {
+        const d = findCharacter(s, u); if (!d || d.type !== 'Ally' || ctrlOf(s, d) !== pid || done.includes(u)) continue;
+        const pw = ((FX[d.id] || {}).powers || []).find(p => p.aiDefend); if (!pw) continue;
+        let ok = false; try { ok = !!pw.aiDefend(s, pid); } catch (e) { ok = false; }
+        if (!ok) continue;
+        const a = getPriorityActions(s, pid).find(x => x.type === 'ACTIVATE' && x.srcUid === d.uid && x.key === pw.key);
+        if (!a) continue;
+        done.push(u); doAction(s, a, pid); return true;
+    }
+    return false;
 }
 // Wann eine Antwort überhaupt in Frage kommt (kein Regelbestandteil – Passen ist immer erlaubt, CR 410.2):
 //  - 'react': ein Link des Gegners liegt oben auf der Kette, oder ein Kampf steht im letzten Fenster vor dem
