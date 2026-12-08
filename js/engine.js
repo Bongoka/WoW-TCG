@@ -1378,7 +1378,7 @@ function respondTurnOptions(s, pid, acts, sigFilter, vShort0) {
 // wenn ein Schritt nicht mehr geht (Pin: "can't play allies", Burgle: Angreifer gehört ihm nicht mehr), entscheidet er neu.
 function respondRecOf(c, opp, a) {
     const p = getPlayer(c, opp);
-    return { a, uid: (a.type === 'PLAY_CARD' && !a.gyUid) || a.type === 'PLACE_RESOURCE' ? (p.hand[a.handIdx] || {}).uid : null, res: a.type === 'COMPLETE_QUEST' ? (p.resources[a.resIdx] || { card: {} }).card.uid : null };
+    return { a, uid: (a.type === 'PLAY_CARD' && !a.gyUid) || a.type === 'PLACE_RESOURCE' ? (p.hand[a.handIdx] || {}).uid : null, res: a.type === 'COMPLETE_QUEST' ? (questResOf(c, p, a) || { card: {} }).card.uid : null };
 }
 function respondReplay(c, opp, r) {
     const p = getPlayer(c, opp), b = { ...r.a };
@@ -1431,7 +1431,7 @@ function stopsProposal(s, pid, a, top) {
 function respondKey(s, pid, a) {
     const p = getPlayer(s, pid);
     if (a.type === 'ACTIVATE') return a.srcUid + '|' + a.key;
-    if (a.type === 'COMPLETE_QUEST') return (p.resources[a.resIdx] || { card: {} }).card.uid;
+    if (a.type === 'COMPLETE_QUEST') return (questResOf(s, p, a) || { card: {} }).card.uid;
     if (a.type === 'COMPLETE_QUEST_ZONE') return a.uid;
     return a.gyUid || (p.hand[a.handIdx] || {}).uid;
 }
@@ -1448,7 +1448,7 @@ function respondCandidates(s, pid, acts) {
     }
     for (const a of acts) {
         if (out.includes(a)) continue;
-        const k = a.type === 'ACTIVATE' ? a.srcUid + ':' + a.key : a.type === 'COMPLETE_QUEST' ? 'q' + a.resIdx : a.type === 'COMPLETE_QUEST_ZONE' ? 'z' + a.uid : 'c' + (a.gyUid || (p.hand[a.handIdx] || {}).id);
+        const k = a.type === 'ACTIVATE' ? a.srcUid + ':' + a.key : a.type === 'COMPLETE_QUEST' ? 'q' + (a.qpid || '') + a.resIdx : a.type === 'COMPLETE_QUEST_ZONE' ? 'z' + a.uid : 'c' + (a.gyUid || (p.hand[a.handIdx] || {}).id);
         if ((per[k] = (per[k] || 0) + 1) > 3) continue;
         out.push(a); if (out.length >= RESPOND_MAX) break;
     }
@@ -1475,7 +1475,7 @@ function respondValue(s, pid, act, later) {
 function respondRelocate(s, c, pid, a) {
     const p0 = getPlayer(s, pid), p = getPlayer(c, pid), b = { ...a };
     if (a.type === 'PLAY_CARD' && !a.gyUid) { const u = p0.hand[a.handIdx].uid; b.handIdx = p.hand.findIndex(x => x.uid === u); if (b.handIdx < 0) return null; }
-    if (a.type === 'COMPLETE_QUEST') { const u = p0.resources[a.resIdx].card.uid; b.resIdx = p.resources.findIndex(r => r.card.uid === u); if (b.resIdx < 0) return null; }
+    if (a.type === 'COMPLETE_QUEST') { const u = questResOf(s, p0, a).card.uid; b.resIdx = questOwnerOf(c, p, a).resources.findIndex(r => r.card.uid === u); if (b.resIdx < 0) return null; }
     return b;
 }
 // Situation einer Frage an den Menschen: derselbe Angriff (Vorschlag und Kampffenster), derselbe Link, derselbe Zugbeginn
@@ -1546,6 +1546,10 @@ function getPlayCost(s, p, card, x = 0, targets = null) {
 }
 // Karten, die "wie Ressourcen" zum Bezahlen erschöpft werden können: Resourcefulness (Set drums), Gromble the Apt (Set honor),
 // Gale Winds, Hemet Nesingwary (Set icecrown). Bezahlt wird zuerst mit Ressourcen, dann mit diesen Karten.
+// Arcane Potency (Set ancients): "can be exhausted to pay the cost of abilities as though it were a resource" – zahlt nur, solange die Kosten
+// einer Fähigkeitskarte geprüft oder bezahlt werden (PAY_FOR = 'Ability': canPlayCard, canPlayImmediately, playVariants, Vorbereitung/Bezahlung)
+let PAY_FOR = null;
+function withPayFor(card, fn) { const o = PAY_FOR; PAY_FOR = card && card.type === 'Ability' ? 'Ability' : null; try { return fn(); } finally { PAY_FOR = o; } }
 function extraPayers(p) {
     const runes = (p.runes || []).filter(r => !r.exhausted);                              // Raid (Molten Core): Runen bezahlen wie Ressourcen, sind aber keine (R303.3a)
     if (runes.length) return [...extraPayersBase(p), ...runes];
@@ -1553,9 +1557,10 @@ function extraPayers(p) {
 }
 function extraPayersBase(p) {
     const ong = id => (p.ongoing || []).some(o => o.id === id && !o.attachedTo), al = id => p.allies.some(a => a.id === id);
-    const r7030 = ong(7030), r10100 = al(10100), r13167 = al(13167), r13026 = (p.ongoing || []).some(o => o.id === 13026), r21124 = al(21124);
-    if (!r7030 && !r10100 && !r13167 && !r13026 && !r21124) return [];
+    const r7030 = ong(7030), r10100 = al(10100), r13167 = al(13167), r13026 = (p.ongoing || []).some(o => o.id === 13026), r21124 = al(21124), r24022 = PAY_FOR === 'Ability' && ong(24022);
+    if (!r7030 && !r10100 && !r13167 && !r13026 && !r21124 && !r24022) return [];
     const out = new Set();
+    if (r24022) p.ongoing.filter(o => o.id === 24022 && !o.attachedTo).forEach(c => out.add(c));   // Arcane Potency
     if (r7030) { out.add(p.hero); p.allies.filter(a => !a.isToken && !a.isTotem).forEach(a => out.add(a)); }
     if (r10100) out.add(p.hero);
     if (r13167) [p.hero, ...p.allies].filter(c => (c.type === 'Hero' ? c.class === 'Hunter' : (c.allyClass === 'Hunter' || (c.allyTypes || []).includes('Hunter')))).forEach(c => out.add(c));
@@ -1699,12 +1704,14 @@ function targetsPossible(s, pid, f, card, x, mode) {
     // X noch nicht gewählt: Ziel-Slots behandeln ein offenes X als "beliebig" (FX.xValues nutzt nur die KI)
     return modes.some(mm => ok(x, mm));
 }
-function canPlayCard(s, pid, card, opts = {}) {
+function canPlayCard(s, pid, card, opts = {}) { return withPayFor(card, () => canPlayCard0(s, pid, card, opts)); }
+function canPlayCard0(s, pid, card, opts = {}) {
     const p = getPlayer(s, pid);
     if (!card || card.type === 'Quest' || card.type === 'Location' || card.type === 'Hero') return tr('Diese Karte kann nicht gespielt werden');
-    if (!cardMatchesPlayer(card, p)) return tr`Karte passt nicht zu ${p.hero.name}`;
+    const foreign = !!card.owner && card.owner !== pid;                                     // CR 100.2: Trait-Einschränkungen gelten nur für den Deckbau
+    if (!foreign && !cardMatchesPlayer(card, p)) return tr`Karte passt nicht zu ${p.hero.name}`;
     if (cantPlayCards(s, pid)) return tr('Du kannst in diesem Zug keine Karten spielen (Fang of the Crystal Spider)');
-    if (!heroReqOk(deckHeroOf(p), card)) return `${card.raceReq || card.factionReq || (card.monsterReq ? 'Monster' : '')} Hero Required`;
+    if (!foreign && !heroReqOk(deckHeroOf(p), card)) return `${card.raceReq || card.factionReq || (card.monsterReq ? 'Monster' : '')} Hero Required`;
     const blk = playBlocked(s, pid, card); if (blk) return blk;
     const inst = isInstantFor(s, p, card);
     if (!inst && !canActMain(s, pid)) return tr('Nur in deiner Aktionsphase bei leerer Kette');
@@ -1790,7 +1797,8 @@ function validateAction(s, a, pid) {
             return null;
         }
         case 'COMPLETE_QUEST': {
-            const r = p.resources[a.resIdx];
+            if (a.qpid && a.qpid !== pid && !oppQuestOk(s, pid, a.qpid)) return tr('Gegnerische Quests kannst du nicht abschließen');
+            const r = questResOf(s, p, a);
             if (!r || !r.faceUp || r.card.type !== 'Quest') return tr('Keine offene Quest');
             if (!canActInstant(s, pid)) return tr('Gerade keine Priorität');
             const e = checkQuestCondition(s, p, r); if (e) return e;
@@ -1803,14 +1811,15 @@ function validateAction(s, a, pid) {
         }
         case 'PLAY_CARD': {
             const src = playSource(s, p, a); if (!src) return a.gyUid ? tr('Karte nicht im Friedhof') : tr('Karte nicht auf der Hand');
-            if (a.gyUid && !src.removed && !src.deck && !src.res && typeof gyLocked === 'function' && gyLocked(s, pid)) return tr('Karten können deinen Friedhof nicht verlassen (Adyen the Lightwarden)');
+            if (a.gyUid && !src.removed && !src.deck && !src.res && !src.oppHand && typeof gyLocked === 'function' && gyLocked(s, pid)) return tr('Karten können deinen Friedhof nicht verlassen (Adyen the Lightwarden)');
             const c = src.card, dtp = src.deck ? deckTopPlay(s, pid, src.owner) : null;
             if (src.deck && !dtp) return tr('Die oberste Deckkarte kannst du nicht spielen');
             if (src.res && !canPlayFromRes(s, pid, c)) return tr('Karten aus der Ressourcenreihe kannst du gerade nicht spielen');
-            if (a.gyUid && !src.deck && !src.res && !canPlayFromGy(s, pid, c, src.owner)) return tr('Diese Karte kann nicht aus dem Friedhof gespielt werden');
+            if (src.oppHand && !canPlayFromOppHand(s, pid, src.owner)) return tr('Karten aus gegnerischen Händen kannst du gerade nicht spielen');
+            if (a.gyUid && !src.deck && !src.res && !src.oppHand && !canPlayFromGy(s, pid, c, src.owner)) return tr('Diese Karte kann nicht aus dem Friedhof gespielt werden');
             const e = canPlayCard(s, pid, c, dtp && dtp.free ? { ...a, free: true } : a); if (e) return e;
             if (dtp && dtp.free && c.xCost && a.x) return tr('Ohne Kosten gespielt: X ist 0');   // CR: ohne Kosten gespielt → X = 0
-            if (a.x !== undefined && !(dtp && dtp.free)) { const f = fx(c); const xr = f.xRange ? f.xRange(s, pid, c) : { min: 0, max: 99 }; if (a.x < xr.min || a.x > xr.max) return tr('Ungültiges X'); if (getReadyRes(p) < getPlayCost(s, p, c, a.x) && !(fx(c).altCost && fx(c).altCost(s, pid, c))) return tr('Nicht genug Ressourcen'); }
+            if (a.x !== undefined && !(dtp && dtp.free)) { const f = fx(c); const xr = f.xRange ? f.xRange(s, pid, c) : { min: 0, max: 99 }; if (a.x < xr.min || a.x > xr.max) return tr('Ungültiges X'); if (withPayFor(c, () => getReadyRes(p)) < getPlayCost(s, p, c, a.x) && !(fx(c).altCost && fx(c).altCost(s, pid, c))) return tr('Nicht genug Ressourcen'); }
             const tErr = checkGivenTargets(s, pid, fx(c), c, a); if (tErr) return tErr;
             return null;
         }
@@ -1885,7 +1894,7 @@ function doAction(s, a, pid) {
             flushBatch(s);
             return;
         }
-        case 'COMPLETE_QUEST': startQuest(s, p, a.resIdx); break;
+        case 'COMPLETE_QUEST': startQuest(s, p, a.resIdx, a.qpid); break;
         case 'COMPLETE_QUEST_ZONE': startQuestZone(s, p, a.uid); break;
         case 'PLAY_CARD': startPlay(s, p, a); break;
         case 'ACTIVATE': startPower(s, p, a); break;
@@ -1899,6 +1908,7 @@ function doAction(s, a, pid) {
 function playSource(s, p, a) {
     if (a.gyUid && String(a.gyUid).startsWith('deck:')) { const o = getPlayer(s, +String(a.gyUid).slice(5)); return o && o.deck.length ? { card: makeCardInst(o.deck[o.deck.length - 1], false, o.deckOwner || o.id), owner: o.id, deck: true } : null; }
     if (a.gyUid) { const l = locate(s, a.gyUid); if (l && l.zone === 'resource' && l.res) return { card: l.c, owner: l.pid, res: true };   // Bloodmage Kael'thas
+        if (l && l.zone === 'hand' && l.pid !== p.id) return { card: l.c, owner: l.pid, oppHand: true };                             // Kil'jaeden
         return l && (l.zone === 'graveyard' || l.zone === 'removed') ? { card: l.c, owner: l.pid, removed: l.zone === 'removed' } : null; }   // Set gladiator: auch aus dem Exil
     const c = p.hand[a.handIdx]; return c ? { card: c } : null;
 }
@@ -1907,6 +1917,9 @@ function playSource(s, p, a) {
 // und Karten der eigenen Ressourcenreihe. DECKTOP_PLAY: (s, pid, Besitzer, id) => null | { free } (The Caverns of Time, Jingling Bell,
 // Lor'themar Theron); RES_PLAY: (s, pid, Karte) => true (Bloodmage Kael'thas). Kosten normal, ohne Kosten nur mit free.
 const DECKTOP_PLAY = [], RES_PLAY = [];
+// OPP_HAND_PLAY: (s, pid, Besitzer) => true: pid darf Karten aus der Hand dieses Gegners spielen (Kil'jaeden the Deceiver, Kosten normal)
+const OPP_HAND_PLAY = [];
+function canPlayFromOppHand(s, pid, ownerPid) { return OPP_HAND_PLAY.length > 0 && ownerPid !== pid && OPP_HAND_PLAY.some(f => f(s, pid, ownerPid)); }
 function deckTopPlay(s, pid, ownerPid) {
     const o = getPlayer(s, ownerPid); if (!o || !o.deck.length || !DECKTOP_PLAY.length) return null;
     const id = o.deck[o.deck.length - 1]; let r = null;
@@ -1916,7 +1929,8 @@ function deckTopPlay(s, pid, ownerPid) {
 function canPlayFromRes(s, pid, card) { return RES_PLAY.length > 0 && RES_PLAY.some(f => f(s, pid, card)); }
 // Spielbare Karten aus diesen Zonen: [{ c: Karte, key: gyUid, free }]
 function zonePlayables(s, pid) {
-    const out = []; if (!DECKTOP_PLAY.length && !RES_PLAY.length) return out;
+    const out = []; if (!DECKTOP_PLAY.length && !RES_PLAY.length && !OPP_HAND_PLAY.length) return out;
+    for (const o of allPl(s)) if (canPlayFromOppHand(s, pid, o.id)) for (const c of o.hand) if (c.type !== 'Quest' && c.type !== 'Location' && c.type !== 'Hero') out.push({ c, key: c.uid, free: false });
     for (const o of allPl(s)) { const r = deckTopPlay(s, pid, o.id); if (r) out.push({ c: makeCardInst(o.deck[o.deck.length - 1], false, o.deckOwner || o.id), key: 'deck:' + o.id, free: !!r.free }); }
     for (const r of getPlayer(s, pid).resources) { const c = r.card; if (c && c.type !== 'Quest' && c.type !== 'Location' && c.type !== 'Hero' && canPlayFromRes(s, pid, c)) out.push({ c, key: c.uid, free: false }); }
     return out;
@@ -1933,12 +1947,14 @@ function canPlayFromGy(s, pid, card, ownerPid) {
 // "you can play it immediately (without paying its cost)" mitten in der Auflösung eines Links (Tyrygosa). Wie bei Warp (CR-Glossar):
 // die Karte kommt sofort auf die Kette – über den gerade auflösenden Link –, der Link löst danach zu Ende auf, Antworten erst danach.
 // Zeitpunkt-Beschränkungen gelten dabei nicht ("immediately"), alle übrigen Spielbedingungen schon (Klasse, "Play only if", Ziele).
-function canPlayImmediately(s, pid, card, o = {}) {
+function canPlayImmediately(s, pid, card, o = {}) { return withPayFor(card, () => canPlayImmediately0(s, pid, card, o)); }
+function canPlayImmediately0(s, pid, card, o = {}) {
     const p = getPlayer(s, pid);
     if (!card || card.type === 'Quest' || card.type === 'Location' || card.type === 'Hero') return tr('Diese Karte kann nicht gespielt werden');
-    if (!cardMatchesPlayer(card, p)) return tr`Karte passt nicht zu ${p.hero.name}`;
+    const foreign = !!card.owner && card.owner !== pid;                                     // CR 100.2: Trait-Einschränkungen gelten nur für den Deckbau
+    if (!foreign && !cardMatchesPlayer(card, p)) return tr`Karte passt nicht zu ${p.hero.name}`;
     if (cantPlayCards(s, pid)) return tr('Du kannst in diesem Zug keine Karten spielen (Fang of the Crystal Spider)');
-    if (!heroReqOk(deckHeroOf(p), card)) return `${card.raceReq || card.factionReq || (card.monsterReq ? 'Monster' : '')} Hero Required`;
+    if (!foreign && !heroReqOk(deckHeroOf(p), card)) return `${card.raceReq || card.factionReq || (card.monsterReq ? 'Monster' : '')} Hero Required`;
     const blk = playBlocked(s, pid, card); if (blk) return blk;
     const f = fx(card);
     if (f.canPlay) { const e = f.canPlay(s, pid, card); if (e !== true && e) return e; }
@@ -2000,6 +2016,7 @@ function startPlay(s, p, a) {
         if (dtp && dtp.free) { it.altPaid = true; it.altAsked = true; if (card.xCost) it.x = 0; } }                // Abbruch: zurück oben aufs Deck (returnPrepCard)
     else if (src.res) { const o = getPlayer(s, src.owner), i = o.resources.findIndex(r => r.card === card), r = o.resources[i]; o.resources.splice(i, 1);
         it.fromRes = { pid: src.owner, faceUp: !!r.faceUp, exhausted: !!r.exhausted }; resetInst(card); }      // Abbruch: zurück in die Ressourcenreihe
+    else if (src.oppHand) { const o = getPlayer(s, src.owner); o.hand.splice(o.hand.indexOf(card), 1); evt(s, 'handLeft', { pid: o.id, uid: card.uid }); it.fromHandOf = src.owner; }
     else if (a.gyUid) { const o = getPlayer(s, src.owner); const z = src.removed ? o.removed : o.graveyard; z.splice(z.indexOf(card), 1); if (src.removed) it.fromRfg = src.owner; else it.fromGy = src.owner; }
     else p.hand.splice(a.handIdx, 1);
     s.chainPrep = it;                       // Karte "in der Hand des Spielers auf dem Weg zur Kette"
@@ -2122,12 +2139,14 @@ function abortPrep(s, why) {
 function returnPrepCard(s, it) {
     if (it.fromDeck) { const o = getPlayer(s, it.fromDeck); resetInst(it.card); o.deck.push(deckId(it.card)); return; }   // Tyrygosa: bleibt oben auf dem Deck
     if (it.fromRfg) { getPlayer(s, it.fromRfg).removed.push(it.card); return; }
+    if (it.fromHandOf) { getPlayer(s, it.fromHandOf).hand.push(it.card); return; }   // Kil'jaeden: zurück in die gegnerische Hand
     if (it.fromRes) { getPlayer(s, it.fromRes.pid).resources.push({ card: it.card, faceUp: it.fromRes.faceUp, exhausted: it.fromRes.exhausted }); return; }
     if (it.fromGy) getPlayer(s, it.fromGy).graveyard.push(it.card);
     else getPlayer(s, it.pl).hand.push(it.card);
 }
 // Kosten bezahlen und auf die Kette legen
-function finishPrep(s) {
+function finishPrep(s) { const it = s.chainPrep; return withPayFor(it && it.kind === 'card' ? it.card : null, () => finishPrep0(s)); }
+function finishPrep0(s) {
     const it = s.chainPrep; s.chainPrep = null;
     const p = getPlayer(s, it.pl);
     if (it.kind === 'card') {
@@ -2143,7 +2162,7 @@ function finishPrep(s) {
         }
         if (it.card.type === 'Ally') pes(s, p.id, 'alliesInstant').forEach(m => m.used = true);   // The Fare of Lar'korwi
         addPE(s, p.id, { k: 'playedCard', id: it.card.id, type: it.card.type });              // Slow, Naolin Sunsurge …
-        if (!it.fromGy && !it.fromRfg && !it.fromDeck && !it.fromRes) evt(s, 'handLeft', { pid: p.id, uid: it.card.uid });                  // Evocation
+        if (!it.fromGy && !it.fromRfg && !it.fromDeck && !it.fromRes && !it.fromHandOf) evt(s, 'handLeft', { pid: p.id, uid: it.card.uid });                  // Evocation
         s.chain.push(it);
         L(s, tr`▶ ${it.card.name}` + `${it.x !== undefined && it.x !== null ? ` (X=${it.x})` : ''}${it.targets && it.targets.flat().length ? ' → ' + it.targets.flat().map(u => nameOf(s, u)).join(', ') : ''}`);
         if (isReal(s) && typeof sfx !== 'undefined') sfx.play('play');
@@ -2161,6 +2180,7 @@ function finishPrep(s) {
     flushBatch(s);
 }
 EK.finishPrep = (s) => finishPrep(s);
+{ const f0 = EK.prepItem; EK.prepItem = (s) => { const it = s.chainPrep; return withPayFor(it && it.kind === 'card' ? it.card : null, () => f0(s)); }; }
 
 const NO_INTERRUPT = [];   // (s, Kettenglied) => true: kann nicht unterbrochen werden
 function resolveTop(s) {
@@ -2252,7 +2272,7 @@ function resolveCard(s, it) {
         // "entered" (Zustand beim Eintreten, kein Auslöser) wurde bisher nur bei Fähigkeiten aufgerufen – Allies und Ausrüstung
         // bekamen es nie (Fist of the Deity +2 ATK, Reaper of Dark Souls X Zähler, Millhouse Manastorm …; fand die Kartenprüfung)
         if (f.entered) f.entered(s, c, p.id, it);
-        evt(s, 'allyEnters', { uid: c.uid, pid: p.id, fromHand: !it.fromGy && !it.fromRfg && !it.fromDeck && !it.fromRes });   // fromHand: Zalekor (Reign) "if you didn't play it from your hand"
+        evt(s, 'allyEnters', { uid: c.uid, pid: p.id, fromHand: !it.fromGy && !it.fromRfg && !it.fromDeck && !it.fromRes && !it.fromHandOf });   // fromHand: Zalekor (Reign) "if you didn't play it from your hand"
         if (f.enter) asTrigger(s, c, p.id, () => f.enter(s, c, p.id, it));
         return;
     }
@@ -2280,7 +2300,7 @@ EK.placeAbility = (s, a) => {
             c.isTotem = true; c.b = c.b || {}; c.b.hp = c.totemHp; c.hp = c.totemHp; c.b.atk = 0; c.atk = 0;
             p.allies.push(c);
             
-            evt(s, 'allyEnters', { uid: c.uid, pid: p.id, fromHand: !it.fromGy && !it.fromRfg && !it.fromDeck && !it.fromRes });
+            evt(s, 'allyEnters', { uid: c.uid, pid: p.id, fromHand: !it.fromGy && !it.fromRfg && !it.fromDeck && !it.fromRes && !it.fromHandOf });
             const tf = fx(c);
             if (tf.enterCounters) c.counters = { ...(c.counters || {}), ...tf.enterCounters };
             if (tf.enterTrig) asTrigger(s, c, p.id, () => tf.enterTrig(s, c, p.id, it));    // "When this ability enters play, …"
@@ -3063,6 +3083,12 @@ function questCostOf(s, p, card) {
     if (min1 > 0) c = Math.max(Math.min(c, 1), c - min1);
     return Math.max(0, c - red);
 }
+// Toshe Chaosrender (Set throne): "You can complete opposing quests. (You get the rewards.)" – COMPLETE_QUEST mit qpid = Besitzer der Quest.
+// OPP_QUEST: (s, pid) => true: pid darf offene Quests in gegnerischen Ressourcenreihen abschließen (zahlt selbst, bekommt die Belohnung)
+const OPP_QUEST = [];
+function questOwnerOf(s, p, a) { return a && a.qpid && a.qpid !== p.id ? getPlayer(s, a.qpid) : p; }
+function questResOf(s, p, a) { return questOwnerOf(s, p, a) ? questOwnerOf(s, p, a).resources[a.resIdx] : null; }
+function oppQuestOk(s, pid, owner) { return !!owner && isFoePid(s, pid, owner) && OPP_QUEST.some(f => f(s, pid)); }
 function checkQuestCondition(s, p, r) {
     const id = r.card.id; const o = getOpponent(s, p.id);
     const f = FX[id] || {};
@@ -3117,9 +3143,9 @@ function startQuestZone(s, p, uid) {
     if (f.questExtra) { f.questExtra(s, p.id, { card: c, faceUp: true, zone: e.zone }); return; }
     EK.questPay(s, {});
 }
-function startQuest(s, p, resIdx) {
-    const r = p.resources[resIdx]; const f = FX[r.card.id] || {};
-    s.questPrep = { pid: p.id, uid: r.card.uid };
+function startQuest(s, p, resIdx, qpid) {
+    const r = questOwnerOf(s, p, { qpid }).resources[resIdx]; const f = FX[r.card.id] || {};
+    s.questPrep = { pid: p.id, uid: r.card.uid, owner: qpid && qpid !== p.id ? qpid : undefined };
     if (f.questExtra) { f.questExtra(s, p.id, r); return; }   // ruft danach E:questPay
     EK.questPay(s, {});
 }
@@ -3129,7 +3155,8 @@ EK.questTax = (s, a, v) => { const l = locate(s, v); if (!l || l.zone !== 'resou
 EK.questPay = (s) => {
     const qp = s.questPrep; s.questPrep = null; if (!qp) return;
     const p = getPlayer(s, qp.pid);
-    const r = p.resources.find(x => x.card.uid === qp.uid) || (qp.zone ? { card: (p.removed || []).find(x => x.uid === qp.uid), faceUp: true, zone: qp.zone } : null);
+    const qo = qp.owner ? getPlayer(s, qp.owner) : p;                                     // Toshe: Quest in gegnerischer Ressourcenreihe
+    const r = qo.resources.find(x => x.card.uid === qp.uid) || (qp.zone ? { card: (p.removed || []).find(x => x.uid === qp.uid), faceUp: true, zone: qp.zone } : null);
     if (!r || !r.card) return;
     if (!qp.taxed && !qp.zone && QUEST_TAX.some(g => g(s, p.id))) {
         const l = p.resources.filter(x => x !== r && x.faceUp && x.card.type === 'Quest'); if (!l.length) { L(s, tr('Fel Geyser: keine weitere offene Quest'), 'log-hit', p.id); return; }
@@ -3142,7 +3169,7 @@ EK.questPay = (s) => {
     if (!noPay && !payRes(p, questCostOf(s, p, r.card))) { L(s, tr('Nicht genug Ressourcen'), 'log-hit'); return; }
     s.questPaid = p.resources.filter((x, i) => x.exhausted && !was[i]).map(x => x.card.uid);   // Chief Researcher Kartos (Set drums)
     if (!noPay) pes(s, p.id, 'questLess').forEach(m => m.used = true);
-    r.faceUp = false; evt(s, 'resTurnedDown', { pid: p.id, uid: r.card.uid });   // Crimson Cranium Crusher (Set scourgewar)
+    r.faceUp = false; evt(s, 'resTurnedDown', { pid: qo.id, uid: r.card.uid });   // Crimson Cranium Crusher (Set scourgewar)
     L(s, tr`📜 ${r.card.name} erfüllt`, "log-heal", p.id);
     statCompleted(s, p.id, r.card.id);
     addPE(s, p.id, { k: 'questDone', id: r.card.id });                                    // Raene's Cleansing
@@ -3717,6 +3744,7 @@ function getPriorityActions(s, pid) {
     zonePlayables(s, pid).forEach(z => { if (isInstantFor(s, p, z.c)) acts.push(...playVariants(s, pid, z.c, -1, true, z.key, z.free)); });
     acts.push(...powerVariants(s, pid, true));
     p.resources.forEach((r, i) => { if (r.faceUp && r.card.type === 'Quest' && !checkQuestCondition(s, p, r)) acts.push({ type: 'COMPLETE_QUEST', resIdx: i, actorId: pid, desc: `Quest: ${r.card.name}` }); });
+    if (OPP_QUEST.length && OPP_QUEST.some(f => f(s, pid))) foePids(s, pid).forEach(o => getPlayer(s, o).resources.forEach((r, i) => { if (r.faceUp && r.card.type === 'Quest' && !checkQuestCondition(s, p, r)) acts.push({ type: 'COMPLETE_QUEST', resIdx: i, qpid: o, actorId: pid, desc: `Quest: ${r.card.name}` }); }));
     questZoneList(s, pid).forEach(e => { if (!checkQuestCondition(s, p, { card: e.c, faceUp: true, zone: e.zone })) acts.push({ type: 'COMPLETE_QUEST_ZONE', uid: e.uid, actorId: pid, desc: `Quest: ${e.c.name}` }); });
     return acts;
 }
@@ -3748,7 +3776,8 @@ function aiBadTargets(s, pid, slots, tg, helpful) {
     const enemyOnField = u => { const l = locate(s, u); return !!l && isFoePid(s, pid, l.pid) && isInPlayZone(l.zone); };
     return slots.some((sl, i) => sl && ((sl.harm === true && sl.side !== 'friendly' && (tg[i] || []).some(own)) || (helpful && sl.harm === false && sl.side !== 'enemy' && (tg[i] || []).some(enemyOnField))));
 }
-function playVariants(s, pid, c, idx, instantOnly, gyUid, free) {
+function playVariants(s, pid, c, idx, instantOnly, gyUid, free) { return withPayFor(c, () => playVariants0(s, pid, c, idx, instantOnly, gyUid, free)); }
+function playVariants0(s, pid, c, idx, instantOnly, gyUid, free) {
     const out = [];
     const p = getPlayer(s, pid);
     if (canPlayCard(s, pid, c, free ? { free: true } : {})) return out;
@@ -3776,7 +3805,7 @@ function playVariants(s, pid, c, idx, instantOnly, gyUid, free) {
                 // … ebenso reine Verstärkungen ohne Anhang (Sudden Reversal "+4 ATK while defending" spielte die KI auf einen
                 // gegnerischen Verteidiger – fand der Detektor für dumme KI-Fehler); Kräfte prüfen das schon (powerVariants)
                 if (!c.attach && !isHuman(s, pid) && AI_BUFF_TEXT.test(c.text || '') && !AI_HARM_TEXT.test(c.text || '') && aiBadTargets(s, pid, slots, tg, true)) continue;
-                const act = { type: 'PLAY_CARD', handIdx: idx, x, mode, targets: tg, actorId: pid, desc: `${c.name}${gyUid ? (String(gyUid).startsWith('deck:') ? tr(' (vom Deck)') : p.resources.some(r => r.card.uid === gyUid) ? tr(' (aus der Ressourcenreihe)') : tr(' (aus dem Friedhof)')) : ''}${x !== undefined ? ' X=' + x : ''}${tg.flat().length ? ' → ' + tg.flat().map(u => nameOf(s, u)).join(', ') : ''}` };
+                const act = { type: 'PLAY_CARD', handIdx: idx, x, mode, targets: tg, actorId: pid, desc: `${c.name}${gyUid ? (String(gyUid).startsWith('deck:') ? tr(' (vom Deck)') : p.resources.some(r => r.card.uid === gyUid) ? tr(' (aus der Ressourcenreihe)') : allPl(s).some(o => o.id !== pid && o.hand.some(x => x.uid === gyUid)) ? tr(' (aus gegnerischer Hand)') : tr(' (aus dem Friedhof)')) : ''}${x !== undefined ? ' X=' + x : ''}${tg.flat().length ? ' → ' + tg.flat().map(u => nameOf(s, u)).join(', ') : ''}` };
                 if (gyUid) act.gyUid = gyUid;
                 out.push(act);
             }
@@ -3869,6 +3898,7 @@ function getLegalActions(s, pid) {
         });
     }
     p.resources.forEach((r, i) => { if (r.faceUp && r.card.type === 'Quest' && !checkQuestCondition(s, p, r)) acts.push({ type: 'COMPLETE_QUEST', resIdx: i, actorId: pid, desc: `Quest: ${r.card.name}` }); });
+    if (OPP_QUEST.length && OPP_QUEST.some(f => f(s, pid))) foePids(s, pid).forEach(o => getPlayer(s, o).resources.forEach((r, i) => { if (r.faceUp && r.card.type === 'Quest' && !checkQuestCondition(s, p, r)) acts.push({ type: 'COMPLETE_QUEST', resIdx: i, qpid: o, actorId: pid, desc: `Quest: ${r.card.name}` }); }));
     questZoneList(s, pid).forEach(e => { if (!checkQuestCondition(s, p, { card: e.c, faceUp: true, zone: e.zone })) acts.push({ type: 'COMPLETE_QUEST_ZONE', uid: e.uid, actorId: pid, desc: `Quest: ${e.c.name}` }); });
     const seen = new Set();
     p.hand.forEach((c, i) => { if (seen.has(c.id)) return; seen.add(c.id); acts.push(...playVariants(s, pid, c, i, false)); });

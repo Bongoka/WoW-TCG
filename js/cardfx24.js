@@ -191,7 +191,6 @@ Object.assign(CARD_ISSUES, {
     23159: 'Noch nicht umgesetzt (setgen).',   // Siamat, Lord of the South Wind
     23160: 'Noch nicht umgesetzt (setgen).',   // Sand Scarab
     23161: 'Noch nicht umgesetzt (setgen).',   // Aggra
-    23162: 'Noch nicht umgesetzt (setgen).',   // Harrison Jones
     23163: 'Noch nicht umgesetzt (setgen).',   // White Camel
     23164: 'Noch nicht umgesetzt (setgen).',   // Anraphet's Regalia
     23165: 'Noch nicht umgesetzt (setgen).',   // Bulwark of the Primordial Mound
@@ -734,8 +733,27 @@ FX[23161] = { enter: (s, c, pid) => trig(s, { id: 23161, k: 'go', a: { pid, uid:
     k: { go: (s, a) => pickN15(s, a.pid, tr('Aggra: Schlüsselwörter wählen'), 'Aggra', [{ label: 'Assault 4', v: 'assault', ai: 3 }, { label: 'Elusive', v: 'elusive', ai: 4 }, { label: 'Mend 4', v: 'mend', ai: 2 }, { label: 'Untargetable', v: 'untargetable', ai: 3 }], 2, '23161:set', a),
         set: (s, a, list) => { const c = findCharacter(s, a.uid); if (c) c.aggra24 = list || []; } } };
 // Harrison Jones: zu Zugbeginn eigene Fähigkeit/Ausrüstung und gegnerische Karte gleichen Typs tauschen – Kontrollwechsel von Fähigkeiten/Ausrüstung kennt die Engine nicht
-CARD_ISSUES[23162] = 'Harrison Jones: Kontrolltausch von Fähigkeiten und Ausrüstung fehlt (die Engine kann nur Allies die Seite wechseln lassen). Spielt sich wie ein Ally ohne Text.';
-FX[23162] = {};
+// Harrison Jones: zu deinem Zugbeginn eigene Ziel-Fähigkeit oder -Ausrüstung, dann gegnerische Ziel-Karte, die einen Kartentyp mit ihr teilt
+// (CR 300.1/300.1c: Ability oder Equipment – Waffe, Rüstung und Item sind alle Equipment; Totems sind Fähigkeiten); Kontrolle tauschen.
+// Kontrolle folgt der Zone (ctrlOf): Ausrüstung wechselt in die Heldenreihe des anderen, Fähigkeiten in dessen ongoing (Anhänge bleiben angehängt).
+// Zu viele Waffen/Plätze danach: Zustandsprüfung „Welche Karte willst du behalten?“ (CR 414.3)
+const kind24 = c => !c ? null : isEquip(c) ? 'Equipment' : (c.type === 'Ability' || c.isTotem) ? 'Ability' : null;
+function moveCtrl24(s, c, toPid) {
+    const l = locate(s, c.uid); if (!l || l.pid === toPid) return; const from = me(s, l.pid), to = me(s, toPid);
+    if (l.zone === 'party') { changeControl(s, c, toPid); return; }                                         // Totem
+    if (l.zone === 'equip') { const arr = from.hero.weapons.includes(c) ? from.hero.weapons : from.hero.armors; arr.splice(arr.indexOf(c), 1); (c.type === 'Weapon' ? to.hero.weapons : to.hero.armors).push(c); }
+    else if (l.zone === 'ongoing') { from.ongoing.splice(from.ongoing.indexOf(c), 1); (to.ongoing = to.ongoing || []).push(c); }
+    else return;
+    c.joinedTurn = s.turn; L(s, tr`🔀 ${c.name}`, '', toPid); if (isFoePid(s, l.pid, toPid)) msAdd(s, toPid, 'steal');
+}
+const hjCands24 = (s, pid, side, k) => targetCands(s, pid, { ability: true, equipment: true, side }).filter(u => { const c = findCharacter(s, u); return kind24(c) && (!k || kind24(c) === k); });
+FX[23162] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 23162, k: 'mine', a: { pid, uid: c.uid } }); } },
+    k: { mine: (s, a) => { const l = hjCands24(s, a.pid, 'friendly'); if (!l.length) return;
+            mustPick(s, a.pid, tr('Harrison Jones: eigene Fähigkeit oder Ausrüstung zum Tauschen (Ziel)'), 'Harrison Jones', l, '23162:opp', a, u => -cardValue(s, findCharacter(s, u))); },
+        opp: (s, a, v) => { const m = v && findCharacter(s, v); if (!m) return; const l = hjCands24(s, a.pid, 'enemy', kind24(m)); if (!l.length) return;
+            mustPick(s, a.pid, tr`Harrison Jones: gegnerische Karte zum Tausch gegen ${m.name} (Ziel)`, 'Harrison Jones', l, '23162:swap', { ...a, mine: v }, u => cardValue(s, findCharacter(s, u))); },
+        swap: (s, a, v) => { const m = findCharacter(s, a.mine), o = v && findCharacter(s, v); if (!m || !o) return; const mp = ctrlOf(s, m), op = ctrlOf(s, o);
+            if (mp !== a.pid || !op || !isFoePid(s, mp, op)) return; moveCtrl24(s, m, op); moveCtrl24(s, o, mp); } } };
 // White Camel: legst du eine Ressource offen, hat er in diesem Zug +3 ATK und Sentinel
 FX[23163] = { on: { resFaceUp: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 23163, k: 'go', a: { uid: c.uid } }); } },
     k: { go: (s, a) => { const c = findCharacter(s, a.uid); if (c) { addTM(c, { k: 'atk', v: 3, turn: s.turn }); addTM(c, { k: 'sentinel', turn: s.turn }); } } } };

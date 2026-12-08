@@ -927,8 +927,17 @@ FX[25177] = { on: onStart26(25177),
     powers: [actPow('atiesh', tr('Entfernte Karten nutzen'), { basic: true, resolve: (s, it, src) => { const c = src || findCharacter(s, it.src); if (!c) return; const l = atiesh26(s, c);
         tok26(s, it.pl, 'raven', l.filter(x => isAllyCard(CARDS[x.id] || x)).length);
         const ab = l.filter(x => (CARDS[x.id] || x).type === 'Ability').length; if (ab) q(s, { op: 'call', k: '25177:heal', a: { pid: it.pl, n: ab } });
-        const eq = l.filter(x => isEquip(CARDS[x.id] || x)).length; for (let i = 0; i < eq; i++) opposingChars(s, it.pl).filter(h => h.type === 'Hero').forEach(h => heroDmg(s, it.pl, h.uid, 1, 'Arcane')); } })] };
-CARD_ISSUES[25177] = 'Atiesh: die zweite Kraft „[Basic] (12), Destroy Atiesh >>> You may play any number of cards removed this way without paying their costs“ fehlt – beliebig viele Karten nacheinander während einer Auflösung kostenlos spielen kann die Engine nicht. Die übrigen Kräfte wirken.';
+        const eq = l.filter(x => isEquip(CARDS[x.id] || x)).length; for (let i = 0; i < eq; i++) opposingChars(s, it.pl).filter(h => h.type === 'Hero').forEach(h => heroDmg(s, it.pl, h.uid, 1, 'Arcane')); } }),
+        // Zweite Kraft: Atiesh als Kosten zerstören (Liste der entfernten Karten vorher merken), dann nacheinander je eine Karte sofort ohne Kosten
+        // spielen (wie Warp über den auflösenden Link; die nächste Wahl erst, wenn die vorige Karte auf der Kette liegt – Warteschlange vorne)
+        { key: 'atiesh2', label: tr('Atiesh zerstören: entfernte Karten ohne Kosten spielen'), cost: 12, basic: true,
+            payExtra: (s, it, src) => { it.ati26 = (src.atiesh26 || []).slice(); if (!destroy(s, src)) return abortPrep(s, tr('Atiesh kann nicht zerstört werden')); finishPrep(s); },
+            resolve: (s, it) => q(s, { op: 'call', k: '25177:play', a: { pid: it.pl, uids: it.ati26 || [] } }) }] };
+FX[25177].k.play = (s, a) => { const l = a.uids.map(u => locate(s, u)).filter(x => x && x.zone === 'removed' && !canPlayImmediately(s, a.pid, x.c, { free: true })).map(x => x.c); if (!l.length) return;
+    ask(s, { pid: a.pid, prompt: tr('Atiesh: Welche so entfernte Karte ohne Kosten spielen?'), src: 'Atiesh, Greatstaff of the Guardian',
+        opts: [...l.map(c => ({ label: c.name, v: c.uid, card: c.uid, ai: 1 + (c.cost || 0) })), { label: tr('Fertig'), v: '__done', ai: 0 }], k: '25177:pick', a }); };
+FX[25177].k.pick = (s, a, v) => { if (!v || v === '__done') return; const l = locate(s, v); if (!l || l.zone !== 'removed') return; const o = me(s, l.pid); o.removed.splice(o.removed.indexOf(l.c), 1);
+    playImmediately(s, a.pid, l.c, { free: true, fromRfg: l.pid }); q(s, { op: 'call', k: '25177:play', a: { ...a, uids: a.uids.filter(u => u !== v) } }); };
 // Bloodfire Greatstaff: (3), [Activate] >>> Ziel-Ally erschöpfen
 FX[25178] = { powers: [actPow('bfg', tr('Ziel-Ally erschöpfen'), { cost: 3, slots: slotAlly(tr('Ziel-Ally'), true), resolve: (s, it) => { const t = T1(s, it); if (t) exhaust(s, t); } })] };
 // Moroes' Lucky Pocket Watch: (2), [Activate] >>> oberste Karte aufdecken; das nächste Mal in diesem Zug Schaden an deinem Helden um deren Kosten verhindern

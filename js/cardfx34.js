@@ -38,7 +38,6 @@ FX[33158] = {};   // Torrid Abyssal
 // ================================================================ Paket M (Claude): neue Mechaniken – Warp, Master Heroes, Kopien, Portal-Änderungen …
 Object.assign(CARD_ISSUES, {
     33001: 'Fehlt: einen Master Hero als Ally ins Spiel bringen (die Engine kennt Master Heroes nur als Helden).',   // Medivh the Prophet
-    33002: 'Fehlt: Karten aus gegnerischen Händen spielen und offene Gegnerhände (keine Engine-Unterstützung).',   // Kil'jaeden the Deceiver
     33004: 'Noch nicht umgesetzt (setgen).',   // Howling Blast
     33008: 'Noch nicht umgesetzt (setgen).',   // Will from Beyond
     33011: 'Noch nicht umgesetzt (setgen).',   // Lunar Barrage
@@ -1144,3 +1143,12 @@ ATTACK_GY.push((s, att) => att.id === 33142 && active(s, att) ? 2 : 0);
 // Bloodmage Kael'thas: (1) >>> in diesem Zug Karten aus der eigenen Ressourcenreihe spielen (Kosten normal; engine.js RES_PLAY)
 FX[33162] = { powers: [{ key: 'kael', label: tr('In diesem Zug Karten aus der Ressourcenreihe spielen'), cost: 1, resolve: (s, it) => addPE(s, it.pl, { k: 'resPlay33' }) }] };
 RES_PLAY.push((s, pid, c) => pes(s, pid, 'resPlay33').length > 0 && me(s, pid).resources.some(r => r.card === c));
+
+// Kil'jaeden the Deceiver (Master Hero): zu deinem Zugbeginn zieht jeder Spieler eine Karte; Gegner spielen mit offener Hand und können in
+// deinem Zug keine Karten spielen; in deinem Zug darfst du Karten aus gegnerischen Händen spielen (Kosten normal; engine.js OPP_HAND_PLAY)
+const kilPids34 = s => allPl(s).filter(p => !p.out && p.hero.id === 33002 && active(s, p.hero)).map(p => p.id);
+FX[33002] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid && c === me(s, pid).hero) trig(s, { id: 33002, k: 'draw', a: { pid } }); } },
+    k: { draw: (s) => turnOrder(s).map(i => me(s, i)).filter(p => !p.out).forEach(p => drawCards(s, p, 1)) } };
+{ const hr0 = handRevealed; handRevealed = function (s, ownerPid) { return hr0(s, ownerPid) || kilPids34(s).some(k => isFoePid(s, k, ownerPid)); }; }
+PLAY_BLOCK14.push((s, pid) => kilPids34(s).some(k => k === s.activePlayer && isFoePid(s, k, pid)) ? tr("Kil'jaeden: In seinem Zug können Gegner keine Karten spielen") : null);
+OPP_HAND_PLAY.push((s, pid, owner) => s.activePlayer === pid && kilPids34(s).includes(pid) && isFoePid(s, pid, owner));

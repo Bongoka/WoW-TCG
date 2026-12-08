@@ -158,13 +158,15 @@ function renderResourceTray(player, containerId, isHuman) {
             }
             // Quest abschließen und Kräfte der Quest selbst (Gurok the Usurper) bzw. verliehene Kräfte (Invocation) – vorher bot der
             // Klick nur das Abschließen an, Guroks Kraft war für den Menschen nicht erreichbar
-            const canDone = isHuman && (canMain() || canInstant()) && !validateAction(G, { type: 'COMPLETE_QUEST', resIdx: idx }, 1);
+            // Toshe Chaosrender: gegnerische Quest abschließen (qpid = Besitzer)
+            const qAct = isHuman ? { type: 'COMPLETE_QUEST', resIdx: idx } : { type: 'COMPLETE_QUEST', resIdx: idx, qpid: player.id };
+            const canDone = (isHuman || (player.id !== 1 && OPP_QUEST.length > 0)) && (canMain() || canInstant()) && !validateAction(G, qAct, 1);
             const pows = isHuman && r.card.type !== 'Location' ? cardActions(r.card) : [];
-            if (canDone || pows.length) {
+            if ((canDone && !isHuman) || ((canDone || pows.length) && isHuman)) {
                 // Leuchten nur, wenn es etwas bringt: Belohnung ohne Wirkung (Finkle Einhorn ohne passenden Ally) bleibt klickbar, leuchtet aber nicht
                 if (pows.length || !questRewardIdle(G, player.id, r)) { wrap.classList.add("quest-ready"); cardNode.classList.add("can-act"); }   // Rand sitzt auf der Karte und dreht beim Erschöpfen mit
                 if (canDone && qc && qc.costNow < qc.costBase) cardNode.classList.add('cost-down');   // verbilligte Quest: grün wie günstigere Handkarten
-                const opts = [...(canDone ? [{ label: tr('Quest abschließen'), cls: 'success', run: () => humanAct({ type: 'COMPLETE_QUEST', resIdx: idx }) }] : []), ...pows];
+                const opts = [...(canDone ? [{ label: tr('Quest abschließen'), cls: 'success', run: () => humanAct(qAct) }] : []), ...pows];
                 wrap.title = opts.length === 1 ? (canDone ? tr("Klicken: Quest abschließen") : opts[0].label) : tr("Klicken: Quest abschließen oder Kraft nutzen");
                 wrap.onclick = () => { if (opts.length === 1) { opts[0].run(); return; }
                     openDecisionModal(r.card.name, tr('Was möchtest du tun?'), [...opts.map(o => ({ label: o.label, cls: o.cls || '', action: o.run })), { label: tr('Abbrechen'), action: () => {} }]); };
@@ -598,6 +600,8 @@ function render() {
         wrapper.style.zIndex = i;
         if (G.gameOver || (G.spectate && !(G.humans && G.humans.length)) || (typeof handRevealed === 'function' && handRevealed(G, top.id))) {   // Mind Vision: Hand offen; Spielende und Zuschauen (nur CPU): Gegnerhand aufdecken
             const node = createCardDOM(top.hand[i], false); node.classList.add('opp-hand-card-img'); wrapper.appendChild(node);
+            const hk = top.hand[i].uid;                                                       // Kil'jaeden: Karte aus der gegnerischen Hand spielen
+            if (OPP_HAND_PLAY.length && !validateAction(G, { type: 'PLAY_CARD', handIdx: -1, gyUid: hk }, 1)) { node.classList.add('can-act'); wrapper.style.cursor = 'pointer'; wrapper.title = tr('Klicken: diese Karte spielen'); wrapper.onclick = () => humanAct({ type: 'PLAY_CARD', handIdx: -1, gyUid: hk }); }
         } else { const img = document.createElement("img"); img.src = "cards/Card Back.png"; img.className = "opp-hand-card-img"; wrapper.appendChild(img); }
         th.appendChild(wrapper);
     }
@@ -2988,7 +2992,7 @@ function decisionContext(d) {
 function priorityChoices() {
     const seen = new Set(), out = [];
     for (const a of getPriorityActions(G, 1)) {
-        if (a.type === 'PLAY_CARD' && a.gyUid && (String(a.gyUid).startsWith('deck:') || G.p1.resources.some(r => r.card.uid === a.gyUid))) {
+        if (a.type === 'PLAY_CARD' && a.gyUid && (String(a.gyUid).startsWith('deck:') || G.p1.resources.some(r => r.card.uid === a.gyUid) || allPl(G).some(o => o.id !== 1 && o.hand.some(c => c.uid === a.gyUid)))) {
             if (seen.has(a.gyUid)) continue; seen.add(a.gyUid); const o = zonePlayOpts(a.gyUid)[0]; if (!o) continue;
             out.push({ card: o.card, caption: o.label.replace(o.card.name, '').trim(), run: o.run });
         } else if (a.type === 'PLAY_CARD') {
@@ -2999,8 +3003,8 @@ function priorityChoices() {
             const c = findCharacter(G, a.srcUid), pw = c && getPower(G, c, a.key); if (!c || !pw) continue;
             out.push({ card: c, caption: `${pw.flip ? '' : ''}${pw.label}${pw.cost ? ` (${pw.cost})` : ''}`, run: () => humanAct({ type: 'ACTIVATE', srcUid: a.srcUid, key: a.key }) });
         } else if (a.type === 'COMPLETE_QUEST') {
-            const r = G.p1.resources[a.resIdx]; if (!r || seen.has(r.card.uid)) continue; seen.add(r.card.uid);
-            out.push({ card: r.card, caption: tr('Quest abschließen'), run: () => humanAct({ type: 'COMPLETE_QUEST', resIdx: a.resIdx }) });
+            const r = questResOf(G, G.p1, a); if (!r || seen.has(r.card.uid)) continue; seen.add(r.card.uid);
+            out.push({ card: r.card, caption: tr('Quest abschließen'), run: () => humanAct({ type: 'COMPLETE_QUEST', resIdx: a.resIdx, ...(a.qpid ? { qpid: a.qpid } : {}) }) });
         } else if (a.type === 'COMPLETE_QUEST_ZONE') {                                     // Set drums: aus Hand, Friedhof oder vom Deck
             const e = questZoneList(G, 1).find(x => x.uid === a.uid); if (!e || seen.has(a.uid)) continue; seen.add(a.uid);
             out.push({ card: e.c, caption: tr('Quest abschließen (wird entfernt)'), run: () => humanAct({ type: 'COMPLETE_QUEST_ZONE', uid: a.uid }) });

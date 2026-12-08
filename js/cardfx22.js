@@ -1146,8 +1146,9 @@ FX[21221] = fxMix(onEnter(21221, 'go'), { powers: [
 // Toshe Chaosrender: Gegner können keine Quests abschließen; +1/+1 je gegnerischer verdeckter Ressource
 const toshe22 = (s, src, sp, c) => c.uid === src.uid ? foePids(s, sp).reduce((n, i) => n + me(s, i).resources.filter(r => !r.faceUp).length, 0) : 0;
 FX[21222] = { aura: { noQuest: (s, src, sp, pid) => isFoePid(s, sp, pid), atk: toshe22, hp: toshe22 } };
+// "You can complete opposing quests. (You get the rewards.)" – engine.js OPP_QUEST (COMPLETE_QUEST mit qpid)
+OPP_QUEST.push((s, pid) => me(s, pid).allies.some(a => a.id === 21222 && active(s, a) && ctrlOf(s, a) === pid));
 for (let id = 21177; id <= 21222; id++) if (FX[id] && CARD_ISSUES[id]) delete CARD_ISSUES[id];
-CARD_ISSUES[21222] = 'Toshe Chaosrender: „You can complete opposing quests“ fehlt – gegnerische Quests abschließen braucht eine eigene Bedienung. Umgesetzt: Gegner können keine Quests abschließen, +1/+1 je gegnerischer verdeckter Ressource.';
 CARD_ISSUES[21215] = 'Ozumat: löst nur aus, wenn er beim Spielen einer Karte oder Kraft als Ziel gewählt wird – nicht bei ausgelösten Effekten, die ihr Ziel erst beim Auflösen wählen.';
 
 // ---------------------------------------------------------------- Ausrüstung (223–253)

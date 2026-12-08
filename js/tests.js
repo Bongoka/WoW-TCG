@@ -4106,6 +4106,50 @@ function runRuleTests() {
         assert(!p3.deck.includes(33022) && p3.graveyard.some(c => c.id === 33022) && dmg(s3) >= d3 + 5, `Echoes: Warp nicht gespielt (${dmg(s3) - d3} Schaden)`);   // Allies mit Eintritts-Schaden kommen dazu
         assert(!p3.deck.some(id => CARDS[id].type === 'Ally') && p3.allies.length >= al3, 'Echoes: Allies nicht ins Spiel gebracht');
     });
+    test(325, "Toshe Chaosrender (gegnerische Quest abschließen, Belohnung für dich), Atiesh (zerstören: so entfernte Karten ohne Kosten spielen), Malorne (Friedhof ins Deck, beliebig viele Karten ohne Kosten spielen)", () => {
+        // Toshe: Archival Purposes (Pay (4) >>> Karte ziehen) in der Reihe des Gegners – du zahlst, ziehst; die Quest wird verdeckt
+        const s = fresh(); P(s, 1).resources = []; res(s, 1, 4); put(s, 1, 21222); P(s, 2).resources = []; res(s, 2, 1, 24232); const h0 = P(s, 1).hand.length, h2 = P(s, 2).hand.length;
+        const qa = getLegalActions(s, 1).find(x => x.type === 'COMPLETE_QUEST' && x.qpid === 2); assert(qa, 'Toshe: gegnerische Quest nicht abschließbar'); act(s, qa, 1);
+        assert(P(s, 1).hand.length === h0 + 1 && P(s, 2).hand.length === h2 && !P(s, 2).resources[0].faceUp && getReadyRes(P(s, 1)) === 0,
+            `Toshe: Hand ${P(s, 1).hand.length - h0}/${P(s, 2).hand.length - h2}, Quest offen=${P(s, 2).resources[0].faceUp}, bereit ${getReadyRes(P(s, 1))}`);
+        const s1 = fresh(); res(s1, 1, 4); P(s1, 2).resources = []; res(s1, 2, 1, 24232);
+        assert(!getLegalActions(s1, 1).some(x => x.type === 'COMPLETE_QUEST' && x.qpid), 'Toshe: gegnerische Quest ohne Toshe abschließbar');
+        // Atiesh: zwei so entfernte Kor Cindervein → nach (12) und Zerstören beide ohne weitere Kosten im Spiel
+        const s2 = fresh(); P(s2, 1).resources = []; res(s2, 1, 12); P(s2, 1).allies = []; P(s2, 1).hero.weapons = []; const at = put(s2, 1, 25177);
+        const r1 = makeCardInst(192, false, 1), r2 = makeCardInst(192, false, 1); P(s2, 1).removed = [r1, r2]; at.atiesh26 = [r1.uid, r2.uid];
+        const pa = getLegalActions(s2, 1).find(x => x.type === 'ACTIVATE' && x.srcUid === at.uid && x.key === 'atiesh2'); assert(pa, 'Atiesh: zweite Kraft nicht nutzbar'); act(s2, pa, 1);
+        assert(P(s2, 1).allies.filter(c => c.id === 192).length === 2 && !P(s2, 1).hero.weapons.length && P(s2, 1).graveyard.some(c => c.id === 25177),
+            `Atiesh: ${P(s2, 1).allies.filter(c => c.id === 192).length} von 2 Karten gespielt, Atiesh zerstört=${!P(s2, 1).hero.weapons.length}`);
+        // Malorne (Held): Murloc Coastrunner im Friedhof (1) und Deck (2) → nach (20) alle drei ohne Kosten gespielt; Füllkarten (Quests, nicht spielbar) bleiben
+        // (ohne Füllkarten hört die KI zu Recht auf: ein leeres Deck verliert beim nächsten Ziehen)
+        const s3 = fresh(); const p3 = P(s3, 1), mh = makeCardInst(24001, false, 1); mh.weapons = []; mh.armors = []; p3.hero = mh;
+        p3.resources = []; res(s3, 1, 20); p3.allies = []; p3.deck = [...Array(10).fill(24232), 21188, 21188]; p3.graveyard = [makeCardInst(21188, false, 1)];
+        const ma = getLegalActions(s3, 1).find(x => x.type === 'ACTIVATE' && x.key === 'mal3'); assert(ma, 'Malorne: dritte Kraft nicht nutzbar'); act(s3, ma, 1);
+        assert(p3.allies.filter(c => c.id === 21188).length === 3 && p3.deck.length === 10 && !p3.graveyard.length,
+            `Malorne: ${p3.allies.filter(c => c.id === 21188).length} von 3 gespielt, Deck ${p3.deck.length}, Friedhof ${p3.graveyard.length}`);
+        // Harrison Jones: eigene Waffe gegen gegnerische Rüstung (beide Equipment, CR 300.1) tauschen; eine Fähigkeit wäre kein gültiger Tauschpartner
+        const s4 = fresh(); const p4 = P(s4, 1), o4 = P(s4, 2); p4.hero.weapons = []; p4.hero.armors = []; o4.hero.weapons = []; o4.hero.armors = []; o4.ongoing = [];
+        const hj = put(s4, 1, 23162), w4 = put(s4, 1, 23187), a4 = put(s4, 2, 23169);
+        trig(s4, { id: 23162, k: 'mine', a: { pid: 1, uid: hj.uid } }); flushBatch(s4); process(s4); autoResolve(s4);
+        assert(o4.hero.weapons.includes(w4) && p4.hero.armors.includes(a4) && ctrlOf(s4, w4) === 2 && ctrlOf(s4, a4) === 1, 'Harrison Jones: Ausrüstung nicht getauscht');
+        assert(kind24(CARDS[24064]) === 'Ability' && kind24(CARDS[23187]) === 'Equipment' && kind24(CARDS[23169]) === 'Equipment', 'Harrison Jones: Kartentypen falsch');
+        // Kil'jaeden (Held): gegnerische Hand offen, Gegner spielt in deinem Zug nichts; du spielst Kor Cindervein aus seiner Hand (Kosten normal,
+        // Fraktion egal – CR 100.2 ist eine Deckbau-Regel); zu deinem Zugbeginn zieht jeder Spieler eine Karte
+        const s5 = fresh(); const p5 = P(s5, 1), o5 = P(s5, 2), kj = makeCardInst(33002, false, 1); kj.weapons = []; kj.armors = []; p5.hero = kj;
+        p5.resources = []; res(s5, 1, 3); p5.allies = []; const kc = makeCardInst(192, false, 2); o5.hand = [kc];
+        assert(handRevealed(s5, 2) && !handRevealed(s5, 1), "Kil'jaeden: Hand nicht offen");
+        assert(playBlocked(s5, 2, kc), "Kil'jaeden: Gegner darf in seinem Zug spielen");
+        const ka = getLegalActions(s5, 1).find(x => x.type === 'PLAY_CARD' && x.gyUid === kc.uid); assert(ka, "Kil'jaeden: Karte aus gegnerischer Hand nicht spielbar"); act(s5, ka, 1);
+        assert(p5.allies.includes(kc) && !o5.hand.length && getReadyRes(p5) === 0, "Kil'jaeden: Karte nicht gespielt");
+        const n1 = p5.hand.length, n2 = o5.hand.length; trig(s5, { id: 33002, k: 'draw', a: { pid: 1 } }); flushBatch(s5); process(s5); autoResolve(s5);
+        assert(p5.hand.length === n1 + 1 && o5.hand.length === n2 + 1, "Kil'jaeden: nicht jeder Spieler hat gezogen");
+        // Arcane Potency: zahlt (1) für eine Fähigkeit (Evocation), nicht für einen Ally; dabei wird sie erschöpft
+        const s6 = fresh('alliance_mage'); const p6 = P(s6, 1); p6.resources = []; p6.ongoing = []; const ap = put(s6, 1, 24022);
+        const ev = makeCardInst(1050, false, 1), al = makeCardInst(21188, false, 1); p6.hand = [ev, al];
+        assert(getReadyRes(p6) === 0 && !canPlayCard(s6, 1, ev) && canPlayCard(s6, 1, al), `Arcane Potency: Fähigkeit ${canPlayCard(s6, 1, ev)} / Ally ${canPlayCard(s6, 1, al)}`);
+        const ea = getLegalActions(s6, 1).find(x => x.type === 'PLAY_CARD' && x.handIdx === 0); assert(ea, 'Arcane Potency: Evocation nicht spielbar'); act(s6, ea, 1);
+        assert(ap.exhausted && p6.ongoing.some(c => c.id === 1050), 'Arcane Potency: nicht als Zahler erschöpft oder Evocation nicht im Spiel');
+    });
     test(323, "Karten oben vom Deck / aus der Ressourcenreihe spielen: The Caverns of Time (Kosten normal, nur solange die Karte oben liegt), Jingling Bell (ohne Kosten), Lor'themar Theron (gegnerische oberste Karte im eigenen Zug, offen), Bloodmage Kael'thas (Ressourcenreihe)", () => {
         const deckAct = (s, o) => getLegalActions(s, 1).find(x => x.type === 'PLAY_CARD' && x.gyUid === 'deck:' + o);
         // The Caverns of Time: Belohnung → Kor Cindervein (3) oben spielbar, mit Kosten; nach dem Ziehen nicht mehr

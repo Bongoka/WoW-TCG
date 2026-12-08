@@ -53,7 +53,6 @@ FX[24223] = {};   // Axe of the Tauren Chieftains
 
 // ---------------------------------------------------------------- von Hand umzusetzen (siehe Bericht)
 Object.assign(CARD_ISSUES, {
-    24001: 'Noch nicht umgesetzt (setgen).',   // Malorne the White Stag
     24002: 'Noch nicht umgesetzt (setgen).',   // Beyond the Grave
     24003: 'Noch nicht umgesetzt (setgen).',   // Crushing Death
     24004: 'Noch nicht umgesetzt (setgen).',   // Death's Decree
@@ -74,7 +73,6 @@ Object.assign(CARD_ISSUES, {
     24019: 'Noch nicht umgesetzt (setgen).',   // Endure
     24020: 'Noch nicht umgesetzt (setgen).',   // Furious George
     24021: 'Noch nicht umgesetzt (setgen).',   // Skitter
-    24022: 'Noch nicht umgesetzt (setgen).',   // Arcane Potency
     24023: 'Noch nicht umgesetzt (setgen).',   // Arcane Unraveling
     24024: 'Noch nicht umgesetzt (setgen).',   // Conjure Elementals
     24025: 'Noch nicht umgesetzt (setgen).',   // Firestorm
@@ -366,8 +364,7 @@ FX[24021] = { on: { dmg: (s, c, d, pid) => { if (d.src === c.uid && d.combat && 
     k: { ven: (s, a) => { const h = findCharacter(s, a.t); if (h) addCounter(s, h, 'venom', 1); },
         kill: (s, a) => foePids(s, a.pid).forEach(i => { const h = heroOf(s, i); if (((h.counters || {}).venom || 0) >= 3) destroy(s, h); }) } };
 // Arcane Potency: zahlt nur Fähigkeiten – die Engine kennt nur allgemeine Ersatz-Zahler (extraPayers)
-FX[24022] = { entersExhausted: true };
-CARD_ISSUES[24022] = 'Arcane Potency: „can be exhausted to pay the cost of abilities as though it were a resource“ fehlt – die Engine kann zusätzliche Zahler nicht auf Fähigkeiten beschränken. Kommt nur erschöpft ins Spiel.';
+FX[24022] = { entersExhausted: true };   // "can be exhausted to pay the cost of abilities as though it were a resource": engine.js extraPayersBase (PAY_FOR)
 // Arcane Unraveling: Ziel-Fähigkeit unterbrechen und aus dem Spiel entfernen; keine Ongoing-Fähigkeit → darfst sie sofort ohne Kosten spielen
 FX[24023] = { slots: (s, pid) => [{ label: tr('Fähigkeit auf der Kette'), cands: chainCards(s, c => c.type === 'Ability'), harm: true, ai: u => { const i = s.chain.find(x => x.card && x.card.uid === u); return i && isFoePid(s, pid, i.pl) ? 5 : -10; } }],
     resolve: (s, it) => { const u = T(it)[0], x = u && (s.chain || []).find(i => i.card && i.card.uid === u); if (!x || !interruptUid(s, u)) return; x.interruptTo = 'removed'; x.unravel25 = it.pl; } };
@@ -977,11 +974,20 @@ delete CARD_ISSUES[24167];
 FX[24001] = { powers: [{ key: 'mal1', label: tr('1/1-Treant ins Spiel bringen'), cost: 1, basic: true, resolve: (s, it) => tok25(s, it.pl, 'treant') },
     { key: 'mal2', label: tr('Oberste Karte als zusätzliche Ressource'), cost: 2, basic: true,
         canUse: (s, pid) => ownAllies20(s, pid, x => !x.exhausted && !cantExhaust(s, x)).length >= 2 || tr('Du brauchst zwei bereite Allies'),
-        payExtra: (s, it) => q(s, { op: 'call', k: '24001:pick', a: { n: 2 } }), resolve: (s, it) => extraRes16(s, it.pl, { exhausted: true, src: 'Malorne the White Stag' }) }],
+        payExtra: (s, it) => q(s, { op: 'call', k: '24001:pick', a: { n: 2 } }), resolve: (s, it) => extraRes16(s, it.pl, { exhausted: true, src: 'Malorne the White Stag' }) },
+    { key: 'mal3', label: tr('Friedhof ins Deck mischen, beliebig viele Karten ohne Kosten spielen'), cost: 20, basic: true,
+        resolve: (s, it) => { const p = me(s, it.pl); if (p.graveyard.length && !gyLocked(s, p.id)) { p.deck.push(...p.graveyard.filter(c => !c.isToken).map(c => deckId(c))); p.graveyard = []; }
+            p.deck = shuffleDeck(p.deck); L(s, tr`${p.hero.name} mischt den Friedhof ins Deck.`, '', it.pl); q(s, { op: 'call', k: '24001:deck', a: { pid: it.pl } }); } }],
     k: { pick: (s, a) => { const it = s.chainPrep; if (!it) return; if (a.n <= 0) { finishPrep(s); return; } const l = ownAllies20(s, it.pl, x => !x.exhausted && !cantExhaust(s, x));
             if (!l.length) return abortPrep(s, tr('Kein bereiter Ally')); ask(s, { pid: it.pl, prompt: tr`Malorne: eigenen Ally erschöpfen (noch ${a.n})`, src: 'Malorne the White Stag', opts: l.map(x => ({ label: x.name, v: x.uid, ai: x.isToken ? 2 : 1 })), k: '24001:ex', a }); },
-        ex: (s, a, v) => { const c = v && findCharacter(s, v); if (!c) return abortPrep(s, tr('Kein Ally')); exhaust(s, c); q(s, { op: 'call', k: '24001:pick', a: { n: a.n - 1 } }); } } };
-CARD_ISSUES[24001] = 'Malorne the White Stag: die dritte Kraft „(20) >>> Shuffle your graveyard into your deck, then search your deck for any number of cards and play them without paying their costs“ fehlt – beliebig viele Karten nacheinander kostenlos aus dem Deck spielen kann die Engine nicht. Die ersten beiden Kräfte wirken.';
+        ex: (s, a, v) => { const c = v && findCharacter(s, v); if (!c) return abortPrep(s, tr('Kein Ally')); exhaust(s, c); q(s, { op: 'call', k: '24001:pick', a: { n: a.n - 1 } }); },
+        // Je eine Karte aus dem Deck wählen und sofort ohne Kosten spielen (nächste Wahl erst, wenn sie auf der Kette liegt); danach mischen (Suche)
+        deck: (s, a) => { const p = me(s, a.pid), own = p.deckOwner || a.pid; const ids = [...new Set(p.deck)].filter(id => CARDS[id] && !canPlayImmediately(s, a.pid, makeCardInst(id, false, own), { free: true }));
+            if (!ids.length) { p.deck = shuffleDeck(p.deck); return; }
+            ask(s, { pid: a.pid, prompt: tr('Malorne: Welche Karte aus dem Deck ohne Kosten spielen?'), src: 'Malorne the White Stag',
+                opts: [...ids.map(id => ({ label: CARDS[id].name, v: id, card: id, ai: 1 + (CARDS[id].cost || 0) })), { label: tr('Fertig'), v: '__done', ai: 0 }], k: '24001:deckPick', a }); },
+        deckPick: (s, a, v) => { const p = me(s, a.pid); if (!v || v === '__done') { p.deck = shuffleDeck(p.deck); return; } const i = p.deck.lastIndexOf(v); if (i < 0) return; p.deck.splice(i, 1);
+            playImmediately(s, a.pid, makeCardInst(v, false, p.deckOwner || a.pid), { free: true, fromDeck: a.pid }); q(s, { op: 'call', k: '24001:deck', a }); } } };
 // Tabards: [Basic] (3), [Activate] >>> …; (1) weniger je eigenem Ally der Rasse
 const tabard25 = (key, race, label, extra) => ({ powers: [actPow(key, label, { cost: 3, basic: extra.basic !== false, ...extra })],
     aura: { powerCost: (s, src, sp, pid, pw, s2) => s2 && s2.uid === src.uid && pw.key === key && pid === sp ? -ownAllies20(s, sp, c => hasType(c, race)).length : 0 } });

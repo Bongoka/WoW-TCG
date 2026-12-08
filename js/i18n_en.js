@@ -7292,4 +7292,19 @@ var I18N_EN = {
     '🔔 Kling, kling!': '🔔 Jingle, jingle!',
     '👁 Jingling Bell: {0}': '👁 Jingling Bell: {0}',
     'In diesem Zug Karten aus der Ressourcenreihe spielen': 'Play cards from your resource row this turn',
+    // Toshe, Atiesh, Malorne
+    'Gegnerische Quests kannst du nicht abschließen': "You can't complete opposing quests",
+    'Atiesh zerstören: entfernte Karten ohne Kosten spielen': 'Destroy Atiesh: play removed cards without paying their costs',
+    'Atiesh kann nicht zerstört werden': "Atiesh can't be destroyed",
+    'Atiesh: Welche so entfernte Karte ohne Kosten spielen?': 'Atiesh: Which removed card to play without paying its cost?',
+    'Friedhof ins Deck mischen, beliebig viele Karten ohne Kosten spielen': 'Shuffle graveyard into deck, play any number of cards without paying their costs',
+    'Malorne: Welche Karte aus dem Deck ohne Kosten spielen?': 'Malorne: Which card from your deck to play without paying its cost?',
+    // Harrison Jones
+    'Harrison Jones: eigene Fähigkeit oder Ausrüstung zum Tauschen (Ziel)': 'Harrison Jones: target ability or equipment you control to exchange',
+    'Harrison Jones: gegnerische Karte zum Tausch gegen {0} (Ziel)': 'Harrison Jones: target opposing card to exchange for {0}',
+    // Kil'jaeden
+    'Karten aus gegnerischen Händen kannst du gerade nicht spielen': "You can't play cards from opposing hands right now",
+    ' (aus gegnerischer Hand)': ' (from opposing hand)',
+    "Kil'jaeden: In seinem Zug können Gegner keine Karten spielen": "Kil'jaeden: opponents can't play cards during his turn",
+    'Klicken: diese Karte spielen': 'Click: play this card',
 };
