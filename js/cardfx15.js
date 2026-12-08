@@ -167,7 +167,8 @@ EK.pickN15Add = (s, a, v) => q(s, { op: 'call', k: 'E:pickN15', a: { ...a, list:
 // Sammlung = alle Karten des Spiels (wie Ritual of Summoning, Set gladiator)
 const traitorAllies15 = () => Object.values(CARDS).filter(c => !c.isToken && c.type === 'Ally' && c.talentReq === 'Traitor').map(c => c.id);
 FX[3301] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid && c.type === 'Hero' && c.uid === heroOf(s, pid).uid) trig(s, { id: 3301, k: 'ask', a: { pid } }); } },
-    k: { ask: (s, a) => { const ids = collectionOf(s, a.pid, traitorAllies15()); if (!ids.length) return;
+    k: { ask: (s, a) => {
+            const ids = collectionOf(s, a.pid, traitorAllies15()); if (!ids.length) return;
             ask(s, { pid: a.pid, prompt: tr('Illidan Stormrage: Traitor-Ally aus deiner Sammlung ins Spiel bringen?'), src: 'Illidan Stormrage',
                 opts: [{ label: tr('Nein'), v: 0, ai: 0 }, ...ids.map(id => ({ label: CARDS[id].name, v: id, card: id, ai: 1 + (CARDS[id].cost || 0) }))], k: '3301:go', a }); },
         go: (s, a, id) => { if (!id) return; putIntoPlay(s, makeCardInst(id, false, a.pid), a.pid); } } };
@@ -540,7 +541,7 @@ EK.readyGhoul16 = (s, a, u) => { const g = findCharacter(s, u); if (g) readyCard
 FX[3706] = { slots: slotChar(tr('Ziel'), true), resolve: (s, it) => { const t = T(it)[0]; if (t) heroDmg(s, it.pl, t, 3, 'Shadow'); q(s, { op: 'call', k: 'E:readyGhoul16b', a: { pid: it.pl } }); } };
 EK.readyGhoul16b = (s, a) => readyGhoul16(s, a.pid, 'Death Coil');
 // Death Grip: "Ongoing: [Activate] >>> This turn, target opposing hero or ally must attack if able and can attack only your hero if able."
-FX[3707] = { powers: [actPow('grip', tr('Ziel muss angreifen, nur deinen Helden'), { slots: slotChar(tr('Gegnerisches Ziel'), true, { side: 'enemy' }),
+FX[3707] = { powers: [actPow('grip', tr('Ziel muss angreifen, nur deinen Helden'), { offerOppTurn: true, slots: slotChar(tr('Gegnerisches Ziel'), true, { side: 'enemy' }),
     resolve: (s, it) => { const t = T1(s, it); if (!t) return; addTM(t, { k: 'mustAttack', turn: s.turn }); addTM(t, { k: 'attackOnlyUid', uid: heroOf(s, it.pl).uid, turn: s.turn }); } })] };
 // Frost Presence: "Ongoing: Opposing cards and effects must target your hero if able. <p> Your hero has +10 [Health] and Protector."
 FX[3708] = { aura: { mustTarget: (s, src, sp, c, pid) => pid !== sp && c.uid === heroOf(s, sp).uid, hp: (s, src, sp, c) => c.uid === heroOf(s, sp).uid ? 10 : 0,
@@ -883,7 +884,14 @@ onEvt('startOfTurn', (s) => { for (const m of (s.pe || []).filter(x => x.k === '
 // Sayge: "At the start of your turn, remove the top card of target opponent's deck from the game. If it's an ability, ally, or equipment, you may play it this game. (Pay costs as normal.)"
 FX[3992] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 3992, k: 'go', a: { pid } }); } },
     k: { go: (s, a) => { const o = oppPid(s, a.pid); if (playerUntargetable(s, o)) return; const c = dmfRemoveTop(s, a.pid, 'Sayge');
-        if (c && dmfKind(c)) addPE(s, a.pid, { k: 'rfgPlayUid', uid: c.uid, until: 'game' }); } } };
+        if (c && dmfKind(c)) {
+            addPE(s, a.pid, { k: 'rfgPlayUid', uid: c.uid, until: 'game' });
+            // Nutzer: Hinweisfenster mit der entfernten Karte – sonst weiß man nicht, dass sie spielbar ist (sie liegt im Entfernt-Bereich des Gegners)
+            if (isHuman(s, a.pid)) ask(s, { pid: a.pid, src: 'Sayge', auto: false, k: '3992:ok', a: {},
+                prompt: tr`Sayge entfernt ${c.name} aus dem Deck des Gegners. Du darfst die Karte in dieser Partie spielen (Kosten wie normal): im Friedhof des Gegners unter „Aus dem Spiel entfernt“.`,
+                opts: [{ label: tr('Verstanden'), v: 1, card: c.id, ai: 0 }] });
+        } },
+        ok: () => {} } };
 // Silas Darkmoon: "additional ATK equal to the combined ATK of all other allies you control, and additional [Health] equal to the combined [Health] …"
 // Erst nach den Werten der anderen Allies (CR 719.2) – deren ATK/Health samt aller Modifikatoren
 const silasSum = (s, src, sp, f) => { if (src.silas15) return 0; src.silas15 = true; try { return alliesOf(me(s, sp)).filter(x => x !== src).reduce((n, x) => n + f(s, x), 0); } finally { delete src.silas15; } };

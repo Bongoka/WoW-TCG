@@ -611,9 +611,9 @@ FX[4236] = { aura: { allyInstant: (s, src, sp, pid) => pid === sp } };
 // Magistrix Tibrana: übernimmt die sabotierte Fähigkeit und darf sie an einen anderen Helden/Ally hängen
 FX[4237] = { sabotage: 'Attachment', on: { sabotages: (s, c, d, pid) => { if (d.att === c.uid) trig(s, { id: 4237, k: 'take', a: { pid, uid: d.tgt } }); } },
     k: { take: (s, a) => { const t = findCharacter(s, a.uid); const l = locate(s, a.uid); if (!t || !l || l.zone !== 'ongoing') return;
-            const from = me(s, l.pid); from.ongoing.splice(from.ongoing.indexOf(t), 1); me(s, a.pid).ongoing.push(t); L(s, tr`Magistrix Tibrana übernimmt ${t.name}.`, '', a.pid);
+            const from = me(s, l.pid); from.ongoing.splice(from.ongoing.indexOf(t), 1); me(s, a.pid).ongoing.push(t); L(s, tr`Magistrix Tibrana übernimmt ${t.name}.`, '', a.pid); if (CTRL_ATTACH_IDS.includes(t.id)) ctrlAttachApply(s, t);
             mayPick(s, a.pid, tr`Magistrix Tibrana: ${t.name} an einen anderen Helden oder Ally hängen?`, 'Magistrix Tibrana', targetCands(s, a.pid, { char: true }).filter(u => u !== t.attachedTo), '4237:move', a); },
-        move: (s, a, v) => { const t = findCharacter(s, a.uid); if (t && v && findCharacter(s, v)) t.attachedTo = v; } } };
+        move: (s, a, v) => { const t = findCharacter(s, a.uid); if (t && v && findCharacter(s, v)) reattachTo(s, t, v); } } };
 FX[4238] = { sabotage: 'Quest', on: { sabotages: (s, c, d, pid) => { if (d.att === c.uid) trig(s, { id: 4238, k: 'flip', a: { uid: d.tgt } }); } },
     k: { flip: (s, a) => { const l = locate(s, a.uid); if (l && l.zone === 'resource') l.res.faceUp = false; } } };
 FX[4239] = { on: { dmg: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); if (d.combat && d.src === c.uid && t && t.type === 'Ally') trig(s, { id: 4239, k: 'kill', a: { uid: d.tgt } }); } },

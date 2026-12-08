@@ -128,7 +128,7 @@ const oppCardsAny = (s, pid) => targetCands(s, pid, { ally: true, ability: true,
 FX[12036] = { slots: (s, pid) => [{ label: tr('Gegnerische Fähigkeit, Ally oder Ausrüstung'), cands: oppCardsAny(s, pid), harm: true }], resolve: (s, it) => { it.attachTo = T(it)[0]; },
     aura: { noReady: (s, src, sp, c) => c.uid === src.attachedTo },
     powers: [{ key: 'move', label: tr('An andere gegnerische Karte anhängen'), cost: 2, myTurn: true, slots: (s, pid) => [{ label: tr('Gegnerische Fähigkeit, Ally oder Ausrüstung'), cands: oppCardsAny(s, pid), harm: true }],
-        resolve: (s, it) => { const c = findCharacter(s, it.src), t = T(it)[0]; if (c && t && findCharacter(s, t)) c.attachedTo = t; } }] };
+        resolve: (s, it) => { const c = findCharacter(s, it.src), t = T(it)[0]; if (c && t && findCharacter(s, t)) reattachTo(s, c, t); } }] };
 
 // ============================================================================
 // JÄGER (37–43)

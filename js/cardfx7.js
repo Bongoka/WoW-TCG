@@ -46,7 +46,7 @@ FX[5013] = { powers: [flipPow(tr('Eigenen Ally zerstören: Ziel −X Leben'), 2,
     resolve: (s, it) => { const t = T1(s, it); if (t && it.extra.x) addTM(t, { k: 'hp', v: -it.extra.x, turn: s.turn }); } })], k: { pay: payDo((s, c, it) => { it.extra.x = hpOf(s, c); destroy(s, c); }) } };
 FX[5014] = { powers: [flipPow(tr('1 Natur an Held je Quest seines Controllers'), 2, { slots: (s, pid) => [{ label: tr('Ziel-Held'), cands: targetCands(s, pid, { hero: true }), harm: true }],
     resolve: (s, it) => { const t = T1(s, it); if (!t) return; const n = faceUpQuestCount(me(s, ctrlOf(s, t))); if (n) heroDmg(s, it.pl, t.uid, n, 'Nature', { ability: false }); } })] };
-FX[5015] = { powers: [flipPow(tr('Diesen Zug: Gegner zieht → 1 Arkan an seinen Charakter'), 2, { resolve: (s, it) => addPE(s, it.pl, { k: 'oboraMad' }) })] };
+FX[5015] = { powers: [flipPow(tr('Diesen Zug: Gegner zieht → 1 Arkan an seinen Charakter'), 2, { offerAtDraw: true, resolve: (s, it) => addPE(s, it.pl, { k: 'oboraMad' }) })] };
 onEvt('drew', (s, d) => { const o = oppId(s, d.pid); if (pes(s, o, 'oboraMad').length) pushTrig(s, o, 5015, [{ op: 'trig', id: 5015, k: 'ask', a: { pid: o, opp: d.pid } }]); });
 FX[5015].k = { ask: (s, a) => mustPick(s, a.pid, tr('Obora the Mad: 1 Arkanschaden an Ziel des Gegners'), 'Obora the Mad', targetCands(s, a.pid, { char: true, side: 'enemy' }), '5015:do', a),
     do: (s, a, v) => { if (v) heroDmg(s, a.pid, v, 1, 'Arcane', { ability: false }); } };
@@ -298,7 +298,10 @@ FX[5127] = { slots: (s, pid) => [{ label: tr('Eigenes Pet'), cands: targetCands(
 CARDS[5127].xCost = true;
 FX[5129] = { on: { endOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 5129, k: 'ask', a: { pid } }); } },
     k: { ask: (s, a) => mayPick(s, a.pid, tr('Angelista: Ausrüstung auf die Hand ihres Besitzers?'), 'Angelista', targetCands(s, a.pid, { equipment: true }), '5129:do', a), do: (s, a, v) => { const c = v && findCharacter(s, v); if (c) leavePlay(s, c, 'hand', { destroyed: false }); } } };
-FX[5130] = { powers: [{ key: 'antikron', label: tr('2 Schaden auf deinen Helden: Kampfschaden an diesem Ally verhindern'), canUse: (s, pid, src) => (s.battle && isDefUid(s, src.uid)) || tr('Verteidigt nicht'),
+FX[5130] = { powers: [{ key: 'antikron', label: tr('2 Schaden auf deinen Helden: Kampfschaden an diesem Ally verhindern'),
+    // KI-Vorausschau: der Verteidiger nutzt diese Kraft (Kosten nur 2 Schaden auf den Helden), solange sie ihn nicht tötet (engine.js aiLookDefend)
+    aiDefend: (s, pid) => { const h = heroOf(s, pid); return hpOf(s, h) - (h.damage || 0) > 2; },
+    canUse: (s, pid, src) => (s.battle && isDefUid(s, src.uid)) || tr('Verteidigt nicht'),
     selfCost: (s, it) => putDamage(s, heroOf(s, it.pl), 2), resolve: (s, it, src) => { if (!src.gone && s.battle) addTM(src, { k: 'noCombatDmgIn', turn: s.turn, combat: s.battle.id }); } }] };
 FX_GRANT.barous = { label: tr('Natur = ATK verteilen (Barous)'), act: true, resolve: (s, it, src) => { if (!src.gone) divideDamage(s, it.pl, null, src.uid, atkOf(s, src), 'Nature', { ally: true }, 'Barous the Storm Baron'); } };
 FX[5131] = { aura: { grant: (s, src, sp, c) => c.type === 'Ally' && c.atkType === 'Nature' && ctrlOf(s, c) === sp ? ['barous'] : [] } };
@@ -403,7 +406,7 @@ FX[5182] = { on: { attacks: (s, c, d, pid) => { if (d.att === c.uid) trig(s, { i
     k: { ask: (s, a) => mustPick(s, a.pid, tr('Ulrac: Dämon aus deinem Friedhof auf die Hand'), 'Ulrac Bloodshadow', gyCands(s, a.pid, c => isAllyCard(c) && isDemonS7(s, c)), '5182:do', a, u => (findCharacter(s, u) || {}).cost || 0), do: (s, a, v) => { if (v) fromGyToHand(s, v); } } };
 FX[5183] = { aura: { atk: (s, src, sp, c) => { if (c.uid !== src.uid || !s.battle || s.battle.att !== c.uid) return 0; const d = findCharacter(s, s.battle.def); return d && d.type === 'Ally' && !d.exhausted ? 2 : 0; } } };
 FX[5184] = { powers: [{ key: 'fareena', label: tr('Anhang an diesen Ally hängen'), cost: 0, once: 'turn', slots: (s, pid) => [{ label: tr('Ziel-Anhang'), cands: allPl(s).flatMap(p => p.ongoing).filter(o => o.attachedTo && !untargetableBy(s, o, pid)).map(o => o.uid), harm: false }],
-    resolve: (s, it, src) => { const t = T1(s, it); if (t && t.attachedTo && !src.gone) t.attachedTo = src.uid; } }] };
+    resolve: (s, it, src) => { const t = T1(s, it); if (t && t.attachedTo && !src.gone) reattachTo(s, t, src.uid); } }] };
 FX[5185] = { aura: { atk: (s, src, sp, c) => c.type === 'Ally' && ctrlOf(s, c) === sp && !c.exhausted ? 3 : 0, hp: (s, src, sp, c) => c.type === 'Ally' && ctrlOf(s, c) === sp && !c.exhausted ? 3 : 0 } };
 FX[5186] = { inspire: 'AnyOne' };
 const watchGuard = { redirect: (s, src, sp, t) => t.uid === heroOf(s, sp).uid ? src.uid : null };

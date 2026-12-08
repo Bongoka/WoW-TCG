@@ -39,7 +39,11 @@ EK.optBounce = (s, a, v) => { if (v) { const c = findCharacter(s, v); if (c) bou
 EK.doDmg = (s, a, v) => { if (v) dealDamage(s, { src: a.src, srcPl: a.pid, tgt: v, amt: a.amt, dt: a.dt, dt2: a.dt2, ability: !!a.ability, unprev: !!a.unprev }); };
 EK.doHeal = (s, a, v) => { if (v) heal(s, a.src, v, a.amt); };
 // Fähigkeiten / Allies auf der Kette (Interrupt)
-const chainCards = (s, pred) => (s.chain || []).filter(it => it.kind === 'card' && pred(it.card)).map(it => it.card.uid);
+// Ziele für Unterbrechen & Co.: nur das OBERSTE Kettenglied, auf das man gerade antwortet (Nutzer: eine Karte reagiert nur auf das,
+// was sie treffen kann; CR 711.3 selbst nennt nur "auf der Kette", keine Stelle im Dokument sagt "nur das oberste Glied"). So wird
+// z. B. auf den Auslöser eines Ortes (Eye of the Storm) nicht mit Nether Fracture geantwortet – die darunterliegende Karte
+// bekommt ihr eigenes Fenster, sobald sie oben liegt.
+const chainCards = (s, pred) => { const t = (s.chain || [])[(s.chain || []).length - 1]; return t && t.kind === 'card' && pred(t.card) ? [t.card.uid] : []; };
 function interruptUid(s, u) { const x = (s.chain || []).find(i => i.card && i.card.uid === u); if (x) { x.interrupted = true; return true; } return false; }
 const chainAbilitySlot = (label, pred = () => true) => (s, pid) => [{ label, cands: chainCards(s, c => c.type === 'Ability' && pred(c)), harm: true, ai: u => { const it = s.chain.find(i => i.card && i.card.uid === u); return it && isFoePid(s, pid, it.pl) ? 5 : -10; } }];
 // "Choose one: …; or draw a card. If your hero is a <Race>, you may choose both." (Quest-Belohnungen)
@@ -224,7 +228,7 @@ FX[1054] = { slots: (s, pid) => [{ label: 'Ziel-Fähigkeit', cands: abilityInPla
             const opts = cands.map(u => ({ label: tr`An ${targetLabel(s, u, it.pl)} anhängen`, v: u, ai: 0 })); opts.push({ label: tr('Nicht umhängen'), v: 0, ai: 0.1 });
             ask(s, { pid: it.pl, prompt: tr`Spellsteal: ${t.name} an einen anderen Helden oder Ally hängen?`, src: 'Spellsteal', opts, k: '1054:re', a: { uid: t.uid }, auto: false });
         } },
-    k: { re: (s, a, v) => { if (!v) return; const t = findCharacter(s, a.uid); if (t) { t.attachedTo = v; L(s, tr`${t.name} hängt jetzt an ${nameOf(s, v)}.`); } } } };
+    k: { re: (s, a, v) => { if (!v) return; const t = findCharacter(s, a.uid); if (t) { reattachTo(s, t, v); L(s, tr`${t.name} hängt jetzt an ${nameOf(s, v)}.`); } } } };
 
 // ============================================================================
 // FÄHIGKEITEN – Paladin

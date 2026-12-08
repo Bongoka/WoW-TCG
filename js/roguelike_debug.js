@@ -98,15 +98,15 @@
     function openEnemyDecks() {
         if (typeof openDeckOverview !== 'function') return;
         const list = [];
-        for (let act = 1; act <= R.BLOCKS.length; act++) {
-            const b = R.block(act), decks = [];
+        for (const b of R.SCENARIOS.concat(R.FINALES)) {
+            const act = 1, decks = [];
             for (const a of R.ARCHETYPES.filter(x => x.act === act)) {
                 const hero = R.heroForArch(a, act); if (!hero) continue;
                 decks.push({ id: 'rl_dbg_' + a.id, name: a.name, hero: hero.id, class: hero.class, faction: hero.faction, cards: R.buildThemeDeck(a, hero, act, 26 + act * 2) });
             }
-            const boss = R.enemyFor({ act, row: 5 }, 'boss'), bh = CARDS[b.boss.hero] || CARDS[boss.hero];
-            decks.push({ id: 'rl_dbg_boss' + act, name: 'Boss: ' + b.boss.name.split(',')[0], hero: bh.id, class: boss.cls, faction: boss.faction, cards: boss.deck });
-            list.push({ head: `Akt ${act} · ${b.name}`, decks });
+            const boss = R.enemyFor({ act, row: 5, scen: [b.id] }, 'boss'), bh = CARDS[b.boss.hero] || CARDS[boss.hero];
+            decks.push({ id: 'rl_dbg_boss' + b.id, name: 'Boss: ' + b.boss.name.split(',')[0], hero: bh.id, class: boss.cls, faction: boss.faction, cards: boss.deck });
+            list.push({ head: `Szenario ${b.id} · ${b.name}`, decks });
         }
         const show = () => openDeckOverview({ title: "Gegner-Decks (Debug, bei jedem Öffnen neu gebaut)", list, zIndex: 99800,
             pick: d => { if (R.showCardList) R.showCardList(d.name, d.cards, show); } });   // Klick: Karten des Decks, „Zurück“ zur Übersicht (gleiche Decks)

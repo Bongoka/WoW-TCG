@@ -462,6 +462,18 @@
 .rl-bh-prevent { color: #bfe3ff; font-size: 13px; cursor: help; }
 .rl-bh-flag { background: none; border: 0; padding: 0 2px; cursor: pointer; font-size: 15px; opacity: .55; }
 .rl-bh-flag:hover { opacity: 1; }
+/* Gegner-Übersicht: Symbol im Kampf-HUD (Zahl = aktive Sonderfähigkeiten) und Fenster */
+.rl-bh-foe { position: relative; background: none; border: 0; padding: 0 4px; cursor: pointer; font-size: 16px; opacity: .85; }
+.rl-bh-foe:hover { opacity: 1; }
+.rl-bh-foe b { position: absolute; top: -6px; right: -6px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px; background: #b3261e; color: #fff; font-size: 10px; line-height: 15px; text-align: center; }
+.rl-foe-idea { margin: 2px 0 12px; opacity: .85; }
+.rl-foe-head { margin: 6px 0 8px; font-size: 15px; }
+.rl-foe-head small { opacity: .6; font-weight: normal; }
+.rl-foe-traits { display: flex; flex-direction: column; gap: 8px; }
+.rl-foe-trait { padding: 10px 12px; border-radius: 10px; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 210, 120, .25); }
+.rl-foe-trait b { color: #ffd27a; }
+.rl-foe-trait p { margin: 4px 0 0; line-height: 1.4; }
+.rl-foe-none { opacity: .7; }
 
 /* ---- Beute und Shop: Tränke */
 .rl-loot-potion { display: flex; align-items: center; gap: 12px; margin: 4px 0 6px; padding: 10px 12px; border-radius: 12px;
