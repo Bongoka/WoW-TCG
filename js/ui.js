@@ -1601,9 +1601,11 @@ function playFxList(evs, prevRects) {
 // Sabotage (Set 6): gewählter Angreifer darf dieses Ding (Fähigkeit, Ausrüstung, Ressource, Quest) angreifen → anklickbar
 function markSabotageTarget(node, uid) {
     const att = UI.attacker && findCharacter(G, UI.attacker); if (!att || !canMain() || UI.sabMode !== att.uid) return;
-    if (['Player', 'Hand', 'Deck', 'Graveyard'].includes(sabotageKind(G, att))) return;   // Spieler-Sabotage: eigene Bereiche (markSabotagePlayerZones), nicht der Held
+    // Spieler-Sabotage (Player/Hand/Deck/Graveyard): der gegnerische Held vertritt den Spieler (sabotageTargets) und leuchtet als Ziel;
+    // zusätzlich leuchten die passenden Bereiche des Gegners (markSabotagePlayerZones), soweit sie zu sehen sind
     if (!sabotageTargets(G, att).some(d => d.uid === uid) || validateAction(G, { type: 'ATTACK', attackerUid: att.uid, defenderUid: uid, sabotage: true }, 1)) return;
     node.classList.add('target-pulsing'); node.style.cursor = 'crosshair';
+    { const c = findCharacter(G, uid); if (c && c.type === 'Hero') node.title = tr`${att.name} sabotiert ${sabotageLabel(G, c, att)}`; }
     node.onclick = (e) => { e.stopPropagation(); doHumanSabotage(att.uid, uid); };
 }
 function canSabotageOn(attUid, uid) {
@@ -1685,13 +1687,12 @@ function decorateInPlay(node, c) {
     // 2) Angriffsziel wählen (nach Klick auf "Angriff")
     else if (UI.attacker && canMain()) {
         const att = findCharacter(G, UI.attacker);
+        // Erst Angriff ODER Sabotage wählen (cardActions), dann das Ziel: im Angriffsmodus greift der Klick direkt an,
+        // im Sabotagemodus leuchten nur Sabotageziele (auch angehängte Fähigkeiten – eigene Karten, markSabotageTarget).
+        // Nur Ziehen per Drag & Drop (ohne vorher gewählten Modus) fragt bei Doppelmöglichkeit nach (attackOrSabotage).
         if (att && UI.sabMode !== att.uid && attackTargets(G, att).some(d => d.uid === uid) && !validateAction(G, { type: 'ATTACK', attackerUid: att.uid, defenderUid: uid }, 1)) {
             node.classList.add('target-pulsing'); node.style.cursor = 'crosshair';
-            node.onclick = (e) => { e.stopPropagation(); attackOrSabotage(att.uid, uid, UI.preStrike); };
-        }
-        else if (att && attackTargets(G, att).some(d => d.uid === uid) && sabotageTargets(G, att).some(c => c.attachedTo === uid && canSabotageOn(att.uid, c.uid))) {
-            node.classList.add('target-pulsing'); node.style.cursor = 'crosshair';      // nicht angreifbar (z. B. Winter's Grasp), aber angehängte Fähigkeit sabotierbar
-            node.onclick = (e) => { e.stopPropagation(); attackOrSabotage(att.uid, uid); };
+            node.onclick = (e) => { e.stopPropagation(); doHumanAttack(att.uid, uid, UI.preStrike); };
         }
         else markSabotageTarget(node, uid);
     }

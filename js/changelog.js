@@ -91,6 +91,10 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-08', [
+            ["Roguelike verbessert: viele neue und überarbeitete Inhalte, Gegner-Übersicht im Kampf (👁) und Feinschliff.",
+             "Roguelike improved: lots of new and reworked content, an opponent overview in battle (👁) and polish."],
+            ["Sabotage: Nach dem Klick auf einen Charakter mit Sabotage wählst du erst „Angreifen“ oder „Sabotieren“, dann das Ziel – ohne zweite Rückfrage.",
+             "Sabotage: after clicking a character with Sabotage you first choose “Attack” or “Sabotage”, then the target – no second prompt."],
             ["Angriffe auf mehrere Verteidiger gleichzeitig: Uberserc (zwei), Shandris Feathermoon (zwei, nach Abwurf einer weiteren Shandris, dazu Long-Range) und High Warlord Gorebelly (beliebig viele, jetzt auch mit Hardiness). Nach dem ersten Ziel fragt das Spiel nach weiteren; je Verteidiger darf ein Protector schützen.",
              "Attacking several defenders at the same time: Uberserc (two), Shandris Feathermoon (two, after discarding another Shandris, plus Long-Range) and High Warlord Gorebelly (any number, now with Hardiness too). After the first target the game asks for more; one Protector may protect each defender."],
             ["Wild Attunement wirkt jetzt: kommen Token-Allies gleichen Typs unter deiner Kontrolle ins Spiel, kommt einer mehr.",
