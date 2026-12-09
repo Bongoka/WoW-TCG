@@ -45,7 +45,10 @@ function initMatchBackground() {
     if (MATCH_BG.layer) return;
     const wrap = document.createElement('div'); wrap.id = 'match-bg';
     const layer = document.createElement('div'); layer.className = 'mbg-layer';
-    wrap.appendChild(layer); document.body.prepend(wrap);
+    wrap.appendChild(layer);
+    // Seite am Zug: dasselbe Bild scharf und farbiger, je Hälfte eine Ebene (weicher Rand an der Mittellinie, mbgTurn)
+    for (const side of ['top', 'bot']) { const a = document.createElement('div'); a.className = 'mbg-act ' + side; wrap.appendChild(a); }
+    document.body.prepend(wrap);
     MATCH_BG.layer = layer;
     // Über http: Ordnerliste des Servers lesen, damit neue Bilder ohne Listenänderung dazukommen
     if (/^https?:/.test(location.protocol)) fetch('backgrounds/').then(r => r.ok ? r.text() : '').then(html => {
@@ -67,12 +70,20 @@ function pickMatchBackground() {
             l.style.transform = `scale(${(1.05 + Math.random() * 0.2).toFixed(3)})`;
             l.style.transformOrigin = `${(10 + Math.random() * 80).toFixed(1)}% ${(10 + Math.random() * 80).toFixed(1)}%`;
             l.style.backgroundImage = `url("${url}")`;
-            l.parentNode.classList.add('on');
+            l.parentNode.classList.add('on'); mbgSyncAct();
         };
         img.onerror = () => tryNext(left - 1);
         img.src = url;
     };
     tryNext(pool.length);   // alle probieren: online (GitHub Pages) liegt nur eine kleine Auswahl der Liste
+}
+// Fester Hintergrund ohne Zufallsausschnitt: Bildmitte genau in der Bildschirmmitte (Warsong Gulch: Karte des Battlegrounds)
+function setMatchBackgroundFixed(url) {
+    initMatchBackground();
+    const img = new Image();
+    img.onload = () => { const l = MATCH_BG.layer; l.style.transform = 'none'; l.style.transformOrigin = '50% 50%'; l.style.backgroundImage = `url("${url}")`; l.parentNode.classList.add('on'); mbgSyncAct(); };
+    img.onerror = () => pickMatchBackground();
+    img.src = url;
 }
 // Hintergrund aus einer festen Auswahl (Roguelike: Bilder passend zum Akt). Fehlt ein Bild, wird ein anderes probiert.
 function pickMatchBackgroundFrom(files) {
@@ -80,3 +91,26 @@ function pickMatchBackgroundFrom(files) {
     MATCH_BG.files = (files && files.length) ? files.slice() : keep;
     try { pickMatchBackground(); } finally { MATCH_BG.files = keep; }
 }
+
+// ---------------------------------------------------------------- Seite am Zug hervorheben
+// Der Hintergrund ist gedämpft (unscharf, wenig Farbe). Die Hälfte des Spielers am Zug (oben bzw. unten) zeigt dasselbe Bild schärfer
+// und farbiger; beim Zugwechsel blenden die beiden Ebenen kurz über (nur opacity → GPU, danach Ruhe, CLAUDE.md Regel 5).
+// Raid und 2 gegen 2 (G.pids) haben eigene Hintergründe (raidBgSync) – dort nicht.
+function mbgSyncAct() {
+    const l = MATCH_BG.layer; if (!l) return;
+    l.parentNode.querySelectorAll('.mbg-act').forEach(a => { a.style.backgroundImage = l.style.backgroundImage; a.style.transform = l.style.transform; a.style.transformOrigin = l.style.transformOrigin; });
+}
+function mbgTurn() {
+    const wrap = document.getElementById('match-bg'); if (!wrap) return;
+    const on = typeof G !== 'undefined' && G && !G.pids && !G.gameOver && typeof viewP === 'function';
+    const side = on ? (G.activePlayer === viewP('bot').id ? 'bot' : 'top') : '';
+    if (wrap.dataset.act !== side) wrap.dataset.act = side;
+    if (on) { const ti = document.getElementById('turn-indicator'), r = ti && ti.getBoundingClientRect();
+        const mid = Math.round(r && r.height ? r.top + r.height / 2 : innerHeight / 2) + 'px';
+        if (wrap.style.getPropertyValue('--amid') !== mid) wrap.style.setProperty('--amid', mid); }
+}
+addEventListener('load', () => {
+    if (typeof render !== 'function') return;
+    const r0 = render;
+    render = function () { const r = r0.apply(this, arguments); try { mbgTurn(); } catch (e) {} return r; };
+});

@@ -306,6 +306,7 @@ function initGame(seedPlayerDeck = null, seedOppDeck = null, ctl = null, mode = 
     // Strand of the Ancients: der Startspieler ist der erste Angreifer ("The aggressor goes first"); Strand-Karten ins Spiel
     if (mode === 'strand' && typeof strandBegin === 'function') strandBegin(G, { 1: { hero: pDeck.hero, cards: pDeck.cards }, 2: { hero: oDeck.hero, cards: oDeck.cards } });
     if (mode === 'warsong' && typeof wsgBegin === 'function') wsgBegin(G);                // Warsong Gulch: je Team eine Flagge (warsong.js)
+    if (mode === 'warsong' && typeof setMatchBackgroundFixed === 'function') setMatchBackgroundFixed('backgrounds/bonus/warsong_map.webp');   // Karte von Warsong Gulch, mittig
     render();
     whenImagesReady(G, () => {
         if (watch) { render(); startPlay(); return; }

@@ -20,6 +20,14 @@ body {
 #match-bg.on { opacity: 1; }
 #match-bg .mbg-layer { position: absolute; inset: 0; background: center / cover no-repeat;
     filter: blur(1.5px) saturate(.45) brightness(.42); }
+/* Seite am Zug (js/backgrounds.js mbgTurn): dasselbe Bild schärfer und farbiger in der Hälfte des Spielers am Zug, weicher Rand an der
+   Mittellinie (--amid); Wechsel nur über opacity (kurz, GPU) */
+#match-bg .mbg-act { position: absolute; inset: 0; background: center / cover no-repeat; filter: saturate(.95) brightness(.6); opacity: 0;
+    transition: opacity .38s ease-out; }
+#match-bg .mbg-act.top { -webkit-mask-image: linear-gradient(#000 calc(var(--amid, 50%) - 70px), transparent calc(var(--amid, 50%) + 10px)); mask-image: linear-gradient(#000 calc(var(--amid, 50%) - 70px), transparent calc(var(--amid, 50%) + 10px)); }
+#match-bg .mbg-act.bot { -webkit-mask-image: linear-gradient(transparent calc(var(--amid, 50%) - 10px), #000 calc(var(--amid, 50%) + 70px)); mask-image: linear-gradient(transparent calc(var(--amid, 50%) - 10px), #000 calc(var(--amid, 50%) + 70px)); }
+#match-bg[data-act=top] .mbg-act.top, #match-bg[data-act=bot] .mbg-act.bot { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { #match-bg .mbg-act { transition: none; } }
 #match-bg::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 50%, rgba(10,7,5,0) 0%, rgba(10,7,5,.35) 70%, rgba(5,3,2,.7) 100%); }
 #error-banner { display: none; position: fixed; top: 0; left: 0; right: 0; background: #7f1d1d; color: #fff; padding: 8px 12px; font-weight: bold; text-align: center; z-index: 1000000; border-bottom: 2px solid var(--gold); }
 

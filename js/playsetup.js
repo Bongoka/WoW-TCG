@@ -16,7 +16,7 @@ const PS_MODE_LABEL = { duel: () => tr('1 gegen 1'), team: () => tr('2 gegen 2')
 // Bonus-Modi (1 gegen 1 mit eigenen Regeln): Strand of the Ancients (strand.js), Warsong Gulch (warsong.js) – Wahl in der Mitte statt „VS“
 // art: Ausschnitt der Modus-Karten (backgrounds/bonus, aus cards/strand bzw. cards/warsong) – Kachel und Fenster-Hintergrund
 const PS_BONUS = { strand: { name: 'Strand of the Ancients', art: 'backgrounds/bonus/strand.webp', sub: () => tr('Tore stürmen · zwei Runden'), hint: () => tr('Zwei Runden: Jeder greift einmal die Tore an – wer mehr Siegpunkte holt, gewinnt.') },
-    warsong: { name: 'Warsong Gulch', art: 'backgrounds/bonus/warsong.webp', sub: () => tr('Flaggen erobern · 3 Siegpunkte'), hint: () => tr('Erobere die gegnerische Flagge und halte sie bis zu deinem Zugbeginn – wer zuerst 3 Siegpunkte hat, gewinnt.') } };
+    warsong: { name: 'Warsong Gulch', art: 'backgrounds/bonus/warsong.webp', bg: 'backgrounds/bonus/warsong_map.webp', sub: () => tr('Flaggen erobern · 3 Siegpunkte'), hint: () => tr('Erobere die gegnerische Flagge und halte sie bis zu deinem Zugbeginn – wer zuerst 3 Siegpunkte hat, gewinnt.') } };
 const PS = { el: null, mode: 'duel', raid: 'onyxia', bonus: 'strand', team: null, anim: false, h: [] };
 try {
     const o = JSON.parse(localStorage.getItem(PS_KEY) || 'null');
@@ -227,7 +227,7 @@ function psRender() {
           + `<button class="ps-close danger" data-h="${h(psCloseLobby)}">${host ? tr('Lobby schließen') : !room ? tr('Abbrechen') : tr('Lobby verlassen')}</button>`);
     PS.canPick = canPick;                                                                // Raid/Dungeon wählen: Pfeile am Boss-Platz (psEncNav)
     const box = el.querySelector('.ps-box');
-    const bonusArt = PS.mode === 'bonus' && !online && PS_BONUS[PS.bonus] ? PS_BONUS[PS.bonus].art : null;   // Bonus: Kunst des gewählten Modus hinter dem Fenster
+    const bonusArt = PS.mode === 'bonus' && !online && PS_BONUS[PS.bonus] ? PS_BONUS[PS.bonus].bg || PS_BONUS[PS.bonus].art : null;   // Bonus: Kunst des gewählten Modus hinter dem Fenster
     box.style.setProperty('--ps-bg', R ? `url('${new URL(encodeURI(RAID_TILE_ART[R.id] || 'backgrounds/' + R.bg), location.href).href.replace(/'/g, '%27')}')` : bonusArt ? `url('${new URL(bonusArt, location.href).href}')` : 'none');
     // Mitte: Plätze (Am Gerät, eigene oder fremde Lobby)
     const board = el.querySelector('.ps-board'), connecting = NET.role && !NET.room;

@@ -1991,7 +1991,7 @@ function cardStatuses(c) {
             if (ready) { add('stealth', grantedKw(c, 'stealth')); add('longRange', grantedKw(c, 'longRange')); }
             if (ready && own && c.type === 'Ally' && !(c.joinedTurn !== undefined && c.joinedTurn < turnStartOf(G, pid))) add('ferocity', grantedKw(c, 'ferocity'));   // nur solange sie sonst noch schliefe
         } else if (!tmDur(c, 'invincible')) add('untargetable', tmDur(c, 'untargetable', 'spellshield'));
-        add('indestructible', tmDur(c, 'indestructible') || (!printedKw(c, 'indestructible') && isIndestructible(G, c) ? 'perm' : null));
+        if (!c.wsgFlag) add('indestructible', tmDur(c, 'indestructible') || (!printedKw(c, 'indestructible') && isIndestructible(G, c) ? 'perm' : null));   // Warsong-Flaggen: Spielregel, kein Symbol
     } catch (e) {}
     return out;
 }
