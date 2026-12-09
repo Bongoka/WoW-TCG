@@ -99,6 +99,10 @@ const CHANGELOG = {
         ['2026-12-09', [
             ["Neuer Modus „Warsong Gulch“ (Spielen → Bonus): Jedes Team hat eine Flagge vorn in der Reihe. Greift ein Ally die gegnerische Flagge an und sie verteidigt, trägt er sie (Wimpel am Ally); Protectors können abfangen. Trägt zu deinem Zugbeginn nur dein Ally eine Flagge, gibt es einen Siegpunkt. Siegpunkte stehen auf der Mittellinie.",
              "New mode “Warsong Gulch” (Play → Bonus): each team has a flag at the front of its row. If an ally attacks the enemy flag and it defends, the ally carries it (pennant on the ally); Protectors can intercept. If only your ally carries a flag at the start of your turn, you score a victory point. Victory points are shown on the center line."],
+            ["Warsong Gulch: Siegpunkte als kleine Fraktionswimpel; Klänge und Effekte beim Erobern, Verlieren und Heimbringen einer Flagge (der Wimpel fliegt in die Punkteleiste, große Einblendung mit Fanfare) und beim Verlust der Siegpunkte.",
+             "Warsong Gulch: victory points shown as small faction pennants; sounds and effects when a flag is captured, dropped or brought home (the pennant flies into the score bar, big splash with fanfare) and when victory points are lost."],
+            ["Spielen → Bonus: Info-Knopf auf jeder Kachel zeigt die Regelkarte des Modus.",
+             "Play → Bonus: an info button on each tile shows the mode's rules card."],
             ["Spielen: Strand of the Ancients und Warsong Gulch haben jetzt einen gemeinsamen Reiter „Bonus“ neben Raid & Dungeon.",
              "Play: Strand of the Ancients and Warsong Gulch now share a “Bonus” tab next to Raid & Dungeon."],
             ["Sammlung: ganze Sets auf einmal – im Import „Set azeroth 4“ (auch mehrere Sets) oder links filtern und „Auswahl links auf 1×–4×“. Export als Tabelle für Excel (Set, Nr, Name, Typ, Seltenheit, Anzahl), die geänderte Tabelle lässt sich mit „Anzahl setzen“ wieder einlesen.",

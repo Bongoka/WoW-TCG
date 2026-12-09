@@ -1,16 +1,26 @@
 /* Warsong Gulch (js/warsongui.js): Siegpunkte dezent auf der Mittellinie (Glas wie #strand-strip), Flaggen-Wimpel am Träger.
    Keine Dauer-Animationen (CLAUDE.md Regel 5) – nur einmal beim Claimen (.new). */
+/* Wimpel (eigene SVGs): Allianz blau mit Goldrand, Horde rot */
+:root { --wsg-pen-a: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 24'%3E%3Cpath d='M3.2 3.6v19.4' stroke='%23d8b660' stroke-width='1.8' stroke-linecap='round'/%3E%3Ccircle cx='3.2' cy='3.6' r='1.5' fill='%23f0d27a'/%3E%3Cpath d='M4.2 6.2H18.5L14.6 11.8L18.5 17.4H4.2Z' fill='%232f6fd8' stroke='%23f0d27a' stroke-width='1.3' stroke-linejoin='round'/%3E%3C/svg%3E");
+    --wsg-pen-h: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 24'%3E%3Cpath d='M3.2 3.6v19.4' stroke='%23d8b660' stroke-width='1.8' stroke-linecap='round'/%3E%3Ccircle cx='3.2' cy='3.6' r='1.5' fill='%23f0d27a'/%3E%3Cpath d='M4.2 6.2H18.5L14.6 11.8L18.5 17.4H4.2Z' fill='%23d3321c' stroke='%23f0b060' stroke-width='1.3' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 #wsg-strip { --pu: calc(var(--field-w) * .3); position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 30; pointer-events: auto;
     display: flex; align-items: center; gap: 7px; padding: 3px 11px; border-radius: 99px; background: rgba(8, 6, 5, .5);
     box-shadow: inset 0 0 0 1px rgba(255, 214, 140, .14); backdrop-filter: blur(3px);
     color: #f3e2b5; font: 700 calc(var(--pu) * .38) / 1.1 Georgia, serif; white-space: nowrap; cursor: default; }
 #wsg-strip .wsg-side { display: flex; align-items: center; gap: 5px; }
 #wsg-strip .wsg-side:last-child { flex-direction: row-reverse; }
-#wsg-strip .wsg-sep { opacity: .55; }
-#wsg-strip .wsg-pips { display: flex; gap: 3px; }
-#wsg-strip .wsg-pips i { width: .55em; height: .55em; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255, 230, 180, .45); }
-#wsg-strip .alliance .wsg-pips i.on { background: #4f8fe8; box-shadow: inset 0 0 0 1px #bcd8ff, 0 0 4px rgba(90, 150, 255, .7); }
-#wsg-strip .horde .wsg-pips i.on { background: #e0472c; box-shadow: inset 0 0 0 1px #ffc2a8, 0 0 4px rgba(255, 90, 50, .7); }
+#wsg-strip b, #wsg-strip .wsg-sep { font-variant-numeric: lining-nums tabular-nums; line-height: 1; position: relative; top: -.06em; }
+#wsg-strip .wsg-sep { opacity: .55; top: -.1em; }
+#wsg-strip .wsg-pips { display: flex; gap: 4px; }
+/* Siegpunkte als kleine Fahnen in Fraktionsfarbe (eigene SVG-Wimpel): erzielt = farbig mit Schein, offen = dunkel und blass */
+#wsg-strip .wsg-pips i { width: .9em; height: 1.08em; background: center / contain no-repeat; opacity: .38; filter: grayscale(1) brightness(.85); }
+#wsg-strip .alliance .wsg-pips i, .wsg-fly.alliance, .wsg-splash.alliance .wsg-sp-flag { background-image: var(--wsg-pen-a); }
+#wsg-strip .horde .wsg-pips i, .wsg-fly.horde, .wsg-splash.horde .wsg-sp-flag { background-image: var(--wsg-pen-h); }
+#wsg-strip .wsg-pips i.on { opacity: 1; filter: none; }
+#wsg-strip .wsg-pips i { position: relative; transform: scaleX(var(--mx, 1)); }
+#wsg-strip .wsg-side:first-child .wsg-pips i { --mx: -1; }   /* linke Seite gespiegelt: beide Seiten wehen nach außen */
+#wsg-strip .alliance .wsg-pips i.on { filter: drop-shadow(0 0 3px rgba(80, 150, 255, .8)); }
+#wsg-strip .horde .wsg-pips i.on { filter: drop-shadow(0 0 3px rgba(255, 80, 40, .8)); }
 
 /* Wimpel: die Flaggenkarte klein an der oberen rechten Ecke des tragenden Allies */
 .wsg-carry { position: absolute; top: -9%; right: -12%; width: 46%; aspect-ratio: 716 / 1000; z-index: 6; pointer-events: auto;
@@ -21,3 +31,52 @@
 .wsg-carry.new { animation: wsg-claim .55s cubic-bezier(.2, .9, .3, 1.3) both; }
 @keyframes wsg-claim { from { opacity: 0; transform: translateY(-40%) rotate(-20deg) scale(1.6); } to { opacity: 1; transform: rotate(9deg); } }
 @media (prefers-reduced-motion: reduce) { .wsg-carry.new { animation: none; } }
+
+/* ---- Game Feel (js/warsongui.js WSG_FX): alles einmalig, danach entfernt bzw. ruhend (Regel 5) */
+#wsg-strip.bump { animation: wsg-bump .55s cubic-bezier(.2, .9, .3, 1.3); }
+@keyframes wsg-bump { 0% { transform: translate(-50%, -50%) scale(1); } 30% { transform: translate(-50%, -50%) scale(1.28); } 100% { transform: translate(-50%, -50%) scale(1); } }
+#wsg-strip .wsg-pips i.pop { animation: wsg-pop .6s cubic-bezier(.2, .9, .3, 1.4); }
+@keyframes wsg-pop { 0% { transform: scaleX(var(--mx, 1)) scale(2.8) rotate(-14deg); opacity: 0; } 55% { transform: scaleX(var(--mx, 1)) scale(.85); opacity: 1; } 100% { transform: scaleX(var(--mx, 1)) scale(1); } }
+#wsg-strip .wsg-pips i.lost { animation: wsg-lost .75s ease-out backwards; }
+@keyframes wsg-lost { 0% { opacity: 1; filter: none; transform: scaleX(var(--mx, 1)) scale(1.25); } 35% { opacity: 1; filter: none; transform: scaleX(var(--mx, 1)) translateY(-25%) rotate(-18deg); }
+    100% { transform: scaleX(var(--mx, 1)); } }
+#wsg-strip .wsg-side.shake { animation: wsg-shake .45s ease-out; }
+@keyframes wsg-shake { 0%, 100% { transform: none; } 20% { transform: translateX(-4px); } 40% { transform: translateX(4px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
+
+.wsg-float { position: fixed; z-index: 9500; pointer-events: none; white-space: nowrap; font: 700 26px/1 Georgia, serif; color: #fff3d0;
+    text-shadow: 0 2px 4px #000, 0 0 12px currentColor; }
+.wsg-float.alliance { color: #9cc4ff; } .wsg-float.horde { color: #ff9a6a; }
+.wsg-ring { position: fixed; z-index: 9400; pointer-events: none; border-radius: 50%; border: 3px solid #f0d27a; box-shadow: 0 0 18px #f0d27a, inset 0 0 18px #f0d27a; }
+.wsg-ring.alliance { border-color: #6fa6ff; box-shadow: 0 0 18px #4f8fff, inset 0 0 18px #4f8fff; }
+.wsg-ring.horde { border-color: #ff6a40; box-shadow: 0 0 18px #ff4a20, inset 0 0 18px #ff4a20; }
+.wsg-fly { position: fixed; left: 0; top: 0; z-index: 9600; pointer-events: none; width: 34px; height: 41px; background: center / contain no-repeat;
+    filter: drop-shadow(0 0 8px #ffe3a0); }
+
+/* Heimgebracht: Wimpel schwingt ein, Strahlen drehen sich einmal, Name und Stand */
+.wsg-splash { position: fixed; left: 50%; top: 50%; width: 0; height: 0; z-index: 9300; pointer-events: none; --c: #f0d27a; --g: rgba(240, 200, 110, .5); }
+.wsg-splash.alliance { --c: #8ab8ff; --g: rgba(70, 140, 255, .55); }
+.wsg-splash.horde { --c: #ff8a5a; --g: rgba(255, 70, 30, .55); }
+.wsg-splash > * { position: absolute; left: 0; top: 0; }
+.wsg-sp-rays { width: 78vmin; height: 78vmin; margin: -39vmin 0 0 -39vmin; border-radius: 50%;
+    background: repeating-conic-gradient(var(--g) 0 5deg, transparent 5deg 15deg);
+    -webkit-mask: radial-gradient(circle, #000 12%, transparent 66%); mask: radial-gradient(circle, #000 12%, transparent 66%);
+    animation: wsg-rays 2.4s cubic-bezier(.2, .7, .3, 1) both; }
+@keyframes wsg-rays { 0% { transform: scale(.3) rotate(0); opacity: 0; } 15% { opacity: 1; } 70% { opacity: .8; } 100% { transform: scale(1.15) rotate(50deg); opacity: 0; } }
+.wsg-sp-ring { width: 30vmin; height: 30vmin; margin: -15vmin 0 0 -15vmin; border-radius: 50%; border: 4px solid var(--c); box-shadow: 0 0 30px var(--c);
+    animation: wsg-spring .9s .1s cubic-bezier(.1, .7, .3, 1) both; }
+@keyframes wsg-spring { from { transform: scale(.2); opacity: 1; } to { transform: scale(2.6); opacity: 0; } }
+.wsg-sp-flag { width: 17vmin; height: 20.4vmin; margin: -24vmin 0 0 -6vmin; background: center / contain no-repeat; filter: drop-shadow(0 0 16px var(--c)) drop-shadow(0 6px 10px #000);
+    transform-origin: 18% 95%; animation: wsg-spflag 2.4s cubic-bezier(.2, .9, .3, 1.2) both; }
+@keyframes wsg-spflag { 0% { transform: translateY(-60vh) rotate(-30deg); opacity: 0; } 22% { transform: translateY(0) rotate(8deg); opacity: 1; }
+    32% { transform: rotate(-4deg); } 42% { transform: rotate(2deg); } 80% { transform: none; opacity: 1; } 100% { transform: translateY(-4vh) scale(.9); opacity: 0; } }
+.wsg-sp-txt { width: 80vw; margin-left: -40vw; top: -2vmin; text-align: center; color: #fff5d8; font-family: Georgia, serif; text-shadow: 0 3px 6px #000, 0 0 22px var(--c);
+    animation: wsg-sptxt 2.4s ease-out both; }
+.wsg-sp-txt small { display: block; font: 700 3vmin/1.1 Georgia, serif; letter-spacing: .3em; text-transform: uppercase; color: var(--c); }
+.wsg-sp-txt b { display: block; font-size: 5.4vmin; line-height: 1.15; }
+.wsg-sp-txt em { display: block; font: 700 6.4vmin/1.1 Georgia, serif; font-style: normal; font-variant-numeric: lining-nums; }
+@keyframes wsg-sptxt { 0%, 12% { transform: scale(1.7); opacity: 0; } 26% { transform: scale(.96); opacity: 1; } 34% { transform: scale(1); } 80% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(2vh); } }
+.wsg-splash.calm > * { animation: wsg-calm 2.4s both; }
+@keyframes wsg-calm { 0%, 100% { opacity: 0; } 10%, 85% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #wsg-strip.bump, #wsg-strip .wsg-pips i.pop, #wsg-strip .wsg-pips i.lost, #wsg-strip .wsg-side.shake { animation: none; } }
+.wsg-splash::before { content: ''; position: fixed; inset: 0; background: radial-gradient(ellipse 45% 35% at 50% 50%, rgba(0, 0, 0, .62), transparent 75%);
+    animation: wsg-calm 2.4s both; }

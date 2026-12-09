@@ -308,3 +308,18 @@
 .ps-sarr.next i { transform: translate(-70%, -50%) rotate(-135deg); }
 .ps-sarr:hover { background: rgba(255, 200, 90, .1); } .ps-sarr:hover i { border-color: #ffe2a0; }
 .ps-sarr:active i { transform: translate(-30%, -50%) rotate(45deg) scale(.75); } .ps-sarr.next:active i { transform: translate(-70%, -50%) rotate(-135deg) scale(.75); }
+/* Bonus: Info-Knopf auf der Kachel (Regelkarte ansehen, js/playsetup.js psRulesCard) */
+.ps-bwrap { position: relative; display: block; }
+.ps-bm-info { position: absolute; top: 7px; right: 7px; z-index: 3; width: 24px; height: 24px; padding: 0; border-radius: 50%; cursor: pointer;
+    border: 1px solid rgba(255, 214, 140, .7); background: rgba(14, 10, 6, .72); color: #f3dc9e; font: italic 700 15px/22px Georgia, serif; text-align: center;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .6); transition: transform .15s, background .15s, color .15s; }
+.ps-bm-info:hover { transform: scale(1.15); background: #e8c46a; color: #1c1206; }
+.ps-bm-info:focus-visible { outline: 2px solid #ffd98a; outline-offset: 2px; }
+.ps-rules { position: fixed; inset: 0; z-index: 99600; display: flex; align-items: center; justify-content: center; cursor: zoom-out;
+    background: rgba(4, 3, 2, .78); backdrop-filter: blur(4px); animation: ps-rules-in .2s ease-out both; }
+.ps-rules.out { opacity: 0; transition: opacity .18s; }
+.ps-rules figure { margin: 0; text-align: center; animation: ps-rules-card .32s cubic-bezier(.2, .9, .3, 1.15) both; }
+.ps-rules img { display: block; height: min(86vh, 130vw); width: auto; border-radius: 4.5%; box-shadow: 0 0 0 1px rgba(255, 214, 140, .35), 0 18px 50px rgba(0, 0, 0, .8); }
+.ps-rules figcaption { margin-top: 10px; color: #f3e2b5; font: 700 15px/1.2 Georgia, serif; text-shadow: 0 2px 4px #000; }
+@keyframes ps-rules-in { from { opacity: 0; } }
+@keyframes ps-rules-card { from { transform: scale(.8) translateY(20px); opacity: 0; } }

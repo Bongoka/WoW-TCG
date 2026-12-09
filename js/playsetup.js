@@ -15,8 +15,8 @@ const PS_MODES = ['duel', 'team', 'raid', 'bonus'];   // Raids und Dungeons teil
 const PS_MODE_LABEL = { duel: () => tr('1 gegen 1'), team: () => tr('2 gegen 2'), raid: () => tr('Raid & Dungeon'), bonus: () => tr('Bonus') };
 // Bonus-Modi (1 gegen 1 mit eigenen Regeln): Strand of the Ancients (strand.js), Warsong Gulch (warsong.js) – Wahl in der Mitte statt „VS“
 // art: Ausschnitt der Modus-Karten (backgrounds/bonus, aus cards/strand bzw. cards/warsong) – Kachel und Fenster-Hintergrund
-const PS_BONUS = { strand: { name: 'Strand of the Ancients', art: 'backgrounds/bonus/strand.webp', sub: () => tr('Tore stürmen · zwei Runden'), hint: () => tr('Zwei Runden: Jeder greift einmal die Tore an – wer mehr Siegpunkte holt, gewinnt.') },
-    warsong: { name: 'Warsong Gulch', art: 'backgrounds/bonus/warsong.webp', bg: 'backgrounds/bonus/warsong_map.webp', sub: () => tr('Flaggen erobern · 3 Siegpunkte'), hint: () => tr('Erobere die gegnerische Flagge und halte sie bis zu deinem Zugbeginn – wer zuerst 3 Siegpunkte hat, gewinnt.') } };
+const PS_BONUS = { strand: { name: 'Strand of the Ancients', art: 'backgrounds/bonus/strand.webp', rules: 'cards/strand scans/STRAND-8 Rules Card.webp', sub: () => tr('Tore stürmen · zwei Runden'), hint: () => tr('Zwei Runden: Jeder greift einmal die Tore an – wer mehr Siegpunkte holt, gewinnt.') },
+    warsong: { name: 'Warsong Gulch', art: 'backgrounds/bonus/warsong.webp', bg: 'backgrounds/bonus/warsong_map.webp', rules: 'cards/warsong scans/WARSONG-3 Rules Card.webp', sub: () => tr('Flaggen erobern · 3 Siegpunkte'), hint: () => tr('Erobere die gegnerische Flagge und halte sie bis zu deinem Zugbeginn – wer zuerst 3 Siegpunkte hat, gewinnt.') } };
 const PS = { el: null, mode: 'duel', raid: 'onyxia', bonus: 'strand', team: null, anim: false, h: [] };
 try {
     const o = JSON.parse(localStorage.getItem(PS_KEY) || 'null');
@@ -33,6 +33,18 @@ PS.team = Array.from({ length: 4 }, (_, i) => { const x = (PS.team || [])[i] || 
 const psSave = () => { try { localStorage.setItem(PS_KEY, JSON.stringify({ mode: PS.mode, raid: PS.raid, bonus: PS.bonus, team: PS.team })); } catch (e) {} };
 const psClick = () => { if (typeof sfx !== 'undefined') sfx.play('click'); };
 
+// Regelkarte eines Bonus-Modus groß zeigen (Info-Knopf auf der Kachel); Klick oder Esc schließt
+function psRulesCard(k) {
+    const b = PS_BONUS[k]; if (!b || !b.rules) return;
+    document.querySelectorAll('.ps-rules').forEach(o => o.remove());
+    const el = document.createElement('div'); el.className = 'ps-rules';
+    el.innerHTML = `<figure><img src="${esc(encodeURI(b.rules))}" alt="${esc(b.name)}"><figcaption>${esc(b.name)} – ${esc(tr('Regeln'))}</figcaption></figure>`;
+    const close = () => { document.removeEventListener('keydown', key, true); el.classList.add('out'); setTimeout(() => el.remove(), 180); };
+    const key = e => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); close(); } };
+    el.addEventListener('click', () => { psClick(); close(); });
+    document.addEventListener('keydown', key, true);
+    document.body.appendChild(el);
+}
 // Alle Begegnungen und die gewählte: erst die Dungeons, dann die Raids, jeweils nach RAIDS[id].order, bei Gleichstand nach Namen.
 // Neue Einträge ordnen sich damit von selbst ein (ohne order: ans Ende ihrer Gruppe).
 const psOrd = R => typeof R.order === 'number' ? R.order : 999;
@@ -298,8 +310,9 @@ function psRenderLocal(board, h, R) {
                 boxH: h(() => openDeckOverview({ title: tr`Deck für Spieler ${n}`, random: true, current: m[key], pick: deck => setPlaySetup({ [key]: deck ? deck.id : '' }) })),
                 seg: [['human', tr('Spieler')], ['cpu', 'CPU']].map(([v, label]) => ({ label, on: m[ck] === v, h: h(() => setPlaySetup({ [ck]: v })) })) };
         };
-        const bonusPick = () => `<span class="ps-bonus">${Object.entries(PS_BONUS).map(([k, b]) => `<button class="ps-bmode ${k}${k === bonus ? ' on' : ''}" data-key="bm-${k}" style="--art:url('${esc(new URL(b.art, location.href).href)}')" data-h="${h(() => { if (PS.bonus !== k) { psClick(); PS.bonus = k; psSave(); psRender(); } })}">`
-            + `<i class="ps-bm-art"></i><i class="ps-bm-shade"></i><span class="ps-bm-t"><small class="ps-bm-k">Battleground</small><b>${esc(b.name)}</b><small>${esc(b.sub())}</small></span></button>`).join('')}</span>`;
+        const bonusPick = () => `<span class="ps-bonus">${Object.entries(PS_BONUS).map(([k, b]) => `<span class="ps-bwrap"><button class="ps-bmode ${k}${k === bonus ? ' on' : ''}" data-key="bm-${k}" style="--art:url('${esc(new URL(b.art, location.href).href)}')" data-h="${h(() => { if (PS.bonus !== k) { psClick(); PS.bonus = k; psSave(); psRender(); } })}">`
+            + `<i class="ps-bm-art"></i><i class="ps-bm-shade"></i><span class="ps-bm-t"><small class="ps-bm-k">Battleground</small><b>${esc(b.name)}</b><small>${esc(b.sub())}</small></span></button>`
+            + `<button class="ps-bm-info" data-key="bi-${k}" title="${esc(tr('Regeln ansehen'))}" aria-label="${esc(tr('Regeln ansehen'))}" data-h="${h(() => psRulesCard(k))}">i</button></span>`).join('')}</span>`;
         psMorph(board, psBoard([{ key: 'A', seats: [seat(1)] }, { key: 'B', seats: [seat(2)] }], bonus ? bonusPick() : `<button class="mp-vs" id="ps-vs" data-h="${h(() => PS_VS.toggle())}"></button>`));
         const both = m.c1 === 'human' && m.c2 === 'human', none = m.c1 === 'cpu' && m.c2 === 'cpu';
         const st = both ? tr('Hotseat: Ihr wechselt euch an diesem Gerät ab.') : none ? tr('CPU gegen CPU: zum Zuschauen.') : tr('Du gegen die CPU.');

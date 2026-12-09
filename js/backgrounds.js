@@ -39,7 +39,9 @@ const BG_FILES = [
     'Through the Dark Portal release.webp',
     "Zy'lah Manslayer.webp",
 ];
-const MATCH_BG = { layer: null, files: BG_FILES.slice() };
+// gen: Nummer der letzten Anforderung – nur deren Bild wird gesetzt (sonst gewann beim Start das zuletzt geladene Bild: der zufällige
+// Hintergrund überschrieb den festen von Warsong Gulch oder Onyxia, wenn er später fertig lud)
+const MATCH_BG = { layer: null, files: BG_FILES.slice(), gen: 0 };
 
 function initMatchBackground() {
     if (MATCH_BG.layer) return;
@@ -59,20 +61,21 @@ function initMatchBackground() {
 // Neues Bild für eine Partie: zufälliges Bild, zufälliger Ausschnitt (leichte Vergrößerung + Bezugspunkt)
 function pickMatchBackground() {
     initMatchBackground();
-    const pool = MATCH_BG.files.slice();
+    const pool = MATCH_BG.files.slice(), gen = ++MATCH_BG.gen;
     const tryNext = (left) => {
         if (!pool.length || left <= 0) return;
         const f = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
         const url = 'backgrounds/' + encodeURIComponent(f);
         const img = new Image();
         img.onload = () => {
+            if (gen !== MATCH_BG.gen) return;                                          // inzwischen anderer Hintergrund angefordert
             const l = MATCH_BG.layer;
             l.style.transform = `scale(${(1.05 + Math.random() * 0.2).toFixed(3)})`;
             l.style.transformOrigin = `${(10 + Math.random() * 80).toFixed(1)}% ${(10 + Math.random() * 80).toFixed(1)}%`;
             l.style.backgroundImage = `url("${url}")`;
             l.parentNode.classList.add('on'); mbgSyncAct();
         };
-        img.onerror = () => tryNext(left - 1);
+        img.onerror = () => { if (gen === MATCH_BG.gen) tryNext(left - 1); };
         img.src = url;
     };
     tryNext(pool.length);   // alle probieren: online (GitHub Pages) liegt nur eine kleine Auswahl der Liste
@@ -80,9 +83,9 @@ function pickMatchBackground() {
 // Fester Hintergrund ohne Zufallsausschnitt: Bildmitte genau in der Bildschirmmitte (Warsong Gulch: Karte des Battlegrounds)
 function setMatchBackgroundFixed(url) {
     initMatchBackground();
-    const img = new Image();
-    img.onload = () => { const l = MATCH_BG.layer; l.style.transform = 'none'; l.style.transformOrigin = '50% 50%'; l.style.backgroundImage = `url("${url}")`; l.parentNode.classList.add('on'); mbgSyncAct(); };
-    img.onerror = () => pickMatchBackground();
+    const img = new Image(), gen = ++MATCH_BG.gen;
+    img.onload = () => { if (gen !== MATCH_BG.gen) return; const l = MATCH_BG.layer; l.style.transform = 'none'; l.style.transformOrigin = '50% 50%'; l.style.backgroundImage = `url("${url}")`; l.parentNode.classList.add('on'); mbgSyncAct(); };
+    img.onerror = () => { if (gen === MATCH_BG.gen) pickMatchBackground(); };
     img.src = url;
 }
 // Hintergrund aus einer festen Auswahl (Roguelike: Bilder passend zum Akt). Fehlt ein Bild, wird ein anderes probiert.

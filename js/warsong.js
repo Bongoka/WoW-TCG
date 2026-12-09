@@ -56,7 +56,6 @@ onEvt('defends', (s, d) => {
     const al = locate(s, d.att); if (!al || al.zone !== 'party' || !isAllyLike(al.c)) return;   // nur ein Ally claimt
     flag.claimedBy = al.c.uid;
     L(s, tr`🚩 ${al.c.name} erobert die Flagge von ${getPlayer(s, ctrlOf(s, flag)).hero.name}!`, 'log-turn', al.pid);
-    if (isReal(s) && typeof sfx !== 'undefined') sfx.play('flip');
 });
 // "… until that ally leaves play"
 onEvt('left', (s, d) => {
@@ -79,7 +78,6 @@ TURN_START_RULE.push((s, p) => {
     st.vp[p.id] = (st.vp[p.id] || 0) + 1;
     for (const { c } of wsgFlags(s)) c.claimedBy = null;
     L(s, tr`🏆 ${p.hero.name} bringt die Flagge heim: ${st.vp[p.id]} Siegpunkt(e).`, 'log-turn', p.id);
-    if (isReal(s) && typeof sfx !== 'undefined') sfx.play('quest');
     if (st.vp[p.id] >= WSG.WIN) wsgFinish(s, p.id);
 });
 function wsgFinish(s, w) {
