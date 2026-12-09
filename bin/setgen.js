@@ -53,6 +53,8 @@ const SETS = {
     'Aftermath Crafted':  { set: 67, base: 29100, file: 30, folder: 'aftermath crafted', prefix: 'AFTERMATH CRAFTED', tokens: 29601 },
     // Reign of Fire: fehlt in der Card Reference 2013 → Texte von den Scans abgeschrieben (docs/wow_ocr_reign.txt)
     'Reign':              { set: 94, base: 33000, file: 34, folder: 'reign', prefix: 'REIGN', tokens: 33501 },
+    // Caverns of Time Treasure (Raid-Loot): fehlt in beiden Card References → Texte von den Scans abgeschrieben (docs/wow_ocr_cot.txt)
+    'Caverns Treasure':   { set: 95, base: 34000, file: 35, folder: 'caverns treasure', prefix: 'CAVERNS TREASURE', tokens: 34501 },
 };
 const CODE_NAMES = ['Azeroth', 'Dark Portal', 'Outland', 'Legion', 'Betrayer', 'Illidan', 'Drums', 'Gladiators', 'Honor', 'Scourgewar', 'Wrathgate', 'Icecrown', 'Worldbreaker',
     'Class', 'Citadel Raid', 'Citadel', 'Black Temple Raid', 'Black Temple', 'Onyxia', 'Molten Core', 'Magtheridon', 'Naxxramas', 'Knight', 'Crafted', 'Winter Veil', 'Grand Melee',
@@ -61,7 +63,7 @@ const CODE_NAMES = ['Azeroth', 'Dark Portal', 'Outland', 'Legion', 'Betrayer', '
     'WOTLK Promo', 'Blizzard 2010', 'Blizzard 2009', 'Outland Loot', 'Honor Loot', 'Drums Loot', 'Legion Loot', 'Icecrown Loot', 'Wrathgate Loot', 'Worldbreaker Loot', 'Scourgewar Loot', 'Illidan Loot', 'Betrayer Loot', 'Azeroth Loot', 'Dark Portal Loot', 'Gladiators Loot',
     // Card Reference 2013
     'Elements', 'Twilight', 'Throne', 'Crown', 'Tomb', 'Ancients', 'Betrayal', 'Aspects Treasure', 'Timewalkers', 'Dungeon Treasure', 'Class Promo', 'Champ Promo',
-    'Aftermath Justice', 'Aftermath Crafted', 'Timewalkers Justice', 'Reign', 'Timewalkers Crafted', 'Jaina', 'Hogger', 'Elderlimb', 'Sylvanas', 'Murkdeep', 'BlizzCon', 'Blizzard',
+    'Aftermath Justice', 'Aftermath Crafted', 'Timewalkers Justice', 'Reign', 'Timewalkers Crafted', 'Caverns Treasure', 'Jaina', 'Hogger', 'Elderlimb', 'Sylvanas', 'Murkdeep', 'BlizzCon', 'Blizzard',
     ...['Elements', 'Twilight', 'Throne', 'Crown', 'Tomb', 'Ancients', 'Betrayal'].map(x => x + ' Loot'),
     ...['Alliance', 'Horde'].flatMap(f => ['DK', 'Druid', 'Hunter', 'Mage', 'Paladin', 'Priest', 'Rogue', 'Shaman', 'Warlock', 'Warrior'].map(c => f + ' ' + c))]
     .sort((a, b) => b.length - a.length);
@@ -81,7 +83,9 @@ function parseOCR() {
     const a = parseOCRFile('docs/wow_ocr_110329.txt'), have = new Set(a.map(c => normName(c.name)));
     const b = fs.existsSync(path.join(ROOT, 'docs/wow_ocr_130305.txt')) ? [...a, ...parseOCRFile('docs/wow_ocr_130305.txt').filter(c => !have.has(normName(c.name)))] : a;
     // Reign of Fire (2013, nach der Card Reference erschienen): Regeltext von den Scans abgeschrieben
-    return fs.existsSync(path.join(ROOT, 'docs/wow_ocr_reign.txt')) ? [...b, ...parseOCRFile('docs/wow_ocr_reign.txt')] : b;
+    const c = fs.existsSync(path.join(ROOT, 'docs/wow_ocr_reign.txt')) ? [...b, ...parseOCRFile('docs/wow_ocr_reign.txt')] : b;
+    // Caverns of Time Treasure (2013, Raid-Loot, in keiner Card Reference): Regeltext von den Scans abgeschrieben
+    return fs.existsSync(path.join(ROOT, 'docs/wow_ocr_cot.txt')) ? [...c, ...parseOCRFile('docs/wow_ocr_cot.txt')] : c;
 }
 function parseOCRFile(file) {
     // OCR: Karte ohne Kosten (Quest) an den Text der vorigen Karte angehängt – "… this way. Reoccupation (Throne-256U) Quest On your turn: …" → eigene Zeilen
@@ -139,8 +143,8 @@ function splitHead(c) {
 }
 
 // ---------------------------------------------------------------- Engine laden (Kartendaten bzw. alles)
-const CARD_FILES = ['i18n_en', 'i18n', 'utils', 'cards', 'cards2', 'cards3', 'cards4', 'cards5', 'cards6', 'cards7', 'cards8', 'cards9', 'cards10', 'cards11', 'cards12', 'cards13', 'cards14', 'cards15', 'cards16', 'cards17', 'cards18', 'cards19', 'cards20', 'cards21', 'cards22', 'cards23', 'cards24', 'cards25', 'cards26', 'cards27', 'cards28', 'cards29', 'cards30', 'cards31', 'cards32', 'cards33', 'cards34'];
-const FX_FILES = ['decks', 'state', 'engine', 'cardfx', 'cardfx2', 'cardfx3', 'cardfx4', 'cardfx5', 'cardfx6', 'cardfx7', 'cardfx8', 'cardfx9', 'cardfx10', 'cardfx11', 'cardfx12', 'cardfx13', 'cardfx14', 'cardfx15', 'cardfx16', 'cardfx17', 'cardfx19', 'cardfx20', 'cardfx21', 'cardfx22', 'cardfx23', 'cardfx24', 'cardfx25', 'cardfx26', 'cardfx27', 'cardfx28', 'cardfx29', 'cardfx30', 'cardfx31', 'cardfx32', 'cardfx33', 'cardfx34', 'raid', 'raid_mc', 'dungeon', 'dungeon_sfk', 'dungeon_sm', 'dungeon_wc', 'dungeon_scholo', 'ai', 'simcore', 'coach', 'tests'];
+const CARD_FILES = ['i18n_en', 'i18n', 'utils', 'cards', 'cards2', 'cards3', 'cards4', 'cards5', 'cards6', 'cards7', 'cards8', 'cards9', 'cards10', 'cards11', 'cards12', 'cards13', 'cards14', 'cards15', 'cards16', 'cards17', 'cards18', 'cards19', 'cards20', 'cards21', 'cards22', 'cards23', 'cards24', 'cards25', 'cards26', 'cards27', 'cards28', 'cards29', 'cards30', 'cards31', 'cards32', 'cards33', 'cards34', 'cards35'];
+const FX_FILES = ['decks', 'state', 'engine', 'cardfx', 'cardfx2', 'cardfx3', 'cardfx4', 'cardfx5', 'cardfx6', 'cardfx7', 'cardfx8', 'cardfx9', 'cardfx10', 'cardfx11', 'cardfx12', 'cardfx13', 'cardfx14', 'cardfx15', 'cardfx16', 'cardfx17', 'cardfx19', 'cardfx20', 'cardfx21', 'cardfx22', 'cardfx23', 'cardfx24', 'cardfx25', 'cardfx26', 'cardfx27', 'cardfx28', 'cardfx29', 'cardfx30', 'cardfx31', 'cardfx32', 'cardfx33', 'cardfx34', 'cardfx35', 'raid', 'raid_mc', 'dungeon', 'dungeon_sfk', 'dungeon_sm', 'dungeon_wc', 'dungeon_scholo', 'ai', 'simcore', 'coach', 'tests'];
 function loadEngine(full, extraCards = [], extraFx = []) {
     globalThis.window = globalThis; globalThis.alert = () => {};
     globalThis.localStorage = { getItem: () => null, setItem: () => {} };

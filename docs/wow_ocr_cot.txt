@@ -1,0 +1,211 @@
+WoW TCG OCR – Caverns of Time Treasure (70 Karten, Regeltext von den Scans D:\warcraft tcg\Bonus Scans\Treasure\Cavern_s of Time abgeschrieben; fehlt in beiden Card References)
+Aessina's Boon, 3, Druid (Caverns Treasure-5R)
+Basic Ability—Restoration Attachment
+Attach to target ally, then put two 1 [Melee] / 1 [Health] Treant ally tokens into play. <p> Ongoing: Attached ally has +1 / +1 for each ally you control.
+Alex Iskandar, 5, Alliance (Caverns Treasure-39U)
+Ally—Human Warrior, 3 [Melee] / 6 Health
+Unity: While you control three or more Human allies, opposing allies have -1 ATK.
+Amani Venom-Axe, 2, RoSh (Caverns Treasure-62R)
+Equipment—1H Weapon—Axe, Melee (1), 3 [Nature], 0 Strike
+You pay (1) more to strike with this weapon for each card in your hand.
+Arcane Enlightenment, 2, Mage (Caverns Treasure-12R)
+Basic Ability—Arcane
+Ongoing: When you play an ability, add a knowledge counter to this ability. <p> While there are fifteen or more knowledge counters on this ability, you can play abilities from your graveyard.
+Archimonde, Hand of Sargeras, 6 (Caverns Treasure-53E)
+Monster Ally—Eredar Demon Warlock, Archimonde (1), 7 [Shadow] / 5 Health
+Smash <p> When Archimonde enters play, he smashes 7 shadow damage to target opposing ally. (If this would deal more than fatal damage to that ally, the rest is dealt to that ally's controller's hero.)
+Bad Seed, 1, Druid (Caverns Treasure-6U)
+Basic Ability—Balance Attachment
+Attach to target ally and exhaust it. <p> Ongoing: Attached ally can't ready during its controller's ready step. <p> At the start of attached ally's controller's turn, he may pay (1) for each Ongoing ability you control. If he does, he readies attached ally.
+Bolster, 1, Paladin (Caverns Treasure-16C)
+Instant Ability—Protection
+Add two +1 [DEF] counters to target armor.
+Boltaar, Shield of Velen, 5, Alliance (Caverns Treasure-40R)
+Ally—Draenei Paladin, 5 [Melee] / 5 Health
+Protector <p> Equipment and Ongoing abilities you control have Spellshield.
+Brazen Theft, 2, Rogue (Caverns Treasure-24U)
+Basic Ability—Subtlety
+Play only if your hero dealt combat damage to an opposing hero this turn. <p> Look at target player's hand and choose a card. That player discards that card.
+Breastplate of the Queen's Guard, 3, HuSh (Caverns Treasure-55U)
+Equipment—Armor—Mail, Chest (1), 0 DEF
+This armor enters play with two +1 [DEF] counters on it. <p> [Basic] Remove a +1 [DEF] counter from this armor >>> Target ally or weapon has +2 ATK this turn.
+Bristleblitz Striker, 4, Hu (Caverns Treasure-63U)
+Equipment—Weapon—Bow, Ranged (1), 1 [Ranged], 1 Strike
+Long-Range <p> When you play an ability, this weapon has +1 ATK this turn.
+Cataclysm's Edge, 6, DkPaWa (Caverns Treasure-64E)
+Equipment—2H Weapon—Sword, Melee (1), 6 [Melee], 2 Strike
+When this weapon enters play, each player chooses one ability, ally, weapon, armor and item he controls, then destroys the rest.
+Choker of Serrated Blades, 1, DkDrHuMaPaPrRoShLoWa (Caverns Treasure-60R)
+Equipment—Item, Neck (1)
+This item enters play with three blade counters. <p> (1), [Activate], Remove a blade counter >>> Choose one: Add a +1 ATK counter to target weapon; or add a +1 [DEF] counter to target armor. <p> When the last blade counter is removed from this item, destroy it.
+Dark Dissolution, 5, Death Knight (Caverns Treasure-1U)
+Instant Ability—Unholy
+Remove up to one ability, one ally, and one equipment in target opponent's graveyard from the game. <p> Your hero deals shadow damage to up to one target ally equal to the cost of an ally removed this way, heals damage from itself equal to the cost of an ability removed this way, and deals shadow damage to up to one target hero equal to the cost of an equipment removed this way.
+Darkflame, 2, Warlock (Caverns Treasure-31C)
+Basic Ability—Destruction
+Your hero deals unpreventable shadowfire damage to target hero or ally equal to the combined ATK of a [Fire] card and a [Shadow] card you control. (This counts as both shadow and fire damage.)
+Dathrohan's Ceremonial Hammer, 4, DrPaPrSh (Caverns Treasure-65R)
+Equipment—1H Weapon—Mace, Melee (1), 1 [Holy], 4 Strike
+[Basic] (2), [Activate] >>> Remove target friendly ally from the game, then return it to play under its owner's control.
+Demonic Pact, X, Warlock (Caverns Treasure-32R)
+Basic Ability—Demonology
+This ability enters play with X pact counters on it. <p> Ongoing: At the start of your turn, put 1 damage on your hero, draw a card, and remove a pact counter from this ability. Then, if none remain, destroy this ability.
+Dirty Distraction, 4, Rogue (Caverns Treasure-25C)
+Basic Ability—Combat
+Exhaust each opposing ally and equipment with cost 4 or less. Those cards can't ready during their controller's next ready step.
+Earthen Burst, 2, Shaman (Caverns Treasure-27C)
+Instant Ability—Elemental
+Your hero deals 2 nature damage to target ally. <p> Target ally has +2 ATK this turn.
+Eruption Trap, 4, Hunter (Caverns Treasure-9C)
+Instant Ability—Survival
+Trap (You may exhaust your defending hero rather than pay this card's cost.) <p> Remove your defending hero from combat. If you do, your hero deals 4 fire damage to target hero.
+Flamesoul Weapon, 3, Shaman (Caverns Treasure-28C)
+Basic Ability—Enhancement Attachment
+Attach to target weapon. <p> Ongoing: Attached weapon has +ATK equal to the highest ATK among allies you control.
+Freeze Out, 3, Death Knight (Caverns Treasure-2C)
+Basic Ability—Frost
+Up to three target resources can't ready during their controller's next ready step.
+Get Down!, 1, Warrior (Caverns Treasure-35U)
+Instant Ability—Protection
+Target armor you control can prevent damage that would be dealt to allies you control this turn.
+Ghoulish Epidemic, 2, Death Knight (Caverns Treasure-3R)
+Basic Ability—Unholy
+When a non-token ally is destroyed this turn, put a 3 [Melee] / 3 [Health] Ghoul ally token into play.
+Gor'la Wrathbolt, 3, Horde (Caverns Treasure-46U)
+Ally—Orc Shaman, 4 [Nature] / 1 Health
+This ally can attack only heroes. <p> Bloodrush: While an opposing hero has more damage on it than your hero, this ally has Ferocity.
+Greaves of the Martyr, 2, DkPaWa (Caverns Treasure-56U)
+Equipment—Armor—Plate, Legs (1), 0 DEF
+This armor enters play with two +1 [DEF] counters on it. <p> [Basic] Remove a +1 [DEF] counter from this armor >>> You pay (2) less to strike with Melee weapons this turn.
+Grievous Wounds, 3, Warrior (Caverns Treasure-36C)
+Basic Ability—Fury
+Double the damage on each opposing ally.
+Guardian's Shield, 5, Paladin (Caverns Treasure-17R)
+Basic Ability—Protection
+Ongoing: If an ally you control would be dealt non-fatal damage, prevent it.
+Hammer of Atonement, 3, DrPaPrSh (Caverns Treasure-66E)
+Equipment—1H Weapon—Mace, Melee (1), 1 [Melee], 2 Strike
+If your hero would heal damage, it heals double that much instead. <p> While your hero is undamaged: (4), [Activate] >>> Put a 4 [Holy] / 4 [Health] Guardian Spirit ally token into play with Protector.
+Hand of Retribution, 2, Paladin (Caverns Treasure-18U)
+Instant Ability—Retribution Attachment
+Attach to target friendly ally. <p> Ongoing: When damage is dealt to attached ally, it deals unpreventable holy damage equal to its ATK to the source of that damage.
+Hellfire-Encased Pendant, 2, DkDrHuMaPaPrRoShLoWa (Caverns Treasure-61R)
+Equipment—Item, Neck (1)
+[Activate] >>> Your hero deals 1 fire damage to target hero for each [Fire] ally you control. <p> [Activate] >>> Your hero heals 1 damage from itself for each [Shadow] ally you control.
+High Arcanist Eldrissa, 2, Alliance (Caverns Treasure-41E)
+Ally—Night Elf Mage, 3 [Arcane] / 1 Health
+Elusive <p> When this ally enters play, remove the top three cards of target opponent's deck from the game face down. You and only you may look at cards removed this way at any time. <p> (2), Put a card removed this way into its owner's graveyard >>> Interrupt target card if it has the same name as that card.
+Hunting Preparations, 1, Hunter (Caverns Treasure-10C)
+Basic Ability—Survival
+Ready up to three face-up resources you control.
+Icy Impediment, 2, Mage (Caverns Treasure-13C)
+Basic Ability—Frost
+Ongoing: Each opposing equipment can't exhaust unless its controller pays (1).
+Jaina's Staff, 5, DrMaPrShLo (Caverns Treasure-67E)
+Equipment—2H Weapon—Staff, Melee (1), 1 [Arcane], 5 Strike
+When this weapon enters play, remove the top four cards of your deck from the game. <p> [Activate] >>> Choose an ability removed this way. You may play that ability this turn. (Pay costs as normal.) If you do, copy each other non-Ongoing ability removed this way. You may play those copies without paying their costs.
+Katu Lion's-Claw, 5, Horde (Caverns Treasure-47U)
+Ally—Tauren Druid, 4 [Melee] / 5 Health
+Tribe: When this or another Tauren ally enters play under your control, target ally has +2 ATK and Stealth this turn.
+Kaz'rogal's Hardened Heart, 3, PaShWa (Caverns Treasure-57R)
+Equipment—Armor—Shield, Off-Hand (1), 3 DEF
+Opposing allies enter play exhausted.
+Light's Embrace, 2, Paladin (Caverns Treasure-19C)
+Instant Ability—Holy
+Put target ally from your graveyard into your hand. Your hero heals damage from itself equal to that ally's cost.
+Lorraina the Red Harbinger, 5, Horde (Caverns Treasure-48R)
+Ally—Blood Elf Hunter, 2 [Ranged] / 5 Health
+When this ally enters combat, she may deal 2 ranged damage to target attacker or defender. <p> When this ally deals damage to a hero or ally, you may ready a resource you control.
+Mallory the Maniacal, 3, Alliance (Caverns Treasure-42R)
+Ally—Human Warlock, 2 [Shadow] / 6 Health
+This ally enters play with 2 damage on her. <p> This ally has Assault 4 and Spellshield while undamaged.
+Mannoroth the Flayer, 8 (Caverns Treasure-54R)
+Monster Ally—Pit Lord Demon Warrior, Mannoroth (1), 6 [Melee] / 9 Health
+Protector <p> Other [Melee] allies you control have Assault 2. <p> Non-[Melee] allies opponents control have -2 ATK.
+March of the Treants, 3, Druid (Caverns Treasure-7C)
+Basic Ability—Balance
+Ongoing: At the start of your turn, put a 1 [Melee] / 1 [Health] Treant ally token into play.
+Mass Revival, 6, Priest (Caverns Treasure-20C)
+Basic Ability—Holy
+Put up to three target allies from your graveyard into your hand.
+Nordrassil Scout, 3, Alliance (Caverns Treasure-44C)
+Ally—Night Elf Hunter, 3 [Ranged] / 2 Health
+When this ally enters play, you pay (3) less to complete your next quest this turn.
+Northshire Guardian, 1, Alliance (Caverns Treasure-43C)
+Ally—Human Paladin, 0 [Holy] / 3 Health
+Protector <p> When an attacker deals combat damage to this ally, that attacking character can't ready during it's controller's next ready step.
+Pacify, 4, Priest (Caverns Treasure-21R)
+Basic Ability—Discipline Attachment
+Attach to target ally. <p> Ongoing: You control attached ally. <p> Attached ally can't attack.
+Peroth'arn's Belt, 3, DrRo (Caverns Treasure-58U)
+Equipment—Armor—Leather, Waist (1), 0 DEF
+This armor enters play with two +1 [DEF] counters on it. <p> [Basic] Remove a +1 [DEF] counter from this armor >>> Target hero or ally has Stealth this turn.
+Psychic Duress, 4, Priest (Caverns Treasure-22U)
+Basic Ability—Shadow Attachment
+Attach to target hero, and put three coercion counters on this ability. <p> Ongoing: At the start of your turn, attached hero's controller may discard a card. If he does, remove a coercion counter from this ability. Otherwise, your hero deals 1 shadow damage to attached hero for each coercion counter on this ability.
+Razor Hill Lout, 6, Horde (Caverns Treasure-49C)
+Ally—Orc Rogue, 6 [Melee] / 3 Health
+(1) >>> Remove this ally from combat.
+Raging Earth Elemental Totem, 4, Shaman (Caverns Treasure-29U)
+Ability Ally—Elemental, Earth Totem (1), 0 [Melee] / 2 Health
+Ongoing: When this Totem enters play, put two 2 [Melee] / 1 [Health] Earth Elemental ally tokens into play. <p> Other [Melee] allies you control have Protector.
+Reverse Polarity, 1, Mage (Caverns Treasure-14C)
+Instant Ability—Arcane
+Interrupt target [Instant] ability.
+Rioriel Whitefeather, 4, Alliance (Caverns Treasure-45U)
+Ally—Night Elf Priest, 2 [Holy] / 2 Health
+Haste 2 <p> When this ally enters play, he heals 2 damage from target hero or ally. <p> When this ally deals damage to a hero, you may return him to his owner's hand.
+Robes of Rhonin, 4, MaPrLo (Caverns Treasure-59U)
+Equipment—Armor—Cloth, Chest (1), 0 DEF
+This armor enters play with two +1 [DEF] counters on it. <p> [Basic] Remove a +1 [DEF] counter from this armor >>> The next time your hero would deal damage with an ability this turn, it deals that much +1 instead.
+Salvo, 6, Hunter (Caverns Treasure-11R)
+Basic Ability—Marksmanship
+Your hero deals 4 ranged damage to each of up to three target heroes and/or allies.
+Shadow Strikes, 4, Rogue (Caverns Treasure-26R)
+Basic Ability—Combat
+Add a +1 ATK counter to each weapon you control. <p> Your hero deals shadow damage to target hero or ally equal to the combined ATK of Melee weapons you control.
+Shattering Strike, 1, Warrior (Caverns Treasure-37C)
+Instant Ability—Arms
+Destroy target armor or item.
+Soul Binding, 4, Warlock (Caverns Treasure-33U)
+Basic Ability—Affliction Attachment
+Attach to target ally. <p> Ongoing: Attached ally has +2 / +2. <p> If attached ally would deal shadow damage, it deals double that much instead.
+Spy of Kilrogg, 2, Warlock (Caverns Treasure-34C)
+Basic Ability—Demonology
+Name a card, then target opponent reveals his hand. If the named card is in that player's hand, your hero deals 5 shadow damage to that player's hero, and you draw a card.
+Sunhoof Consecrator, 4, Horde (Caverns Treasure-50C)
+Ally—Tauren Paladin, 2 [Holy] / 4 Health
+Ready allies you control have +2 ATK and Spellshield.
+Swirling Flames, 3, Mage (Caverns Treasure-15U)
+Basic Ability—Fire
+This turn, your hero has "[Basic] (1) >>> Your hero deals 1 fire damage to target hero or ally."
+The Unbreakable Will, 4, DkPaRoWa (Caverns Treasure-70R)
+Equipment—1H Weapon—Sword, Melee (1), 0 [Melee], 0 Strike
+This weapon enters play with a +1 ATK counter for each face-up resource you control.
+Thornwood Staff, 3, DrHu (Caverns Treasure-68R)
+Equipment—2H Weapon—Staff, Melee (1), 1 [Nature], 3 Strike
+[Basic] [Activate] >>> Exhaust target card. <p> On an opponent's turn: [Activate] >>> Ready another target card.
+Torkar the Bloodsworn, 3, Horde (Caverns Treasure-51R)
+Ally—Orc Death Knight, 4 [Frost] / 5 Health
+Protector <p> When your hero is dealt combat damage, destroy this ally.
+Totemic Infusion, 4, Shaman (Caverns Treasure-30R)
+Basic Ability—Restoration
+Ongoing: While you control an Air Totem, your hero has Spellshield. <p> While you control an Earth Totem, your hero has Mend 4. <p> While you control a Fire Totem, your hero has Assault 4. <p> While you control a Water Totem, your hero has Elusive.
+Tracker's Blade, 2, Ro (Caverns Treasure-69C)
+Equipment—1H Weapon—Dagger, Melee (1), 1 [Melee], 1 Strike
+Dual Wield <p> Stealth (When you strike with this weapon, your hero can't be protected against this combat.)
+Tribulation, 2, Death Knight (Caverns Treasure-4C)
+Basic Ability—Unholy
+Ongoing: At the start of your turn, each opponent puts a card from the top of his deck into his graveyard for each hero and ally he controls.
+Umbral Assault, 2, Priest (Caverns Treasure-23C)
+Basic Ability—Shadow
+Ongoing: If one or more cards from the top of an opponent's deck would be removed from the game, remove that many +1 instead.
+Veteran's Tactics, 2, Warrior (Caverns Treasure-38R)
+Basic Ability—Arms Attachment
+Attach to target armor or weapon. <p> Ongoing: Attached card has +3 ATK if it's a weapon. <p> Attached card has +3 DEF if it's an armor. <p> [Basic] (2) >>> Reattach this ability to another target armor or weapon.
+Vorn, Hand of Baine, 7, Horde (Caverns Treasure-52E)
+Ally—Tauren Warrior, 6 [Melee] / 8 Health
+Opposing allies must attack this ally if able. <p> Prevent all damage that this ally would be dealt with abilities.
+Wild Swipes, 2, Druid (Caverns Treasure-8C)
+Basic Ability—Feral
+Ongoing: Your hero has Assault 2 while you control a Form.

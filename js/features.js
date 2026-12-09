@@ -58,7 +58,7 @@ const DB_SETS = [
     // Klassen- und Helden-Decks 2011: neu gedruckt sind nur die Helden (cards31/32.js) – nur in der Sammlung
     ['68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,89,90,91,92', tr('Klassen- & Helden-Decks 2011'), 'promo'],
     // Raid-Loot (Onyxia, Molten Core, Magtheridon, Black Temple + Raid Deck, Naxxramas, Icecrown Citadel, Battle of the Aspects)
-    ['4,5,16,17,33,18,19,62', tr('Raid-Beute'), 'raid'],
+    ['4,5,16,17,33,18,19,62,95', tr('Raid-Beute'), 'raid'],
     [52, 'Dungeon Treasure', 'dungeon'],
     // Crafted-Karten aller Blöcke und Badge-Belohnungen
     ['22,21,23,24,25,26,27,35,36,37,38,39,40,64,65,66,67', 'Crafted & Badges', 'arena'],

@@ -8,6 +8,8 @@
 // ============================================================================
 const CHANGELOG = {
     top: [
+        ['2026-12-09', "Neues Set: Caverns of Time Treasure (70 Karten) – die Raid-Beute aus Mount Hyjal mit Archimonde, Mannoroth, Cataclysm's Edge, Jaina's Staff und Kaz'rogal's Hardened Heart; im Deck-Builder unter „Raid-Beute“",
+                       "New set: Caverns of Time Treasure (70 cards) – the raid loot from Mount Hyjal with Archimonde, Mannoroth, Cataclysm's Edge, Jaina's Staff and Kaz'rogal's Hardened Heart; in the deck builder under “Raid Treasure”"],
         ['2026-12-08', "Neues Set: Reign of Fire (197 Karten) – Warp-Karten „from Beyond“, Timewalker, die beim Aufdecken aus dem Deck auslösen, Mal'Ganis, Varimathras, Cairne, Frostmourne und der Corrupted Ashbringer",
                        "New set: Reign of Fire (197 cards) – Warp cards “from Beyond”, Timewalkers that trigger when revealed from your deck, Mal'Ganis, Varimathras, Cairne, Frostmourne and the Corrupted Ashbringer"],
         ['2026-12-05', 'Neues Set: Timewalkers – 29 Helden aus der Geschichte Azeroths (Thrall, Arthas, Illidan, Sylvanas, Archimonde …), jeder mit Flip-Kraft und einer Kraft einmal je Partie',
@@ -90,6 +92,10 @@ const CHANGELOG = {
                        'First version: Heroes of Azeroth against the CPU'],
     ],
     days: [
+        ['2026-12-09', [
+            ["Neues Set: Caverns of Time Treasure – 70 Raid-Beute-Karten (immer Foil), im Deck-Builder unter „Raid-Beute“. Umbral Assault ist noch nicht umgesetzt (⚠).",
+             "New set: Caverns of Time Treasure – 70 raid loot cards (always foil), in the deck builder under “Raid Treasure”. Umbral Assault is not implemented yet (⚠)."],
+        ]],
         ['2026-12-08', [
             ["Neu: Kartensammlung im Deck-Builder (Knopf „Sammlung“ oben). Gleiche Filter wie beim Deckbau, ein Klick legt Karten in die Sammlung; rechts Fortschritt je Set und welche deiner Decks sich daraus bauen lassen. Import/Export als Liste, Liste fehlender Karten, auf Wunsch kommen geöffnete Booster dazu. Beim Deckbau: Filter „Nur Karten aus meiner Sammlung“ und Hinweis auf fehlende Kopien.",
              "New: card collection in the deck builder (“Collection” button at the top). Same filters as deck building, one click adds cards to the collection; on the right, progress per set and which of your decks you can build from it. Import/export as a list, a list of missing cards, and optionally opened boosters are added. While building decks: filter “Only cards from my collection” and a note about missing copies."],
