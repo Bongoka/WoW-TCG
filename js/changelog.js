@@ -95,6 +95,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-09', [
+            ["Sammlung: ganze Sets auf einmal – im Import „Set azeroth 4“ (auch mehrere Sets) oder links filtern und „Auswahl links auf 1×–4×“. Export als Tabelle für Excel (Set, Nr, Name, Typ, Seltenheit, Anzahl), die geänderte Tabelle lässt sich mit „Anzahl setzen“ wieder einlesen.",
+             "Collection: whole sets at once – in the import „Set azeroth 4“ (several sets too) or filter on the left and “Selection on the left to 1×–4×”. Export as a table for Excel (set, no., name, type, rarity, count); the edited table can be read back with “Set count”."],
             ["Neuer Modus „Strand of the Ancients“ (Spielen → Reiter Strand of the Ancients): Strand-Karten liegen in der Reihe wie Allies, Helden und Allies können sich erschöpfen, um Schutt auf eine Strand-Karte zu legen. Jede Runde ist eine neue Partie; bei Punktgleichstand gewinnt, wer mehr Tore zerstört hat.",
              "New mode “Strand of the Ancients” (Play → Strand of the Ancients tab): Strand cards lie in the row like allies, heroes and allies can exhaust to put rubble on a Strand card. Each round is a new game; on a tie in victory points, whoever destroyed more gates wins."],
             ["Neues Set: Caverns of Time Treasure – 70 Raid-Beute-Karten (immer Foil), im Deck-Builder unter „Raid-Beute“. Umbral Assault ist noch nicht umgesetzt (⚠).",

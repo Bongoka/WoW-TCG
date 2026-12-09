@@ -2055,6 +2055,11 @@ body:has(#decision-modal.peek[style*="flex"]) #bot-hand { transform: translate(c
 .dbc-opts .db-toggle { margin: 6px 6px 0; }
 .dbc-btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 6px 4px; }
 .dbc-btns button { padding: 5px 10px; font-size: 12.5px; }
+.dbc-fill { display: flex; align-items: center; gap: 8px; margin: 6px 6px 4px; font-size: 12.5px; color: var(--text-dim); }
+.dbc-fill .db-chips button { padding: 4px 10px; font-size: 12.5px; }
+#db-io-fmt { align-self: flex-start; flex-wrap: wrap; }
+#db-io-fmt button { padding: 5px 10px; font-size: 12.5px; }
+#db-io-text { tab-size: 14; }
 /* Deck-Modus: mehr Kopien im Deck als in der Sammlung */
 .db-row.short .db-row-n { color: #fb923c; text-decoration: underline dotted; }
 .db-warn.db-warn-coll { color: #fdba74; background: rgba(124,45,18,.35); border-color: #9a3412; }

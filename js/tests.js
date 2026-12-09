@@ -1363,6 +1363,15 @@ function runRuleTests() {
         const dk = Object.values(CARDS).find(c => c.type === 'Hero' && c.class === 'Death Knight'), wl = Object.values(CARDS).find(c => c.type === 'Hero' && c.class === 'Warlock');
         assert(CARDS[dbParseList(`4 Death Coil\nHero: ${dk.name}`, null).cards[0]].set === 20, 'Death Coil: Todesritter bekommt die Hexenmeister-Karte');
         assert(CARDS[dbParseList(`Hero: ${wl.name}\n4 Death Coil`, null).cards[0]].set === 3, 'Death Coil: Hexenmeister bekommt die Todesritter-Karte');
+        // Sammlungs-Import: Set-Zeilen füllen auf bzw. setzen, Excel-Tabelle (Export) lässt sich wieder einlesen
+        const az = Object.values(CARDS).filter(c => !c.isToken && (c.set || 1) === 1).map(c => c.id);
+        const ci = collParseImport('Set azeroth 4\n2x Set dark portal');
+        assert(az.every(id => ci.fill[id] === 4) && !ci.report.length, 'Sammlung: „Set azeroth 4“ nicht erkannt');
+        const cc = { [az[0]]: 6 }; collApplyImport(ci, false, cc); assert(cc[az[0]] === 6 && cc[az[1]] === 4, 'Sammlung: Dazuzählen füllt Sets nicht auf');
+        const cs = { [az[0]]: 6 }; collApplyImport(collParseImport(`Set azeroth 4\n1 ${CARDS[az[1]].name} (azeroth ${CARDS[az[1]].id})`), true, cs);
+        assert(cs[az[0]] === 4 && cs[az[1]] === 1, 'Sammlung: Anzahl setzen');
+        const tb = collParseImport(collTableText(az.slice(0, 5)).replace(/\t0$/gm, '\t3'));
+        assert(az.slice(0, 5).every(id => tb.cnt[id] === 3) && Object.keys(tb.cnt).length === 5, 'Sammlung: Tabelle nicht wieder eingelesen');
     });
     // ---------------- Set wrathgate
     test(124, 'Wrathgate: "Lesson of …" (Klassen-Ally erschöpfen statt bezahlen), Eitrigg (alles Unique), Frost Fever (kein Assault/Mend)', () => {

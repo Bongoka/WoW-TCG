@@ -859,6 +859,100 @@ function collExportText() {
     const ids = []; for (const [id, n] of Object.entries(collLoad())) if (CARDS[id]) for (let i = 0; i < n; i++) ids.push(+id);
     return collListText(ids, tr('Sammlung'));
 }
+// Set-Namen für Tabelle und Import: name[Set-Nummer] = Anzeigename; find[normierter Name] = [Set-Nummern]
+// (Namen aus DB_SETS ohne „1 · “, ihre Nummer, Gruppen wie „Raid-Beute“, alle Kürzel aus DB_SET_CODES)
+let COLL_SETN = null;
+function collSetNames() {
+    if (COLL_SETN) return COLL_SETN;
+    const name = {}, find = {}, add = (k, sets) => { k = dbNorm(String(k)); if (k && !find[k]) find[k] = sets; };
+    DB_SETS.forEach(([v, n]) => {
+        const keys = String(v).split(',').map(Number), clean = String(n).replace(/^\d+\s*·\s*/, ''), no = String(n).match(/^(\d+)\s*·/);
+        if (keys.length === 1) name[keys[0]] = clean;
+        add(clean, keys); if (no) add(no[1], keys);
+        if (typeof I18N_EN === 'object') for (const [de, en] of Object.entries(I18N_EN)) if (en === n || de === n) { add(de, keys); add(en, keys); }   // Gruppen in beiden Sprachen
+    });
+    const long = {}; for (const [k, v] of Object.entries(DB_SET_CODES)) { add(k, [v]); if (!long[v] || k.length > long[v].length) long[v] = k; }
+    for (const [v, k] of Object.entries(long)) if (!name[v]) name[v] = k.replace(/\b[a-z]/g, x => x.toUpperCase());
+    return COLL_SETN = { name, find };
+}
+const collSetName = s => collSetNames().name[s] || 'Set ' + s;
+const collNum = c => c.set ? c.num : c.id;
+const collSort = (a, b) => (DB_SET_ORDER[CARDS[a].set || 1] ?? 999) - (DB_SET_ORDER[CARDS[b].set || 1] ?? 999) || (CARDS[a].set || 1) - (CARDS[b].set || 1) || collNum(CARDS[a]) - collNum(CARDS[b]);
+// Tabelle für Excel (Tabulator-getrennt, Kopfzeile): Set, Nr, Name, Typ, Seltenheit, Anzahl. ids = null: alle Karten der Sammlung
+const collExportFmt = () => DBC.expFmt === 'list' ? collExportText() : collTableText(DBC.expFmt === 'tsvsel' ? DB_POOL.list.map(x => x.id) : null);
+function collTableText(ids) {
+    const c = collLoad();
+    if (!ids) ids = Object.keys(c).map(Number).filter(id => CARDS[id] && c[id]);
+    const rows = [[tr('Set'), tr('Nr'), 'Name', tr('Typ'), tr('Seltenheit'), tr('Anzahl')].join('\t')];
+    [...ids].sort(collSort).forEach(id => { const x = CARDS[id];
+        rows.push([collSetName(x.set || 1), collNum(x), x.name, x.type || '', RARITIES[id] || x.rarity || '', c[id] || 0].join('\t')); });
+    return rows.join('\n') + '\n';
+}
+// Sammlungs-Import. Versteht drei Arten von Zeilen (gemischt):
+//  · Kartenzeilen wie beim Deck-Import („3 Weeble“, „3x Weeble (azeroth 32)“) → dbParseList
+//  · Set-Zeilen „Set azeroth 4“, „Set: Heroes of Azeroth x4“, „4x Set dark portal, outland“, „Set Raid-Beute 1“ → jede Karte der Sets N-mal
+//  · Tabellenzeilen (Tabulator-getrennt, aus Excel kopiert): Spalten über die Kopfzeile (Anzahl/Count, Name, Set, Nr),
+//    ohne Kopfzeile: Name = Zelle mit Kartenname, Anzahl = letzte Zahl. Leere Anzahl unter einer Kopfzeile = 0.
+// Ergebnis: cnt[id] (Karten- und Tabellenzeilen), fill[id] (Set-Zeilen), sets (erkannte Set-Namen), report
+function collParseImport(text) {
+    const S = collSetNames(), out = { cnt: {}, fill: {}, sets: [], report: [] }, rest = [];
+    const byName = {}, bySN = {};
+    Object.values(CARDS).forEach(x => { if (x.isToken) return; (byName[dbNorm(x.name)] = byName[dbNorm(x.name)] || []).push(x); bySN[(x.set || 1) + ':' + collNum(x)] = x; });
+    const setOf = s => { s = String(s || '').trim(); return s ? S.find[dbNorm(s.replace(/^set\s+/i, ''))] || S.find[dbNorm(s)] || null : null; };
+    const H = { n: /^(anzahl|anz|count|qty|quantity|menge|stuck|stück|besitz|have|owned|copies|kopien)$/, name: /^(name|karte|kartenname|card|card name)$/,
+        set: /^(set|edition|erweiterung)$/, num: /^(nr|nummer|number|no|num|#)$/ };
+    let cols = null;
+    for (const raw of text.split(/\r?\n/)) {
+        const line = raw.trim(); if (!line || line.startsWith('#') || line.startsWith('//')) continue;
+        if (raw.includes('\t')) {
+            const cells = raw.split('\t').map(x => x.trim());
+            const hc = {}; cells.forEach((x, i) => { const k = dbNorm(x); for (const [h, re] of Object.entries(H)) if (re.test(k) && !(h in hc)) hc[h] = i; });
+            if ('name' in hc || ('set' in hc && 'num' in hc)) { cols = hc; continue; }   // Kopfzeile
+            let card = null, n;
+            const setKeys = cols && 'set' in cols ? setOf(cells[cols.set]) : null, num = cols && 'num' in cols ? parseInt(cells[cols.num]) : NaN;
+            const nm = cols && 'name' in cols ? cells[cols.name] : cells.find(x => byName[dbNorm(x.replace(/\([^)]*\)/g, ' '))]);
+            if (setKeys && !isNaN(num)) for (const s of setKeys) { const x = bySN[s + ':' + num]; if (x && (!nm || dbNorm(x.name) === dbNorm(nm))) { card = x; break; } }
+            if (!card && nm) { const l = byName[dbNorm(nm.replace(/\([^)]*\)/g, ' '))] || []; card = (setKeys && l.find(x => setKeys.includes(x.set || 1))) || l[0] || null; }
+            if (cols && 'n' in cols) n = parseInt(cells[cols.n]) || 0;
+            else { const nums = cells.filter(x => /^\d+$/.test(x)); n = nums.length ? parseInt(nums[nums.length - 1]) : 1; }
+            if (!card) { if (nm || cells.some(x => /[a-z]/i.test(x))) out.report.push({ bad: true, msg: tr`„${nm || cells.join(' ')}“ nicht gefunden` }); continue; }
+            out.cnt[card.id] = (out.cnt[card.id] || 0) + Math.max(0, n);
+            continue;
+        }
+        const sm = line.match(/^(?:(\d+)\s*[x×*]?\s*)?(?:set|sets|komplett|complete)\b\s*[:=-]?\s*(.+)$/i);
+        if (sm) {
+            let names = sm[2], n = sm[1] ? parseInt(sm[1]) : null;
+            const split = s => s.split(/\s*[,;+]\s*|\s+und\s+|\s+and\s+/i).filter(Boolean);
+            let found = split(names).map(setOf);
+            if (found.some(x => !x)) {   // Anzahl am Ende: „azeroth 4“, „azeroth x4“, „azeroth = 4“, „azeroth 4x“
+                const tm = names.match(/^(.*?)\s*(?:[x×=:]\s*(\d+)|(\d+)\s*[x×]|\s(\d+))\s*$/i);
+                if (tm) { const f2 = split(tm[1]).map(setOf); if (f2.length && f2.every(Boolean)) { found = f2; names = tm[1]; n = parseInt(tm[2] || tm[3] || tm[4]); } }
+            }
+            if (!found.length || found.some(x => !x)) { out.report.push({ bad: true, msg: tr`Set „${names.trim()}“ nicht gefunden` }); continue; }
+            if (n == null) n = 1;
+            const keys = new Set(found.flat());
+            Object.values(CARDS).forEach(x => { if (!x.isToken && keys.has(x.set || 1)) out.fill[x.id] = Math.max(out.fill[x.id] || 0, n); });
+            split(names).forEach(s => out.sets.push(s.trim()));
+            continue;
+        }
+        rest.push(raw);
+    }
+    if (rest.length) { const r = dbParseList(rest.join('\n'), null, true); r.cards.forEach(id => out.cnt[id] = (out.cnt[id] || 0) + 1); out.report.push(...r.report); }
+    return out;
+}
+// Übernehmen. replace = false: Kartenzeilen zählen dazu, Set-Zeilen füllen auf (mindestens N);
+// replace = true: genannte Karten bekommen genau die Anzahl (Set-Zeilen zuerst, einzelne Karten danach), nicht genannte bleiben
+function collApplyImport(r, replace, c = collLoad()) {
+    let d = 0;
+    const put = (id, v) => { v = Math.max(0, Math.min(999, v)); d += v - (c[id] || 0); if (v) c[id] = v; else delete c[id]; };
+    for (const [id, n] of Object.entries(r.fill)) put(id, replace ? n : Math.max(c[id] || 0, n));
+    for (const [id, n] of Object.entries(r.cnt)) put(id, replace ? n : (c[id] || 0) + n);
+    return d;
+}
+function collImportSummary(r) {
+    const ids = new Set([...Object.keys(r.cnt), ...Object.keys(r.fill)]);
+    return tr`${ids.size} verschiedene Karten erkannt` + (r.sets.length ? tr` · Sets: ${r.sets.join(', ')}` : '');
+}
 // Set-Gruppen wie in der Set-Auswahl (DB_SETS, fehlende Sets einzeln) mit Anzahl Karten und vorhandenen
 function collGroups(count = true) {
     const seen = new Set(); DB_SETS.forEach(([v]) => String(v).split(',').forEach(k => seen.add(k)));
@@ -921,7 +1015,17 @@ function collRender() {
     opt.innerHTML = `<div class="db-group" style="--tc:#b9a888">${tr('Optionen')}<span></span></div>
         <label class="db-toggle"><input type="checkbox" id="dbc-auto"${DBC.auto ? ' checked' : ''}><span class="db-toggle-sw"></span>${tr('Karten aus geöffneten Boostern hinzufügen')}</label>
         <div class="dbc-btns"><button data-a="imp" title="${tr('Kartenliste einfügen – die Karten kommen dazu')}">Import</button><button data-a="exp" title="${tr('Sammlung als Kartenliste')}">Export</button>
-        <button data-a="miss" title="${tr('Alle Karten der aktuellen Auswahl links, die dir fehlen, als Liste')}">${tr('Fehlende als Liste')}</button><button data-a="clr" class="danger">${tr('Leeren')}</button></div>`;
+        <button data-a="miss" title="${tr('Alle Karten der aktuellen Auswahl links, die dir fehlen, als Liste')}">${tr('Fehlende als Liste')}</button><button data-a="clr" class="danger">${tr('Leeren')}</button></div>
+        <div class="dbc-fill" title="${tr('Jede Karte der Auswahl links (z. B. ein ganzes Set) auf mindestens so viele Kopien auffüllen')}">${tr('Auswahl links auf')}
+        <span class="db-chips">${[1, 2, 3, 4].map(n => `<button data-fill="${n}">${n}×</button>`).join('')}</span></div>`;
+    opt.querySelectorAll('[data-fill]').forEach(b => b.onclick = () => {
+        const n = +b.dataset.fill, all = DB_POOL.list, k = all.filter(x => collN(x.id) < n).length;
+        if (!k) { dbFlash(tr`Alle ${all.length} Karten der Auswahl hast du schon mindestens ${n}-mal.`); return; }
+        uiConfirm(tr('Sammlung auffüllen'), tr`${k} von ${all.length} Karten der Auswahl links auf ${n} Kopien auffüllen? Karten mit mehr Kopien bleiben, wie sie sind.`, tr('Auffüllen'), () => {
+            const c = collLoad(); all.forEach(x => { if ((c[x.id] || 0) < n) c[x.id] = n; }); collSave();
+            renderDBPool(); collRender(); dbFlash(tr`${k} Karten auf ${n} Kopien aufgefüllt`);
+        }, 'success');
+    });
     opt.querySelector('#dbc-auto').onchange = (e) => { DBC.auto = e.target.checked; collSave(); };
     opt.querySelector('[data-a="imp"]').onclick = () => openDbIO('cimport');
     opt.querySelector('[data-a="exp"]').onclick = () => { if (!copies) { dbFlash(tr('Die Sammlung ist leer.')); return; } openDbIO('cexport'); };
@@ -1024,10 +1128,24 @@ function openDbIO(mode, text) {
     document.getElementById('db-io-title').textContent = { import: tr('Deck importieren'), export: tr('Deck exportieren'), cimport: tr('Karten zur Sammlung hinzufügen'), cexport: tr('Sammlung exportieren'), cmiss: tr('Fehlende Karten') }[mode];
     document.getElementById('db-io-help').innerHTML = mode === 'import'
         ? tr('Eine Karte pro Zeile, z. B. <code>4 Weeble</code>, <code>4x Weeble</code> oder <code>4Weeble</code>. Ohne Zahl zählt die Karte einmal; ein Heldenname wird zum Helden. <code>Name: …</code> setzt den Decknamen. Alles andere wird ignoriert. Das aktuelle Deck wird ersetzt.')
-        : mode === 'cimport' ? tr('Eine Karte pro Zeile, z. B. <code>3 Weeble</code> oder <code>3x Weeble</code>. Ohne Zahl zählt die Karte einmal; Helden zählen wie alle Karten. Eine Set-Angabe in Klammern wie <code>(azeroth 32)</code> wählt bei gleichnamigen Karten die richtige. Die Karten kommen zu deiner Sammlung dazu.')
+        : mode === 'cimport' ? tr('Eine Karte pro Zeile, z. B. <code>3 Weeble</code> oder <code>3x Weeble</code> (ohne Zahl: einmal). Ganze Sets: <code>Set azeroth 4</code> oder <code>Set dark portal, outland x4</code>. Tabellen aus Excel (mit Kopfzeile <i>Anzahl</i>, <i>Name</i>, <i>Set</i>, <i>Nr</i>) einfach einfügen. <b>Dazuzählen</b>: Karten kommen dazu, Sets werden aufgefüllt. <b>Anzahl setzen</b>: genannte Karten bekommen genau diese Anzahl.')
         : mode === 'cmiss' ? tr('Diese Karten fehlen dir noch – zum Kopieren, z. B. als Einkaufs- oder Tauschliste.')
+        : mode === 'cexport' ? tr('<b>Tabelle</b>: kopieren und in Excel einfügen – jede Angabe landet in einer eigenen Spalte. Die Tabelle (auch geändert) lässt sich mit „Anzahl setzen“ wieder importieren.')
         : tr('Diese Liste kannst du kopieren und später wieder importieren.');
-    ta.value = imp ? '' : text != null ? text : mode === 'cexport' ? collExportText() : dbExportText(); ta.readOnly = !imp;
+    // Wahlknöpfe über dem Textfeld: Export-Format bzw. Import-Art (Sammlung)
+    let chips = document.getElementById('db-io-fmt');
+    if (!chips) { chips = document.createElement('div'); chips.id = 'db-io-fmt'; chips.className = 'db-chips'; ta.before(chips); }
+    const opts = mode === 'cexport' ? [['tsv', tr('Tabelle (Excel)')], ['tsvsel', tr('Tabelle: Auswahl links, auch fehlende')], ['list', tr('Liste')]]
+        : mode === 'cimport' ? [['add', tr('Dazuzählen')], ['set', tr('Anzahl setzen')]] : [];
+    const key = mode === 'cexport' ? 'expFmt' : 'impMode';
+    if (opts.length && !opts.some(o => o[0] === DBC[key])) DBC[key] = opts[0][0];
+    chips.style.display = opts.length ? '' : 'none';
+    chips.innerHTML = opts.map(([v, l]) => `<button data-v="${v}" class="${DBC[key] === v ? 'on' : ''}">${l}</button>`).join('');
+    chips.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; DBC[key] = b.dataset.v;
+        chips.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+        if (mode === 'cexport') { ta.value = collExportFmt(); ta.wrap = DBC.expFmt !== 'list' ? 'off' : 'soft'; ta.select(); } else ta.dispatchEvent(new Event('input')); };
+    ta.value = imp ? '' : text != null ? text : mode === 'cexport' ? collExportFmt() : dbExportText(); ta.readOnly = !imp;
+    ta.wrap = mode === 'cexport' && DBC.expFmt !== 'list' ? 'off' : 'soft';
     document.getElementById('db-io-report').innerHTML = '';
     document.getElementById('db-io-ok').style.display = imp ? '' : 'none';
     document.getElementById('db-io-copy').style.display = imp ? 'none' : '';
@@ -1041,18 +1159,19 @@ document.getElementById('db-io-copy').onclick = () => { const ta = document.getE
     (navigator.clipboard ? navigator.clipboard.writeText(ta.value) : Promise.reject()).then(() => dbIoReport([{ msg: tr('In die Zwischenablage kopiert.') }]), () => { document.execCommand('copy'); dbIoReport([{ msg: tr('Kopiert.') }]); }); };
 // Live-Vorschau beim Tippen: wie viele Karten erkannt wurden, was fehlt
 document.getElementById('db-io-text').addEventListener('input', () => {
-    if (DB_IO_MODE === 'cimport') { const r = dbParseList(document.getElementById('db-io-text').value, null, true); dbIoReport([{ msg: tr`${r.cards.length} Karten erkannt` }, ...r.report]); return; }
+    if (DB_IO_MODE === 'cimport') { const r = collParseImport(document.getElementById('db-io-text').value); dbIoReport([{ msg: collImportSummary(r) }, ...r.report]); return; }
     if (DB_IO_MODE !== 'import') return; const r = dbParseList(document.getElementById('db-io-text').value, currentDeckBuilder.heroId);
     dbIoReport([{ msg: tr`${r.cards.length} Karten erkannt${r.heroId !== currentDeckBuilder.heroId ? ` · Held: ${CARDS[r.heroId].name}` : ''}` }, ...r.report]); });
 function dbIoReport(items) { document.getElementById('db-io-report').innerHTML = items.map(x => `<div class="${x.bad ? 'bad' : 'ok'}">${x.bad ? '⚠' : '✓'} ${esc(x.msg)}</div>`).join(''); }
 document.getElementById('db-io-ok').onclick = () => {
     if (DB_IO_MODE === 'cimport') {
-        const r = dbParseList(document.getElementById('db-io-text').value, null, true);
-        if (!r.cards.length) { dbIoReport([{ bad: true, msg: tr('Keine Karten erkannt.') }, ...r.report]); return; }
-        const c = collLoad(); r.cards.forEach(id => c[id] = (c[id] || 0) + 1); collSave();
+        const r = collParseImport(document.getElementById('db-io-text').value);
+        if (!Object.keys(r.cnt).length && !Object.keys(r.fill).length) { dbIoReport([{ bad: true, msg: tr('Keine Karten erkannt.') }, ...r.report]); return; }
+        const d = collApplyImport(r, DBC.impMode === 'set'); collSave();
         document.getElementById('db-io-modal').style.display = 'none';
         renderDBPool(); collRender();
-        dbFlash(tr`${r.cards.length} Karten zur Sammlung hinzugefügt${r.report.length ? ` – ${r.report.length} Hinweis(e)` : ''}`);
+        const k = Object.keys(r.cnt).length + Object.keys(r.fill).filter(id => !(id in r.cnt)).length;
+        dbFlash(tr`Sammlung: ${k} Karten übernommen (${d >= 0 ? '+' : ''}${d} Kopien)${r.report.length ? ` – ${r.report.length} Hinweis(e)` : ''}`);
         return;
     }
     const r = dbParseList(document.getElementById('db-io-text').value, currentDeckBuilder.heroId);
