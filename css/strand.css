@@ -1,0 +1,7 @@
+/* Strand of the Ancients (js/strandui.js): dezenter Timer auf der Mittellinie (Glas wie die 2-gegen-2-Leiste, css/raid.css) */
+#strand-strip { --pu: calc(var(--field-w) * .3); position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 30; pointer-events: auto;
+    padding: 3px 10px; border-radius: 99px; background: rgba(8, 6, 5, .5); box-shadow: inset 0 0 0 1px rgba(255, 214, 140, .14); backdrop-filter: blur(3px);
+    color: #f3e2b5; font: 700 calc(var(--pu) * .3) / 1.1 Georgia, serif; white-space: nowrap; cursor: default; }
+#strand-strip .ss-time { display: flex; align-items: center; gap: 4px; }
+#strand-strip .ss-time i { font-style: normal; font-size: .85em; }
+#strand-strip .ss-time.low { color: #ffb38a; }

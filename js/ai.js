@@ -182,6 +182,7 @@ function evaluateStateNow(s, pid) {
     (me.ongoing || []).forEach(o => score += aiDefensive(o) ? 1 + 1.2 * infoOpp.attackers : ongV(o));
     (opp.ongoing || []).forEach(o => score -= (aiDefensive(o) ? 1 + 1.2 * infoMe.attackers : ongV(o)) * kF);
     if (!aiOld(pid, 'cold')) score += aiColdTerm(s, pid, myHp, oppHp);
+    if (s.strand && typeof strandEval === 'function') score += strandEval(s, pid);       // Strand of the Ancients: Siegpunkte, Schutt, Zeit (strand.js)
     // Raid: Mitspieler (gleiches Team) zählen mit – Leben, Allies, Ausscheiden. Ohne diesen Posten traf die Raider-KI
     // Mitspieler mit verteiltem Schaden ohne Abzug (Gok Stormhammer, Cleave) und half ihnen nie (Heilung, Schutz)
     if (s.pids && !aiOld(pid, 'team')) for (const i of s.pids) {

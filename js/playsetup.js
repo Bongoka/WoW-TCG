@@ -11,8 +11,8 @@
 // ============================================================================
 const PS_KEY = 'wow_tcg_play_ui';
 const PLAY_KEY = 'wow_tcg_play_setup';                                                 // 1 gegen 1 (Decks, Spieler/CPU) – wie bisher
-const PS_MODES = ['duel', 'team', 'raid'];                                                // Raids und Dungeons teilen sich einen Reiter
-const PS_MODE_LABEL = { duel: () => tr('1 gegen 1'), team: () => tr('2 gegen 2'), raid: () => tr('Raid & Dungeon') };
+const PS_MODES = ['duel', 'team', 'raid', 'strand'];   // strand: Strand of the Ancients (strand.js), nur am Gerät                                                // Raids und Dungeons teilen sich einen Reiter
+const PS_MODE_LABEL = { duel: () => tr('1 gegen 1'), team: () => tr('2 gegen 2'), raid: () => tr('Raid & Dungeon'), strand: () => 'Strand of the Ancients' };
 const PS = { el: null, mode: 'duel', raid: 'onyxia', team: null, anim: false, h: [] };
 try {
     const o = JSON.parse(localStorage.getItem(PS_KEY) || 'null');
@@ -208,7 +208,7 @@ function psRender() {
     const R = psRaidMode() ? RAIDS[psEnc()] : null;
     el.classList.toggle('online', online);
     el.dataset.mode = PS.mode;
-    psMorph(el.querySelector('.ps-modes'), PS_MODES.map(k => `<button class="ps-mode${PS.mode === k ? ' on' : ''}" data-h="${h(() => psSetMode(k))}"${!canPick && PS.mode !== k ? ' disabled' : ''}>${esc(PS_MODE_LABEL[k]())}</button>`).join(''));
+    psMorph(el.querySelector('.ps-modes'), PS_MODES.filter(k => !(online && k === 'strand')).map(k => `<button class="ps-mode${PS.mode === k ? ' on' : ''}" data-h="${h(() => psSetMode(k))}"${!canPick && PS.mode !== k ? ' disabled' : ''}>${esc(PS_MODE_LABEL[k]())}</button>`).join(''));
     // Rechts oben: ohne Lobby Beitreten per Code und „Hosten“; in der Lobby Verbindung, Code, Sichtbarkeit (Host), Schließen/Verlassen
     el.querySelector('.ps-join').hidden = online;
     const priv = netPrivate(), spect = room && room.spect || [];
@@ -283,17 +283,19 @@ const psHero = d => d && CARDS[d.hero] ? CARDS[d.hero].name : '';
 
 // Am Gerät
 function psRenderLocal(board, h, R) {
-    if (PS.mode === 'duel') {
-        const m = playSetup();
+    if (PS.mode === 'duel' || PS.mode === 'strand') {
+        const m = playSetup(), strand = PS.mode === 'strand';
         const seat = n => {
             const key = n === 1 ? 'p' : 'o', ck = n === 1 ? 'c1' : 'c2', d = pickDeck(m[key]);
             return { key: 't' + (n - 1), boxKey: d ? d.id : 'rnd', cls: 'c-' + m[ck], box: psDeckBox(d), crest: psCrest(d), name: d ? d.name : tr('Zufall'), sub: psHero(d),
                 boxH: h(() => openDeckOverview({ title: tr`Deck für Spieler ${n}`, random: true, current: m[key], pick: deck => setPlaySetup({ [key]: deck ? deck.id : '' }) })),
                 seg: [['human', tr('Spieler')], ['cpu', 'CPU']].map(([v, label]) => ({ label, on: m[ck] === v, h: h(() => setPlaySetup({ [ck]: v })) })) };
         };
-        psMorph(board, psBoard([{ key: 'A', seats: [seat(1)] }, { key: 'B', seats: [seat(2)] }], `<button class="mp-vs" id="ps-vs" data-h="${h(() => PS_VS.toggle())}"></button>`));
+        psMorph(board, psBoard([{ key: 'A', seats: [seat(1)] }, { key: 'B', seats: [seat(2)] }], strand ? '' : `<button class="mp-vs" id="ps-vs" data-h="${h(() => PS_VS.toggle())}"></button>`));
         const both = m.c1 === 'human' && m.c2 === 'human', none = m.c1 === 'cpu' && m.c2 === 'cpu';
-        return { status: both ? tr('Hotseat: Ihr wechselt euch an diesem Gerät ab.') : none ? tr('CPU gegen CPU: zum Zuschauen.') : tr('Du gegen die CPU.'), go: tr('Spiel starten'), fn: psStartDuel };
+        const st = both ? tr('Hotseat: Ihr wechselt euch an diesem Gerät ab.') : none ? tr('CPU gegen CPU: zum Zuschauen.') : tr('Du gegen die CPU.');
+        if (strand) return { status: st + ' ' + tr('Zwei Runden: Jeder greift einmal die Tore an – wer mehr Siegpunkte holt, gewinnt.'), go: tr('Spiel starten'), fn: psStartStrand };
+        return { status: st, go: tr('Spiel starten'), fn: psStartDuel };
     }
     if (PS.mode === 'team') {
         const s = PS.team;
@@ -466,10 +468,15 @@ function psCloseLobby() {
     const go = () => { netLeave(true); psRender(); };
     if (others) uiConfirm(tr('Lobby verlassen?'), tr('Deine Mitspieler bleiben in der Lobby zurück.'), tr('Lobby schließen'), go); else go();
 }
-function psHost() { netLobbyConnect(); netModeSave(psNetSel()); netHost(); }
+function psHost() { if (PS.mode === 'strand') { PS.mode = 'duel'; psSave(); } netLobbyConnect();   // Strand gibt es (noch) nicht online
+    netModeSave(psNetSel()); netHost(); }
 function psStartDuel() {
     const m = playSetup();
     confirmLeaveGame(() => { closePlay(); document.getElementById('log-area').innerHTML = ''; initGame(m.p || null, m.o || null, { 1: m.c1, 2: m.c2 }); });
+}
+function psStartStrand() {
+    const m = playSetup();
+    confirmLeaveGame(() => { closePlay(); document.getElementById('log-area').innerHTML = ''; initGame(m.p || null, m.o || null, { 1: m.c1, 2: m.c2 }, 'strand'); });
 }
 function psStartRaid() {
     const id = psEnc(); RAID_UI.raid = id; raidSave();

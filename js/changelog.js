@@ -8,6 +8,8 @@
 // ============================================================================
 const CHANGELOG = {
     top: [
+        ['2026-12-09', "Neuer Spielmodus: Strand of the Ancients – das Battleground aus Scourgewar. Zwei Runden, jeder greift einmal mit Demolishern die Tore an, der andere verteidigt mit Kanonen; wer das gelbe Tor schneller knackt, holt mehr Siegpunkte. Im Spielen-Bildschirm",
+                       "New game mode: Strand of the Ancients – the Scourgewar battleground. Two rounds, each player attacks the gates once with Demolishers while the other defends with Cannons; the faster you break the Yellow Gate, the more victory points you score. In the Play screen"],
         ['2026-12-09', "Neues Set: Caverns of Time Treasure (70 Karten) – die Raid-Beute aus Mount Hyjal mit Archimonde, Mannoroth, Cataclysm's Edge, Jaina's Staff und Kaz'rogal's Hardened Heart; im Deck-Builder unter „Raid-Beute“",
                        "New set: Caverns of Time Treasure (70 cards) – the raid loot from Mount Hyjal with Archimonde, Mannoroth, Cataclysm's Edge, Jaina's Staff and Kaz'rogal's Hardened Heart; in the deck builder under “Raid Treasure”"],
         ['2026-12-08', "Neues Set: Reign of Fire (197 Karten) – Warp-Karten „from Beyond“, Timewalker, die beim Aufdecken aus dem Deck auslösen, Mal'Ganis, Varimathras, Cairne, Frostmourne und der Corrupted Ashbringer",
@@ -93,6 +95,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-09', [
+            ["Neuer Modus „Strand of the Ancients“ (Spielen → Reiter Strand of the Ancients): Strand-Karten liegen in der Reihe wie Allies, Helden und Allies können sich erschöpfen, um Schutt auf eine Strand-Karte zu legen. Jede Runde ist eine neue Partie; bei Punktgleichstand gewinnt, wer mehr Tore zerstört hat.",
+             "New mode “Strand of the Ancients” (Play → Strand of the Ancients tab): Strand cards lie in the row like allies, heroes and allies can exhaust to put rubble on a Strand card. Each round is a new game; on a tie in victory points, whoever destroyed more gates wins."],
             ["Neues Set: Caverns of Time Treasure – 70 Raid-Beute-Karten (immer Foil), im Deck-Builder unter „Raid-Beute“. Umbral Assault ist noch nicht umgesetzt (⚠).",
              "New set: Caverns of Time Treasure – 70 raid loot cards (always foil), in the deck builder under “Raid Treasure”. Umbral Assault is not implemented yet (⚠)."],
         ]],

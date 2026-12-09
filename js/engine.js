@@ -70,6 +70,7 @@ function inPlay(s) {
         p.hero.weapons.forEach(c => out.push({ c, pid: p.id, zone: 'equip' }));
         p.hero.armors.forEach(c => { if (!c.allyItem9) out.push({ c, pid: p.id, zone: 'equip' }); });   // Arcanite Dragonling (Set drums): als Ally schon in der Party
         (p.ongoing || []).forEach(c => out.push({ c, pid: p.id, zone: 'ongoing' }));
+        if (p.strand) p.strand.forEach(c => out.push({ c, pid: p.id, zone: 'strand' }));   // Strand of the Ancients (strand.js)
     }
     return out;
 }
@@ -84,6 +85,7 @@ function locate(s, uid) {
         c = p.hero.weapons.find(x => x.uid === uid); if (c) return { c, pid: p.id, zone: 'equip' };
         c = p.hero.armors.find(x => x.uid === uid); if (c) return { c, pid: p.id, zone: 'equip' };
         c = (p.ongoing || []).find(x => x.uid === uid); if (c) return { c, pid: p.id, zone: 'ongoing' };
+        if (p.strand) { c = p.strand.find(x => x.uid === uid); if (c) return { c, pid: p.id, zone: 'strand' }; }   // Strand of the Ancients (strand.js)
     }
     for (const p of allPl(s)) {
         let c = p.hand.find(x => x.uid === uid); if (c) return { c, pid: p.id, zone: 'hand' };
@@ -101,7 +103,7 @@ function ctrlOf(s, c) {
     const l = locate(s, c.uid); return l ? l.pid : null;
 }
 function ctrlP(s, c) { const id = ctrlOf(s, c); return id ? getPlayer(s, id) : null; }
-function isInPlayZone(z) { return z === 'hero' || z === 'party' || z === 'equip' || z === 'ongoing'; }
+function isInPlayZone(z) { return z === 'hero' || z === 'party' || z === 'equip' || z === 'ongoing' || z === 'strand'; }
 function inPlayById(s, pid, id) { const p = getPlayer(s, pid); return inPlay(s).filter(e => e.pid === pid && e.c.id === id && active(s, e.c)).map(e => e.c); }
 function countCtrl(s, pid, id) { return inPlayById(s, pid, id).length; }
 function anyCtrl(s, id) { return inPlay(s).filter(e => e.c.id === id && active(s, e.c)); }
@@ -729,23 +731,25 @@ function leavePlay(s, c, dest = 'graveyard', info = {}) {
     if (l.zone === 'party') { p.allies.splice(p.allies.indexOf(c), 1); if (c.allyItem9) { const i = p.hero.armors.indexOf(c); if (i >= 0) p.hero.armors.splice(i, 1); delete c.allyItem9; } }
     else if (l.zone === 'equip') { const arr = p.hero.weapons.includes(c) ? p.hero.weapons : p.hero.armors; arr.splice(arr.indexOf(c), 1); }
     else if (l.zone === 'ongoing') p.ongoing.splice(p.ongoing.indexOf(c), 1);
+    else if (l.zone === 'strand') { p.strand.splice(p.strand.indexOf(c), 1); dest = 'strand'; }   // Strand-Karten gehören zu keinem Deck: hören auf zu existieren
     else if (l.zone === 'hero') return false;
     const owner = getPlayer(s, c.owner || l.pid);
     const wasCtrl = l.pid;
     // Ersatzeffekte "If … would be put into your graveyard …, remove it from the game instead" (Dramla, Readiness)
-    if (dest === 'graveyard' && gyReplaced(s, c, owner.id, wasCtrl, true)) dest = 'removed';
+    if (dest === 'strand') { /* Strand of the Ancients: kein Ziel */ }
+    else if (dest === 'graveyard' && gyReplaced(s, c, owner.id, wasCtrl, true)) dest = 'removed';
     else if (dest === 'graveyard' && GY_TO_HAND.some(f => f(s, c, owner.id, wasCtrl))) dest = 'hand';   // "… stattdessen auf deine Hand" (Roguelike: Contagion)
-    for (const f of DEST_SWAP) dest = f(s, c, dest, owner.id) || dest;                      // Dungeon: "would put a Dungeon card into its owner's hand" → oben aufs Dungeon-Deck
+    if (dest !== 'strand') for (const f of DEST_SWAP) dest = f(s, c, dest, owner.id) || dest;                      // Dungeon: "would put a Dungeon card into its owner's hand" → oben aufs Dungeon-Deck
     const snapshot = { id: c.id, uid: c.uid, name: c.name, type: c.type, atk: c.atk, hpBase: c.b ? c.b.hp : c.hp, attachedTo: c.attachedTo, wasCtrl, owner: owner.id, cost: c.cost, race: c.race, tm: c.tm, counters: c.counters, isToken: !!c.isToken,
         corruption: attachedTo(s, c.uid, 120).length, damage: c.damage || 0, isPet: !!c.isPet, totem: c.totem || null, faction: c.faction, allyTypes: c.allyTypes || null, dest,
         rlUp: c.rlUp, upgradeEffect: c.upgradeEffect, exhausted: !!c.exhausted, isTotem: !!c.isTotem };
     for (const f of SNAP_EXTRA) f(s, c, snapshot);                                         // zusätzliche letzte bekannte Werte (Queen Azshara's Dressing Gown: ATK beim Zerstören)   // Roguelike: Aufwertung, Zustand beim Verlassen
     // An diese Karte angehängte Fähigkeiten gehen auf den Friedhof ihres Besitzers
     for (const pp of allPl(s)) for (const o of [...pp.ongoing]) if (o.attachedTo === c.uid) leavePlay(s, o, 'graveyard', { cause: 'hostLeft' });
-    fxEvent(s, { t: 'leave', uid: c.uid, dest: c.isToken ? 'token' : dest, owner: owner.id,
+    fxEvent(s, { t: 'leave', uid: c.uid, dest: c.isToken || dest === 'strand' ? 'token' : dest, owner: owner.id,
         card: { id: c.id, uid: c.uid, name: c.name, type: c.type, cost: c.cost, text: c.text, atk: c.atk, hp: c.hp, damage: c.damage || 0, hpEff, isTotem: c.isTotem } });
     resetInst(c); c.isTotem = false;
-    if (c.isToken) { /* Tokens hören auf zu existieren */ }
+    if (c.isToken || dest === 'strand') { /* Tokens (und Strand-Karten) hören auf zu existieren */ }
     else if (dest === 'hand') owner.hand.push(c);
     else if (dest === 'removed') owner.removed.push(c);
     else if (dest === 'deckTop') owner.deck.push(deckId(c));
@@ -3814,7 +3818,7 @@ function turnStep(s, step) {
     }
     if (step === 'ready') {
         const earthbind = foePids(s, p.id).some(i => totemsOf(getPlayer(s, i)).some(t => t.id === 107));                            // Earthbind Totem
-        const cards = [p.hero, ...p.allies, ...p.hero.weapons, ...p.hero.armors, ...p.ongoing, ...(p.runes || [])];   // CR 411: alle eigenen Karten im Spiel (Raid: auch Runen, R301.1)
+        const cards = [p.hero, ...p.allies, ...p.hero.weapons, ...p.hero.armors, ...p.ongoing, ...(p.runes || []), ...(p.strand || [])];   // Strand of the Ancients   // CR 411: alle eigenen Karten im Spiel (Raid: auch Runen, R301.1)
         const helwens = [];
         for (const c of cards) {
             // "can't ready during your next ready step" gilt genau für diesen Schritt – auch wenn die Karte

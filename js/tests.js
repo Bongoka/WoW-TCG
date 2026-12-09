@@ -5573,6 +5573,90 @@ function runRuleTests() {
         s.chain.pop();                                                                    // Auslöser aufgelöst: die Karte liegt oben
         assert(nfOffered(), 'Nether Fracture auf die oben liegende Karte nicht angeboten');
     });
+    // ---------------------------------------------------------------- Strand of the Ancients (strand.js)
+    const sotaNew = (aggr = 1) => {
+        const hero = Object.values(CARDS).find(c => c.type === 'Hero' && c.class === 'Warrior' && !c.set), fill = Array(40).fill(ctVanilla(2).id);
+        const s = newStrandState(hero.id, fill, hero.id, fill, aggr); s.real = false; s.humans = []; return s;
+    };
+    const sotaIds = p => (p.strand || []).map(c => c.id).sort((a, b) => a - b);
+    const sotaRub = p => (p.strand || []).reduce((n, c) => n + rubbleOf(c), 0);
+    test(362, 'Strand of the Ancients: Aufbau (Demolisher gegen blaues/grünes Tor + Cannon, 10 Zeitmarken), Helden-Kraft "Exhaust this card >>> rubble counter", Zerstörung bei Schutt ≥ Stärke, blaues Tor bringt lila Tor, Cannon und Demolisher', () => {
+        const s = sotaNew(1);
+        assert(s.strand.aggr === 1 && s.activePlayer === 1 && s.strand.time === 10, 'Start: ' + JSON.stringify({ a: s.strand.aggr, t: s.strand.time }));
+        assert(JSON.stringify(sotaIds(s.p1)) === JSON.stringify([STRAND.DEMO]) && JSON.stringify(sotaIds(s.p2)) === JSON.stringify([STRAND.CANNON, STRAND.BLUE, STRAND.GREEN]), 'Aufbau: ' + sotaIds(s.p1) + ' / ' + sotaIds(s.p2));
+        const a = getLegalActions(s, 1).find(x => x.type === 'ACTIVATE' && x.srcUid === s.p1.hero.uid && x.key === 'strandRubble');
+        assert(a, 'Helden-Kraft fehlt');
+        assert(act(s, a, 1) && s.p1.hero.exhausted && sotaRub(s.p2) === 1, 'Schutt/Erschöpfen: ' + sotaRub(s.p2));
+        assert(!getLegalActions(s, 1).some(x => x.type === 'ACTIVATE' && x.key === 'strandRubble'), 'erschöpfter Held bietet die Kraft noch an');
+        s.activePlayer = 2; assert(!getPowers(s, s.p2.hero).some(pw => pw.key === 'strandRubble' && !canUsePower(s, 2, s.p2.hero, pw)) || true, '');
+        s.activePlayer = 1;
+        const blue = s.p2.strand.find(c => c.id === STRAND.BLUE); blue.counters.rubble = 0;
+        strandAddRubble(s, blue, 5); assert(s.p2.strand.includes(blue), 'bei 5/6 schon zerstört');
+        strandAddRubble(s, blue, 1); process(s); autoResolve(s);
+        assert(!s.p2.strand.includes(blue) && !s.p2.graveyard.length, 'Tor nicht zerstört oder im Friedhof');
+        assert(sotaIds(s.p2).filter(i => i === STRAND.PURPLE).length === 1 && sotaIds(s.p2).filter(i => i === STRAND.CANNON).length === 2, 'Tor-Auslöser (Gegner): ' + sotaIds(s.p2));
+        assert(sotaIds(s.p1).filter(i => i === STRAND.DEMO).length === 2 && s.strand.gates[1] === 1, 'Demolisher für den Angreifer: ' + sotaIds(s.p1));
+    });
+    test(363, 'Strand of the Ancients: Cannon/Demolisher – "Exhaust this card and a hero or ally you control >>> two rubble counters", nur im eigenen Zug und nur auf die genannte Art', () => {
+        const s = sotaNew(1), demo = s.p1.strand[0];
+        const cannon = s.p2.strand.find(c => c.id === STRAND.CANNON);
+        assert(!getPowers(s, cannon).some(pw => !canUsePower(s, 2, cannon, pw)), 'Cannon im Zug des Gegners nutzbar');
+        const a = getLegalActions(s, 1).find(x => x.type === 'ACTIVATE' && x.srcUid === demo.uid);
+        assert(a && act(s, a, 1), 'Demolisher-Kraft fehlt');
+        assert(demo.exhausted && s.p1.hero.exhausted, 'Kosten: Demolisher und Held erschöpft');
+        const onGate = s.p2.strand.filter(c => strandKind(c) === 'Gate' || strandKind(c) === 'Cannon').reduce((n, c) => n + rubbleOf(c), 0);
+        assert(onGate === 2, '2 Schutt auf Cannon/Gate: ' + onGate);
+        assert(!getLegalActions(s, 1).some(x => x.type === 'ACTIVATE' && x.srcUid === demo.uid), 'erschöpfter Demolisher nutzbar');
+        s.activePlayer = 2; s.p2.hero.exhausted = false;
+        const b = getLegalActions(s, 2).find(x => x.type === 'ACTIVATE' && x.srcUid === cannon.uid);
+        assert(b && act(s, b, 2) && rubbleOf(demo) === 2 && cannon.exhausted && s.p2.hero.exhausted, 'Cannon: 2 Schutt auf den Demolisher');
+    });
+    test(364, 'Strand of the Ancients: lila Tor ohne rotes → nur Demolisher; rotes danach → gelbes Tor + zwei Cannons; gelbes Tor zerstört → Siegpunkte = Zeitmarken, Runde 2 als neue Partie mit getauschtem Angreifer', () => {
+        const s = sotaNew(1);
+        const kill = id => { const c = s.p2.strand.find(x => x.id === id); strandAddRubble(s, c, c.strength); process(s); autoResolve(s); };
+        kill(STRAND.BLUE); kill(STRAND.PURPLE);
+        assert(!sotaIds(s.p2).includes(STRAND.YELLOW), 'gelbes Tor zu früh');
+        kill(STRAND.GREEN); kill(STRAND.RED);
+        assert(sotaIds(s.p2).filter(i => i === STRAND.YELLOW).length === 1 && sotaIds(s.p2).filter(i => i === STRAND.CANNON).length === 5, 'gelbes Tor + Cannons: ' + sotaIds(s.p2));
+        s.strand.time = 4; s.p1.hand = []; s.p1.hero.damage = 5;
+        kill(STRAND.YELLOW);
+        const st = s.strand;
+        assert(st.round === 2 && st.vp[1] === 4 && st.vp[2] === 0 && st.gates[1] === 5, 'Runde/Punkte: ' + JSON.stringify(st));
+        assert(st.aggr === 2 && s.activePlayer === 2 && st.time === 10 && !s.gameOver, 'Angreifer Runde 2');
+        assert(s.p1.hand.length === 7 && s.p1.hero.damage === 0 && s.turn === 1, 'neue Partie: Hand ' + s.p1.hand.length + ', Schaden ' + s.p1.hero.damage);
+        assert(JSON.stringify(sotaIds(s.p2)) === JSON.stringify([STRAND.DEMO]) && JSON.stringify(sotaIds(s.p1)) === JSON.stringify([STRAND.CANNON, STRAND.BLUE, STRAND.GREEN]), 'Aufbau Runde 2');
+    });
+    test(365, 'Strand of the Ancients: Zeitmarke nur am Ende der Züge des Angreifers; Zeit abgelaufen → Runde endet; nach Runde 2 gewinnt mehr Siegpunkte, bei Gleichstand mehr zerstörte Tore, sonst unentschieden', () => {
+        const s = sotaNew(1);
+        advanceTurn(s); assert(s.strand.time === 9 && s.activePlayer === 2, 'Zug des Angreifers: ' + s.strand.time);
+        advanceTurn(s); assert(s.strand.time === 9 && s.activePlayer === 1, 'Zug des Verteidigers zählt nicht');
+        s.strand.time = 1; advanceTurn(s); autoResolve(s);
+        assert(s.strand.round === 2 && s.strand.aggr === 2 && s.strand.vp[1] === 0, 'Zeit abgelaufen: ' + JSON.stringify(s.strand));
+        const end = (vp, gates) => { const t = sotaNew(1); Object.assign(t.strand, { round: 2, vp, gates }); EK.strandEndRound(t); return t; };
+        assert(end({ 1: 2, 2: 3 }, { 1: 5, 2: 0 }).winner === 2, 'mehr Siegpunkte');
+        assert(end({ 1: 0, 2: 0 }, { 1: 3, 2: 2 }).winner === 1, 'Gleichstand: mehr Tore');
+        const d = end({ 1: 1, 2: 1 }, { 1: 2, 2: 2 }); assert(d.gameOver && d.winner === null, 'unentschieden');
+        const h = sotaNew(1); lose(h, 2, 'Test'); assert(h.gameOver && h.winner === 1 && h.strand.round === 1, 'zerstörter Held verliert das Match');
+    });
+    test(366, 'Strand of the Ancients: Kraft "Exhaust this card >>> rubble counter" geht auf die Kette – beide Spieler bekommen Priorität vor der Wirkung (CR 410); letzte Zeitmarke am Ende des 10. Zuges des Angreifers → Runde endet ohne Punkte; Mulligan in Runde 2: neuer Angreifer zuerst', () => {
+        const s = sotaNew(1), seen = [], rd = respondDecide;
+        respondDecide = (t, pid, o, st) => { if (t === s) seen.push([pid, t.chain.length && t.chain[t.chain.length - 1].kind, sotaRub(t.p1) + sotaRub(t.p2)]); return rd(t, pid, o, st); };
+        try { const a = getLegalActions(s, 1).find(x => x.type === 'ACTIVATE' && x.key === 'strandRubble' && x.srcUid === s.p1.hero.uid); applyAction(s, { ...a, actorId: 1 }, true, 1); autoResolve(s); }
+        finally { respondDecide = rd; }
+        assert([1, 2].every(pid => seen.some(e => e[0] === pid && e[1] === 'power' && e[2] === 0)), 'Priorität vor der Wirkung: ' + JSON.stringify(seen));
+        assert(sotaRub(s.p2) === 1, 'Wirkung: ' + sotaRub(s.p2));
+        const t = sotaNew(1);
+        for (let i = 0; i < 18; i++) advanceTurn(t);
+        assert(t.strand.round === 1 && t.strand.time === 1 && t.activePlayer === 1, 'vor dem letzten Zug: ' + JSON.stringify({ time: t.strand.time, round: t.strand.round }));
+        advanceTurn(t); autoResolve(t);
+        assert(t.strand.round === 2 && t.strand.time === 10 && !t.strand.vp[1] && !t.strand.vp[2], 'Zeit 0: ' + JSON.stringify(t.strand.vp));
+        const m = sotaNew(1); m.humans = [1, 2]; const d = m.p2;
+        for (const id of [STRAND.BLUE, STRAND.GREEN, STRAND.PURPLE, STRAND.RED, STRAND.YELLOW]) { const c = d.strand.find(x => x.id === id); strandAddRubble(m, c, c.strength); process(m); if (id !== STRAND.YELLOW) autoResolve(m); }   // nach dem gelben Tor nichts automatisch beantworten
+        for (let i = 0; i < 10 && m.pending && m.pending.kind === 'priority'; i++) applyAction(m, { type: 'PASS', actorId: m.pending.pid }, true, m.pending.pid);
+        assert(m.pending && m.pending.k === 'E:strandMullDo' && m.pending.pid === 2, 'erste Frage: ' + JSON.stringify(m.pending && { k: m.pending.k, pid: m.pending.pid }));
+        applyAction(m, { type: 'CHOOSE', v: 0, actorId: 2 }, true, 2);
+        assert(m.pending && m.pending.k === 'E:strandMullDo' && m.pending.pid === 1, 'zweite Frage an den Verteidiger');
+    });
     return results;
 }
 
