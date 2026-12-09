@@ -136,15 +136,17 @@ function wsgSplash(pid, team) {
 // punktenden Team, Returned wenn eine Flagge frei wird. Einmal geladen und dekodiert, über den Effekt-Bus von sfx (Effekt-Lautstärke);
 // fehlt eine Datei, spielt der eigene Klang (wsgSnd).
 const WSG_SND = {};
+// so laut wie die Kampfklänge (spellfx.js spxPlaySnd: SPX.vol × 0,6 für Nebenklänge) – die Dateien sind ähnlich laut abgemischt
+const WSG_SND_VOL = () => (typeof SPX !== 'undefined' ? SPX.vol : 0.5) * 0.6;
 function wsgFile(name, fallback) {
     if (typeof sfx === 'undefined' || sfx.muted) return;
     try {
         sfx.init(); if (!sfx.ctx || !sfx.bus) return;
         WSG_SND[name] = WSG_SND[name] || fetch('sounds/warsong/' + name + '.ogg').then(r => r.ok ? r.arrayBuffer() : null).then(ab => ab && sfx.ctx.decodeAudioData(ab)).catch(() => null);
         WSG_SND[name].then(b => {
-            if (!b) { wsgSnd(fallback); return; }
-            const s = sfx.ctx.createBufferSource(), g = sfx.ctx.createGain(); g.gain.value = 0.8; s.buffer = b; s.connect(g); g.connect(sfx.bus); s.start();
             if (typeof wsgMusicDuck === 'function') wsgMusicDuck();                         // Musik kurz leiser, der Klang bleibt vorn
+            if (!b) { wsgSnd(fallback); return; }
+            const s = sfx.ctx.createBufferSource(), g = sfx.ctx.createGain(); g.gain.value = WSG_SND_VOL(); s.buffer = b; s.connect(g); g.connect(sfx.bus); s.start();
         });
     } catch (x) { /* ohne Ton */ }
 }
@@ -202,8 +204,6 @@ function renderWsgCarriers() {
     }
     UI.wsgCarry = now;
 }
-if (typeof render === 'function') {
-    const _wsgRender0 = render;
 // ---- Musik: wie die Raid-Musik (raidui.js) keine Dauerbeschallung, sondern Ausschnitte aus music/warsong/pvp1–5.mp3 zu Ereignissen –
 // einblenden, 24–38 s spielen, ausblenden. Ausgewählt nach Lautstärkeverlauf und Charakter der Stücke:
 //   pvp1 (47 s) heller, steigert sich bis zum Höhepunkt bei ~38 s · pvp2 (53 s) laut, trommellastig, viel Bass
@@ -309,12 +309,14 @@ function wsgMusicWatch() {
     if (Object.entries(carry).some(([f, a]) => a && a !== pr.carry[f])) wsgMusic('claim', 1800);   // nach dem Flaggenklang
 }
 if (typeof openMainMenu === 'function') { const _wsgMenu0 = openMainMenu; openMainMenu = function () { try { wsgMusicStop(0.6); } catch (e) { /* ohne Ton */ } return _wsgMenu0.apply(this, arguments); }; }
+if (typeof render === 'function') {
+    const _wsgRender0 = render;
     render = function () {
         const r = _wsgRender0.apply(this, arguments);
         try { renderWsgStrip(); renderWsgCarriers(); wsgRunFx(); } catch (e) { console.error('Warsong-Anzeige', e); }
+        try { wsgMusicWatch(); } catch (e) { console.error('Warsong-Musik', e); }
         return r;
     };
-        try { wsgMusicWatch(); } catch (e) { console.error('Warsong-Musik', e); }
 }
 // Auswertung: Siegpunkte im Endbildschirm
 if (typeof showGameOver === 'function') {
