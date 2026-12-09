@@ -17,7 +17,7 @@ function mmBuild() {
                 <div class="mm-title"><img class="mm-logo" src="icons/logo.png" alt="World of Warcraft Trading Card Game" draggable="false"><i class="mm-logo-shine"></i></div>
                 <nav class="mm-nav">
                     <button class="mm-btn mm-continue" data-a="continue"><span>${tr('Spiel fortsetzen')}</span></button>
-                    <button class="mm-btn mm-primary" data-a="quick"><span>${tr('Spielen')}</span><small>${tr('1 gegen 1 · 2 gegen 2 · Raid · Dungeon · Online')}</small></button>
+                    <button class="mm-btn mm-primary" data-a="quick"><span>${tr('Spielen')}</span><small>${tr('1 gegen 1 · 2 gegen 2 · Raid · Dungeon · Bonus · Online')}</small></button>
                     <div class="mm-sep"></div>
                     <button class="mm-btn" data-a="learn"><span>${tr('Regeln lernen')}</span></button>
                     <button class="mm-btn mm-faq" data-a="faq"><span>FAQ</span></button>

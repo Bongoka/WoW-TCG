@@ -5666,6 +5666,72 @@ function runRuleTests() {
         applyAction(m, { type: 'CHOOSE', v: 0, actorId: 2 }, true, 2);
         assert(m.pending && m.pending.k === 'E:strandMullDo' && m.pending.pid === 1, 'zweite Frage an den Verteidiger');
     });
+    // ---------------------------------------------------------------- Warsong Gulch (warsong.js)
+    const wsgNew = (first = 1) => {
+        const H = f => Object.values(CARDS).find(c => c.type === 'Hero' && c.class === 'Warrior' && !c.set && c.faction === f) || Object.values(CARDS).find(c => c.type === 'Hero' && c.class === 'Warrior' && !c.set);
+        const fill = Array(40).fill(ctVanilla(2).id);
+        const s = newWsgState(H('Alliance').id, fill, H('Horde').id, fill, first); s.real = false; s.humans = [];
+        for (const p of [s.p1, s.p2]) { p.hand = []; p.allies = []; }
+        return s;
+    };
+    const wsgAlly = (s, pid, id = ctVanilla(3).id) => { const c = makeCardInst(id, false, pid); c.joinedTurn = 0; P(s, pid).allies.push(c); return c; };
+    const wsgFlag = (s, pid) => P(s, pid).strand.find(c => c.wsgFlag);
+    const wsgAtk = (s, pid, att, def) => { const ok = applyAction(s, { type: 'ATTACK', attackerUid: att.uid, defenderUid: def.uid, actorId: pid }, true, pid); autoResolve(s); return ok; };
+    test(367, 'Warsong Gulch: je Team eine Flagge (Fraktion des Helden), ungeclaimt; nur die gegnerische Flagge ist Angriffsziel (Held und Ally); verteidigt sie gegen einen Ally, wird sie geclaimt – ohne Kampfschaden in beide Richtungen; der Held claimt nicht; geclaimt ist sie kein Ziel mehr', () => {
+        const s = wsgNew(1), f1 = wsgFlag(s, 1), f2 = wsgFlag(s, 2);
+        assert(f1 && f2 && f1.id === WSG.ALLIANCE && f2.id === WSG.HORDE && !f1.claimedBy && !f2.claimedBy, 'Aufbau: ' + (f1 && f1.id) + '/' + (f2 && f2.id));
+        const a = wsgAlly(s, 1);
+        assert(attackTargets(s, a).includes(f2) && !attackTargets(s, a).includes(f1), 'Ally: Ziele ' + attackTargets(s, a).map(c => c.name));
+        assert(attackTargets(s, s.p1.hero).includes(f2), 'Held darf die Flagge angreifen');
+        s.p1.hero.weapons = []; assert(wsgAtk(s, 1, s.p1.hero, f2), 'Heldenangriff');
+        assert(!f2.claimedBy && !f2.damage && !s.p1.hero.damage, 'Held claimt nicht / Schaden: ' + JSON.stringify({ c: f2.claimedBy, d: f2.damage, h: s.p1.hero.damage }));
+        assert(wsgAtk(s, 1, a, f2), 'Ally-Angriff');
+        assert(f2.claimedBy === a.uid && !a.damage && !f2.damage && s.p2.strand.includes(f2), 'claimt: ' + JSON.stringify({ c: f2.claimedBy, a: a.damage, f: f2.damage }));
+        const b = wsgAlly(s, 1); assert(!attackTargets(s, b).includes(f2), 'geclaimte Flagge noch Angriffsziel');
+        destroy(s, f2); removeFromGame(s, f2); assert(s.p2.strand.includes(f2), 'Flagge verlässt das Spiel');
+    });
+    test(368, 'Warsong Gulch: Siegpunkt zu Beginn des eigenen Zuges (nach dem Bereitmachen), wenn nur ein eigener Ally eine Flagge trägt – dann alle Flaggen frei; tragen beide, kein Punkt; verlässt der Träger das Spiel, ist die Flagge frei', () => {
+        const s = wsgNew(1), f1 = wsgFlag(s, 1), f2 = wsgFlag(s, 2), a = wsgAlly(s, 1);
+        wsgAtk(s, 1, a, f2); assert(f2.claimedBy === a.uid, 'claim');
+        advanceTurn(s); assert(s.activePlayer === 2 && !s.wsg.vp[1] && !s.wsg.vp[2], 'Punkt im Gegnerzug');
+        advanceTurn(s); assert(s.activePlayer === 1 && s.wsg.vp[1] === 1 && !f2.claimedBy && !f1.claimedBy, 'Punkt zu Zugbeginn: ' + JSON.stringify(s.wsg.vp));
+        assert(!a.exhausted, 'Träger bereit');
+        wsgAtk(s, 1, a, f2); const b = wsgAlly(s, 2); f1.claimedBy = b.uid;            // Spieler 2 trägt ebenfalls (direkt gesetzt)
+        advanceTurn(s); advanceTurn(s); assert(s.wsg.vp[1] === 1 && !s.wsg.vp[2], 'beide tragen: kein Punkt ' + JSON.stringify(s.wsg.vp));
+        destroy(s, b); process(s); autoResolve(s); assert(!f1.claimedBy && f2.claimedBy === a.uid, 'Träger zerstört → Flagge frei');
+        bounce(s, a); process(s); autoResolve(s); assert(!f2.claimedBy, 'Träger auf die Hand → Flagge frei');
+    });
+    test(369, 'Warsong Gulch: Held würde zerstört (tödlicher Schaden oder "destroy") → aller Schaden weg, alle Siegpunkte verloren, kein Spielende; 3 Siegpunkte gewinnen; Protector fängt den Angriff auf die Flagge ab (kein Claim)', () => {
+        const s = wsgNew(1); s.wsg.vp = { 1: 2, 2: 1 };
+        s.p1.hero.damage = hpOf(s, s.p1.hero) + 3; process(s); autoResolve(s);
+        assert(!s.gameOver && s.p1.hero.damage === 0 && s.wsg.vp[1] === 0 && s.wsg.vp[2] === 1, 'Ersatz: ' + JSON.stringify({ g: s.gameOver, d: s.p1.hero.damage, vp: s.wsg.vp }));
+        s.wsg.vp[2] = 2; s.p2.hero.damage = 4; destroy(s, s.p2.hero); process(s);
+        assert(!s.gameOver && s.p2.hero.damage === 0 && s.wsg.vp[2] === 0, 'destroy: ' + JSON.stringify({ g: s.gameOver, vp: s.wsg.vp }));
+        const t = wsgNew(1), a = wsgAlly(t, 1), f2 = wsgFlag(t, 2); t.wsg.vp[1] = 2;
+        wsgAtk(t, 1, a, f2); advanceTurn(t); advanceTurn(t);
+        assert(t.gameOver && t.winner === 1 && t.wsg.vp[1] === 3 && t.wsg.done, '3 Siegpunkte: ' + JSON.stringify({ g: t.gameOver, w: t.winner, vp: t.wsg.vp }));
+        const u = wsgNew(1), b = wsgAlly(u, 1), prot = Object.values(CARDS).find(c => c.type === 'Ally' && c.text === 'Protector' && !c.unique && !c.isToken && !c.set);
+        const pr = wsgAlly(u, 2, prot.id), g2 = wsgFlag(u, 2);
+        applyAction(u, { type: 'ATTACK', attackerUid: b.uid, defenderUid: g2.uid, actorId: 1 }, true, 1);
+        for (let i = 0; i < 40 && u.pending; i++) { const d = u.pending; if (d.kind !== 'priority' && d.pid === 2 && (d.opts || []).some(o => o.v === pr.uid)) { u.pending = null; u.queue.unshift({ op: 'call', k: d.k, a: d.a, v: pr.uid }); process(u); } else autoResolve(u); }
+        autoResolve(u);
+        assert(!g2.claimedBy && (pr.damage > 0 || !u.p2.allies.includes(pr)), 'Protector: ' + JSON.stringify({ c: g2.claimedBy, d: pr.damage }));
+    });
+    test(370, 'Warsong Gulch: CPU greift die freie gegnerische Flagge an und punktet; leeres Deck verliert weiter normal (CR 410.6b)', () => {
+        const s = wsgNew(2); wsgAlly(s, 2); wsgAlly(s, 2);
+        const run = pid => { for (let i = 0, g = 0; i < 30 && g++ < 300 && !s.gameOver;) { if (s.pending) { autoResolve(s); continue; } const d = fastAiAction(s, pid); if (!d || !d.action || !applyAction(s, d.action, true, pid)) break; autoResolve(s); i++; } };
+        run(2);
+        assert(wsgFlag(s, 1).claimedBy, 'CPU claimt die Flagge nicht');
+        advanceTurn(s); advanceTurn(s); assert(s.wsg.vp[2] === 1, 'CPU punktet nicht: ' + JSON.stringify(s.wsg.vp));
+        const d = wsgNew(1); d.p2.deck = []; advanceTurn(d); autoResolve(d);
+        assert(d.gameOver && d.winner === 1, 'Deck leer: ' + JSON.stringify({ g: d.gameOver, w: d.winner }));
+    });
+    test(371, 'Warsong Gulch: CPU-Prioritäten (Nutzerwunsch) – gegnerische Punkte verhindern: den Flaggenträger angreifen statt den Helden, auch wenn der Held tödlich zu treffen wäre (ohne Siegpunkte kostet ein Fall nichts)', () => {
+        const s = wsgNew(2), f2 = wsgFlag(s, 2), carrier = wsgAlly(s, 1, ctVanilla(2).id); f2.claimedBy = carrier.uid;
+        const a = wsgAlly(s, 2, ctVanilla(4).id); s.p1.hero.damage = hpOf(s, s.p1.hero) - 2;
+        const d = fastAiAction(s, 2);
+        assert(d && d.action && d.action.type === 'ATTACK' && d.action.defenderUid === carrier.uid, 'CPU: ' + JSON.stringify(d && d.action && { t: d.action.type, def: nameOf(s, d.action.defenderUid) }));
+    });
     return results;
 }
 

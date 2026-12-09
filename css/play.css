@@ -206,6 +206,35 @@
 /* 1 gegen 1: viel Platz – größere Boxen und VS */
 .ps[data-mode=duel] .ps-sides { gap: 40px; }
 .ps[data-mode=duel] .ps-head-n { font-size: 17px; } .ps[data-mode=duel] .ps-name-d { font-size: 15px; }
+/* Bonus (Battlegrounds, js/playsetup.js PS_BONUS): wie 1 gegen 1; in der Mitte statt „VS“ zwei Bildkacheln mit der Kunst der Modus-Karten.
+   Hinter dem Fenster die Kunst des gewählten Modus (--ps-bg). Nur Übergänge bei Hover/Wahl, keine Dauer-Animation (CLAUDE.md Regel 5). */
+.ps[data-mode=bonus] .ps-sides { gap: 26px; }
+.ps[data-mode=bonus] .ps-head-n { font-size: 17px; } .ps[data-mode=bonus] .ps-name-d { font-size: 15px; }
+.ps-bonus { display: flex; flex-direction: column; gap: 14px; }
+.ps-bmode { --w: 250px; position: relative; display: block; width: var(--w); aspect-ratio: 640 / 360; min-width: 0; padding: 0; border: 0; border-radius: 10px; overflow: hidden;
+    background: #120c07; cursor: pointer; text-align: left; isolation: isolate;
+    box-shadow: 0 0 0 1px rgba(255, 214, 140, .25), 0 8px 22px rgba(0, 0, 0, .6); transform: scale(.94);
+    transition: transform .28s cubic-bezier(.2, .8, .3, 1), box-shadow .28s; }
+.ps-bm-art { position: absolute; inset: 0; z-index: -2; background: var(--art) center 40% / cover no-repeat; filter: saturate(.45) brightness(.62);
+    transform: scale(1.04); transition: filter .3s, transform .5s cubic-bezier(.2, .8, .3, 1); }
+.ps-bm-shade { position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(0, 0, 0, 0) 30%, rgba(8, 5, 2, .55) 58%, rgba(8, 5, 2, .94));
+    box-shadow: inset 0 0 0 1px rgba(255, 230, 170, .08), inset 0 -40px 50px -30px rgba(0, 0, 0, .8); }
+.ps-bm-t { position: absolute; left: 14px; right: 12px; bottom: 10px; display: flex; flex-direction: column; gap: 1px; }
+.ps-bm-t b { font: 700 19px/1.08 Georgia, serif; color: #f6e6bd; text-shadow: 0 2px 6px #000, 0 0 14px rgba(0, 0, 0, .8); letter-spacing: .2px; }
+.ps-bm-t small { font: 600 11.5px/1.2 Georgia, serif; color: #cdb98a; text-shadow: 0 1px 3px #000; }
+.ps-bm-t .ps-bm-k { font-size: 9.5px; letter-spacing: 2.2px; text-transform: uppercase; color: #e3b864; opacity: .85; }
+.ps-bmode:hover { transform: scale(.97); box-shadow: 0 0 0 1px rgba(255, 214, 140, .55), 0 10px 26px rgba(0, 0, 0, .65); }
+.ps-bmode:hover .ps-bm-art { filter: saturate(.8) brightness(.8); transform: scale(1.08); }
+.ps-bmode.on { transform: scale(1); box-shadow: 0 0 0 2px #e8c46a, 0 0 0 4px rgba(40, 24, 8, .9), 0 0 26px rgba(255, 190, 80, .42), 0 12px 30px rgba(0, 0, 0, .7); }
+.ps-bmode.on .ps-bm-art { filter: none; transform: scale(1.08); }
+.ps-bmode.on .ps-bm-t b { color: #fff4d2; }
+.ps-bmode.warsong.on { box-shadow: 0 0 0 2px #e8c46a, 0 0 0 4px rgba(40, 24, 8, .9), 0 0 22px rgba(255, 110, 60, .32), 0 0 30px rgba(90, 150, 255, .28), 0 12px 30px rgba(0, 0, 0, .7); }
+.ps-bmode.warsong .ps-bm-art { background-position: center 10%; }   /* gekreuzte Flaggen oben im Bild, die Schrift darunter */
+.ps-bmode:focus-visible { outline: 2px solid #ffd98a; outline-offset: 3px; }
+@media (max-width: 1100px) { .ps-bmode { --w: 200px; } .ps-bm-t b { font-size: 16px; } }
+@media (max-width: 860px) { .ps-bmode { --w: 150px; } .ps-bm-t { left: 9px; bottom: 7px; } .ps-bm-t b { font-size: 13px; } .ps-bm-t small { font-size: 9.5px; } .ps-bm-t .ps-bm-k { display: none; } }
+@media (max-height: 560px) { .ps-bonus { gap: 8px; } .ps-bmode { --w: 160px; } }
+@media (prefers-reduced-motion: reduce) { .ps-bmode, .ps-bm-art { transition: none; } }
 
 /* Deck-, Raid- und Dungeon-Boxen der Plätze: heben sich und neigen sich zur Maus wie im Hauptmenü (--tx/--ty per pointermove) */
 .ps-seat .ps-deck { --tx: 0; --ty: 0; }

@@ -11,20 +11,26 @@
 // ============================================================================
 const PS_KEY = 'wow_tcg_play_ui';
 const PLAY_KEY = 'wow_tcg_play_setup';                                                 // 1 gegen 1 (Decks, Spieler/CPU) – wie bisher
-const PS_MODES = ['duel', 'team', 'raid', 'strand'];   // strand: Strand of the Ancients (strand.js), nur am Gerät                                                // Raids und Dungeons teilen sich einen Reiter
-const PS_MODE_LABEL = { duel: () => tr('1 gegen 1'), team: () => tr('2 gegen 2'), raid: () => tr('Raid & Dungeon'), strand: () => 'Strand of the Ancients' };
-const PS = { el: null, mode: 'duel', raid: 'onyxia', team: null, anim: false, h: [] };
+const PS_MODES = ['duel', 'team', 'raid', 'bonus'];   // Raids und Dungeons teilen sich einen Reiter; bonus: Battlegrounds (nur am Gerät)
+const PS_MODE_LABEL = { duel: () => tr('1 gegen 1'), team: () => tr('2 gegen 2'), raid: () => tr('Raid & Dungeon'), bonus: () => tr('Bonus') };
+// Bonus-Modi (1 gegen 1 mit eigenen Regeln): Strand of the Ancients (strand.js), Warsong Gulch (warsong.js) – Wahl in der Mitte statt „VS“
+// art: Ausschnitt der Modus-Karten (backgrounds/bonus, aus cards/strand bzw. cards/warsong) – Kachel und Fenster-Hintergrund
+const PS_BONUS = { strand: { name: 'Strand of the Ancients', art: 'backgrounds/bonus/strand.webp', sub: () => tr('Tore stürmen · zwei Runden'), hint: () => tr('Zwei Runden: Jeder greift einmal die Tore an – wer mehr Siegpunkte holt, gewinnt.') },
+    warsong: { name: 'Warsong Gulch', art: 'backgrounds/bonus/warsong.webp', sub: () => tr('Flaggen erobern · 3 Siegpunkte'), hint: () => tr('Erobere die gegnerische Flagge und halte sie bis zu deinem Zugbeginn – wer zuerst 3 Siegpunkte hat, gewinnt.') } };
+const PS = { el: null, mode: 'duel', raid: 'onyxia', bonus: 'strand', team: null, anim: false, h: [] };
 try {
     const o = JSON.parse(localStorage.getItem(PS_KEY) || 'null');
     if (o) {
         if (PS_MODES.includes(o.mode)) PS.mode = o.mode;
         if (typeof o.raid === 'string') PS.raid = o.raid;
+        if (PS_BONUS[o.bonus]) PS.bonus = o.bonus;
+        if (o.mode === 'strand') { PS.mode = 'bonus'; PS.bonus = 'strand'; }                // früher eigener Reiter „Strand of the Ancients“
         if (o.mode === 'dungeon') { PS.mode = 'raid'; if (typeof o.dungeon === 'string') PS.raid = o.dungeon; }   // früher eigener Reiter „Dungeon“
         if (Array.isArray(o.team)) PS.team = o.team;
     } else if (typeof RAID_UI !== 'undefined' && RAIDS[RAID_UI.raid]) PS.raid = RAID_UI.raid;   // alte Raid-Einstellung übernehmen
 } catch (e) {}
 PS.team = Array.from({ length: 4 }, (_, i) => { const x = (PS.team || [])[i] || {}; return { c: x.c === 'human' || (i === 0 && x.c !== 'cpu') ? 'human' : 'cpu', d: x.d || '' }; });
-const psSave = () => { try { localStorage.setItem(PS_KEY, JSON.stringify({ mode: PS.mode, raid: PS.raid, team: PS.team })); } catch (e) {} };
+const psSave = () => { try { localStorage.setItem(PS_KEY, JSON.stringify({ mode: PS.mode, raid: PS.raid, bonus: PS.bonus, team: PS.team })); } catch (e) {} };
 const psClick = () => { if (typeof sfx !== 'undefined') sfx.play('click'); };
 
 // Alle Begegnungen und die gewählte: erst die Dungeons, dann die Raids, jeweils nach RAIDS[id].order, bei Gleichstand nach Namen.
@@ -208,7 +214,7 @@ function psRender() {
     const R = psRaidMode() ? RAIDS[psEnc()] : null;
     el.classList.toggle('online', online);
     el.dataset.mode = PS.mode;
-    psMorph(el.querySelector('.ps-modes'), PS_MODES.filter(k => !(online && k === 'strand')).map(k => `<button class="ps-mode${PS.mode === k ? ' on' : ''}" data-h="${h(() => psSetMode(k))}"${!canPick && PS.mode !== k ? ' disabled' : ''}>${esc(PS_MODE_LABEL[k]())}</button>`).join(''));
+    psMorph(el.querySelector('.ps-modes'), PS_MODES.filter(k => !(online && k === 'bonus')).map(k => `<button class="ps-mode${PS.mode === k ? ' on' : ''}" data-h="${h(() => psSetMode(k))}"${!canPick && PS.mode !== k ? ' disabled' : ''}>${esc(PS_MODE_LABEL[k]())}</button>`).join(''));
     // Rechts oben: ohne Lobby Beitreten per Code und „Hosten“; in der Lobby Verbindung, Code, Sichtbarkeit (Host), Schließen/Verlassen
     el.querySelector('.ps-join').hidden = online;
     const priv = netPrivate(), spect = room && room.spect || [];
@@ -221,7 +227,8 @@ function psRender() {
           + `<button class="ps-close danger" data-h="${h(psCloseLobby)}">${host ? tr('Lobby schließen') : !room ? tr('Abbrechen') : tr('Lobby verlassen')}</button>`);
     PS.canPick = canPick;                                                                // Raid/Dungeon wählen: Pfeile am Boss-Platz (psEncNav)
     const box = el.querySelector('.ps-box');
-    box.style.setProperty('--ps-bg', R ? `url('${new URL(encodeURI(RAID_TILE_ART[R.id] || 'backgrounds/' + R.bg), location.href).href.replace(/'/g, '%27')}')` : 'none');
+    const bonusArt = PS.mode === 'bonus' && !online && PS_BONUS[PS.bonus] ? PS_BONUS[PS.bonus].art : null;   // Bonus: Kunst des gewählten Modus hinter dem Fenster
+    box.style.setProperty('--ps-bg', R ? `url('${new URL(encodeURI(RAID_TILE_ART[R.id] || 'backgrounds/' + R.bg), location.href).href.replace(/'/g, '%27')}')` : bonusArt ? `url('${new URL(bonusArt, location.href).href}')` : 'none');
     // Mitte: Plätze (Am Gerät, eigene oder fremde Lobby)
     const board = el.querySelector('.ps-board'), connecting = NET.role && !NET.room;
     let foot;
@@ -283,18 +290,20 @@ const psHero = d => d && CARDS[d.hero] ? CARDS[d.hero].name : '';
 
 // Am Gerät
 function psRenderLocal(board, h, R) {
-    if (PS.mode === 'duel' || PS.mode === 'strand') {
-        const m = playSetup(), strand = PS.mode === 'strand';
+    if (PS.mode === 'duel' || PS.mode === 'bonus') {
+        const m = playSetup(), bonus = PS.mode === 'bonus' ? (PS_BONUS[PS.bonus] ? PS.bonus : 'strand') : null;
         const seat = n => {
             const key = n === 1 ? 'p' : 'o', ck = n === 1 ? 'c1' : 'c2', d = pickDeck(m[key]);
             return { key: 't' + (n - 1), boxKey: d ? d.id : 'rnd', cls: 'c-' + m[ck], box: psDeckBox(d), crest: psCrest(d), name: d ? d.name : tr('Zufall'), sub: psHero(d),
                 boxH: h(() => openDeckOverview({ title: tr`Deck für Spieler ${n}`, random: true, current: m[key], pick: deck => setPlaySetup({ [key]: deck ? deck.id : '' }) })),
                 seg: [['human', tr('Spieler')], ['cpu', 'CPU']].map(([v, label]) => ({ label, on: m[ck] === v, h: h(() => setPlaySetup({ [ck]: v })) })) };
         };
-        psMorph(board, psBoard([{ key: 'A', seats: [seat(1)] }, { key: 'B', seats: [seat(2)] }], strand ? '' : `<button class="mp-vs" id="ps-vs" data-h="${h(() => PS_VS.toggle())}"></button>`));
+        const bonusPick = () => `<span class="ps-bonus">${Object.entries(PS_BONUS).map(([k, b]) => `<button class="ps-bmode ${k}${k === bonus ? ' on' : ''}" data-key="bm-${k}" style="--art:url('${esc(new URL(b.art, location.href).href)}')" data-h="${h(() => { if (PS.bonus !== k) { psClick(); PS.bonus = k; psSave(); psRender(); } })}">`
+            + `<i class="ps-bm-art"></i><i class="ps-bm-shade"></i><span class="ps-bm-t"><small class="ps-bm-k">Battleground</small><b>${esc(b.name)}</b><small>${esc(b.sub())}</small></span></button>`).join('')}</span>`;
+        psMorph(board, psBoard([{ key: 'A', seats: [seat(1)] }, { key: 'B', seats: [seat(2)] }], bonus ? bonusPick() : `<button class="mp-vs" id="ps-vs" data-h="${h(() => PS_VS.toggle())}"></button>`));
         const both = m.c1 === 'human' && m.c2 === 'human', none = m.c1 === 'cpu' && m.c2 === 'cpu';
         const st = both ? tr('Hotseat: Ihr wechselt euch an diesem Gerät ab.') : none ? tr('CPU gegen CPU: zum Zuschauen.') : tr('Du gegen die CPU.');
-        if (strand) return { status: st + ' ' + tr('Zwei Runden: Jeder greift einmal die Tore an – wer mehr Siegpunkte holt, gewinnt.'), go: tr('Spiel starten'), fn: psStartStrand };
+        if (bonus) return { status: st + ' ' + PS_BONUS[bonus].hint(), go: tr('Spiel starten'), fn: () => psStartBonus(bonus) };
         return { status: st, go: tr('Spiel starten'), fn: psStartDuel };
     }
     if (PS.mode === 'team') {
@@ -468,15 +477,15 @@ function psCloseLobby() {
     const go = () => { netLeave(true); psRender(); };
     if (others) uiConfirm(tr('Lobby verlassen?'), tr('Deine Mitspieler bleiben in der Lobby zurück.'), tr('Lobby schließen'), go); else go();
 }
-function psHost() { if (PS.mode === 'strand') { PS.mode = 'duel'; psSave(); } netLobbyConnect();   // Strand gibt es (noch) nicht online
+function psHost() { if (PS.mode === 'bonus') { PS.mode = 'duel'; psSave(); } netLobbyConnect();   // Bonus-Modi gibt es (noch) nicht online
     netModeSave(psNetSel()); netHost(); }
 function psStartDuel() {
     const m = playSetup();
     confirmLeaveGame(() => { closePlay(); document.getElementById('log-area').innerHTML = ''; initGame(m.p || null, m.o || null, { 1: m.c1, 2: m.c2 }); });
 }
-function psStartStrand() {
+function psStartBonus(mode) {   // 'strand' | 'warsong' (initGame in main.js)
     const m = playSetup();
-    confirmLeaveGame(() => { closePlay(); document.getElementById('log-area').innerHTML = ''; initGame(m.p || null, m.o || null, { 1: m.c1, 2: m.c2 }, 'strand'); });
+    confirmLeaveGame(() => { closePlay(); document.getElementById('log-area').innerHTML = ''; initGame(m.p || null, m.o || null, { 1: m.c1, 2: m.c2 }, mode); });
 }
 function psStartRaid() {
     const id = psEnc(); RAID_UI.raid = id; raidSave();

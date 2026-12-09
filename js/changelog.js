@@ -8,6 +8,8 @@
 // ============================================================================
 const CHANGELOG = {
     top: [
+        ['2026-12-09', "Neuer Spielmodus: Warsong Gulch – erobere die gegnerische Flagge mit einem Ally und halte sie bis zu deinem nächsten Zug. Wer zuerst 3 Siegpunkte hat, gewinnt; fällt dein Held, ist er wieder geheilt, aber deine Siegpunkte sind weg. Beide Battlegrounds stehen jetzt unter Spielen → Bonus",
+                       "New game mode: Warsong Gulch – capture the enemy flag with an ally and hold it until your next turn. The first to 3 victory points wins; if your hero falls, it's healed but your victory points are gone. Both battlegrounds are now under Play → Bonus"],
         ['2026-12-09', "Neuer Spielmodus: Strand of the Ancients – das Battleground aus Scourgewar. Zwei Runden, jeder greift einmal mit Demolishern die Tore an, der andere verteidigt mit Kanonen; wer das gelbe Tor schneller knackt, holt mehr Siegpunkte. Im Spielen-Bildschirm",
                        "New game mode: Strand of the Ancients – the Scourgewar battleground. Two rounds, each player attacks the gates once with Demolishers while the other defends with Cannons; the faster you break the Yellow Gate, the more victory points you score. In the Play screen"],
         ['2026-12-09', "Neues Set: Caverns of Time Treasure (70 Karten) – die Raid-Beute aus Mount Hyjal mit Archimonde, Mannoroth, Cataclysm's Edge, Jaina's Staff und Kaz'rogal's Hardened Heart; im Deck-Builder unter „Raid-Beute“",
@@ -95,6 +97,10 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-09', [
+            ["Neuer Modus „Warsong Gulch“ (Spielen → Bonus): Jedes Team hat eine Flagge vorn in der Reihe. Greift ein Ally die gegnerische Flagge an und sie verteidigt, trägt er sie (Wimpel am Ally); Protectors können abfangen. Trägt zu deinem Zugbeginn nur dein Ally eine Flagge, gibt es einen Siegpunkt. Siegpunkte stehen auf der Mittellinie.",
+             "New mode “Warsong Gulch” (Play → Bonus): each team has a flag at the front of its row. If an ally attacks the enemy flag and it defends, the ally carries it (pennant on the ally); Protectors can intercept. If only your ally carries a flag at the start of your turn, you score a victory point. Victory points are shown on the center line."],
+            ["Spielen: Strand of the Ancients und Warsong Gulch haben jetzt einen gemeinsamen Reiter „Bonus“ neben Raid & Dungeon.",
+             "Play: Strand of the Ancients and Warsong Gulch now share a “Bonus” tab next to Raid & Dungeon."],
             ["Sammlung: ganze Sets auf einmal – im Import „Set azeroth 4“ (auch mehrere Sets) oder links filtern und „Auswahl links auf 1×–4×“. Export als Tabelle für Excel (Set, Nr, Name, Typ, Seltenheit, Anzahl), die geänderte Tabelle lässt sich mit „Anzahl setzen“ wieder einlesen.",
              "Collection: whole sets at once – in the import „Set azeroth 4“ (several sets too) or filter on the left and “Selection on the left to 1×–4×”. Export as a table for Excel (set, no., name, type, rarity, count); the edited table can be read back with “Set count”."],
             ["Neuer Modus „Strand of the Ancients“ (Spielen → Reiter Strand of the Ancients): Strand-Karten liegen in der Reihe wie Allies, Helden und Allies können sich erschöpfen, um Schutt auf eine Strand-Karte zu legen. Jede Runde ist eine neue Partie; bei Punktgleichstand gewinnt, wer mehr Tore zerstört hat.",

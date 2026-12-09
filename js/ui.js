@@ -349,7 +349,9 @@ function stackSig(c, pid, attached) {
 }
 // Slots der Ally-Zone → Einheiten (Liste von Slots, die erste liegt oben); Reihenfolge nach dem ersten Mitglied.
 // cards: Karten der Zone (Standard: Allies; Ausrüstung/Ongoing-Reihe: Waffen, Rüstung, Ongoing-Karten)
-function stackUnits(aSlots, p, cards = [...(p.strand || []), ...p.allies]) {   // Strand of the Ancients: Strand-Karten liegen in der Ally-Reihe
+// Bonus-Zone vorn in der Ally-Reihe: Strand-Karten und Warsong-Flaggen; eine geclaimte Flagge hängt am Träger (warsongui.js)
+const bonusRow = p => (p.strand || []).filter(c => !(c.wsgFlag && c.claimedBy));
+function stackUnits(aSlots, p, cards = [...bonusRow(p), ...p.allies]) {   // Strand of the Ancients: Strand-Karten liegen in der Ally-Reihe
     const attached = new Set();
     for (const q of allPl(G)) for (const c of [...q.hero.weapons, ...q.hero.armors, ...(q.ongoing || [])]) { const h = attachHost(c); if (h) attached.add(h.uid); }
     const byUid = new Map(cards.map(c => [c.uid, c])), units = [], bySig = new Map();
@@ -2062,7 +2064,7 @@ function renderBattlefield(p, containerId, isOpponent) {
     const row = document.getElementById(containerId); row.innerHTML = "";
     const allyZone = document.createElement("div"); allyZone.className = "bf-ally-zone";
     const equipZone = document.createElement("div"); equipZone.className = "bf-equip-zone " + (isOpponent ? "opp" : "own");
-    [...(p.strand || []), ...p.allies].forEach(ally => {                                  // Strand of the Ancients (strand.js): Strand-Karten vorn in der Reihe
+    [...bonusRow(p), ...p.allies].forEach(ally => {                                  // Strand of the Ancients (strand.js): Strand-Karten vorn in der Reihe
         const slot = document.createElement("div"); slot.className = "bf-slot" + (ally.exhausted ? " ex" : "");
         const node = createCardDOM(ally, true);
         if (isAsleep(ally, p.id)) node.classList.add('sleeping');

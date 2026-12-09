@@ -786,6 +786,7 @@ function destroy(s, c, info = {}) {
     if (c.type === 'Hero') {
         // CR 102.1a: Wird der Held zerstört, verliert sein Spieler sofort (Valthak: "Your hero can't be destroyed")
         if (alliesOf(getPlayer(s, l.pid)).some(a => a.id === 263 && active(s, a))) return false;
+        if (HERO_DESTROY_SAVE.some(f => f(s, getPlayer(s, l.pid)))) return false;          // Warsong Gulch: "If your hero would be destroyed, … instead" (Ersatzeffekt)
         lose(s, l.pid, tr`${c.name} wurde zerstört.`); return true;
     }
     L(s, tr`💀 ${c.name}`, "log-hit", pidOf(s, c));
@@ -1025,6 +1026,7 @@ function isIdle(s) { return !s.gameOver && !s.pending && !s.queue.length && !s.w
 // Zustandsbasierte Aktionen: tödlicher Schaden, Einzigartigkeit
 const STATE_FIX = [];
 const SNAP_EXTRA = [];   // (s, Karte, Schnappschuss) => void: letzte bekannte Werte beim Verlassen des Spiels ergänzen
+const HERO_DESTROY_SAVE = [];   // (s, p) => true: Ersatzeffekt auch für "destroy target hero" (destroy) – Warsong Gulch
 const HERO_SAVE = [];   // (s, p) => true: "If your hero would be destroyed, … instead" hat ersetzt (Zustand geändert)
 const FATAL_ASK = [], FATAL_DEST = [];   // Ersatzeffekte für "would be destroyed by fatal damage" (Amaxi the Cruel): ASK fragt vorher (true = Frage gestellt), DEST liefert 'removed'
 function stateBased(s) {
@@ -3340,12 +3342,14 @@ function canAttackNow(s, c, p) {
     return attackTargets(s, c).length > 0 || sabotageTargets(s, c).length > 0;
 }
 const ATTACK_FILTER = [];   // (s, Angreifer, Liste) => Liste
+const ATTACK_EXTRA = [];    // (s, Angreifer, pid) => weitere Ziele, die "wie gegnerische Allies" angegriffen werden (Warsong Gulch: Flaggen) – vor den Angriffsbeschränkungen
 function attackTargets(s, att) {
     const pid = ctrlOf(s, att);
     let list = foePids(s, pid).flatMap(i => partyOf(getPlayer(s, i))).filter(d => (!hasElusive(s, d) || (FX[att.id] && FX[att.id].attackElusive && active(s, att)) || pes(s, pid, 'huntElusive11').length > 0) && !hasTM(s, d, 'cantBeAttacked'));
     // Gamon: "Any hero or ally can attack this ally. (Including characters you control.)"
     getPlayer(s, pid).allies.forEach(d => { if (d.id === 1209 && active(s, d) && d !== att && !hasElusive(s, d)) list.push(d); });
     if (isAllyLike(att)) friendPids(s, pid).forEach(i => getPlayer(s, i).hero.armors.forEach(d => { if (d.id === 10166) list.push(d); }));   // Piñata (Set honor): "Friendly allies can attack this item as though it were an opposing ally."
+    for (const f of ATTACK_EXTRA) list.push(...f(s, att, pid));
     // Dashel Stonefist (Set illidan): "This ally can attack friendly heroes and allies (including other characters you control)."
     if (FX[att.id] && FX[att.id].attackFriendly && active(s, att)) friendPids(s, pid).flatMap(i => partyOf(getPlayer(s, i))).forEach(d => { if (d !== att && !list.includes(d) && !hasElusive(s, d) && !hasTM(s, d, 'cantBeAttacked')) list.push(d); });
     // Set 2/3: einzelne Angriffssperren (Wing Clip, Mind Soothe, Grace of Air ohne Bezahlung ist erlaubt → atkTax)
@@ -3726,6 +3730,7 @@ function combatDamage(s) {
 }
 function combatPacket(s, b) {
     const att = findCharacter(s, b.att), def = findCharacter(s, b.def);
+    if (def && def.noCombatDmg) return;                                                   // Warsong Gulch: Flaggen haben weder ATK noch Health – kein Kampfschaden
     const aw = b.strikeA ? findCharacter(s, b.strikeA) : null, dw = b.strikeD ? findCharacter(s, b.strikeD) : null;
     const aw2 = b.strikeA2 ? findCharacter(s, b.strikeA2) : null, dw2 = b.strikeD2 ? findCharacter(s, b.strikeD2) : null;   // Dual Wield
     const wdt = w => auraAny(s, 'wdt', w) || w.dmgType || (w.slot === 'Ranged' ? 'Ranged' : 'Melee');   // Elemental Weapons (Set honor)
@@ -3767,6 +3772,7 @@ EK.wrapExpire = (s) => { for (const f of WRAPUP) f(s); };
 function ashtongueOn(s) { return allPl(s).some(p => p.hero.weapons.some(w => w.id === 6229)); }
 // Feste KI-Abläufe statt Suche (Dungeon: greift nach festen Regeln an): (s, pid) => Entscheidung, null = Zug beenden, undefined = normale KI
 const AI_SCRIPT = [];
+const TURN_START_RULE = [];   // (s, Zugspieler) => void: Spielregeln "at the start of your turn" ohne Kette (warsong.js)
 const TURN_STEP_FX = {};   // zusätzliche Zugschritte (Raid: Event-Phase des Bosses, R201.2) – name => (s, p)
 const AFTER_DRAW = [];     // (s, p) => Name des Schritts nach dem Draw-Step statt 'main'
 const DRAW_STEP_N = [];    // (s, p, n) => Anzahl Karten im Draw-Step (Raid: Boss zieht so viele wie die Stufe, R201.1)
@@ -3845,6 +3851,8 @@ function turnStep(s, step) {
         return;
     }
     if (step === 'startTrig') {
+        for (const f of TURN_START_RULE) f(s, p);                                         // Spielregeln zu Zugbeginn ohne Kette (Warsong Gulch: Siegpunkt, CR 501.1a)
+        if (s.gameOver) return;
         if (!ashtongueOn(s)) evt(s, 'startOfTurn', { pid: p.id });
         // "At the start of your next turn" (Death Coil, Spirit Guide …) – verzögerte ausgelöste Effekte
         const due = (s.delayed || []).filter(d => d.at === 'nextStart' && d.pid === p.id);

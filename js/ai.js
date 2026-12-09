@@ -28,23 +28,25 @@ function evaluateStateNow(s, pid) {
     // Raid: spätere Boss-Stufen zählen als Restleben (Stufe 1 auf 0 Leben ist nicht das Ende)
     const reserve = p => typeof raidHpReserve === 'function' ? raidHpReserve(s, p) : 0;
     const myHp = hpOf(s, me.hero) - me.hero.damage + reserve(me), oppHp = hpOf(s, opp.hero) - opp.hero.damage + reserve(opp);
-    if (myHp <= 0 && !isIndestructible(s, me.hero)) return AI_LOSS;   // Spirit of Redemption (Set wrathgate): 0 Leben, aber nicht zerstörbar
-    if (oppHp <= 0 && !isIndestructible(s, opp.hero)) return AI_WIN;
+    // Warsong Gulch (warsong.js): ein Heldentod kostet nur die Siegpunkte (Held wird geheilt) – Lebens-Posten zählen je nach Siegpunkten
+    const wsgOn = !!(s.wsg && !s.wsg.done && typeof wsgHpF === 'function'), hfMe = wsgOn ? wsgHpF(s, pid) : 1, hfOpp = wsgOn ? wsgHpF(s, opp.id) : 1;
+    if (myHp <= 0 && !isIndestructible(s, me.hero) && !wsgOn) return AI_LOSS;   // Spirit of Redemption (Set wrathgate): 0 Leben, aber nicht zerstörbar
+    if (oppHp <= 0 && !isIndestructible(s, opp.hero) && !wsgOn) return AI_WIN;
     // Sicher bevorstehende Zerstörung (A Final Sacrifice): eigener Held = verloren, Ally zählt schon nicht mehr
     const doomed = aiDoomed(s);
-    if (doomed.has(me.hero.uid) && !isIndestructible(s, me.hero)) return AI_LOSS + 1;
-    if (doomed.has(opp.hero.uid) && !isIndestructible(s, opp.hero)) return AI_WIN - 1;
+    if (doomed.has(me.hero.uid) && !isIndestructible(s, me.hero) && !wsgOn) return AI_LOSS + 1;
+    if (doomed.has(opp.hero.uid) && !isIndestructible(s, opp.hero) && !wsgOn) return AI_WIN - 1;
     let score = 0;
     const kF = s._evalFoe && s._foeK || 1;   // Gewicht der Gegnerposten (2 gegen 2: Anzahl Gegner, s. oben)
     // Leben aus Fähigkeiten, die sich bald selbst zerstören (Last Stand: +20 Health, Erhalt kostet jeden Zug zwei Karten):
     // schützt nur vor einem tödlichen Angriff im kommenden Gegnerzug (Prüfung "lethal" unten mit vollem Leben), zählt aber nicht
     // als dauerhaftes Leben – vorher spielte die CPU Last Stand in Zug 1 bei vollem Leben, weil +20 Leben je +20 zählten
     const ong = !aiOld(pid, 'ongval'), myHpL = ong ? myHp - aiFragileHp(me) : myHp, oppHpL = ong ? oppHp - aiFragileHp(opp) : oppHp;
-    score += myHpL * awp(s, pid, 'hpMe') - oppHpL * awp(s, pid, 'hpOpp') * kF;
-    if (myHpL <= 6) score -= (7 - myHpL) * 14; else if (myHpL <= 12) score -= (13 - myHpL) * 3;
+    score += myHpL * awp(s, pid, 'hpMe') * hfMe - oppHpL * awp(s, pid, 'hpOpp') * kF * hfOpp;
+    if (myHpL <= 6) score -= (7 - myHpL) * 14 * hfMe; else if (myHpL <= 12) score -= (13 - myHpL) * 3 * hfMe;
     // Zuschlag für einen fast besiegten Gegner – beim Aggro-Deck (Deck-Plan) stärker, beim Control-Deck schwächer
     const low = awp(s, pid, 'low');
-    if (oppHpL <= 6) score += (7 - oppHpL) * 16 * low * kF; else if (oppHpL <= 12) score += (13 - oppHpL) * 3 * low * kF;
+    if (oppHpL <= 6) score += (7 - oppHpL) * 16 * low * kF * hfOpp; else if (oppHpL <= 12) score += (13 - oppHpL) * 3 * low * kF * hfOpp;
     // Lage je Seite für die Schlüsselwörter: Angreifer, Protectors, mittlere ATK, Handkarten der Gegenseite
     const sideInfo = p => { const al = alliesOf(p).filter(a => !a.isTotem && !doomed.has(a.uid)); let atk = 0, n = 0, prot = 0;
         for (const a of al) { const x = atkOf(s, a, {}); if (x > 0) { n++; atk += x; } if (hasProtector(s, a) && !a.exhausted) prot++; }
@@ -97,7 +99,7 @@ function evaluateStateNow(s, pid) {
     const protOf = p => alliesOf(p).filter(a => !a.isTotem && !a.exhausted && hasProtector(s, a) && !doomed.has(a.uid)).length;
     const prot = aiOld(pid, 'lethalprot') ? 0 : team ? livePids(s).filter(i => !isFoePid(s, pid, i)).reduce((n, i) => n + protOf(getPlayer(s, i)), 0) : protOf(me);
     const threat = hits.slice(prot).reduce((x, y) => x + y, 0);
-    if (myHp <= threat) score -= aw(pid, 'lethal');
+    if (myHp <= threat) score -= wsgOn ? (s.wsg.vp[pid] || 0) * WSG_W.vp * 0.8 : aw(pid, 'lethal');
     // Eigene Handkarten nach Nutzen (spielbare, gute Karten mehr wert als tote); gegnerische Hand ist verdeckt: pauschal
     // Raid/2 gegen 2: im eigenen Zug zählen Karten über dem Handlimit kaum (am Zugende abgeworfen, CR 503.2a) – so zieht die CPU
     // mit Innervate & Co. nicht selbst, wenn sie ohnehin abwerfen müsste und ein Mitspieler die Karten nutzen kann
@@ -182,7 +184,8 @@ function evaluateStateNow(s, pid) {
     (me.ongoing || []).forEach(o => score += aiDefensive(o) ? 1 + 1.2 * infoOpp.attackers : ongV(o));
     (opp.ongoing || []).forEach(o => score -= (aiDefensive(o) ? 1 + 1.2 * infoMe.attackers : ongV(o)) * kF);
     if (!aiOld(pid, 'cold')) score += aiColdTerm(s, pid, myHp, oppHp);
-    if (s.strand && typeof strandEval === 'function') score += strandEval(s, pid);       // Strand of the Ancients: Siegpunkte, Schutt, Zeit (strand.js)
+    if (s.strand && typeof strandEval === 'function') score += strandEval(s, pid);
+    if (wsgOn) score += wsgEval(s, pid);                                                   // Warsong Gulch: Siegpunkte, Flaggenträger (warsong.js)       // Strand of the Ancients: Siegpunkte, Schutt, Zeit (strand.js)
     // Raid: Mitspieler (gleiches Team) zählen mit – Leben, Allies, Ausscheiden. Ohne diesen Posten traf die Raider-KI
     // Mitspieler mit verteiltem Schaden ohne Abzug (Gok Stormhammer, Cleave) und half ihnen nie (Heilung, Schutz)
     if (s.pids && !aiOld(pid, 'team')) for (const i of s.pids) {
