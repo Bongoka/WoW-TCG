@@ -144,6 +144,7 @@ function wsgFile(name, fallback) {
         WSG_SND[name].then(b => {
             if (!b) { wsgSnd(fallback); return; }
             const s = sfx.ctx.createBufferSource(), g = sfx.ctx.createGain(); g.gain.value = 0.8; s.buffer = b; s.connect(g); g.connect(sfx.bus); s.start();
+            if (typeof wsgMusicDuck === 'function') wsgMusicDuck();                         // Musik kurz leiser, der Klang bleibt vorn
         });
     } catch (x) { /* ohne Ton */ }
 }
@@ -203,11 +204,117 @@ function renderWsgCarriers() {
 }
 if (typeof render === 'function') {
     const _wsgRender0 = render;
+// ---- Musik: wie die Raid-Musik (raidui.js) keine Dauerbeschallung, sondern Ausschnitte aus music/warsong/pvp1–5.mp3 zu Ereignissen –
+// einblenden, 24–38 s spielen, ausblenden. Ausgewählt nach Lautstärkeverlauf und Charakter der Stücke:
+//   pvp1 (47 s) heller, steigert sich bis zum Höhepunkt bei ~38 s · pvp2 (53 s) laut, trommellastig, viel Bass
+//   pvp3 (40 s) getragen-episch, wenig Schläge, langsamer Einsatz · pvp4 (63 s) baut auf, zweite Hälfte ruhiger
+//   pvp5 (62 s) gleichmäßig bewegt, mittlere Lautstärke
+// [Datei, Startsekunde, Länge in s]. Stufen wie RM_LVL: Höheres verdrängt Laufendes, Gleiches/Niedrigeres verfällt; Nebenanlässe (1)
+// nur nach WM_GAP Ruhe. Flaggenklänge (wsgFile) ducken die Musik kurz, Ereignisse mit Flaggenklang setzen erst danach ein.
+const WSG_MUSIC = {
+    start: [['warsong/pvp4', 0, 30]],                                     // Partie beginnt: Aufbau
+    claim: [['warsong/pvp2', 0, 24], ['warsong/pvp2', 26, 24]],           // Flagge erobert: Trommeln
+    leadAlliance: [['warsong/pvp1', 0, 28], ['warsong/pvp5', 0, 30]],     // Allianz geht in Führung: hellere Stücke
+    leadHorde: [['warsong/pvp2', 8, 28], ['warsong/pvp5', 30, 30]],       // Horde geht in Führung: Trommeln
+    carnage: [['warsong/pvp2', 20, 30], ['warsong/pvp4', 8, 26]],         // viele Allies kurz hintereinander gefallen
+    match: [['warsong/pvp3', 0, 38]],                                     // einem Team fehlt nur noch eine Flagge
+    win: [['warsong/pvp1', 16, 30]],                                      // Steigerung bis zum Höhepunkt
+    lose: [['warsong/pvp4', 36, 26]],                                     // ruhiger Ausklang
+};
+const WM_LVL = { win: 3, lose: 3, start: 2, match: 2, claim: 1, leadAlliance: 1, leadHorde: 1, carnage: 1 };
+const WM_VOL = 0.4, WM_IN = 2, WM_OUT = 4, WM_GAP = 25000, WM_DEAD = 3, WM_DEAD_MS = 20000, WM_DUCK = 0.35;
+const WM = { cur: null, end: 0, last: null, g: null, prev: null, lead: 0, match: {}, dead: [], over: false, duck: 0 };
+const wsgMusicOn = () => !!(G && G.wsg && G.real && G === WM.g && !document.body.classList.contains('mm-open'));
+function wsgMusicFade(me, sec) {
+    if (WM.cur === me) { WM.cur = null; WM.end = performance.now(); }
+    return typeof raidMusicFade === 'function' ? raidMusicFade(me, sec) : Promise.resolve();   // blendet me.a aus, löscht me.iv
+}
+function wsgMusicStop(sec = 1) { if (WM.cur && !WM.cur.dead) wsgMusicFade(WM.cur, sec); }
+// Flaggenklang: Musik für ms leiser
+function wsgMusicDuck(ms = 2600) { WM.duck = performance.now() + ms; const me = WM.cur; if (me && me.tick && !me.dead) { clearTimeout(me.iv); me.tick(); } }
+async function wsgMusic(kind, delay = 0) {
+    if (!wsgMusicOn() || typeof sfx === 'undefined' || sfx.muted || typeof raidMusicSrc !== 'function') return;
+    const list = WSG_MUSIC[kind]; if (!list) return;
+    const lvl = WM_LVL[kind] || 1;
+    const free = () => { const b = WM.cur; return !(b && lvl <= b.lvl) && !(!b && lvl === 1 && performance.now() - WM.end < WM_GAP); };
+    if (!free()) return;                                                                          // es läuft schon Musik / kurz nach einem Stück: Ruhe
+    if (delay) { await new Promise(r => setTimeout(r, delay)); if (!wsgMusicOn() || !free()) return; }
+    const busy = WM.cur, pool = list.length > 1 ? list.filter(p => p !== WM.last) : list, p = pool[Math.floor(Math.random() * pool.length)];
+    const me = WM.cur = { lvl, a: null, iv: 0, dead: false, tick: null }; WM.last = p;
+    if (busy) await wsgMusicFade(busy, 0.8);
+    if (typeof MM_MUSIC !== 'undefined' && MM_MUSIC.el && !MM_MUSIC.el.paused) MM_MUSIC.el.pause();   // Menümusik nie darunter
+    const src = await Promise.race([raidMusicSrc(p[0]), new Promise(r => setTimeout(() => r(null), 6000))]);
+    const gone = () => me.dead || WM.cur !== me || !wsgMusicOn() || sfx.muted;
+    if (gone() || !src) { if (WM.cur === me) wsgMusicFade(me, 0); return; }
+    const a = me.a = new Audio(src); a.volume = 0; a.preload = 'auto';
+    await new Promise(r => { if (a.readyState >= 1) return r(); a.addEventListener('loadedmetadata', r, { once: true }); a.addEventListener('error', r, { once: true }); setTimeout(r, 4000); });
+    if (gone()) { if (WM.cur === me) wsgMusicFade(me, 0); return; }
+    try { a.currentTime = p[1]; await a.play(); } catch (e) { wsgMusicFade(me, 0); return; }
+    if (gone()) { a.pause(); return; }
+    const t0 = performance.now(), len = p[2];
+    // Timer statt requestAnimationFrame (CLAUDE.md Regel 5): beim Ein-/Ausblenden und Ducken alle 50 ms, sonst höchstens alle 500 ms;
+    // endet mit dem Ausschnitt. Partie verlassen / Menü / Ton aus → ausblenden; „Im Hintergrund stumm“ steckt in musicGain().
+    const tick = me.tick = () => {
+        if (me.dead) return;
+        const now = performance.now(), t = (now - t0) / 1000;
+        if (t >= len || a.ended) { wsgMusicFade(me, 0); return; }
+        if (!wsgMusicOn() || sfx.muted) { wsgMusicFade(me, 0.6); return; }
+        const duck = now < WM.duck;
+        a.volume = WM_VOL * musicGain() * (duck ? WM_DUCK : 1) * Math.max(0, Math.min(1, t / WM_IN, (len - t) / WM_OUT));
+        const hold = len - WM_OUT - t;
+        me.iv = setTimeout(tick, t < WM_IN || hold <= 0 ? 50 : duck ? Math.min(500, Math.max(50, WM.duck - now)) : Math.max(50, Math.min(500, hold * 1000)));
+    };
+    tick();
+}
+// Bei jeder Anzeige: Ereignisse aus dem Vorher/Nachher (eigener Stand, unabhängig von den Effekten)
+function wsgMusicWatch() {
+    if (!G || !G.wsg || !G.real) return;
+    const st = G.wsg;
+    if (WM.g !== G) {
+        // Anderes Zustandsobjekt: neue Partie – oder dieselbe nach „Rückgängig“ (Schnappschuss trägt die Kennung st.mus mit)
+        const same = WM.g && WM.g.wsg && st.mus && WM.g.wsg.mus === st.mus;
+        WM.g = G; WM.prev = null;
+        if (!same) {
+            st.mus = st.mus || Math.random().toString(36).slice(2);
+            wsgMusicStop(0.6); Object.assign(WM, { lead: 0, match: {}, dead: [], over: false, end: 0 });
+            for (let i = 1; i <= 5; i++) raidMusicSrc('warsong/pvp' + i);                          // vorladen
+            if ((G.turn || 1) <= 2 && !G.gameOver) wsgMusic('start', 600);
+        }
+    }
+    if (G.gameOver) {
+        if (!WM.over) { WM.over = true; wsgMusicStop(0.8);
+            const neutral = G.spectate || G.hotseat || G.winner == null;
+            wsgMusic(neutral || G.winner === viewP('bot').id ? 'win' : 'lose', 1200); }
+        return;
+    }
+    const allies = new Set(); for (const p of allPl(G)) for (const a of p.allies || []) allies.add(a.uid);
+    const carry = {}; for (const { c } of wsgFlags(G)) carry[c.uid] = c.claimedBy || null;
+    const now = { vp: { 1: st.vp[1] || 0, 2: st.vp[2] || 0 }, allies, carry };
+    const pr = WM.prev; WM.prev = now; if (!pr) return;
+    // Gefallene Allies (vom Spielfeld in einen Friedhof): WM_DEAD in WM_DEAD_MS
+    const grave = new Set(); for (const p of allPl(G)) for (const c of p.graveyard || []) grave.add(c.uid);
+    const t = performance.now();
+    for (const u of pr.allies) if (!allies.has(u) && grave.has(u)) WM.dead.push(t);
+    WM.dead = WM.dead.filter(x => t - x < WM_DEAD_MS);
+    if (WM.dead.length >= WM_DEAD) { WM.dead = []; wsgMusic('carnage', 900); }
+    // Siegpunkte: nur noch eine Flagge (WIN − 1) vor Führung; Führungswechsel
+    for (const pid of [1, 2]) if (now.vp[pid] < WSG.WIN - 1) delete WM.match[pid];
+    const up = [1, 2].find(pid => now.vp[pid] > pr.vp[pid]);
+    if (up && now.vp[up] === WSG.WIN - 1 && !WM.match[up]) { WM.match[up] = true; wsgMusic('match', 2600); }
+    else {
+        const lead = now.vp[1] > now.vp[2] ? 1 : now.vp[2] > now.vp[1] ? 2 : 0;
+        if (up && lead && lead !== WM.lead) wsgMusic(wsgTeam(lead) === 'horde' ? 'leadHorde' : 'leadAlliance', 2600);
+        if (now.vp[1] !== pr.vp[1] || now.vp[2] !== pr.vp[2]) WM.lead = lead;
+    }
+    if (Object.entries(carry).some(([f, a]) => a && a !== pr.carry[f])) wsgMusic('claim', 1800);   // nach dem Flaggenklang
+}
+if (typeof openMainMenu === 'function') { const _wsgMenu0 = openMainMenu; openMainMenu = function () { try { wsgMusicStop(0.6); } catch (e) { /* ohne Ton */ } return _wsgMenu0.apply(this, arguments); }; }
     render = function () {
         const r = _wsgRender0.apply(this, arguments);
         try { renderWsgStrip(); renderWsgCarriers(); wsgRunFx(); } catch (e) { console.error('Warsong-Anzeige', e); }
         return r;
     };
+        try { wsgMusicWatch(); } catch (e) { console.error('Warsong-Musik', e); }
 }
 // Auswertung: Siegpunkte im Endbildschirm
 if (typeof showGameOver === 'function') {

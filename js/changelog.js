@@ -97,6 +97,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-09', [
+            ["Warsong Gulch hat jetzt Musik – wie in den Raids nicht durchgehend, sondern kurze Ausschnitte zu besonderen Momenten: zum Start, wenn eine Flagge erobert wird, wenn Allianz oder Horde in Führung geht, wenn viele Allies kurz hintereinander fallen, wenn einem Team nur noch eine Flagge fehlt, und zu Sieg oder Niederlage. Die Flaggenklänge bleiben dabei vorn",
+             "Warsong Gulch now has music – like in raids, not nonstop but short excerpts at special moments: at the start, when a flag is captured, when the Alliance or the Horde takes the lead, when many allies fall in quick succession, when a team is just one flag away, and on victory or defeat. The flag sounds stay on top"],
             ["Neuer Modus „Warsong Gulch“ (Spielen → Bonus): Jedes Team hat eine Flagge vorn in der Reihe. Greift ein Ally die gegnerische Flagge an und sie verteidigt, trägt er sie (Wimpel am Ally); Protectors können abfangen. Trägt zu deinem Zugbeginn nur dein Ally eine Flagge, gibt es einen Siegpunkt. Siegpunkte stehen auf der Mittellinie.",
              "New mode “Warsong Gulch” (Play → Bonus): each team has a flag at the front of its row. If an ally attacks the enemy flag and it defends, the ally carries it (pennant on the ally); Protectors can intercept. If only your ally carries a flag at the start of your turn, you score a victory point. Victory points are shown on the center line."],
             ["Warsong Gulch: Siegpunkte als kleine Fraktionswimpel; Klänge und Effekte beim Erobern, Verlieren und Heimbringen einer Flagge (der Wimpel fliegt in die Punkteleiste, große Einblendung mit Fanfare) und beim Verlust der Siegpunkte.",
