@@ -5749,6 +5749,29 @@ function runRuleTests() {
         const w = ctrlOf(r.s, findCharacter(r.s, r.b.uid)), dmg = P(r.s, w).hero.damage - (w === 1 ? d1 : d2), other = P(r.s, w === 1 ? 2 : 1).hero.damage - (w === 1 ? d2 : d1);
         assert(e1 < 15 && e2 < 15 && dmg === Math.max(e1, e2) && w === (e1 >= e2 ? 1 : 2) && other === 0, 'Ablauf: ' + JSON.stringify({ w, dmg, other, e1, e2 }));
     });
+    test(373, 'Strand of the Ancients: Die KI verwirft die Schutt-Kraft von Helden/Allies nicht mehr als wirkungslos – aiStateSig muss die Bonus-Zone (p.strand) mit Schutt-Zählern/Erschöpft sehen', () => {
+        const s = sotaNew(1); s.real = false; s.humans = [];
+        const p = P(s, 1); p.hand = []; s.p2.hand = []; p.allies = []; s.p2.allies = [];
+        p.hero.exhausted = false; s.placedResource = true;
+        for (const c of p.strand || []) if (c.id === STRAND.DEMO) c.exhausted = true;   // nur die Helden-Kraft bleibt übrig
+        const a = getLegalActions(s, 1).find(x => x.type === 'ACTIVATE' && x.key === 'strandRubble' && x.srcUid === p.hero.uid);
+        assert(a, 'keine Schutt-Kraft des Helden');
+        const sim = simApply(s, a, 1);
+        assert(sim && !aiUseless(s, sim, a, 1), 'Schutt-Kraft gilt als wirkungslos');
+        assert(sim && evaluateState(sim, 1) > evaluateState(s, 1) + 0.5, 'Schutt-Kraft verbessert die Bewertung nicht');
+        const d = fastAiAction(s, 1);
+        assert(d && d.action && d.action.type === 'ACTIVATE' && d.action.key === 'strandRubble', 'KI: ' + JSON.stringify(d && d.action && { t: d.action.type, k: d.action.key, s: nameOf(s, d.action.srcUid) }));
+    });
+    test(374, 'Warsong Gulch: Wechselt ein Flaggenträger die Kontrolle (Mind Control, Helwen …), bleibt die Flagge bis zu seinem Ausscheiden geclaimt; die Regelkarte zählt jede geclaimte Flagge ("a friendly ally has a claimed flag") – auch die eigene', () => {
+        const s = wsgNew(1), f2 = wsgFlag(s, 2), a = wsgAlly(s, 1);
+        wsgAtk(s, 1, a, f2);
+        assert(f2.claimedBy === a.uid && wsgCarrierPids(s).has(1) && !wsgCarrierPids(s).has(2), 'Ausgangslage: ' + JSON.stringify([...wsgCarrierPids(s)]));
+        changeControl(s, a, 2); process(s); autoResolve(s);
+        assert(f2.claimedBy === a.uid, 'Claim endet beim Kontrollwechsel (Regel: bis der Ally das Spiel verlässt): ' + f2.claimedBy);
+        assert(wsgCarrierPids(s).has(2) && !wsgCarrierPids(s).has(1), 'Träger zählt nicht für den neuen Kontrolleur: ' + JSON.stringify([...wsgCarrierPids(s)]));
+        let n = 0; while (s.activePlayer !== 2 && n++ < 4) advanceTurn(s);
+        assert(s.wsg.vp[2] === 1 && !s.wsg.vp[1] && !f2.claimedBy, 'Zugbeginn P2: ' + JSON.stringify(s.wsg.vp) + ' claim ' + f2.claimedBy);
+    });
     return results;
 }
 

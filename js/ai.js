@@ -635,7 +635,10 @@ function burnLethal(s, pid, clock) {
 // noPay: Erschöpfen offener Ressourcen ignorieren (beim Ausspielen ist das Bezahlen, keine Wirkung – Healing Touch mit Locations bezahlt)
 function aiStateSig(s, skipUid, noPay) {
     const card = c => c.uid === skipUid ? '' : `${c.id}:${c.damage || 0}:${c.exhausted ? 1 : 0}:${(c.tm || []).length}:${JSON.stringify(c.counters || {})}:${c.attachedTo || ''}`;
-    const side = p => [p.hero, ...p.allies, ...p.hero.weapons, ...p.hero.armors, ...(p.ongoing || [])].map(card).join(',') + `|h${p.hand.length}|d${p.deck.length}|r${p.resources.length}|f${p.resources.filter(r => r.faceUp).map(r => r.card.id + (r.exhausted && !noPay ? 'x' : '')).join('.')}|${p.hero.flipped ? 'F' : ''}`;
+    // Bonus-Zone (Strand of the Ancients, Warsong Gulch): Schutt-Zähler, erschöpft und Flaggenträger sind Wirkungen, die die
+    // knappe Signatur sonst übersähe – die Schutt-Kraft von Helden/Allies galt dadurch als wirkungslos und wurde nie genutzt.
+    const strandCard = c => c.uid === skipUid ? '' : `${c.id}:${c.exhausted ? 1 : 0}:${JSON.stringify(c.counters || {})}:${c.claimedBy || ''}`;
+    const side = p => [p.hero, ...p.allies, ...p.hero.weapons, ...p.hero.armors, ...(p.ongoing || [])].map(card).join(',') + `|s${(p.strand || []).map(strandCard).join('.')}` + `|h${p.hand.length}|d${p.deck.length}|r${p.resources.length}|f${p.resources.filter(r => r.faceUp).map(r => r.card.id + (r.exhausted && !noPay ? 'x' : '')).join('.')}|${p.hero.flipped ? 'F' : ''}`;
     return allPl(s).map(side).join('#') + '#' + (s.pe || []).filter(m => m.k !== 'playedCard').length + '#' + (s.gameOver ? 1 : 0) + '#' + (s.battle ? s.battle.att + '>' + s.battle.def : '');   // Kampf: "aus dem Kampf entfernen" ist eine Wirkung
 }
 // Sofort-Verbündete (Instant Ally: Tristan Rapidstrike, Bhenn Checks-the-Sky, Katoka Dreadblade …) sind wie Sofort-Fähigkeiten
