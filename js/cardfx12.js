@@ -566,7 +566,7 @@ FX[11118] = { slots: poisonSlots, resolve: (s, it) => { it.attachTo = T(it)[0]; 
         pick: (s, a) => mustPick(s, a.pid, tr('Putrefying Poison: 1 Schattenschaden an Ziel-Ally'), 'Putrefying Poison', targetCands(s, a.pid, { ally: true, filter: c => ctrlOf(s, c) === a.opp }), '11118:do', a),
         do: (s, a, v) => { if (v) heroDmg(s, a.pid, v, 1, 'Shadow', { abilityId: 11118, abilityUid: a.uid }); } } };
 FX[11119] = { powers: [{ key: 'death', label: tr('Demon oder Ghoul zerstören: 3 Schattenschaden'), cost: 1, canUse: (s, pid) => alliesOf(me(s, pid)).some(a => isDemon8(s, a) || isGhoul(a)) || tr('Kein Demon oder Ghoul'),
-    payExtra: (s, it) => { const l = alliesOf(me(s, it.pl)).filter(a => isDemon8(s, a) || isGhoul(a)); ask(s, { pid: it.pl, prompt: tr('Shadows of Death: Demon oder Ghoul zerstören'), src: 'Shadows of Death', opts: l.map(a => ({ label: a.name, v: a.uid, ai: -cardValue(s, a) })), k: 'E:destroyCost12', a: {} }); },
+    payExtra: (s, it) => { const l = alliesOf(me(s, it.pl)).filter(a => isDemon8(s, a) || isGhoul(a)); ask(s, { pid: it.pl, prompt: tr('Shadows of Death: Demon oder Ghoul zerstören'), src: 'Shadows of Death', opts: l.map(a => ({ label: a.name, v: a.uid, ai: -aiSacValue(s, a) })), k: 'E:destroyCost12', a: {} }); },
     slots: slotChar(tr('Ziel'), true), resolve: (s, it) => { const t = T(it)[0]; if (t) heroDmg(s, it.pl, t, 3, 'Shadow'); } }] };
 EK.destroyCost12 = (s, a, v) => { const c = v && findCharacter(s, v); if (!c) return abortPrep(s, tr('Keine Karte')); destroy(s, c, { cause: 'cost' }); finishPrep(s); };
 FX[11120] = { slots: slotChar(tr('Ziel'), false), resolve: (s, it) => { const t = T1(s, it); if (t) addTM(t, { k: 'noNonMelee12', turn: s.turn }); } };

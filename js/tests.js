@@ -5776,6 +5776,14 @@ function runRuleTests() {
         let n = 0; while (s.activePlayer !== 2 && n++ < 4) advanceTurn(s);
         assert(s.wsg.vp[2] === 1 && !s.wsg.vp[1] && !f2.claimedBy, 'Zugbeginn P2: ' + JSON.stringify(s.wsg.vp) + ' claim ' + f2.claimedBy);
     });
+    test(375, 'KI-Opfer-Kette: Ritual Sacrifice mit 6 Allies (3× Inspiring Presence) und 25 Leben beim Gegner – die KI opfert alle nacheinander (zuerst die ohne Inspiring Presence) und gewinnt', () => {
+        const s = fresh(); P(s, 1).hand = [];
+        put(s, 1, 1112);
+        for (const id of [8096, 8097, 8096, 25141, 20111, 33133]) put(s, 1, id, { exhausted: true });
+        const h2 = P(s, 2).hero; h2.damage = hpOf(s, h2) - 25;
+        let n = 0; while (!s.gameOver && n++ < 30) { if (s.pending) { autoResolve(s); continue; } const d = fastAiAction(s, 1); if (!d || !d.action) break; applyAction(s, d.action, true, 1); autoResolve(s); }
+        assert(s.gameOver && s.winner === 1, 'kein Sieg, Gegner hat noch ' + (hpOf(s, h2) - h2.damage) + ' Leben, eigene Allies: ' + P(s, 1).allies.map(c => c.name).join(', '));
+    });
     return results;
 }
 

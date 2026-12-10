@@ -379,7 +379,7 @@ FX[1110] = { powers: [{ key: 'delight', label: tr('3 Schaden auf deinen Helden: 
 FX[1111] = { aura: { hp: (s, src, sp, c) => isAllyLike(c) && c !== src && ctrlOf(s, c) === sp ? 1 : 0 } };
 FX[1112] = { powers: [{ key: 'ritual', label: tr('Eigenen Ally zerstören: 1 Schattenschaden'), slots: slotChar(tr('Ziel'), true),
     canUse: (s, pid) => alliesOf(me(s, pid)).length > 0 || tr('Kein eigener Ally'),
-    payExtra: (s, it) => chooseOwnAlly(s, it.pl, tr('Ritual Sacrifice: Welchen eigenen Ally zerstören?'), 'Ritual Sacrifice', '1112:pay', {}),
+    payExtra: (s, it) => chooseOwnAlly(s, it.pl, tr('Ritual Sacrifice: Welchen eigenen Ally zerstören?'), 'Ritual Sacrifice', '1112:pay', {}, c => -aiSacValue(s, c)),
     resolve: (s, it) => { const t = T(it)[0]; if (t) heroDmg(s, it.pl, t, 1, 'Shadow', { ability: false }); } }],
     k: { pay: (s, a, uid) => { destroy(s, findCharacter(s, uid), { cause: 'cost' }); q(s, { op: 'call', k: 'E:finishPrep', a: {} }); } } };
 FX[1113] = { canPlay: (s, pid) => me(s, pid).resources.length > 0 || tr('Du brauchst eine Ressource zum Zerstören'), slots: slotChar(tr('4 Schattenschaden'), true),

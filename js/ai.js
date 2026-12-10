@@ -604,10 +604,39 @@ function attackPlans(s, pid) {
 // dann "Destroy this ability >>> 3" = 9. Die Einzelbewertung zerstörte die Fähigkeit sofort (spart Mana und Handkarte) und verpasste
 // so den Sieg. Gesucht wird nur, wenn der gegnerische Held wenig Leben hat, und nur über Aktionen, die ihm Schaden zufügen
 // (Tiefe 4, höchstens 80 Simulationen). Angriffe deckt attackPlans ab. Ergebnis: erste Aktion eines Siegwegs oder null.
-const AI_BURN_HP = 12, AI_BURN_DEPTH = 4, AI_BURN_NODES = 80;
+// Opfer-Kette (Nutzer 10.12.2026, Opfer-Deck): Ritual Sacrifice / Shadows of Death mit vielen Allies und Inspiring Presence brauchen
+// 6–10 gleichartige Schritte („alle auf einmal opfern“) – zu tief für die Suche oben und oft bei mehr als 12 Leben. Darum zusätzlich
+// eine gierige Kette bis AI_BURN_CHAIN_HP: je Schritt die Aktion, die dem gegnerischen Helden am meisten Schaden zufügt
+// (höchstens AI_BURN_CHAIN Schritte / AI_BURN_CHAIN_NODES Simulationen). Gespielt wird nur ein sicherer Siegweg.
+const AI_BURN_HP = 12, AI_BURN_DEPTH = 4, AI_BURN_NODES = 80, AI_BURN_CHAIN_HP = 40, AI_BURN_CHAIN = 16, AI_BURN_CHAIN_NODES = 240;
 function burnLethal(s, pid, clock) {
     const oppLeft = st => { const h = getOpponent(st, pid).hero; return hpOf(st, h) - (h.damage || 0); };
-    if (!s || s.gameOver || oppLeft(s) > AI_BURN_HP) return null;
+    if (!s || s.gameOver) return null;
+    const left = oppLeft(s);
+    if (left > AI_BURN_CHAIN_HP) return null;
+    if (left <= AI_BURN_HP) { const a = burnLethalDeep(s, pid, clock, oppLeft); if (a) return a; }
+    // Kette nur mit einer wiederholbaren Kraft außer dem Helden (Ongoing-Fähigkeit, Ally, Ausrüstung) – sonst kostet sie bei jeder Entscheidung Zeit
+    const hero = getPlayer(s, pid).hero;
+    if (!getLegalActions(s, pid).some(a => a.type === 'ACTIVATE' && a.srcUid !== hero.uid)) return null;
+    return burnChain(s, pid, clock, oppLeft);
+}
+function burnChain(s, pid, clock, oppLeft) {
+    let st = s, first = null, nodes = 0;
+    for (let d = 0; d < AI_BURN_CHAIN; d++) {
+        const left = oppLeft(st); let best = null, bestLeft = left, bestSt = null;
+        for (const a of aiDistinct(st, getLegalActions(st, pid).filter(a => a.type !== 'ATTACK' && a.type !== 'PLACE_RESOURCE'))) {
+            if (++nodes > AI_BURN_CHAIN_NODES || (clock && !aiTimeLeft())) return null;
+            const ns = simApply(st, a, pid); if (!ns) continue;
+            if (ns.gameOver) { if (ns.winner === pid) return first || a; continue; }
+            const l = oppLeft(ns); if (l < bestLeft) { bestLeft = l; best = a; bestSt = ns; }
+        }
+        if (!best) return null;
+        if (!first) first = best;
+        st = bestSt;
+    }
+    return null;
+}
+function burnLethalDeep(s, pid, clock, oppLeft) {
     let nodes = 0;
     const acts = st => aiDistinct(st, getLegalActions(st, pid).filter(a => a.type !== 'ATTACK' && a.type !== 'PLACE_RESOURCE'));
     const wins = (st, depth) => {                                   // gibt es von hier einen Siegweg nur über Schaden am Helden?

@@ -63,6 +63,18 @@ function tHeal(s, src, tgts, amt) { trig(s, { k: 'healList', a: { src, tgts: [].
 function tHeroHeal(s, pid, tgts, amt) { tHeal(s, heroOf(s, pid).uid, tgts, amt); }
 function tReady(s, uid) { trig(s, { k: 'readyUids', a: { uids: [uid] } }); }
 function tDraw(s, pid, n) { trig(s, { k: 'draw', a: { pid, n } }); }
+// Opferwahl der KI (Ritual Sacrifice, Shadows of Death): Allies, deren Verbleib weiteren Schaden bringt (Aura dmgOut wie Inspiring
+// Presence, "When another ally you control is destroyed"), zuletzt; Allies mit eigenem Tod-Trigger und Token zuerst. Sonst opferte
+// sie die Elders mit Inspiring Presence zuerst und verlor so bei jedem weiteren Opfer Schaden (Nutzer 10.12.2026, Opfer-Deck).
+function aiSacValue(s, c) {
+    const f = FX[c.id], t = (CARDS[c.id] && CARDS[c.id].text) || '';
+    let v = cardValue(s, c);
+    if (f && f.aura && f.aura.dmgOut) v += 8;
+    if (/When another (Demon )?ally you control is destroyed/i.test(t)) v += 8;
+    if (/When this ally is destroyed|Death Rattle/i.test(t)) v -= 4;
+    if (c.isToken) v -= 2;
+    return v;
+}
 function chooseOwnAlly(s, pid, prompt, src, k, a, aiFn) {
     const al = alliesOf(me(s, pid));
     ask(s, { pid, prompt, src, opts: al.map(c => ({ label: targetLabel(s, c.uid, pid), v: c.uid, ai: aiFn ? aiFn(c) : -cardValue(s, c) })), k, a });
