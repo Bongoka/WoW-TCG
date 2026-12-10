@@ -97,6 +97,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-10', [
+            ["Hesriana: übernimmt jetzt wirklich die Kräfte des entfernten Allys (vorher bekam sie nie etwas), auch seine Schlüsselwörter wie Protector; beim Überfahren steht die entfernte Karte neben dem großen Bild",
+             "Hesriana: now really gains the powers of the removed ally (before she never got anything), including its keywords like Protector; on hover the removed card is shown next to the big image"],
             ["Obliveron: darf jetzt den Master Hero Illidan Stormrage ins Deck nehmen – „any Traitor cards“ schließt Karten mit „Traitor Hero Required“ ein (offizielle Hunt-for-Illidan-FAQ)",
              "Obliveron: can now include the Master Hero Illidan Stormrage – \"any Traitor cards\" covers cards with \"Traitor Hero Required\" (official Hunt for Illidan FAQ)"],
             ["CPU: erkennt Siege durch Opfern – mit Ritual Sacrifice, Shadows of Death & Co. opfert sie ihr ganzes Feld auf einmal, wenn der Schaden reicht (auch bei bis zu 40 Leben), und opfert zuerst Allies ohne Inspiring Presence",

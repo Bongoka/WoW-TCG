@@ -283,11 +283,20 @@
     // Rückseite rechts neben der Zoom-Karte – sonst sieht man diesen Text nirgends (das kleine Bild zeigt nur eine Seite)
     const BACK_GAP = 12;
     const hasBackText = id => { const cd = CARDS[id]; return !!cd && cd.type === 'Hero' && /\[Back\]/.test(cd.text || ''); };
-    function setBack(pv, id) {
+    // Übernommene Kräfte (Hesriana, Skullchewer, Shade of Aran …): die Karte, deren Kräfte die Karte im Spiel gerade hat, steht an derselben Stelle
+    function borrowedId(uid) {
+        const g = typeof G !== 'undefined' && G; if (!g || !uid || typeof findCharacter !== 'function') return null;
+        const c = findCharacter(g, uid); if (!c) return null;
+        if (c.hes11 && typeof hesrianaOk === 'function' && hesrianaOk(g, c)) return c.hes11.id;
+        return c.cookie19 && c.cookie19.length === 1 ? c.cookie19[0] : null;
+    }
+    function setBack(pv, id, uid) {
         let b = pv.querySelector('.cfx-back');
-        if (!hasBackText(id) || typeof getImageCandidates !== 'function') { if (b) b.hidden = true; pv._back = false; return; }
+        const bor = borrowedId(uid);
+        if ((!bor && !hasBackText(id)) || typeof getImageCandidates !== 'function') { if (b) b.hidden = true; pv._back = false; return; }
         if (!b) { b = el('div', 'cfx-back'); b.appendChild(el('img')); pv.appendChild(b); }
-        const img = b.firstChild, list = getImageCandidates(id, 'back', imgQ('zoom')).filter(u => /%20\(Back\)\.\w+$/.test(u));
+        const img = b.firstChild, list = bor ? getImageCandidates(bor, 'full', imgQ('zoom')).concat(getImageCandidates(bor, 'ea'))
+            : getImageCandidates(id, 'back', imgQ('zoom')).filter(u => /%20\(Back\)\.\w+$/.test(u));
         if (!list.length) { b.hidden = true; pv._back = false; return; }
         let k = 0;
         img.onerror = () => { imgFailed(img.src); if (++k < list.length) img.src = list[k]; else { b.hidden = true; pv._back = false; if (S.live) placePreview(S.live); } };
@@ -425,7 +434,7 @@
             probe.src = list[0];
         }
         pv.firstChild.replaceChildren(clone);
-        setBack(pv, meta.cardId);
+        setBack(pv, meta.cardId, meta.uid);
         clone.classList.add('cfx-live');
         tilt.classList.add('cfx-live');
         pv.style.display = 'block';

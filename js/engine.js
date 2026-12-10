@@ -210,6 +210,7 @@ function kwHas(s, c, k) {
     if ((k === 'elusive' || k === 'stealth' || k === 'longRange' || k === 'untargetable') && kwLoseNow(s, c, k)) return false;   // Thulthun, Marksman Boriz (Set 6): "lose and can't have …"
     if (isAllyLike(c) && !active(s, c)) return hasTM(s, c, k) && k.startsWith('cant');
     if (c.type !== 'Hero' && printedKw(c, k)) return true;
+    if (c.hes11 && CARDS[c.hes11.id] && CARDS[c.hes11.id][k] && hesrianaOk(s, c)) return true;   // Hesriana: gedruckte Schlüsselwörter der entfernten Karte (CR 700.1)
     if (hasTM(s, c, k)) return true;
     return !!auraAny(s, 'kw', c, k) || kwGain(s, c, k);
 }

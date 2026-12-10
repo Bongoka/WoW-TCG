@@ -5784,6 +5784,14 @@ function runRuleTests() {
         let n = 0; while (!s.gameOver && n++ < 30) { if (s.pending) { autoResolve(s); continue; } const d = fastAiAction(s, 1); if (!d || !d.action) break; applyAction(s, d.action, true, 1); autoResolve(s); }
         assert(s.gameOver && s.winner === 1, 'kein Sieg, Gegner hat noch ' + (hpOf(s, h2) - h2.damage) + ' Leben, eigene Allies: ' + P(s, 1).allies.map(c => c.name).join(', '));
     });
+    test(376, 'Hesriana: entfernt gegnerischen Ally und hat seine gedruckten Kräfte samt Schlüsselwörtern (Protector), nur solange er entfernt bleibt', () => {
+        const s = fresh(); const h = put(s, 1, 10073), t = put(s, 2, 181);
+        FX[10073].k.rm(s, { pid: 1, uid: h.uid }, t.uid);
+        assert(!P(s, 2).allies.includes(t) && P(s, 2).removed.some(x => x.uid === t.uid) && h.hes11 && h.hes11.id === 181, 'Ally nicht entfernt/übernommen');
+        assert(kwHas(s, h, 'protector'), 'Hesriana hat kein Protector');
+        P(s, 2).removed = P(s, 2).removed.filter(x => x.uid !== t.uid);
+        assert(!kwHas(s, h, 'protector'), 'Protector bleibt, obwohl die Karte nicht mehr entfernt ist');
+    });
     return results;
 }
 

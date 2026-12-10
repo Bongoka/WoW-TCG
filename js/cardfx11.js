@@ -559,5 +559,5 @@ FX[10208] = { powers: [actPow('undercity', tr('Ally in einem Friedhof entfernen:
 // Hesriana: "When this ally enters play, you may remove target opposing ally from the game, and this ally has that card's printed powers while it remains removed from the game."
 // (engine.js: hesrianaOk – Kräfte, Auslöser und Dauereffekte der entfernten Karte)
 FX[10073] = fxMix(onEnter(10073, 'go'), { k: { go: (s, a) => mayPick(s, a.pid, tr('Hesriana: gegnerischen Ally aus dem Spiel entfernen?'), 'Hesriana', targetCands(s, a.pid, { ally: true, side: 'enemy' }), '10073:rm', a),
-    rm: (s, a, v) => { const t = v && findCharacter(s, v), h = findCharacter(s, a.uid); if (!t || removeFromGame(s, t) === false || findCharacter(s, v)) return; if (h) { h.hes11 = { id: t.id, uid: t.uid }; L(s, tr`Hesriana erhält die Kräfte von ${t.name}.`, '', a.pid); } } } });
+    rm: (s, a, v) => { const t = v && findCharacter(s, v), h = findCharacter(s, a.uid); if (!t || removeFromGame(s, t) === false || !allPl(s).some(p => (p.removed || []).some(x => x.uid === v))) return; if (h) { h.hes11 = { id: t.id, uid: t.uid }; L(s, tr`Hesriana erhält die Kräfte von ${t.name}.`, '', a.pid); } } } });   // nur übernehmen, wenn wirklich entfernt (findCharacter findet auch Karten in der Entfernt-Zone)
 FX[10173] = { ...(FX[10173] || {}), engineImpl: true };
