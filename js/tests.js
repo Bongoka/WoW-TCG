@@ -5792,6 +5792,17 @@ function runRuleTests() {
         P(s, 2).removed = P(s, 2).removed.filter(x => x.uid !== t.uid);
         assert(!kwHas(s, h, 'protector'), 'Protector bleibt, obwohl die Karte nicht mehr entfernt ist');
     });
+    test(377, 'Doppelklassen-Helden (Tomb, CR 206.1a/100.2a): Augh ist Mage und Warrior – Klassenkarten beider Klassen im Deck, andere nicht; zählt im Spiel für beide Klassen', () => {
+        const augh = CARDS[23004], jasani = CARDS[23006];
+        assert(heroClasses(augh).join() === 'Mage,Warrior' && heroClasses(jasani).join() === 'Druid,Hunter', 'Klassen fehlen');
+        assert(cardMatchesPlayer(CARDS[53], augh) && cardMatchesPlayer(CARDS[142], augh), 'Fireball/Heroic Strike nicht erlaubt');
+        const pri = Object.values(CARDS).find(c => !c.isToken && c.type === 'Ability' && (c.allowedClasses || []).join() === 'Priest' && !c.talent);
+        assert(pri && !cardMatchesPlayer(pri, augh), 'Priester-Karte erlaubt');
+        assert(heroReqOk(jasani, { classReq: ['Druid'] }) && !heroReqOk(jasani, { classReq: ['Mage'] }), '[Class] Hero Required');
+        const s = fresh(); Object.assign(P(s, 1).hero, { id: 23004, class: augh.class, classes: [...augh.classes] });
+        assert(clsCount(s, 1, ['Mage', 'Warlock']) === 1 && clsCount(s, 1, ['Hunter', 'Warrior']) === 1 && clsCount(s, 1, ['Priest']) === 0, 'Klassenzählung');
+        assert(isClassChar(P(s, 1).hero, 'Mage') && isClassChar(P(s, 1).hero, 'Warrior'), 'isClassChar');
+    });
     return results;
 }
 

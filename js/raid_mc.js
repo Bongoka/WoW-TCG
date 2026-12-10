@@ -217,7 +217,7 @@ FX[17302] = { on: { endOfTurn: (s, c, d, pid) => { if (d.pid === pid && !c.flipp
         canUse: (s, pid, src) => !src.flipped ? tr('Nur auf der Rückseite') : partyOf(me(s, pid)).some(c => !c.exhausted && mcHunter(c)) || tr('Kein bereiter Hunter in deiner Party'),
         payExtra: (s, it) => { const l = partyOf(me(s, it.pl)).filter(c => !c.exhausted && mcHunter(c)); ask(s, { pid: it.pl, prompt: tr('Magmadar: Welchen Hunter erschöpfen?'), src: 'Magmadar', opts: l.map(c => ({ label: c.name, v: c.uid, ai: c.type === 'Hero' ? 1 : 0 })), k: 'E:mcPayExhaust', a: {} }); },
         resolve: (s) => { if (mcBack(s)) mcFlip(s); } }] };
-const mcHunter = c => c.type === 'Hero' ? c.class === 'Hunter' : (c.allyClass === 'Hunter' || (c.allyTypes || []).includes('Hunter'));
+const mcHunter = c => c.type === 'Hero' ? hasHeroClass(c, 'Hunter') : (c.allyClass === 'Hunter' || (c.allyTypes || []).includes('Hunter'));
 EK.mcPayExhaust = (s, a, v) => { exhaust(s, findCharacter(s, v)); q(s, { op: 'call', k: 'E:finishPrep', a: {} }); };
 FX[17303] = { on: { endOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 17303, k: c.flipped ? 'back' : 'front', a: { pid } }); } },   // Gehennas
     k: { front: (s, a) => { const hs = oppHeroes(s, a.pid); if (hs.length) { const h = hs[Math.floor(Math.random() * hs.length)]; s._hidden = true; L(s, tr`Gehennas wählt zufällig ${h.name}.`, '', a.pid); bossDmg(s, h.uid, 3, 'Shadow'); q(s, { op: 'call', k: 'E:discard', a: { pid: ctrlOf(s, h), n: 1, src: 'Gehennas' } }); } q(s, { op: 'call', k: 'E:mcFlip', a: {} }); },

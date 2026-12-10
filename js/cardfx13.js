@@ -475,7 +475,7 @@ FX[12169] = { on: { damaged: (s, c, d, pid) => { const src = findCharacter(s, d.
 FX[12170] = { on: { armorPrevented: (s, c, d, pid) => { if (d.uid === c.uid) trig(s, { id: 12170, k: 'go', a: { pid } }); } },
     k: { go: (s, a) => { if (getReadyRes(me(s, a.pid)) >= 4) yesNo(s, a.pid, tr('Boots of the Renewed Flight: (4) bezahlen und eine Karte ziehen?'), 'Boots of the Renewed Flight', '12170:do', a, false); }, do: (s, a, v) => { if (v && payRes(me(s, a.pid), 4)) drawCards(s, me(s, a.pid), 1); } } };
 FX[12171] = { aura: { kw: (s, src, sp, c, k) => k === 'protector' && c.uid === heroOf(s, sp).uid,
-    atk: (s, src, sp, c) => isAllyLike(c) && ctrlOf(s, c) !== sp && heroOf(s, sp).class === 'Druid' ? -1 : 0, hp: (s, src, sp, c) => isAllyLike(c) && ctrlOf(s, c) !== sp && heroOf(s, sp).class === 'Warrior' ? -1 : 0 } };
+    atk: (s, src, sp, c) => isAllyLike(c) && ctrlOf(s, c) !== sp && hasHeroClass(heroOf(s, sp), 'Druid') ? -1 : 0, hp: (s, src, sp, c) => isAllyLike(c) && ctrlOf(s, c) !== sp && hasHeroClass(heroOf(s, sp), 'Warrior') ? -1 : 0 } };
 FX[12172] = { powers: [{ key: 'spider', label: tr('Spider-Token'), cost: 2, myTurn: true, resolve: (s, it) => makeToken(s, 12504, it.pl) },
     actPow('copy', tr('Zerstören: Kopie eines Ally-Tokens'), { selfCost: selfDestroyCost, slots: (s, pid) => [{ label: tr('Ally-Token'), cands: targetCands(s, pid, { ally: true, filter: c => !!c.isToken }), harm: false }], resolve: (s, it) => { const t = T1(s, it); if (t) makeToken(s, t.id, it.pl); } })] };
 FX[12173] = { aura: { watk: (s, src, sp, w) => ctrlOf(s, w) === sp ? 1 : 0, def: (s, src, sp, a) => a.uid !== src.uid && a.type === 'Armor' && ctrlOf(s, a) === sp ? 1 : 0 } };
@@ -484,7 +484,7 @@ FX[12174] = { on: { damaged: (s, c, d, pid) => { const src = findCharacter(s, d.
 onEvt('left', (s, d) => { if (d.dest === 'graveyard' && isAllyCard(CARDS[d.snap.id])) s.allyGy13 = s.turn; });
 onEvt('cardDiscarded', (s, d) => { if (isAllyCard(CARDS[d.id])) s.allyGy13 = s.turn; });
 FX[12175] = { aura: { def: (s, src, sp, a) => a.uid === src.uid && s.allyGy13 === s.turn ? 4 : 0 } };
-FX[12176] = { aura: { def: (s, src, sp, a) => a.uid === src.uid && heroOf(s, sp).class === 'Paladin' ? 2 : 0 }, selfCost: (s, pid) => heroOf(s, pid).class === 'Shaman' ? -2 : 0 };
+FX[12176] = { aura: { def: (s, src, sp, a) => a.uid === src.uid && hasHeroClass(heroOf(s, sp), 'Paladin') ? 2 : 0 }, selfCost: (s, pid) => hasHeroClass(heroOf(s, pid), 'Shaman') ? -2 : 0 };
 FX[12177] = { on: { armorPrevented: (s, c, d, pid) => { if (d.uid === c.uid && d.src && s.battle && s.battle.att === d.src) trig(s, { id: 12177, k: 'go', a: { pid, att: d.src, n: d.amt } }); } },
     k: { go: (s, a) => { if (findCharacter(s, a.att)) heroDmg(s, a.pid, a.att, a.n, 'Holy', { unprev: true, ability: false }); } } };
 DMG_PRE.push((s, o) => { if (o.symp13 || !(o.amt > 0)) return; const t = o.tgt && findCharacter(s, o.tgt); if (!t || !isAllyLike(t)) return; const pid = ctrlOf(s, t); const n = me(s, pid).hero.armors.filter(a => a.id === 12178 && active(s, a)).length; if (!n) return;
@@ -498,13 +498,13 @@ FX[12181] = { powers: [actPow('idol', tr('Held heilt 2'), { cost: 2, slots: slot
 FX[12182] = { powers: [actPow('lib', tr('1 unverhinderbarer Heiligschaden'), { cost: 1, slots: slotChar(tr('Ziel'), true), resolve: (s, it) => { const t = T(it)[0]; if (t) heroDmg(s, it.pl, t, 1, 'Holy', { unprev: true, ability: false }); } })],
     on: { cardPlayed: (s, c, d, pid) => { if (d.pid === pid && d.card.type === 'Armor' && (d.card.allowedClasses || []).includes('Paladin') && c.exhausted) trig(s, { id: 12182, k: 'r', a: { uid: c.uid } }); } }, k: { r: (s, a) => { const c = findCharacter(s, a.uid); if (c) readyCard(s, c); } } };
 FX[12183] = { powers: [
-    actPow('pal', tr('Karte abwerfen: Schaden an eigenen Charakteren je 1 verhindern'), { canUse: (s, pid) => firstErr((heroOf(s, pid).class === 'Paladin' || tr('Nur mit Paladin-Helden')), (me(s, pid).hand.length > 0 || tr('Keine Handkarte'))), payExtra: discardCost(12183), resolve: (s, it) => addPE(s, it.pl, { k: 'locket13' }) }),
-    actPow('pri', tr('Karte abwerfen: nächsten Schaden an Ziel verhindern'), { canUse: (s, pid) => firstErr((heroOf(s, pid).class === 'Priest' || tr('Nur mit Priester-Helden')), (me(s, pid).hand.length > 0 || tr('Keine Handkarte'))), payExtra: discardCost(12183),
+    actPow('pal', tr('Karte abwerfen: Schaden an eigenen Charakteren je 1 verhindern'), { canUse: (s, pid) => firstErr((hasHeroClass(heroOf(s, pid), 'Paladin') || tr('Nur mit Paladin-Helden')), (me(s, pid).hand.length > 0 || tr('Keine Handkarte'))), payExtra: discardCost(12183), resolve: (s, it) => addPE(s, it.pl, { k: 'locket13' }) }),
+    actPow('pri', tr('Karte abwerfen: nächsten Schaden an Ziel verhindern'), { canUse: (s, pid) => firstErr((hasHeroClass(heroOf(s, pid), 'Priest') || tr('Nur mit Priester-Helden')), (me(s, pid).hand.length > 0 || tr('Keine Handkarte'))), payExtra: discardCost(12183),
         slots: slotChar(tr('Ziel'), false), resolve: (s, it) => { const t = T1(s, it); if (t) addTM(t, { k: 'nextAll13', turn: s.turn }); } })] };
 DMG_PRE.push((s, o) => { if (o.unprev || !(o.amt > 0) || !s.pe || !s.pe.length) return; const t = o.tgt && findCharacter(s, o.tgt); if (!t || !isChar(t)) return; const n = friendPids(s, ctrlOf(s, t)).reduce((k, i) => k + pes(s, i, 'locket13').length, 0); if (n) o.amt = Math.max(0, o.amt - n); });
 FX[12184] = { powers: [actPow('disk', tr('Nächster Ally deiner Klasse (1) billiger'), { resolve: (s, it) => addPE(s, it.pl, { k: 'disk13', v: 1 }) })] };
-COST_MODS.push((s, pid, card) => { if (!isAllyCard(card)) return 0; const k = heroOf(s, pid).class; if (!k || !isClassCardData(card, k)) return 0; return -pes(s, pid, 'disk13').filter(m => !m.used).reduce((n, m) => n + m.v, 0); });
-onEvt('cardPlayed', (s, d) => { const k = heroOf(s, d.pid).class; if (isAllyCard(d.card) && k && isClassCardData(d.card, k)) pes(s, d.pid, 'disk13').forEach(m => { m.used = true; }); });
+COST_MODS.push((s, pid, card) => { if (!isAllyCard(card)) return 0; if (!heroClasses(heroOf(s, pid)).some(k => isClassCardData(card, k))) return 0; return -pes(s, pid, 'disk13').filter(m => !m.used).reduce((n, m) => n + m.v, 0); });
+onEvt('cardPlayed', (s, d) => { if (isAllyCard(d.card) && heroClasses(heroOf(s, d.pid)).some(k => isClassCardData(d.card, k))) pes(s, d.pid, 'disk13').forEach(m => { m.used = true; }); });
 FX[12185] = { enter: (s, c, pid) => trig(s, { id: 12185, k: 'go', a: { pid, uid: c.uid } }),
     on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 12185, k: 'tick', a: { uid: c.uid } }); } },
     leave: (s, snap) => { const back = snap.counters && snap.counters.statue13; if (back) pushTrig(s, snap.wasCtrl, 12185, [{ op: 'call', k: 'E:statue13', a: { uid: back } }]); },

@@ -96,6 +96,10 @@ const CHANGELOG = {
                        'First version: Heroes of Azeroth against the CPU'],
     ],
     days: [
+        ['2026-12-11', [
+            ["Doppelklassen-Helden (Tomb: Augh, High Guardian Malosun, Jasani, Mistress Nesala, Mogdar): haben jetzt beide Klassen – Klassenkarten beider Klassen sind im Deck erlaubt, Karten wie „for each Mage and Warlock you control“ oder „[Hunter] Hero:“ zählen sie für beide, und in der Heldenauswahl erscheinen sie unter beiden Klassen",
+             "Dual-class heroes (Tomb: Augh, High Guardian Malosun, Jasani, Mistress Nesala, Mogdar): now have both classes – class cards of both classes are allowed in the deck, cards like \"for each Mage and Warlock you control\" or \"[Hunter] Hero:\" count them for both, and the hero picker lists them under both classes"],
+        ]],
         ['2026-12-10', [
             ["Hesriana: übernimmt jetzt wirklich die Kräfte des entfernten Allys (vorher bekam sie nie etwas), auch seine Schlüsselwörter wie Protector; beim Überfahren steht die entfernte Karte neben dem großen Bild",
              "Hesriana: now really gains the powers of the removed ally (before she never got anything), including its keywords like Protector; on hover the removed card is shown next to the big image"],

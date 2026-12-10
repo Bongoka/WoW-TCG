@@ -701,7 +701,7 @@ FX[4264] = { powers: [{ key: 'vest', label: tr('1 Arkan an Ziel (7+ Handkarten)'
 FX[4265] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 4265, k: 'go', a: {} }); } },
     k: { go: (s) => { const ps = allPl(s).filter(p => !p.out), mn = Math.min(...ps.map(p => p.hand.length)), low = ps.filter(p => p.hand.length === mn); if (low.length === 1 && ps.length > 1) drawCards(s, low[0], 1); } } };   // "fewer cards … than each other player"
 FX[4266] = { aura: { def: (s, src, sp, a) => a.uid === src.uid ? me(s, sp).resources.filter(r => !r.faceUp).length : 0 } };
-const isDruidOrRogue = c => (c.type === 'Hero' ? c.class : c.allyClass) === 'Druid' || (c.type === 'Hero' ? c.class : c.allyClass) === 'Rogue';
+const isDruidOrRogue = c => c.type === 'Hero' ? hasHeroClass(c, 'Druid') || hasHeroClass(c, 'Rogue') : c.allyClass === 'Druid' || c.allyClass === 'Rogue';
 FX[4267] = { aura: { kw: (s, src, sp, c, k) => k === 'stealth' && (c.type === 'Hero' || c.type === 'Ally') && friendOf(s, c, sp) && isDruidOrRogue(c) } };
 FX[4268] = { on: { healed: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); if (d.healer === heroOf(s, pid).uid && t && t.type === 'Ally' && isFriendPid(s, d.tpid, pid) && d.amt > 0) trig(s, { id: 4268, k: 'self', a: { pid, n: d.amt } }); } },
     k: { self: (s, a) => { const h = heroOf(s, a.pid); heal(s, h.uid, h.uid, a.n); } } };

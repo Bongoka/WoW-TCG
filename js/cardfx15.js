@@ -192,7 +192,7 @@ FX[3306] = { powers: [actPow('signet', tr('Ziel-Ausrüstung auf die Hand des Bes
     resolve: (s, it) => { const t = T1(s, it); if (t) leavePlay(s, t, 'hand', { destroyed: false }); } })] };
 // Black Bow of the Betrayer: "When you strike with this weapon, your hero has Long-Range this combat. <p> [Hunter] Hero: When an ally is dealt combat damage
 // with this weapon, ready up to four resources you control."
-FX[3307] = { on: { ...strikeLongRange, damaged: (s, c, d, pid) => { if (!d.combat || !(d.weapons || []).includes(c.uid) || heroOf(s, pid).class !== 'Hunter') return; const t = findCharacter(s, d.tgt); if (t && isAllyLike(t)) trig(s, { id: 3307, k: 'go', a: { pid } }); } },
+FX[3307] = { on: { ...strikeLongRange, damaged: (s, c, d, pid) => { if (!d.combat || !(d.weapons || []).includes(c.uid) || !hasHeroClass(heroOf(s, pid), 'Hunter')) return; const t = findCharacter(s, d.tgt); if (t && isAllyLike(t)) trig(s, { id: 3307, k: 'go', a: { pid } }); } },
     k: { go: (s, a) => { const rs = me(s, a.pid).resources.filter(r => r.exhausted); if (!rs.length) return;
             ask(s, { pid: a.pid, prompt: tr('Black Bow of the Betrayer: Wie viele Ressourcen bereit machen?'), src: 'Black Bow of the Betrayer', opts: [0, 1, 2, 3, 4].filter(n => n <= rs.length).map(n => ({ label: String(n), v: n, ai: n })), k: '3307:n', a }); },
         n: (s, a, n) => { if (!n) return; const rs = me(s, a.pid).resources.filter(r => r.exhausted); if (n >= rs.length) { rs.forEach(r => { r.exhausted = false; }); return; }
@@ -304,8 +304,8 @@ FX[3424] = { on: { damaged: (s, c, d, pid) => { if (d.tgt === heroOf(s, pid).uid
 // Signet of Manifested Pain: "At the start of your turn, you may put 2 damage on your hero. If you do, put a 2 [Melee] / 2 [Health] ally token into play with the same class and race as your hero."
 FX[3425] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 3425, k: 'ask', a: { pid } }); } },
     k: { ask: (s, a) => yesNo(s, a.pid, tr('Signet of Manifested Pain: 2 Schaden auf deinen Helden für einen 2/2-Token?'), 'Signet of Manifested Pain', '3425:go', a, heroOf(s, a.pid).damage + 2 < hpOf(s, heroOf(s, a.pid)) - 8),
-        go: (s, a, v) => { if (!v) return; const h = heroOf(s, a.pid); putDamage(s, h, 2); const race = h.race || '', cls = h.class || '';
-            makeToken(s, 3660, a.pid, { name: [race, cls].filter(Boolean).join(' ') || 'Ally', race, allyClass: cls, allyTypes: [...race.split(' '), ...(cls ? [cls] : [])].filter(Boolean) }); } } };
+        go: (s, a, v) => { if (!v) return; const h = heroOf(s, a.pid); putDamage(s, h, 2); const race = h.race || '', clss = heroClasses(h), cls = clss[0] || '';   // Doppelklassen-Held: Token hat beide Klassen (allyTypes)
+            makeToken(s, 3660, a.pid, { name: [race, ...clss].filter(Boolean).join(' ') || 'Ally', race, allyClass: cls, allyTypes: [...race.split(' '), ...clss].filter(Boolean) }); } } };
 // Strong-Handed Ring: "Your hero has Assault 5 while you have five or more cards in your hand."
 FX[3426] = { aura: { assault: (s, src, sp, c) => c.uid === heroOf(s, sp).uid && me(s, sp).hand.length >= 5 ? 5 : 0 } };
 // Urn of Lost Memories: "On your turn: [Activate], Destroy an ability or equipment you control with cost X >>> Put target ally with cost X or less from your graveyard into play."
@@ -614,7 +614,7 @@ FX[3725] = { reward: (s, pid) => { drawCards(s, me(s, pid), 2); q(s, { op: 'call
 // Hazardous Materials: "Pay (3) to complete this quest. <p> Reward: Choose one: Put a +1 ATK counter on a Weapon you control; or draw a card. If your hero is a Death Knight, you may choose both."
 FX[3726] = { reward: (s, pid) => { const ws = weaponsOf(s, pid); const opts = [{ label: tr('Ziehe 1'), v: 'draw', ai: 2 }];
         if (ws.length) opts.push({ label: tr('+1-ATK-Marke auf eine eigene Waffe'), v: 'atk', ai: 1 });
-        if (ws.length && heroOf(s, pid).class === 'Death Knight') opts.push({ label: tr('Beides'), v: 'both', ai: 3 });
+        if (ws.length && hasHeroClass(heroOf(s, pid), 'Death Knight')) opts.push({ label: tr('Beides'), v: 'both', ai: 3 });
         ask(s, { pid, prompt: tr('Hazardous Materials: Wähle'), src: 'Hazardous Materials', opts, k: '3726:go', a: { pid } }); },
     k: { go: (s, a, v) => { if (v === 'draw' || v === 'both') drawCards(s, me(s, a.pid), 1); if (v === 'atk' || v === 'both') { const ws = weaponsOf(s, a.pid); if (ws.length === 1) addCounter(s, ws[0], 'atk1', 1);
             else if (ws.length) mustPick(s, a.pid, tr('Hazardous Materials: Auf welche Waffe?'), 'Hazardous Materials', ws.map(w => w.uid), '3726:w', a, u => weaponAtk(s, findCharacter(s, u), {})); } },

@@ -170,7 +170,7 @@ function renderDBHero() {
         b.innerHTML = `<img src="${CLASS_ICONS[cls]}" alt=""><small>${DB_CLASS_DE[cls]}</small>`;
         b.onclick = () => {
             DBF.cls = DBF.cls === cls ? null : cls;                                   // nochmal klicken: Filter aus
-            const h = dbHero(); if (!DBC.on && h && h.class !== DBF.cls) currentDeckBuilder.heroId = null;
+            const h = dbHero(); if (!DBC.on && h && !hasHeroClass(h, DBF.cls)) currentDeckBuilder.heroId = null;
             renderDBAll();
         };
         bar.appendChild(b);
@@ -247,9 +247,9 @@ function renderDBHeroGrid() {
         });
     }
     specBox.style.display = specBox.children.length ? '' : 'none';
-    const heroes = Object.values(CARDS).filter(c => c.type === 'Hero' && !c.isToken && (!cls || c.class === cls) && (!cls || !spec || c.talent === spec) && (!fac || c.faction === fac)
+    const heroes = Object.values(CARDS).filter(c => c.type === 'Hero' && !c.isToken && (!cls || hasHeroClass(c, cls)) && (!cls || !spec || c.talent === spec) && (!fac || c.faction === fac)
             && (!fit || fit.has(c.id))
-            && (!q || [c.name, c.talent, c.text, c.class, DB_CLASS_DE[c.class]].some(x => x && String(x).toLowerCase().includes(q))))
+            && (!q || [c.name, c.talent, c.text, ...heroClasses(c), ...heroClasses(c).map(k => DB_CLASS_DE[k])].some(x => x && String(x).toLowerCase().includes(q))))
         .sort((a, b) => (a.class || '').localeCompare(b.class || '') || (a.set || 1) - (b.set || 1) || a.name.localeCompare(b.name));
     document.getElementById('db-hp-title').textContent = tr`Held wählen · ${heroes.length} Helden${cls ? ' · ' + (DB_CLASS_DE[cls] || cls) : ''}${cls && spec ? ' · ' + spec : ''}${fit ? tr(' · passend zum Deck') : ''}`;
     if (!heroes.length) grid.insertAdjacentHTML('beforeend', `<div class="db-hp-none">${esc(fit ? tr('Kein Held passt zum Filter und zu den Karten im Deck.') : tr('Kein Held passt zum Filter.'))}</div>`);
@@ -296,7 +296,7 @@ function renderDBPool() {
         const isH = card.type === 'Hero';   // Helden nur in der Sammlung (Typ „Alle“ oder „Helden“)
         if (isH ? !(DBC.on && (DBF.type === 'All' || DBF.type === 'Hero')) : DBF.type === 'Hero') return false;
         if (!DBF.neutralAb && card.type === 'Ability' && !(card.allowedClasses || []).length) return false;   // neutrale Fähigkeiten
-        if (hero ? !dbLegal(card, hero, spec) : DBF.cls && (isH ? card.class !== DBF.cls : !dbClassOk(card, DBF.cls))) return false;   // Held > Klasse > alle Karten
+        if (hero ? !dbLegal(card, hero, spec) : DBF.cls && (isH ? !hasHeroClass(card, DBF.cls) : !dbClassOk(card, DBF.cls))) return false;   // Held > Klasse > alle Karten
         if (!isH && DBF.type !== 'All' && DBF.type !== 'Hero' && dbTypeOf(card).k !== DBF.type) return false;
         if (own !== 'all') { const k = collN(card.id); if (own === 'have' ? !k : own === 'miss' ? k : k <= 4) return false; }
         if (DBF.cost !== 'all') { const c = card.type === 'Quest' || card.type === 'Location' || isH ? -1 : (card.cost || 0); if (DBF.cost === '7' ? c < 7 : c !== +DBF.cost) return false; }

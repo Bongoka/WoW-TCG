@@ -5,7 +5,7 @@
 // ============================================================================
 CARDS[2029].silence = true;   // Freezing Trap: "loses and can't have powers" (angehängt)
 CARDS[2043].silence = true;   // Megamorph: über counters.silenced
-const isDruidChar = c => !!c && (c.allyClass === 'Druid' || (c.type === 'Hero' && c.class === 'Druid'));
+const isDruidChar = c => !!c && (c.allyClass === 'Druid' || (c.type === 'Hero' && hasHeroClass(c, 'Druid')));
 const faceUpQuests = p => p.resources.filter(r => r.faceUp && r.card.type === 'Quest');
 
 // ============================================================================

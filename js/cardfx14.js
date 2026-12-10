@@ -370,7 +370,7 @@ EK.fansalRev14 = (s, b) => { const a = { pid: b.pid, tops: b.tops, i: b.i };
     for (; a.i < a.tops.length; a.i++) if (deckRevealedTop(s, a.tops[a.i].pid, 1, 'Pathfinder Fansal', { k: 'E:fansalRev14', a })) return;
     a.tops.filter(t => !t.gone).forEach(t => yesNo(s, a.pid, tr`Pathfinder Fansal: ${CARDS[t.id].name} in den Friedhof legen?`, 'Pathfinder Fansal', 'E:fansal14', { t: t.pid, id: t.id }, t.pid !== a.pid)); };
 EK.fansal14 = (s, a, v) => { const p = me(s, a.t); if (v && p.deck.length && p.deck[p.deck.length - 1] === a.id) millN(s, a.t, 1); };
-INSTANT_EXTRA.push((s, p, card) => p.hand.includes(card) && (isClassCardData(card, 'Mage') || (card.allowedClasses || []).includes('Mage') || (card.type === 'Master Hero' && card.class === 'Mage')) && alliesOf(p).some(a => a.id === 13115 && active(s, a)));
+INSTANT_EXTRA.push((s, p, card) => p.hand.includes(card) && (isClassCardData(card, 'Mage') || (card.allowedClasses || []).includes('Mage') || (card.type === 'Master Hero' && hasHeroClass(card, 'Mage'))) && alliesOf(p).some(a => a.id === 13115 && active(s, a)));
 FX[13116] = fxMix(mountFx(13116, 'go'), { k: { go: (s, a) => addPE(s, a.pid, { k: 'palomino14', v: 1 }) } });
 COST_MODS.push((s, pid, card) => isAllyCard(card) && (card.allowedFactions || []).includes('Alliance') ? -pes(s, pid, 'palomino14').filter(m => !m.used).reduce((n, m) => n + m.v, 0) : 0);
 onEvt('cardPlayed', (s, d) => { if (isAllyCard(d.card) && (d.card.allowedFactions || []).includes('Alliance')) pes(s, d.pid, 'palomino14').forEach(m => { m.used = true; }); });
@@ -515,11 +515,11 @@ const sharesNameGy = (s, c) => { const pid = ctrlOf(s, c); return !!pid && me(s,
 FX[13177] = fxMix({ powers: [actPow('shawl', tr('Zerstören: Karte mit gleichem Namen wie im Friedhof ihres Spielers zerstören'), { cost: 1, selfCost: selfDestroyCost,
         slots: (s, pid) => [{ label: tr('Fähigkeit, Ally oder Ausrüstung'), cands: targetCands(s, pid, { ally: true, ability: true, equipment: true, filter: c => sharesNameGy(s, c) }), harm: true }], resolve: (s, it) => { const t = T1(s, it); if (t) destroy(s, t); } })] },
     deathRattle((s, a) => millN(s, oppPid(s, a.pid), 3)));
-FX[13179] = { on: { startOfTurn: (s, c, d, pid) => { const k = heroOf(s, pid).class; if (d.pid === pid && (k === 'Hunter' || k === 'Mage')) trig(s, { id: 13179, k: 'go', a: { pid, k } }); } },
+FX[13179] = { on: { startOfTurn: (s, c, d, pid) => { const h = heroOf(s, pid); if (d.pid !== pid) return; for (const k of ['Hunter', 'Mage']) if (hasHeroClass(h, k)) trig(s, { id: 13179, k: 'go', a: { pid, k } }); } },
     k: { go: (s, a) => EK.lookTop14(s, { pid: a.pid, src: 'Flare of the Heavens' }, a.k === 'Hunter' ? oppPid(s, a.pid) : a.pid) } };
 // Frostbridge Orb: "[Druid] Hero: Cards you control with Mend have an additional Mend 1. [Mage] Hero: Cards you control with Assault have an additional Assault 1."
-FX[13180] = { aura: { mend: (s, src, sp, c) => { if (s._orb14 || heroOf(s, sp).class !== 'Druid' || ctrlOf(s, c) !== sp) return 0; s._orb14 = 1; try { return mendList0(s, c).length ? 1 : 0; } finally { s._orb14 = 0; } },
-    assault: (s, src, sp, c) => { if (s._orb14 || heroOf(s, sp).class !== 'Mage' || ctrlOf(s, c) !== sp) return 0; s._orb14 = 1; try { return assaultOf0(s, c) > 0 ? 1 : 0; } finally { s._orb14 = 0; } } } };
+FX[13180] = { aura: { mend: (s, src, sp, c) => { if (s._orb14 || !hasHeroClass(heroOf(s, sp), 'Druid') || ctrlOf(s, c) !== sp) return 0; s._orb14 = 1; try { return mendList0(s, c).length ? 1 : 0; } finally { s._orb14 = 0; } },
+    assault: (s, src, sp, c) => { if (s._orb14 || !hasHeroClass(heroOf(s, sp), 'Mage') || ctrlOf(s, c) !== sp) return 0; s._orb14 = 1; try { return assaultOf0(s, c) > 0 ? 1 : 0; } finally { s._orb14 = 0; } } } };
 FX[13181] = fxMix({ powers: [{ key: 'band', label: tr('Zerstören: Held heilt 4'), cost: 1, selfCost: selfDestroyCost, slots: slotChar(tr('Ziel'), false), resolve: (s, it) => { const t = T(it)[0]; if (t) heroHeal(s, it.pl, t, 4); } }] },
     deathRattle((s, a) => mustPick(s, a.pid, tr('Frostweave Bandage: Ziel erhält Frost Resistance'), 'Frostweave Bandage', targetCands(s, a.pid, { char: true }), '13181:res', a, u => ctrlOf(s, findCharacter(s, u)) === a.pid ? 2 : -2)),
     { k: { res: (s, a, v) => { const c = v && findCharacter(s, v); if (c) addTM(c, { k: 'resist10', dt: 'Frost', turn: s.turn }); } } });
@@ -537,7 +537,7 @@ FX[13184] = { powers: [actPow('sigil', tr('Ziel-Ghoul bereit machen'), { cost: 1
     on: { cardPlayed: (s, c, d, pid) => { if (d.pid === pid && d.card.type === 'Weapon' && c.exhausted) trig(s, { id: 13184, k: 'r', a: { uid: c.uid } }); } }, k: { r: (s, a) => { const c = findCharacter(s, a.uid); if (c) readyCard(s, c); } } };
 // Soul of the Dead: "Opposing allies (DK) / abilities (Priest) everywhere have 'Death Rattle: Add a soul counter to the item that granted this power.'"
 FX[13185] = { aura: { hp: (s, src, sp, c) => c.uid === heroOf(s, sp).uid ? ((src.counters || {}).soul || 0) : 0 } };
-STATE_FIX.push(s => { for (const p of allPl(s)) for (const it of p.hero.armors) { if (it.id !== 13185 || !active(s, it)) continue; const k = p.hero.class; const o = getOpponent(s, p.id);
+STATE_FIX.push(s => { for (const p of allPl(s)) for (const it of p.hero.armors) { if (it.id !== 13185 || !active(s, it)) continue; const k = hasHeroClass(p.hero, 'Death Knight') ? 'Death Knight' : hasHeroClass(p.hero, 'Priest') ? 'Priest' : null; const o = getOpponent(s, p.id);
     const pred = k === 'Death Knight' ? (c => isAllyCard(CARDS[c.id])) : k === 'Priest' ? (c => CARDS[c.id].type === 'Ability') : null;
     const now = o.graveyard.map(c => c.uid); const seen = it.soulSeen14; it.soulSeen14 = now; if (!pred || !seen) continue;
     o.graveyard.filter(c => !seen.includes(c.uid) && pred(c)).forEach(c => pushTrig(s, p.id, c.id, [{ op: 'call', k: 'E:soul14', a: { uid: it.uid } }])); } return false; });
@@ -579,10 +579,10 @@ FX[13193] = fxMix({ on: { heroFlipped: (s, c, d, pid) => { if (d.pid === pid) tr
             f: (s, a) => { const c = findCharacter(s, a.uid); if (c && a.dealt > 0) { addTM(c, { k: 'cantAttack', turn: s.turn }); addTM(c, { k: 'cantExhaust', turn: s.turn }); } } } },
     deathRattle((s) => allPl(s).forEach(p => { if (p.hero.flipped && !p.hero.masterHero) { p.hero.flipped = false; L(s, tr`${p.hero.name} wird wieder aufgedeckt.`, '', p.id); } })));
 FX[13194] = { powers: [
-    actPow('dr', tr('Ressource zerstören: Druiden Assault 2 und Stealth'), { cost: 1, canUse: (s, pid) => firstErr((heroOf(s, pid).class === 'Druid' || tr('Nur mit Druiden-Helden')), (me(s, pid).resources.length > 0 || tr('Keine Ressource'))),
+    actPow('dr', tr('Ressource zerstören: Druiden Assault 2 und Stealth'), { cost: 1, canUse: (s, pid) => firstErr((hasHeroClass(heroOf(s, pid), 'Druid') || tr('Nur mit Druiden-Helden')), (me(s, pid).resources.length > 0 || tr('Keine Ressource'))),
         payExtra: (s, it) => { const p = me(s, it.pl); ask(s, { pid: it.pl, prompt: tr('Welche eigene Ressource zerstören?'), src: "Journey's End", opts: p.resources.map(r => ({ label: r.faceUp ? r.card.name : tr('verdeckte Ressource'), v: r.card.uid, ai: r.exhausted ? 1 : 0 })), k: 'E:resCost14', a: {} }); },
         resolve: (s, it) => partyOf(me(s, it.pl)).filter(c => isClassChar(c, 'Druid')).forEach(c => { addTM(c, { k: 'assault', v: 2, turn: s.turn }); addTM(c, { k: 'stealth', turn: s.turn }); }) }),
-    actPow('hu', tr('Ressource zerstören: Jäger Assault 2 und Long-Range'), { cost: 1, canUse: (s, pid) => firstErr((heroOf(s, pid).class === 'Hunter' || tr('Nur mit Jäger-Helden')), (me(s, pid).resources.length > 0 || tr('Keine Ressource'))),
+    actPow('hu', tr('Ressource zerstören: Jäger Assault 2 und Long-Range'), { cost: 1, canUse: (s, pid) => firstErr((hasHeroClass(heroOf(s, pid), 'Hunter') || tr('Nur mit Jäger-Helden')), (me(s, pid).resources.length > 0 || tr('Keine Ressource'))),
         payExtra: (s, it) => { const p = me(s, it.pl); ask(s, { pid: it.pl, prompt: tr('Welche eigene Ressource zerstören?'), src: "Journey's End", opts: p.resources.map(r => ({ label: r.faceUp ? r.card.name : tr('verdeckte Ressource'), v: r.card.uid, ai: r.exhausted ? 1 : 0 })), k: 'E:resCost14', a: {} }); },
         resolve: (s, it) => partyOf(me(s, it.pl)).filter(c => isClassChar(c, 'Hunter')).forEach(c => { addTM(c, { k: 'assault', v: 2, turn: s.turn }); addTM(c, { k: 'longRange', turn: s.turn }); }) })] };
 EK.resCost14 = (s, a, v) => { if (!v || !destroyResource(s, v)) return abortPrep(s, tr('Keine Ressource')); finishPrep(s); };
@@ -595,8 +595,8 @@ STAT_MODS.push((s, c, st, ctx) => { if (st !== 'atk' || c.type !== 'Hero' || !ct
 FX[13197] = { strikeLR: true, aura: { watk: (s, src, sp, w) => w.uid !== src.uid ? 0 : (() => { const g = foe(s, sp).graveyard; const n = {}; g.forEach(c => { if (isAllyCard(CARDS[c.id])) n[c.name] = (n[c.name] || 0) + 1; }); return Object.values(n).some(x => x >= 4) ? 4000 - ((w.b && w.b.atk) || 0) : 0; })() } };
 FX[13198] = { thrown: true, on: { strike: (s, c, d, pid) => { if (d.weapon === c.uid) trig(s, { id: 13198, k: 'go', a: { pid, uid: c.uid, b: s.battle ? s.battle.id : null } }); } },
     k: { go: (s, a) => { const o = foe(s, a.pid); if (!o.deck.length) return; const id = o.deck[o.deck.length - 1]; millN(s, o.id, 1); const w = findCharacter(s, a.uid); if (w && CARDS[id].cost) addTM(w, { k: 'wassault12', v: CARDS[id].cost, ...(a.b ? { combat: a.b } : { turn: s.turn }) }); } } };
-FX[13199] = deathRattle((s, a) => { const k = heroOf(s, a.pid).class; if (k === 'Rogue') mustPick(s, a.pid, tr('Stormstrike Mace: Ziel erschöpfen'), 'Stormstrike Mace', targetCands(s, a.pid, { char: true }), 'E:optExhaust', a);
-    else if (k === 'Shaman') mustPick(s, a.pid, tr('Stormstrike Mace: Ziel bereit machen'), 'Stormstrike Mace', targetCands(s, a.pid, { char: true }), 'E:readyOne', a, aiReadyVal(s, a.pid)); });
+FX[13199] = deathRattle((s, a) => { const h = heroOf(s, a.pid); if (hasHeroClass(h, 'Rogue')) mustPick(s, a.pid, tr('Stormstrike Mace: Ziel erschöpfen'), 'Stormstrike Mace', targetCands(s, a.pid, { char: true }), 'E:optExhaust', a);
+    if (hasHeroClass(h, 'Shaman')) mustPick(s, a.pid, tr('Stormstrike Mace: Ziel bereit machen'), 'Stormstrike Mace', targetCands(s, a.pid, { char: true }), 'E:readyOne', a, aiReadyVal(s, a.pid)); });
 FX[13200] = { on: { cardPlayed: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 13200, k: 'go', a: { pid, uid: c.uid } }); } },
     k: { go: (s, a) => { if (getReadyRes(me(s, a.pid)) >= 1) yesNo(s, a.pid, tr('Stormtip: (1) bezahlen für einen surge counter?'), 'Stormtip', '13200:do', a, false); }, do: (s, a, v) => { const c = findCharacter(s, a.uid); if (v && c && payRes(me(s, a.pid), 1)) addCounter(s, c, 'surge', 1); } },
     powers: [{ key: 'surge', label: tr('Held erschöpfen, surge counters entfernen: je 1 Frostschaden'), cost: 2, canUse: (s, pid, src) => heroOf(s, pid).exhausted ? tr('Held ist erschöpft') : (((src.counters || {}).surge || 0) > 0 || tr('Keine surge counters')),   // vorher: erschöpfter Held ergab false = erlaubt
@@ -676,7 +676,7 @@ STATE_FIX.push(s => { const want = {};
         else if (!w && a.paintOrig14) { a.allyClass = a.paintOrig14.allyClass; a.allyTypes = a.paintOrig14.allyTypes; delete a.paintOrig14; delete a.paintCls14; } }
     return false; });
 // Super Simian Sphere: "[Hunter] Hero: Your hero has Pet (1). [Warlock] Hero: Your hero is also a Demon."
-const sphereOn = (s, pid, k) => { const h = heroOf(s, pid); return h.class === k && h.armors.some(a => a.id === 13186); };
+const sphereOn = (s, pid, k) => { const h = heroOf(s, pid); return hasHeroClass(h, k) && h.armors.some(a => a.id === 13186); };
 TAG_LIMIT_EXTRA.push((s, pid, t) => t === 'Pet' && sphereOn(s, pid, 'Hunter') ? -1 : 0);
 STATE_FIX.push(s => { for (const p of allPl(s)) { const h = p.hero, on = sphereOn(s, p.id, 'Warlock'); const has = (h.allyTypes || []).includes('Demon');
     if (on && !has && !h.sphereDemon14) { h.allyTypes = [...(h.allyTypes || []), 'Demon']; h.sphereDemon14 = true; } else if (!on && h.sphereDemon14) { h.allyTypes = (h.allyTypes || []).filter(t => t !== 'Demon'); delete h.sphereDemon14; } } return false; });

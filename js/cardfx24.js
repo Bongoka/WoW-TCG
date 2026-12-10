@@ -251,9 +251,15 @@ STATE_FIX.push(s => { for (const p of allPl(s)) for (const c of alliesOf(p)) { c
 // ---------------------------------------------------------------- Helden (1–9)
 // Deckbau der Tomb-Monster-Helden: keine [Horde]/[Alliance]-Karten (1–3), zusätzlich keine Talente (4–8)
 const tombDeck24 = (noTalent) => (c, h) => c.faction !== 'Horde' && c.faction !== 'Alliance' && !(noTalent && (c.talent || /\bTalent \(You can't put/.test(c.text || ''))) && cardMatchesPlayerBase24(c, h);
-const cardMatchesPlayerBase24 = (c, h) => (!c.allowedClasses || !c.allowedClasses.length || c.allowedClasses.includes(h.class)) && heroReqOk(h, c);
+const cardMatchesPlayerBase24 = (c, h) => (!c.allowedClasses || !c.allowedClasses.length || c.allowedClasses.some(k => hasHeroClass(h, k))) && heroReqOk(h, c);
 for (const id of [23001, 23002, 23003]) HERO_DECK_RULES[id] = tombDeck24(false);
 for (const id of [23004, 23005, 23006, 23007, 23008]) { HERO_DECK_RULES[id] = tombDeck24(true); FX[id] = {}; }
+// Zwei Klassen laut Typzeile (CR 206.1a; Engine: heroClasses/hasHeroClass); `class` bleibt die bisherige für Anzeige/KI
+Object.assign(CARDS[23004], { classes: ['Mage', 'Warrior'] });        // Augh: Monster Hero—Pygmy Mage Warrior
+Object.assign(CARDS[23005], { classes: ['Paladin', 'Priest'] });       // High Guardian Malosun: Tol'vir Paladin Priest
+Object.assign(CARDS[23006], { classes: ['Druid', 'Hunter'] });        // Jasani: Dryad Druid Hunter
+Object.assign(CARDS[23007], { classes: ['Rogue', 'Warlock'] });       // Mistress Nesala: Succubus Demon Rogue Warlock
+Object.assign(CARDS[23008], { classes: ['Death Knight', 'Shaman'] }); // Mogdar: Ogre Death Knight Shaman
 // Dark Pharaoh Tekahn: (8) weniger mit sieben Allies im Friedhof; Rückseite: zu Zugbeginn zwei 1/1-Tol'vir-Ritualist-Monster
 FX[23001] = flip16(23001, 8, { aura: flipLess22((s, pid) => me(s, pid).graveyard.filter(c => isAllyCard(CARDS[c.id])).length >= 7),
     on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid && back16(c)) trig(s, { id: 23001, k: 'go', a: { pid } }); } }, k: { go: (s, a) => tok24(s, a.pid, 'ritualist', 2) } });

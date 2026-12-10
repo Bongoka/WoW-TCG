@@ -565,7 +565,7 @@ FX[6205] = { on: { dmg: (s, c, d, pid) => { if (d.ability && d.src === heroOf(s,
         do: (s, a, v) => { if (!v) return; const r = me(s, a.pid).resources.find(x => x.exhausted); if (r) r.exhausted = false; } } };
 FX[6206] = { on: { armorPrevented: (s, c, d, pid) => { if (d.uid === c.uid && d.amt > 0) trig(s, { id: 6206, k: 'go', a: { pid } }); } }, k: { go: (s, a) => putDamage(s, heroOf(s, a.pid), 1) } };
 FX[6207] = { on: { resEnters: (s, c, d, pid) => { if (d.pid === pid && CARDS[d.id] && CARDS[d.id].type === 'Quest') trig(s, { id: 6207, k: 'go', a: { pid } }); } },
-    k: { go: (s, a) => { const h = heroOf(s, a.pid); const slot = h.class === 'Hunter' ? 'Ranged' : h.class === 'Shaman' ? 'Melee' : null; if (!slot) return; readyCard(s, h); h.weapons.filter(w => w.slot === slot).forEach(w => readyCard(s, w)); } } };
+    k: { go: (s, a) => { const h = heroOf(s, a.pid); const slot = hasHeroClass(h, 'Hunter') ? 'Ranged' : hasHeroClass(h, 'Shaman') ? 'Melee' : null; if (!slot) return; readyCard(s, h); h.weapons.filter(w => w.slot === slot).forEach(w => readyCard(s, w)); } } };
 FX[6208] = { aura: { kw: (s, src, sp, c, k) => k === 'untargetable' && c.uid !== src.uid && isEquip(c) && ctrlOf(s, c) === sp && eqCount(me(s, sp)) >= 5 } };
 FX[6210] = { on: { strike: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 6210, k: 'ask', a: { pid } }); } },
     k: { ask: (s, a) => mustPick(s, a.pid, tr('Greaves of Desolation: Eigenen Ally vollständig heilen'), 'Greaves of Desolation', targetCands(s, a.pid, { ally: true, side: 'friendly' }), '6210:do', a, u => findCharacter(s, u).damage || 0),

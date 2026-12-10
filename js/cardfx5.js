@@ -65,7 +65,7 @@ FX[3116] = { on: { healed: (s, c, d, pid) => { if (d.healer === heroOf(s, pid).u
     k: { put: (s, a, v) => equipFromGy(s, v, a.pid) } };
 FX[1270].powers[0].resolve = (s, it) => mustPick(s, it.pl, tr('Anathema: Benediction aus deinem Friedhof ins Spiel'), 'Anathema', gyCands(s, it.pl, c => c.name === 'Benediction'), '3116:put', { pid: it.pl });
 FX[3117] = { on: strikeLongRange,
-    enter: (s, c, pid) => { if (heroOf(s, pid).class === 'Hunter') mustPick(s, pid, tr('Blastershot Launcher: 3 Fernkampfschaden an Ziel'), 'Blastershot Launcher', targetCands(s, pid, CH), 'E:doDmg', { src: heroOf(s, pid).uid, pid, amt: 3, dt: 'Ranged' }); } };
+    enter: (s, c, pid) => { if (hasHeroClass(heroOf(s, pid), 'Hunter')) mustPick(s, pid, tr('Blastershot Launcher: 3 Fernkampfschaden an Ziel'), 'Blastershot Launcher', targetCands(s, pid, CH), 'E:doDmg', { src: heroOf(s, pid).uid, pid, amt: 3, dt: 'Ranged' }); } };
 FX[3118] = { enter: (s, c, pid) => mayPick(s, pid, tr("Bonereaver's Edge: Ziel-Rüstung zerstören?"), "Bonereaver's Edge", targetCands(s, pid, { armor: true }), 'E:optDestroy', {}, u => ctrlOf(s, findCharacter(s, u)) === pid ? -5 : 3 + defOf(s, findCharacter(s, u))) };
 FX[3119] = { powers: [{ key: 'brut', label: tr('Zerstören: Gegner können nicht geheilt werden'), selfCost: selfDestroyCost,
     resolve: (s, it) => { addPE(s, oppId(s, it.pl), { k: 'noHeal' }); L(s, tr('Brutality Blade: Gegnerische Helden und Allies können in diesem Zug nicht geheilt werden.')); }, aiSkip: () => true }] };

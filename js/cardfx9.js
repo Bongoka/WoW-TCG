@@ -533,7 +533,7 @@ FX[7153] = fxMix(KW9.shadowmeld, { on: { dmg: (s, c, d, pid) => { const t = find
 FX[7154] = fxMix(KW9.shadowmeld, { aura: { prevent: (s, src, sp, t, from, o, amt) => t.uid === heroOf(s, sp).uid && src.exhausted ? amt : 0 } });
 FX[7155] = { on: { defends: (s, c, d, pid) => { const a = findCharacter(s, d.att); if (d.def === c.uid && a && isAllyLike(a)) trig(s, { id: 7155, k: 'hit', a: { pid, uid: c.uid } }); } },
     k: { hit: (s, a) => { if (!s.battle) return; const att = findCharacter(s, s.battle.att); if (att && isAllyLike(att) && !untargetableBy(s, att, a.pid) && findCharacter(s, a.uid)) dealDamage(s, { src: a.uid, tgt: att.uid, amt: 3, dt: 'Holy', unprev: true }); } } };
-const isDruid9 = c => c.type === 'Hero' ? c.class === 'Druid' : (c.allyClass === 'Druid' || (c.allyTypes || []).includes('Druid'));
+const isDruid9 = c => c.type === 'Hero' ? hasHeroClass(c, 'Druid') : (c.allyClass === 'Druid' || (c.allyTypes || []).includes('Druid'));
 FX[7156] = { aura: { atk: (s, src, sp, c) => c.uid !== src.uid && isChar(c) && friendOf(s, c, sp) && isDruid9(c) ? 1 : 0, hp: (s, src, sp, c) => c.uid !== src.uid && isChar(c) && friendOf(s, c, sp) && isDruid9(c) ? 1 : 0 } };
 FX[7157] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 7157, k: 'go', a: { pid } }); } }, k: { go: (s, a) => peasants(s, a.pid, 'ferocity') } };
 FX[7158] = {};

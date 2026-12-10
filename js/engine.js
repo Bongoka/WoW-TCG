@@ -1671,7 +1671,7 @@ function extraPayersBase(p) {
     if (r24022) p.ongoing.filter(o => o.id === 24022 && !o.attachedTo).forEach(c => out.add(c));   // Arcane Potency
     if (r7030) { out.add(p.hero); p.allies.filter(a => !a.isToken && !a.isTotem).forEach(a => out.add(a)); }
     if (r10100) out.add(p.hero);
-    if (r13167) [p.hero, ...p.allies].filter(c => (c.type === 'Hero' ? c.class === 'Hunter' : (c.allyClass === 'Hunter' || (c.allyTypes || []).includes('Hunter')))).forEach(c => out.add(c));
+    if (r13167) [p.hero, ...p.allies].filter(c => (c.type === 'Hero' ? hasHeroClass(c, 'Hunter') : (c.allyClass === 'Hunter' || (c.allyTypes || []).includes('Hunter')))).forEach(c => out.add(c));
     if (r13026) [...(p.ongoing || []), ...p.allies.filter(a => a.isTotem)].forEach(c => out.add(c));
     if (r21124) p.allies.filter(a => hasType(a, 'Peasant')).forEach(c => out.add(c));   // Militia Commander Balor (Throne)
     return [...out].filter(c => !c.exhausted);
@@ -1709,6 +1709,10 @@ function strikeCost(s, p, w) {
 // Held, mit dem das Deck gebaut wurde: Klassen-/Fraktions-Icons und "[Trait] Hero Required" sind Deckbau-Regeln (CR 100.2a/b).
 // Nach einem Master Hero (CR 301.4a, z. B. Kel'Thuzad: klassenlos, neutral) zählt weiter der Starthelden – sonst wären Puncture,
 // Pummel, Death Wish & Co. danach unspielbar. "[Trait] Hero: …"-Kräfte (CR 206.1c) prüfen dagegen den aktuellen Helden.
+// Helden mit zwei Klassen (Tomb: Augh „Pygmy Mage Warrior“ u. a., Daten: card.classes): CR 206.1a – ein Held hat jede Klasse
+// seiner Typzeile; CR 100.2a – Klassenkarten sind erlaubt, wenn sie eine Klasse mit dem Helden teilen.
+function heroClasses(h) { return !h ? [] : h.classes || (h.class ? [h.class] : []); }
+function hasHeroClass(h, k) { return !!h && !!k && (h.class === k || (h.classes || []).includes(k)); }
 function deckHeroOf(p) { const h = p && p.hero; if (!h || !h.masterHero) return h; return (p.removed || []).find(c => c.uid === p.startHeroUid) || h; }
 function cardMatchesPlayer(card, player) {
     if (!card || !player) return false;
@@ -1719,9 +1723,9 @@ function cardMatchesPlayer(card, player) {
     const hero0 = dh || player.hero || player;
     if (typeof HERO_DECK_RULES !== 'undefined' && hero0 && HERO_DECK_RULES[hero0.id]) return HERO_DECK_RULES[hero0.id](card, hero0);   // Dämonen-Helden (Set illidan): eigene Deckbau-Regel
     const fac = dh ? dh.faction : player.faction || (player.hero && player.hero.faction);
-    const klass = dh ? dh.class : player.className || player.class || (player.hero && player.hero.class);
+    const kh = dh || player.hero || null, klasses = kh && kh.classes ? kh.classes : [dh ? dh.class : player.className || player.class || (player.hero && player.hero.class)];
     if (card.allowedFactions && card.allowedFactions.length && !card.allowedFactions.includes(fac)) return false;
-    if (card.allowedClasses && card.allowedClasses.length && !card.allowedClasses.includes(klass)) return false;
+    if (card.allowedClasses && card.allowedClasses.length && !card.allowedClasses.some(k => klasses.includes(k))) return false;
     if (!heroReqOk(hero0, card)) return false;                                            // "<Race>/<Faction> Hero Required" (Deckbau)
     return true;
 }
@@ -1740,7 +1744,7 @@ function heroReqOk(hero, card) {
     if (card.raceReq && hero.race !== card.raceReq) return false;
     if (card.factionReq && hero.faction !== card.factionReq) return false;
     if (card.loyalReq && hero.talent === 'Traitor') return false;                       // "Loyal Hero Required" (Set illidan): kein Traitor-Held
-    if (card.classReq && !card.classReq.includes(hero.class) && !(card.scourgeOr && hero.scourge)) return false;   // "[Hunter], [Mage] … Hero Required", "Scourge or [Death Knight] Hero Required" (Sets scourgewar/icecrown)
+    if (card.classReq && !card.classReq.some(k => hasHeroClass(hero, k)) && !(card.scourgeOr && hero.scourge)) return false;   // "[Hunter], [Mage] … Hero Required", "Scourge or [Death Knight] Hero Required" (Sets scourgewar/icecrown)
     if (card.scourgeReq && !hero.scourge) return false;
     if (card.monsterReq && !hero.monster) return false;                                  // "Monster Hero Required" (Set Throne: Commander Ulthok)                                   // "Scourge Hero Required" (Set icecrown)
     if (card.profReq && typeof profsOf === 'function' && !profsOf(hero).includes(card.profReq)) return false;   // "<Beruf> Hero Required" (Drums of War Crafted)

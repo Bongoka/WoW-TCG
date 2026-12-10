@@ -115,7 +115,7 @@ STAT_MODS.push((s, c, st) => st === 'atk' && isChar(c) && s.activePlayer === ctr
 
 // ---------------------------------------------------------------- Death Knights und Allgemeines
 const isClassAlly = (c, klass) => !!c && isAllyLike(c) && (c.allyClass === klass || (c.allyTypes || []).includes(klass));
-const isDK = c => !!c && (c.type === 'Hero' ? c.class === 'Death Knight' : isClassAlly(c, 'Death Knight'));
+const isDK = c => !!c && (c.type === 'Hero' ? hasHeroClass(c, 'Death Knight') : isClassAlly(c, 'Death Knight'));
 // Helden: "If you control another <Klasse>: Flip …"
 const anotherCls = klass => (s, pid) => alliesOf(me(s, pid)).some(a => isClassAlly(a, klass)) || tr`Du brauchst einen weiteren ${klass}`;
 const isGhoul = c => hasType(c, 'Ghoul');
@@ -615,7 +615,7 @@ FX[11138] = resist('Shadow');
 FX[11139] = { canProtect: (s, c, def) => !!s.battle && isDK(findCharacter(s, s.battle.att)),
     on: { attacks: (s, c, d, pid) => { const a = findCharacter(s, d.att); if (a && ctrlOf(s, a) !== pid && isDK(a) && c.exhausted) trig(s, { id: 11139, k: 'ready', a: { pid, uid: c.uid } }); } },
     k: { ready: (s, a) => yesNo(s, a.pid, tr('Justicar Andaer Ragepaw: bereit machen?'), 'Justicar Andaer Ragepaw', '11139:do', a, true), do: (s, a, v) => { const c = findCharacter(s, a.uid); if (v && c) readyCard(s, c); } } };
-const isClassChar = (c, klass) => !!c && (c.type === 'Hero' ? c.class === klass : isClassAlly(c, klass));
+const isClassChar = (c, klass) => !!c && (c.type === 'Hero' ? hasHeroClass(c, klass) : isClassAlly(c, klass));
 FX[11140] = { aura: { kw: (s, src, sp, c, k) => k === 'cantAttack' && isClassChar(c, 'Warrior') && ctrlOf(s, c) !== sp, cantExhaust: (s, src, sp, c) => isChar(c) && isClassChar(c, 'Warrior') && ctrlOf(s, c) !== sp } };
 FX[11141] = { aura: { noReady: (s, src, sp, c) => ctrlOf(s, c) !== sp && (isClassChar(c, 'Warlock') || (c.allowedClasses || []).includes('Warlock')) } };
 FX[11142] = { aura: { atk: (s, src, sp, c) => isClassChar(c, 'Rogue') && ctrlOf(s, c) !== sp ? -2 : 0, hp: (s, src, sp, c) => isClassChar(c, 'Rogue') && ctrlOf(s, c) !== sp ? -2 : 0 } };
@@ -680,7 +680,7 @@ FX[11169] = { on: { attacks: (s, c, d, pid) => { if (d.att === c.uid) trig(s, { 
         [...targetCands(s, a.pid, { ally: true, filter: c => isClassAlly(c, 'Warlock') }), ...targetCands(s, a.pid, { equipment: true, filter: c => (c.allowedClasses || []).includes('Warlock') })], 'E:optDestroy', a) } };
 // Conqueror Yun'zon: "Opposing Warriors and [Warrior] cards in play lose and can't have powers." (engine.js active(): NO_POWERS – ohne active(), sonst Rekursion)
 FX[11170] = {};
-NO_POWERS.push((s, c) => { if (c.id === 11170 || !allPl(s).some(p => p.allies.some(a => a.id === 11170))) return false; const pid = ctrlOf(s, c); if (!pid) return false; const isW = (c.type === 'Hero' ? c.class === 'Warrior' : isClassAlly(c, 'Warrior')) || (c.allowedClasses || []).includes('Warrior'); return isW && foe(s, pid).allies.some(a => a.id === 11170 && !polymorphed(s, a)); });
+NO_POWERS.push((s, c) => { if (c.id === 11170 || !allPl(s).some(p => p.allies.some(a => a.id === 11170))) return false; const pid = ctrlOf(s, c); if (!pid) return false; const isW = (c.type === 'Hero' ? hasHeroClass(c, 'Warrior') : isClassAlly(c, 'Warrior')) || (c.allowedClasses || []).includes('Warrior'); return isW && foe(s, pid).allies.some(a => a.id === 11170 && !polymorphed(s, a)); });
 FX[11171] = { aura: { assault: (s, src, sp, c) => isGhoul(c) && ctrlOf(s, c) === sp ? 2 : 0 } };
 FX[11172] = attackIfOutnumbered;
 FX[11175] = { aura: { assault: (s, src, sp, c) => isAllyLike(c) && !c.isTotem && ctrlOf(s, c) === sp ? (CARDS[c.id].atk || 0) : 0 } };
@@ -775,8 +775,8 @@ FX[11215] = fxMix(mountFx(11215, 'go'), { k: { go: (s, a) => addPE(s, a.pid, { k
 // ============================================================================
 FX[11216] = { aura: { assault: (s, src, sp, c) => c.uid === heroOf(s, sp).uid ? 1 : 0 } };
 FX[11217] = { powers: [
-    actPow('mist', tr('Helden aus dem Kampf entfernen'), { canUse: (s, pid) => heroOf(s, pid).class === 'Druid' || tr('Nur mit Druiden-Helden'), resolve: (s, it) => { const h = heroOf(s, it.pl); if (s.battle && (s.battle.att === h.uid || isDefUid(s, h.uid))) removeFromCombat(s, h.uid); } }),
-    actPow('int', tr('Fähigkeit unterbrechen, die deinen Helden anvisiert'), { canUse: (s, pid) => heroOf(s, pid).class === 'Rogue' || tr('Nur mit Schurken-Helden'),
+    actPow('mist', tr('Helden aus dem Kampf entfernen'), { canUse: (s, pid) => hasHeroClass(heroOf(s, pid), 'Druid') || tr('Nur mit Druiden-Helden'), resolve: (s, it) => { const h = heroOf(s, it.pl); if (s.battle && (s.battle.att === h.uid || isDefUid(s, h.uid))) removeFromCombat(s, h.uid); } }),
+    actPow('int', tr('Fähigkeit unterbrechen, die deinen Helden anvisiert'), { canUse: (s, pid) => hasHeroClass(heroOf(s, pid), 'Rogue') || tr('Nur mit Schurken-Helden'),
         slots: (s, pid) => [{ label: tr('Fähigkeit, die deinen Helden anvisiert'), cands: (s.chain || []).filter(i => i.kind === 'card' && i.card.type === 'Ability' && JSON.stringify(i.targets || []).includes(heroOf(s, pid).uid)).map(i => i.card.uid), harm: true }],
         resolve: (s, it) => { const u = T(it)[0]; if (u) interruptUid(s, u); } })] };
 FX[11218] = { enterCounters: { def: 5 }, on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 11218, k: 'tick', a: { uid: c.uid } }); } },
@@ -784,18 +784,18 @@ FX[11218] = { enterCounters: { def: 5 }, on: { startOfTurn: (s, c, d, pid) => { 
 FX[11219] = { powers: [actPow('res', tr('Eine Ressource bereit machen'), { resolve: (s, it) => { const r = me(s, it.pl).resources.find(x => x.exhausted); if (r) r.exhausted = false; } })] };
 FX[11220] = { on: { armorPrevented: (s, c, d, pid) => { if (d.uid === c.uid) trig(s, { id: 11220, k: 'go', a: { pid, uid: c.uid } }); } },
     k: { go: (s, a) => { const h = heroOf(s, a.pid), p = me(s, a.pid);
-        if (h.class === 'Death Knight') { const l = p.hero.weapons.filter(w => w.exhausted); if (l.length) mustPick(s, a.pid, tr('Greaves of Ancient Evil: Waffe bereit machen'), 'Greaves of Ancient Evil', l.map(w => w.uid), 'E:readyOne', {}, () => 1); }
-        if (h.class === 'Paladin') { const l = p.hero.armors.filter(x => x.uid !== a.uid && x.exhausted && x.type === 'Armor'); if (l.length) mustPick(s, a.pid, tr('Greaves of Ancient Evil: andere Rüstung bereit machen'), 'Greaves of Ancient Evil', l.map(w => w.uid), 'E:readyOne', {}, () => 1); }
-        if (h.class === 'Warrior') readyCard(s, h); } } };
+        if (hasHeroClass(h, 'Death Knight')) { const l = p.hero.weapons.filter(w => w.exhausted); if (l.length) mustPick(s, a.pid, tr('Greaves of Ancient Evil: Waffe bereit machen'), 'Greaves of Ancient Evil', l.map(w => w.uid), 'E:readyOne', {}, () => 1); }
+        if (hasHeroClass(h, 'Paladin')) { const l = p.hero.armors.filter(x => x.uid !== a.uid && x.exhausted && x.type === 'Armor'); if (l.length) mustPick(s, a.pid, tr('Greaves of Ancient Evil: andere Rüstung bereit machen'), 'Greaves of Ancient Evil', l.map(w => w.uid), 'E:readyOne', {}, () => 1); }
+        if (hasHeroClass(h, 'Warrior')) readyCard(s, h); } } };
 const oppAllyDiedThisTurn = (s, pid) => (s.died11 || {})[oppPid(s, pid)] === s.turn;
 onEvt('died', (s, d) => { if (isAllyCard(CARDS[d.snap.id])) (s.died11 = s.died11 || {})[d.snap.wasCtrl] = s.turn; });
-const vestPow = (klass, label, o) => actPow('v' + klass, label, { cost: 1, canUse: (s, pid) => firstErr((heroOf(s, pid).class === klass || tr`Nur mit ${klass}-Helden`), (oppAllyDiedThisTurn(s, pid) || tr('Kein gegnerischer Ally wurde in diesem Zug zerstört'))), ...o });
+const vestPow = (klass, label, o) => actPow('v' + klass, label, { cost: 1, canUse: (s, pid) => firstErr((hasHeroClass(heroOf(s, pid), klass) || tr`Nur mit ${klass}-Helden`), (oppAllyDiedThisTurn(s, pid) || tr('Kein gegnerischer Ally wurde in diesem Zug zerstört'))), ...o });
 FX[11221] = { powers: [vestPow('Mage', tr('Ziehe eine Karte'), { resolve: (s, it) => drawCards(s, me(s, it.pl), 1) }),
     vestPow('Priest', tr('Held heilt 5'), { slots: slotChar(tr('Ziel'), false), resolve: (s, it) => { const t = T(it)[0]; if (t) heroHeal(s, it.pl, t, 5); } }),
     vestPow('Warlock', tr('Ziel-Gegner wirft ab'), { modes: (s, pid) => [{ label: tr('Gegner'), v: oppPid(s, pid), plFoe: true, ai: 3 }], resolve: (s, it) => q(s, { op: 'call', k: 'E:discard', a: { pid: it.mode, n: 1, src: 'Incursion Vestments' } }) })] };
 FX[11222] = { on: { heroFlipped: (s, c, d, pid) => { if (d.pid === pid && heroOf(s, pid).flipped) trig(s, { id: 11222, k: 'go', a: { pid } }); } },
-    k: { go: (s, a) => { const k = heroOf(s, a.pid).class; if (k !== 'Hunter' && k !== 'Shaman') return; pickN(s, a.pid, tr("King Dred's Helm: bis zu drei Ziele"), "King Dred's Helm", targetCands(s, a.pid, { char: true }), 3, '11222:hit', a, null, { upTo: true, harm: true }); },
-        hit: (s, a, list) => { const k = heroOf(s, a.pid).class; (list || []).forEach((u, i) => { if (k === 'Hunter') heroDmg(s, a.pid, u, 2, 'Ranged', { ability: false }); else heroDmg(s, a.pid, u, 3 - i, 'Nature', { ability: false }); }); } } };
+    k: { go: (s, a) => { const h = heroOf(s, a.pid); if (!hasHeroClass(h, 'Hunter') && !hasHeroClass(h, 'Shaman')) return; pickN(s, a.pid, tr("King Dred's Helm: bis zu drei Ziele"), "King Dred's Helm", targetCands(s, a.pid, { char: true }), 3, '11222:hit', a, null, { upTo: true, harm: true }); },
+        hit: (s, a, list) => { const hu = hasHeroClass(heroOf(s, a.pid), 'Hunter'); (list || []).forEach((u, i) => { if (hu) heroDmg(s, a.pid, u, 2, 'Ranged', { ability: false }); else heroDmg(s, a.pid, u, 3 - i, 'Nature', { ability: false }); }); } } };
 FX[11223] = { on: { damaged: (s, c, d, pid) => { if (d.combat && d.amt > 0 && d.tgt === heroOf(s, pid).uid) trig(s, { id: 11223, k: 'go', a: { pid, uid: c.uid } }); } },
     k: { go: (s, a) => yesNo(s, a.pid, tr('Riot Shield: +1 [DEF]-Zähler?'), 'Riot Shield', '11223:do', a, true), do: (s, a, v) => { const c = findCharacter(s, a.uid); if (v && c) addCounter(s, c, 'def', 1); } } };
 FX[11224] = fxMix(onEnter(11224, 'go'), { k: { go: (s, a) => mayPick(s, a.pid, tr('Shoulderpads of Fleshwerks: Ally mit Mend oder Protector zerstören?'), 'Shoulderpads of Fleshwerks', targetCands(s, a.pid, { ally: true, filter: c => mendList(s, c).length > 0 || hasProtector(s, c) }), 'E:optDestroy', a) } });
@@ -809,11 +809,11 @@ FX[11226] = fxMix(onEnter(11226, 'go'), { k: { go: (s, a) => mayPick(s, a.pid, t
 const STD_RACES12 = ['Human', 'Dwarf', 'Gnome', 'Night Elf', 'Draenei', 'Worgen', 'Orc', 'Troll', 'Tauren', 'Undead', 'Blood Elf', 'Goblin'];
 const classOf12 = c => c.type === 'Hero' ? c.class : (c.allyClass || null);
 const racesOf12 = c => { const r = c.type === 'Hero' ? (c.race || '') : (c.race || ''); return STD_RACES12.filter(x => r === x || r.startsWith(x + ' ') || (c.allyTypes || []).join(' ').includes(x)); };
-const shareClassRace = (c, w) => { const k = classOf12(c); if (k && (k === w.cls || (w.types || []).includes(k))) return true; const wr = STD_RACES12.filter(x => (w.race || '') === x || (w.race || '').startsWith(x + ' ') || (w.types || []).join(' ').includes(x)); return racesOf12(c).some(r => wr.includes(r)); };
-FX[11227] = { aura: { assault: (s, src, sp, c) => isAllyLike(c) && ctrlOf(s, c) === sp && !!heroOf(s, sp).class && classOf12(c) === heroOf(s, sp).class ? 1 : 0 } };
+const shareClassRace = (c, w) => { const ks = c.type === 'Hero' ? heroClasses(c) : [classOf12(c)].filter(Boolean); if (ks.some(k => k === w.cls || (w.types || []).includes(k))) return true; const wr = STD_RACES12.filter(x => (w.race || '') === x || (w.race || '').startsWith(x + ' ') || (w.types || []).join(' ').includes(x)); return racesOf12(c).some(r => wr.includes(r)); };
+FX[11227] = { aura: { assault: (s, src, sp, c) => isAllyLike(c) && ctrlOf(s, c) === sp && !!classOf12(c) && hasHeroClass(heroOf(s, sp), classOf12(c)) ? 1 : 0 } };
 FX[11228] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 11228, k: 'go', a: { pid } }); } },
     k: { go: (s, a) => mustPick(s, a.pid, tr('Dragonflight Great-Ring: Ziel-Held zerstören'), 'Dragonflight Great-Ring', targetCands(s, a.pid, { hero: true }), 'E:optDestroy', a, u => ctrlOf(s, findCharacter(s, u)) === a.pid ? -100 : 100) } };
-FX[11229] = { on: { startOfTurn: (s, c, d, pid) => { const k = heroOf(s, pid).class; if (k === 'Warlock' || k === 'Death Knight') addTM(heroOf(s, pid), { k: 'shield', v: 3, turn: s.turn, kind12: k === 'Warlock' ? 'melee' : 'nonmelee' }); } } };
+FX[11229] = { on: { startOfTurn: (s, c, d, pid) => { const h = heroOf(s, pid), k = hasHeroClass(h, 'Warlock') ? 'Warlock' : hasHeroClass(h, 'Death Knight') ? 'Death Knight' : null; if (k) addTM(heroOf(s, pid), { k: 'shield', v: 3, turn: s.turn, kind12: k === 'Warlock' ? 'melee' : 'nonmelee' }); } } };
 // Extract of Necromantic Power: Schild nur gegen Nahkampf bzw. Nicht-Nahkampf (engine.js dmgShields: m.dtOnly / m.dtNot)
 DMG_PRE.push((s, o) => { const t = o.tgt && findCharacter(s, o.tgt); if (!t || o.unprev || !(o.amt > 0)) return; for (const m of tms(s, t, 'shield')) if (m.kind12 && m.v > 0) { const ok = m.kind12 === 'melee' ? dtHas(o, 'Melee') : !dtHas(o, 'Melee'); if (!ok) continue; const n = Math.min(m.v, o.amt); m.v -= n; o.amt -= n; if (o.amt <= 0) break; } });
 FX[11230] = { powers: [{ key: 'pot', label: tr('Zerstören: Ziel erhält Shadow Resistance'), selfCost: selfDestroyCost, slots: (s, pid) => [{ label: tr('Eigener Held oder Ally'), cands: targetCands(s, pid, { char: true, side: 'friendly' }), harm: false }],
@@ -833,7 +833,7 @@ FX[11236] = { on: { attacks: (s, c, d, pid) => { if (d.att === heroOf(s, pid).ui
         do: (s, a, v) => { const c = findCharacter(s, a.uid); if (v && c) { L(s, tr('🧟 Braaains!'), '', a.pid); addTM(c, { k: 'wassault12', v: 1, turn: s.turn }); } } } };
 // Waffen mit Assault (+N ATK im Zug ihres Controllers)
 STAT_MODS.push((s, c, st, ctx) => { if (st !== 'atk' || c.type !== 'Hero' || !ctx || !ctx.weapon || s.activePlayer !== ctrlOf(s, c)) return 0; return tms(s, ctx.weapon, 'wassault12').reduce((n, m) => n + m.v, 0); });
-FX[11237] = { thrown: true, aura: { watk: (s, src, sp, w) => w.uid === src.uid && heroOf(s, sp).class === 'Rogue' ? 1 : 0, strike: (s, src, sp, pid, w) => pid === sp && w && w.uid === src.uid && heroOf(s, sp).class === 'Warrior' ? -1 : 0 } };
+FX[11237] = { thrown: true, aura: { watk: (s, src, sp, w) => w.uid === src.uid && hasHeroClass(heroOf(s, sp), 'Rogue') ? 1 : 0, strike: (s, src, sp, pid, w) => pid === sp && w && w.uid === src.uid && hasHeroClass(heroOf(s, sp), 'Warrior') ? -1 : 0 } };
 FX[11238] = { aura: { mend: (s, src, sp, c) => c.uid === heroOf(s, sp).uid ? 3 : 0 } };
 FX[11239] = { aura: { atk: (s, src, sp, c) => isAllyLike(c) && ctrlOf(s, c) === sp && hasType(c, 'Nerubian') ? 1 : 0, hp: (s, src, sp, c) => isAllyLike(c) && ctrlOf(s, c) === sp && hasType(c, 'Nerubian') ? 1 : 0 },
     powers: [actPow('web', tr('Naturschaden = Anzahl Nerubian-Allies'), { slots: slotChar(tr('Ziel'), true), resolve: (s, it) => { const t = T(it)[0], n = alliesOf(me(s, it.pl)).filter(c => hasType(c, 'Nerubian')).length; if (t && n) heroDmg(s, it.pl, t, n, 'Nature', { ability: false }); } })] };
