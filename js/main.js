@@ -826,6 +826,8 @@ function bootGame() {
     };
     const newBtn = document.getElementById("btn-simulate-newdecks");
     if (newBtn) newBtn.onclick = () => uiAskNumber(tr('Neue Decks einordnen'), tr('Wie viele Spiele gegen jedes Deck im Feld? (beide Reihenfolgen; Standard: 4)'), 4, 2, n => simRun(() => runNewDecksSimulation(n)));
+    const rankBtn = document.getElementById("btn-deck-ranking");
+    if (rankBtn) rankBtn.onclick = showDeckRanking;
     document.getElementById("btn-simulate-all").onclick = () =>
         uiAskNumber(tr('All-Cards Test'), tr("Wie viele All-Cards-Spiele? (Standard: 100)"), 100, 10, n => simRun(() => runSimulationAllCards(n)));
 

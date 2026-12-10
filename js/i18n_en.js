@@ -1662,6 +1662,12 @@ var I18N_EN = {
     'Alle eigenen Decks und alle spielbaren Turnier-Decks gegeneinander': 'All your own decks and all playable tournament decks against each other',
     // Deck-Rangliste (features.js: runNewDecksSimulation, drReport, deckBoxHTML)
     'Neue Decks einordnen': 'Rate new decks',
+    'Deck-Rangliste ansehen': 'View deck ranking',
+    'Aktuelle Winrates aller Decks (CPU gegen CPU) aus der letzten Simulation ansehen': 'View the current win rates of all decks (CPU vs CPU) from the last simulation',
+    'Deck-Rangliste': 'Deck ranking',
+    'Gerade läuft eine Simulation – die Rangliste steht danach in ihrem Fenster.': 'A simulation is running – the ranking will appear in its window afterwards.',
+    'Stand: {0}': 'As of: {0}',
+    'Noch keine Rangliste – zuerst „Alle Decks“ simulieren.': 'No ranking yet – simulate “All decks” first.',
     'Nur neue oder geänderte Decks spielen gegen alle schon eingeordneten Decks – aktualisiert die Deck-Rangliste ohne kompletten Lauf': 'Only new or changed decks play against all decks already rated – updates the deck ranking without a full run',
     'Wie viele Spiele gegen jedes Deck im Feld? (beide Reihenfolgen; Standard: 4)': 'How many games against each deck in the field? (both orders; default: 4)',
     'Noch keine Rangliste – zuerst einmal „Alle Decks“ simulieren.': 'No ranking yet – simulate “All Decks” once first.',

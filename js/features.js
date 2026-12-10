@@ -2128,8 +2128,8 @@ function drStore(toFile) {
 }
 // Beim Start: Datei vom lokalen Server übernehmen, wenn sie neuer ist
 function drSyncFromFile() {
-    if (!/^https?:$/.test(location.protocol)) return;
-    fetch('reports/sim/deckstats.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(f => {
+    if (!/^https?:$/.test(location.protocol)) return Promise.resolve();
+    return fetch('reports/sim/deckstats.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(f => {
         if (!f || !f.decks) return;
         const cur = drLoad();
         if (Object.keys(cur.decks).length && (cur.updated || '') >= (f.updated || '')) return;
@@ -2263,6 +2263,23 @@ function drReport(ui, res) {
         h += `<tr${hi.has(k) ? ' style="background:rgba(250,204,21,.13)"' : ''}><td>${i + 1}</td><td>${best.has(k) ? `<span style="color:${{ gold: '#facc15', silver: '#d4d8de', bronze: '#d08a4a' }[best.get(k).tier[0]]}">★</span> ` : ''}${esc(e.name)}${hi.has(k) ? tr` <b style="color:#facc15">neu</b>` : ''}</td><td>${e.g}</td><td>${e.w}</td><td style="color:${col};font-weight:bold;">${(e.wr * 100).toFixed(1)}%</td></tr>`;
     });
     ui.content.insertAdjacentHTML('afterbegin', h + '</table>');
+}
+// Debug-Menü „Deck-Rangliste ansehen“: aktuellen Stand im Simulationsfenster zeigen (vorher neuere Datei übernehmen)
+function showDeckRanking() {
+    if (SIM_STOP.running) { openDecisionModal(tr('Deck-Rangliste'), esc(tr('Gerade läuft eine Simulation – die Rangliste steht danach in ihrem Fenster.')), [{ label: tr('OK'), action: () => {} }]); return; }
+    drSyncFromFile().then(() => {
+        const data = drLoad(), n = Object.keys(data.decks).length;
+        document.getElementById('sim-title').textContent = tr('Deck-Rangliste');
+        document.getElementById('sim-modal').style.display = 'flex';
+        for (const id of ['sim-stop-btn', 'sim-bg-btn']) { const b = document.getElementById(id); if (b) b.style.display = 'none'; }
+        const d = data.updated ? new Date(data.updated) : null;
+        document.getElementById('sim-progress-text').textContent = d ? tr`Stand: ${d.toLocaleString()}` + (data.source ? ` · ${data.source}` : '') : '';
+        document.getElementById('sim-progress-eta').textContent = '';
+        document.getElementById('sim-progress-bar').style.width = '100%';
+        const content = document.getElementById('sim-content');
+        content.innerHTML = n ? '' : `<div style="color:var(--text-dim);">${esc(tr('Noch keine Rangliste – zuerst „Alle Decks“ simulieren.'))}</div>`;
+        if (n) drReport({ content }, { keys: [] });
+    });
 }
 // Lokale Dateien (reports/sim/) über den Spiel-Server .claude/serve.ps1 – anderswo (Cloudflare, file://) still ohne
 function simSaveFile(name, obj) {
