@@ -96,6 +96,10 @@ const CHANGELOG = {
                        'First version: Heroes of Azeroth against the CPU'],
     ],
     days: [
+        ['2026-12-10', [
+            ["Original-Scans jetzt auch für March of the Legion, Servants of the Betrayer, The Hunt for Illidan sowie Onyxia-Raid und -Events (vorher kamen dort die bearbeiteten Bilder). Azaloth zeigt jetzt richtig 50 Leben statt 0 auf dem Kartenbild.",
+             "Original scans now also for March of the Legion, Servants of the Betrayer, The Hunt for Illidan and the Onyxia raid and events (previously the edited images were shown there). Azaloth's card image now correctly shows 50 health instead of 0."],
+        ]],
         ['2026-12-09', [
             ["Warsong Gulch hat jetzt Musik – wie in den Raids nicht durchgehend, sondern kurze Ausschnitte zu besonderen Momenten: zum Start, wenn eine Flagge erobert wird, wenn Allianz oder Horde in Führung geht, wenn viele Allies kurz hintereinander fallen, wenn einem Team nur noch eine Flagge fehlt, und zu Sieg oder Niederlage. Die Flaggenklänge bleiben dabei vorn",
              "Warsong Gulch now has music – like in raids, not nonstop but short excerpts at special moments: at the start, when a flag is captured, when the Alliance or the Horde takes the lead, when many allies fall in quick succession, when a team is just one flag away, and on victory or defeat. The flag sounds stay on top"],
