@@ -20,18 +20,26 @@ const put = (src, dst = src) => {
     try { fs.linkSync(src, to); } catch (e) { fs.copyFileSync(src, to); }
     n++;
 };
-// 1. Spieldateien aus Git (berücksichtigt die Whitelists in .gitignore, z. B. WoW Icon Pack, Tokens)
-const tracked = execSync('git ls-files -z', { maxBuffer: 1 << 28 }).toString().split('\0').filter(Boolean);
+// 1. Spieldateien aus dem letzten Commit (HEAD), nicht vom Arbeitsbaum: uncommittete Änderungen (z. B. anderer Sitzungen)
+//    gehen nie live. Unveränderte Dateien als Hardlink, geänderte mit dem HEAD-Inhalt (git show).
+const git = (a, o = {}) => execSync('git ' + a, { maxBuffer: 1 << 30, ...o });
+const tracked = git('ls-tree -r -z --name-only HEAD').toString().split('\0').filter(Boolean);
+const dirty = new Set(git('diff -z --name-only HEAD').toString().split('\0').filter(Boolean));
+const headFile = f => git(`show "HEAD:${f}"`);
+const readGame = f => dirty.has(f) ? headFile(f).toString('utf8') : fs.readFileSync(f, 'utf8');
+if (dirty.size) console.log(`Uncommittet, wird aus HEAD hochgeladen: ${[...dirty].join(', ')}`);
 for (const f of tracked) {
     if (f === 'js/imgindex.js') continue;
-    if (GAME_PATHS.some(p => p.endsWith('/') ? f.startsWith(p) : f === p) || /^cards\/[^/]+\.png$/.test(f)) put(f);
+    if (!(GAME_PATHS.some(p => p.endsWith('/') ? f.startsWith(p) : f === p) || /^cards\/[^/]+\.png$/.test(f))) continue;
+    if (!dirty.has(f)) { put(f); continue; }
+    const to = path.join(OUT, f); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, headFile(f)); n++;
 }
 // 2. Kartenbilder: alle Scans, für Karten ohne Scan das normale Bild (beide Größen, Helden auch die Rückseite)
 const ctx = { console, window: { addEventListener() {} }, document: { addEventListener() {} }, navigator: {}, localStorage: { getItem() {}, setItem() {} } }; ctx.self = ctx;
 vm.createContext(ctx);
-for (const f of fs.readdirSync('js').filter(f => /^(cards|dungeon).*\.js$/.test(f)))   // dungeon*.js: Kartendaten der Dungeons (der Rest der Datei bricht hier ab – egal)
-    try { vm.runInContext(fs.readFileSync('js/' + f, 'utf8').replace(/^(const|let) /gm, 'var '), ctx); } catch (e) {}
-vm.runInContext(fs.readFileSync('js/main.js', 'utf8').split('\n').slice(0, 77).join('\n').replace(/^(const|let) /gm, 'var '), ctx);
+for (const f of tracked.filter(f => /^js\/(cards|dungeon)[^/]*\.js$/.test(f)).map(f => f.slice(3)))   // dungeon*.js: Kartendaten der Dungeons (der Rest der Datei bricht hier ab – egal)
+    try { vm.runInContext(readGame('js/' + f).replace(/^(const|let) /gm, 'var '), ctx); } catch (e) {}
+vm.runInContext(readGame('js/main.js').split('\n').slice(0, 77).join('\n').replace(/^(const|let) /gm, 'var '), ctx);
 const dirs = new Set(), noImg = [];
 for (const d of fs.readdirSync('cards')) if (/ scans( small)?$/.test(d)) {
     for (const f of fs.readdirSync('cards/' + d)) if (f.endsWith('.webp')) put(`cards/${d}/${f}`);
