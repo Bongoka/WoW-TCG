@@ -4899,6 +4899,24 @@ Tokens small/*
 !Tokens small/Blighthound.webp
 !Tokens/Spider - Wrathgate.webp
 !Tokens small/Spider - Wrathgate.webp
+!Tokens/Charlotte.webp
+!Tokens small/Charlotte.webp
+!Tokens/Wisp.webp
+!Tokens small/Wisp.webp
+!Tokens/Hogger.webp
+!Tokens small/Hogger.webp
+!Tokens/Spirit Guide.webp
+!Tokens small/Spirit Guide.webp
+!Tokens/Chicken.webp
+!Tokens small/Chicken.webp
+!Tokens/Mechanical Chicken.webp
+!Tokens small/Mechanical Chicken.webp
+!Tokens/Naga Distiller.webp
+!Tokens small/Naga Distiller.webp
+!Tokens/Bessy.webp
+!Tokens small/Bessy.webp
+!Tokens/Defias Thug.webp
+!Tokens small/Defias Thug.webp
 
 # Merker von bin/tablet-sync.sh
 /.tablet-sync*
