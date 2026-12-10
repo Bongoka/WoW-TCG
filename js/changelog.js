@@ -97,6 +97,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-10', [
+            ["Obliveron: darf jetzt den Master Hero Illidan Stormrage ins Deck nehmen – „any Traitor cards“ schließt Karten mit „Traitor Hero Required“ ein (offizielle Hunt-for-Illidan-FAQ)",
+             "Obliveron: can now include the Master Hero Illidan Stormrage – \"any Traitor cards\" covers cards with \"Traitor Hero Required\" (official Hunt for Illidan FAQ)"],
             ["Deck-Builder: Beim Deckbau erscheint nichts mehr aus der Sammlung (kein Filter „Nur Karten aus meiner Sammlung“, keine Hinweise auf fehlende Kopien). Die Sammlung lebt nur noch hinter dem Knopf „Sammlung“.",
              "Deck builder: deckbuilding no longer shows anything from the collection (no \"Only cards from my collection\" filter, no missing-copy hints). The collection now lives only behind the \"Collection\" button."],
             ["Barak the Shamed: Die CPU bietet jetzt nach der Spiellage – Barak bei ihr statt beim Gegner ist viel Leben wert, bei wenig Leben bietet sie vorsichtig. Ihr Gebot bleibt wirklich geheim (sie sieht deine Zahl nicht mehr).",

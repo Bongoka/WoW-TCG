@@ -3600,13 +3600,17 @@ function runRuleTests() {
         s = mk(); put(s, 1, 5098); d = hit(s, 3, 'Nature'); assert(d === 6, `nur Elemental Precision: ${d} statt 6`);
         s = mk(); put(s, 1, 10178); put(s, 1, 61); d = hit(s, 1, 'Fire'); assert(d === 4, `Gavel + World in Flames: ${d} statt 4`);
     });
-    test(204, 'Deckbau klassenloser Helden: Obliveron nimmt Dämonen-Pets, keine Karten mit Textauflage (Scourge/Beruf Hero Required); Phase Hound ist [Hunter]- und [Warlock]-Pet', () => {
+    test(204, 'Deckbau klassenloser Helden: Obliveron nimmt Dämonen-Pets, keine Karten mit Textauflage (Scourge/Beruf Hero Required); Illidan Stormrage (Traitor) als Master Hero erlaubt; Phase Hound ist [Hunter]- und [Warlock]-Pet', () => {
         const ok = (h, id) => cardMatchesPlayer(CARDS[id], { hero: CARDS[h] }) && talentReqOk(CARDS[id], CARDS[h]);
         assert(JSON.stringify(CARDS[8087].allowedClasses) === '["Hunter","Warlock"]', 'Phase Hound: Klassen ' + JSON.stringify(CARDS[8087].allowedClasses));
         assert(JSON.stringify(CARDS[127].allyTypes) === '["Infernal","Demon"]' && isDemonS7(fresh(), CARDS[127]), 'Infernal (Set 1): kein Demon ' + JSON.stringify(CARDS[127].allyTypes));
         for (const id of [125, 126, 127, 130, 1104, 1111, 5107, 8087]) assert(ok(6023, id), `Obliveron: Dämonen-Pet ${CARDS[id].name} nicht erlaubt`);
         const beast = Object.values(CARDS).find(c => c.isPet && !c.isToken && !(c.allyTypes || []).includes('Demon') && !/\bDemon\b/.test(c.race || ''));
         assert(!ok(6023, beast.id), `Obliveron: Nicht-Dämonen-Pet ${beast.name} erlaubt`);
+        // "any Traitor cards" schließt den Master Hero Illidan Stormrage ("Traitor Hero Required") ein (Hunt for Illidan FAQ, 02.07.2008); andere Master Heroes nicht
+        assert(ok(6023, 3301), 'Obliveron: Master Hero Illidan Stormrage (Traitor Hero Required) nicht erlaubt');
+        const mh = Object.values(CARDS).find(c => c.type === 'Master Hero' && c.talentReq !== 'Traitor' && !c.isToken);
+        assert(!mh || !ok(6023, mh.id), `Obliveron: Master Hero ${mh && mh.name} ohne Traitor erlaubt`);
         assert(ok(13012, 8087) && ok(13015, 8087), 'Askalti/Kjaran: Phase Hound nicht erlaubt');
         const scReq = Object.values(CARDS).find(c => c.scourgeReq && !c.scourge && !c.isToken);
         for (const h of [6021, 6022, 6023, 6024]) assert(!ok(h, scReq.id), `${CARDS[h].name}: ${scReq.name} (Scourge Hero Required) erlaubt`);

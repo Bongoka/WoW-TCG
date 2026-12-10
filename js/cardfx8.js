@@ -40,7 +40,7 @@ const neutralQuest = c => c.type === 'Quest' && (!c.allowedFactions || !c.allowe
 const HERO_DECK_RULES = {
     6021: c => noTextReq(c) && (neutralQuest(c) || (c.type === 'Ability' && /fire damage\b/i.test(c.text || '')) || (c.type === 'Ally' && c.atkType === 'Fire')),       // Imp Lord Pinprik
     6022: c => noTextReq(c) && (neutralQuest(c) || (c.type === 'Weapon' && c.slot === 'Melee')),                                                                          // Mother Misery
-    6023: c => (c.type === 'Ability' || c.type === 'Ally' || c.type === 'Weapon' || c.type === 'Armor' || c.type === 'Item' || c.type === 'Quest') &&                       // Obliveron
+    6023: c => (c.type === 'Ability' || c.type === 'Ally' || c.type === 'Weapon' || c.type === 'Armor' || c.type === 'Item' || c.type === 'Quest' || c.type === 'Master Hero') &&                     // Obliveron
         noTextReq(c, 'Traitor') &&
         (neutralQuest(c) || c.talentReq === 'Traitor' || (c.type === 'Ally' && ((c.allyTypes || []).includes('Demon') || /\bDemon\b/.test(c.race || '')))),
     6024: c => noTextReq(c) && (neutralQuest(c) || (c.type === 'Ability' && (c.allowedClasses || []).includes('Warlock')) || (c.type === 'Ally' && ((c.allyTypes || []).includes('Warlock') || c.allyClass === 'Warlock'))),   // Xia
