@@ -18,7 +18,7 @@ const dbOrb = c => c.type === 'Ally' ? (c.faction === 'Alliance' ? 'alliance' : 
 const DB_ORB_COLOR = { alliance: '#1c78b4', horde: '#c41e2a', neutral: '#d0b509', ability: '#9b4fd1', equip: '#8f959b', quest: '#c8642a' };
 // side: Sideboard des Decks – Ablage für Karten, die vielleicht noch ins Deck kommen (jede Karte einmal, ohne Limit, zählt nicht zum Deck)
 let currentDeckBuilder = { id: null, heroId: null, name: '', cards: [], side: [] };
-const DBF = { type: 'All', cost: 'all', cls: null, neutralAb: true, neutralKey: undefined, ctx: {}, ownOnly: false };
+const DBF = { type: 'All', cost: 'all', cls: null, neutralAb: true, neutralKey: undefined, ctx: {} };
 // Sammlung (Abschnitt SAMMLUNG unten): on = Deck-Builder zeigt die Sammlung statt des Decks; own = Besitz-Filter im Pool
 const DBC = { on: false, own: 'all', cards: null, auto: false, deckF: null, collF: null };   // deckF/collF: gemerkte Filter je Modus
 // "Show neutral abilities": automatisch an ohne Klasse/Held, automatisch aus mit Klasse/Held; ein Klick auf den
@@ -285,12 +285,11 @@ document.getElementById('db-ctx').addEventListener('change', (e) => { if (e.targ
 dbSetOptions();
 
 function renderDBPool() {
-    const hero = DBC.on ? null : dbHero(), own = DBC.on ? DBC.own : DBF.ownOnly && collHas() ? 'have' : 'all';
+    const hero = DBC.on ? null : dbHero(), own = DBC.on ? DBC.own : 'all';   // Sammlungsfilter nur im Sammlungs-Modus
     const search = document.getElementById("db-search").value.trim().toLowerCase();
     const set = document.getElementById("db-set-filter").value, sort = document.getElementById("db-sort").value;
     const poolBox = document.getElementById("db-pool-cards"); poolBox.innerHTML = "";
     dbNeutralSync();
-    document.getElementById('db-own-only-row').style.display = collHas() ? '' : 'none';   // Deck-Modus: Filter nur mit Sammlung
     const spec = dbDeckSpec(hero);
     const base = Object.values(CARDS).filter(card => {
         if (card.isToken) return false;
@@ -448,10 +447,6 @@ function renderDBDeck(highlightId) {
     const mix = talentMixErr(hero, cards);   // CR 100.2c: Held ohne Talent, Talente mehrerer Richtungen
     if (mix) { const w = document.createElement('div'); w.className = 'db-warn';
         w.textContent = tr`⚠ Talente mehrerer Richtungen (${mix.join(', ')}) – ${hero.name} hat kein Talent und darf nur Talente einer Richtung im Deck haben`; warn.appendChild(w); }
-    const short = collShort(cards);   // Sammlung: mehr Kopien im Deck, als du besitzt
-    if (short.n) { const w = document.createElement('div'); w.className = 'db-warn db-warn-coll';
-        w.innerHTML = tr`${short.n} Karte(n) fehlen in deiner Sammlung <button>Liste</button>`; warn.appendChild(w);
-        w.querySelector('button').onclick = () => openDbIO('cmiss', collListText(short.ids, tr('Fehlt für dieses Deck'))); }
     if (bad.length) { const w = document.createElement('div'); w.className = 'db-warn';
         w.innerHTML = tr`⚠ ${bad.length} Karte(n) passen nicht zu ${esc(hero ? hero.name : '?')} <button id="db-fix-btn">entfernen</button>`; warn.appendChild(w);
         w.querySelector('button').onclick = () => { currentDeckBuilder.cards = currentDeckBuilder.cards.filter(id => dbLegal(CARDS[id])); renderDBAll(); }; }
@@ -523,10 +518,9 @@ function dbRenderRows(box, cards, hero, o = {}) {
         if (!o.side) box.insertAdjacentHTML('beforeend', `<div class="db-group" style="--tc:${t.color}">${t.label}<span>${tot}</span></div>`);   // Sideboard: eine Überschrift, Typen nur nacheinander
         ids.forEach(id => {
             const c = CARDS[id]; const row = document.createElement('div');
-            const have = o.edit && collHas() ? collN(id) : Infinity;   // Sammlung: weniger Kopien als im Deck → Anzahl orange
-            row.className = 'db-row' + (o.side ? ' side' : '') + (!hero || dbLegal(c, hero) ? '' : ' illegal') + (id === o.highlightId ? ' pulse' : '') + (have < counts[id] ? ' short' : ''); row.dataset.id = id;
+            row.className = 'db-row' + (o.side ? ' side' : '') + (!hero || dbLegal(c, hero) ? '' : ' illegal') + (id === o.highlightId ? ' pulse' : ''); row.dataset.id = id;
             row.innerHTML = `<span class="db-row-cost">${c.type === 'Quest' ? 'Q' : c.type === 'Location' ? 'L' : (c.cost || 0) + (c.xCost ? '+X' : '')}</span><span class="db-row-name">${CARD_ISSUES[id] ? `<span class="db-issue" title="${tr('Nicht vollständig umgesetzt: ')}${esc(tr(CARD_ISSUES[id]))}">⚠</span> ` : ''}${esc(c.name)}</span>`
-                + (o.edit ? `<button class="db-row-btn db-row-s" data-a="s" title="${tr('Ins Sideboard legen')}">S</button><button class="db-row-btn" data-a="-">−</button><span class="db-row-n"${have < counts[id] ? ` title="${esc(tr`In deiner Sammlung: ${have}`)}"` : ''}>${counts[id]}</span><button class="db-row-btn" data-a="+">+</button>`
+                + (o.edit ? `<button class="db-row-btn db-row-s" data-a="s" title="${tr('Ins Sideboard legen')}">S</button><button class="db-row-btn" data-a="-">−</button><span class="db-row-n">${counts[id]}</span><button class="db-row-btn" data-a="+">+</button>`
                     : o.side ? `<span></span><span></span><span></span><button class="db-row-btn db-row-s" data-a="m" title="${tr('Zurück ins Deck')}">M</button>`
                     : `<span></span><span class="db-row-n">${counts[id]}</span><span></span>`);
             // Kartenausschnitt rechts in der Zeile, nach links ins Dunkle ausgeblendet (Extended Art liegt obenauf, falls vorhanden)
@@ -766,8 +760,7 @@ document.getElementById("db-close-btn").onclick = () => { document.getElementByI
 // Filter, ein Klick legt die Karte in die Sammlung statt ins Deck (Umschalt+Klick: 4), Rechtsklick bzw. „−“ nimmt eine heraus.
 // Rechts statt der Deckliste: Fortschritt je Set, welche eigenen Decks sich aus der Sammlung bauen lassen, Import/Export.
 // Gespeichert in localStorage { v, cards: { id: Anzahl }, auto } – auto: Karten aus geöffneten Boostern kommen dazu.
-// Im Deck-Modus (nur mit nicht leerer Sammlung): Filter „Nur Karten aus meiner Sammlung“, Deckzeilen mit mehr Kopien als
-// vorhanden orange, Hinweis mit Liste der fehlenden Karten.
+// Der Deck-Modus zeigt nichts aus der Sammlung (getrennter Anwendungsfall).
 const COLL_KEY = 'wow_tcg_collection';
 function collLoad() {
     if (!DBC.cards) {
@@ -1006,7 +999,7 @@ function collRender() {
             const row = document.createElement('div'); row.className = 'dbc-deck' + (miss ? '' : ' ok');
             const h = CARDS[d.hero];
             row.innerHTML = `${h && CLASS_ICONS[h.class] ? `<img src="${CLASS_ICONS[h.class]}" alt="">` : '<i></i>'}<span class="dbc-deck-name">${esc(d.name)}</span><span class="dbc-deck-st">${miss ? esc(tr`fehlt ${miss}`) : tr('✓ komplett')}</span>`;
-            row.title = miss ? tr('Deck öffnen – die fehlenden Karten sind dort orange markiert') : tr('Deck öffnen');
+            row.title = tr('Deck öffnen');
             row.onclick = () => { collSetMode(false); dbLeaveDeck(() => openDeckBuilder(d)); };
             box.appendChild(row);
         });
@@ -1056,7 +1049,6 @@ document.getElementById('db-own-chips').addEventListener('click', (e) => {
     DBC.own = b.dataset.own; b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
     renderDBPool();
 });
-document.getElementById('db-own-only').addEventListener('change', (e) => { DBF.ownOnly = e.target.checked; renderDBPool(); });
 
 // --- IMPORT / EXPORT als Textliste: "4 Weeble" (Anzahl Leerzeichen Name), optional "Hero: Name" ---
 function dbExportText() {
@@ -2387,8 +2379,7 @@ function loadMaskTest() {
         const k = (document.querySelector('#db-cost-chips .on') || {}).dataset?.cost !== 'all' ? 1 : 0;
         const s = document.getElementById('db-set-filter').value !== 'all' ? 1 : 0;
         const x = dbCtxShown().filter(f => DBF.ctx[f.k]).length;   // Zusatzfilter je Typ (Ally, Ausrüstung, Fähigkeit)
-        const o = DBF.ownOnly && !DBC.on && collHas() ? 1 : 0;     // „Nur Karten aus meiner Sammlung“
-        document.getElementById('db-filter-badge').textContent = n + k + s + x + o || '';
+        document.getElementById('db-filter-badge').textContent = n + k + s + x || '';
     };
     window.dbFilterBadge = badge;
     fbtn.onclick = (e) => { e.stopPropagation(); pop.classList.toggle('open'); fbtn.classList.toggle('on', pop.classList.contains('open')); };

@@ -97,6 +97,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-10', [
+            ["Deck-Builder: Beim Deckbau erscheint nichts mehr aus der Sammlung (kein Filter „Nur Karten aus meiner Sammlung“, keine Hinweise auf fehlende Kopien). Die Sammlung lebt nur noch hinter dem Knopf „Sammlung“.",
+             "Deck builder: deckbuilding no longer shows anything from the collection (no \"Only cards from my collection\" filter, no missing-copy hints). The collection now lives only behind the \"Collection\" button."],
             ["Barak the Shamed: Die CPU bietet jetzt nach der Spiellage – Barak bei ihr statt beim Gegner ist viel Leben wert, bei wenig Leben bietet sie vorsichtig. Ihr Gebot bleibt wirklich geheim (sie sieht deine Zahl nicht mehr).",
              "Barak the Shamed: the CPU now bids based on the board – Barak on its side instead of yours is worth a lot of life, and it bids carefully when low. Its bid is now truly secret (it no longer sees your number)."],
             ["Original-Scans jetzt auch für March of the Legion, Servants of the Betrayer, The Hunt for Illidan sowie Onyxia-Raid und -Events (vorher kamen dort die bearbeiteten Bilder). Azaloth zeigt jetzt richtig 50 Leben statt 0 auf dem Kartenbild.",
