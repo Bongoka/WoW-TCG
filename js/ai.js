@@ -5,6 +5,29 @@
 // ============================================================================
 // Bewertung verändert den Zustand nicht: Dauereffekte und active() dabei nur einmal je Karte berechnen (readScope, engine.js)
 function evaluateState(s, pid) { return readScope(s, () => evaluateStateNow(s, pid)); }
+// Barak the Shamed (227): geheimes Gebot von pid. Nur das offene Brett zählt, nie die schon gewählte Zahl des Gegners (a.bids).
+// Wert = Barak bei mir UND nicht beim Gegner (wie 5/5 spielen und 5/5 zerstören): je Seite eine Kopie mit Barak, dazu Schaden am Helden.
+// Limit r(x) = höchstes Gebot b, bei dem "x bekommt Barak mit b Schaden" noch mindestens so gut ist wie "Gegner bekommt ihn umsonst".
+// Gebot wie bei einer verdeckten Erstpreis-Auktion mit offenem Brett: knapp über dem Limit des Gegners (Gleichstand entscheidet
+// der Besitzer), nie über dem eigenen – wer weniger Wert davon hat, bietet sein Limit und lässt den anderen teuer bezahlen.
+var AI_BARAK_EXP = 2, AI_BARAK_SWING = 0.5;
+function aiBarakBid(s, uid, owner, pid) {
+    const foeId = getOpponent(s, pid).id;
+    const cap = x => { const h = getPlayer(s, x).hero; return Math.max(0, Math.min(15, hpOf(s, h) - h.damage - 1)); };
+    const withBarak = to => { const c = cloneState(s); c._aiSim = true; c._batch = []; const b = findCharacter(c, uid); if (b && ctrlOf(c, b) !== to) changeControl(c, b, to); return c; };
+    const sOf = { [pid]: withBarak(pid), [foeId]: withBarak(foeId) };
+    const val = (who, n, x) => { const c = sOf[who], h = getPlayer(c, who).hero, d0 = h.damage; h.damage = d0 + n; try { return evaluateState(c, x); } finally { h.damage = d0; } };
+    // Gebotenes Leben wird mit jedem Punkt teurer (je weniger danach bleibt, desto wertvoller der nächste Punkt): Aufschlag je Punkt
+    // (Startleben / Restleben)^AI_BARAK_EXP − 1 zusätzlich zu evaluateState (dort über 12 Leben linear 1 je Punkt)
+    const lifeCost = (x, b) => { const h0 = hpOf(s, getPlayer(s, x).hero), left = h0 - getPlayer(s, x).hero.damage; let e = 0;
+        for (let h = left - b; h < left; h++) e += Math.pow(h0 / Math.max(1, h), AI_BARAK_EXP) - 1; return e; };
+    // Nur der halbe Wechsel zählt (AI_BARAK_SWING, Nutzerwunsch): sonst bot die CPU bei vollem Leben immer das Maximum (5/5 ≈ 23 Punkte je Seite)
+    const limit = (x, y) => { const free = val(x, 0, x), lose = free - AI_BARAK_SWING * (free - val(y, 0, x)); let r = -1; for (let b = 0; b <= cap(x); b++) { if (val(x, b, x) - lifeCost(x, b) >= lose) r = b; else break; } return r; };
+    const rMe = limit(pid, foeId), rFoe = limit(foeId, pid);
+    const bid = Math.max(0, Math.min(rMe, rFoe + (owner === pid ? 0 : 1)));
+    // Am Maximum (15) nicht immer 15: zufällig 10–15 (Nutzerwunsch), nie über dem eigenen Limit
+    return bid >= 15 ? 10 + Math.floor(Math.random() * 6) : bid;
+}
 function evaluateStateNow(s, pid) {
     if (s.gameOver) return s.winner && teamOf(s, s.winner) === teamOf(s, pid) ? AI_WIN : (s.winner ? AI_LOSS : 0);
     // Mehrspieler mit mehreren Gegnern (Raid-Boss): Mittel der Bewertungen gegen jeden einzelnen Gegner (s.focus lenkt getOpponent)

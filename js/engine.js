@@ -4200,6 +4200,7 @@ function aiPickSim(s, d) {
     // Nur Karten-Effekte ("id:name"). Regel-Entscheidungen der Engine ("E:…": Rüstung, Waffenschlag, Protector, Abwerfen …)
     // behalten ihre Faustregeln – dort sieht die Bewertung nur den Augenblick (bereite Ressourcen gegen Schaden) und wählt schlechter.
     if (!d.k || String(d.k).startsWith('E:')) return undefined;
+    if (d.noSim) return undefined;                                                         // geheime Wahl (Barak): eine Kopie sähe die Wahl des Gegners
     const opts = d.opts.filter(o => o.v !== '__cancel');
     if (opts.length < 2 || opts.length > AI_SIM_MAX_OPTS) return undefined;
     let best, bv = -Infinity;

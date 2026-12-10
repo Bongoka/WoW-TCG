@@ -639,8 +639,10 @@ FX[225] = { leave: (s, snap, dest, info) => { if (dest === 'graveyard' && info.d
 FX[227] = { enter: (s, c, pid) => q(s, { op: 'call', k: '227:bid', a: { uid: c.uid, owner: pid, bids: {} } }),
     k: { bid: (s, a) => { const next = turnOrder(s).find(x => a.bids[x] === undefined); if (!next) { FX[227].k.settle(s, a); return; }   // Zugspieler wählt zuerst (CR 802.1)
             const p = me(s, next); const left = hpOf(s, p.hero) - p.hero.damage; const opts = [];
-            for (let n = 0; n <= Math.min(15, left - 1); n++) opts.push({ label: String(n), v: n, ai: next === a.owner ? (n === 2 ? 3 : -n * 0.3) : (n === 0 ? 1 : -n) });
-            ask(s, { pid: next, prompt: tr('Barak the Shamed: Wähle geheim eine Zahl. Höchste Zahl erhält Barak und so viel Schaden.'), src: 'Barak the Shamed', opts, k: '227:set', a: { ...a, who: next }, auto: false }); },
+            // CPU-Gebot aus der Brettbewertung (aiBarakBid, ai.js) – sieht a.bids nicht ("secretly"); noSim: keine Kopie mit dem schon gewählten Gebot durchspielen
+            const bid = aiBarakBid(s, a.uid, a.owner, next);
+            for (let n = 0; n <= Math.min(15, left - 1); n++) opts.push({ label: String(n), v: n, ai: n === bid ? 1 : -Math.abs(n - bid) });
+            ask(s, { pid: next, prompt: tr('Barak the Shamed: Wähle geheim eine Zahl. Höchste Zahl erhält Barak und so viel Schaden.'), src: 'Barak the Shamed', opts, k: '227:set', a: { ...a, who: next }, auto: false, noSim: true }); },
         set: (s, a, v) => { a.bids = { ...a.bids, [a.who]: v }; q(s, { op: 'call', k: '227:bid', a }); },
         settle: (s, a) => { const b1 = a.bids[1], b2 = a.bids[2]; L(s, tr`Barak: Gebote ${me(s, 1).hero.name} ${b1}, ${me(s, 2).hero.name} ${b2}.`);
             if (b1 === b2) { ask(s, { pid: a.owner, prompt: tr('Barak: Gleichstand – wer erhält Barak?'), src: 'Barak', opts: [{ label: 'Ich', v: a.owner, ai: 1 }, { label: tr('Gegner'), v: a.owner === 1 ? 2 : 1, ai: 0 }], k: '227:give', a: { ...a, amt: b1 } }); return; }

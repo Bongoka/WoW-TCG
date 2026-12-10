@@ -5732,6 +5732,23 @@ function runRuleTests() {
         const d = fastAiAction(s, 2);
         assert(d && d.action && d.action.type === 'ATTACK' && d.action.defenderUid === carrier.uid, 'CPU: ' + JSON.stringify(d && d.action && { t: d.action.type, def: nameOf(s, d.action.defenderUid) }));
     });
+    test(372, 'Barak the Shamed: CPU bietet geheim nach Brettbewertung (Barak bei mir und nicht beim Gegner) – wer mehr Wert hat, bietet mehr; die schon gewählte Zahl des Gegners ändert nichts; Sieger nimmt sein Gebot als Schaden', () => {
+        const setup = (foeAllies, myHp) => { const s = fresh(); s.real = false; s.humans = []; P(s, 1).allies = []; P(s, 2).allies = []; P(s, 1).hand = []; P(s, 2).hand = [];
+            const b = put(s, 1, 227); for (let i = 0; i < foeAllies; i++) put(s, 2, ctVanilla(3).id); if (myHp) P(s, 1).hero.damage = hpOf(s, P(s, 1).hero) - myHp; return { s, b }; };
+        // geheim: Gebot hängt nicht von a.bids ab, auch keine Simulation mit dem fremden Gebot
+        const { s, b } = setup(0); const v1 = aiBarakBid(s, b.uid, 1, 2), v2 = aiBarakBid(s, b.uid, 1, 1);
+        assert(v1 >= 1, 'Gegner-CPU will Barak nicht: ' + v1);
+        const d = { kind: 'choose', pid: 2, k: '227:set', a: { uid: b.uid, owner: 1, bids: { 1: 0 }, who: 2 }, noSim: true, opts: Array.from({ length: 16 }, (_, n) => n).map(n => ({ v: n, ai: n === v1 ? 1 : -Math.abs(n - v1) })) };
+        assert(aiPick(s, d) === v1 && aiPick(s, { ...d, a: { ...d.a, bids: { 1: 15 } } }) === v1, 'Gebot hängt vom fremden Gebot ab: ' + v1);
+        // fast tot: wenig bieten
+        const low = setup(0, 3); const vl = aiBarakBid(low.s, low.b.uid, 1, 1);
+        assert(vl <= 2, 'zu hohes Gebot bei 3 Leben: ' + vl);
+        // ganzer Ablauf CPU gegen CPU: Sieger hat Barak und genau sein Gebot als Schaden
+        const r = setup(0); const d1 = P(r.s, 1).hero.damage, d2 = P(r.s, 2).hero.damage, e1 = aiBarakBid(r.s, r.b.uid, 1, 1), e2 = aiBarakBid(r.s, r.b.uid, 1, 2);
+        q(r.s, { op: 'call', k: '227:bid', a: { uid: r.b.uid, owner: 1, bids: {} } }); process(r.s); autoResolve(r.s);
+        const w = ctrlOf(r.s, findCharacter(r.s, r.b.uid)), dmg = P(r.s, w).hero.damage - (w === 1 ? d1 : d2), other = P(r.s, w === 1 ? 2 : 1).hero.damage - (w === 1 ? d2 : d1);
+        assert(e1 < 15 && e2 < 15 && dmg === Math.max(e1, e2) && w === (e1 >= e2 ? 1 : 2) && other === 0, 'Ablauf: ' + JSON.stringify({ w, dmg, other, e1, e2 }));
+    });
     return results;
 }
 

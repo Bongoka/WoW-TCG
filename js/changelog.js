@@ -97,6 +97,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-10', [
+            ["Barak the Shamed: Die CPU bietet jetzt nach der Spiellage – Barak bei ihr statt beim Gegner ist viel Leben wert, bei wenig Leben bietet sie vorsichtig. Ihr Gebot bleibt wirklich geheim (sie sieht deine Zahl nicht mehr).",
+             "Barak the Shamed: the CPU now bids based on the board – Barak on its side instead of yours is worth a lot of life, and it bids carefully when low. Its bid is now truly secret (it no longer sees your number)."],
             ["Original-Scans jetzt auch für March of the Legion, Servants of the Betrayer, The Hunt for Illidan sowie Onyxia-Raid und -Events (vorher kamen dort die bearbeiteten Bilder). Azaloth zeigt jetzt richtig 50 Leben statt 0 auf dem Kartenbild.",
              "Original scans now also for March of the Legion, Servants of the Betrayer, The Hunt for Illidan and the Onyxia raid and events (previously the edited images were shown there). Azaloth's card image now correctly shows 50 health instead of 0."],
         ]],
