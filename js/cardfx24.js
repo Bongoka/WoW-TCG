@@ -250,7 +250,10 @@ STATE_FIX.push(s => { for (const p of allPl(s)) for (const c of alliesOf(p)) { c
 
 // ---------------------------------------------------------------- Helden (1–9)
 // Deckbau der Tomb-Monster-Helden: keine [Horde]/[Alliance]-Karten (1–3), zusätzlich keine Talente (4–8)
-const tombDeck24 = (noTalent) => (c, h) => c.faction !== 'Horde' && c.faction !== 'Alliance' && !(noTalent && (c.talent || /\bTalent \(You can't put/.test(c.text || ''))) && cardMatchesPlayerBase24(c, h);
+// Talent-Karte: "Talent" in der Typzeile (c.talentCard), fett gedrucktes "[Talent Spec] Talent" (c.talentSpec) oder ältere
+// "<Talent Spec> Hero Required" (CR 100.2b, c.talentReq außer Traitor) – cardTalentSpec deckt beide letzteren ab
+const isTalentCard24 = c => !!(c.talentCard || cardTalentSpec(c) || /\bTalent \(You can't put/.test(c.text || ''));
+const tombDeck24 = (noTalent) => (c, h) => c.faction !== 'Horde' && c.faction !== 'Alliance' && !(noTalent && isTalentCard24(c)) && cardMatchesPlayerBase24(c, h);
 const cardMatchesPlayerBase24 = (c, h) => (!c.allowedClasses || !c.allowedClasses.length || c.allowedClasses.some(k => hasHeroClass(h, k))) && heroReqOk(h, c);
 for (const id of [23001, 23002, 23003]) HERO_DECK_RULES[id] = tombDeck24(false);
 for (const id of [23004, 23005, 23006, 23007, 23008]) { HERO_DECK_RULES[id] = tombDeck24(true); FX[id] = {}; }
