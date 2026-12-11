@@ -296,7 +296,7 @@
         if ((!bor && !hasBackText(id)) || typeof getImageCandidates !== 'function') { if (b) b.hidden = true; pv._back = false; return; }
         if (!b) { b = el('div', 'cfx-back'); b.appendChild(el('img')); pv.appendChild(b); }
         const img = b.firstChild, list = bor ? getImageCandidates(bor, 'full', imgQ('zoom')).concat(getImageCandidates(bor, 'ea'))
-            : getImageCandidates(id, 'back', imgQ('zoom')).filter(u => /%20\(Back\)\.\w+$/.test(u));
+            : getImageCandidates(id, 'back', imgQ('zoom')).filter(u => /%20\(Back\)\.\w+(\?|$)/.test(u));
         if (typeof hrCandidates === 'function') list.unshift(...(bor ? hrCandidates(bor) : hrCandidates(id, undefined, true)));
         if (!list.length) { b.hidden = true; pv._back = false; return; }
         let k = 0;
@@ -422,11 +422,11 @@
             // Extended Art → große Extended Art, sonst das normale Bild. Geflippte Helden zeigen hier die Vorderseite,
             // damit man die benutzte Flip-Kraft nachlesen kann.
             const shown = decodeURI((tilt.querySelector('.card-image-layer') || {}).src || '');
-            const list = meta.previewMode === 'ea' || / \(EA\)\.\w+$/.test(shown) ? getImageCandidates(meta.cardId, 'eaBig')
+            const list = meta.previewMode === 'ea' || / \(EA\)\.\w+(\?|$)/.test(shown) ? getImageCandidates(meta.cardId, 'eaBig')
                 : getImageCandidates(meta.cardId, 'full').concat(getImageCandidates(meta.cardId, 'ea'));
             if (typeof hrCandidates === 'function') list.unshift(...hrCandidates(meta.cardId));   // High-Res-Zoom (Optionen); sonst wie bisher
             let k = 0; const probe = new Image(); probe.fetchPriority = 'high';
-            if (/ \(Back\)\.\w+$/.test(shown)) pimg.style.visibility = 'hidden';            // Rückseite nicht kurz aufblitzen lassen
+            if (/ \(Back\)\.\w+(\?|$)/.test(shown)) pimg.style.visibility = 'hidden';            // Rückseite nicht kurz aufblitzen lassen
             // Erst fertig dekodieren, dann tauschen: bis dahin bleibt das kleine Bild stehen (die Karte wird „scharfgestellt“),
             // statt dass das große Bild beim Zeichnen dekodiert wird und Vorschau samt Kippen hängt (Tablet)
             const swap = () => { pimg.src = probe.src; pimg.style.visibility = ''; };

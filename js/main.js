@@ -36,15 +36,16 @@ function probeImageDirs(done) {
     const finish = () => { if (--open === 0 && done) done(); };
     for (const [set, [dir, pre]] of Object.entries(SET_IMG)) {
         // Probe: die ersten drei Karten des Sets (einzelne Bilder dürfen fehlen, ohne dass der Ordner als fehlend gilt)
-        const firsts = Object.values(CARDS).filter(c => !c.isToken && (c.set || 1) === +set && (c.set ? c.num : c.id) <= 3); if (!firsts.length) continue;
+        const firsts = Object.getOwnPropertyNames(CARDS).map(k => CARDS[k]).filter(c =>   // auch nicht aufzählbare Raid-Karten (cards18.js)
+            !c.isToken && (c.set || 1) === +set && (c.set ? c.num : c.id) <= 3); if (!firsts.length) continue;
         const ed = firsts.map(c => `${cardImgBase(c)}.webp`);
         const tries = { [dir]: ed, [dir + ' small']: ed, [dir + ' big']: ed, [dir + ' scans']: ed, [dir + ' scans small']: ed };
         for (const [folder, files] of Object.entries(tries)) {
             if (typeof IMG_DIRS !== 'undefined' && !IMG_DIRS.includes(folder)) { IMG_DIR_MISSING.add(folder); continue; }   // laut js/imgindex.js nicht vorhanden
             open++; let k = 0; const img = new Image();
             img.onload = finish;
-            img.onerror = () => { if (++k < files.length) img.src = encodeURI(`cards/${folder}/${files[k]}`); else { IMG_DIR_MISSING.add(folder); finish(); } };
-            img.src = encodeURI(`cards/${folder}/${files[0]}`);
+            img.onerror = () => { if (++k < files.length) img.src = imgV(encodeURI(`cards/${folder}/${files[k]}`)); else { IMG_DIR_MISSING.add(folder); finish(); } };
+            img.src = imgV(encodeURI(`cards/${folder}/${files[0]}`));
         }
     }
     if (open === 0 && done) done();                                                       // nichts zu prüfen
@@ -122,7 +123,11 @@ function hrCandidates(id, variant = imgHr(), back = false) {
     if (hrHas(dir, num, 'n')) out.push(f(''));
     return out.filter(u => !IMG_BAD.has(imgKey404(u)));
 }
-function imageCandidatesAll(id, mode = 'ea', q) {
+// Cloudflare: IMG_V (js/imgindex.js von bin/cfdeploy.js) hängt ?v= an Karten-/Token-Bilder. Pages lieferte fehlende Dateien als
+// index.html mit Status 200 und 30 Tagen Cache – ein vor dem Hochladen angefragtes Bild blieb im Browser so kaputt; neue Nummer = neue Adresse.
+const imgV = u => typeof IMG_V !== 'undefined' && IMG_V && u && !u.includes('?') ? `${u}?v=${IMG_V}` : u;
+function imageCandidatesAll(id, mode = 'ea', q) { return imageCandidatesRaw(id, mode, q).map(imgV); }
+function imageCandidatesRaw(id, mode = 'ea', q) {
     const cd = CARDS[id];
     if (!q) q = imgQ(mode === 'full' || mode === 'eaBig' ? 'zoom' : 'hand');
     if (TOKEN_IMG[id]) {

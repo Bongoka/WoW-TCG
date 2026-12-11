@@ -99,6 +99,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-11', [
+            ["Online-Version (Cloudflare): fehlende Kartenbilder in der Starthand und leere Deck-Boxen (u. a. Raid- und Dungeon-Helden) behoben; Varimathras, Dreadlord Insurgent und Warglaive of Azzinoth (Betrayal) zeigen wieder ihr Bild",
+             "Online version (Cloudflare): fixed missing card images in the opening hand and empty deck boxes (including raid and dungeon heroes); Varimathras, Dreadlord Insurgent and Warglaive of Azzinoth (Betrayal) show their image again"],
             ["Deck-Übersicht mit Filtern: Zuletzt (gespielt, erstellt, geändert – Standard), Favoriten (im Deck-Builder mit ☆ markieren), Klassen mit Talenten, Weitere, Alle, Fraktion. Die Suche findet Decks auch über Held, Talent und jede Karte im Deck",
              "Deck overview with filters: Recent (played, created, edited – default), Favorites (mark with ☆ in the deck builder), classes with talents, Other, All, faction. The search also finds decks by hero, talent and any card in the deck"],
             ["Deck-Übersicht deutlich flüssiger: jede Deck-Box lädt nur noch ein kleines Heldenbild (vorher drei, bis 1432 Pixel groß), Boxen außerhalb des Bildschirms werden nicht gezeichnet",

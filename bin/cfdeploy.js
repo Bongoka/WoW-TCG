@@ -8,6 +8,9 @@
 // js/imgindex.js wird für den Upload neu erzeugt (nur hochgeladene Ordner, keine Extended Art) – das Spiel schaltet
 // dann selbst auf "Scans" und fragt keine fehlenden Dateien an. Dateien sind Hardlinks (kein Speicherplatz).
 const fs = require('fs'), path = require('path'), vm = require('vm'), { execSync, spawnSync } = require('child_process');
+// IMG_V: Versionsnummer an den Kartenbild-Adressen (?v=, main.js imgV). Erhöhen, wenn Browser alte Antworten (z. B. die frühere
+// index.html statt eines fehlenden Bildes, 30 Tage im Cache) verwerfen sollen – jeder Browser lädt die Kartenbilder dann einmal neu.
+const IMG_V = 2;
 // Upload-Ordner außerhalb des Spielordners (sonst holt der Tablet-Sync ihn mit), gleiches Laufwerk für Hardlinks
 const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, '..', 'wowtcg-cfdeploy'), PROJECT = 'wowtcg';
 const GAME_PATHS = ['index.html', 'manifest.json', 'js/', 'css/', 'sounds/', 'music/', 'backgrounds/', 'booster/', 'icons/',
@@ -85,8 +88,11 @@ const idx = ['// Erzeugt von bin/cfdeploy.js (Cloudflare-Upload): keine Extended
     'const IMG_DIRS = [', ...[...dirs].sort().map(d => `    ${JSON.stringify(d)},`), '];',
     '// High-Res-Zoom: Kartennummern je Ordner mit Bild in "<Ordner> big" (n normal, ea Extended Art, b Heldenrückseite)',
     'const IMG_HR = {', ...Object.entries(hr).map(([d, v]) => `    ${JSON.stringify(d)}: ${JSON.stringify(v)},`), '};',
-    'const IMG_HR_BASE = "hr/";', ''].join('\n');
+    'const IMG_HR_BASE = "hr/";', `const IMG_V = "${IMG_V}";`, ''].join('\n');
 fs.writeFileSync(path.join(OUT, 'js/imgindex.js'), idx); n++;
+// 3b. Fehlende Dateien: echte 404 statt index.html mit Status 200 (Pages nimmt ohne 404.html die Startseite als Ersatz;
+//     das Spiel hielt sie für ein Bild, der Browser behielt sie 30 Tage – siehe IMG_V)
+fs.writeFileSync(path.join(OUT, '404.html'), '<!DOCTYPE html><meta charset="utf-8"><title>404</title>Not found\n'); n++;
 // 4. Cache: Bilder/Töne 30 Tage, JS/CSS haben ?v= in index.html; index.html prüft Cloudflare ohnehin jedes Mal
 fs.writeFileSync(path.join(OUT, '_headers'), ['/cards/*', '/backgrounds/*', '/booster/*', '/icons/*', '/sounds/*', '/music/*',
     '/Tokens/*', '/Tokens%20small/*', '/WoW%20Icon%20Pack/*', '/Class%20Icons/*', '/Bottom%20Icons/*']
