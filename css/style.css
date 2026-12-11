@@ -1638,8 +1638,29 @@ body.mm-board-off #arena, body.mm-board-off #match-bg, body.mm-board-off #turn-b
 .opt-range { width: 100%; display: flex; align-items: center; gap: 12px; }
 /* Gebrauchsspuren in der HD-Zoom-Zeile (unter den HD-Knöpfen) und als Maske über der Vorschaukarte (kurzes Überblenden per opacity) */
 .opt-ctl2 { width: 100%; display: flex; flex-direction: column; gap: 6px; }
-.opt-join { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; border-top: 1px solid rgba(201,168,76,.13); }
-.opt-join .opt-ctl { width: 100%; max-width: 380px; justify-content: flex-start; }
+/* Schalter in der HD-Zoom-Zeile: Name links, kleine An/Aus-Knöpfe rechts daneben */
+.opt-join { display: flex; align-items: center; gap: 12px; padding-top: 10px; border-top: 1px solid rgba(201,168,76,.13); }
+.opt-join .opt-ctl { width: 150px; }
+.opt-join .opt-seg button { min-height: 34px; font-size: 13px; }
+.opt-join .opt-txt b { font-size: 15px; }
+.opt-join .opt-txt p { margin-top: 2px; font-size: 12px; }
+/* Maus (Desktop): kompakter – Tablets behalten die großen Flächen */
+@media (pointer: fine) {
+    .opt-row { padding: 9px 2px; gap: 18px; }
+    .opt-txt b { font-size: 15px; }
+    .opt-txt p { margin-top: 3px; font-size: 13px; line-height: 1.35; }
+    .opt-ctl { width: 270px; }
+    .opt-seg button { min-height: 36px; font-size: 14px; }
+    .opt-join .opt-seg button { min-height: 30px; }
+    .opt-btn { min-height: 38px; font-size: 14px; }
+    .opt-range input[type=range] { height: 34px; }
+    .opt-hr-l { gap: 10px; }
+    .opt-join { padding-top: 8px; }
+}
+.opt-hrpv .opt-hrfoil { border-radius: 4.5%/3.2%; opacity: 0; transition: opacity .25s; }
+.opt-hrpv.foil .opt-hrfoil { opacity: 1; }
+.opt-hrpv-sp { flex: 0 0 auto; margin-bottom: 22px; }
+.opt-hrpv { transform-origin: 50% 50%; }
 .opt-hrpv .opt-hrdmg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; box-shadow: none; border-radius: 4.5%/3.2%; opacity: 0; transition: opacity .25s; pointer-events: none; }
 .opt-hrglare { position: absolute; inset: 0; border-radius: 4.5%/3.2%; pointer-events: none; opacity: 0; mix-blend-mode: soft-light;
     background: radial-gradient(farthest-corner circle at var(--mx, 50%) var(--my, 50%), rgba(255,255,255,.45), transparent 55%); }

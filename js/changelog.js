@@ -99,6 +99,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-11', [
+            ["Optionen → Darstellung: neuer Schalter „Zufällige Foils“ (Treasure-Karten bleiben Foil); die Vorschaukarte wird unter der Maus groß und kippt in 3D; kompakter mit kürzeren Texten",
+             "Options → Display: new “Random foils” switch (treasure cards stay foil); the preview card grows and tilts in 3D under the mouse; more compact with shorter texts"],
             ["Optionen → Darstellung aufgeräumt: HD-Zoom mit 3D-Vorschaukarte ganz oben, neu „Gebrauchsspuren“ (abgenutzte Karten aus), Spielfeld-Größe mit Regler und Beispiel-Spielfeld; die Spielfeld-Größe passt sich jetzt automatisch dem Fenster an",
              "Options → Display tidied up: HD zoom with a 3D preview card at the top, new “Wear and tear” (turn off worn-looking cards), board size with slider and sample board; board size now adapts to your window automatically"],
             ["Optionen → Allgemein: „Anonyme Statistik“ – Partiestarts und gespeicherte Decks werden anonym übermittelt, um das Spiel zu verbessern (ohne Namen, Kennung oder IP); abschaltbar",

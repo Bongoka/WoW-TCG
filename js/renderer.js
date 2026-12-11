@@ -132,7 +132,7 @@
 
         // Treasure Cards (Raid-Loot: TREASURE_SETS in cards15.js) sind immer Foil – feste Foil-Art je Karte, damit sie beim Neuzeichnen nicht wechselt
         const treasure = TREASURE_SETS.has(card.set) && !card.isToken;
-        const foilClass = forceFoil !== null ? forceFoil : treasure ? ['n1', 'n5'][card.id % 2] : (card.isFoil ? randomFoil() : null);
+        const foilClass = forceFoil !== null ? forceFoil : treasure ? ['n1', 'n5'][card.id % 2] : (card.isFoil && (typeof foilOn !== 'function' || foilOn()) ? randomFoil() : null);   // Optionen → Zufällige Foils (Treasure immer)
         if (foilClass) { const foil = el('div', `cfx-foil ${foilClass}`); face.appendChild(foil); }
         face.appendChild(el('div', 'cfx-glare'));
 

@@ -16,10 +16,14 @@ const wakeOn = () => optGet(WAKE_KEY, '1') !== '0';
 // Gebrauchsspuren (Damage-Masken, renderer.js): Standard an; aus = alle Karten sauber (nur Optik, der Spielzustand bleibt gleich)
 const DMG_KEY = 'wow_tcg_damage_fx';
 const dmgOn = () => optGet(DMG_KEY, '1') !== '0';
+// Zufällige Foils (renderer.js): Standard an; aus = Karten mit zufälligem Foil (isFoil) glänzen nicht. Treasure-Karten bleiben
+// immer Foil, Booster-Foils (Foil-Platz beim Öffnen) auch – nur Optik, der Spielzustand bleibt gleich
+const FOIL_KEY = 'wow_tcg_foils';
+const foilOn = () => optGet(FOIL_KEY, '1') !== '0';
 // Alle Schlüssel, die „Alles zurücksetzen“ löscht (Sprache, Decks, Spielstände und Online-Name bleiben)
 const OPT_RESET_KEYS = [DIFF_KEY, 'wow_tcg_cpu_speed', 'wow_tcg_auto_end_turn', 'wow_tcg_prio_manual', 'wow_tcg_mulligan_mode', 'wow_tcg_rules_text',
     'wow_tcg_res_hint_off', 'wow_tcg_muted', 'wow_tcg_vol_music', 'wow_tcg_vol_fx', 'wow_tcg_bg_mute', 'wow_tcg_spellfx', 'wow_tcg_ui_zoom',
-    'wow_tcg_img_style', 'wow_tcg_img_q_hand', 'wow_tcg_img_q_field', 'wow_tcg_img_q_zoom', 'wow_tcg_img_hr', 'wow_tcg_vibrate', 'wow_tcg_mp_popups', WAKE_KEY, DMG_KEY];
+    'wow_tcg_img_style', 'wow_tcg_img_q_hand', 'wow_tcg_img_q_field', 'wow_tcg_img_q_zoom', 'wow_tcg_img_hr', 'wow_tcg_vibrate', 'wow_tcg_mp_popups', WAKE_KEY, DMG_KEY, FOIL_KEY];
 
 function optRerenderImgs() { if (G) render(); const db = document.getElementById('deck-builder-modal'); if (db && db.style.display === 'flex' && typeof renderDBAll === 'function') renderDBAll(); }
 function optSetMuted(m) {
@@ -79,30 +83,32 @@ function optItems() {
         // ---------------------------------------------------------------- Darstellung (Wichtigstes zuerst)
         // Kartenqualität ganz oben: HD-Zoom mit Vorschaukarte rechts; der Gebrauchsspuren-Schalter (join) steht in derselben Zeile
         // und legt die Maske sofort über die Vorschau (keep: kein Neuzeichnen, Überblenden per opacity)
-        { tab: 'view', key: 'hr', label: tr('HD-Zoom'), desc: tr('Die große Zoom-Karte in HD (1432 Pixel), als normale Karte oder Extended Art. Karten ohne HD-Bild zeigen weiter das bisherige Bild. Lädt pro Zoom etwa 300 KB.'),
-          seg: [['off', useScans() ? tr('Scan') : tr('Aus')], ['nr', 'HD'], ['ea', 'HD Extended Art']], get: imgHr, hrPreview: true, keep: true,
+        { tab: 'view', key: 'hr', label: tr('HD-Zoom'), desc: tr('Zoom-Karte in 1432 px (ca. 300 KB). Ohne HD-Bild bleibt das bisherige.'),
+          seg: [['off', useScans() ? tr('Scan') : tr('Normal')], ['nr', 'HD'], ['ea', 'HD Extended Art']], get: imgHr, hrPreview: true, keep: true,
           set: v => { optSet(IMG_HR_KEY, v === 'off' ? null : v); optHrShow(v); } },
-        { tab: 'view', key: 'dmg', join: true, label: tr('Gebrauchsspuren'), desc: tr('Manche Karten sehen abgegriffen aus – Kratzer, Knicke und Schmutz wie bei viel gespielten echten Karten. Aus: alle Karten sauber.'),
+        { tab: 'view', key: 'dmg', join: true, label: tr('Gebrauchsspuren'), desc: tr('Kratzer und Schmutz auf manchen Karten.'),
           seg: onOff, get: () => dmgOn() ? '1' : '0', keep: true, set: v => { optSet(DMG_KEY, v === '1' ? null : '0'); optDmgShow(v); optRerenderImgs(); } },
+        { tab: 'view', key: 'foil', join: true, label: tr('Zufällige Foils'), desc: tr('Treasure-Karten bleiben Foil.'),
+          seg: onOff, get: () => foilOn() ? '1' : '0', keep: true, set: v => { optSet(FOIL_KEY, v === '1' ? null : '0'); optFoilShow(v); optRerenderImgs(); } },
         // Spielfeld-Größe: kurz ein Beispiel-Spielfeld zeigen, dort mit Regler einstellen, „Fertig“ führt zurück (optBoardTest)
-        { tab: 'view', label: tr('Spielfeld-Größe'), desc: tr('Größe der Karten und Abstände auf dem Spielfeld. Zum Einstellen öffnet sich kurz ein Beispiel-Spielfeld.') + ' ' + tr`Jetzt: ${uiZoom()} %` + (uiZoomAuto() ? ' ' + tr('(automatisch passend zum Fenster)') : ''),
+        { tab: 'view', label: tr('Spielfeld-Größe'), desc: tr('Karten und Abstände auf dem Spielfeld.') + ' ' + tr`Jetzt: ${uiZoom()} %` + (uiZoomAuto() ? ' ' + tr('(automatisch passend zum Fenster)') : ''),
           range: [UI_ZOOM_MIN, UI_ZOOM_MAX, ' %'], get: uiZoom, live: v => optApplyZoom(v, false), set: v => { optApplyZoom(v, true); optZoomDesc(); },
           btn2: tr('Am Spielfeld einstellen'), act: () => optBoardTest(), zoomRow: true },
         // Nur anbieten, wenn beide Bildarten da sind (online gibt es nur die Scans)
-        { tab: 'view', label: tr('Kartenbilder'), desc: tr('Normal: bearbeitete Bilder, scharf, mit verbesserten Texten und Extended Art. Original-Scans: fotografierte Originalkarten (ohne Extended Art – im Booster gibt es dafür eine Foil-Karte).'),
+        { tab: 'view', label: tr('Kartenbilder'), desc: tr('Normal: bearbeitet, mit Extended Art. Scans: fotografierte Originalkarten.'),
           show: () => av.style.edited && av.style.scans,
           seg: [['edited', tr('Normal')], ['scans', tr('Original-Scans')]], get: () => useScans() ? 'scans' : 'edited',
           set: v => { optSet(IMG_STYLE_KEY, v); updateImgStyleOptions(); optRerenderImgs(); } },
-        { tab: 'view', head: true, label: tr('Bildqualität'), desc: qBig ? tr('Klein = 358 Pixel breit (lädt am wenigsten Daten), Normal = 716, Hoch = 1432 Pixel. Hoch nur, wenn installiert; Original-Scans gibt es nur klein und normal.')
-            : tr('Klein = 358 Pixel breit (lädt am wenigsten Daten), Normal = 716 Pixel.') },
+        { tab: 'view', head: true, label: tr('Bildqualität'), desc: qBig ? tr('Klein 358 px · Normal 716 px · Hoch 1432 px (nur installiert, keine Scans).')
+            : tr('Klein 358 px · Normal 716 px.') },
         ...[['hand', tr('Handkarten')], ['field', tr('Spielfeld')], ['zoom', tr('Zoom-Karte')]].map(([area, label]) => (
             { tab: 'view', sub: true, label, seg: imgQ3, get: () => imgQ(area), set: v => { optSet(IMG_Q_KEYS[area], v); optRerenderImgs(); } })),
-        { tab: 'view', label: tr('Zauber-Effekte'), desc: tr('Animationen von Zaubern, Fähigkeiten und Angriffen auf dem Spielfeld (die Sounds bleiben). Aus spart Akku auf Tablets und Handys.'),
+        { tab: 'view', label: tr('Zauber-Effekte'), desc: tr('Animationen auf dem Spielfeld. Aus spart Akku.'),
           seg: onOff, get: () => SPX.on ? '1' : '0', set: v => { SPX.on = v === '1'; optSet('wow_tcg_spellfx', v); } },
         { tab: 'view', label: tr('Vibration'), desc: tr('Kurze Vibration beim Ausspielen, bei Treffern und Zerstörung.'), show: () => typeof hapticAvailable === 'function' && hapticAvailable(),
           seg: onOff, get: () => hapticOn() ? '1' : '0', set: v => { optSet(HAPTIC_KEY, v); if (v === '1') haptic('hit'); } },
         // Spaß-Option zuletzt
-        { tab: 'view', label: tr('Oberflächen-Stil'), desc: tr('Classic: die Optik der alten offiziellen Website von 2007. Gespielt wird genau gleich.'),
+        { tab: 'view', label: tr('Oberflächen-Stil'), desc: tr('Classic: Optik der alten offiziellen Website von 2007.'),
           seg: [['modern', 'Modern'], ['classic', 'Classic']], get: () => clOn() ? 'classic' : 'modern', set: v => { if ((v === 'classic') !== clOn()) clToggle(); } },
         // ---------------------------------------------------------------- Allgemein
         { tab: 'general', label: tr('Sprache'), desc: tr('Sprache der Oberfläche. Kartennamen und Kartentexte bleiben englisch wie auf den Originalkarten.'),
@@ -208,12 +214,14 @@ function optHrPreviewHTML() {
     const id = OPTS.hrCard, cur = imgHr(), first = l => l[0] || '';
     const layers = [['off', first(getImageCandidates(id, 'full', imgQ('zoom'))), useScans() ? tr('Scan · 745 px') : tr('Bisheriges Bild')],
         ['nr', first(hrCandidates(id, 'nr')), 'HD · 1432 px'], ['ea', first(hrCandidates(id, 'ea')), 'HD Extended Art · 1432 px']];
-    return `<div class="opt-hrpv${dmgOn() ? ' dmg' : ''}">${layers.map(([v, src, cap]) => `<figure data-v="${v}" class="${v === cur ? 'on' : ''}">${src ? `<img src="${esc(src)}" alt="" decoding="async">` : `<span>${esc(tr('nicht verfügbar'))}</span>`}<figcaption>${esc(cap)}</figcaption></figure>`).join('')}<img class="opt-hrdmg" src="cards/damaged4.png" alt="" decoding="async"><i class="opt-hrglare"></i></div>`;
+    if (!OPTS.hrFoil) OPTS.hrFoil = randomFoil();
+    return `<div class="opt-hrpv${dmgOn() ? ' dmg' : ''}${foilOn() ? ' foil' : ''}">${layers.map(([v, src, cap]) => `<figure data-v="${v}" class="${v === cur ? 'on' : ''}">${src ? `<img src="${esc(src)}" alt="" decoding="async">` : `<span>${esc(tr('nicht verfügbar'))}</span>`}<figcaption>${esc(cap)}</figcaption></figure>`).join('')}<i class="cfx-foil opt-hrfoil ${OPTS.hrFoil}"></i><img class="opt-hrdmg" src="cards/damaged4.png" alt="" decoding="async"><i class="opt-hrglare"></i></div>`;
 }
 // Umschalten ohne Neuzeichnen der Seite: Knöpfe und Vorschau-Ebene direkt umstellen (Überblenden per opacity)
-// 3D-Kippen der Vorschaukarte unter der Maus (wie die Karten im Spiel, renderer.js applyFx: Kippen + Lichtpunkt), ohne
-// Zoom-Karte. Die Schleife läuft nur, solange die Maus darüber ist oder die Karte zurückschwingt, dann steht sie.
-const HRT = { pv: null, x: .5, y: .5, tx: .5, ty: .5, h: 0, on: false, raf: 0, tPrev: 0 };
+// 3D-Kippen und Vergrößern der Vorschaukarte unter der Maus (wie die Karten im Spiel, renderer.js applyFx: Kippen + Lichtpunkt).
+// Keine zweite Karte: die Vorschau selbst wird dafür kurz position:fixed (ein Platzhalter hält die Zeile) und wächst Richtung
+// Fenstermitte auf bis zu ~92 % der Fensterhöhe. Die Schleife läuft nur, solange sich etwas bewegt (Maus, Wachsen, Zurückschwingen).
+const HRT = { pv: null, x: .5, y: .5, tx: .5, ty: .5, h: 0, on: false, raf: 0, tPrev: 0, big: null };
 function optTiltMove(e) {
     if (e.pointerType && e.pointerType !== 'mouse') return;
     const pv = e.target.closest && e.target.closest('.opt-hrpv');
@@ -224,27 +232,46 @@ function optTiltMove(e) {
     } else HRT.on = false;
     if (!HRT.raf && HRT.pv) { HRT.tPrev = 0; HRT.raf = requestAnimationFrame(optTiltTick); }
 }
+// Maus verlässt die Optionen (oder die große Karte): zurückschwingen – die Schleife steht evtl. gerade still, also anstoßen
+function optTiltLeave() { HRT.on = false; if (!HRT.raf && HRT.pv) { HRT.tPrev = 0; HRT.raf = requestAnimationFrame(optTiltTick); } }
+// Vorschau aus der Zeile lösen: an derselben Stelle fixiert, Platzhalter gleicher Größe davor
+function optBigStart(pv) {
+    const r = pv.getBoundingClientRect(), sp = document.createElement('div');
+    if (!pv._lv) { pv._lv = 1; pv.addEventListener('pointerleave', optTiltLeave); }   // fixiert kann sie über den Rand der Optionen ragen
+    sp.className = 'opt-hrpv-sp'; sp.style.cssText = `width:${r.width}px;height:${r.height}px`;
+    pv.before(sp);
+    Object.assign(pv.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', margin: '0', zIndex: '100000' });
+    const S = Math.max(1, Math.min(innerHeight * .92 / r.height, innerWidth * .92 / r.width, 4));
+    const cx = r.left + r.width / 2, half = r.width * S / 2;
+    HRT.big = { sp, S, dx: Math.min(innerWidth - half - 8, Math.max(half + 8, cx)) - cx, dy: innerHeight / 2 - (r.top + r.height / 2) };
+}
 function optTiltClear() {
-    const pv = HRT.pv; HRT.pv = null; HRT.h = 0; if (!pv) return;
-    pv.style.transform = ''; const g = pv.querySelector('.opt-hrglare'); if (g) g.style.cssText = '';
+    const pv = HRT.pv; HRT.pv = null; HRT.h = 0;
+    if (HRT.big) { HRT.big.sp.remove(); HRT.big = null; }
+    if (!pv) return;
+    ['transform', 'position', 'left', 'top', 'width', 'height', 'margin', 'zIndex'].forEach(k => pv.style[k] = '');
+    pv.querySelectorAll('.opt-hrglare, .opt-hrfoil').forEach(g => g.style.cssText = '');
 }
 function optTiltTick(now) {
     HRT.raf = 0;
     const pv = HRT.pv; if (!pv || !pv.isConnected) { optTiltClear(); return; }
+    if (HRT.on && !HRT.big) optBigStart(pv);
     const f = Math.min(4, Math.max(0, (now - (HRT.tPrev || now - 16.667)) / 16.667)); HRT.tPrev = now;
     const kxy = 1 - Math.pow(1 - .22, f), kh = 1 - Math.pow(1 - .18, f);
     HRT.x += (HRT.tx - HRT.x) * kxy; HRT.y += (HRT.ty - HRT.y) * kxy; HRT.h += ((HRT.on ? 1 : 0) - HRT.h) * kh;
     if (!HRT.on && HRT.h < .01) { optTiltClear(); return; }
-    const dx = (HRT.x - .5) * 2, dy = (HRT.y - .5) * 2, T = 10;
-    pv.style.transform = `perspective(900px) rotateX(${(-dy * T * HRT.h).toFixed(2)}deg) rotateY(${(dx * T * HRT.h).toFixed(2)}deg)`;
-    const g = pv.querySelector('.opt-hrglare');
-    if (g) { g.style.setProperty('--mx', (HRT.x * 100).toFixed(1) + '%'); g.style.setProperty('--my', (HRT.y * 100).toFixed(1) + '%'); g.style.opacity = HRT.h.toFixed(3); }
-    HRT.raf = requestAnimationFrame(optTiltTick);
+    const settled = HRT.on && Math.abs(HRT.tx - HRT.x) < .0005 && Math.abs(HRT.ty - HRT.y) < .0005 && 1 - HRT.h < .002;
+    if (settled) { HRT.x = HRT.tx; HRT.y = HRT.ty; HRT.h = 1; }
+    const h = HRT.h, dx = (HRT.x - .5) * 2, dy = (HRT.y - .5) * 2, T = 8, B = HRT.big;
+    pv.style.transform = `translate(${(B.dx * h).toFixed(1)}px, ${(B.dy * h).toFixed(1)}px) scale(${(1 + (B.S - 1) * h).toFixed(4)}) perspective(900px) rotateX(${(-dy * T * h).toFixed(2)}deg) rotateY(${(dx * T * h).toFixed(2)}deg)`;
+    const mx = (HRT.x * 100).toFixed(1) + '%', my = (HRT.y * 100).toFixed(1) + '%';
+    pv.querySelectorAll('.opt-hrglare, .opt-hrfoil').forEach(g => { g.style.setProperty('--mx', mx); g.style.setProperty('--my', my); });
+    const g = pv.querySelector('.opt-hrglare'); if (g) g.style.opacity = h.toFixed(3);
+    if (!settled) HRT.raf = requestAnimationFrame(optTiltTick);
 }
-// Spielfeld-Größe: Erklärung („Jetzt: … %“) nach dem Regler auffrischen, ohne die Liste neu zu zeichnen
-function optZoomDesc() {
-    const it = OPTS.items.find(x => x.zoomRow), p = OPTS.el && OPTS.el.querySelector('.opt-zoomrow .opt-txt p');
-    if (it && p) p.textContent = optItems().find(x => x.zoomRow).desc;
+function optFoilShow(v) {
+    optSegShow('foil', v);
+    const pv = OPTS.el && OPTS.el.querySelector('.opt-hrpv'); if (pv) pv.classList.toggle('foil', v === '1');
 }
 function optSegShow(k, v) {
     if (OPTS.el) OPTS.el.querySelectorAll(`.opt-seg[data-k="${k}"] button`).forEach(b => { const on = b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
@@ -325,7 +352,7 @@ function optBoardTestEnd() {
 }
 // Ganze Optionsseite in box (.mm-opt-body) zeichnen; ohne box: die zuletzt benutzte neu zeichnen
 function optRender(box) {
-    if (box) { OPTS.el = box; OPTS.hrCard = 0; OPTS.hrPool = null; }                     // Optionen geöffnet: neue Zufallskarte für die Vorschau
+    if (box) { OPTS.el = box; OPTS.hrCard = 0; OPTS.hrPool = null; OPTS.hrFoil = null; }                     // Optionen geöffnet: neue Zufallskarte für die Vorschau
     box = OPTS.el; if (!box) return;
     OPTS.items = optItems().filter(it => !it.show || it.show());
     const tabs = OPT_TABS(), scroll = box.querySelector('.opt-list');
@@ -337,7 +364,7 @@ function optRender(box) {
     if (box.dataset.wired) return;
     box.dataset.wired = '1';
     box.addEventListener('pointermove', optTiltMove);
-    box.addEventListener('pointerleave', () => { HRT.on = false; });
+    box.addEventListener('pointerleave', optTiltLeave);
     box.addEventListener('click', e => {
         const tb = e.target.closest('.opt-tabs [data-tab]');
         if (tb) { if (tb.dataset.tab !== OPTS.tab) { sfx.play('click'); OPTS.tab = tb.dataset.tab; optRender(); } return; }
