@@ -15,7 +15,9 @@ export async function onRequestPost({ request, env }) {
         title = 'Partie: ' + cut(d.mode, 30);
         body = `${(Array.isArray(d.heroes) ? d.heroes : []).slice(0, 6).map(h => cut(h)).join(' vs ') || '?'}\nLand: ${country}${d.lang ? ' · ' + cut(d.lang, 5) : ''}`;
     }
-    await fetch('https://ntfy.sh/' + encodeURIComponent(env.NTFY_TOPIC), {
-        method: 'POST', body: body.slice(0, 3900), headers: { Title: title, Tags: d.kind === 'deck' ? 'card_index' : 'crossed_swords' } }).catch(() => {});
-    return new Response(null, { status: 204 });
+    // JSON-Veröffentlichung (UTF-8 in Titel und Text sicher, Header dürfen nur Latin-1)
+    let st = 0;
+    try { st = (await fetch('https://ntfy.sh/', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ topic: env.NTFY_TOPIC, title, message: body.slice(0, 3900), tags: [d.kind === 'deck' ? 'card_index' : 'crossed_swords'] }) })).status; } catch (e) {}
+    return new Response(null, { status: 204, headers: { 'X-N': String(st) } });
 }
