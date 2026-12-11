@@ -83,7 +83,7 @@ function dlHeader(s) {
     const pl = allPl(s), ver = (typeof document !== 'undefined' && document.querySelector) ? ((document.querySelector('script[src*="engine.js"]') || {}).src || '').replace(/^.*\?v=/, '') : '';
     const mode = s.raid ? 'raid' : s.rl ? 'roguelike' : s.online ? 'online' : s.hotseat ? 'hotseat' : s.spectate ? 'cpu-vs-cpu' : (s.humans || []).length ? 'vs-cpu' : 'sim';
     const lines = [`WoW TCG detailed log · ${new Date().toISOString()} · build ${ver || '?'} · mode ${mode}${s.strand ? ' (strand)' : ''}${s.warsong ? ' (warsong)' : ''}`,
-        `lang ${typeof LANG !== 'undefined' ? LANG : '?'} · difficulty ${typeof cpuDifficulty === 'function' ? cpuDifficulty() : '?'} · humans [${(s.humans || []).join(',')}] · start player ${DL_PL(s.activePlayer)}`];
+        `lang ${typeof LANG !== 'undefined' ? LANG : '?'} · difficulty ${typeof cpuDifficulty === 'function' ? cpuDifficulty() : '?'} · humans [${(s.humans || []).join(',')}] · start player ${DL_PL(s.activePlayer)}`];   // vorläufig: ausgelost wird erst nach dem Austeilen (dlHead setzt den echten ein)
     for (const p of pl) {
         const ctl = (s.humans || []).includes(p.id) ? 'human' : 'CPU', per = p.aiPlan && p.aiPlan.persona ? ` persona ${p.aiPlan.persona}` : '';
         const ids = {}; p.deck.forEach(id => ids[id] = (ids[id] || 0) + 1); p.hand.forEach(c => ids[c.id] = (ids[c.id] || 0) + 1);
@@ -99,6 +99,7 @@ function dlog(s, cat, msg, o) {
     try {
         const g = dlFor(s); if (!g) return;
         if (g.rows.length >= DLOG.max) { g.dropped++; return; }
+        if ((s.turn || 0) <= 1) g.startAp = s.activePlayer;   // Zugspieler in Zug 1 = Startspieler (das Los fällt erst nach dem Austeilen)
         g.rows.push({ t: Date.now() - g.t0, n: s.turn || 0, ap: s.activePlayer, ph: s.phase || '', c: cat, m: msg, pid: o && o.pid || 0, hid: o && o.hid || 0, pub: o && o.pub || null });
         dlSchedule();
     } catch (e) { /* das Log darf das Spiel nie stören */ }
@@ -259,11 +260,12 @@ function dlCheck(s, g) {
         p.resources.forEach(r => r.card && !r.card.allyRes6 && note(r.card, `resources of P${p.id}`));
     }
     for (const e of inPlay(s)) {
-        const c = e.c; if (!c) continue;
+        const c = e.c; if (!c || getPlayer(s, e.pid).out) continue;   // ausgeschiedene Raider: Held bleibt im Zustand, spielt aber nicht mehr mit
         if (!c.allyRes6 && !c.allyItem9) note(c, `${e.zone} of P${e.pid}`);
         if (isChar(c) && e.zone !== 'strand') {
+            // Indestructible verhindert auch das Zerstören bei 0 Leben (Majordomo Executus hat im Raid gar keine Lebenspunkte)
             const hp = hpOf(s, c), immune = kwHas(s, c, 'forsaken') || isInvincible(s, c) || hasTM(s, c, 'rlNoLeave');
-            if (hp <= 0 && !immune) dlFlag(s, g, 'hp0' + c.uid, `RULE ${dlCard(c)} has ${hp} health but is still in play (CR 410.6a: characters with 0 health are destroyed)`);
+            if (hp <= 0 && !immune && !isIndestructible(s, c)) dlFlag(s, g, 'hp0' + c.uid, `RULE ${dlCard(c)} has ${hp} health but is still in play (CR 410.6a: characters with 0 health are destroyed)`);
             else if ((c.damage || 0) >= hp && hp > 0 && !immune && !isIndestructible(s, c) && !(FX[c.id] && FX[c.id].noFatal && active(s, c))) dlFlag(s, g, 'fatal' + c.uid, `RULE ${dlCard(c)} has fatal damage ${c.damage}/${hp} but is still in play (CR 410.6a pre-priority check)`);
             const a = atkOf(s, c, {}); if (a < 0) dlFlag(s, g, 'atk' + c.uid, `RULE ${dlCard(c)} has negative ATK ${a}`);
         }
@@ -308,8 +310,16 @@ function dlTurn(s) {
 function dlEnd(s) {
     const g = dlFor(s); if (!g || g.ended) return;
     g.ended = true;
-    let hp = ''; try { hp = allPl(s).map(p => `${DL_PL(p.id)} ${Math.max(0, hpOf(s, p.hero) - (p.hero.damage || 0))} HP`).join(', '); } catch (e) {}
-    dlog(s, 'end', `GAME OVER · winner ${s.winner ? DL_PL(s.winner) + ' ' + getPlayer(s, s.winner).hero.name : 'none (draw)'} · turn ${s.turn} · ${hp}`);
+    // Ausgeschiedene Spieler als "out" (auch wenn der Held noch Leben hatte, z. B. von Volcanic Lair zerstört)
+    const hpTxt = p => p.out ? 'out' : `${Math.max(0, hpOf(s, p.hero) - (p.hero.damage || 0))} HP`;
+    let hp = ''; try { hp = allPl(s).map(p => `${DL_PL(p.id)} ${hpTxt(p)}`).join(', '); } catch (e) {}
+    let win = s.winner ? DL_PL(s.winner) + ' ' + getPlayer(s, s.winner).hero.name : 'none (draw)';
+    try {
+        // Mehrspieler: es gewinnt ein Team (s.winner ist nur dessen Anführer, evtl. schon ausgeschieden) – Überlebende getrennt nennen
+        const team = s.winnerTeam || (s.pids && s.winner ? teamOf(s, s.winner) : null);
+        if (s.pids && team) win = `team ${team} · survivors ${allPl(s).filter(p => !p.out && teamOf(s, p.id) === team).map(p => `${DL_PL(p.id)} ${p.hero.name} ${hpTxt(p)}`).join(', ') || '-'}`;
+    } catch (e) {}
+    dlog(s, 'end', `GAME OVER · winner ${win} · turn ${s.turn} · ${hp}`);
     try { dlog(s, 'end', 'final board\n' + dlBoard(s)); } catch (e) {}
     dlSave(true);
     dlUpload(g);
@@ -330,10 +340,12 @@ function dlViewers(s, forExport) {
     if (forExport || s.gameOver || s.spectate || !(s.humans || []).length) return all;
     return s.humans.slice();
 }
+// Kopf mit dem echten Startspieler (beim Anlegen des Logs ist noch nicht ausgelost, siehe dlog)
+function dlHead(g) { return g.startAp ? g.header.replace(/ · start player \S+/, ' · start player ' + DL_PL(g.startAp)) : g.header; }
 function dlogText(g, o = {}) {
     g = g || DLOG.cur; if (!g) return '';
     const viewers = o.full ? null : o.viewers;
-    const head = o.full || !viewers ? g.header : g.header.split('\n').filter(l => !/decklist \(hidden P(\d+)\)/.test(l) || viewers.includes(+l.match(/hidden P(\d+)/)[1])).join('\n');
+    const head = o.full || !viewers ? dlHead(g) : dlHead(g).split('\n').filter(l => !/decklist \(hidden P(\d+)\)/.test(l) || viewers.includes(+l.match(/hidden P(\d+)/)[1])).join('\n');
     return head + '\n' + (g.dropped ? `(${g.dropped} rows dropped: limit ${DLOG.max})\n` : '') + '\n' + g.rows.map(r => dlRowText(r, viewers)).join('\n') + '\n';
 }
 
@@ -451,7 +463,7 @@ function dlFlush() {
     const start = Math.max(DLOG.shown, g.rows.length - 3000), frag = document.createDocumentFragment();
     if (DLOG.shown === 0) {
         const h = document.createElement('details'); h.className = 'dl-head';
-        h.innerHTML = `<summary>${esc(tr('Partie-Info'))}</summary><pre>${esc(viewers ? dlogText({ ...g, rows: [] }, { viewers }).trim() : g.header)}</pre>`; frag.appendChild(h);
+        h.innerHTML = `<summary>${esc(tr('Partie-Info'))}</summary><pre>${esc(viewers ? dlogText({ ...g, rows: [] }, { viewers }).trim() : dlHead(g))}</pre>`; frag.appendChild(h);
     }
     for (let i = start; i < g.rows.length; i++) {
         const r = g.rows[i];

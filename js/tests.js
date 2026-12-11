@@ -5898,6 +5898,34 @@ function runRuleTests() {
         const gy = P(s, 1).graveyard.length; destroy(s, cp); process(s);
         assert(!P(s, 1).allies.includes(cp) && P(s, 1).graveyard.filter(x => x.id === a.id).length === 0 && P(s, 1).graveyard.length === gy, 'Token-Kopie liegt im Friedhof');
     });
+    test(386, 'Raid: scheidet ein Raider aus, verlieren Anhänge anderer Spieler an seinen Karten den Wirt und werden zerstört (CR 410.6c) – Flames of the Incinerator brennt nicht weiter am ausgeschiedenen Helden', () => {
+        const s = mcRaid(2), f = makeCardInst(17320, false, 2), fa = makeCardInst(17320, false, 2);
+        f.attachedTo = P(s, 3).hero.uid; f.joinedTurn = 0; fa.joinedTurn = 0; P(s, 2).ongoing.push(f, fa);
+        const al = put(s, 3, ctVanilla(2).id); fa.attachedTo = al.uid;
+        eliminate(s, 3); process(s); autoResolve(s);
+        assert(P(s, 3).out && !s.gameOver, 'Raider 3 nicht ausgeschieden oder Spiel vorbei');
+        assert(!allPl(s).some(p => (p.ongoing || []).some(o => o.uid === f.uid || o.uid === fa.uid)), 'Anhang am ausgeschiedenen Helden/Ally liegt noch im Spiel');
+    });
+    test(387, 'Detail-Log: Kopf nennt den ausgelosten Startspieler; Raid-Regel-Checks ohne Fehlalarm für Majordomo (Indestructible, kein Leben) und ausgeschiedene Raider; Spielende nennt das Sieger-Team, Überlebende und "out"', () => {
+        const d1 = deck('alliance_mage'), d2 = deck('horde_warrior');
+        const s = newGameState(d1.hero, d1.cards, d2.hero, d2.cards); s.real = true; s.humans = [];
+        dealOpeningHands(s); s.activePlayer = 2; s.lastTurnOf = { 1: 0, 2: 1 };      // wie main.js: ausgelost wird nach dem Austeilen
+        dlog(s, 'log', 'test');
+        assert(/start player P2\b/.test(dlogText(DLOG.cur, { full: true })), 'Kopf nennt nicht den echten Startspieler');
+        const r = mcRaid(2), b = P(r, 2); r.real = true;
+        b.hero.damage = 6; process(r); autoResolve(r);
+        r.raid.runeDeck = []; r.pids = [2, 1, 3]; r.activePlayer = 3; advanceTurn(r, true); autoResolve(r);
+        assert(b.hero.id === 17309, 'Majordomo kommt nicht: ' + b.hero.name);
+        eliminate(r, 3); P(r, 3).hero.damage = 99;
+        r.queue = []; r.chain = []; r.pending = null; r.waitTrig = []; r.chainPrep = null;
+        const g = dlFor(r); dlDiff(r);
+        const bad = g.rows.filter(x => x.c === 'rule!' && /Majordomo|fatal damage|0 health/.test(x.m));
+        assert(!bad.length, 'Fehlalarm: ' + (bad[0] || {}).m);
+        eliminate(r, 1); assert(r.gameOver && r.winnerTeam === 'boss', 'Boss gewinnt nicht');
+        dlDiff(r);
+        const end = g.rows.find(x => x.c === 'end' && /GAME OVER/.test(x.m));
+        assert(end && /winner team boss · survivors P2 Majordomo/.test(end.m) && /P1 out/.test(end.m) && /P3 out/.test(end.m), 'Spielende-Zeile: ' + (end || {}).m);
+    });
     return results;
 }
 
