@@ -38,7 +38,7 @@ const NET = {
     room: null,                          // { code, mode, raid, status: 'lobby'|'playing', seats: [...] } – der Host bestimmt, alle bekommen ihn
     chat: [], logBuf: [], fxBuf: [], timers: [], inGame: false, pushT: 0, lastSent: {}, acks: {}, snapAt: 0, snapKey: '',
     sent: 0, sentAt: 0, lastAck: 0, localOk: false, sync: { ok: 0, fail: 0 }, view: null, muteLog: false,
-    mullOpen: false, mullReq: null, waitOk: {}, joinWait: 0
+    mullOpen: false, mullReq: null, mullWait: null, waitOk: {}, joinWait: 0
 };
 const netCpuLabel = () => 'CPU';
 
@@ -509,6 +509,8 @@ function netHostMull(cid, m) {
     const i = netSeatOfCid(cid); if (i < 0 || !G || !G.netReady) return;
     const pid = NET.room.seats[i].pid; if (!pid || G.netReady[pid]) return;
     if (m.all) doMulligan(G, pid); else if (m.uids && m.uids.length) doPartialMulligan(G, pid, m.uids);
+    // Vorab (m.pre): nur die neue Starthand ziehen und schicken – der Mitspieler zeigt sie in seiner Mulligan-Animation, „fertig“ kommt danach
+    if (m.pre) { refreshDisplay(G); netPushSoon(); return; }
     G.netReady[pid] = true; refreshDisplay(G);
     netCheckBegin(); netPushSoon(); render(); netTurnBanner();
 }
@@ -525,6 +527,7 @@ function netHostAct(cid, m) {
     if (why || !applyAction(G, act, false, pid)) return err(why || tr('Aktion abgelehnt'));
     netPushSoon();
     UI.reset(); render(); playEventAnimations();
+    netShowAttack();
     netTurnBanner();
     if (typeof driveCpu === 'function') setTimeout(driveCpu, 30);
 }
@@ -704,6 +707,8 @@ function netGuestState(m) {
     const was = G ? G.activePlayer : null;
     if (G && !first) { for (const k of Object.keys(G)) delete G[k]; Object.assign(G, s); } else { G = s; if (typeof VIEW !== 'undefined') VIEW.on = false; UI.reset(); }
     (m.logs || []).forEach(l => _netAddLog(l[0], l[1], l[2]));
+    if (NET.mullOpen && G.p1) UI.handSeen = new Set(G.p1.hand.map(c => c.uid));             // Starthand: die Mulligan-Animation teilt aus, nicht die Hand
+    if (NET.mullWait && G.p1 && G.p1.hand.some(c => !NET.mullWait.old.has(c.uid))) NET.mullWait.done(true);
     if (first) {
         refreshDisplay(G); render(); netLiveRender();
         if (!G.spectate && G.netReady && !G.netReady[1] && !NET.mullOpen) whenImagesReady(G, () => netMulligan(() => render()));
@@ -711,9 +716,19 @@ function netGuestState(m) {
         return;
     }
     if (own && NET.localOk) { G.fxq = []; render(); } else { render(); playEventAnimations(); }
+    netShowAttack();
     if (netAllReady() && G.netBegun) netOnBegin();
     if (was !== G.activePlayer || !NET.mullOpen) netTurnBanner();
     netLiveRender();
+}
+// Angriff eines anderen Spielers (G.lastAttack): Pfeil und kurzes Anheben wie bei Angriffen der CPU (driveCpu) – vorher sah
+// online nur der Angreifer selbst, was angegriffen wird. Jeder Angriff einmal (Ansage und Kampfbeginn setzen lastAttack beide)
+function netShowAttack() {
+    const la = G && G.lastAttack; if (!la || !la.att || typeof flashArrow !== 'function') return;
+    const key = G.turn + ':' + la.att + ':' + la.def;
+    if (key === NET.atkKey) return; NET.atkKey = key;
+    const l = locate(G, la.att); if (!l || (l.pid === 1 && !G.spectate)) return;
+    flashArrow(la.att, la.def, 900).then(() => animateAttack(la.att, la.def));
 }
 function netGuestAct(action) {
     if (!G || G.gameOver || UI.busy) return false;
@@ -780,7 +795,19 @@ function pidSwap(st, a, b) {
     return m;
 }
 
-// Mitspieler: Mulligan-Wahl nur merken – ausführen tut ihn der Host (das eigene Deck ist in der Sicht verdeckt)
+// Mitspieler: Mulligan-Wahl nur merken – ausführen tut ihn der Host (das eigene Deck ist in der Sicht verdeckt).
+// netAwaitMull: die gemerkte Wahl gleich schicken und auf die neue Hand vom Host warten, damit die Mulligan-Animation
+// die wirklich gezogenen Karten austeilt (sonst kamen erst die abgeworfenen Karten zurück und wurden danach ausgetauscht)
+function netAwaitMull() {
+    if (NET.role !== 'guest' || !G || !G.online || !NET.mullReq) return Promise.resolve(false);
+    const old = new Set(G.p1.hand.map(c => c.uid));
+    netSend('host', { t: 'mull', ...NET.mullReq, pre: true }); NET.mullReq = null;
+    return new Promise(res => {
+        const done = ok => { if (NET.mullWait !== w) return; NET.mullWait = null; clearTimeout(w.t); res(ok); };
+        const w = { old, done, t: setTimeout(() => done(false), 6000) };
+        NET.mullWait = w;
+    });
+}
 const _netPartialMull = doPartialMulligan, _netMull = doMulligan;
 doPartialMulligan = (s, pid, uids) => { if (NET.role === 'guest' && s === G && pid === 1 && s.online) { NET.mullReq = { uids }; return true; } return _netPartialMull(s, pid, uids); };
 doMulligan = (s, pid) => { if (NET.role === 'guest' && s === G && pid === 1 && s.online) { NET.mullReq = { all: true }; return true; } return _netMull(s, pid); };
@@ -812,7 +839,7 @@ function netMulligan(done) {
     render();
     openDecisionModal(tr("Starthand"), tr("Möchtest du deine Starthand behalten oder einmal neu ziehen (Mulligan)?"), [
         { label: tr("Behalten"), cls: "success", action: fin },
-        { label: "Mulligan", action: () => { doMulligan(G, 1); refreshDisplay(G); fin(); } }
+        { label: "Mulligan", action: async () => { doMulligan(G, 1); await netAwaitMull(); refreshDisplay(G); fin(); } }
     ]);
     document.getElementById('decision-modal').classList.add('peek');                        // die Starthand bleibt unten sichtbar
 }
@@ -1000,21 +1027,28 @@ addLog = (msg, cls, pid) => {
     _netAddLog(msg, cls, pid);
     if (NET.role === 'host' && NET.inGame) NET.logBuf.push([msg, cls || '', pid || 0]);
 };
+// Wichtig: vor dem Zeichnen einsammeln – render() spielt die Ereignisse ab und leert G.fxq (playFxEvents); vorher kam so beim
+// Mitspieler kaum ein Effekt an (Kampf, Zauber, Ausspielen des Gegners). Jedes Ereignis nur einmal (WeakSet, gleiche Objekte).
+const NET_FX_SEEN = new WeakSet();
+function netGrabFx() {
+    if (NET.role !== 'host' || !NET.inGame || !G || !G.online || !G.fxq || !G.fxq.length) return;
+    let n = 0;
+    for (const e of G.fxq) {
+        if (!e || typeof e !== 'object' || NET_FX_SEEN.has(e)) continue;
+        NET_FX_SEEN.add(e); NET.fxBuf.push(deepCopy(e)); n++;
+        if (e.t === 'raidEvent') G.netOpen = [e.uid];                                         // aufgedecktes Event bleibt für alle offen (raidui.js)
+    }
+    if (n) netPushSoon();
+}
 if (typeof playEventAnimations === 'function') {
     const _netPlayFx = playEventAnimations;
-    playEventAnimations = function () {
-        if (NET.role === 'host' && NET.inGame && G && G.online && G.fxq && G.fxq.length) {
-            NET.fxBuf.push(...deepCopy(G.fxq));
-            for (const e of G.fxq) if (e && e.t === 'raidEvent') G.netOpen = [e.uid];             // aufgedecktes Event bleibt für alle offen (raidui.js)
-            netPushSoon();
-        }
-        return _netPlayFx.apply(this, arguments);
-    };
+    playEventAnimations = function () { netGrabFx(); return _netPlayFx.apply(this, arguments); };
 }
 // Jede Darstellung beim Host prüft, ob sich der Zustand geändert hat (auch Züge der CPU-Plätze) und schickt die Sichten
 if (typeof render === 'function') {
     const _netRender = render;
     render = function () {
+        netGrabFx();
         const r = _netRender.apply(this, arguments);
         if (NET.role === 'host' && NET.inGame && G && G.online) netPushSoon();
         return r;

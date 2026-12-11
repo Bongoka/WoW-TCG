@@ -1031,7 +1031,7 @@ function process(s) {
         if (s.pending) return;
         // Kurz vor dem Abbruch die letzten Schritte mitschreiben – die Meldung nennt dann die Ursache der Schleife
         if (guard > 49960) (trace = trace || []).push(s.queue.length ? (s.queue[0].op + ':' + (s.queue[0].k || s.queue[0].step || '') + (s.queue[0].id ? '#' + s.queue[0].id : '')) : s.win ? 'win:' + (s.win.reason || '') + (s.chain.length ? '/' + chainDesc(s, s.chain[s.chain.length - 1]) : '') : s.waitTrig && s.waitTrig.length ? 'trig:' + (s.waitTrig[0].srcName || '') + '#' + (s.waitTrig[0].srcId || '') : s.battle ? 'battle:' + s.battle.step : 'state');
-        if (s.queue.length) { execStep(s, s.queue.shift()); continue; }
+        if (s.queue.length) { execStep(s, s.queue.shift()); if (s.real && s.chain.length) noteIntr(s); continue; }
         if (stateBased(s)) continue;
         if (s.waitTrig && s.waitTrig.length) { addWaitingTriggers(s); continue; }
         if (s.win) { if (s.real && typeof dlDiff === 'function') dlDiff(s); if (priorityStep(s)) continue; return; }
@@ -2346,6 +2346,14 @@ EK.finishPrep = (s) => finishPrep(s);
 { const f0 = EK.prepItem; EK.prepItem = (s) => { const it = s.chainPrep; return withPayFor(it && it.kind === 'card' ? it.card : null, () => f0(s)); }; }
 
 const NO_INTERRUPT = [];   // (s, Kettenglied) => true: kann nicht unterbrochen werden
+// Anzeige (nur echte Partie): wer ein Kettenglied unterbrochen hat – die gerade auflösende Karte/Kraft (s.resolvingName). Gemerkt,
+// sobald ein Schritt das Glied als unterbrochen markiert (Counterspell, Kick …); beim Auflösen zeigt ui.js interruptFx es in der Mitte
+function noteIntr(s) { for (const x of s.chain) if (x.interrupted && x.intrBy === undefined) { x.intrBy = s.resolvingName || null; x.intrById = s.resolvingId || 0; } }
+function intrFx(s, it, why) {
+    if (!isReal(s)) return;
+    const card = it.kind === 'card' ? it.card : null, id = card ? card.id : it.srcId || it.id || 0;
+    fxEvent(s, { t: 'intr', uid: card ? card.uid : it.src || null, id, pid: it.pl, kind: it.kind, name: card ? card.name : it.srcName || (CARDS[id] || {}).name || '', by: why === 'targets' ? null : it.intrBy || null, byId: why === 'targets' ? 0 : it.intrById || 0, why });
+}
 function resolveTop(s) {
     if (isReal(s) && s.chain.length) { msMax(s, s.chain[0].pl, 'chain', s.chain.length); msSample(s); }   // Statistik: Kettenlänge, Momentaufnahme
     const it = s.chain.pop(); if (!it) return;
@@ -2354,6 +2362,7 @@ function resolveTop(s) {
     s._logPid = it.pl;                                                                     // Wirkungen gehören dem Controller des Links
     const p = getPlayer(s, it.pl);
     s.resolvingCard = null; s.trigSrcId = null;
+    if (s.real) { s.resolvingId = it.kind === 'card' ? it.card.id : it.srcId || 0; s.resolvingName = it.kind === 'card' ? it.card.name : it.srcName || (CARDS[it.srcId] || {}).name || null; }   // Anzeige: Urheber einer Unterbrechung (noteIntr)
     s.lastCard = it.kind === 'card' ? it.card.uid : null;   // für die Wert-Statistik (Siegbildschirm)
     if (it.kind === 'card') msPlayed(s, it); else if (it.kind === 'reward') msAdd(s, it.pl, 'quests');
     if (it.kind === 'resource') {
@@ -2365,14 +2374,14 @@ function resolveTop(s) {
     }
     if (it.kind === 'trigger') {
         s.trigSrc = it.src || null; s.trigSrcId = it.srcId;
-        if (it.interrupted && !NO_INTERRUPT.some(f => f(s, it))) { L(s, tr`✖ ${chainDesc(s, it)} wurde unterbrochen.`, "log-hit"); return; }
+        if (it.interrupted && !NO_INTERRUPT.some(f => f(s, it))) { L(s, tr`✖ ${chainDesc(s, it)} wurde unterbrochen.`, "log-hit"); intrFx(s, it, 'intr'); return; }
         if (it.srcName) L(s, tr`⚡ ${it.srcName}`, '', it.pl);                                // Log: woher die folgenden Wirkungen kommen (ausgelöster Effekt)
         it.steps.forEach(st => q(s, st));
         return;
     }
     if (it.kind === 'proposal') { resolveProposal(s, it); return; }
     if (it.kind === 'reward') {
-        if (it.interrupted) { L(s, tr`✖ ${chainDesc(s, it)} wurde unterbrochen.`, "log-hit"); return; }
+        if (it.interrupted) { L(s, tr`✖ ${chainDesc(s, it)} wurde unterbrochen.`, "log-hit"); intrFx(s, it, 'intr'); return; }
         const f = FX[it.srcId] || {};
         const r = p.resources.find(x => x.card && x.card.uid === it.src) || { card: { ...CARDS[it.srcId], uid: it.src }, faceUp: false };
         fxEvent(s, { t: 'reward', uid: it.src, id: it.srcId, pid: it.pl });                 // Anzeige: Belohnung löst auf (ui.js rewardFx), vor ihren Wirkungen
@@ -2393,11 +2402,12 @@ function resolveTop(s) {
         if (anyTarget) {
             let anyLegal = false;
             it.targets.forEach((arr, i) => { const sl = slots[i]; it.targets[i] = arr.filter(u => sl && sl.cands.includes(u)); if (it.targets[i].length) anyLegal = true; });
-            if (!anyLegal) interrupted = true;
+            if (!anyLegal) { interrupted = true; it.intrTg = true; }                          // Anzeige: „kein gültiges Ziel mehr“
         }
     }
     if (interrupted) {
         L(s, tr`✖ ${chainDesc(s, it)} wurde unterbrochen.`, "log-hit");
+        intrFx(s, it, it.intrTg ? 'targets' : 'intr');                                    // Anzeige in der Mitte (ui.js interruptFx)
         if (it.kind === 'card') leaveChain(s, it, it.interruptTo || 'graveyard');            // Swallow Soul (Set 6): stattdessen aus dem Spiel
         return;
     }

@@ -6017,6 +6017,30 @@ function runRuleTests() {
         refreshDisplay(s);
         return { s, sard };
     };
+    test(395, 'Online/Anzeige: unterbrochenes Kettenglied meldet sich (fx intr mit Unterbrecher Counterspell bzw. „kein gültiges Ziel“), der Gast bekommt es in seiner Sicht; Host sammelt Effekte vor dem Zeichnen ein', () => {
+        const s = fresh('alliance_hunter', 'alliance_mage'); res(s, 1, 5); res(s, 2, 3); s.real = true; s.fxq = [];
+        const j = hand(s, 1, 41), k = hand(s, 2, 51); s.humans = [1, 2];
+        applyAction(s, { type: 'PLAY_CARD', handIdx: j, targets: [[P(s, 2).hero.uid]], actorId: 1 }, true, 1);
+        if (s.pending && s.pending.pid === 1) applyAction(s, { type: 'PASS', actorId: 1 }, true, 1);
+        assert(applyAction(s, { type: 'PLAY_CARD', handIdx: k, targets: [[s.chain[0].card.uid]], actorId: 2 }, true, 2), 'Counterspell nicht spielbar');
+        s.humans = []; if (s.pending) { s.pending = null; passPriority(s); } process(s); autoResolve(s);
+        const e = s.fxq.find(x => x.t === 'intr');
+        assert(e && e.id === 41 && e.by === 'Counterspell' && e.byId === 51 && e.why === 'intr' && e.pid === 1 && e.kind === 'card', 'Kein intr-Ereignis mit Unterbrecher: ' + JSON.stringify(e));
+        if (typeof netViewFor === 'function') { const v = netViewFor(s, 2, false); const ve = (v.fxq || []).find(x => x.t === 'intr'); assert(ve && ve.id === 41 && ve.pid === 2, 'Gast sieht die Unterbrechung nicht (oder falsche Seite)'); }
+        // Ziel weg: kein gültiges Ziel mehr
+        { const s2 = fresh('alliance_hunter', 'alliance_mage'); res(s2, 1, 5); res(s2, 2, 3); s2.real = true; s2.fxq = [];
+          const al = put(s2, 2, ctVanilla(2).id), j2 = hand(s2, 1, 41); hand(s2, 2, 51); s2.humans = [1, 2];
+          applyAction(s2, { type: 'PLAY_CARD', handIdx: j2, targets: [[al.uid]], actorId: 1 }, true, 1);
+          assert(s2.chain.length === 1, 'Multi-Shot nicht auf der Kette');
+          s2.humans = []; P(s2, 2).allies = P(s2, 2).allies.filter(x => x !== al); P(s2, 2).graveyard.push(al); s2.pending = null; passPriority(s2); process(s2); autoResolve(s2);
+          const e2 = s2.fxq.find(x => x.t === 'intr'); assert(e2 && e2.why === 'targets' && !e2.by, 'Kein intr bei fehlendem Ziel: ' + JSON.stringify(e2)); }
+        // KI-Kopien: kein Ereignis, keine Marke
+        { const c = fresh('alliance_hunter', 'alliance_mage'); res(c, 1, 5); res(c, 2, 3); const j3 = hand(c, 1, 41), k3 = hand(c, 2, 51); c.humans = [1, 2];
+          applyAction(c, { type: 'PLAY_CARD', handIdx: j3, targets: [[P(c, 2).hero.uid]], actorId: 1 }, true, 1); if (c.pending && c.pending.pid === 1) applyAction(c, { type: 'PASS', actorId: 1 }, true, 1);
+          applyAction(c, { type: 'PLAY_CARD', handIdx: k3, targets: [[c.chain[0].card.uid]], actorId: 2 }, true, 2); c.humans = []; if (c.pending) { c.pending = null; passPriority(c); } process(c); autoResolve(c);
+          assert(!(c.fxq || []).length && c.resolvingName === undefined, 'Simulation erzeugt Anzeige-Daten'); }
+        if (typeof netGrabFx === 'function' && typeof render === 'function') { const src = fs => fs.toString(); assert(/netGrabFx\(\);\s*const r = _netRender/.test(src(render)), 'Host sammelt Effekte nicht vor dem Zeichnen ein'); }
+    });
     test(392, 'KI legt eine Ressource für Lethal (L34 Zug 11): Mother Misery mit 5 Ressourcen – Maimgor\'s Bite (4) + Schläge Sinister Revenge und Black Amnesty (je 1) = 26 gegen 23 Leben braucht die sechste; vorher 22 Schaden, Obliveron überlebte mit 1', () => {
         const { s } = l34();
         assert(!wantResource(s, P(s, 2)), 'Szenario: Ressourcen-Regel will schon von sich aus legen');

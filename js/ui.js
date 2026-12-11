@@ -1353,11 +1353,11 @@ function rewardFx(e, prevRects) {
     const node = document.querySelector(`#arena [data-uid="${e.uid}"]`);
     let r = node ? node.getBoundingClientRect() : prevRects.get(e.uid);
     if (!r || !r.width) {                                                                  // Quest nicht (mehr) zu sehen: an der Ressourcenreihe ihrer Seite
-        const tray = document.getElementById(isHuman(G, e.pid) ? 'bot-resource-tray' : 'top-resource-tray'), b = tray && tray.getBoundingClientRect();
+        const tray = document.getElementById(hereHuman(e.pid) ? 'bot-resource-tray' : 'top-resource-tray'), b = tray && tray.getBoundingClientRect();
         r = b && b.width ? { left: b.left + b.width / 2 - 40, top: b.top, width: 80, height: 112 } : { left: innerWidth / 2 - 40, top: 10, width: 80, height: 112 };
     } else r = resSlotRect(node, r);
     // Eigene Quests des Menschen am Gerät: er hat sie gerade selbst abgeschlossen – kein Effekt (nur Gegner-Quests werden gezeigt)
-    if (isHuman(G, e.pid)) return 0;
+    if (hereHuman(e.pid)) return 0;
     if (!rewardIsBig(e.id)) { rewardHint(r, card, e.uid); return 0; }
     const face = createCardDOM({ ...card, uid: 'rwfx_' + e.uid }, false, null, { imageMode: 'full' });
     const to = node && !node.classList.contains('res-card') ? createCardDOM({ ...card, uid: 'rwfx2_' + e.uid }, false, null, { imageMode: 'full' }) : cardBackImg();
@@ -1383,9 +1383,47 @@ function rewardHint(r, card, uid) {
 // Ablage ihres Besitzers in eine Reihe in der Mitte (Layout wie lookFx), Quelle als Beschriftung, danach zur Hand / zurück.
 // Wer sie schon im Auswahlfenster sieht (e.skip, Mensch an diesem Gerät), bekommt keine zweite Anzeige. Rückgabe: Wartezeit bis zu den Wirkungen.
 const REVEAL_IN = 520, REVEAL_HOLD = 1300, REVEAL_MAX = 8;
+// Spieler, der an DIESEM Gerät sitzt: online nur Spieler 1 (in humans stehen dort alle Mitspieler, die Anzeige muss der Gegner aber sehen)
+function hereHuman(pid) { return G && G.online ? pid === 1 && !G.spectate : isHuman(G, pid); }
+// Unterbrochenes Kettenglied (engine.js intrFx – Counterspell, Kick …, oder kein gültiges Ziel mehr): kurz groß in der Mitte,
+// links der Unterbrecher, rechts das Glied, das ausgegraut mit rotem ✖ zerfällt; darunter, was passiert ist. Für beide Spieler gleich.
+const INTR_IN = 420, INTR_HOLD = 1500;
+function interruptFx(e) {
+    const card = CARDS[e.id]; if (!card) return 0;
+    const by = e.byId && CARDS[e.byId] && e.byId !== e.id ? CARDS[e.byId] : null;
+    const w = Math.round(Math.max(70, Math.min(200, innerHeight * 0.4 / 1.4, (innerWidth - 60) / (by ? 2 : 1) - 30)));
+    const box = document.createElement('div'); box.className = 'look-fx intr-fx';
+    box.style.cssText = `top:${Math.round(innerHeight * 0.42 - w * 0.7)}px;--lw:${w}px;`;
+    const cap = document.createElement('div'); cap.className = 'look-fx-cap intr-fx-cap';
+    const what = e.kind === 'power' ? tr`Kraft von ${e.name || card.name}` : e.kind === 'trigger' ? tr`Effekt von ${e.name || card.name}` : e.kind === 'reward' ? tr`Belohnung von ${e.name || card.name}` : (e.name || card.name);
+    cap.textContent = '✖ ' + tr`${what} wurde unterbrochen` + (e.why === 'targets' ? ' – ' + tr('kein gültiges Ziel mehr') : e.by ? ' – ' + tr`durch ${e.by}` : '');
+    const row = document.createElement('div'); row.className = 'look-fx-row';
+    const slotOf = (c, k) => {
+        const slot = document.createElement('div'); slot.className = 'look-fx-card';
+        const n = createCardDOM({ ...c, uid: 'intrfx_' + k + '_' + c.id, damage: 0, exhausted: false }, false); n.classList.add('no-fx'); n.style.setProperty('--cw', w + 'px');
+        slot.appendChild(n); row.appendChild(slot); return slot;
+    };
+    const bySlot = by ? slotOf(by, 0) : null, tgt = slotOf(card, 1);
+    const x = document.createElement('div'); x.className = 'intr-fx-x'; x.textContent = '✖'; tgt.appendChild(x);
+    box.append(row, cap); document.body.appendChild(box);
+    const ease = 'cubic-bezier(.2,.8,.2,1)';
+    if (bySlot) bySlot.animate([{ transform: 'translateX(-40px) scale(.8)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: INTR_IN, easing: ease, fill: 'backwards' });
+    tgt.animate([{ transform: 'scale(.8)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: INTR_IN, delay: by ? 120 : 0, easing: ease, fill: 'backwards' });
+    if (bySlot) bySlot.animate([{ transform: 'none' }, { transform: `translateX(${w * 0.22}px) scale(1.06)`, offset: 0.5 }, { transform: 'none' }], { duration: 360, delay: INTR_IN + 160, easing: 'ease-in-out' });   // Stoß gegen das Ziel
+    const hit = INTR_IN + (by ? 340 : 120);
+    x.animate([{ transform: 'scale(2.4) rotate(-20deg)', opacity: 0 }, { transform: 'scale(1) rotate(0deg)', opacity: 1 }], { duration: 260, delay: hit, easing: 'cubic-bezier(.3,1.6,.5,1)', fill: 'backwards' });
+    setTimeout(() => { tgt.firstChild.classList.add('intr-dead'); triggerShake(tgt); if (typeof sfx !== 'undefined') sfx.play('hit'); }, hit);
+    cap.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: hit, fill: 'backwards' });
+    const tOut = hit + INTR_HOLD;
+    setTimeout(() => {
+        box.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.92)' }], { duration: 380, easing: 'ease-in', fill: 'forwards' })
+            .finished.catch(() => {}).then(() => box.remove());
+    }, tOut);
+    return hit + 500;                                                                      // folgende Wirkungen, sobald das ✖ sitzt
+}
 function revealFx(e) {
     const all = (e.ids || [e.id]).filter(id => CARDS[id]); if (!all.length) return 0;
-    if (e.skip && isHuman(G, e.skip) && !G.hotseat) return 0;
+    if (e.skip && hereHuman(e.skip) && !G.hotseat) return 0;
     const ids = all.slice(0, REVEAL_MAX), mine = e.pid === 1;
     const pile = document.getElementById(`p${mine ? 1 : 2}-deck-stack`), pr = pile && pile.getBoundingClientRect();
     const from = pr && pr.width ? pr : { left: innerWidth / 2 - 50, top: mine ? innerHeight + 20 : -160, width: 100, height: 140 };
@@ -1560,8 +1598,8 @@ function playFxList(evs, prevRects) {
             if (wait && rest.length) { setTimeout(() => playFxList(rest, prevRects), wait); return; }
             continue;
         }
-        if (e.t === 'reward' || e.t === 'reveal' || e.t === 'look') {                       // Quest-Belohnung / aufgedeckte Karte(n): erst zeigen, dann die Wirkungen
-            const wait = e.t === 'reward' ? rewardFx(e, prevRects) : e.t === 'look' ? lookFx(e) : revealFx(e), rest = evs.slice(i + 1);
+        if (e.t === 'reward' || e.t === 'reveal' || e.t === 'look' || e.t === 'intr') {    // Quest-Belohnung / aufgedeckte Karte(n) / Unterbrechung: erst zeigen, dann die Wirkungen
+            const wait = e.t === 'reward' ? rewardFx(e, prevRects) : e.t === 'look' ? lookFx(e) : e.t === 'intr' ? interruptFx(e) : revealFx(e), rest = evs.slice(i + 1);
             if (wait && rest.length) { setTimeout(() => playFxList(rest, prevRects), wait); return; }
             continue;
         }
@@ -2569,6 +2607,7 @@ function openHsMulligan(onDone) {
             await Promise.all(slots.filter(s => s.classList.contains("marked")).map((s, i) => flyTo(s._card, deckRect(), i * 80, s._ang)));
             const swapped = G.p1.hand.map(c => uids.includes(c.uid));
             doPartialMulligan(G, 1, uids);
+            if (typeof netAwaitMull === 'function') await netAwaitMull();                // Online-Gast: neue Hand rechnet der Host – erst sie austeilen
             refreshDisplay(G);
             let k = 0;
             G.p1.hand.forEach((c, i) => {

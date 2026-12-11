@@ -474,6 +474,12 @@ button.danger { color: #e6a3a3; border-color: #7a2d2d; }
 .look-fx-card.look-ok .look-fx-glow { opacity: 1; }
 .look-fx-cap { padding: 4px 14px; border-radius: 12px; background: rgba(10,8,6,.85); border: 1px solid var(--gold-dark); color: var(--gold); font-weight: 700; font-size: 15px; white-space: nowrap; }
 .look-fx-cap { transition: opacity .3s; }
+/* Unterbrochenes Kettenglied (ui.js interruptFx): rotes ✖ über der Karte, Beschriftung in Rot */
+.intr-fx { z-index: 9760; }
+.intr-fx .card-wrapper { transition: filter .45s; }
+.intr-fx .card-wrapper.intr-dead { filter: grayscale(1) brightness(.55); }
+.intr-fx-x { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: calc(var(--lw) * .62); line-height: 1; font-weight: 900; color: #ef4444; text-shadow: 0 0 6px #000, 0 0 22px rgba(239,68,68,.9), 0 3px 0 #450a0a; pointer-events: none; }
+.intr-fx-cap { color: #fecaca; border-color: #b91c1c; background: rgba(40,6,6,.9); white-space: normal; text-align: center; max-width: min(92vw, 640px); }
 /* Einzige Möglichkeit (ui.js autoPickFx): vier goldene Ecken rasten auf der Karte ein, kurzer Lichtblitz – einmalig */
 .auto-lock { position: fixed; z-index: 9760; pointer-events: none; }
 .auto-lock i { position: absolute; width: 26%; height: 20%; border: 0 solid #fde047; filter: drop-shadow(0 0 6px rgba(250,204,21,.9)); }

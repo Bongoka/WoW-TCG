@@ -7966,4 +7966,10 @@ var I18N_EN = {
     "Als Favorit markieren": "Mark as favorite",
     "Zu den Favoriten hinzugefügt": "Added to favorites",
     "Aus den Favoriten entfernt": "Removed from favorites",
+    "Kraft von {0}": "Power of {0}",
+    "Effekt von {0}": "Effect of {0}",
+    "Belohnung von {0}": "Reward of {0}",
+    "{0} wurde unterbrochen": "{0} was interrupted",
+    "kein gültiges Ziel mehr": "no legal target left",
+    "durch {0}": "by {0}",
 };
