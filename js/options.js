@@ -104,6 +104,8 @@ function optItems() {
         // Anonyme Statistik (js/gamelog.js wowPing): klein am Ende, Standard an
         { tab: 'general', small: true, label: tr('Anonyme Statistik'), desc: tr('Um das Spiel zu verbessern, werden Partiestarts (Modus, Helden) und gespeicherte Decks (Held, Kartenliste) anonym übermittelt – ohne Namen, Kennung oder IP-Adresse.'),
           seg: onOff, get: () => optGet('wowtcgNoPing', null) ? '0' : '1', set: v => optSet('wowtcgNoPing', v === '1' ? null : '1') },
+        { tab: 'general', small: true, label: tr('Partie-Logs senden'), desc: tr('Nach jeder Partie und beim Markieren eines Bugs (🐞) wird das Spielprotokoll anonym übermittelt, damit Fehler gefunden und behoben werden. Verdeckte Karten deiner Online-Gegner bleiben verborgen.'),
+          seg: onOff, get: () => optGet('wowtcgNoLogs', null) ? '0' : '1', set: v => optSet('wowtcgNoLogs', v === '1' ? null : '1') },
     ];
 }
 const OPT_TABS = () => [['game', tr('Spiel')], ['audio', tr('Audio')], ['view', tr('Darstellung')], ['general', tr('Allgemein')]];

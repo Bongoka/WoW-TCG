@@ -27,11 +27,13 @@ function dlFor(s) {
     if (!s.logId) s.logId = 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     if (DLOG.cur && DLOG.cur.id === s.logId) return DLOG.cur;
     if (DLOG.cur && !DLOG.cur.saved) dlSave(true);
+    if (DLOG.cur && !DLOG.cur.uploaded && DLOG.cur.rows.length > 50) dlUpload(DLOG.cur);   // abgebrochene Partie
     const t0 = Date.now(), d = new Date(t0), z = n => String(n).padStart(2, '0');
     const g = DLOG.cur = { id: s.logId, t0, rows: [], snap: null, chainIds: [], flags: new Set(), ended: false, saved: false, dropped: 0,
         stamp: `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}` };
     DLOG.shown = 0; if (DLOG.panel) DLOG.panel.innerHTML = '';
     try { g.header = dlHeader(s); } catch (e) { g.header = 'header failed: ' + e.message; }
+    try { g.viewers = s.online ? [1] : allPl(s).map(p => p.id); g.mode = dlModeName(s); } catch (e) {}
     dlPing(s);
     return g;
 }
@@ -44,10 +46,28 @@ function wowPing(data) {
         fetch('/ping', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }).catch(() => {});
     } catch (e) {}
 }
+function dlModeName(s) { return s.raid ? 'Raid' : s.rl ? 'Roguelike' : s.online ? 'Online' : s.hotseat ? 'Hotseat' : !(s.humans || []).length ? 'CPU vs CPU' : 'gegen CPU'; }
 function dlPing(s) {
     if (!s.real || s.online && s.spectate) return;
-    const mode = s.raid ? 'Raid' : s.rl ? 'Roguelike' : s.online ? 'Online' : s.hotseat ? 'Hotseat' : !(s.humans || []).length ? 'CPU vs CPU' : 'gegen CPU';
+    const mode = dlModeName(s);
     try { wowPing({ kind: 'game', mode, heroes: allPl(s).map(p => p.hero.name + ((s.humans || []).includes(p.id) ? ' (Mensch)' : '')), lang: typeof LANG !== 'undefined' ? LANG : '' }); } catch (e) {}
+}
+// Partie-Log an den Betreiber (Option „Partie-Logs senden“, Standard an): beim Spielende, bei 🐞 und bei abgebrochenen
+// Partien. Wie beim Export ohne verdeckte Karten des Online-Gegners; gzip, nach R2 über server/pages/functions/plog.js.
+const LOG_SEND_KEY = 'wowtcgNoLogs';
+function dlUploadOn() {
+    try { return location.protocol === 'https:' && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !localStorage.getItem(LOG_SEND_KEY); } catch (e) { return false; }
+}
+function dlUpload(g, bug) {
+    try {
+        if (!g || !g.rows.length || !dlUploadOn() || typeof CompressionStream === 'undefined') return false;
+        g.uploaded = true;
+        const text = dlogText(g, { viewers: g.viewers || null });
+        const gz = new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip')));
+        const q = `id=${encodeURIComponent(g.id)}&mode=${encodeURIComponent(g.mode || '?')}&turn=${g.rows[g.rows.length - 1].n | 0}&end=${g.ended ? 1 : 0}&bug=${bug ? 1 : 0}`;
+        gz.arrayBuffer().then(b => { if (b.byteLength < 4e6) fetch('/plog?' + q, { method: 'POST', headers: { 'Content-Type': 'application/gzip' }, body: b }).catch(() => {}); }).catch(() => {});
+        return true;
+    } catch (e) { return false; }
 }
 const PING_DECKS = {};   // je Deck höchstens alle 10 Minuten melden (Speichern passiert oft)
 function deckPing(deck) {
@@ -292,6 +312,7 @@ function dlEnd(s) {
     dlog(s, 'end', `GAME OVER · winner ${s.winner ? DL_PL(s.winner) + ' ' + getPlayer(s, s.winner).hero.name : 'none (draw)'} · turn ${s.turn} · ${hp}`);
     try { dlog(s, 'end', 'final board\n' + dlBoard(s)); } catch (e) {}
     dlSave(true);
+    dlUpload(g);
 }
 
 // ---------------------------------------------------------------- Text
@@ -472,7 +493,8 @@ function dlMarkBug() {
     let board = ''; try { board = '\n' + dlBoard(s); } catch (e) {}
     dlog(s, 'BUG', `BUG MARKED BY PLAYER: ${note || '(no note)'}${board}`);
     dlSave(true);
-    if (typeof showToast === 'function') showToast(dlLocal() ? tr('Bug markiert und Log gespeichert.') : tr('Bug markiert – bitte den Log exportieren.'));
+    const sent = !dlLocal() && dlUpload(DLOG.cur, true);
+    if (typeof showToast === 'function') showToast(dlLocal() ? tr('Bug markiert und Log gespeichert.') : sent ? tr('Bug markiert und an den Entwickler gesendet – danke!') : tr('Bug markiert – bitte den Log exportieren.'));
 }
 function dlInitUi() {
     const area = document.getElementById('log-area'); if (!area || document.getElementById('dlog-area')) return;

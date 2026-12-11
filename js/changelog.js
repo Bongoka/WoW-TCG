@@ -101,6 +101,8 @@ const CHANGELOG = {
         ['2026-12-11', [
             ["Optionen → Allgemein: „Anonyme Statistik“ – Partiestarts und gespeicherte Decks werden anonym übermittelt, um das Spiel zu verbessern (ohne Namen, Kennung oder IP); abschaltbar",
              "Options → General: “Anonymous statistics” – match starts and saved decks are sent anonymously to improve the game (no names, IDs or IP); can be turned off"],
+            ["Optionen → Allgemein: „Partie-Logs senden“ – das Spielprotokoll geht nach jeder Partie und beim 🐞 anonym an den Entwickler, damit Fehler schneller gefunden werden (verdeckte Karten von Online-Gegnern bleiben verborgen); abschaltbar",
+             "Options → General: “Send game logs” – after each game and when you press 🐞, the game log is sent anonymously to the developer so bugs are found faster (hidden cards of online opponents stay hidden); can be turned off"],
             ["Neu: High-Res-Zoom (Optionen → Darstellung) – die große Zoom-Karte in 1432 Pixeln, als Extended Art oder normales Bild; die Vorschau daneben zeigt den Unterschied sofort. Für die Karten bis Icecrown (gut die Hälfte aller Karten), sonst bleibt das bisherige Bild",
              "New: high-res zoom (Options → Display) – the large zoom card at 1432 pixels, as extended art or normal image; the preview next to it shows the difference right away. For the cards up to Icecrown (just over half of all cards), otherwise the current image stays"],
             ["Valthak Spiritdrinker („Your hero can't be destroyed“): die CPU erkennt jetzt, dass sie erst Valthak zerstören muss – vorher hielt sie den Gegner mit 0 Leben für besiegt und spielte nichts mehr; Reincarnation wird dabei nicht mehr unnötig verbraucht",

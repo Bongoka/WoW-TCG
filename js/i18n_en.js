@@ -7929,4 +7929,7 @@ var I18N_EN = {
     "Jaina's Staff: Kopie von {0} ohne Kosten spielen?": "Jaina's Staff: play a copy of {0} without paying its cost?",
     "Anonyme Statistik": "Anonymous statistics",
     "Um das Spiel zu verbessern, werden Partiestarts (Modus, Helden) und gespeicherte Decks (Held, Kartenliste) anonym übermittelt – ohne Namen, Kennung oder IP-Adresse.": "To improve the game, match starts (mode, heroes) and saved decks (hero, card list) are sent anonymously – without names, IDs or IP addresses.",
+    "Partie-Logs senden": "Send game logs",
+    "Nach jeder Partie und beim Markieren eines Bugs (🐞) wird das Spielprotokoll anonym übermittelt, damit Fehler gefunden und behoben werden. Verdeckte Karten deiner Online-Gegner bleiben verborgen.": "After each game and when you mark a bug (🐞), the game log is sent anonymously so bugs can be found and fixed. Hidden cards of your online opponents stay hidden.",
+    "Bug markiert und an den Entwickler gesendet – danke!": "Bug marked and sent to the developer – thanks!",
 };
