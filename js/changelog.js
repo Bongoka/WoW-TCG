@@ -121,6 +121,8 @@ const CHANGELOG = {
              "Raid: when a raider is eliminated, other players' attachments on his cards are destroyed (CR 410.6c) – Flames of the Incinerator kept burning on the eliminated hero. Game over names the winning team and the survivors"],
             ["Deckbau: Mistress Nesala, High Guardian Malosun, Augh, Jasani und Mogdar verbieten Talente jetzt wirklich; Helden ohne Talent (z. B. Anaka) haben ihre Rasse – „Draenei Hero Required“ lehnt sie nicht mehr ab",
              "Deck building: Mistress Nesala, High Guardian Malosun, Augh, Jasani and Mogdar now really forbid Talents; heroes without a Talent (e.g. Anaka) have their race – “Draenei Hero Required” no longer rejects them"],
+            ["Spielfeld-Größe jetzt auch direkt in der Partie: Regler im Menü rechts (☰)",
+             "Board size now also right in the game: slider in the menu on the right (☰)"],
             ["Optionen → Darstellung: neuer Schalter „Zufällige Foils“ (Treasure-Karten bleiben Foil); die Vorschaukarte wird unter der Maus groß und kippt in 3D; kompakter mit kürzeren Texten",
              "Options → Display: new “Random foils” switch (treasure cards stay foil); the preview card grows and tilts in 3D under the mouse; more compact with shorter texts"],
             ["Optionen → Darstellung aufgeräumt: HD-Zoom mit 3D-Vorschaukarte ganz oben, neu „Gebrauchsspuren“ (abgenutzte Karten aus), Spielfeld-Größe mit Regler und Beispiel-Spielfeld; die Spielfeld-Größe passt sich jetzt automatisch dem Fenster an",

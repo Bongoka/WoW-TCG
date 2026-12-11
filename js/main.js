@@ -791,7 +791,7 @@ function bootGame() {
     // Antippen des Reiters (Touch) klappt auf; ein Tipp außerhalb klappt wieder zu.
     const side = document.getElementById("side-panel"), tab = document.getElementById("side-tab");
     let sideTimer = 0;
-    const openSide = () => { clearTimeout(sideTimer); document.body.classList.add('side-open'); };
+    const openSide = () => { clearTimeout(sideTimer); if (!document.body.classList.contains('side-open')) sideZoomSync(); document.body.classList.add('side-open'); };
     const closeSide = (delay = 350) => { clearTimeout(sideTimer); sideTimer = setTimeout(() => { if (side.contains(document.activeElement) && (document.activeElement.tagName === 'SELECT' || document.activeElement.type === 'range')) return; document.body.classList.remove('side-open'); }, delay); };
     tab.addEventListener('mouseenter', openSide); tab.onclick = openSide;
     side.addEventListener('mouseenter', openSide); side.addEventListener('mouseleave', () => closeSide());

@@ -733,6 +733,12 @@ body.mull-land #bot-hand { transform: translate(calc(-50% + var(--hand-shift, 0p
 #bot-hand.hand-up { z-index: 900; }
 .bottom-row > .resource-tray, .bottom-row > .deck-zone, .bottom-row > .hero-dock { position: relative; z-index: 800; }
 /* Seitenleiste: Untermenü "Einstellungen & Tests" */
+/* Spielfeld-Größe im Partie-Menü rechts (Regler wie in den Optionen, kompakter) */
+#side-zoom { border: 1px solid var(--border); border-radius: 4px; background: rgba(0,0,0,.3); padding: 6px 10px 2px; }
+#side-zoom .side-zoom-l { font-size: 12px; font-weight: bold; color: var(--gold-light); }
+#side-zoom .opt-range { gap: 8px; }
+#side-zoom .opt-range input[type=range] { height: 34px; }
+#side-zoom .opt-range output { min-width: 46px; font-size: 14px; }
 #side-more { border: 1px solid var(--border); border-radius: 4px; background: rgba(0,0,0,.3); }
 #side-more > summary { cursor: pointer; list-style: none; padding: 7px 10px; font-size: 12px; font-weight: bold; color: var(--gold-light); user-select: none; }
 #side-more > summary::-webkit-details-marker { display: none; }

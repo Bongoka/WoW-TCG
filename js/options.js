@@ -388,3 +388,19 @@ function optRender(box) {
         const it = OPTS.items[+r.dataset.i]; it.set(+r.value); if (it.done) it.done();
     });
 }
+
+// ---------------------------------------------------------------- Spielfeld-Größe im Partie-Menü rechts
+// Derselbe Regler wie in Optionen → Darstellung, direkt in der Partie: beim Ziehen sofort sichtbar, beim Loslassen endgültig.
+// sideZoomSync (main.js, beim Aufklappen): Wert auffrischen, falls er in den Optionen oder automatisch geändert wurde.
+function sideZoomSync() {
+    const el = document.getElementById('side-zoom'); if (!el) return;
+    const mn = UI_ZOOM_MIN, mx = UI_ZOOM_MAX, v = uiZoom(), p = v2 => ((v2 - mn) / (mx - mn) * 100).toFixed(1) + '%';
+    if (!el.dataset.wired) {
+        el.dataset.wired = '1';
+        el.innerHTML = `<div class="side-zoom-l">${esc(tr('Spielfeld-Größe'))}</div><div class="opt-range"><input type="range" min="${mn}" max="${mx}" step="1" aria-label="${esc(tr('Spielfeld-Größe'))}"><output></output></div>`;
+        const r = el.querySelector('input'), out = el.querySelector('output');
+        r.addEventListener('input', () => { const x = +r.value; r.style.setProperty('--p', p(x)); out.textContent = x + ' %'; optApplyZoom(x, false); });
+        r.addEventListener('change', () => optApplyZoom(+r.value, true));
+    }
+    const r = el.querySelector('input'); r.value = v; r.style.setProperty('--p', p(v)); el.querySelector('output').textContent = v + ' %';
+}
