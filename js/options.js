@@ -44,7 +44,9 @@ function optImgAvail() {
 function optItems() {
     const onOff = [['1', tr('An')], ['0', tr('Aus')]], av = optImgAvail();
     const notInst = tr('nicht installiert');
-    const imgQ3 = [['small', tr('Klein')], ['norm', tr('Normal')], ['big', tr('Hoch')]].map(([v, t]) => [v, t, !av.q[v] && notInst]);
+    // "Hoch" (Ordner "<set> big") gibt es nur lokal installiert – auf der Website (Cloudflare) gar nicht anbieten, sonst sucht man, wie man es installiert
+    const qBig = IS_DEV || av.q.big;
+    const imgQ3 = [['small', tr('Klein')], ['norm', tr('Normal')], ...(qBig ? [['big', tr('Hoch')]] : [])].map(([v, t]) => [v, t, !av.q[v] && notInst]);
     return [
         // ---------------------------------------------------------------- Spiel
         { tab: 'game', label: tr('CPU-Stärke'), desc: tr('Ork: Die CPU haut einfach drauf – sie wählt blind unter den möglichen Zügen. Normal rechnet mehrere Züge voraus. Schlau rechnet weiter voraus, prüft mehr Gegenzüge und denkt länger nach.'),
@@ -81,7 +83,8 @@ function optItems() {
         { tab: 'view', label: tr('Kartenbilder'), desc: tr('Normal: bearbeitete Bilder, scharf, mit verbesserten Texten und Extended Art. Original-Scans: fotografierte Originalkarten (ohne Extended Art – im Booster gibt es dafür eine Foil-Karte).'),
           seg: [['edited', tr('Normal'), !av.style.edited && notInst], ['scans', tr('Original-Scans'), !av.style.scans && notInst]], get: () => useScans() ? 'scans' : 'edited',
           set: v => { optSet(IMG_STYLE_KEY, v); updateImgStyleOptions(); optRerenderImgs(); } },
-        { tab: 'view', head: true, label: tr('Bildqualität'), desc: tr('Klein = 358 Pixel breit (lädt am wenigsten Daten), Normal = 716, Hoch = 1432 Pixel. Hoch nur, wenn installiert; Original-Scans gibt es nur klein und normal.') },
+        { tab: 'view', head: true, label: tr('Bildqualität'), desc: qBig ? tr('Klein = 358 Pixel breit (lädt am wenigsten Daten), Normal = 716, Hoch = 1432 Pixel. Hoch nur, wenn installiert; Original-Scans gibt es nur klein und normal.')
+            : tr('Klein = 358 Pixel breit (lädt am wenigsten Daten), Normal = 716 Pixel.') },
         ...[['hand', tr('Handkarten')], ['field', tr('Spielfeld')], ['zoom', tr('Zoom-Karte')]].map(([area, label]) => (
             { tab: 'view', sub: true, label, seg: imgQ3, get: () => imgQ(area), set: v => { optSet(IMG_Q_KEYS[area], v); optRerenderImgs(); } })),
         // Nur die Zoom-Karte; die Vorschau darunter blendet beim Umschalten live zwischen den drei Fassungen um (keep: kein Neuzeichnen)

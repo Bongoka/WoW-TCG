@@ -6091,6 +6091,7 @@ var I18N_EN = {
     "Bisheriges Bild": "Current image",
     "nicht verfügbar": "not available",
     "Klein = 358 Pixel breit (lädt am wenigsten Daten), Normal = 716, Hoch = 1432 Pixel. Hoch nur, wenn installiert; Original-Scans gibt es nur klein und normal.": "Small = 358 pixels wide (loads the least data), Normal = 716, High = 1432 pixels. High only if installed; original scans come in small and normal only.",
+    "Klein = 358 Pixel breit (lädt am wenigsten Daten), Normal = 716 Pixel.": "Small = 358 pixels wide (loads the least data), Normal = 716 pixels.",
     "Handkarten": "Hand cards",
     "Spielfeld": "Board",
     "Zoom-Karte": "Zoomed card",
