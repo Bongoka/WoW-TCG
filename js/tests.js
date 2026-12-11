@@ -5884,6 +5884,20 @@ function runRuleTests() {
         const w = put(s, 1, melee.id); assert(isFireChar33(s, P(s, 1).hero) === false, 'Nahkampfwaffe gilt als [Fire]');
         P(s, 1).hero.weapons = []; put(s, 1, fire.id); assert(isFireChar33(s, P(s, 1).hero) === true, '[Fire]-Waffe nicht erkannt');
     });
+    test(384, 'Delve: zwei gleiche Karten oben, nur eine bleibt oben – die andere kommt unter das Deck (vorher verschwand sie: Aufteilung nach Karten-ID statt Position)', () => {
+        for (const v of ['T0', 'T1', 'B', 'T01']) {
+            const s = fresh(), p = P(s, 1), id = ctVanilla(2).id; p.deck = [ctVanilla(3).id, id, id]; const n0 = p.deck.length;
+            EK.delveDo22(s, { pid: 1, ids: [id, id] }, v); p.deck.splice(0, 0); // ids wurden in EK.delve22 aus dem Deck genommen
+            assert(p.deck.length === n0 + 2 && p.deck.filter(x => x === id).length === 4, `Delve ${v}: Karte verloren oder zu viel (${p.deck.length})`);
+        }
+    });
+    test(385, 'Token-Kopie einer echten Karte (Arcane Reflection: "token copy of target ally") ist ein Token – verlässt sie das Spiel, hört sie auf zu existieren (CR 404.2c) statt in den Friedhof zu gehen', () => {
+        const s = fresh(), a = put(s, 1, ctVanilla(3).id); P(s, 1).hand = [makeCardInst(26011, false, 1)]; res(s, 1, 3);
+        act(s, { type: 'PLAY_CARD', handIdx: 0, targets: [[a.uid]], actorId: 1 }, 1);
+        const cp = P(s, 1).allies.find(x => x.uid !== a.uid && x.id === a.id); assert(cp && cp.isToken, 'Kopie fehlt oder ist kein Token');
+        const gy = P(s, 1).graveyard.length; destroy(s, cp); process(s);
+        assert(!P(s, 1).allies.includes(cp) && P(s, 1).graveyard.filter(x => x.id === a.id).length === 0 && P(s, 1).graveyard.length === gy, 'Token-Kopie liegt im Friedhof');
+    });
     return results;
 }
 

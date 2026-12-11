@@ -324,8 +324,9 @@ EK.delve22 = (s, a) => {
     ask(s, { pid: a.pid, prompt: tr`${a.src || 'Delve'}: Delve – welche Karten bleiben oben?`, src: a.src || 'Delve', show: ids, opts, k: 'E:delveDo22', a: { pid: a.pid, ids }, auto: false });
 };
 EK.delveDo22 = (s, a, v) => {
-    const p = me(s, a.pid), ids = a.ids, top = v === 'T01' ? [ids[0], ids[1]] : v === 'T10' ? [ids[1], ids[0]] : v === 'T0' ? [ids[0]] : v === 'T1' ? [ids[1]] : [];
-    const bottom = ids.filter(id => !top.includes(id) || top.indexOf(id) !== top.lastIndexOf(id));
+    // Nach Position aufteilen, nicht nach Karten-ID: zwei gleiche Karten oben (2× dieselbe) – vorher verschwand bei "nur eine oben" die andere
+    const p = me(s, a.pid), ids = a.ids, ti = v === 'T01' ? [0, 1] : v === 'T10' ? [1, 0] : v === 'T0' ? [0] : v === 'T1' ? [1] : [];
+    const top = ti.filter(i => i < ids.length).map(i => ids[i]), bottom = ids.filter((id, i) => !ti.includes(i));
     for (const id of bottom) p.deck.unshift(id);
     for (let i = top.length - 1; i >= 0; i--) p.deck.push(top[i]);
     L(s, tr`${p.hero.name} legt ${top.length} Karte(n) oben und ${bottom.length} unter das Deck.`, '', a.pid);

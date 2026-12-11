@@ -79,6 +79,33 @@ lange Pausen (Denkzeit) in Browser-Logs. Exit-Code 1 bei Fehlern/Regelverstöße
   `ai`-Zeilen zeigen die bewerteten Finalisten (Vorausschau-Wert, jetzige Lage) – daran sieht man, warum die CPU so entschied.
 - Neue Karten/Sets: nach `--sim` die Liste „ohne sichtbare Wirkung“ auf die neuen Karten prüfen.
 
+## Fuzz-Test (`bin/fuzz.js`): Zufallsmensch und Invarianten
+
+Findet Fehler, die CPU-gegen-CPU-Partien nie erreichen: Ein „Zufallsmensch“ wählt im Zug eine zufällige legale Aktion,
+beantwortet jede Abfrage mit einer zufälligen Option (auch „Nein“, „None“, schlechte Ziele) und spielt in Prioritätsfenstern
+manchmal eine Sofort-Aktion – über `applyAction` (`CHOOSE`/`PASS`) wie die Oberfläche. Nach jedem Schritt laufen harte Prüfungen:
+
+| Fund | bedeutet |
+|---|---|
+| `crash` | Ausnahme in Engine/KI (Stapel im Bericht) |
+| `uid` | dieselbe Karte in zwei Zonen |
+| `count` | Kartenzahl (Deck + alle Zonen + Kette, ohne Tokens) ändert sich zwischen zwei ruhigen Punkten (keine offene Abfrage) |
+| `value` | NaN/negativer Schaden, unbekannte Karten-ID, Abfrage ohne Optionen |
+| `clone` | `cloneState` ist nicht gleich dem Original (ohne `real`/`humans`/`look`) |
+| `purity` | Bewertung, legale Aktionen oder Zugwahl der KI verändern den echten Zustand |
+| `legal` | `getLegalActions` nennt eine Aktion, die `applyAction` ablehnt (Stichprobe `--deep`, Standard 4) |
+| `stuck` | Partie hängt |
+
+```bash
+node bin/fuzz.js --games 50                       # Spieler 1 zufällig, Spieler 2 schnelle KI, Decks mix (Starter + Zufallsdecks)
+node bin/fuzz.js --games 50 --human 2 --seed 9000 # beide Spieler zufällig
+node bin/fuzz.js --games 2 --inject uid,count,purity,clone,crash   # Selbsttest: eingeschleuste Fehler müssen gefunden werden
+```
+
+Bericht `reports/fuzz.md` (gruppiert, mit Seed/Zug/letzter Aktion), Detail-Logs der Partien mit Fund in `reports/logs/fuzz/`
+(Zeile `FUZZ …` markiert die Stelle). Ein Fund lässt sich mit `--games 1 --seed <Seed>` und demselben `--human` reproduzieren.
+Nach Engine-Umbauten oder neuen Sets zusätzlich zu `logcheck --sim 20` laufen lassen (~1 s je Partie).
+
 ## Simulation & Statistik
 
 - Je Karte zählen nur Spiele, in denen sie im Deck war: Winrate wenn **früh gezogen** (Starthand nach Mulligan + oberste `SIM_EARLY_DRAWS` Karten) vs. wenn **nicht früh gezogen** (Δ). Gilt auch für Quests. Ausgabe: beste/schlechteste Karten je Manakosten (8+ zusammengefasst) und Quests.

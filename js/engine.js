@@ -3191,6 +3191,9 @@ EK.attachChosen = (s, a, v) => abilityIntoPlay(s, a.c, a.pid, { host: v || 'none
 function makeToken(s, tokenId, pid, extra = {}) {
     const c = makeCardInst(tokenId, true, pid);
     Object.assign(c, extra);
+    // Immer ein Token (CR 404.2c) – auch als "token copy" einer echten Karte (Arcane Reflection, Secrets of the Ages, Elemental Echo, Belmaril):
+    // vorher kam die Kopie mit der ID der echten Karte ohne isToken ins Spiel und ging beim Verlassen als echte Karte in den Friedhof
+    c.isToken = true;
     // Ausrüstungs-Tokens (Wall von Shield Wall, Axe, Message) kommen zum Helden, nicht in die Party (CR 303.1/304: Ausrüstung kommt in die Heldenreihe)
     if (c.type === 'Weapon' || c.type === 'Armor' || c.type === 'Item') {
         const p = getPlayer(s, pid), f = FX[c.id] || {};
