@@ -99,6 +99,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-12', [
+            ["Aufgedeckte Karten auswählen in einem Schritt: Bei Eagle Eye, Kibler's Exotic Pets & Co. wählst du direkt in der aufgedeckten Reihe in der Mitte – ein Klick auf eine leuchtende Karte nimmt sie auf die Hand. Das zweite Auswahlfenster mit denselben Karten entfällt",
+             "Picking revealed cards in one step: with Eagle Eye, Kibler's Exotic Pets and the like you choose right in the revealed row in the middle – click a glowing card to put it into your hand. The second selection window with the same cards is gone"],
             ["Einzigartigkeit: Die Abfrage fragt jetzt immer „Welche Karte willst du zerstören?“ – die angeklickte Karte wird zerstört. Dual Wield: ein dritter Dolch kostet nur einen der drei, nicht zwei. Mother Misery zählt Hände statt Waffen (Einhand 1, Zweihand 2, Off-Hand 1, höchstens 6) und darf Zweihänder mit Off-Hand tragen",
              "Uniqueness: the question now always asks „Which card do you want to destroy?“ – the card you click is destroyed. Dual Wield: playing a third dagger costs only one of the three, not two. Mother Misery counts hands instead of weapons (One-Handed 1, Two-Handed 2, Off-Hand 1, at most 6) and may carry a Two-Handed weapon with Off-Hand equipment"],
         ]],

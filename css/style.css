@@ -474,6 +474,12 @@ button.danger { color: #e6a3a3; border-color: #7a2d2d; }
 .look-fx-card.look-ok .look-fx-glow { opacity: 1; }
 .look-fx-cap { padding: 4px 14px; border-radius: 12px; background: rgba(10,8,6,.85); border: 1px solid var(--gold-dark); color: var(--gold); font-weight: 700; font-size: 15px; white-space: nowrap; }
 .look-fx-cap { transition: opacity .3s; }
+/* Auswahl direkt in der Reveal-Reihe (ui.js lookPickLive): nur die wählbaren Karten und Knöpfe nehmen Klicks an */
+.look-fx.look-live { gap: 30px; }   /* Leuchtrand und Vergrößerung der wählbaren Karten ragen sonst über die Beschriftung */
+.look-fx.look-live .look-fx-cap { position: relative; z-index: 1; }
+.look-fx.look-live .look-pick { pointer-events: auto; cursor: pointer; }
+.look-fx.look-live .look-pick:hover { scale: 1.12; }
+.look-fx-btns { display: flex; gap: 10px; pointer-events: auto; }
 /* Unterbrochenes Kettenglied (ui.js interruptFx): rotes ✖ über der Karte, Beschriftung in Rot */
 .intr-fx { z-index: 9760; }
 .intr-fx .card-wrapper { transition: filter .45s; }

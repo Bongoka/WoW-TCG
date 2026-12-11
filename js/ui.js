@@ -1477,7 +1477,7 @@ function lookFx(e) {
         slot.append(glow, n); row.appendChild(slot); return slot;
     });
     box.append(cap, row); document.body.appendChild(box);
-    if (e.pick) UI.lookHold = true;
+    if (e.pick) { UI.lookHold = true; const cm = document.getElementById('choice-modal'); if (cm) cm.style.display = 'none'; }   // render() hat das Fenster schon vor den Effekten gezeigt
     if (typeof sfx !== 'undefined') sfx.play('draw');
     const away = el => { const r = el.getBoundingClientRect(); return `translate(${from.left + from.width / 2 - (r.left + r.width / 2)}px, ${from.top + from.height / 2 - (r.top + r.height / 2)}px) scale(${Math.max(0.15, from.width / r.width)})`; };
     nodes.forEach((el, i) => el.animate([{ transform: `${away(el)} rotateY(90deg)`, opacity: 0.3 }, { transform: 'none', opacity: 1 }],
@@ -1488,8 +1488,8 @@ function lookFx(e) {
         else if (e.pick) cap.textContent = tr`${e.src}: Wähle eine Karte`;
         nodes.forEach((el, i) => el.classList.add(ok.has(i) ? 'look-ok' : 'look-no'));
     }, tSort);
-    if (e.pick) {                                                                          // Mensch wählt: das Auswahlfenster übernimmt (zeigt dieselben Karten)
-        setTimeout(() => { box.remove(); UI.lookHold = false; if (G) renderPendingPanel(); }, tSort + LOOK_SORT + 250);
+    if (e.pick) {                                                                          // Mensch wählt direkt in der Reihe (lookPickLive); geht das nicht, übernimmt das Auswahlfenster
+        setTimeout(() => { if (!lookPickLive(box, nodes, ids, e, from, cap)) { box.remove(); UI.lookHold = false; if (G) renderPendingPanel(); } }, tSort + LOOK_SORT);
         return 0;
     }
     const tOut = tSort + LOOK_SORT + (ok.size ? 500 : 250);
@@ -1506,6 +1506,49 @@ function lookFx(e) {
         setTimeout(() => box.remove(), LOOK_OUT);
     }, tOut);
     return tOut + 400;
+}
+// Auswahl direkt in der aufgedeckten Reihe (statt eines zweiten Fensters mit denselben Karten): leuchtende Karten sind anklickbar,
+// darunter nur bei Bedarf Knöpfe (Keine nehmen bei „may“, Rückgängig). Nach dem Klick fliegt die Karte zur Hand, der Rest unters Deck.
+// Verschwindet die Entscheidung anders (Rückgängig, neue Partie), räumt renderChoiceModal die Reihe weg (lookLiveDrop).
+function lookPickLive(box, nodes, ids, e, from, cap) {
+    const d = myPending('choose');
+    if (!G || !d || !d.look || d.look.length !== ids.length || d.look.some((id, i) => id !== ids[i])) return false;
+    UI.lookLive = { box, key: d.src + '|' + d.k + '|' + d.look.join(',') };
+    box.classList.add('look-live');
+    cap.textContent = tr`${e.src}: Wähle eine Karte`;
+    const foot = document.createElement('div'); foot.className = 'look-fx-btns';   // nur bei „may“ (Keine nehmen) bzw. Rückgängig
+    const btns = foot; box.appendChild(foot);
+    const hand = document.getElementById(e.pid === 1 ? 'bot-hand' : 'top-hand');
+    const away = el => { const r = el.getBoundingClientRect(); return `translate(${from.left + from.width / 2 - (r.left + r.width / 2)}px, ${from.top + from.height / 2 - (r.top + r.height / 2)}px) scale(${Math.max(0.15, from.width / r.width)})`; };
+    const done = (v, taken) => {
+        if (!UI.lookLive || UI.lookLive.box !== box) return;
+        UI.lookLive = null; UI.lookHold = false; box.classList.remove('look-live'); foot.remove();
+        const hr = hand && hand.getBoundingClientRect();
+        if (taken >= 0) cap.textContent = tr`${CARDS[ids[taken]].name} → Hand`; else cap.style.opacity = '0';
+        nodes.forEach((el, i) => {
+            const r = el.getBoundingClientRect(), take = i === taken;
+            const to = take && hr && hr.width ? `translate(${hr.left + hr.width / 2 - (r.left + r.width / 2)}px, ${hr.top + hr.height / 2 - (r.top + r.height / 2)}px) scale(.45)` : away(el);
+            el.animate([{ transform: 'none', opacity: 1 }, { transform: to, opacity: take ? 0.9 : 0.25 }], { duration: 520, delay: take ? 0 : 160, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' });
+        });
+        setTimeout(() => box.remove(), 800);
+        if (v !== undefined) chooseV(v);
+    };
+    nodes.forEach((el, i) => {
+        const o = d.opts.find(x => x.v === i); if (!o) return;
+        el.classList.add('look-pick');
+        el.onclick = ev => { ev.stopPropagation(); done(o.v, i); };
+    });
+    const addBtn = (label, fn) => { const b = document.createElement('button'); b.textContent = label; b.onclick = ev => { ev.stopPropagation(); fn(); }; btns.appendChild(b); };
+    d.opts.filter(o => o.v < 0).forEach(o => addBtn(o.label, () => done(o.v, -1)));
+    addUndoButton(d, (label, cls, fn) => addBtn(label, () => { lookLiveDrop(); fn(); }));
+    if (!btns.childNodes.length) btns.remove();
+    else foot.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
+    renderChoiceModal(d);
+    return true;
+}
+function lookLiveDrop() {
+    const l = UI.lookLive; if (!l) return;
+    UI.lookLive = null; UI.lookHold = false; l.box.remove();
 }
 // Einzige Möglichkeit (Engine wählt sie selbst, fxEvent 'auto'): ohne Text – ein goldenes Fadenkreuz aus vier Ecken zieht sich
 // von außen auf die Karte zusammen und rastet ein (kurzes Nachfedern), dazu ein Lichtblitz auf der Karte. Nur transform/opacity, einmalig.
@@ -3102,6 +3145,7 @@ function multiConfirm() {
 }
 function renderChoiceModal(d) {
     const m = document.getElementById("choice-modal"); if (!m) return;
+    if (UI.lookLive && (!d || !d.look || UI.lookLive.key !== d.src + '|' + d.k + '|' + d.look.join(','))) lookLiveDrop();   // Auswahl in der Reveal-Reihe erledigt sich anders
     if (!d || UI.busy || UI.lookHold) { m.style.display = 'none'; return; }
     m.style.display = 'flex';
     const title = document.getElementById("cm-title"), ctx = document.getElementById("cm-context"), prompt = document.getElementById("cm-prompt"),
