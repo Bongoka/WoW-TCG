@@ -8,7 +8,13 @@
 const SIM_MAX_TURNS = 60, SIM_MAX_MS = 30000, SIM_EARLY_DRAWS = 3;
 // legacy: AI_LEGACY für beide Spieler nur in dieser Partie (z. B. { start: true, react: true } – ohne Zug-Vorausschau in
 // Antwortfenstern; Anzahlen-Optimierer: ~13× schneller, laut bin/aicompare.js gleich stark – docs/testen.md)
-function simulateOneGame(deckA, deckB, legacy) {
+// persona (optional): erzwungene CPU-Stile { 1, 2 } für diese Partie (AI_PERSONA_FORCE, ai.js), null = zufällig; fehlt es, bleibt AI_PERSONA_FORCE wie es ist
+function simulateOneGame(deckA, deckB, legacy, persona) {
+    if (persona !== undefined) {
+        const old = { 1: AI_PERSONA_FORCE[1], 2: AI_PERSONA_FORCE[2] };
+        AI_PERSONA_FORCE[1] = (persona && persona[1]) || null; AI_PERSONA_FORCE[2] = (persona && persona[2]) || null;
+        try { return simulateOneGame(deckA, deckB, legacy); } finally { AI_PERSONA_FORCE[1] = old[1]; AI_PERSONA_FORCE[2] = old[2]; }
+    }
     if (!legacy) return simulateOneGameCore(deckA, deckB);
     const old = { 1: AI_LEGACY[1], 2: AI_LEGACY[2] };
     AI_LEGACY[1] = AI_LEGACY[2] = legacy;

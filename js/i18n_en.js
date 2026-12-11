@@ -7939,4 +7939,9 @@ var I18N_EN = {
     "Partie-Logs senden": "Send game logs",
     "Nach jeder Partie und beim Markieren eines Bugs (🐞) wird das Spielprotokoll anonym übermittelt, damit Fehler gefunden und behoben werden. Verdeckte Karten deiner Online-Gegner bleiben verborgen.": "After each game and when you mark a bug (🐞), the game log is sent anonymously so bugs can be found and fixed. Hidden cards of your online opponents stay hidden.",
     "Bug markiert und an den Entwickler gesendet – danke!": "Bug marked and sent to the developer – thanks!",
+    "Zufällig": "Random",
+    "CPU-Stil P1": "CPU style P1",
+    "CPU-Stil P2": "CPU style P2",
+    "Spielstil der CPU erzwingen – gilt ab der nächsten Partie und für alle Simulationen hier. Raid/Dungeon: P1 = alle CPU-Raider, P2 = Boss. Zufällig = normal.": "Force the CPU play style – applies from the next game and to all simulations here. Raid/dungeon: P1 = all CPU raiders, P2 = boss. Random = normal.",
+    "<div style=\"color:#fbbf24;font-weight:bold;margin-bottom:8px;\">⚠️ Erzwungener CPU-Stil – P1: {0}, P2: {1}. Nicht mit normalen Läufen vergleichbar (sonst wählt jede CPU zufällig einen zu ihrem Deck passenden Stil).</div>": "<div style=\"color:#fbbf24;font-weight:bold;margin-bottom:8px;\">⚠️ Forced CPU style – P1: {0}, P2: {1}. Not comparable with normal runs (otherwise each CPU picks a random style that fits its deck).</div>",
 };

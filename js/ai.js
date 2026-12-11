@@ -428,11 +428,29 @@ const AI_PERSONAS = {
     hoarder:  { styles: ['control'], w: { card: 1.2, oppCard: 1.2 } },                           // Kartenvorteil
     swarm:    { styles: ['midrange'], w: { atkMine: 1.15, hpAllyMine: 1.15 } },                   // Brett aufbauen
 };
-// Erzwungener Spielstil je Spieler (Messung, bin/aicompare.js --persona NAME): null = zufällig
+// Erzwungener Spielstil je Spieler (Messung, bin/aicompare.js --persona NAME; Debug-Menü „Tests“ → CPU-Stil P1/P2): null = zufällig.
+// Gilt unabhängig vom Deck-Plan (auch Aggro-Decks, die sonst nur ausgewogen spielen). Spieler 3 … 6 (Raid/Dungeon-Raider) folgen P1,
+// der Boss P2 (spielt der Mensch den Boss, gilt für Raider 2 ebenfalls P1, siehe newRaidState).
 const AI_PERSONA_FORCE = { 1: null, 2: null };
+const AI_PERSONA_KEY = 'wow_tcg_ai_persona';
+// Gemerkte Wahl aus dem Debug-Menü (nur im Browser-Hauptfenster; Worker und Node bekommen sie mitgegeben bzw. haben keine)
+(function aiPersonaForceLoad() {
+    try {
+        if (typeof localStorage === 'undefined' || typeof document === 'undefined') return;
+        const v = JSON.parse(localStorage.getItem(AI_PERSONA_KEY) || '{}') || {};
+        for (const pid of [1, 2]) AI_PERSONA_FORCE[pid] = AI_PERSONAS[v[pid]] ? v[pid] : null;
+    } catch (e) {}
+})();
+function aiPersonaForceSet(pid, name) {
+    AI_PERSONA_FORCE[pid] = AI_PERSONAS[name] ? name : null;
+    try { localStorage.setItem(AI_PERSONA_KEY, JSON.stringify({ 1: AI_PERSONA_FORCE[1], 2: AI_PERSONA_FORCE[2] })); } catch (e) {}
+}
+// Aktuelle Wahl als Kopie ({ 1, 2 }) oder null, wenn kein Stil erzwungen ist (Simulation: an die Worker, Hinweis im Ergebnis)
+function aiPersonaForced() { return AI_PERSONA_FORCE[1] || AI_PERSONA_FORCE[2] ? { 1: AI_PERSONA_FORCE[1], 2: AI_PERSONA_FORCE[2] } : null; }
 function aiPickPersona(pid, style) {
     const r = Math.random();                       // immer genau eine Zufallszahl – erzwungene Stile verschieben den Zufall nicht
-    if (AI_PERSONA_FORCE[pid]) return AI_PERSONA_FORCE[pid];
+    const f = AI_PERSONA_FORCE[pid > 2 ? 1 : pid];
+    if (f) return f;
     const l = Object.keys(AI_PERSONAS).filter(k => AI_PERSONAS[k].styles.includes(style || 'midrange'));
     return l[Math.floor(r * l.length)] || 'balanced';
 }

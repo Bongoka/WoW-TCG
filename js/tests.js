@@ -4,6 +4,8 @@
 function runRuleTests() {
     const results = [], prevLang = LANG;
     LANG = 'de';   // Meldungen der Engine immer deutsch, unabhängig von der Spracheinstellung
+    // Im Browser erzwungene CPU-Stile (Debug-Menü „Tests“) gelten nicht für die Tests – am Ende zurück
+    const prevPersona = { 1: AI_PERSONA_FORCE[1], 2: AI_PERSONA_FORCE[2] }; AI_PERSONA_FORCE[1] = AI_PERSONA_FORCE[2] = null;
     const assert = (cond, msg) => { if (!cond) throw new Error(msg); };
     // RULE_TEST_OPTS (nur bin/ruletests.js, parallel): nums = Testnummern dieses Workers, cardIds = sein Anteil der Karten für #89/#90
     const OPTS = typeof RULE_TEST_OPTS !== 'undefined' ? RULE_TEST_OPTS : null;
@@ -3453,6 +3455,36 @@ function runRuleTests() {
         respondOptions(s, 1);
         assert(!P(s, 1).aiPlan.persona && P(s, 2).aiPlan.persona, 'Mensch behält Spielstil bzw. CPU verliert ihn');
     });
+    test(386, 'KI-Spielstile erzwingen (Debug-Menü „Tests“, AI_PERSONA_FORCE): gilt auch für ein Aggro-Deck (sonst nur balanced) und zieht genau eine Zufallszahl, Mensch ohne Stil; Raid/Dungeon: P1 für alle Raider, P2 für den Boss (auch wenn der Mensch den Boss spielt); Simulation setzt die Wahl je Partie und stellt sie zurück', () => {
+        const old = { 1: AI_PERSONA_FORCE[1], 2: AI_PERSONA_FORCE[2] }, rnd = Math.random, core = simulateOneGameCore;
+        try {
+            AI_PERSONA_FORCE[1] = 'hoarder'; AI_PERSONA_FORCE[2] = 'swarm';
+            let n = 0; Math.random = () => { n++; return rnd(); };
+            const ag = aiDeckPlan(deck('alliance_rogue').hero, deck('alliance_rogue').cards, 1);
+            Math.random = rnd;
+            assert(ag && ag.style === 'aggro' && ag.persona === 'hoarder', `Aggro-Deck: ${JSON.stringify(ag)}`);
+            assert(n === 1, `aiDeckPlan zog ${n} Zufallszahlen statt einer`);
+            const s = fresh('alliance_rogue', 'alliance_druid');
+            assert(P(s, 1).aiPlan.persona === 'hoarder' && P(s, 2).aiPlan.persona === 'swarm', `Partie: ${P(s, 1).aiPlan.persona}/${P(s, 2).aiPlan.persona}`);
+            s.real = true; s.humans = [1]; respondOptions(s, 1);
+            assert(!P(s, 1).aiPlan.persona && P(s, 2).aiPlan.persona === 'swarm', 'Mensch behält erzwungenen Stil bzw. CPU verliert ihn');
+            const ds = ['alliance_rogue', 'alliance_mage', 'alliance_priest'].map(deck);
+            const r = newRaidState('onyxia', ds);
+            for (const pid of r.pids) assert(getPlayer(r, pid).aiPlan.persona === (pid === r.raid.boss ? 'swarm' : 'hoarder'), `Raid: Spieler ${pid} hat ${getPlayer(r, pid).aiPlan.persona}`);
+            const rb = newRaidState('onyxia', ds, -1);
+            for (const pid of rb.pids) if (pid !== rb.raid.boss) assert(getPlayer(rb, pid).aiPlan.persona === 'hoarder', `Raid (Mensch = Boss): Raider ${pid} hat ${getPlayer(rb, pid).aiPlan.persona}`);
+            AI_PERSONA_FORCE[1] = null; AI_PERSONA_FORCE[2] = 'reckless';
+            const rb2 = newRaidState('onyxia', ds, -1);   // Raider 2 (Aggro-Deck) zufällig – also balanced, nicht die P2-Wahl des Bosses
+            assert(rb2.p2.aiPlan.style === 'aggro' && rb2.p2.aiPlan.persona === 'balanced', `Raider 2 ohne P1-Wahl: ${rb2.p2.aiPlan.persona}`);
+            let seen = null;
+            simulateOneGameCore = () => { seen = { 1: AI_PERSONA_FORCE[1], 2: AI_PERSONA_FORCE[2] }; return { winner: 1, turns: 1, stats: {} }; };
+            simulateOneGame(deck('alliance_rogue'), deck('alliance_druid'), null, { 1: 'trader', 2: null });
+            assert(seen && seen[1] === 'trader' && seen[2] === null, `Simulation: ${JSON.stringify(seen)}`);
+            assert(AI_PERSONA_FORCE[1] === null && AI_PERSONA_FORCE[2] === 'reckless', 'AI_PERSONA_FORCE nach der Simulation nicht zurückgesetzt');
+            simulateOneGame(deck('alliance_rogue'), deck('alliance_druid'));
+            assert(seen[1] === null && seen[2] === 'reckless', 'Simulation ohne persona ändert AI_PERSONA_FORCE');
+        } finally { Math.random = rnd; simulateOneGameCore = core; AI_PERSONA_FORCE[1] = old[1]; AI_PERSONA_FORCE[2] = old[2]; }
+    });
     // ---------------- Set worldbreaker
     test(188, 'Stash (CR Glossar): verdeckt gelegte Karte wird gezeigt und umgedreht – Stash-Wirkung (Earthen Blast) und "turned face down" (Emerald Wanderer) lösen aus', () => {
         const s = fresh(); s.placedResource = false; s.resPlaced = 0; const wan = put(s, 1, 14209); const h2 = P(s, 2).hero, d0 = h2.damage || 0;
@@ -6006,6 +6038,7 @@ function runRuleTests() {
             else assert(v && v !== '__none', 'schlägt gegen einen Ally ohne Resistenz nicht zurück: ' + v);
         }
     });
+    AI_PERSONA_FORCE[1] = prevPersona[1]; AI_PERSONA_FORCE[2] = prevPersona[2];
     return results;
 }
 
