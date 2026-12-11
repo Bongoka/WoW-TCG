@@ -6092,8 +6092,6 @@ var I18N_EN = {
     "Extended Art · 1432 px": "Extended Art · 1432 px",
     "Normal · 1432 px": "Normal · 1432 px",
     "nicht verfügbar": "not available",
-    "Scan · 372 px": "Scan · 372 px",
-    "Vergleich:": "Compare:",
     "Klein = 358 Pixel breit (lädt am wenigsten Daten), Normal = 716, Hoch = 1432 Pixel. Hoch nur, wenn installiert; Original-Scans gibt es nur klein und normal.": "Small = 358 pixels wide (loads the least data), Normal = 716, High = 1432 pixels. High only if installed; original scans come in small and normal only.",
     "Handkarten": "Hand cards",
     "Spielfeld": "Board",

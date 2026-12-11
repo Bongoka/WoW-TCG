@@ -13,3 +13,8 @@ script_name = "wowtcg-net"
 name = "LOBBY"
 class_name = "Lobby"
 script_name = "wowtcg-net"
+
+# High-Res-Zoom: Bilder "<set> big" (bin/hrupload.js), ausgeliefert von functions/hr/[[path]].js
+[[r2_buckets]]
+binding = "HR"
+bucket_name = "wowtcg-hr"

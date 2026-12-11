@@ -16,7 +16,7 @@ const wakeOn = () => optGet(WAKE_KEY, '1') !== '0';
 // Alle Schlüssel, die „Alles zurücksetzen“ löscht (Sprache, Decks, Spielstände und Online-Name bleiben)
 const OPT_RESET_KEYS = [DIFF_KEY, 'wow_tcg_cpu_speed', 'wow_tcg_auto_end_turn', 'wow_tcg_prio_manual', 'wow_tcg_mulligan_mode', 'wow_tcg_rules_text',
     'wow_tcg_res_hint_off', 'wow_tcg_muted', 'wow_tcg_vol_music', 'wow_tcg_vol_fx', 'wow_tcg_bg_mute', 'wow_tcg_spellfx', 'wow_tcg_ui_zoom',
-    'wow_tcg_img_style', 'wow_tcg_img_q_hand', 'wow_tcg_img_q_field', 'wow_tcg_img_q_zoom', 'wow_tcg_vibrate', 'wow_tcg_mp_popups', WAKE_KEY];
+    'wow_tcg_img_style', 'wow_tcg_img_q_hand', 'wow_tcg_img_q_field', 'wow_tcg_img_q_zoom', 'wow_tcg_img_hr', 'wow_tcg_vibrate', 'wow_tcg_mp_popups', WAKE_KEY];
 
 function optRerenderImgs() { if (G) render(); const db = document.getElementById('deck-builder-modal'); if (db && db.style.display === 'flex' && typeof renderDBAll === 'function') renderDBAll(); }
 function optSetMuted(m) {
@@ -84,6 +84,10 @@ function optItems() {
         { tab: 'view', head: true, label: tr('Bildqualität'), desc: tr('Klein = 358 Pixel breit (lädt am wenigsten Daten), Normal = 716, Hoch = 1432 Pixel. Hoch nur, wenn installiert; Original-Scans gibt es nur klein und normal.') },
         ...[['hand', tr('Handkarten')], ['field', tr('Spielfeld')], ['zoom', tr('Zoom-Karte')]].map(([area, label]) => (
             { tab: 'view', sub: true, label, seg: imgQ3, get: () => imgQ(area), set: v => { optSet(IMG_Q_KEYS[area], v); optRerenderImgs(); } })),
+        // Nur die Zoom-Karte; die Vorschau darunter blendet beim Umschalten live zwischen den drei Fassungen um (keep: kein Neuzeichnen)
+        { tab: 'view', label: tr('High-Res-Zoom'), desc: tr('Die große Zoom-Karte in 1432 Pixeln: Extended Art oder normales Bild. Karten ohne High-Res-Bild zeigen weiter das bisherige Bild. Lädt pro Zoom etwa 300 KB.'),
+          seg: [['off', useScans() ? tr('Scan') : tr('Aus')], ['ea', 'Extended Art'], ['nr', tr('Normal')]], get: imgHr, hrPreview: true, keep: true,
+          set: v => { optSet(IMG_HR_KEY, v === 'off' ? null : v); optHrShow(v); } },
         { tab: 'view', label: tr('Vibration'), desc: tr('Kurze Vibration beim Ausspielen, bei Treffern und Zerstörung.'), show: () => typeof hapticAvailable === 'function' && hapticAvailable(),
           seg: onOff, get: () => hapticOn() ? '1' : '0', set: v => { optSet(HAPTIC_KEY, v); if (v === '1') haptic('hit'); } },
         // ---------------------------------------------------------------- Allgemein
@@ -133,7 +137,23 @@ function optRowHTML(it, i) {
     } else if (it.btn) {
         ctl = `<button type="button" class="opt-btn${it.danger ? ' danger' : ''}" data-i="${i}">${esc(it.btn)}</button>`;
     }
+    if (it.hrPreview) return `<div class="opt-row opt-hr"><div class="opt-hr-l">${txt}<div class="opt-ctl">${ctl}</div></div>${optHrPreviewHTML()}</div>`;
     return `<div class="opt-row${it.sub ? ' opt-sub' : ''}${it.dim && it.dim() ? ' opt-dim' : ''}">${txt}<div class="opt-ctl">${ctl}</div></div>`;
+}
+// High-Res-Vorschau rechts neben Text und Knöpfen: drei Fassungen derselben Karte übereinander (Lobotomize – Extended Art
+// und viel Text), sichtbar ist die gewählte – Umschalten blendet sofort über, ohne Scrollen
+const OPT_HR_CARD = 100;
+function optHrPreviewHTML() {
+    const cur = imgHr(), first = l => l[0] || '';
+    const layers = [['off', first(getImageCandidates(OPT_HR_CARD, 'full', imgQ('zoom'))), useScans() ? tr('Scan · 745 px') : tr('Bisheriges Bild')],
+        ['ea', first(hrCandidates(OPT_HR_CARD, 'ea')), tr('Extended Art · 1432 px')], ['nr', first(hrCandidates(OPT_HR_CARD, 'nr')), tr('Normal · 1432 px')]];
+    return `<div class="opt-hrpv">${layers.map(([v, src, cap]) => `<figure data-v="${v}" class="${v === cur ? 'on' : ''}">${src ? `<img src="${esc(src)}" alt="" decoding="async">` : `<span>${esc(tr('nicht verfügbar'))}</span>`}<figcaption>${esc(cap)}</figcaption></figure>`).join('')}</div>`;
+}
+// Umschalten ohne Neuzeichnen der Seite: Knöpfe und Vorschau-Ebene direkt umstellen (Überblenden per opacity)
+function optHrShow(v) {
+    const row = OPTS.el && OPTS.el.querySelector('.opt-hr'); if (!row) return;
+    row.querySelectorAll('.opt-seg button').forEach(b => { const on = b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+    row.querySelectorAll('.opt-hrpv figure').forEach(f => f.classList.toggle('on', f.dataset.v === v));
 }
 // Ganze Optionsseite in box (.mm-opt-body) zeichnen; ohne box: die zuletzt benutzte neu zeichnen
 function optRender(box) {

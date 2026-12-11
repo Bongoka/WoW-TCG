@@ -61,10 +61,31 @@ for (const id of Object.getOwnPropertyNames(ctx.CARDS)) { const cd = ctx.CARDS[i
 const prefixes = Object.values(ctx.SET_IMG).map(s => s[1] + '-'), extra = [];
 for (const d of dirs) if (!/ scans( small)?$/.test(d))
     for (const f of fs.readdirSync('cards/' + d)) if (f.endsWith('.webp') && !prefixes.some(p => f.startsWith(p))) { put(`cards/${d}/${f}`); extra.push(`${d}/${f}`); }
+// 2b. High-Res-Zoom (Optionen): "<set> big" (1432 px, Extended Art + normal + Heldenrückseite) liegt nicht auf Pages (Datei-Limit),
+//     sondern im R2-Bucket wowtcg-hr (bin/hrupload.js, ausgeliefert unter /hr/ von server/pages/functions/hr). Hier nur der
+//     Index IMG_HR[Ordner] = { n, ea, b } (Kartennummern) – nicht in IMG_DIRS, sonst nähmen Hand/Spielfeld sie als Ersatz
+const ranges = nums => { const a = [...new Set(nums)].sort((x, y) => x - y), out = [];
+    for (let i = 0; i < a.length; i++) { let j = i; while (j + 1 < a.length && a[j + 1] === a[j] + 1) j++; out.push(j > i ? `${a[i]}-${a[j]}` : `${a[i]}`); i = j; }
+    return out.join(','); };
+const hr = {}; let nHr = 0;
+for (const [d] of Object.values(ctx.SET_IMG)) {
+    const folder = `cards/${d} big`; if (!fs.existsSync(folder) || hr[d]) continue;
+    const k = { n: [], ea: [], b: [] };
+    for (const f of fs.readdirSync(folder)) {
+        const m = f.match(/^.+?-(\d+) .*?( \(EA\)| \(Back\))?\.webp$/); if (!m) continue;
+        nHr++;
+        k[m[2] === ' (EA)' ? 'ea' : m[2] === ' (Back)' ? 'b' : 'n'].push(+m[1]);
+    }
+    hr[d] = { n: ranges(k.n), ea: ranges(k.ea), b: ranges(k.b) };
+}
+console.log(`High-Res-Zoom: ${nHr} Bilder im Index (R2)`);
 // 3. Bildindex nur für den Upload: keine Extended Art, nur vorhandene Ordner
 const idx = ['// Erzeugt von bin/cfdeploy.js (Cloudflare-Upload): keine Extended Art, nur hochgeladene Bildordner.',
     'const IMG_EA = {', ...Object.values(ctx.SET_IMG).map(([d]) => `    ${JSON.stringify(d)}: "",`), '};',
-    'const IMG_DIRS = [', ...[...dirs].sort().map(d => `    ${JSON.stringify(d)},`), '];', ''].join('\n');
+    'const IMG_DIRS = [', ...[...dirs].sort().map(d => `    ${JSON.stringify(d)},`), '];',
+    '// High-Res-Zoom: Kartennummern je Ordner mit Bild in "<Ordner> big" (n normal, ea Extended Art, b Heldenrückseite)',
+    'const IMG_HR = {', ...Object.entries(hr).map(([d, v]) => `    ${JSON.stringify(d)}: ${JSON.stringify(v)},`), '};',
+    'const IMG_HR_BASE = "hr/";', ''].join('\n');
 fs.writeFileSync(path.join(OUT, 'js/imgindex.js'), idx); n++;
 // 4. Cache: Bilder/Töne 30 Tage, JS/CSS haben ?v= in index.html; index.html prüft Cloudflare ohnehin jedes Mal
 fs.writeFileSync(path.join(OUT, '_headers'), ['/cards/*', '/backgrounds/*', '/booster/*', '/icons/*', '/sounds/*', '/music/*',
@@ -74,6 +95,8 @@ if (extra.length) console.log('Zusatzbilder:', extra.join('; '));
 console.log(`${OUT}: ${n} Dateien` + (noImg.length ? `, ${noImg.length} Karten ganz ohne Bild: ${noImg.slice(0, 10).join('; ')}` : ''));
 if (n > 20000) { console.error('Mehr als 20.000 Dateien – Cloudflare Pages lehnt das ab.'); process.exit(1); }
 if (process.argv.includes('--build')) process.exit(0);
+// High-Res-Zoom-Bilder: neue/geänderte "<set> big" nach R2 (bin/hrupload.js); klappt es nicht, fallen die Zoom-Karten auf das bisherige Bild zurück
+if (spawnSync(process.execPath, [path.join(__dirname, 'hrupload.js')], { stdio: 'inherit' }).status) console.log('\n⚠ High-Res-Bilder (R2) nicht vollständig hochgeladen.\n');
 // Online-Server (Worker mit Durable Objects, server/net) zuerst – die Pages-Funktion /net (server/pages/functions) bindet ihn.
 // Klappt der Worker nicht (z. B. fehlt die workers.dev-Subdomain des Kontos), gehen nur die Spieldateien hoch (Online-Spiel dann ohne Server).
 const net = spawnSync('npx', ['-y', 'wrangler', 'deploy'], { stdio: 'inherit', shell: true, cwd: path.join(ROOT, 'server', 'net') });

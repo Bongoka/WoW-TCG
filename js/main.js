@@ -91,6 +91,37 @@ function hasEA(dir, num) {
     }
     return s.has(+num);
 }
+// High-Res-Zoom (Optionen → Darstellung): nur die große Zoom-Karte lädt "<set> big" (1432 px) – 'ea' Extended Art (ohne EA:
+// normales Bild), 'nr' normales Bild, 'off' wie bisher (Scan bzw. Zoom-Qualität). Fehlt das Bild oder lädt es nicht, bleibt
+// die Zoom-Karte beim bisherigen Bild (Liste in renderer.js dahinter). Auf Cloudflare sagt IMG_HR (js/imgindex.js von
+// bin/cfdeploy.js), welche Karten ein High-Res-Bild haben (Bilder im R2-Bucket, IMG_HR_BASE); lokal gilt der Ordner "<set> big" samt IMG_EA.
+const IMG_HR_KEY = 'wow_tcg_img_hr';
+const imgHr = () => { try { const v = localStorage.getItem(IMG_HR_KEY); return v === 'ea' || v === 'nr' ? v : 'off'; } catch (e) { return 'off'; } };
+const IMG_HR_SET = {};
+function hrHas(dir, num, kind) {
+    if (typeof IMG_HR === 'undefined') return !IMG_DIR_MISSING.has(dir + ' big') && (kind !== 'ea' || hasEA(dir, num));
+    const r = IMG_HR[dir] && IMG_HR[dir][kind]; if (!r) return false;
+    let s = IMG_HR_SET[dir + '|' + kind];
+    if (!s) {
+        s = IMG_HR_SET[dir + '|' + kind] = new Set();
+        for (const p of r.split(',')) { if (!p) continue; const [a, b] = p.split('-').map(Number); for (let n = a; n <= (b || a); n++) s.add(n); }
+    }
+    return s.has(+num);
+}
+// back: Heldenrückseite (Zoom zeigt sie neben der Vorderseite)
+function hrCandidates(id, variant = imgHr(), back = false) {
+    const cd = CARDS[id];
+    if (variant === 'off' || !cd || cd.isToken || TOKEN_IMG[id]) return [];
+    const si = SET_IMG[cd.set || 1]; if (!si) return [];
+    const [dir] = si, num = cd.set ? cd.num : id, base = cardImgBase(cd);
+    const root = typeof IMG_HR_BASE !== 'undefined' ? IMG_HR_BASE : 'cards/';                // Cloudflare: R2 über /hr/ (bin/cfdeploy.js)
+    const f = suf => encodeURI(`${root}${dir} big/${base}${suf}.webp`);
+    if (back) return hrHas(dir, num, 'b') ? [f(IMG_SUF['-Back'])] : [];
+    const out = [];
+    if (variant === 'ea' && cd.type !== 'Hero' && hrHas(dir, num, 'ea')) out.push(f(IMG_SUF['-EA']));
+    if (hrHas(dir, num, 'n')) out.push(f(''));
+    return out.filter(u => !IMG_BAD.has(imgKey404(u)));
+}
 function imageCandidatesAll(id, mode = 'ea', q) {
     const cd = CARDS[id];
     if (!q) q = imgQ(mode === 'full' || mode === 'eaBig' ? 'zoom' : 'hand');
