@@ -1359,7 +1359,14 @@ body.side-open #side-tab { opacity: 0; pointer-events: none; }
    beim Öffnen mit vielen Decks. overflow-clip-margin: die angehobene/geneigte Box, ihr Leuchten und der Schatten ragen über die
    Kachel hinaus und dürfen nicht abgeschnitten werden. Im Ordner (Siegertreppe) nicht nötig. */
 #deck-overview-grid > .deck-tile { content-visibility: auto; contain-intrinsic-size: auto 120px auto 190px; overflow-clip-margin: 40px; }
-#deck-overview-modal { backdrop-filter: none; }                          /* Box deckt den ganzen Schirm deckend ab: Weichzeichner unsichtbar, kostet aber */
+#deck-overview-modal { backdrop-filter: none; }
+/* Filterleiste der Übersicht (Kategorie, Klasse, Talent, Fraktion – Knöpfe wie bei der Heldenwahl im Deck-Builder) */
+.deck-ov-filter { margin-top: 10px; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; gap: 8px 12px; }
+.deck-ov-filter .db-hp-ico.empty { opacity: .4; }
+.deck-ov-filter .db-hp-ico img { width: 24px; height: 24px; }
+.deck-ov-none { grid-column: 1 / -1; padding: 24px 10px; text-align: center; color: var(--text-dim); font-style: italic; }
+#db-fav-btn { flex: none; min-width: 34px; font-size: 18px; line-height: 1; color: var(--text-dim); }
+#db-fav-btn.on { color: #facc15; text-shadow: 0 0 8px rgba(250,204,21,.6); }                          /* Box deckt den ganzen Schirm deckend ab: Weichzeichner unsichtbar, kostet aber */
 .deck-tile::before { content: ''; position: absolute; inset: 4% 8% 18%; border-radius: 50%; background: radial-gradient(closest-side, var(--glow, rgba(201,168,76,.35)), transparent);
     opacity: 0; transform: scale(.7); transition: opacity .3s, transform .45s cubic-bezier(.34,1.56,.64,1); pointer-events: none; }
 .deck-tile:has(.alliance) { --glow: rgba(70,130,255,.5); } .deck-tile:has(.horde) { --glow: rgba(235,55,50,.5); }

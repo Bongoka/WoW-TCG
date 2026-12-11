@@ -99,6 +99,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-11', [
+            ["Deck-Übersicht mit Filtern: Zuletzt (gespielt, erstellt, geändert – Standard), Favoriten (im Deck-Builder mit ☆ markieren), Klassen mit Talenten, Weitere, Alle, Fraktion. Die Suche findet Decks auch über Held, Talent und jede Karte im Deck",
+             "Deck overview with filters: Recent (played, created, edited – default), Favorites (mark with ☆ in the deck builder), classes with talents, Other, All, faction. The search also finds decks by hero, talent and any card in the deck"],
             ["Deck-Übersicht deutlich flüssiger: jede Deck-Box lädt nur noch ein kleines Heldenbild (vorher drei, bis 1432 Pixel groß), Boxen außerhalb des Bildschirms werden nicht gezeichnet",
              "Deck overview much smoother: each deck box now loads just one small hero image (previously three, up to 1432 pixels), boxes outside the screen are not drawn"],
             ["CPU gegen CPU: Simulationen und Deck-Rangliste nur noch mit vollständigen Decks (mindestens 60 Karten)",

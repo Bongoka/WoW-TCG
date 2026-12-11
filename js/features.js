@@ -34,6 +34,22 @@ const DB_CLASS_DE = { Druid: tr('Druide'), Hunter: tr('Jäger'), Mage: tr('Magie
 const dbClassOk = (c, cls) => !c.allowedClasses || !c.allowedClasses.length || c.allowedClasses.includes(cls);
 function loadCustomDecks() { try { return JSON.parse(localStorage.getItem(DB_KEY) || '[]'); } catch (e) { return []; } }
 function saveCustomDecks(list) { try { localStorage.setItem(DB_KEY, JSON.stringify(list)); return true; } catch (e) { alert(tr('Speichern fehlgeschlagen: ') + e.message); return false; } }
+// Deck-Übersicht: „Zuletzt“ (gespielt, erstellt, geändert – Zeitstempel je Deck-ID) und Favoriten (im Deck-Builder mit ☆ markiert)
+const DECK_RECENT_KEY = 'wow_tcg_deck_recent', DECK_FAV_KEY = 'wow_tcg_deck_favs';
+function deckRecent() { try { return JSON.parse(localStorage.getItem(DECK_RECENT_KEY) || '{}') || {}; } catch (e) { return {}; } }
+function deckRecentTouch(id) {
+    if (!id) return; const r = deckRecent(); r[id] = Date.now();
+    const keep = Object.entries(r).sort((a, b) => b[1] - a[1]).slice(0, 60);                // nur die letzten 60 merken
+    try { localStorage.setItem(DECK_RECENT_KEY, JSON.stringify(Object.fromEntries(keep))); } catch (e) {}
+}
+// Zeitpunkt für „Zuletzt“: gemerkt oder – bei eigenen Decks ohne Eintrag – die Erstellzeit aus der ID (custom_<ms>)
+function deckRecentTime(id, r = deckRecent()) { const m = String(id).match(/^custom_(\d{12,})$/); return Math.max(r[id] || 0, m ? +m[1] : 0); }
+function deckFavs() { try { return new Set(JSON.parse(localStorage.getItem(DECK_FAV_KEY) || '[]')); } catch (e) { return new Set(); } }
+function deckFavToggle(id) {
+    const f = deckFavs(); if (f.has(id)) f.delete(id); else f.add(id);
+    try { localStorage.setItem(DECK_FAV_KEY, JSON.stringify([...f])); } catch (e) {}
+    return f.has(id);
+}
 const dbHero = () => CARDS[currentDeckBuilder.heroId];
 // CR 100.2c: Held ohne Talent – die Talent-Richtung mit den meisten Karten im Deck legt fest, Talente anderer Richtungen sind unzulässig
 function dbDeckSpec(hero) {
@@ -155,6 +171,7 @@ function openDeckBuilder(deck = null, asCopy = false) {
     DBF.cls = dbHero() ? dbHero().class : null;
     if (typeof coachReset === 'function') coachReset();
     document.getElementById("db-name").value = currentDeckBuilder.name;
+    dbFavSync();
     renderDBAll();
 }
 function renderDBAll() { renderDBHero(); renderDBPool(); renderDBDeck(); }
@@ -724,11 +741,24 @@ function dbSave() {
     if (i >= 0) list[i] = deck; else list.push(deck);
     if (!saveCustomDecks(list)) return null;
     if (typeof deckPing === 'function') deckPing(deck);
+    deckRecentTouch(deck.id);
     currentDeckBuilder.id = deck.id; currentDeckBuilder.name = name; document.getElementById('db-name').value = name;
     dbFlash(tr`„${name}“ gespeichert (${deck.cards.length} Karten)`);
     return deck;
 }
 document.getElementById("db-save-only-btn").onclick = () => dbSave();
+// Favorit (Stern neben dem Namen): ungespeichertes Deck wird dafür zuerst gespeichert
+function dbFavSync() {
+    const b = document.getElementById('db-fav-btn'); if (!b) return;
+    const on = !!currentDeckBuilder.id && deckFavs().has(currentDeckBuilder.id);
+    b.textContent = on ? '★' : '☆'; b.classList.toggle('on', on);
+    b.title = on ? tr('Favorit – nochmal tippen zum Entfernen') : tr('Als Favorit markieren (Deck-Übersicht → Favoriten)');
+}
+document.getElementById('db-fav-btn').onclick = () => {
+    if (!currentDeckBuilder.id && !dbSave()) return;
+    const on = deckFavToggle(currentDeckBuilder.id); dbFavSync();
+    dbFlash(on ? tr('Zu den Favoriten hinzugefügt') : tr('Aus den Favoriten entfernt'));
+};
 document.getElementById("db-save-btn").onclick = () => {
     if (!currentDeckBuilder.cards.length) { dbFlash(tr('Das Deck ist leer.')); return; }
     const d = dbSave(); if (!d) return;
@@ -1758,6 +1788,64 @@ function openDeckOverview(opts = {}) {
         el.onclick = () => { if (typeof sfx !== 'undefined') sfx.play('click'); folder = f.key; render(); };
         return el;
     };
+    // --- Filter: Kategorie (Zuletzt, Favoriten, eine Klasse, Weitere, Alle), Talent (bei Klasse), Fraktion, Suche ---
+    // Alle Decks: eigene (auch übernommene Turnier-Decks), Archiv-Decks, die man noch nicht hat, gesperrte Turnier-Listen
+    const ownIds = new Set(decks.map(d => d.id));
+    const pool = () => [...decks.map(d => ({ deck: d, kind: 'own' })),
+        ...archive.filter(d => !ownIds.has(d.id)).map(d => ({ deck: d, kind: 'arch' })),
+        ...order.flatMap(f => f.decks.filter(x => x.deck.locked).map(x => ({ deck: x.deck, kind: 'locked' })))];
+    const dHero = d => CARDS[d.hero] || null;
+    const dCls = d => { const h = dHero(d); return h ? heroClasses(h) : [d.class].filter(Boolean); };
+    const dFac = d => { const h = dHero(d); return (h && h.faction) || d.faction || ''; };
+    // Suchtext je Deck (einmal je Öffnen): Deckname, Held, Talent, Klasse (englisch + übersetzt), alle Kartennamen im Deck
+    const KEYS = new Map();
+    const dKey = d => {
+        let k = KEYS.get(d.id); if (k !== undefined) return k;
+        const h = dHero(d), cls = dCls(d);
+        k = [d.name, h ? h.name : d.heroName, h && h.talent, ...cls, ...cls.map(c => DB_CLASS_DE[c]),
+            ...(d.locked ? [d.text] : [...new Set(d.cards || [])].map(id => CARDS[id] && CARDS[id].name))].filter(Boolean).join('\n').toLowerCase();
+        KEYS.set(d.id, k); return k;
+    };
+    const RECENT_N = 12, rec = deckRecent(), favs = deckFavs();
+    const recentList = () => decks.map(d => ({ deck: d, kind: 'own', t: deckRecentTime(d.id, rec) })).filter(x => x.t > 0).sort((a, b) => b.t - a.t).slice(0, RECENT_N);
+    const favList = () => decks.filter(d => favs.has(d.id)).map(d => ({ deck: d, kind: 'own' }));
+    const flt = { cat: recentList().length ? 'recent' : 'all', spec: null, fac: null };
+    const catOk = (d, cat) => cat === 'other' ? !dCls(d).some(c => DB_CLASSES.includes(c)) : DB_CLASSES.includes(cat) ? dCls(d).includes(cat) : true;
+    // Mit Suche durchsucht „Zuletzt“/„Favoriten“ alle Decks (sonst fände man Karten nur in wenigen); eine Klasse oder „Weitere“ grenzt weiter ein
+    function ovList(q) {
+        const narrow = DB_CLASSES.includes(flt.cat) || flt.cat === 'other';
+        const base = !q && flt.cat === 'recent' ? recentList() : !q && flt.cat === 'fav' ? favList() : pool();
+        return base.filter(({ deck: d }) => (!narrow || catOk(d, flt.cat)) && (!narrow || !flt.spec || (dHero(d) || {}).talent === flt.spec)
+            && (!flt.fac || dFac(d) === flt.fac) && (!q || dKey(d).includes(q)));
+    }
+    const catName = c => c === 'recent' ? tr('Zuletzt') : c === 'fav' ? tr('Favoriten') : c === 'other' ? tr('Weitere Decks') : c === 'all' ? tr('Alle Decks') : DB_CLASS_DE[c] || c;
+    const ovTitle = (q, view) => (q ? tr`Suche „${esc(search.value.trim())}“` + (DB_CLASSES.includes(flt.cat) || flt.cat === 'other' ? ' · ' + esc(catName(flt.cat)) : '') : esc(catName(flt.cat)))
+        + (flt.spec && DB_CLASSES.includes(flt.cat) ? ' · ' + esc(flt.spec) : '') + (flt.fac ? ' · ' + esc(flt.fac === 'Alliance' ? tr('Allianz') : 'Horde') : '') + ` · ${tr`${view.length} Decks`}`;
+    const fbar = document.getElementById('deck-ov-filter');
+    function ovBar() {
+        fbar.innerHTML = ''; fbar.style.display = folder || opts.list ? 'none' : '';
+        if (folder || opts.list) return;
+        const grp = () => { const g = document.createElement('div'); g.className = 'db-hp-fgroup'; fbar.appendChild(g); return g; };
+        const btn = (g, cls, html, title, on, fn) => { const b = document.createElement('button'); b.className = 'db-hp-ico ' + cls + (on ? ' on' : ''); b.innerHTML = html; b.title = title; b.onclick = () => { if (typeof sfx !== 'undefined') sfx.play('click'); fn(); render(); }; g.appendChild(b); return b; };
+        const setCat = c => { flt.cat = c; flt.spec = null; };
+        const all = pool(), n = c => all.filter(x => catOk(x.deck, c)).length;
+        const g1 = grp();
+        btn(g1, 'db-hp-spec', esc(tr('Zuletzt')), tr`Zuletzt gespielte, erstellte oder geänderte Decks (bis ${RECENT_N})`, flt.cat === 'recent', () => setCat('recent'));
+        btn(g1, 'db-hp-spec', '★ ' + esc(tr('Favoriten')), tr`Im Deck-Builder mit ☆ markierte Decks (${favList().length})`, flt.cat === 'fav', () => setCat('fav'));
+        const g2 = grp();
+        DB_CLASSES.forEach(c => { const k = n(c), b = btn(g2, '', `<img src="${CLASS_ICONS[c]}" alt="">`, `${DB_CLASS_DE[c] || c} (${k})`, flt.cat === c, () => setCat(flt.cat === c ? 'all' : c)); if (!k) b.classList.add('empty'); });
+        const g3 = grp();
+        btn(g3, 'db-hp-spec', esc(tr('Weitere')), tr`Decks ohne eine der Klassen, z. B. neutrale Helden (${n('other')})`, flt.cat === 'other', () => setCat('other'));
+        btn(g3, 'db-hp-spec', esc(tr('Alle')), tr`Alle Decks (${all.length})`, flt.cat === 'all', () => setCat('all'));
+        if (DB_CLASSES.includes(flt.cat)) {                                                     // Talente der Klasse (wie bei der Heldenwahl im Deck-Builder)
+            const specs = [...new Set(all.filter(x => catOk(x.deck, flt.cat)).map(x => (dHero(x.deck) || {}).talent).filter(t => t && t !== 'Traitor'))].sort();
+            if (specs.length > 1) { const g = grp(); specs.forEach(sp => btn(g, 'db-hp-spec', esc(sp), sp, flt.spec === sp, () => { flt.spec = flt.spec === sp ? null : sp; })); }
+        }
+        const g4 = grp();
+        [['Alliance', tr('Allianz'), 'alliance'], ['Horde', 'Horde', 'horde']].forEach(([f, l, ic]) =>
+            btn(g4, 'db-hp-fac', `<img src="icons/cost/${ic}.png" alt=""><span>${esc(l)}</span>`, l, flt.fac === f, () => { flt.fac = flt.fac === f ? null : f; }));
+    }
+    search.placeholder = tr('Deck, Held, Talent oder Karte suchen…');
     const render = () => {
         grid.innerHTML = ''; grid.classList.toggle('in-folder', !!folder);
         const f = folder && folders[folder];
@@ -1804,31 +1892,50 @@ function openDeckOverview(opts = {}) {
             if (opts.list) {                                                                  // feste Deck-Listen (z. B. Roguelike-Gegner-Decks im Debug): [{ head, decks }]
                 opts.list.forEach(g => { if (g.head) head(esc(g.head)); g.decks.forEach(d => grid.appendChild(tile(d))); });
             } else {
-            if (own.length || opts.random || !pick) head(tr('Deine Decks'));
+            const q = search.value.trim().toLowerCase();
+            // Ohne Suche und Filter in „Alle“: wie bisher eigene Decks, Archiv- und Turnier-Ordner. Sonst eine flache, gefilterte Liste.
+            const flat = q || flt.fac || flt.cat !== 'all';
+            const view = flat ? ovList(q) : null;
+            if (!flat ? own.length || opts.random || !pick : true) head(flat ? ovTitle(q, view) : tr('Deine Decks'));
             if (opts.random) {
                 const r = document.createElement('div'); r.className = 'deck-tile special' + (opts.current === '' ? ' current' : ''); r.dataset.q = '';
                 r.innerHTML = tr('<div class="dbox-special">?</div><div class="deck-tile-name">Zufall</div><div class="deck-tile-sub">eigene & Turnier-Decks</div>');
                 r.onclick = () => choose(r, () => pick(null));
                 grid.appendChild(r);
             }
-            if (!pick) {
+            if (!pick) {                                                                      // „Neues Deck“ immer, in jeder Kategorie
                 const nb = document.createElement('div'); nb.className = 'deck-tile special'; nb.dataset.q = '';
                 nb.innerHTML = tr('<div class="dbox-special">+</div><div class="deck-tile-name">Neues Deck</div>');
                 nb.onclick = () => choose(nb, () => openDeckBuilder());
                 grid.appendChild(nb);
             }
-            own.forEach(d => grid.appendChild(tile(d)));
-            if (archive.length) grid.appendChild(archFolderTile());
-            if (order.length) { head(tr('Turnier-Decks')); order.forEach(f => grid.appendChild(folderTile(f))); }
+            if (!flat) {
+                own.forEach(d => grid.appendChild(tile(d)));
+                if (archive.length) grid.appendChild(archFolderTile());
+                if (order.length) { head(tr('Turnier-Decks')); order.forEach(f => grid.appendChild(folderTile(f))); }
+            } else {
+                const mk = x => x.kind === 'arch' ? archTile(x.deck) : x.kind === 'locked' ? lockedTile(x.deck) : tile(x.deck);
+                const groups = flt.cat === 'recent' && !q || flt.cat === 'fav' && !q ? [[null, view]]   // Zuletzt/Favoriten: eine Liste in ihrer Reihenfolge
+                    : [[null, view.filter(x => x.kind === 'own' && !isTourneyDeck(x.deck))],
+                       [tr('Turnier-Decks'), view.filter(x => x.kind === 'locked' || x.kind === 'own' && isTourneyDeck(x.deck))],
+                       [archName(), view.filter(x => x.kind === 'arch')]];
+                groups.forEach(([h, l]) => { if (!l.length) return; if (h) head(esc(h)); l.forEach(x => grid.appendChild(mk(x))); });
+                if (!view.length) grid.insertAdjacentHTML('beforeend', `<div class="deck-ov-none">${esc(
+                    flt.cat === 'fav' && !q ? tr('Noch keine Favoriten. Im Deck-Builder markierst du ein Deck mit ☆ neben dem Namen.')
+                    : flt.cat === 'recent' && !q ? tr('Noch keine zuletzt gespielten oder geänderten Decks.') : tr('Kein Deck passt zu Suche und Filter.'))}</div>`);
+            }
             }
         }
+        ovBar();
         // Gestaffeltes Einblenden
         grid.querySelectorAll('.deck-tile').forEach((t, i) => t.style.setProperty('--i', Math.min(i, 30)));
         grid.scrollTop = 0;
-        if (search.value) search.oninput();
+        if (opts.list && search.value) listFilter();
     };
-    // Suche nach Deck-, Helden- oder Klassenname (Ordner: wenn eines ihrer Decks passt)
-    search.oninput = () => { const q = search.value.trim().toLowerCase(); grid.querySelectorAll('.deck-tile').forEach(t => t.style.display = !q || !t.dataset.q || t.dataset.q.includes(q) ? '' : 'none'); };
+    // Suche: in Deck-Listen (opts.list) wie bisher über die Kacheln, sonst schlau über alle Decks (ovList) – kurz entprellt
+    const listFilter = () => { const q = search.value.trim().toLowerCase(); grid.querySelectorAll('.deck-tile').forEach(t => t.style.display = !q || !t.dataset.q || t.dataset.q.includes(q) ? '' : 'none'); };
+    let sTimer = 0;
+    search.oninput = () => { if (opts.list) { listFilter(); return; } clearTimeout(sTimer); sTimer = setTimeout(() => { folder = null; render(); }, 120); };
     render();
     // Die Box unter der Maus neigt sich ihr zu (--tx/--ty), angeklickt ploppt sie kurz auf
     grid.onpointermove = e => { const t = e.target.closest('.deck-tile'); if (!t) return; const r = t.getBoundingClientRect();

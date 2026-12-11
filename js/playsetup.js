@@ -492,13 +492,15 @@ function psCloseLobby() {
 }
 function psHost() { if (PS.mode === 'bonus') { PS.mode = 'duel'; psSave(); } netLobbyConnect();   // Bonus-Modi gibt es (noch) nicht online
     netModeSave(psNetSel()); netHost(); }
+// Deck-Übersicht „Zuletzt“: die Decks der menschlichen Spieler als gespielt merken (deckRecentTouch, features.js)
+function psTouchDecks(m) { if (typeof deckRecentTouch !== 'function') return; if (m.c1 !== 'cpu' && m.p) deckRecentTouch(m.p); if (m.c2 === 'human' && m.o) deckRecentTouch(m.o); }
 function psStartDuel() {
     const m = playSetup();
-    confirmLeaveGame(() => { closePlay(); document.getElementById('log-area').innerHTML = ''; initGame(m.p || null, m.o || null, { 1: m.c1, 2: m.c2 }); });
+    confirmLeaveGame(() => { closePlay(); psTouchDecks(m); document.getElementById('log-area').innerHTML = ''; initGame(m.p || null, m.o || null, { 1: m.c1, 2: m.c2 }); });
 }
 function psStartBonus(mode) {   // 'strand' | 'warsong' (initGame in main.js)
     const m = playSetup();
-    confirmLeaveGame(() => { closePlay(); document.getElementById('log-area').innerHTML = ''; initGame(m.p || null, m.o || null, { 1: m.c1, 2: m.c2 }, mode); });
+    confirmLeaveGame(() => { closePlay(); psTouchDecks(m); document.getElementById('log-area').innerHTML = ''; initGame(m.p || null, m.o || null, { 1: m.c1, 2: m.c2 }, mode); });
 }
 function psStartRaid() {
     const id = psEnc(); RAID_UI.raid = id; raidSave();
