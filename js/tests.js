@@ -5957,6 +5957,20 @@ function runRuleTests() {
         const end = g.rows.find(x => x.c === 'end' && /GAME OVER/.test(x.m));
         assert(end && /winner team boss · survivors P2 Majordomo/.test(end.m) && /P1 out/.test(end.m) && /P3 out/.test(end.m), 'Spielende-Zeile: ' + (end || {}).m);
     });
+    test(386, 'Deckbau: Tomb-Doppelklassen-Helden (Mistress Nesala, High Guardian Malosun) verbieten Talent-Karten jeder Art und erlauben Klassenkarten beider Klassen; Helden ohne Talent (Anaka) haben ihre Rasse – "Draenei Hero Required" passt, Garona zählt als Orc und Draenei', () => {
+        const ok = (h, id) => cardMatchesPlayer(CARDS[id], { hero: CARDS[h] }) && talentReqOk(CARDS[id], CARDS[h]);
+        // "Deckbuilding: You can't put [Horde], [Alliance], or Talent cards in your deck." – Typzeile "… Talent", "<Spec> Hero Required" (CR 100.2b), fettes "[Spec] Talent" (CR 100.2c)
+        for (const [h, id] of [[23007, 92], [23007, 133], [23005, 70], [23005, 88], [23006, 19036]]) assert(!ok(h, id), `${CARDS[h].name}: Talent ${CARDS[id].name} erlaubt`);
+        for (const h of [23004, 23005, 23006, 23007, 23008]) { const bad = Object.values(CARDS).find(c => !c.isToken && (c.talentCard || cardTalentSpec(c)) && ok(h, c.id)); assert(!bad, `${CARDS[h].name}: Talent ${bad && bad.name} erlaubt`); }
+        const plain = k => Object.values(CARDS).find(c => !c.isToken && c.type === 'Ability' && JSON.stringify(c.allowedClasses) === JSON.stringify([k]) && !c.talentCard && !cardTalentSpec(c) && !c.talentReq && !c.raceReq && !c.factionReq && c.faction !== 'Horde' && c.faction !== 'Alliance');
+        for (const [h, ks] of [[23005, ['Paladin', 'Priest']], [23007, ['Rogue', 'Warlock']]]) for (const k of ks) { const c = plain(k); assert(c && ok(h, c.id), `${CARDS[h].name}: [${k}]-Karte ${c && c.name} nicht erlaubt`); }
+        // Rescue the Survivors! "Draenei Hero Required": Anaka (Hero—Draenei Paladin, ohne Talent) wie Vakeron erlaubt, Auralyn (Human) nicht
+        assert(CARDS[21001].race === 'Draenei', 'Anaka: Rasse ' + CARDS[21001].race);
+        assert(ok(21001, 1297) && ok(6008, 1297), 'Rescue the Survivors!: Draenei-Held abgelehnt');
+        assert(!ok(20001, 1297), 'Rescue the Survivors!: Human-Held erlaubt');
+        const orc = Object.values(CARDS).find(c => !c.isToken && c.raceReq === 'Orc' && (!c.allowedClasses || !c.allowedClasses.length));
+        assert(CARDS[27014].race === 'Orc Draenei' && orc && ok(27014, orc.id), `Garona (Orc Draenei): ${orc && orc.name} (Orc Hero Required) abgelehnt`);
+    });
     return results;
 }
 

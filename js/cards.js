@@ -811,7 +811,11 @@ function applyOCR(map) {
         c.typeLine = tl; c.text = tx.replace(/ <p> /g, ' ');
         if (/Your hero has Cat Form/.test(tx)) c.catForm = true;
         if (/Your hero has Bear Form/.test(tx)) c.bearForm = true;
-        if (c.type === 'Hero') { const m = tl.match(/\(([^)]+)\)/); if (m) c.talent = m[1]; const r = tl.match(/Hero—(.+?) (?:Death Knight|\w+) \(/); if (r) c.race = r[1]; continue; }
+        if (c.type === 'Hero') { const m = tl.match(/\(([^)]+)\)/); if (m) c.talent = m[1]; const r = tl.match(/Hero—(.+?) (?:Death Knight|\w+) \(/); if (r) c.race = r[1];
+            // Helden ohne Talent ("Hero—Draenei Paladin, 29 Health", Sets ab Elements): Rasse = Typzeile ohne die Klasse (CR 206.1);
+            // sonst schlug "Draenei Hero Required" bei Anaka fehl. Nur gewöhnliche Helden mit bekannter Klasse (nicht Monster/Scourge/Dämonen).
+            else if (!c.race && c.class) { const t = (tl.match(/^Hero—([^,(]+)/) || [])[1]; const w = t ? t.trim() : ''; if (w.endsWith(' ' + c.class)) c.race = w.slice(0, -c.class.length - 1).trim() || undefined; }
+            continue; }
         if (c.type === 'Location') { c.limitTags = {}; continue; }                     // "Objective (5)" ist die Kapazität, kein Limit
         c.instant = /^Instant/.test(tl);
         c.talentCard = /\bTalent\b/.test(tl);

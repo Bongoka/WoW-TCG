@@ -1762,7 +1762,7 @@ function talentMixErr(hero, ids) { if (!hero || hero.talent) return null; const 
 // "<Race> Hero Required" / "<Faction> Hero Required" (Set 2/3)
 function heroReqOk(hero, card) {
     if (!card || !hero) return true;
-    if (card.raceReq && hero.race !== card.raceReq) return false;
+    if (card.raceReq && !(' ' + (hero.race || '') + ' ').includes(' ' + card.raceReq + ' ')) return false;   // Garona "Orc Draenei": beide Rassen (CR 206.1)
     if (card.factionReq && hero.faction !== card.factionReq) return false;
     if (card.loyalReq && hero.talent === 'Traitor') return false;                       // "Loyal Hero Required" (Set illidan): kein Traitor-Held
     if (card.classReq && !card.classReq.some(k => hasHeroClass(hero, k)) && !(card.scourgeOr && hero.scourge)) return false;   // "[Hunter], [Mage] … Hero Required", "Scourge or [Death Knight] Hero Required" (Sets scourgewar/icecrown)
