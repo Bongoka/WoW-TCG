@@ -1289,7 +1289,7 @@ const RESPOND_TEMPO = 0.6;function respondSpent(s, pid, a) {
 // Einzeln abschaltbar (Messung, welche Änderung wie viel bringt): AI_LEGACY[pid] = { start: true, … } – Merkmale: start
 // (Zugbeginn-Fenster), react (Zug-Vorausschau bei Reaktionen), tempo (Zugende), noHold (kein aiHoldValue in Antwort-Vergleichen),
 // half (halber Haltewert), reactive (Mana für Zugbeginn-Karten halten), cold (Everlasting Cold); Bewertung (ai.js): oppres
-// (gegnerische Ressourcen), handdelay (Handkarten nach Wartezeit), holddef (kleinere Haltewerte defensiver Instants), kwscale (Stealth je ATK, Untargetable anteilig wie bei Forge), lethalprot (Protectors in der Tödlich-Schwelle), plan (Deck-Plan aggro/control, aiDeckPlan), persona (Spielstile der CPU, AI_PERSONAS), readyw (alter fester Bonus für bereiten Helden/bereite Waffe), teamhelp (Raid/Dungeon: Protector über alle Angriffe des Zuges, Vortritt für den besseren Mitspieler-Protector, Mitspieler-Bewertung mit Hand, Ressourcen und Allies), reattack (Allies, die sich nach dem Angriff bereit machen: ATK 1,5-fach)
+// (gegnerische Ressourcen), handdelay (Handkarten nach Wartezeit), holddef (kleinere Haltewerte defensiver Instants), kwscale (Stealth je ATK, Untargetable anteilig wie bei Forge), lethalprot (Protectors in der Tödlich-Schwelle), plan (Deck-Plan aggro/control, aiDeckPlan), persona (Spielstile der CPU, AI_PERSONAS), readyw (alter fester Bonus für bereiten Helden/bereite Waffe), teamhelp (Raid/Dungeon: Protector über alle Angriffe des Zuges, Vortritt für den besseren Mitspieler-Protector, Mitspieler-Bewertung mit Hand, Ressourcen und Allies), reattack (Allies, die sich nach dem Angriff bereit machen: ATK 1,5-fach), reslethal (Ressource legen, wenn erst sie Lethal ermöglicht – nur in sonst verlorener Lage), strikeprev (kein Waffenschlag, wenn der Kampfgegner allen Schaden verhindert)
 const AI_LEGACY = { 1: false, 2: false };
 const aiOld = (pid, f) => AI_LEGACY[pid] === true || !!(AI_LEGACY[pid] && AI_LEGACY[pid][f]);
 function respondOptions(s, pid) {
@@ -3679,6 +3679,27 @@ function strikeOptions(s, pid) {
     if (cantStrike(s, pid)) return [];
     return p.hero.weapons.filter(w => !w.exhausted && !cantExhaust(s, w) && !(fx(w).noStrike && fx(w).noStrike(s, pid, w)) && (getReadyRes(p) >= strikeCost(s, p, w) || strikeAltFor(s, pid, w)));   // FX.noStrike: Blacksoul Polearm
 }
+// KI: Schlag vergeudet – der Kampfgegner verhindert den ganzen Kampfschaden des Helden (L34: Mother Misery schlug mit drei Waffen für 11
+// in Sardok zurück, Physical Resistance verhinderte alles; die Ressource fehlte danach). Die Schadensart legt die erste Waffe fest
+// (combatPacket). Geprüft wird in einer Kopie, weil manche Verhinderungen Zähler verbrauchen (cardfx2/7/10). Waffen mit eigener
+// Wirkung beim Zuschlagen ("When you strike …", Truesilver Champion) zählen nie als vergeudet. Ebenso: Verteidiger gegen Long-Range.
+function aiStrikeWasted(s, side, w) {
+    const b = s.battle; if (!b || !w || aiOld(side === 'A' ? b.apid : b.dpid, 'strikeprev')) return false;
+    if (w.id === 337 || /\bwhen(ever)? you strike\b/i.test((CARDS[w.id] || {}).text || '')) return false;
+    const me = findCharacter(s, side === 'A' ? b.att : b.def), foe = findCharacter(s, side === 'A' ? b.def : b.att);
+    if (!me || !foe || me.type !== 'Hero') return false;
+    if (side === 'D' && ((b.longRange && !auraAny(s, 'kwLose', foe, 'longRange')) || hasLongRange(s, foe))) return true;   // CR Glossar Long-Range: Verteidiger machen keinen Kampfschaden
+    const fw = findCharacter(s, side === 'A' ? b.strikeA : b.strikeD) || w;
+    const o = { combat: true, dt: auraAny(s, 'wdt', fw) || fw.dmgType || (fw.slot === 'Ranged' ? 'Ranged' : 'Melee'), weapon: fw.uid, weapons: [fw.uid] };
+    const sp = ctrlOf(s, me);
+    // unverhinderbar (wie dealDamage): Lionheart Helm, Annihilator / Hammer of the Naaru, Dousing the Flames, Surprise Attacks …
+    if (countCtrl(s, sp, 297) > 0 || hasTM(s, me, 'unprevOut') || fw.id === 312 || fw.id === 6226 || auraAny(s, 'unprev', me, foe, o)) return false;
+    if (isInvincible(s, foe) || hasTM(s, me, 'noCombatDmgOut') || hasTM(s, foe, 'noCombatDmgIn') || tms(s, me, 'noCombatDmgTo').some(m => m.uid === foe.uid)
+        || hasTM(s, me, 'noDmgOut') || tms(s, foe, 'noDtIn').some(m => dtHas(o, m.dt)) || hasTM(s, foe, 'preventAll')
+        || attachedTo(s, me.uid, 63).length || attachedTo(s, foe.uid, 63).length) return true;
+    const c = cloneState(s), big = 999, t = findCharacter(c, foe.uid), src = findCharacter(c, me.uid);
+    return auraSum(c, 'prevent', t, src, o, big) >= big;
+}
 // Schlag mit Waffen: nur der Held, nur genau jetzt (602.1 / 602.3)
 const ALLY_STRIKE = [];   // (s, Ally im Kampf, pid) => [Waffen-uid]: "You can strike with … while an ally … is attacking or defending"
 function askStrike(s, side) {
@@ -3698,6 +3719,7 @@ function askStrike(s, side) {
     // wenn erst er den Verteidiger zerstört bzw. den Helden besiegt (Detail-Log: Hypnotic Blade +1 ATK für 5 – danach blieb Psychic
     // Scream liegen; Netherbreath Spellblade, Blade of Wizardry …). Verteidigen (Gegnerzug) und günstige Schläge bleiben wie bisher.
     const aiStrike = w => {
+        if (aiStrikeWasted(s, side, w)) return -1;
         const watk = weaponAtk(s, w, ctx), cost = strikeCost(s, p, w), base = 10 + watk - cost * 0.5;
         if (side !== 'A' || watk >= cost || aiOld(pid, 'strikecost')) return base;
         const t = ctx.target, own = atkOf(s, c, ctx), left = t ? hpOf(s, t) - (t.damage || 0) : Infinity;
@@ -3739,7 +3761,7 @@ EK.strikeDo = (s, a, v) => {
                 const more = strikeOptions(s, pid).filter(x => x.slot === w.slot && x.uid !== w.uid && (!infW || !x.twoHanded) && ![b.strikeA, b.strikeA2, b.strikeD, b.strikeD2, ...((b.strikeMore || {}).A || []), ...((b.strikeMore || {}).D || [])].includes(x.uid));
                 if (more.length) {
                     const ctx = a.side === 'A' ? { attacking: true, target: findCharacter(s, b.def) } : { defending: true };
-                    const opts = more.map(x => ({ label: tr`Zweiter Schlag mit ${x.name} (+${weaponAtk(s, x, ctx)} ATK, Kosten ${strikeCost(s, p, x)})`, v: x.uid, ai: 10 + weaponAtk(s, x, ctx) - strikeCost(s, p, x) * 0.5 }));
+                    const opts = more.map(x => ({ label: tr`Zweiter Schlag mit ${x.name} (+${weaponAtk(s, x, ctx)} ATK, Kosten ${strikeCost(s, p, x)})`, v: x.uid, ai: aiStrikeWasted(s, a.side, x) ? -1 : 10 + weaponAtk(s, x, ctx) - strikeCost(s, p, x) * 0.5 }));
                     opts.push({ label: tr('Kein zweiter Schlag'), v: '__none', ai: 0 });
                     ask(s, { pid, prompt: tr('Dual Wield: Mit einer zweiten Nahkampfwaffe zuschlagen?'), src: 'Dual Wield', opts, k: 'E:strikeDo', a, keep: true });
                     return;

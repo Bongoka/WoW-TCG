@@ -5898,6 +5898,41 @@ function runRuleTests() {
         const gy = P(s, 1).graveyard.length; destroy(s, cp); process(s);
         assert(!P(s, 1).allies.includes(cp) && P(s, 1).graveyard.filter(x => x.id === a.id).length === 0 && P(s, 1).graveyard.length === gy, 'Token-Kopie liegt im Friedhof');
     });
+    // QA-Bericht L34 (Obliveron gegen Mother Misery): Zug 10 und 11 nachgestellt
+    const l34 = () => {
+        const nm = n => Object.values(CARDS).find(c => c.name === n && !c.isToken).id;
+        const s = freshH(6023, 6022, 2); s.turn = 11; s.lastTurnOf = { 1: 10, 2: 11 }; s.placedResource = false;
+        P(s, 1).hand = []; P(s, 2).hand = []; P(s, 1).resources = []; P(s, 2).resources = [];
+        res(s, 1, 5); P(s, 1).resources.forEach(r => { r.exhausted = true; }); res(s, 2, 5);
+        P(s, 1).hero.damage = 2; P(s, 2).hero.damage = 27;
+        const sard = [put(s, 1, 14110, { exhausted: true }), put(s, 1, 14110, { exhausted: true })]; put(s, 1, nm('Bazul, Herald of the Fel'));
+        put(s, 2, nm('Black Amnesty')); put(s, 2, nm('Edge of Oblivion')).counters = { atk1: 3 }; put(s, 2, nm('Sinister Revenge')).counters = { atk1: 4 }; put(s, 2, nm('Millennium Blade'));
+        for (const n of ['Arm Blade of Augelmir', "Kelen's Dagger of Escape", "Maimgor's Bite", 'Reclaimed Ashkandi']) hand(s, 2, nm(n));
+        P(s, 2).deck = Array(40).fill(nm('Black Amnesty'));                // nur billige Karten: die Ressourcen-Regel (wantResource) legt bei 5 keine mehr
+        refreshDisplay(s);
+        return { s, sard };
+    };
+    test(386, 'KI legt eine Ressource für Lethal (L34 Zug 11): Mother Misery mit 5 Ressourcen – Maimgor\'s Bite (4) + Schläge Sinister Revenge und Black Amnesty (je 1) = 26 gegen 23 Leben braucht die sechste; vorher 22 Schaden, Obliveron überlebte mit 1', () => {
+        const { s } = l34();
+        assert(!wantResource(s, P(s, 2)), 'Szenario: Ressourcen-Regel will schon von sich aus legen');
+        for (let i = 0; i < 8 && !s.gameOver && s.activePlayer === 2; i++) {
+            const d = searchBestAction(s, 2, 'normal'); if (!d || !d.action) break;
+            if (i === 0) assert(d.action.type === 'PLACE_RESOURCE', 'erste Aktion ist keine Ressource: ' + d.reason);
+            act(s, d.action, 2);
+        }
+        assert(s.gameOver && s.winner === 2, 'Lethal verpasst: Obliveron hat noch ' + hp(s, P(s, 1).hero) + ' Leben');
+    });
+    test(387, 'KI-Waffenschlag in Physical Resistance (L34 Zug 10): Mother Misery verteidigt gegen Sardok und schlägt nicht zurück (aller Nahkampfschaden verhindert) – gegen einen Ally ohne Resistenz schon', () => {
+        for (const resist of [true, false]) {
+            const { s, sard } = l34(); s.activePlayer = 1; s.lastTurnOf = { 1: 12, 2: 11 }; s.turn = 12;
+            P(s, 2).hero.weapons = P(s, 2).hero.weapons.filter(w => w.name !== 'Black Amnesty');   // ohne ihre Kraft "aus dem Kampf entfernen"
+            const a = resist ? sard[0] : put(s, 1, ctVanilla(2).id); a.exhausted = false;
+            const sd = EK.strikeDo; let v = null; EK.strikeDo = (s2, x, w) => { if (s2 === s && x.side === 'D' && v === null) v = w; return sd(s2, x, w); };
+            try { act(s, { type: 'ATTACK', attackerUid: a.uid, defenderUid: P(s, 2).hero.uid }, 1); } finally { EK.strikeDo = sd; }
+            if (resist) assert(v === '__none', 'schlägt in Sardok zurück: ' + v);
+            else assert(v && v !== '__none', 'schlägt gegen einen Ally ohne Resistenz nicht zurück: ' + v);
+        }
+    });
     return results;
 }
 
