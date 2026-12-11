@@ -145,7 +145,7 @@ FX[10034] = { slots: slotChar(tr('Ziel'), true), resolve: (s, it) => { it.attach
     on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid && c.attachedTo) trig(s, { id: 10034, k: 'go', a: { pid, uid: c.attachedTo } }); } },
     k: { go: (s, a) => { const t = findCharacter(s, a.uid); if (!t) return; const lt = (s.lastTurnOf || {})[ctrlOf(s, t)]; heroDmg(s, a.pid, a.uid, t.lastAtk11 && t.lastAtk11 === lt ? 1 : 2, 'Frost'); } } };
 FX[10035] = { engine: true };
-DRAW_REPLACE.push((s, p) => { if (p.spear9) return false; const o = getOpponent(s, p.id); if (!unattachedOngoing(o, 10035).some(c => active(s, c))) return false; q(s, { op: 'call', k: 'E:spear9', a: { pid: p.id } }); return true; });
+DRAW_REPLACE.push((s, p) => { if (p.spear9) return false; const o = getOpponent(s, p.id); if (!unattachedOngoing(o, 10035).some(c => active(s, c))) return false; q(s, { op: 'call', k: 'E:spear9', a: { pid: p.id, src: 'Ice Barbs' } }); return true; });
 FX[10036] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 10036, k: 'veins', a: { pid } }); } },
     k: { veins: (s, a) => { const o = foe(s, a.pid); ask(s, { pid: o.id, prompt: tr('Icy Veins: Welcher deiner Charaktere erhält 5 Frostschaden?'), src: 'Icy Veins', opts: partyOf(o).map(c => ({ label: targetLabel(s, c.uid, o.id), v: c.uid, ai: hpOf(s, c) - (c.damage || 0) - (c.type === 'Hero' ? 3 : 0) })), k: '10036:do', a }); },
         do: (s, a, v) => heroDmg(s, a.pid, v, 5, 'Frost') } };

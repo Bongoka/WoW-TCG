@@ -6038,6 +6038,45 @@ function runRuleTests() {
             else assert(v && v !== '__none', 'schlägt gegen einen Ally ohne Resistenz nicht zurück: ' + v);
         }
     });
+    test(394, 'Nutzer 11.12.2026: Dagger of Betrayal tauscht Ally und Dolch, Taste of Arcana gegen den ersten Ally angeboten, Gellrin vor dem Kampftod, Ice Barbs fragt unter eigenem Namen, KI legt Into the Maw of Madness zuerst', () => {
+        // Dagger of Betrayal: Ally wandert zu mir, der Dolch zum Gegner (changeControl kannte nur Allies)
+        { const s = fresh(); const w = put(s, 1, 11234); const al = put(s, 2, ctVanilla(2).id);
+          const a = getLegalActions(s, 1).find(x => x.type === 'ACTIVATE' && x.srcUid === w.uid); assert(a, 'Dolch nicht aktivierbar');
+          act(s, a, 1);
+          assert(P(s, 1).allies.includes(al) && P(s, 2).hero.weapons.includes(w) && !P(s, 1).hero.weapons.includes(w), 'Kein Tausch Ally ↔ Dolch'); }
+        // The Taste of Arcana: Mensch bekommt das Fenster gegen einen gegnerischen Ally (Ziel Held, nicht der Link)
+        { const s = fresh('alliance_mage', 'horde_warrior', 2); s.real = false; res(s, 1, 3); res(s, 2, 5); P(s, 1).hand = []; P(s, 2).hand = [];
+          hand(s, 1, 8039); hand(s, 2, ctVanilla(2).id); s.humans = [1]; s.stopAll = false;
+          applyAction(s, { type: 'PLAY_CARD', handIdx: 0, actorId: 2 }, true, 2);
+          assert(s.pending && s.pending.pid === 1 && s.chain.length === 1, 'Kein Antwortfenster gegen den Ally');
+          assert(respondOptions(s, 1).some(o => o.a.type === 'PLAY_CARD' && P(s, 1).hand[o.a.handIdx].id === 8039), 'Taste of Arcana nicht angeboten'); }
+        // Gellrin of the Gallows: stirbt im Kampf → Kraft wird vor dem Kampfschaden angeboten
+        { const s = fresh('horde_warrior', 'alliance_mage', 2); s.real = false; res(s, 2, 1, 353); const g = put(s, 1, 239);
+          const at = put(s, 2, Object.values(CARDS).find(c => c.type === 'Ally' && c.atk >= 3 && !c.text && c.faction === 'Alliance').id); s.humans = [1]; s.stopAll = false;
+          applyAction(s, { type: 'ATTACK', attackerUid: at.uid, defenderUid: g.uid }, true, 2);
+          assert(s.pending && s.pending.pid === 1 && P(s, 1).allies.includes(g), 'Gellrin starb ohne Antwortfenster');
+          assert(respondOptions(s, 1).some(o => o.a.type === 'ACTIVATE' && o.a.srcUid === g.uid), 'Gellrins Kraft nicht angeboten'); }
+        // Ice Barbs: Abfrage mit Quelle Ice Barbs (Bild/Text), nicht Ice Barbed Spear
+        { const s = fresh(); s.humans = [1]; res(s, 1, 2); put(s, 2, 10035); drawCards(s, P(s, 1), 1); process(s);
+          assert(s.pending && s.pending.src === 'Ice Barbs', 'Quelle: ' + (s.pending && s.pending.src)); }
+        // Into the Maw of Madness: wird beim Bezahlen zuerst erschöpft; die CPU zerstört sie im eigenen Zug erst danach
+        { const s = fresh(); P(s, 1).resources = []; res(s, 1, 2); res(s, 1, 1, 353); const mr = P(s, 1).resources[2];
+          const isMaw = a => a.type === 'COMPLETE_QUEST' && a.resIdx === 2;
+          assert(!getLegalActions(s, 1).some(isMaw), 'CPU zerstört die bereite Maw im eigenen Zug');
+          s.humans = [1]; assert(getLegalActions(s, 1).some(isMaw), 'Mensch darf Maw jederzeit abschließen'); s.humans = [];
+          payRes(P(s, 1), 1); assert(mr.exhausted && P(s, 1).resources.filter(r => r.exhausted).length === 1, 'Bezahlen erschöpft nicht zuerst die Maw');
+          assert(getLegalActions(s, 1).some(isMaw), 'CPU darf die erschöpfte Maw nicht abschließen'); }
+        // An Improper Burial: leuchtet erst ab drei Allies im Friedhof
+        { const s = fresh(); res(s, 1, 2); res(s, 1, 1, 5251); const r = P(s, 1).resources.find(x => x.card.id === 5251); P(s, 1).graveyard = [];
+          for (let i = 0; i < 2; i++) P(s, 1).graveyard.push(makeCardInst(ctVanilla(2).id, false, 1));
+          assert(questRewardIdle(s, 1, r), 'Burial leuchtet mit 2 Allies');
+          P(s, 1).graveyard.push(makeCardInst(ctVanilla(2).id, false, 1)); assert(!questRewardIdle(s, 1, r), 'Burial leuchtet mit 3 Allies nicht'); }
+        // Marlowe the Felsworn + Hovin (9 Leben): gegnerischer Held mit 9 Restleben −9 [Health] → stirbt ("this turn"-Marke auch am Helden)
+        { const s = newGameState(5013, deck('alliance_mage').cards, deck('horde_warrior').hero, deck('horde_warrior').cards);
+          s.turn = 6; s.activePlayer = 1; s.lastTurnOf = { 1: 6, 2: 5 }; s.placedResource = true; s.phase = 'main'; res(s, 1, 4); const h = put(s, 1, 3812); const o = P(s, 2).hero; o.damage = hpOf(s, o) - 9;
+          const a = getLegalActions(s, 1).find(x => x.type === 'ACTIVATE' && x.srcUid === P(s, 1).hero.uid && (x.targets || []).flat().includes(o.uid)); assert(a, 'Marlowe-Flip nicht aktivierbar');
+          act(s, a, 1); assert(s.gameOver && s.winner === 1 && P(s, 1).graveyard.includes(h), 'Gegner überlebt −9 [Health]: ' + hpOf(s, o) + '/' + o.damage); }
+    });
     AI_PERSONA_FORCE[1] = prevPersona[1]; AI_PERSONA_FORCE[2] = prevPersona[2];
     return results;
 }

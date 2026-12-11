@@ -667,8 +667,8 @@ FX[7227] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, {
 FX[7228] = { engine: true };
 DRAW_REPLACE.push((s, p) => { if (p.spear9) return false; const o = getOpponent(s, p.id); if (!o.hero.weapons.some(w => w.id === 7228 && active(s, w))) return false;
     q(s, { op: 'call', k: 'E:spear9', a: { pid: p.id } }); return true; });
-EK.spear9 = (s, a) => { const p = me(s, a.pid); if (getReadyRes(p) < 1) { L(s, tr`Ice Barbed Spear: ${p.hero.name} kann nicht bezahlen und zieht nicht.`, '', a.pid); return; }
-    ask(s, { pid: a.pid, prompt: tr('Ice Barbed Spear: (1) bezahlen, um eine Karte zu ziehen?'), src: 'Ice Barbed Spear', opts: [{ label: tr('(1) bezahlen und ziehen'), v: 1, ai: 1 }, { label: tr('Nicht ziehen'), v: 0, ai: 0 }], k: 'E:spear9Do', a }); };
+EK.spear9 = (s, a) => { const p = me(s, a.pid), n = a.src || 'Ice Barbed Spear'; if (getReadyRes(p) < 1) { L(s, tr`${n}: ${p.hero.name} kann nicht bezahlen und zieht nicht.`, '', a.pid); return; }   // auch Ice Barbs (a.src)
+    ask(s, { pid: a.pid, prompt: tr`${n}: (1) bezahlen, um eine Karte zu ziehen?`, src: n, opts: [{ label: tr('(1) bezahlen und ziehen'), v: 1, ai: 1 }, { label: tr('Nicht ziehen'), v: 0, ai: 0 }], k: 'E:spear9Do', a }); };
 EK.spear9Do = (s, a, v) => { const p = me(s, a.pid); if (!v || !payRes(p, 1)) return; p.spear9 = true; drawCards(s, p, 1); p.spear9 = false; };
 FX[7229] = { on: { dmg: (s, c, d, pid) => { const a = findCharacter(s, d.src); if (d.amt > 0 && a && isAllyLike(a) && ctrlOf(s, a) === pid && a.atkType === 'Holy') trig(s, { id: 7229, k: 'heal', a: { pid, src: a.uid, n: d.amt } }); } },
     k: { heal: (s, a) => { const h = heroOf(s, a.pid); if (findCharacter(s, a.src)) heal(s, a.src, h.uid, a.n); } } };

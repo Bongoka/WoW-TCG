@@ -510,7 +510,8 @@ FX[5249] = { questCond: (s, pid) => s.activePlayer === pid ? null : tr('Nur in d
     reward: (s, pid) => mustPick(s, pid, tr('Deep Sea Salvage: Karte aus deinem Friedhof oben auf dein Deck'), 'Deep Sea Salvage', me(s, pid).graveyard.map(c => c.uid), '5249:do', { pid }, u => (findCharacter(s, u) || {}).cost || 0),
     k: { do: (s, a, v) => { const l = gyCard(s, v); if (!l || gyLocked(s, l.pid)) return; const p = me(s, l.pid); p.graveyard.splice(p.graveyard.indexOf(l.c), 1); me(s, l.c.owner || l.pid).deck.push(deckId(l.c)); } } };
 FX[5250] = { reward: (s, pid) => { const p = me(s, pid); if (!p.deck.length) return; const id = p.deck.pop(); L(s, tr`Dr. Boom!: ${CARDS[id].name}`); putDamage(s, p.hero, CARDS[id].cost || 0); p.hand.push(makeCardInst(id, false, pid)); } };
-FX[5251] = { questExtra: (s, pid) => pickMany(s, pid, tr('An Improper Burial: Allies aus deinem Friedhof entfernen (beliebig viele)'), 'An Improper Burial', gyCands(s, pid, c => isAllyCard(c)), '5251:pay', { pid }),
+FX[5251] = { rewardIdle: (s, pid) => me(s, pid).graveyard.filter(c => isAllyCard(c)).length < 3,   // zieht erst ab drei entfernten Allies – sonst nicht leuchten
+    questExtra: (s, pid) => pickMany(s, pid, tr('An Improper Burial: Allies aus deinem Friedhof entfernen (beliebig viele)'), 'An Improper Burial', gyCands(s, pid, c => isAllyCard(c)), '5251:pay', { pid }),
     reward: (s, pid) => { const m = pes(s, pid, 'burial').pop(); if (m && m.v >= 3) drawCards(s, me(s, pid), Math.floor(m.v / 3)); },
     k: { pay: (s, a, list) => { let n = 0; (list || []).forEach(u => { if (gyCard(s, u)) { gyRemove(s, u); n++; } }); addPE(s, a.pid, { k: 'burial', v: n }); q(s, { op: 'call', k: 'E:questPay', a: {} }); } } };
 FX[5252] = { questCond: (s, pid) => s.activePlayer === pid ? null : tr('Nur in deinem Zug'),

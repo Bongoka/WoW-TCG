@@ -825,7 +825,7 @@ FX[11233] = { on: { resTurnedDown: (s, c, d, pid) => { if (isFoePid(s, pid, d.pi
 FX[11234] = { powers: [actPow('betray', tr('Gegner wählt einen Ally: Kontrolle tauschen'), { myTurn: true, canUse: (s, pid) => alliesOf(foe(s, pid)).length > 0 || tr('Gegner hat keinen Ally'),
     modes: (s, pid) => [{ label: tr('Gegner'), v: oppPid(s, pid), plFoe: true, ai: 3 }],
     resolve: (s, it) => { const o = me(s, it.mode); const l = alliesOf(o); if (!l.length) return; ask(s, { pid: o.id, prompt: tr('Dagger of Betrayal: Welchen Ally tauschst du gegen den Dolch?'), src: 'Dagger of Betrayal', opts: l.map(c => ({ label: c.name, v: c.uid, ai: -cardValue(s, c) })), k: '11234:swap', a: { pid: it.pl, opp: o.id, w: it.src } }); } })],
-    k: { swap: (s, a, v) => { const c = v && findCharacter(s, v), w = findCharacter(s, a.w); if (!c || !w) return; changeControl(s, c, a.pid); changeControl(s, w, a.opp); } } };
+    k: { swap: (s, a, v) => { const c = v && findCharacter(s, v), w = findCharacter(s, a.w); if (!c || !w) return; changeControl(s, c, a.pid); moveEquip(s, w, a.opp); } } };   // Waffe wandert per moveEquip (changeControl kennt nur Allies)
 FX[11235] = { enterCounters: { atk1: 5 }, on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 11235, k: 'tick', a: { uid: c.uid } }); } },
     k: { tick: (s, a) => { const c = findCharacter(s, a.uid); if (!c) return; removeCounter(s, c, 'atk1', 1); if (!((c.counters || {}).atk1 > 0)) destroy(s, c); } } };
 FX[11236] = { on: { attacks: (s, c, d, pid) => { if (d.att === heroOf(s, pid).uid) trig(s, { id: 11236, k: 'go', a: { pid, uid: c.uid } }); } },

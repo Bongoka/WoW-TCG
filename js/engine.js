@@ -394,6 +394,7 @@ function hpOf(s, c) {
         v += 10 * attachedTo(s, c.uid, 167).length;                                       // Rise to the Challenge
         v += auraSum(s, 'hp', c);
         for (const f of STAT_MODS) v += f(s, c, 'hp') || 0;
+        tms(s, c, 'hp').forEach(m => v += m.v);                                           // "Target hero … has -X [Health] this turn" (Marlowe, Nutzer 11.12.2026)
         return v;
     }
     v += auraSum(s, 'hp', c);                                                             // Dauereffekte (Set 2/3)
@@ -1334,12 +1335,20 @@ function respondOptions(s, pid) {
     // halten immer an, sonst reicht beim Reagieren "kaum schlechter als Passen" (die Bewertung ist nur eine Schätzung)
     const human = isHuman(s, pid), top = s.chain[s.chain.length - 1];
     const onLink = a => !!top && (a.targets || []).flat().some(u => u === top.id || (top.card && u === top.card.uid));
+    // Karten, die einen Link nur nebenbei unterbrechen (The Taste of Arcana: Schaden am Helden, dann "interrupt a card played by its
+    // controller unless he pays"): sie zielen auf den Helden, nicht auf den Link – die Bewertung sieht die Unterbrechung nicht (Nutzer 11.12.2026)
+    const taxVsLink = a => { if (!top || top.kind !== 'card' || !isFoePid(s, pid, top.pl) || a.type !== 'PLAY_CARD') return false;
+        const src = playSource(s, getPlayer(s, pid), a), f = src && FX[src.card.id]; return !!(f && f.taxVsLink) && (a.targets || []).flat().includes(getPlayer(s, top.pl).hero.uid); };
+    // Kräfte eines eigenen Allys, der beim Passen die Party verlässt (Gellrin of the Gallows: "Remove this ally from the game >>> …"
+    // als Reaktion, bevor er im Kampf stirbt): der Mensch entscheidet selbst – die Bewertung zog das Sterben oft vor (Nutzer 11.12.2026)
+    const doomed = human && moment === 'react' ? doomedSources(s, pid, acts) : null;
     const out = [];
     for (const a of acts) {
         let vNow = respondValue(s, pid, a, false);
-        if (vNow === null) continue;
+        if (doomed && a.type === 'ACTIVATE' && doomed.has(a.srcUid)) { out.push({ a, gain: vNow === null ? 0 : vNow - vPass }); continue; }
+        if (vNow === null) { if (human && moment === 'react' && taxVsLink(a)) out.push({ a, gain: 0 }); continue; }
         if (moment === 'end' && human) vNow += RESPOND_TEMPO * respondSpent(s, pid, a);
-        if (human && moment === 'react' && onLink(a)) { out.push({ a, gain: vNow - vPass }); continue; }
+        if (human && moment === 'react' && (onLink(a) || taxVsLink(a))) { out.push({ a, gain: vNow - vPass }); continue; }
         // Mensch: Haltewert der Handkarte zählt nicht; sonst kleine Toleranz (Schätzung) – aber keine Kraft ohne Wirkung
         // (Staff of the Ruins im Gegnerzug: "next ability this turn costs less" war 1,4 schlechter als Passen und wurde angeboten)
         if (vNow <= vPass + (human && moment === 'react' ? 0.5 - Math.max(1, respondHoldBonus(s, pid, a)) : 0.5)) continue;   // KI hier ohne Bonus
@@ -1361,6 +1370,15 @@ function respondOptions(s, pid) {
     }
     respondOfferOppTurn(s, pid, acts, out);
     return out.sort((x, y) => y.gain - x.gain);
+}
+// Eigene Allies mit aktivierbarer Kraft, die nach dem Passen (Kette/Kampf auflösen, Rest des Gegnerzugs wie respondValue) nicht mehr in der Party sind
+function doomedSources(s, pid, acts) {
+    const srcs = [...new Set(acts.filter(a => a.type === 'ACTIVATE').map(a => a.srcUid))].filter(u => { const l = locate(s, u); return l && l.zone === 'party' && l.pid === pid; });
+    if (!srcs.length) return null;
+    const c = cloneState(s); c.noHold = !aiOld(pid, 'noHold');
+    try { passPriority(c); process(c); autoResolve(c); } catch (e) { return null; }
+    const out = new Set(srcs.filter(u => { const l = locate(c, u); return !l || l.zone !== 'party' || l.pid !== pid; }));
+    return out.size ? out : null;
 }
 // Karten, deren Wirkung die Bewertung im Fenster nicht sieht (sie wirkt erst bei den Aktionen/Angriffen des Gegners) und die
 // VOR dieser Aktion wirken müssen, bietet das Spiel dem Menschen in jedem Fenster des gegnerischen Zugs an (Zugbeginn, nach jeder
@@ -1700,6 +1718,9 @@ function extraPayersBase(p) {
 function getReadyRes(p) { return p.resources.filter(r => !r.exhausted).length + extraPayers(p).length; }
 // first: Ressource(n), die zuerst erschöpft werden, falls bereit (Corki's Ransom bezahlt mit sich selbst – sie geht ohnehin auf die Hand;
 // Koo'zar bezahlt mit Ziel-Ressourcen, die er danach wieder bereit macht – CR 707.1d/e: Ziele vor den Kosten)
+// Into the Maw of Madness (353, 'Destroy this quest to complete it'): die CPU zerstört sie im eigenen Zug erst, wenn sie zum Bezahlen
+// erschöpft wurde – bereit zerstört wäre eine Ressource verschenkt (Nutzer 11.12.2026). Im Gegnerzug (Zugende) darf sie jederzeit.
+function aiHoldMaw(s, pid, r) { return r.card.id === 353 && !r.exhausted && s.activePlayer === pid && !isHuman(s, pid); }
 function payRes(p, n, first) {
     if (n <= 0) return true;
     if (getReadyRes(p) < n) return false;
@@ -1707,6 +1728,7 @@ function payRes(p, n, first) {
     for (const f of [].concat(first || [])) if (f && !f.exhausted && p.resources.includes(f) && paid < n) { f.exhausted = true; paid++; }   // CR 412.2: auch offene Ressourcen
     // Erst verdeckte Ressourcen, dann offene Quests, offene Locations zuletzt (ihre [Activate]-Kräfte brauchen sie bereit)
     const isLoc = r => r.card && r.card.type === 'Location';
+    for (const r of p.resources) if (!r.exhausted && r.faceUp && r.card && r.card.id === 353 && paid < n) { r.exhausted = true; paid++; }   // Into the Maw of Madness zuerst: wird danach zerstört
     for (const r of p.resources) if (!r.exhausted && !r.faceUp && paid < n) { r.exhausted = true; paid++; }
     for (const r of p.resources) if (!r.exhausted && !isLoc(r) && paid < n) { r.exhausted = true; paid++; }
     for (const r of p.resources) if (!r.exhausted && paid < n) { r.exhausted = true; paid++; }
@@ -3277,7 +3299,8 @@ function checkQuestCondition(s, p, r) {
 // auflösen, Warteschlange bis zur ersten Frage abarbeiten; keine Frage und kein Unterschied in Zonen/Effekten → bewirkt nichts.
 function questRewardIdle(s, pid, r) {
     // Zusatzkosten beim Abschließen (questExtra: "paid this way", Ally zerstören, Karten aufdecken …) bestimmen die Belohnung erst – nicht beurteilen
-    const f = FX[r.card.id]; if (!f || !f.reward || f.questExtra) return false;
+    const f = FX[r.card.id]; if (f && f.rewardIdle) return !!f.rewardIdle(s, pid);       // eigene Prüfung (An Improper Burial: unter 3 Allies im Friedhof)
+    if (!f || !f.reward || f.questExtra) return false;
     const fp = c => JSON.stringify([allPl(c).map(p => { const { stats, aiPlan, ...rest } = p; return rest; }), c.pe, c.delayed, c.waitTrig, c.chain.length, c.queue.length]);
     try {
         const c = cloneState(s), p = getPlayer(c, pid);
@@ -3996,7 +4019,7 @@ function getPriorityActions(s, pid) {
     gyPlayables(s, pid).forEach(c => { if (isInstantFor(s, p, c)) acts.push(...playVariants(s, pid, c, -1, true, c.uid)); });
     zonePlayables(s, pid).forEach(z => { if (isInstantFor(s, p, z.c)) acts.push(...playVariants(s, pid, z.c, -1, true, z.key, z.free)); });
     acts.push(...powerVariants(s, pid, true));
-    p.resources.forEach((r, i) => { if (r.faceUp && r.card.type === 'Quest' && !checkQuestCondition(s, p, r)) acts.push({ type: 'COMPLETE_QUEST', resIdx: i, actorId: pid, desc: `Quest: ${r.card.name}` }); });
+    p.resources.forEach((r, i) => { if (r.faceUp && r.card.type === 'Quest' && !checkQuestCondition(s, p, r) && !aiHoldMaw(s, pid, r)) acts.push({ type: 'COMPLETE_QUEST', resIdx: i, actorId: pid, desc: `Quest: ${r.card.name}` }); });
     if (OPP_QUEST.length && OPP_QUEST.some(f => f(s, pid))) foePids(s, pid).forEach(o => getPlayer(s, o).resources.forEach((r, i) => { if (r.faceUp && r.card.type === 'Quest' && !checkQuestCondition(s, p, r)) acts.push({ type: 'COMPLETE_QUEST', resIdx: i, qpid: o, actorId: pid, desc: `Quest: ${r.card.name}` }); }));
     questZoneList(s, pid).forEach(e => { if (!checkQuestCondition(s, p, { card: e.c, faceUp: true, zone: e.zone })) acts.push({ type: 'COMPLETE_QUEST_ZONE', uid: e.uid, actorId: pid, desc: `Quest: ${e.c.name}` }); });
     return acts;
@@ -4150,7 +4173,7 @@ function getLegalActions(s, pid) {
             vs.forEach(fu => { const k = c.id + '|' + fu; if (seen.has(k)) return; seen.add(k); acts.push({ type: 'PLACE_RESOURCE', handIdx: i, faceUp: fu, actorId: pid, desc: c.type === 'Quest' || c.type === 'Location' ? `${c.type === 'Quest' ? 'Quest' : 'Location'} ${c.name} ${fu ? tr('offen') : tr('verdeckt')}` : tr`Ressource: ${c.name}` }); });
         });
     }
-    p.resources.forEach((r, i) => { if (r.faceUp && r.card.type === 'Quest' && !checkQuestCondition(s, p, r)) acts.push({ type: 'COMPLETE_QUEST', resIdx: i, actorId: pid, desc: `Quest: ${r.card.name}` }); });
+    p.resources.forEach((r, i) => { if (r.faceUp && r.card.type === 'Quest' && !checkQuestCondition(s, p, r) && !aiHoldMaw(s, pid, r)) acts.push({ type: 'COMPLETE_QUEST', resIdx: i, actorId: pid, desc: `Quest: ${r.card.name}` }); });
     if (OPP_QUEST.length && OPP_QUEST.some(f => f(s, pid))) foePids(s, pid).forEach(o => getPlayer(s, o).resources.forEach((r, i) => { if (r.faceUp && r.card.type === 'Quest' && !checkQuestCondition(s, p, r)) acts.push({ type: 'COMPLETE_QUEST', resIdx: i, qpid: o, actorId: pid, desc: `Quest: ${r.card.name}` }); }));
     questZoneList(s, pid).forEach(e => { if (!checkQuestCondition(s, p, { card: e.c, faceUp: true, zone: e.zone })) acts.push({ type: 'COMPLETE_QUEST_ZONE', uid: e.uid, actorId: pid, desc: `Quest: ${e.c.name}` }); });
     const seen = new Set();

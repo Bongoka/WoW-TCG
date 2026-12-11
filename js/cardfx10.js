@@ -148,7 +148,7 @@ FX[8037] = { modes: () => [{ label: tr('X Feuerschaden an Ziel-Ally'), v: 1, ai:
     slots: (s, pid, c, ctx) => ctx.mode === 2 ? [{ label: tr`Waffe mit Kosten ${ctx.x == null ? 'X' : ctx.x}`, cands: targetCands(s, pid, { weapon: true, filter: w => ctx.x == null || (w.cost || 0) === ctx.x }), harm: true }] : slotAlly(tr('Ziel-Ally'), true)(s, pid),
     resolve: (s, it) => { const t = T1(s, it); if (!t) return; if (it.mode === 2) { if ((t.cost || 0) === (it.x || 0)) destroy(s, t); } else if (it.x > 0) heroDmg(s, it.pl, t.uid, it.x, 'Fire'); } };
 FX[8038] = { slots: slotAlly(tr('Ziel-Ally'), true), resolve: (s, it) => { const t = T(it)[0]; if (t) heroDmg(s, it.pl, t, hurtThisTurn(s, t) ? 6 : 2, 'Fire'); } };
-FX[8039] = { slots: slotChar(tr('Ziel'), true), resolve: (s, it) => { const t = T1(s, it); if (!t) return; heroDmg(s, it.pl, t.uid, 1, 'Arcane', { after: { k: '8039:tax', a: { pid: it.pl, hero: t.type === 'Hero' ? ctrlOf(s, t) : 0 } } }); },
+FX[8039] = { taxVsLink: true, slots: slotChar(tr('Ziel'), true), resolve: (s, it) => { const t = T1(s, it); if (!t) return; heroDmg(s, it.pl, t.uid, 1, 'Arcane', { after: { k: '8039:tax', a: { pid: it.pl, hero: t.type === 'Hero' ? ctrlOf(s, t) : 0 } } }); },
     k: { tax: (s, a) => { if (!a.hero || !(a.dealt > 0)) return; const l = (s.chain || []).filter(i => i.kind === 'card' && i.pl === a.hero).map(i => i.card.uid); mayPick(s, a.pid, tr('The Taste of Arcana: Karte des Gegners unterbrechen (außer er zahlt)?'), 'The Taste of Arcana', l, '8039:do', a, () => 3); },
         do: (s, a, v) => { if (v) taxInterrupt(s, v, a.dealt, 'The Taste of Arcana'); } } };
 FX[8040] = { slots: slotChar(tr('Ziel'), true), resolve: (s, it) => { const t = T1(s, it); if (t) addTM(t, { k: 'noDmgOut', turn: s.turn }); } };
