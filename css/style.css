@@ -1355,6 +1355,11 @@ body.side-open #side-tab { opacity: 0; pointer-events: none; }
 .deck-tile { --tx: 0; --ty: 0; position: relative; display: flex; flex-direction: column; align-items: center; cursor: pointer; padding: 6px 2px 6px; border-radius: 10px; min-width: 0;
     animation: deckTileIn .5s cubic-bezier(.2,1.25,.4,1) both; animation-delay: calc(var(--i, 0) * 22ms); -webkit-tap-highlight-color: transparent; }
 @keyframes deckTileIn { from { opacity: 0; transform: translateY(18px) scale(.9); } }
+/* Leistung: Kacheln außerhalb des sichtbaren Bereichs zeichnet der Browser nicht (content-visibility) – halbiert das erste Bild
+   beim Öffnen mit vielen Decks. overflow-clip-margin: die angehobene/geneigte Box, ihr Leuchten und der Schatten ragen über die
+   Kachel hinaus und dürfen nicht abgeschnitten werden. Im Ordner (Siegertreppe) nicht nötig. */
+#deck-overview-grid > .deck-tile { content-visibility: auto; contain-intrinsic-size: auto 120px auto 190px; overflow-clip-margin: 40px; }
+#deck-overview-modal { backdrop-filter: none; }                          /* Box deckt den ganzen Schirm deckend ab: Weichzeichner unsichtbar, kostet aber */
 .deck-tile::before { content: ''; position: absolute; inset: 4% 8% 18%; border-radius: 50%; background: radial-gradient(closest-side, var(--glow, rgba(201,168,76,.35)), transparent);
     opacity: 0; transform: scale(.7); transition: opacity .3s, transform .45s cubic-bezier(.34,1.56,.64,1); pointer-events: none; }
 .deck-tile:has(.alliance) { --glow: rgba(70,130,255,.5); } .deck-tile:has(.horde) { --glow: rgba(235,55,50,.5); }

@@ -1521,11 +1521,38 @@ importTourneyDecks();
 // --- DECK OVERVIEW ---
 // Jedes Deck als Deck-Box: vorne das Heldenbild, oben das Klassen-Icon, Farbe nach Fraktion des Helden.
 // Dieselbe Übersicht dient überall als Deck-Auswahl (openDeckOverview({ pick })): Test-Match, Online-Lobby, Deck-Builder „Laden“.
+// Heldenbild der Deck-Box: nur EIN Bild (die kleine Fassung reicht für das Bildfenster). Mehrere url() in background-image
+// lädt und malt der Browser alle – das waren je Box klein + normal + groß (1432 px), bei 100 Decks ~20 MB und spürbares Ruckeln.
+// Ersatzbild erst, wenn das erste nicht lädt: Probe je URL (einmal), dann alle Boxen mit dieser URL auf das nächste umstellen.
+const DBOX_IMG = new Map(), DBOX_CAND = {};                                          // URL → 'wait' | 'ok' | 'bad'; Held → Bildkandidaten
+const dboxUrl = u => `url("${u.replace(/'/g, '%27')}")`;                             // ' würde das style-Attribut beenden (Ta'zo)
+function dboxImg(list) {
+    for (const u of list) {
+        const s = DBOX_IMG.get(u); if (s === 'bad') continue;
+        if (!s && typeof Image !== 'undefined') dboxProbe(u, list);
+        return u;
+    }
+    return list[list.length - 1] || '';
+}
+function dboxProbe(u, list) {
+    DBOX_IMG.set(u, 'wait');
+    const im = new Image();
+    im.onload = () => DBOX_IMG.set(u, 'ok');
+    im.onerror = () => {
+        DBOX_IMG.set(u, 'bad'); if (typeof imgFailed === 'function') imgFailed(u);
+        const next = dboxImg(list); if (!next || next === u) return;
+        document.querySelectorAll('.dbox-art[data-img]').forEach(el => { if (el.dataset.img === u) { el.dataset.img = next; el.style.backgroundImage = dboxUrl(next); } });
+    };
+    im.src = u;
+}
 function deckBoxHTML(deck, size = '') {                                      // size: '' normal, true/'mini' klein, 'big' groß (Online-Lobby)
     const mini = size === true || size === 'mini';
     const hero = CARDS[deck.hero], cls = deck.class || (hero && hero.class) || '', fac = (deck.faction || (hero && hero.faction) || 'neutral').toLowerCase();
     // Heldenbild (klein, ohne Extended Art) im Bildfenster der Front, auf das Gesicht gezoomt (Ausschnitt wie beim Coach-Avatar, COACH_FACE)
-    const imgs = hero ? getImageCandidates(hero.id, 'ea').filter(u => !/\(EA\)\./.test(u)).slice(0, 3).map(u => `url("${u.replace(/'/g, '%27')}")`).join(', ') : '';   // ' würde das style-Attribut beenden (Ta'zo)
+    const ck = hero && `${hero.id}|${imgQ('hand')}|${useScans()}`;                  // je Held und Bild-Einstellung einmal (fehlende überspringt dboxImg)
+    const cand = hero && (DBOX_CAND[ck] = DBOX_CAND[ck] || getImageCandidates(hero.id, 'ea').filter(u => !/\(EA\)\./.test(u)));
+    const img = cand ? dboxImg(cand) : '';
+    const imgs = img ? dboxUrl(img) : '';
     let pos = 'background-size: cover; background-position: center 25%';
     const f = hero && typeof COACH_FACE !== 'undefined' && COACH_FACE[hero.id];
     if (f) {
@@ -1539,7 +1566,7 @@ function deckBoxHTML(deck, size = '') {                                      // 
     const seal = top ? `<i class="dbox-best ${top.tier}">★</i>` : '';
     // 3D-Box: Front (Klappe mit Klassen-Medaillon, Bildfenster, Kartenzahl, Glanz), rechte Seite, Deckel; darunter der Schatten
     return `<div class="dbox ${esc(fac)}${mini ? ' mini' : size === 'big' ? ' big' : ''}${top ? ' best' : ''}"><div class="dbox-3d">`
-        + `<div class="dbox-f dbox-front"><div class="dbox-art" style='background-image:${imgs}; ${pos}'></div>`
+        + `<div class="dbox-f dbox-front"><div class="dbox-art"${img ? ` data-img="${esc(img)}"` : ''} style='background-image:${imgs}; ${pos}'></div>`
         + `<div class="dbox-flap">${mini || !icon ? '' : `<span class="dbox-medal"><img src="${icon}" alt=""></span>`}</div>`
         + (mini || !hero || !hero.talent ? '' : `<span class="dbox-n">${esc(hero.talent)}</span>`) + seal + `<i class="dbox-gloss"></i></div>`   // Plättchen: Spezialisierung des Helden (z. B. Elemental)
         + `<div class="dbox-f dbox-side"></div><div class="dbox-f dbox-top">${mini || !icon ? '' : `<img src="${icon}" alt="">`}</div>`

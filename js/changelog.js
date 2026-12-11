@@ -99,6 +99,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-11', [
+            ["Deck-Übersicht deutlich flüssiger: jede Deck-Box lädt nur noch ein kleines Heldenbild (vorher drei, bis 1432 Pixel groß), Boxen außerhalb des Bildschirms werden nicht gezeichnet",
+             "Deck overview much smoother: each deck box now loads just one small hero image (previously three, up to 1432 pixels), boxes outside the screen are not drawn"],
             ["CPU gegen CPU: Simulationen und Deck-Rangliste nur noch mit vollständigen Decks (mindestens 60 Karten)",
              "CPU vs CPU: simulations and the deck ranking only use complete decks (at least 60 cards)"],
             ["Raid Molten Core: Die CPU-Raider zerstören bei Majordomo Executus jetzt seine Allies, statt endlos auf den Boss ohne Lebenspunkte einzuschlagen – so erwacht Ragnaros",
