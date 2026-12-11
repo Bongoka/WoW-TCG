@@ -7927,4 +7927,6 @@ var I18N_EN = {
     "Jaina's Staff: {0} aus dem Spiel entfernt.": "Jaina's Staff: {0} removed from the game.",
     "Jaina's Staff: {0} darf in diesem Zug gespielt werden.": "Jaina's Staff: {0} may be played this turn.",
     "Jaina's Staff: Kopie von {0} ohne Kosten spielen?": "Jaina's Staff: play a copy of {0} without paying its cost?",
+    "Anonyme Statistik": "Anonymous statistics",
+    "Um das Spiel zu verbessern, werden Partiestarts (Modus, Helden) und gespeicherte Decks (Held, Kartenliste) anonym übermittelt – ohne Namen, Kennung oder IP-Adresse.": "To improve the game, match starts (mode, heroes) and saved decks (hero, card list) are sent anonymously – without names, IDs or IP addresses.",
 };

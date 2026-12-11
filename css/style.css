@@ -1613,6 +1613,9 @@ body.mm-board-off #arena, body.mm-board-off #match-bg, body.mm-board-off #turn-b
 .opt-sub .opt-txt b { font-size: 15px; color: var(--text-dim); }
 .opt-sub + .opt-row:not(.opt-sub) { border-top: 1px solid rgba(201,168,76,.13); margin-top: 9px; }
 .opt-dim .opt-ctl { opacity: .4; }
+.opt-small { opacity: .75; }
+.opt-small .opt-txt b { font-size: 13px; }
+.opt-small .opt-txt p { font-size: 12px; }
 .opt-seg { display: flex; width: 100%; gap: 3px; padding: 3px; background: rgba(0,0,0,.45); border: 1px solid rgba(201,168,76,.3); border-radius: 8px; }
 .opt-seg button { flex: 1 1 0; min-width: 0; min-height: 46px; padding: 4px 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
     font: bold 15px/1.15 Georgia, serif; color: var(--text-dim); background: transparent; border: 0; border-radius: 6px; transition: background .15s, color .15s; }

@@ -32,7 +32,32 @@ function dlFor(s) {
         stamp: `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}` };
     DLOG.shown = 0; if (DLOG.panel) DLOG.panel.innerHTML = '';
     try { g.header = dlHeader(s); } catch (e) { g.header = 'header failed: ' + e.message; }
+    dlPing(s);
     return g;
+}
+// Meldet dem Betreiber anonym Partiestarts und gespeicherte Decks (server/pages/functions/ping.js -> lokaler Monitor).
+// Nur auf der echten Website (https, nicht lokal); auf einem Gerät abschalten: localStorage.setItem('wowtcgNoPing', '1').
+function wowPing(data) {
+    try {
+        if (typeof location === 'undefined' || location.protocol !== 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;
+        if (localStorage.getItem('wowtcgNoPing')) return;
+        fetch('/ping', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }).catch(() => {});
+    } catch (e) {}
+}
+function dlPing(s) {
+    if (!s.real || s.online && s.spectate) return;
+    const mode = s.raid ? 'Raid' : s.rl ? 'Roguelike' : s.online ? 'Online' : s.hotseat ? 'Hotseat' : !(s.humans || []).length ? 'CPU vs CPU' : 'gegen CPU';
+    try { wowPing({ kind: 'game', mode, heroes: allPl(s).map(p => p.hero.name + ((s.humans || []).includes(p.id) ? ' (Mensch)' : '')), lang: typeof LANG !== 'undefined' ? LANG : '' }); } catch (e) {}
+}
+const PING_DECKS = {};   // je Deck höchstens alle 10 Minuten melden (Speichern passiert oft)
+function deckPing(deck) {
+    try {
+        if (!deck || Date.now() - (PING_DECKS[deck.id] || 0) < 600000) return;
+        PING_DECKS[deck.id] = Date.now();
+        const n = {}; deck.cards.forEach(id => n[id] = (n[id] || 0) + 1);
+        const cards = Object.keys(n).map(id => `${n[id]}x ${(CARDS[id] || {}).name || id}`).sort((a, b) => a.slice(a.indexOf(' ')).localeCompare(b.slice(b.indexOf(' '))));
+        wowPing({ kind: 'deck', hero: (CARDS[deck.hero] || {}).name || deck.hero, name: deck.name, count: deck.cards.length, cards });
+    } catch (e) {}
 }
 function dlHeader(s) {
     const pl = allPl(s), ver = (typeof document !== 'undefined' && document.querySelector) ? ((document.querySelector('script[src*="engine.js"]') || {}).src || '').replace(/^.*\?v=/, '') : '';

@@ -723,6 +723,7 @@ function dbSave() {
     const i = list.findIndex(d => d.id === deck.id);
     if (i >= 0) list[i] = deck; else list.push(deck);
     if (!saveCustomDecks(list)) return null;
+    if (typeof deckPing === 'function') deckPing(deck);
     currentDeckBuilder.id = deck.id; currentDeckBuilder.name = name; document.getElementById('db-name').value = name;
     dbFlash(tr`„${name}“ gespeichert (${deck.cards.length} Karten)`);
     return deck;

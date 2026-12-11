@@ -101,6 +101,9 @@ function optItems() {
           btn: tr('Tipps zurücksetzen'), act: b => { optSet('wow_tcg_hint_seen', null); optSet(RES_HINT_OFF_KEY, null); b.textContent = tr('Erledigt ✓'); b.disabled = true; } },
         { tab: 'general', label: tr('Standardwerte'), desc: tr('Setzt alle Optionen zurück. Sprache, Decks, Spielstände und dein Online-Name bleiben erhalten.'),
           btn: tr('Alles zurücksetzen'), danger: true, act: b => optResetAll(b) },
+        // Anonyme Statistik (js/gamelog.js wowPing): klein am Ende, Standard an
+        { tab: 'general', small: true, label: tr('Anonyme Statistik'), desc: tr('Um das Spiel zu verbessern, werden Partiestarts (Modus, Helden) und gespeicherte Decks (Held, Kartenliste) anonym übermittelt – ohne Namen, Kennung oder IP-Adresse.'),
+          seg: onOff, get: () => optGet('wowtcgNoPing', null) ? '0' : '1', set: v => optSet('wowtcgNoPing', v === '1' ? null : '1') },
     ];
 }
 const OPT_TABS = () => [['game', tr('Spiel')], ['audio', tr('Audio')], ['view', tr('Darstellung')], ['general', tr('Allgemein')]];
@@ -138,7 +141,7 @@ function optRowHTML(it, i) {
         ctl = `<button type="button" class="opt-btn${it.danger ? ' danger' : ''}" data-i="${i}">${esc(it.btn)}</button>`;
     }
     if (it.hrPreview) return `<div class="opt-row opt-hr"><div class="opt-hr-l">${txt}<div class="opt-ctl">${ctl}</div></div>${optHrPreviewHTML()}</div>`;
-    return `<div class="opt-row${it.sub ? ' opt-sub' : ''}${it.dim && it.dim() ? ' opt-dim' : ''}">${txt}<div class="opt-ctl">${ctl}</div></div>`;
+    return `<div class="opt-row${it.sub ? ' opt-sub' : ''}${it.small ? ' opt-small' : ''}${it.dim && it.dim() ? ' opt-dim' : ''}">${txt}<div class="opt-ctl">${ctl}</div></div>`;
 }
 // High-Res-Vorschau rechts neben Text und Knöpfen: drei Fassungen derselben Karte übereinander (Lobotomize – Extended Art
 // und viel Text), sichtbar ist die gewählte – Umschalten blendet sofort über, ohne Scrollen
