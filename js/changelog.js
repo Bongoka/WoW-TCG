@@ -8,8 +8,8 @@
 // ============================================================================
 const CHANGELOG = {
     top: [
-        ['2026-12-11', "Neu: High-Res-Zoom – die große Zoom-Karte in 1432 Pixeln, als Extended Art oder normales Bild. Einschalten in den Optionen unter Darstellung, mit Vorschau zum Vergleichen",
-                       "New: high-res zoom – the large zoom card at 1432 pixels, as extended art or normal image. Turn it on in the options under Display, with a preview to compare"],
+        ['2026-12-11', "Neu: HD-Zoom – die große Zoom-Karte in HD (1432 Pixel), als normale Karte oder Extended Art. Einschalten in den Optionen unter Darstellung, mit Vorschau zum Vergleichen",
+                       "New: HD zoom – the large zoom card in HD (1432 pixels), as the normal card or extended art. Turn it on in the options under Display, with a preview to compare"],
         ['2026-12-09', "Neuer Spielmodus: Warsong Gulch – erobere die gegnerische Flagge mit einem Ally und halte sie bis zu deinem nächsten Zug. Wer zuerst 3 Siegpunkte hat, gewinnt; fällt dein Held, ist er wieder geheilt, aber deine Siegpunkte sind weg. Beide Battlegrounds stehen jetzt unter Spielen → Bonus",
                        "New game mode: Warsong Gulch – capture the enemy flag with an ally and hold it until your next turn. The first to 3 victory points wins; if your hero falls, it's healed but your victory points are gone. Both battlegrounds are now under Play → Bonus"],
         ['2026-12-09', "Neuer Spielmodus: Strand of the Ancients – das Battleground aus Scourgewar. Zwei Runden, jeder greift einmal mit Demolishern die Tore an, der andere verteidigt mit Kanonen; wer das gelbe Tor schneller knackt, holt mehr Siegpunkte. Im Spielen-Bildschirm",
@@ -103,8 +103,8 @@ const CHANGELOG = {
              "Options → General: “Anonymous statistics” – match starts and saved decks are sent anonymously to improve the game (no names, IDs or IP); can be turned off"],
             ["Optionen → Allgemein: „Partie-Logs senden“ – das Spielprotokoll geht nach jeder Partie und beim 🐞 anonym an den Entwickler, damit Fehler schneller gefunden werden (verdeckte Karten von Online-Gegnern bleiben verborgen); abschaltbar",
              "Options → General: “Send game logs” – after each game and when you press 🐞, the game log is sent anonymously to the developer so bugs are found faster (hidden cards of online opponents stay hidden); can be turned off"],
-            ["Neu: High-Res-Zoom (Optionen → Darstellung) – die große Zoom-Karte in 1432 Pixeln, als Extended Art oder normales Bild; die Vorschau daneben zeigt den Unterschied sofort. Für die Karten bis Icecrown (gut die Hälfte aller Karten), sonst bleibt das bisherige Bild",
-             "New: high-res zoom (Options → Display) – the large zoom card at 1432 pixels, as extended art or normal image; the preview next to it shows the difference right away. For the cards up to Icecrown (just over half of all cards), otherwise the current image stays"],
+            ["Neu: HD-Zoom (Optionen → Darstellung) – die große Zoom-Karte in HD (1432 Pixel), als normale Karte oder Extended Art; die Vorschau daneben zeigt den Unterschied sofort. Für die Karten bis Icecrown (gut die Hälfte aller Karten), sonst bleibt das bisherige Bild",
+             "New: HD zoom (Options → Display) – the large zoom card in HD (1432 pixels), as the normal card or extended art; the preview next to it shows the difference right away. For the cards up to Icecrown (just over half of all cards), otherwise the current image stays"],
             ["Valthak Spiritdrinker („Your hero can't be destroyed“): die CPU erkennt jetzt, dass sie erst Valthak zerstören muss – vorher hielt sie den Gegner mit 0 Leben für besiegt und spielte nichts mehr; Reincarnation wird dabei nicht mehr unnötig verbraucht",
              "Valthak Spiritdrinker (\"Your hero can't be destroyed\"): the CPU now knows it has to destroy Valthak first – before, it treated a hero at 0 health as beaten and stopped playing; Reincarnation is no longer used up needlessly"],
             ["Hesriana mit einem entfernten Ally mit Dauerwirkung (z. B. Steelsmith Joseph Carroll): Absturz beim Prüfen der Kosten behoben, die Wirkung gilt jetzt richtig",

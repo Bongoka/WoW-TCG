@@ -85,8 +85,8 @@ function optItems() {
         ...[['hand', tr('Handkarten')], ['field', tr('Spielfeld')], ['zoom', tr('Zoom-Karte')]].map(([area, label]) => (
             { tab: 'view', sub: true, label, seg: imgQ3, get: () => imgQ(area), set: v => { optSet(IMG_Q_KEYS[area], v); optRerenderImgs(); } })),
         // Nur die Zoom-Karte; die Vorschau darunter blendet beim Umschalten live zwischen den drei Fassungen um (keep: kein Neuzeichnen)
-        { tab: 'view', label: tr('High-Res-Zoom'), desc: tr('Die große Zoom-Karte in 1432 Pixeln: Extended Art oder normales Bild. Karten ohne High-Res-Bild zeigen weiter das bisherige Bild. Lädt pro Zoom etwa 300 KB.'),
-          seg: [['off', useScans() ? tr('Scan') : tr('Aus')], ['ea', 'Extended Art'], ['nr', tr('Normal')]], get: imgHr, hrPreview: true, keep: true,
+        { tab: 'view', label: tr('HD-Zoom'), desc: tr('Die große Zoom-Karte in HD (1432 Pixel), als normale Karte oder Extended Art. Karten ohne HD-Bild zeigen weiter das bisherige Bild. Lädt pro Zoom etwa 300 KB.'),
+          seg: [['off', useScans() ? tr('Scan') : tr('Aus')], ['nr', 'HD'], ['ea', 'HD Extended Art']], get: imgHr, hrPreview: true, keep: true,
           set: v => { optSet(IMG_HR_KEY, v === 'off' ? null : v); optHrShow(v); } },
         { tab: 'view', label: tr('Vibration'), desc: tr('Kurze Vibration beim Ausspielen, bei Treffern und Zerstörung.'), show: () => typeof hapticAvailable === 'function' && hapticAvailable(),
           seg: onOff, get: () => hapticOn() ? '1' : '0', set: v => { optSet(HAPTIC_KEY, v); if (v === '1') haptic('hit'); } },
@@ -151,7 +151,7 @@ const OPT_HR_CARD = 100;
 function optHrPreviewHTML() {
     const cur = imgHr(), first = l => l[0] || '';
     const layers = [['off', first(getImageCandidates(OPT_HR_CARD, 'full', imgQ('zoom'))), useScans() ? tr('Scan · 745 px') : tr('Bisheriges Bild')],
-        ['ea', first(hrCandidates(OPT_HR_CARD, 'ea')), tr('Extended Art · 1432 px')], ['nr', first(hrCandidates(OPT_HR_CARD, 'nr')), tr('Normal · 1432 px')]];
+        ['nr', first(hrCandidates(OPT_HR_CARD, 'nr')), 'HD · 1432 px'], ['ea', first(hrCandidates(OPT_HR_CARD, 'ea')), 'HD Extended Art · 1432 px']];
     return `<div class="opt-hrpv">${layers.map(([v, src, cap]) => `<figure data-v="${v}" class="${v === cur ? 'on' : ''}">${src ? `<img src="${esc(src)}" alt="" decoding="async">` : `<span>${esc(tr('nicht verfügbar'))}</span>`}<figcaption>${esc(cap)}</figcaption></figure>`).join('')}</div>`;
 }
 // Umschalten ohne Neuzeichnen der Seite: Knöpfe und Vorschau-Ebene direkt umstellen (Überblenden per opacity)
