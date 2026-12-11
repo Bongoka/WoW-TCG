@@ -29,6 +29,9 @@ function newRaidState(raidId, raiders, me = 0, opts = {}) {
         if (id > 2) s['p' + id] = createPlayerState(id, r.hero, r.cards);
         pids.push(id); s.raidSeat[id] = i + 1;
     });
+    // Erzwungener CPU-Stil (ai.js AI_PERSONA_FORCE): P1 gilt für alle Raider, P2 für den Boss – spielt der Mensch den Boss, ist
+    // Spieler 2 ein Raider und bekommt die P1-Wahl (bzw. einen zufälligen Stil) statt der P2-Wahl
+    if (bossMe && typeof aiPersonaForced === 'function' && aiPersonaForced() && s.p2.aiPlan) s.p2.aiPlan.persona = aiPickPersona(3, s.p2.aiPlan.style);
     s.pids = pids;                                                    // R200.4: der Boss beginnt, dann im Uhrzeigersinn
     s.team = {}; pids.forEach(i => { s.team[i] = i === B ? 'boss' : 'raid'; });
     s.teamLead = { raid: pids[1], boss: B };

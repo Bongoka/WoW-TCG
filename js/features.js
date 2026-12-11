@@ -1887,13 +1887,13 @@ function simPoolBroken() {
     list.forEach(w => { w.terminate(); if (w._rej) w._rej({ fatal: true, msg: 'beendet' }); });   // wartende Partien freigeben (kommen auf "retry")
 }
 // Eine Partie in einem Worker. Fehler in der Partie: { game: true } (Spiel überspringen), Ladefehler des Workers: { fatal: true }
-function simInWorker(w, a, b, legacy) {
+function simInWorker(w, a, b, legacy, persona) {
     return new Promise((res0, rej0) => {
         const resolve = v => { w._rej = null; res0(v); }, reject = v => { w._rej = null; rej0(v); };
         w._rej = reject;
         w.onmessage = e => e.data.error ? reject({ game: true, msg: e.data.error }) : resolve(e.data.res);
         w.onerror = ev => { ev.preventDefault(); reject({ fatal: true, msg: ev.message || 'Worker-Fehler' }); };
-        w.postMessage({ a, b, lang: LANG, legacy });
+        w.postMessage({ a, b, lang: LANG, legacy, persona: persona || null });
     });
 }
 
@@ -1966,6 +1966,8 @@ function simProgressUI(title) {
 // opts.onGame(deckA, deckB, res): nach jeder Partie (Live-Auswertung, z. B. Anzahlen-Optimierer im Deck-Builder);
 // opts.legacy: CPU-Merkmale aus (AI_LEGACY, siehe simulateOneGame), z. B. ohne Zug-Vorausschau beim Anzahlen-Optimierer.
 // opts.quiet: ohne Simulationsfenster und Auswertung – Fortschritt und Abbruch (SIM_STOP.req) regelt der Aufrufer.
+// Erzwungene CPU-Stile (Debug-Menü „Tests“, aiPersonaForced) gelten für den ganzen Lauf, wie sie beim Start gewählt sind – außer bei
+// opts.quiet (Anzahlen-Optimierer: normale CPU). Das Ergebnis trägt dann einen Hinweis (simPersonaNote), die Rückgabe persona.
 // Rückgabe: false, wenn schon eine Simulation läuft
 async function runSimulation(gamesPerMatchup, decks = GAME_DECKS, title = tr("CPU vs CPU – Deck-Simulation"), pairs = null, opts = {}) {
     if (SIM_STOP.running) { if (!SIM_STOP.quiet) simBadge().onclick(); showToast(tr('Es läuft schon eine Simulation.'), false, 3000); return false; }
@@ -1977,6 +1979,7 @@ async function runSimulation(gamesPerMatchup, decks = GAME_DECKS, title = tr("CP
 async function runSimulationInner(gamesPerMatchup, decks, title, pairs, opts = {}) {
     const nop = () => {};
     const ui = opts.quiet ? { step: nop, done: nop, t0: performance.now(), content: {}, progress: {}, eta: {}, bar: { style: {} } } : simProgressUI(title);
+    const persona = opts.quiet ? null : aiPersonaForced();
     if (opts.quiet) SIM_STOP.req = false;
     const cardStats = {}; let firstWins = 0, secondWins = 0, totalGames = 0, timeouts = 0;
     const factionStats = {}, classStats = {}, deckStats = {};
@@ -2026,7 +2029,7 @@ async function runSimulationInner(gamesPerMatchup, decks, title, pairs, opts = {
             let job;
             while (!SIM_POOL.failed && (job = takeJob())) {
                 let res;
-                try { res = await simInWorker(w, job[0], job[1], opts.legacy); }
+                try { res = await simInWorker(w, job[0], job[1], opts.legacy, persona); }
                 catch (e) {
                     if (e && e.fatal) { if (!SIM_POOL.failed) { console.warn('Simulations-Worker nicht nutzbar, weiter im Haupt-Thread:', e.msg); simPoolBroken(); oneCore(); } retry.push(job); return; }
                     console.error("Simulationsfehler:", e && e.msg || e); continue;
@@ -2038,7 +2041,7 @@ async function runSimulationInner(gamesPerMatchup, decks, title, pairs, opts = {
         let job;
         while ((job = takeJob())) {
             let res;
-            try { res = simulateOneGame(job[0], job[1], opts.legacy); } catch (e) { console.error("Simulationsfehler:", e); continue; }
+            try { res = simulateOneGame(job[0], job[1], opts.legacy, persona); } catch (e) { console.error("Simulationsfehler:", e); continue; }
             record(job[0], job[1], res);
             await simYield();
         }
@@ -2056,7 +2059,8 @@ async function runSimulationInner(gamesPerMatchup, decks, title, pairs, opts = {
         return h + `</table>`;
     };
     const sorted = o => Object.entries(o).sort((a, b) => (b[1].wins / b[1].games) - (a[1].wins / a[1].games));
-    let html = stopReason ? tr`<div style="color:#fbbf24;font-weight:bold;margin-bottom:8px;">⚠️ Abgebrochen (${esc(stopReason)}): ${totalGames} von ${totalPlanned} Spielen gespielt (${pct(totalGames, totalPlanned)}). Die Auswertung umfasst nur diese Spiele (gespielt wird in Runden – jede Paarung einmal pro Runde).</div>` : '';
+    let html = simPersonaNote(persona);
+    html += stopReason ? tr`<div style="color:#fbbf24;font-weight:bold;margin-bottom:8px;">⚠️ Abgebrochen (${esc(stopReason)}): ${totalGames} von ${totalPlanned} Spielen gespielt (${pct(totalGames, totalPlanned)}). Die Auswertung umfasst nur diese Spiele (gespielt wird in Runden – jede Paarung einmal pro Runde).</div>` : '';
     try {
     html += `<h3 style="color:var(--gold);">${tr('Startspieler-Winchance')}</h3>`;
     html += tr`<table><tr><th>Rolle</th><th>Siege</th><th>Winrate</th></tr><tr><td>Spieler 1 (beginnt)</td><td>${firstWins}</td><td style="color:#4ade80;font-weight:bold;">${pct(firstWins, totalGames)}</td></tr><tr><td>Spieler 2</td><td>${secondWins}</td><td style="color:#f87171;font-weight:bold;">${pct(secondWins, totalGames)}</td></tr><tr><td>Gesamt</td><td>${totalGames}</td><td>–</td></tr></table>`;
@@ -2072,11 +2076,17 @@ async function runSimulationInner(gamesPerMatchup, decks, title, pairs, opts = {
         const tab = o => sorted(o).map(([k, v]) => ({ name: k, games: v.games, wins: v.wins, wr: +(v.wins / v.games).toFixed(4) }));
         const A = analyzeCardStats(cardStats, Math.max(6, Math.floor(totalGames / 150)));
         simSaveFile(`${simStamp()}_${title.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40)}.json`, {
-            title, date: new Date().toISOString(), games: totalGames, planned: totalPlanned, gamesPerMatchup, stopped: stopReason || null, timeouts, secs: +secs,
+            title, date: new Date().toISOString(), ...(persona ? { persona } : {}), games: totalGames, planned: totalPlanned, gamesPerMatchup, stopped: stopReason || null, timeouts, secs: +secs,
             firstPlayer: { wins: firstWins, wr: +(firstWins / Math.max(1, totalGames)).toFixed(4) },
             decks: tab(deckStats), factions: tab(factionStats), classes: tab(classStats), cards: { byCost: A.byCost, quests: A.quests } });
     } catch (e) { console.warn('Auswertung nicht gespeichert:', e); }
-    return { stopped: !!stopReason, games: totalGames, ui };
+    return { stopped: !!stopReason, games: totalGames, ui, persona };
+}
+// Hinweis auf erzwungene CPU-Stile (Debug-Menü „Tests“): Simulationsergebnis und Deck-Rangliste sind dann nicht mit normalen Läufen vergleichbar
+function simPersonaNote(p) {
+    if (!p) return '';
+    const n = pid => esc(p[pid] || tr('Zufällig'));
+    return tr`<div style="color:#fbbf24;font-weight:bold;margin-bottom:8px;">⚠️ Erzwungener CPU-Stil – P1: ${n(1)}, P2: ${n(2)}. Nicht mit normalen Läufen vergleichbar (sonst wählt jede CPU zufällig einen zu ihrem Deck passenden Stil).</div>`;
 }
 // Turnier-Decks (js/tourneydecks.js) für die Simulation: direkt aus den Listen, unabhängig von "Deine Decks"
 function tourneySimDecks() {
@@ -2094,7 +2104,7 @@ async function runAllDecksSimulation(gamesPerMatchup) {
     const decks = drAllDecks(), nOwn = decks.filter(d => !String(d.id).startsWith('tourney_sim_')).length;
     const pr = {};
     const r = await runSimulation(gamesPerMatchup, decks, tr`Alle Decks (${nOwn} eigene + ${decks.length - nOwn} Turnier-Decks)`, null, { onGame: (a, b, res) => drPairAdd(pr, a, b, res) });
-    if (r && r.ui) drReport(r.ui, r.stopped ? null : drFromFullRun(decks, pr));
+    if (r && r.ui) drReport(r.ui, r.stopped ? null : drFromFullRun(decks, pr, r.persona));
 }
 
 // --- DECK-RANGLISTE (Winrate CPU gegen CPU) ---
@@ -2188,7 +2198,7 @@ function drPairAdd(pr, deckA, deckB, res) {
     p.g++; if ((res.winner === 1) === (a < b)) p.w++;
 }
 // Voller Lauf: Rangliste neu
-function drFromFullRun(decks, pr) {
+function drFromFullRun(decks, pr, persona) {
     const keys = [...new Set(decks.map(drKey).filter(Boolean))], out = {};
     for (const k of keys) {
         let s = 0, n = 0, g = 0, w = 0;
@@ -2196,7 +2206,7 @@ function drFromFullRun(decks, pr) {
         const d = decks.find(x => drKey(x) === k);
         if (n) out[k] = { name: d.name, g, w, wr: +((s + .5) / (n + 1)).toFixed(5), n: n + 1, h: drHash(d) };
     }
-    DR.data = { v: 1, field: keys.length, updated: new Date().toISOString(), source: tr('Alle Decks'), decks: out, pairs: pr };
+    DR.data = { v: 1, field: keys.length, updated: new Date().toISOString(), source: tr('Alle Decks'), ...(persona ? { persona } : {}), decks: out, pairs: pr };
     drStore(true);
     return { full: true, keys };
 }
@@ -2241,6 +2251,7 @@ async function runNewDecksSimulation(gamesPerOpp) {
         for (const k of freshKeys) { const p = drPairGet(pr, o, k); if (!p || !p.g) continue; x.wr = +((x.wr * x.n + p.w / p.g) / (x.n + 1)).toFixed(5); x.n++; x.g += p.g; x.w += p.w; }
     }
     Object.assign(data.pairs, pr);
+    if (r.persona) data.persona = r.persona;                                                  // Rangliste mit erzwungenem CPU-Stil: Hinweis bleibt bis zum nächsten vollen Lauf
     data.field = Object.keys(data.decks).length; data.updated = new Date().toISOString();
     drStore(true);
     drReport(r.ui, { keys: freshKeys });
@@ -2249,7 +2260,7 @@ async function runNewDecksSimulation(gamesPerOpp) {
 function drReport(ui, res) {
     if (!res) { ui.content.insertAdjacentHTML('afterbegin', tr`<div style="color:#fbbf24;margin-bottom:8px;">Deck-Rangliste nicht geändert (Lauf abgebrochen).</div>`); return; }
     const data = drLoad(), list = Object.entries(data.decks).sort((a, b) => b[1].wr - a[1].wr), best = drBest(), hi = new Set(res.full ? [] : res.keys);
-    let h = tr`<h3 style="color:var(--gold);">Deck-Rangliste (gegen alle ${list.length} Decks)</h3><div style="font-size:11px;color:var(--text-dim);margin-bottom:6px;">Winrate = Mittel der Winrates gegen jedes Deck. ★ Gold = Top ${Math.round(DR_TIERS[0][1] * 100)} %, Silber bis ${Math.round(DR_TIERS[1][1] * 100)} %, Bronze bis ${Math.round(DR_TIERS[2][1] * 100)} % – in den Deck-Boxen markiert. Gespeichert in reports/sim/deckstats.json.</div>`;
+    let h = simPersonaNote(data.persona) + tr`<h3 style="color:var(--gold);">Deck-Rangliste (gegen alle ${list.length} Decks)</h3><div style="font-size:11px;color:var(--text-dim);margin-bottom:6px;">Winrate = Mittel der Winrates gegen jedes Deck. ★ Gold = Top ${Math.round(DR_TIERS[0][1] * 100)} %, Silber bis ${Math.round(DR_TIERS[1][1] * 100)} %, Bronze bis ${Math.round(DR_TIERS[2][1] * 100)} % – in den Deck-Boxen markiert. Gespeichert in reports/sim/deckstats.json.</div>`;
     h += tr`<table><tr><th>#</th><th>Deck</th><th>Spiele</th><th>Siege</th><th>Winrate</th></tr>`;
     list.forEach(([k, e], i) => {
         const col = e.wr >= .5 ? '#4ade80' : '#f87171';
@@ -2443,6 +2454,15 @@ function testMatchDecks() {
         uiAskNumber(tr('Testmatch-Simulation'), tr`Wie viele Spiele? ${a.name} gegen ${b.name}, beide Reihenfolgen (Standard: 100)`, 100, 1,
             n => runSimulation(Math.ceil(n / 2), [], tr`Testmatch: ${a.name} vs ${b.name}`, [[a, b], [b, a]]).catch(e => console.error(e)));
     };
+    // Versteckt für Tests: CPU-Spielstil je Spieler erzwingen (ai.js AI_PERSONA_FORCE, gemerkt in localStorage) – gilt ab der
+    // nächsten Partie bzw. Simulation; Zufällig = normal (zum Deck passender Zufallsstil)
+    for (const pid of [1, 2]) {
+        const sel = document.getElementById('tm-persona-' + pid); if (!sel) continue;
+        sel.innerHTML = `<option value="">${esc(tr('Zufällig'))}</option>` + Object.keys(AI_PERSONAS).map(k => `<option value="${k}">${k}</option>`).join('');
+        const mark = () => { sel.style.borderColor = sel.value ? '#fbbf24' : ''; };
+        sel.value = AI_PERSONA_FORCE[pid] || ''; mark();
+        sel.onchange = () => { aiPersonaForceSet(pid, sel.value); mark(); };
+    }
 })();
 
 // --- DECK-SICHERUNG: eigene Decks liegen im localStorage des Browsers (je Gerät und Adresse).

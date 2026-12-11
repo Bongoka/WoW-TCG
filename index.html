@@ -116,6 +116,10 @@
                 <label>Dein Deck<button id="tm-deck-p" type="button"></button></label>
                 <label>Gegner-Deck<button id="tm-deck-o" type="button"></button></label>
                 <div class="tm-btns"><button id="tm-play">Spielen</button><button id="tm-sim" title="CPU vs CPU nur mit diesen beiden Decks (beide Reihenfolgen)">Simulieren</button></div>
+                <div style="display:flex;gap:4px;" title="Spielstil der CPU erzwingen – gilt ab der nächsten Partie und für alle Simulationen hier. Raid/Dungeon: P1 = alle CPU-Raider, P2 = Boss. Zufällig = normal.">
+                    <label style="flex:1;min-width:0;">CPU-Stil P1<select id="tm-persona-1"></select></label>
+                    <label style="flex:1;min-width:0;">CPU-Stil P2<select id="tm-persona-2"></select></label>
+                </div>
             </div>
 
             <button id="btn-simulate" title="Alle deine eigenen Decks spielen gegeneinander (ohne Turnier-Decks)">CPU vs CPU Simulation</button>
