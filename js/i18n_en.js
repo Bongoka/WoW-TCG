@@ -2426,6 +2426,7 @@ var I18N_EN = {
     "Laden": "Load",
     "Gespeichertes Deck aus der Deck-Übersicht laden": "Load a saved deck from the deck overview",
     "Du brauchst mindestens zwei eigene Decks.": "You need at least two of your own decks.",
+    "Du brauchst mindestens zwei eigene Decks mit 60 Karten.": "You need at least two of your own decks with 60 cards.",
     "Wie viele Spiele pro Deck-Paar? ({0} eigene Decks = {1} Paarungen; Standard: 3)": "How many games per deck pair? ({0} own decks = {1} pairings; default: 3)",
     "CPU vs CPU – eigene Decks ({0})": "CPU vs CPU – own decks ({0})",
     "Alle deine eigenen Decks spielen gegeneinander (ohne Turnier-Decks)": "All your own decks play against each other (without tournament decks)",

@@ -594,7 +594,7 @@ async function optStart() {
     const ids = Object.keys(counts).map(Number);
     const max = ids.map(id => CARDS[id].unlimited ? Math.max(4, counts[id]) : 4);    // höchstens 4 Kopien, Unlimited wie bisher oder 4
     // Gegner: Varianten untereinander und – jede zweite Partie – die Turnier-Decks (nicht nur auf Spiegelmatches optimieren)
-    const opps = (typeof TOURNEY_DECKS !== 'undefined' ? tourneySimDecks() : []).map((d, j) => ({ ...d, _o: j }));
+    const opps = (typeof TOURNEY_DECKS !== 'undefined' ? tourneySimDecks().filter(simDeckOk) : []).map((d, j) => ({ ...d, _o: j }));
     const m = optCreate(ids, ids.map(id => counts[id]), max, 60, opps.length);
     Object.assign(OPT, { on: true, m, sig: optSig(), token: OPT.token + 1, t0: performance.now(), hist: [], finished: false, val: null });
     OPT.sum = optSummary(m, 24);
@@ -2088,6 +2088,15 @@ function simPersonaNote(p) {
     const n = pid => esc(p[pid] || tr('Zufällig'));
     return tr`<div style="color:#fbbf24;font-weight:bold;margin-bottom:8px;">⚠️ Erzwungener CPU-Stil – P1: ${n(1)}, P2: ${n(2)}. Nicht mit normalen Läufen vergleichbar (sonst wählt jede CPU zufällig einen zu ihrem Deck passenden Stil).</div>`;
 }
+// CPU-vs-CPU-Simulation und Deck-Rangliste nur mit vollständigen Decks (mind. 60 Karten ohne Held, CR-Deckbau)
+const SIM_MIN_CARDS = 60;
+const simDeckOk = d => !!(d && Array.isArray(d.cards) && d.cards.length >= SIM_MIN_CARDS);
+// Rangliste: Schlüssel der Decks, die zu klein sind (eigene und Turnier-Listen) – bleiben trotz alter Daten unsichtbar
+function drShortKeys() {
+    const out = new Set();
+    try { for (const d of [...loadCustomDecks().filter(d => d && CARDS[d.hero] && d.cards && !isTourneyDeck(d)), ...Object.values(drTourney())]) if (!simDeckOk(d)) { const k = drKey(d); if (k) out.add(k); } } catch (e) {}
+    return out;
+}
 // Turnier-Decks (js/tourneydecks.js) für die Simulation: direkt aus den Listen, unabhängig von "Deine Decks"
 function tourneySimDecks() {
     const shortEvent = e => e.replace(/World Championship[^,]*, [^0-9]*(\d{4})/, 'Worlds $1').replace(/DMF: ([^,]+), [^0-9]*(\d{4})/, 'DMF $1 $2');
@@ -2173,7 +2182,7 @@ function drEntry(d, data = drLoad()) {
 function drBest() {
     const data = drLoad();
     if (DR.bestRev !== DR.rev || !DR.best) {
-        const list = Object.entries(data.decks).sort((a, b) => b[1].wr - a[1].wr);
+        const short = drShortKeys(), list = Object.entries(data.decks).filter(([k]) => !short.has(k)).sort((a, b) => b[1].wr - a[1].wr);
         const tierOf = i => DR_TIERS.find(t => i < Math.ceil(list.length * t[1]));
         DR.best = new Map(list.slice(0, Math.ceil(list.length * DR_TOP)).map(([k], i) => [k, { rank: i + 1, tier: tierOf(i) }])); DR.bestRev = DR.rev;
     }
@@ -2181,14 +2190,14 @@ function drBest() {
 }
 // Für die Deck-Box: { rank, wr } bei einem Top-Deck, sonst null
 function deckTopInfo(d) {
-    try { const e = drEntry(d); if (!e) return null; const r = drBest().get(drKey(d)); return r ? { rank: r.rank, tier: r.tier[0], wr: e.wr } : null; } catch (err) { return null; }
+    try { if (!simDeckOk(d)) return null; const e = drEntry(d); if (!e) return null; const r = drBest().get(drKey(d)); return r ? { rank: r.rank, tier: r.tier[0], wr: e.wr } : null; } catch (err) { return null; }
 }
 // Alle Decks des Felds: eigene (ohne übernommene Turnier-Decks) und alle spielbaren Turnier-Listen.
 // Doppelte IDs (gleiche ID, andere Liste – kommt in alten Deck-Listen vor) nur einmal, sonst wäre das Deck jedes Mal „neu“.
 function drAllDecks() {
     const own = loadCustomDecks().filter(d => d && CARDS[d.hero] && d.cards && d.cards.length && !isTourneyDeck(d));
     const seen = new Set();
-    return [...own, ...tourneySimDecks()].filter(d => { const k = drKey(d) || d.id; if (seen.has(k)) return false; seen.add(k); return true; });
+    return [...own, ...tourneySimDecks()].filter(simDeckOk).filter(d => { const k = drKey(d) || d.id; if (seen.has(k)) return false; seen.add(k); return true; });
 }
 const drPairKey = (a, b) => a < b ? a + '|' + b : b + '|' + a;
 function drPairGet(pairs, a, b) { const p = pairs[drPairKey(a, b)]; return p && (a < b ? p : { g: p.g, w: p.g - p.w }); }
@@ -2259,7 +2268,7 @@ async function runNewDecksSimulation(gamesPerOpp) {
 // Rangliste unter die Auswertung des Laufs (neue Decks hervorgehoben)
 function drReport(ui, res) {
     if (!res) { ui.content.insertAdjacentHTML('afterbegin', tr`<div style="color:#fbbf24;margin-bottom:8px;">Deck-Rangliste nicht geändert (Lauf abgebrochen).</div>`); return; }
-    const data = drLoad(), list = Object.entries(data.decks).sort((a, b) => b[1].wr - a[1].wr), best = drBest(), hi = new Set(res.full ? [] : res.keys);
+    const short = drShortKeys(), data = drLoad(), list = Object.entries(data.decks).filter(([k]) => !short.has(k)).sort((a, b) => b[1].wr - a[1].wr), best = drBest(), hi = new Set(res.full ? [] : res.keys);
     let h = simPersonaNote(data.persona) + tr`<h3 style="color:var(--gold);">Deck-Rangliste (gegen alle ${list.length} Decks)</h3><div style="font-size:11px;color:var(--text-dim);margin-bottom:6px;">Winrate = Mittel der Winrates gegen jedes Deck. ★ Gold = Top ${Math.round(DR_TIERS[0][1] * 100)} %, Silber bis ${Math.round(DR_TIERS[1][1] * 100)} %, Bronze bis ${Math.round(DR_TIERS[2][1] * 100)} % – in den Deck-Boxen markiert. Gespeichert in reports/sim/deckstats.json.</div>`;
     h += tr`<table><tr><th>#</th><th>Deck</th><th>Spiele</th><th>Siege</th><th>Winrate</th></tr>`;
     list.forEach(([k, e], i) => {
@@ -2293,7 +2302,7 @@ function simSaveFile(name, obj) {
 function simStamp() { const d = new Date(), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}`; }
 if (typeof window !== 'undefined' && typeof fetch === 'function') setTimeout(drSyncFromFile, 0);
 async function runTourneySimulation(gamesPerMatchup) {
-    const decks = tourneySimDecks();
+    const decks = tourneySimDecks().filter(simDeckOk);
     await runSimulation(gamesPerMatchup, decks, tr`Turnierdeck-Simulation (${decks.length} Decks)`);
 }
 

@@ -833,18 +833,18 @@ function bootGame() {
     const simRun = async (fn) => { try { await fn(); } catch (e) { console.error(e); document.getElementById("sim-content").innerHTML = tr`<div style="color:#f87171;">Fehler: ${esc(e.message)}</div>`; } };
     // Alle eigenen Decks (ohne Turnier-Decks) gegeneinander, jede Paarung in beiden Reihenfolgen
     document.getElementById("btn-simulate").onclick = () => {
-        const decks = loadCustomDecks().filter(d => d && CARDS[d.hero] && d.cards && d.cards.length && !isTourneyDeck(d));
-        if (decks.length < 2) { showToast(tr('Du brauchst mindestens zwei eigene Decks.'), false, 3000); return; }
+        const decks = loadCustomDecks().filter(d => d && CARDS[d.hero] && simDeckOk(d) && !isTourneyDeck(d));
+        if (decks.length < 2) { showToast(tr('Du brauchst mindestens zwei eigene Decks mit 60 Karten.'), false, 3000); return; }
         uiAskNumber(tr('CPU vs CPU Simulation'), tr`Wie viele Spiele pro Deck-Paar? (${decks.length} eigene Decks = ${decks.length * decks.length} Paarungen; Standard: 3)`, 3, 1,
             n => simRun(() => runSimulation(n, decks, tr`CPU vs CPU – eigene Decks (${decks.length})`)));
     };
     document.getElementById("btn-simulate-tourney").onclick = () => {
-        const n0 = tourneySimDecks().length;
+        const n0 = tourneySimDecks().filter(simDeckOk).length;
         uiAskNumber(tr('Turnierdeck-Simulation'), tr`Wie viele Spiele pro Deck-Paar? (${n0} Decks = ${n0 * n0} Paarungen; Standard: 1)`, 1, 1, n => simRun(() => runTourneySimulation(n)));
     };
     const allBtn = document.getElementById("btn-simulate-alldecks");
     if (allBtn) allBtn.onclick = () => {
-        const n0 = loadCustomDecks().filter(d => d && CARDS[d.hero] && d.cards && d.cards.length && !isTourneyDeck(d)).length + tourneySimDecks().length;
+        const n0 = drAllDecks().length;
         const askFull = () => uiAskNumber(tr('Alle Decks'), tr`Wie viele Spiele pro Deck-Paar? (${n0} Decks = ${n0 * n0} Paarungen; Standard: 1)`, 1, 1, n => simRun(() => runAllDecksSimulation(n)));
         const askNew = () => uiAskNumber(tr('Neue Decks einordnen'), tr('Wie viele Spiele gegen jedes Deck im Feld? (beide Reihenfolgen; Standard: 4)'), 4, 2, n => simRun(() => runNewDecksSimulation(n)));
         // Gibt es schon eine Rangliste: komplett neu oder nur die Decks, die noch nicht (oder in alter Fassung) drinstehen

@@ -99,6 +99,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-11', [
+            ["CPU gegen CPU: Simulationen und Deck-Rangliste nur noch mit vollständigen Decks (mindestens 60 Karten)",
+             "CPU vs CPU: simulations and the deck ranking only use complete decks (at least 60 cards)"],
             ["Raid Molten Core: Die CPU-Raider zerstören bei Majordomo Executus jetzt seine Allies, statt endlos auf den Boss ohne Lebenspunkte einzuschlagen – so erwacht Ragnaros",
              "Molten Core raid: against Majordomo Executus the CPU raiders now destroy his allies instead of endlessly hitting the boss who has no health – so Ragnaros awakens"],
             ["CPU gegen Xia, Queen of Suffering: Die CPU spielt wieder Allies aus, statt aus Angst vor Xias Flip (Kontrolle über einen Ally) mit freiem Mana zu passen",
