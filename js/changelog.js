@@ -99,6 +99,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-11', [
+            ["Optionen → Darstellung aufgeräumt: HD-Zoom mit 3D-Vorschaukarte ganz oben, neu „Gebrauchsspuren“ (abgenutzte Karten aus), Spielfeld-Größe mit Regler und Beispiel-Spielfeld; die Spielfeld-Größe passt sich jetzt automatisch dem Fenster an",
+             "Options → Display tidied up: HD zoom with a 3D preview card at the top, new “Wear and tear” (turn off worn-looking cards), board size with slider and sample board; board size now adapts to your window automatically"],
             ["Optionen → Allgemein: „Anonyme Statistik“ – Partiestarts und gespeicherte Decks werden anonym übermittelt, um das Spiel zu verbessern (ohne Namen, Kennung oder IP); abschaltbar",
              "Options → General: “Anonymous statistics” – match starts and saved decks are sent anonymously to improve the game (no names, IDs or IP); can be turned off"],
             ["Optionen → Allgemein: „Partie-Logs senden“ – das Spielprotokoll geht nach jeder Partie und beim 🐞 anonym an den Entwickler, damit Fehler schneller gefunden werden (verdeckte Karten von Online-Gegnern bleiben verborgen); abschaltbar",

@@ -137,7 +137,7 @@
         face.appendChild(el('div', 'cfx-glare'));
 
         // Damage Mask
-        if (card.hasDamageMask && !opts.noDamage) {
+        if (card.hasDamageMask && !opts.noDamage && (typeof dmgOn !== 'function' || dmgOn())) {   // Optionen → Gebrauchsspuren
             const mask = document.createElement("img");
             const maskNum = card.maskId || 1;
             const maskPaths = [

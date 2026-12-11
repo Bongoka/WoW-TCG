@@ -1636,6 +1636,22 @@ body.mm-board-off #arena, body.mm-board-off #match-bg, body.mm-board-off #turn-b
 .opt-hrpv figcaption { position: absolute; left: 50%; bottom: -22px; transform: translateX(-50%); white-space: nowrap; font: bold 13px Georgia, serif; color: var(--gold-light); }
 @media (max-width: 640px) { .opt-row.opt-hr { flex-direction: row; align-items: center; } .opt-hrpv { height: min(40vh, 260px); } }
 .opt-range { width: 100%; display: flex; align-items: center; gap: 12px; }
+/* Gebrauchsspuren in der HD-Zoom-Zeile (unter den HD-Knöpfen) und als Maske über der Vorschaukarte (kurzes Überblenden per opacity) */
+.opt-ctl2 { width: 100%; display: flex; flex-direction: column; gap: 6px; }
+.opt-join { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; border-top: 1px solid rgba(201,168,76,.13); }
+.opt-join .opt-ctl { width: 100%; max-width: 380px; justify-content: flex-start; }
+.opt-hrpv .opt-hrdmg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; box-shadow: none; border-radius: 4.5%/3.2%; opacity: 0; transition: opacity .25s; pointer-events: none; }
+.opt-hrglare { position: absolute; inset: 0; border-radius: 4.5%/3.2%; pointer-events: none; opacity: 0; mix-blend-mode: soft-light;
+    background: radial-gradient(farthest-corner circle at var(--mx, 50%) var(--my, 50%), rgba(255,255,255,.45), transparent 55%); }
+.opt-hrpv.dmg .opt-hrdmg { opacity: .7; }   /* dezent: Kratzer und abgestoßene Ecken (damaged4), nicht voll */
+/* Spielfeld-Größe am Beispiel-Spielfeld: Ebene sperrt das Spielfeld, Feld mit Regler oben in der Mitte */
+#opt-bt { position: fixed; inset: 0; z-index: 99100; font-family: Georgia, 'Times New Roman', serif; }
+#opt-bt .opt-bt-box { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); width: min(460px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 6px; padding: 12px 18px 14px;
+    background: rgba(12,9,5,.92); border: 1px solid rgba(201,168,76,.45); border-radius: 10px; box-shadow: 0 6px 24px rgba(0,0,0,.7); }
+#opt-bt b { font-size: 17px; color: var(--gold-light); text-align: center; }
+.opt-bt-btns { display: flex; gap: 10px; }
+.opt-bt-btns .opt-btn { flex: 1; }
+.opt-bt-done { color: #1d1306; background: linear-gradient(180deg, #e6c56a, #a57e2d); border-color: #f3d98a; }
 .opt-range output { min-width: 58px; text-align: right; font: bold 16px Georgia, serif; color: var(--gold-light); }
 .opt-range input[type=range] { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 46px; margin: 0; background: transparent; cursor: pointer; --p: 50%; }
 .opt-range input[type=range]::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; border: 1px solid rgba(0,0,0,.7); background: linear-gradient(90deg, #c9a84c var(--p), rgba(255,255,255,.13) var(--p)); }

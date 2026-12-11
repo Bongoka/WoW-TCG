@@ -18,9 +18,16 @@ const UI = {
 // Skaliert alle Karten und Abstände des Spiels über --ui-scale; die Kartengrößen selbst stehen als px-Werte auf :root,
 // damit JS-Messungen (getComputedStyle) fertige Zahlen lesen. Menü und Fenster bleiben unverändert.
 const UI_ZOOM_KEY = 'wow_tcg_ui_zoom', UI_ZOOM_MIN = 50, UI_ZOOM_MAX = 150;
-function uiZoom() { try { const v = +localStorage.getItem(UI_ZOOM_KEY); return v >= UI_ZOOM_MIN && v <= UI_ZOOM_MAX ? v : 100; } catch (e) { return 100; } }
+function uiZoom() { try { const v = +localStorage.getItem(UI_ZOOM_KEY); return v >= UI_ZOOM_MIN && v <= UI_ZOOM_MAX ? v : uiZoomDefault(); } catch (e) { return uiZoomDefault(); } }
+// Ohne eigene Einstellung passend zum Fenster: Bezug 2048 × 1034 CSS-Pixel (1440p mit 125 % Browser-Zoom) = 114 %.
+// Nie unter 100 % (kleine Fenster, Tablets, Hochformat wie bisher), höchstens 140 %.
+function uiZoomDefault() { const r = Math.min(innerWidth / 1796, innerHeight / 907); return r > 0 ? Math.max(100, Math.min(140, Math.round(r * 100))) : 100; }
+function uiZoomAuto() { try { const v = +localStorage.getItem(UI_ZOOM_KEY); return !(v >= UI_ZOOM_MIN && v <= UI_ZOOM_MAX); } catch (e) { return true; } }
 // UI_DIM: dieselben Werte als Zahlen für JS – getComputedStyle(…).getPropertyValue erzwang in render jedes Mal eine Stil-Neuberechnung
 const UI_DIM = { s: 1, fw: 150, hw: 140 };
+// Einmalig nach dem Update (12/2026): gespeicherte Spielfeld-Größe löschen, damit alle die automatische Größe bekommen;
+// was danach eingestellt wird, bleibt
+try { if (!localStorage.getItem('wow_tcg_ui_zoom_auto1')) { localStorage.removeItem(UI_ZOOM_KEY); localStorage.setItem('wow_tcg_ui_zoom_auto1', '1'); } } catch (e) {}
 function applyUiZoom() {
     const s = uiZoom() / 100, st = document.documentElement.style;
     st.setProperty('--ui-scale', s);

@@ -99,7 +99,7 @@ function mmEscape() {
     else if (MM.el.classList.contains('has-game') && G && !G.gameOver) mmHide();
 }
 // Partie pausiert, solange das Hauptmenü offen ist (Online-Partien laufen weiter)
-function mmGamePaused() { return mmVisible() && !!G && !G.gameOver && !G.online; }
+function mmGamePaused() { return (mmVisible() || (typeof OPTS !== 'undefined' && !!OPTS.bt)) && !!G && !G.gameOver && !G.online; }   // OPTS.bt: Spielfeld-Größe am Spielfeld (options.js)
 function mmVisible() { return !!(MM.el && MM.el.style.display !== 'none' && !MM.el.classList.contains('out')); }
 // Klick: kurzer Druck-Effekt + Lichtpuls an der Klickstelle, dann die Aktion
 function mmAction(btn, a, e) {

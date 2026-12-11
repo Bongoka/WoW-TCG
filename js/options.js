@@ -13,10 +13,13 @@ function cpuDifficulty() { const d = optGet(DIFF_KEY, 'hard'); return ['easy', '
 // Bildschirm während einer Partie anlassen (main.js wakeUpdate); Standard an
 const WAKE_KEY = 'wow_tcg_wake';
 const wakeOn = () => optGet(WAKE_KEY, '1') !== '0';
+// Gebrauchsspuren (Damage-Masken, renderer.js): Standard an; aus = alle Karten sauber (nur Optik, der Spielzustand bleibt gleich)
+const DMG_KEY = 'wow_tcg_damage_fx';
+const dmgOn = () => optGet(DMG_KEY, '1') !== '0';
 // Alle Schlüssel, die „Alles zurücksetzen“ löscht (Sprache, Decks, Spielstände und Online-Name bleiben)
 const OPT_RESET_KEYS = [DIFF_KEY, 'wow_tcg_cpu_speed', 'wow_tcg_auto_end_turn', 'wow_tcg_prio_manual', 'wow_tcg_mulligan_mode', 'wow_tcg_rules_text',
     'wow_tcg_res_hint_off', 'wow_tcg_muted', 'wow_tcg_vol_music', 'wow_tcg_vol_fx', 'wow_tcg_bg_mute', 'wow_tcg_spellfx', 'wow_tcg_ui_zoom',
-    'wow_tcg_img_style', 'wow_tcg_img_q_hand', 'wow_tcg_img_q_field', 'wow_tcg_img_q_zoom', 'wow_tcg_img_hr', 'wow_tcg_vibrate', 'wow_tcg_mp_popups', WAKE_KEY];
+    'wow_tcg_img_style', 'wow_tcg_img_q_hand', 'wow_tcg_img_q_field', 'wow_tcg_img_q_zoom', 'wow_tcg_img_hr', 'wow_tcg_vibrate', 'wow_tcg_mp_popups', WAKE_KEY, DMG_KEY];
 
 function optRerenderImgs() { if (G) render(); const db = document.getElementById('deck-builder-modal'); if (db && db.style.display === 'flex' && typeof renderDBAll === 'function') renderDBAll(); }
 function optSetMuted(m) {
@@ -73,26 +76,34 @@ function optItems() {
           done: () => sfx.play('click') },                                                   // Probeton beim Loslassen
         { tab: 'audio', label: tr('Im Hintergrund stumm'), desc: tr('Kein Ton, solange das Spiel nicht zu sehen ist – anderer Tab, andere App oder Bildschirm aus.'),
           seg: onOff, get: () => bgMuteOn() ? '1' : '0', set: v => { optSet(BG_MUTE_KEY, v); sfx.setFxVol(); } },
-        // ---------------------------------------------------------------- Darstellung
-        { tab: 'view', label: tr('Oberflächen-Stil'), desc: tr('Classic: die Optik der alten offiziellen Website von 2007. Gespielt wird genau gleich.'),
-          seg: [['modern', 'Modern'], ['classic', 'Classic']], get: () => clOn() ? 'classic' : 'modern', set: v => { if ((v === 'classic') !== clOn()) clToggle(); } },
-        { tab: 'view', label: tr('Zauber-Effekte'), desc: tr('Animationen von Zaubern, Fähigkeiten und Angriffen auf dem Spielfeld (die Sounds bleiben). Aus spart Akku auf Tablets und Handys.'),
-          seg: onOff, get: () => SPX.on ? '1' : '0', set: v => { SPX.on = v === '1'; optSet('wow_tcg_spellfx', v); } },
-        { tab: 'view', label: tr('Spielfeld-Größe'), desc: tr('Größe der Karten und Abstände auf dem Spielfeld.'),
-          range: [UI_ZOOM_MIN, UI_ZOOM_MAX, ' %'], get: uiZoom, live: v => optApplyZoom(v, false), set: v => optApplyZoom(v, true) },
+        // ---------------------------------------------------------------- Darstellung (Wichtigstes zuerst)
+        // Kartenqualität ganz oben: HD-Zoom mit Vorschaukarte rechts; der Gebrauchsspuren-Schalter (join) steht in derselben Zeile
+        // und legt die Maske sofort über die Vorschau (keep: kein Neuzeichnen, Überblenden per opacity)
+        { tab: 'view', key: 'hr', label: tr('HD-Zoom'), desc: tr('Die große Zoom-Karte in HD (1432 Pixel), als normale Karte oder Extended Art. Karten ohne HD-Bild zeigen weiter das bisherige Bild. Lädt pro Zoom etwa 300 KB.'),
+          seg: [['off', useScans() ? tr('Scan') : tr('Aus')], ['nr', 'HD'], ['ea', 'HD Extended Art']], get: imgHr, hrPreview: true, keep: true,
+          set: v => { optSet(IMG_HR_KEY, v === 'off' ? null : v); optHrShow(v); } },
+        { tab: 'view', key: 'dmg', join: true, label: tr('Gebrauchsspuren'), desc: tr('Manche Karten sehen abgegriffen aus – Kratzer, Knicke und Schmutz wie bei viel gespielten echten Karten. Aus: alle Karten sauber.'),
+          seg: onOff, get: () => dmgOn() ? '1' : '0', keep: true, set: v => { optSet(DMG_KEY, v === '1' ? null : '0'); optDmgShow(v); optRerenderImgs(); } },
+        // Spielfeld-Größe: kurz ein Beispiel-Spielfeld zeigen, dort mit Regler einstellen, „Fertig“ führt zurück (optBoardTest)
+        { tab: 'view', label: tr('Spielfeld-Größe'), desc: tr('Größe der Karten und Abstände auf dem Spielfeld. Zum Einstellen öffnet sich kurz ein Beispiel-Spielfeld.') + ' ' + tr`Jetzt: ${uiZoom()} %` + (uiZoomAuto() ? ' ' + tr('(automatisch passend zum Fenster)') : ''),
+          range: [UI_ZOOM_MIN, UI_ZOOM_MAX, ' %'], get: uiZoom, live: v => optApplyZoom(v, false), set: v => { optApplyZoom(v, true); optZoomDesc(); },
+          btn2: tr('Am Spielfeld einstellen'), act: () => optBoardTest(), zoomRow: true },
+        // Nur anbieten, wenn beide Bildarten da sind (online gibt es nur die Scans)
         { tab: 'view', label: tr('Kartenbilder'), desc: tr('Normal: bearbeitete Bilder, scharf, mit verbesserten Texten und Extended Art. Original-Scans: fotografierte Originalkarten (ohne Extended Art – im Booster gibt es dafür eine Foil-Karte).'),
-          seg: [['edited', tr('Normal'), !av.style.edited && notInst], ['scans', tr('Original-Scans'), !av.style.scans && notInst]], get: () => useScans() ? 'scans' : 'edited',
+          show: () => av.style.edited && av.style.scans,
+          seg: [['edited', tr('Normal')], ['scans', tr('Original-Scans')]], get: () => useScans() ? 'scans' : 'edited',
           set: v => { optSet(IMG_STYLE_KEY, v); updateImgStyleOptions(); optRerenderImgs(); } },
         { tab: 'view', head: true, label: tr('Bildqualität'), desc: qBig ? tr('Klein = 358 Pixel breit (lädt am wenigsten Daten), Normal = 716, Hoch = 1432 Pixel. Hoch nur, wenn installiert; Original-Scans gibt es nur klein und normal.')
             : tr('Klein = 358 Pixel breit (lädt am wenigsten Daten), Normal = 716 Pixel.') },
         ...[['hand', tr('Handkarten')], ['field', tr('Spielfeld')], ['zoom', tr('Zoom-Karte')]].map(([area, label]) => (
             { tab: 'view', sub: true, label, seg: imgQ3, get: () => imgQ(area), set: v => { optSet(IMG_Q_KEYS[area], v); optRerenderImgs(); } })),
-        // Nur die Zoom-Karte; die Vorschau darunter blendet beim Umschalten live zwischen den drei Fassungen um (keep: kein Neuzeichnen)
-        { tab: 'view', label: tr('HD-Zoom'), desc: tr('Die große Zoom-Karte in HD (1432 Pixel), als normale Karte oder Extended Art. Karten ohne HD-Bild zeigen weiter das bisherige Bild. Lädt pro Zoom etwa 300 KB.'),
-          seg: [['off', useScans() ? tr('Scan') : tr('Aus')], ['nr', 'HD'], ['ea', 'HD Extended Art']], get: imgHr, hrPreview: true, keep: true,
-          set: v => { optSet(IMG_HR_KEY, v === 'off' ? null : v); optHrShow(v); } },
+        { tab: 'view', label: tr('Zauber-Effekte'), desc: tr('Animationen von Zaubern, Fähigkeiten und Angriffen auf dem Spielfeld (die Sounds bleiben). Aus spart Akku auf Tablets und Handys.'),
+          seg: onOff, get: () => SPX.on ? '1' : '0', set: v => { SPX.on = v === '1'; optSet('wow_tcg_spellfx', v); } },
         { tab: 'view', label: tr('Vibration'), desc: tr('Kurze Vibration beim Ausspielen, bei Treffern und Zerstörung.'), show: () => typeof hapticAvailable === 'function' && hapticAvailable(),
           seg: onOff, get: () => hapticOn() ? '1' : '0', set: v => { optSet(HAPTIC_KEY, v); if (v === '1') haptic('hit'); } },
+        // Spaß-Option zuletzt
+        { tab: 'view', label: tr('Oberflächen-Stil'), desc: tr('Classic: die Optik der alten offiziellen Website von 2007. Gespielt wird genau gleich.'),
+          seg: [['modern', 'Modern'], ['classic', 'Classic']], get: () => clOn() ? 'classic' : 'modern', set: v => { if ((v === 'classic') !== clOn()) clToggle(); } },
         // ---------------------------------------------------------------- Allgemein
         { tab: 'general', label: tr('Sprache'), desc: tr('Sprache der Oberfläche. Kartennamen und Kartentexte bleiben englisch wie auf den Originalkarten.'),
           seg: [['en', 'English'], ['de', 'Deutsch']], get: () => LANG, set: v => { if (v !== LANG) confirmLeaveGame(() => setLang(v)); }, keep: true },
@@ -131,57 +142,209 @@ function optResetAll(b) {
     optRender();
 }
 
+const optTxtHTML = it => `<div class="opt-txt"><b>${esc(it.label)}</b>${it.desc ? `<p>${esc(it.desc)}</p>` : ''}</div>`;
 function optRowHTML(it, i) {
-    const txt = `<div class="opt-txt"><b>${esc(it.label)}</b>${it.desc ? `<p>${esc(it.desc)}</p>` : ''}</div>`;
+    const txt = optTxtHTML(it);
     if (it.head) return `<div class="opt-row opt-head">${txt}</div>`;
+    const ctl = optCtlHTML(it, i);
+    if (it.hrPreview) {
+        // Einträge mit join (direkt dahinter) stehen links mit in dieser Zeile
+        let more = '';
+        for (let j = i + 1; OPTS.items[j] && OPTS.items[j].join; j++) more += `<div class="opt-join">${optTxtHTML(OPTS.items[j])}<div class="opt-ctl">${optCtlHTML(OPTS.items[j], j)}</div></div>`;
+        return `<div class="opt-row opt-hr"><div class="opt-hr-l">${txt}<div class="opt-ctl">${ctl}</div>${more}</div>${optHrPreviewHTML()}</div>`;
+    }
+    return `<div class="opt-row${it.sub ? ' opt-sub' : ''}${it.small ? ' opt-small' : ''}${it.dim && it.dim() ? ' opt-dim' : ''}${it.zoomRow ? ' opt-zoomrow' : ''}">${txt}<div class="opt-ctl">${ctl}</div></div>`;
+}
+function optCtlHTML(it, i) {
     let ctl = '';
     if (it.seg) {
         const cur = String(it.get());
-        ctl = `<div class="opt-seg" role="radiogroup" aria-label="${esc(it.label)}">${it.seg.map(([v, t, off]) =>
+        ctl = `<div class="opt-seg" role="radiogroup" aria-label="${esc(it.label)}"${it.key ? ` data-k="${it.key}"` : ''}>${it.seg.map(([v, t, off]) =>
             `<button type="button" role="radio" data-i="${i}" data-v="${esc(v)}" class="${v === cur ? 'on' : ''}" aria-checked="${v === cur}"${off ? ' disabled' : ''}>${esc(t)}${off ? `<small>${esc(off)}</small>` : ''}</button>`).join('')}</div>`;
     } else if (it.range) {
         const [mn, mx, unit] = it.range, v = it.get();
         ctl = `<div class="opt-range"><input type="range" data-i="${i}" min="${mn}" max="${mx}" step="1" value="${v}" aria-label="${esc(it.label)}" style="--p:${((v - mn) / (mx - mn) * 100).toFixed(1)}%"><output>${v}${unit}</output></div>`;
+        if (it.btn2) ctl = `<div class="opt-ctl2">${ctl}<button type="button" class="opt-btn" data-i="${i}" data-b2="1">${esc(it.btn2)}</button></div>`;
     } else if (it.btn) {
         ctl = `<button type="button" class="opt-btn${it.danger ? ' danger' : ''}" data-i="${i}">${esc(it.btn)}</button>`;
     }
-    if (it.hrPreview) return `<div class="opt-row opt-hr"><div class="opt-hr-l">${txt}<div class="opt-ctl">${ctl}</div></div>${optHrPreviewHTML()}</div>`;
-    return `<div class="opt-row${it.sub ? ' opt-sub' : ''}${it.small ? ' opt-small' : ''}${it.dim && it.dim() ? ' opt-dim' : ''}">${txt}<div class="opt-ctl">${ctl}</div></div>`;
+    return ctl;
 }
-// High-Res-Vorschau rechts neben Text und Knöpfen: drei Fassungen derselben Karte übereinander (Lobotomize – Extended Art
-// und viel Text), sichtbar ist die gewählte – Umschalten blendet sofort über, ohne Scrollen
-const OPT_HR_CARD = 100;
+// High-Res-Vorschau rechts neben Text und Knöpfen: drei Fassungen derselben Karte übereinander, sichtbar ist die gewählte –
+// Umschalten blendet sofort über, ohne Scrollen. Die Karte ist bei jedem Öffnen der Optionen eine zufällige, die alle drei
+// Fassungen hat (bisheriges Bild, HD, HD Extended Art); lädt eine davon doch nicht, kommt die nächste (optHrVerify).
+const OPT_HR_CARD = 100;                                                                // Ersatz, falls keine passende Karte gefunden wird
+function optHrPool() {
+    const miss = f => IMG_DIR_MISSING.has(f);
+    return Object.values(CARDS).filter(cd => {
+        if (cd.isToken || TOKEN_IMG[cd.id] || cd.type === 'Hero') return false;
+        const si = SET_IMG[cd.set || 1]; if (!si) return false;
+        const [dir] = si, num = cd.set ? cd.num : cd.id;
+        if (miss(useScans() ? dir + ' scans' : dir)) return false;
+        return hrHas(dir, num, 'n') && hrHas(dir, num, 'ea');                       // lokal prüft hrHas('ea') die EA über IMG_EA
+    }).map(cd => cd.id);
+}
+function optHrPick() {
+    const pool = (OPTS.hrPool = OPTS.hrPool || optHrPool()).filter(id => !(OPTS.hrBad || new Set()).has(id));
+    return pool.length ? pool[Math.floor(Math.random() * pool.length)] : OPT_HR_CARD;
+}
+const optHrUrls = id => [getImageCandidates(id, 'full', imgQ('zoom'))[0], hrCandidates(id, 'nr')[0], hrCandidates(id, 'ea')[0]];
+// Alle drei Bilder der Vorschaukarte laden; fehlt eins, die Karte merken und eine andere nehmen (höchstens 6 Versuche)
+function optHrVerify(id, tries = 0) {
+    const urls = optHrUrls(id);
+    let left = urls.length, bad = urls.some(u => !u);
+    const done = () => {
+        if (!bad || tries >= 6 || OPTS.hrCard !== id) return;
+        (OPTS.hrBad = OPTS.hrBad || new Set()).add(id);
+        OPTS.hrCard = optHrPick();
+        const pv = OPTS.el && OPTS.el.querySelector('.opt-hrpv'); if (pv) pv.outerHTML = optHrPreviewHTML();
+        optHrVerify(OPTS.hrCard, tries + 1);
+    };
+    if (bad) { done(); return; }
+    urls.forEach(u => { const im = new Image(); im.onload = () => { if (!--left) done(); }; im.onerror = () => { bad = true; if (!--left) done(); }; im.src = u; });
+}
 function optHrPreviewHTML() {
-    const cur = imgHr(), first = l => l[0] || '';
-    const layers = [['off', first(getImageCandidates(OPT_HR_CARD, 'full', imgQ('zoom'))), useScans() ? tr('Scan · 745 px') : tr('Bisheriges Bild')],
-        ['nr', first(hrCandidates(OPT_HR_CARD, 'nr')), 'HD · 1432 px'], ['ea', first(hrCandidates(OPT_HR_CARD, 'ea')), 'HD Extended Art · 1432 px']];
-    return `<div class="opt-hrpv">${layers.map(([v, src, cap]) => `<figure data-v="${v}" class="${v === cur ? 'on' : ''}">${src ? `<img src="${esc(src)}" alt="" decoding="async">` : `<span>${esc(tr('nicht verfügbar'))}</span>`}<figcaption>${esc(cap)}</figcaption></figure>`).join('')}</div>`;
+    if (!OPTS.hrCard) { OPTS.hrCard = optHrPick(); optHrVerify(OPTS.hrCard); }
+    const id = OPTS.hrCard, cur = imgHr(), first = l => l[0] || '';
+    const layers = [['off', first(getImageCandidates(id, 'full', imgQ('zoom'))), useScans() ? tr('Scan · 745 px') : tr('Bisheriges Bild')],
+        ['nr', first(hrCandidates(id, 'nr')), 'HD · 1432 px'], ['ea', first(hrCandidates(id, 'ea')), 'HD Extended Art · 1432 px']];
+    return `<div class="opt-hrpv${dmgOn() ? ' dmg' : ''}">${layers.map(([v, src, cap]) => `<figure data-v="${v}" class="${v === cur ? 'on' : ''}">${src ? `<img src="${esc(src)}" alt="" decoding="async">` : `<span>${esc(tr('nicht verfügbar'))}</span>`}<figcaption>${esc(cap)}</figcaption></figure>`).join('')}<img class="opt-hrdmg" src="cards/damaged4.png" alt="" decoding="async"><i class="opt-hrglare"></i></div>`;
 }
 // Umschalten ohne Neuzeichnen der Seite: Knöpfe und Vorschau-Ebene direkt umstellen (Überblenden per opacity)
+// 3D-Kippen der Vorschaukarte unter der Maus (wie die Karten im Spiel, renderer.js applyFx: Kippen + Lichtpunkt), ohne
+// Zoom-Karte. Die Schleife läuft nur, solange die Maus darüber ist oder die Karte zurückschwingt, dann steht sie.
+const HRT = { pv: null, x: .5, y: .5, tx: .5, ty: .5, h: 0, on: false, raf: 0, tPrev: 0 };
+function optTiltMove(e) {
+    if (e.pointerType && e.pointerType !== 'mouse') return;
+    const pv = e.target.closest && e.target.closest('.opt-hrpv');
+    if (pv) {
+        const r = pv.getBoundingClientRect();
+        if (HRT.pv !== pv) { optTiltClear(); HRT.pv = pv; HRT.x = HRT.tx; HRT.y = HRT.ty; }
+        HRT.tx = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); HRT.ty = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)); HRT.on = true;
+    } else HRT.on = false;
+    if (!HRT.raf && HRT.pv) { HRT.tPrev = 0; HRT.raf = requestAnimationFrame(optTiltTick); }
+}
+function optTiltClear() {
+    const pv = HRT.pv; HRT.pv = null; HRT.h = 0; if (!pv) return;
+    pv.style.transform = ''; const g = pv.querySelector('.opt-hrglare'); if (g) g.style.cssText = '';
+}
+function optTiltTick(now) {
+    HRT.raf = 0;
+    const pv = HRT.pv; if (!pv || !pv.isConnected) { optTiltClear(); return; }
+    const f = Math.min(4, Math.max(0, (now - (HRT.tPrev || now - 16.667)) / 16.667)); HRT.tPrev = now;
+    const kxy = 1 - Math.pow(1 - .22, f), kh = 1 - Math.pow(1 - .18, f);
+    HRT.x += (HRT.tx - HRT.x) * kxy; HRT.y += (HRT.ty - HRT.y) * kxy; HRT.h += ((HRT.on ? 1 : 0) - HRT.h) * kh;
+    if (!HRT.on && HRT.h < .01) { optTiltClear(); return; }
+    const dx = (HRT.x - .5) * 2, dy = (HRT.y - .5) * 2, T = 10;
+    pv.style.transform = `perspective(900px) rotateX(${(-dy * T * HRT.h).toFixed(2)}deg) rotateY(${(dx * T * HRT.h).toFixed(2)}deg)`;
+    const g = pv.querySelector('.opt-hrglare');
+    if (g) { g.style.setProperty('--mx', (HRT.x * 100).toFixed(1) + '%'); g.style.setProperty('--my', (HRT.y * 100).toFixed(1) + '%'); g.style.opacity = HRT.h.toFixed(3); }
+    HRT.raf = requestAnimationFrame(optTiltTick);
+}
+// Spielfeld-Größe: Erklärung („Jetzt: … %“) nach dem Regler auffrischen, ohne die Liste neu zu zeichnen
+function optZoomDesc() {
+    const it = OPTS.items.find(x => x.zoomRow), p = OPTS.el && OPTS.el.querySelector('.opt-zoomrow .opt-txt p');
+    if (it && p) p.textContent = optItems().find(x => x.zoomRow).desc;
+}
+function optSegShow(k, v) {
+    if (OPTS.el) OPTS.el.querySelectorAll(`.opt-seg[data-k="${k}"] button`).forEach(b => { const on = b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+}
 function optHrShow(v) {
-    const row = OPTS.el && OPTS.el.querySelector('.opt-hr'); if (!row) return;
-    row.querySelectorAll('.opt-seg button').forEach(b => { const on = b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
-    row.querySelectorAll('.opt-hrpv figure').forEach(f => f.classList.toggle('on', f.dataset.v === v));
+    optSegShow('hr', v);
+    if (OPTS.el) OPTS.el.querySelectorAll('.opt-hrpv figure').forEach(f => f.classList.toggle('on', f.dataset.v === v));
+}
+function optDmgShow(v) {
+    optSegShow('dmg', v);
+    const pv = OPTS.el && OPTS.el.querySelector('.opt-hrpv'); if (pv) pv.classList.toggle('dmg', v === '1');
+}
+
+// ---------------------------------------------------------------- Spielfeld-Größe am Beispiel-Spielfeld
+// Das Hauptmenü tritt kurz zurück: läuft eine Partie, ist ihr Spielfeld zu sehen (bleibt pausiert, Klicks sperrt die
+// Ebene #opt-bt); sonst ein Beispiel-Spielfeld (Start-Decks, nicht echt: kein Log/Ton, keine CPU, keine Bedienung).
+// Oben ein Feld mit Regler, „Automatisch“ und „Fertig“ – Fertig (oder Esc) stellt alles wieder her und zeigt die Optionen.
+function optBoardTest() {
+    if (OPTS.bt || !MM.el) return;
+    const prevG = G, demo = !G;
+    if (demo) {
+        const [a, b] = [GAME_DECKS.find(d => d.id === 'alliance_hunter') || GAME_DECKS[0], GAME_DECKS.find(d => d.id === 'horde_warrior') || GAME_DECKS[1]];
+        G = newGameState(a.hero, a.cards, b.hero, b.cards);
+        G.real = false; G.humans = [1]; G.spectate = true; G.boardTest = true;
+        dealOpeningHands(G);
+        // Ein paar Allies aufs Feld und Ressourcen in die Ablage, damit beide Reihen und Leisten zu sehen sind
+        // Im Deck stehen nur Kartennummern – Instanzen erst beim Hinlegen
+        const field = (p, n) => { for (let i = 0; i < p.deck.length && n > 0;) { const id = p.deck[i]; if (CARDS[id] && CARDS[id].type === 'Ally') { p.deck.splice(i, 1); p.allies.push(Object.assign(makeCardInst(id, false, p.id), { joinedTurn: 0 })); n--; } else i++; } };
+        const res = (p, n) => { for (let k = 0; k < n && p.deck.length; k++) p.resources.push({ card: makeCardInst(p.deck.shift(), false, p.id), exhausted: false, faceUp: false }); };
+        field(G.p1, 3); field(G.p2, 3); res(G.p1, 4); res(G.p2, 4);
+        // Ausrüstung und Ongoing-Fähigkeiten (Zufall aus Heroes of Azeroth), damit auch die Gegenstands-Reihe zu sehen ist – nur Optik
+        const pool = f => Object.values(CARDS).filter(c => c.id <= 361 && f(c)).map(c => c.id);
+        const weap = pool(c => c.type === 'Weapon'), arm = pool(c => c.type === 'Armor'), ong = pool(c => c.type === 'Ability' && c.ongoing);
+        const rnd = (l, n) => [...l].sort(() => Math.random() - .5).slice(0, n);
+        for (const p of [G.p1, G.p2]) {
+            const inst = id => Object.assign(makeCardInst(id, false, p.id), { joinedTurn: 0 });
+            p.hero.weapons.push(...rnd(weap, 1).map(inst));
+            p.hero.armors.push(...rnd(arm, 2).map(inst));
+            p.ongoing.push(...rnd(ong, 2).map(inst));
+        }
+        UI.reset();
+        if (typeof pickMatchBackground === 'function') pickMatchBackground();
+    }
+    OPTS.bt = { prevG, demo, boardOff: document.body.classList.contains('mm-board-off') };
+    // Menü wirklich ausblenden (keine Glut/Parallax im Hintergrund); die Partie bleibt über OPTS.bt pausiert (mmGamePaused)
+    MM.el.style.display = 'none'; cancelAnimationFrame(MM.raf); MM.raf = 0; mmWatch(false); mmSparksRun(false);
+    document.body.classList.remove('mm-board-off');
+    render(); layoutBoard(false);
+    const v = uiZoom(), [mn, mx] = [UI_ZOOM_MIN, UI_ZOOM_MAX];
+    const el = document.createElement('div'); el.id = 'opt-bt';
+    el.innerHTML = `<div class="opt-bt-box"><b>${esc(tr('Spielfeld-Größe'))}</b>
+        <div class="opt-range"><input type="range" min="${mn}" max="${mx}" step="1" value="${v}" aria-label="${esc(tr('Spielfeld-Größe'))}" style="--p:${((v - mn) / (mx - mn) * 100).toFixed(1)}%"><output>${v} %</output></div>
+        <div class="opt-bt-btns"><button type="button" class="opt-btn" data-a="auto">${esc(tr('Automatisch'))}</button><button type="button" class="opt-btn opt-bt-done" data-a="done">${esc(tr('Fertig'))}</button></div></div>`;
+    document.body.appendChild(el);
+    const r = el.querySelector('input'), out = el.querySelector('output');
+    const show = v => { r.value = v; r.style.setProperty('--p', ((v - mn) / (mx - mn) * 100).toFixed(1) + '%'); out.textContent = v + ' %'; };
+    r.addEventListener('input', () => { show(+r.value); optApplyZoom(+r.value, false); });
+    r.addEventListener('change', () => optApplyZoom(+r.value, true));
+    el.addEventListener('click', e => {
+        const b = e.target.closest('button[data-a]'); if (!b) return;
+        sfx.play('click');
+        if (b.dataset.a === 'done') { optBoardTestEnd(); return; }
+        optSet(UI_ZOOM_KEY, null); applyUiZoom(); show(uiZoom()); if (G) { layoutBoard(false); optRerenderImgs(); }
+    });
+    OPTS.btKey = e => { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); optBoardTestEnd(); } };
+    addEventListener('keydown', OPTS.btKey, true);
+}
+function optBoardTestEnd() {
+    const bt = OPTS.bt; if (!bt) return;
+    OPTS.bt = null;
+    removeEventListener('keydown', OPTS.btKey, true);
+    const el = document.getElementById('opt-bt'); if (el) el.remove();
+    if (bt.demo) { G = bt.prevG; UI.reset(); }
+    document.body.classList.toggle('mm-board-off', bt.boardOff);
+    if (G) { render(); layoutBoard(false); }
+    MM.el.style.display = 'flex'; mmWatch(true); mmWake(800);
+    optRender();
 }
 // Ganze Optionsseite in box (.mm-opt-body) zeichnen; ohne box: die zuletzt benutzte neu zeichnen
 function optRender(box) {
-    if (box) OPTS.el = box; box = OPTS.el; if (!box) return;
+    if (box) { OPTS.el = box; OPTS.hrCard = 0; OPTS.hrPool = null; }                     // Optionen geöffnet: neue Zufallskarte für die Vorschau
+    box = OPTS.el; if (!box) return;
     OPTS.items = optItems().filter(it => !it.show || it.show());
     const tabs = OPT_TABS(), scroll = box.querySelector('.opt-list');
     const keepScroll = scroll && box.dataset.cur === OPTS.tab ? scroll.scrollTop : 0;
     box.dataset.cur = OPTS.tab;
     box.innerHTML = `<div class="opt-tabs" role="tablist">${tabs.map(([k, t]) => `<button type="button" role="tab" data-tab="${k}" class="${k === OPTS.tab ? 'on' : ''}" aria-selected="${k === OPTS.tab}">${esc(t)}</button>`).join('')}</div>
-        <div class="opt-list">${OPTS.items.map((it, i) => it.tab === OPTS.tab ? optRowHTML(it, i) : '').join('')}</div>`;
+        <div class="opt-list">${OPTS.items.map((it, i) => it.tab === OPTS.tab && !it.join ? optRowHTML(it, i) : '').join('')}</div>`;
     box.querySelector('.opt-list').scrollTop = keepScroll;
     if (box.dataset.wired) return;
     box.dataset.wired = '1';
+    box.addEventListener('pointermove', optTiltMove);
+    box.addEventListener('pointerleave', () => { HRT.on = false; });
     box.addEventListener('click', e => {
         const tb = e.target.closest('.opt-tabs [data-tab]');
         if (tb) { if (tb.dataset.tab !== OPTS.tab) { sfx.play('click'); OPTS.tab = tb.dataset.tab; optRender(); } return; }
         const b = e.target.closest('button[data-i]'); if (!b || b.disabled) return;
         const it = OPTS.items[+b.dataset.i]; if (!it) return;
         sfx.play('click');
-        if (it.btn) { it.act(b); return; }
+        if (it.btn || b.dataset.b2) { it.act(b); return; }
         if (b.classList.contains('on')) return;
         it.set(b.dataset.v);
         if (!it.keep) optRender();
