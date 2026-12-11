@@ -806,6 +806,9 @@ function destroy(s, c, info = {}) {
 function removeFromGame(s, c) { if (cantLeavePlay(s, c) || auraAny(s, 'noRemove', c)) return false;   // Netherbane (Set drums)
     return leavePlay(s, c, 'removed', { destroyed: false }); }
 const INDESTR = [];   // (s, Karte) => true: kann nicht zerstört werden (Raid: Majordomo Executus hat keine Lebenspunkte)
+// Valthak Spiritdrinker (263): "Your hero can't be destroyed." – auch für die KI-Bewertung (Held mit tödlichem Schaden ist kein Sieg,
+// erst Valthak muss fallen), Reincarnation (greift nur, wenn der Held wirklich zerstört würde) und den Regel-Check im Detail-Log
+INDESTR.push((s, c) => c.type === 'Hero' && allPl(s).some(p => p.hero === c && alliesOf(p).some(a => a.id === 263 && active(s, a))));
 function isIndestructible(s, c) { return hasTM(s, c, 'indestructible') || !!auraAny(s, 'kw', c, 'indestructible') || (INDESTR.length > 0 && INDESTR.some(f => f(s, c))); }
 // Will of the Forsaken / Invincible-artige Effekte (FX.aura.kw 'cantLeave')
 // Invincible als "this turn"-Modifikator oder als Dauereffekt (Mindbender Ghur'sha, Set Throne: auraAny kw 'invincible')
@@ -1648,7 +1651,7 @@ function getPlayCost(s, p, card, x = 0, targets = null) {
     if (f && f.selfCost) mod(f.selfCost(s, p.id, card, x) || 0);
     let minOne = 0;
     for (const e of auraSrcs(s)) {
-        const h = FX[e.c.id].aura.cost; if (!h) continue;
+        const h = FX[e.fx || e.c.id].aura.cost; if (!h) continue;
         const r = h(s, e.c, e.pid, p.id, card, targets); if (!r) continue;
         if (typeof r === 'object') minOne += r.min1 || 0; else mod(r);
     }
@@ -2497,7 +2500,7 @@ function getPowers(s, src) {
         attachedTo(s, src.uid, 64).forEach(o => out.push({ ...FX_GRANT.bow, key: 'bow_' + o.uid, grant: 'bow' }));
         if (src.type === 'Ally' && hasTM(s, src, 'faceSmash')) out.push({ ...FX_GRANT.faceSmash, grant: 'faceSmash' });
         // Set 2/3: Kräfte durch Dauereffekte (Lightwell, Field Repair Bot)
-        for (const e of auraSrcs(s)) { const g = FX[e.c.id].aura.grant; if (g) (g(s, e.c, e.pid, src) || []).forEach(k => out.push({ ...FX_GRANT[k], key: k, grant: k })); }
+        for (const e of auraSrcs(s)) { const g = FX[e.fx || e.c.id].aura.grant; if (g) (g(s, e.c, e.pid, src) || []).forEach(k => out.push({ ...FX_GRANT[k], key: k, grant: k })); }
         // Hesriana (Set honor): "this ally has that card's printed powers while it remains removed from the game"
         if (src.hes11 && active(s, src) && hesrianaOk(s, src)) { const fh = FX[src.hes11.id]; if (fh && fh.powers) fh.powers.forEach(pw => { if (!pw.fromHand && !pw.fromRemoved && !pw.fromGy && !pw.flip) out.push({ ...pw, key: 'hes_' + pw.key, borrowed: { id: src.hes11.id, key: pw.key } }); }); }
         // "Captain" Cookie (Set dungeon treasure): "enters play with the printed powers of all Murlocs removed this way"
@@ -2524,7 +2527,7 @@ function powerDef(it) {
 // Kosten einer Kraft nach Senkungen (Aura of Accuracy, Set drums: "cards and effects with one or more targets … to a minimum of (1)")
 function powerCostOf(s, pid, pw, src) {
     let c = typeof pw.cost === 'number' ? pw.cost : 0, min1 = 0;
-    for (const e of auraSrcs(s)) { const h = FX[e.c.id].aura.powerCost; if (!h) continue; const r = h(s, e.c, e.pid, pid, pw, src); if (r && typeof r === 'object') min1 += r.min1 || 0; else if (r) c += r; }
+    for (const e of auraSrcs(s)) { const h = FX[e.fx || e.c.id].aura.powerCost; if (!h) continue; const r = h(s, e.c, e.pid, pid, pw, src); if (r && typeof r === 'object') min1 += r.min1 || 0; else if (r) c += r; }
     if (min1 > 0) c = Math.max(Math.min(c, 1), c - min1);
     return Math.max(0, c);
 }
@@ -3688,7 +3691,18 @@ function askStrike(s, side) {
     if (!ws.length) { b.step = next; return; }
     const p = getPlayer(s, pid);
     const ctx = side === 'A' ? { attacking: true, target: findCharacter(s, b.def) } : { defending: true };
-    const opts = ws.map(w => ({ label: tr`Schlag mit ${w.name} (+${weaponAtk(s, w, ctx)} ATK, Kosten ${strikeCost(s, p, w)})`, v: w.uid, ai: 10 + weaponAtk(s, w, ctx) - strikeCost(s, p, w) * 0.5 }));
+    // KI: Ein teurer Schlag im eigenen Zug (weniger ATK als Kosten), der eine jetzt bezahlbare Handkarte unbezahlbar macht, lohnt nur,
+    // wenn erst er den Verteidiger zerstört bzw. den Helden besiegt (Detail-Log: Hypnotic Blade +1 ATK für 5 – danach blieb Psychic
+    // Scream liegen; Netherbreath Spellblade, Blade of Wizardry …). Verteidigen (Gegnerzug) und günstige Schläge bleiben wie bisher.
+    const aiStrike = w => {
+        const watk = weaponAtk(s, w, ctx), cost = strikeCost(s, p, w), base = 10 + watk - cost * 0.5;
+        if (side !== 'A' || watk >= cost || aiOld(pid, 'strikecost')) return base;
+        const t = ctx.target, own = atkOf(s, c, ctx), left = t ? hpOf(s, t) - (t.damage || 0) : Infinity;
+        if (own < left && own + watk >= left) return base;
+        const rdy = getReadyRes(p), blocks = p.hand.some(h => h.type !== 'Quest' && h.type !== 'Location' && (h.cost || 0) <= rdy && (h.cost || 0) > rdy - cost);
+        return blocks ? watk - cost : base;
+    };
+    const opts = ws.map(w => ({ label: tr`Schlag mit ${w.name} (+${weaponAtk(s, w, ctx)} ATK, Kosten ${strikeCost(s, p, w)})`, v: w.uid, ai: aiStrike(w) }));
     ws.forEach(w => { const alt = strikeAltFor(s, pid, w); if (alt) opts.push({ label: tr`Schlag mit ${w.name} (${alt.name} erschöpfen statt bezahlen)`, v: 'alt:' + w.uid, ai: 10 + weaponAtk(s, w, ctx) }); });
     opts.push({ label: tr('Ohne Waffe'), v: '__none', ai: 0 });
     ask(s, { pid, prompt: side === 'A' ? tr`Mit einer Waffe zuschlagen?` : tr`${c.name} verteidigt: Mit einer Waffe zurückschlagen?`, src: 'Waffenschlag', opts, k: 'E:strikeDo', a: { side }, keep: true });

@@ -136,16 +136,22 @@ function dlEvt(s, name, data) {
 // ---------------------------------------------------------------- Zustands-Diff
 // Momentaufnahme der sichtbaren Werte; Diff an jedem Ruhepunkt der Engine (Priorität, Ende von process) – fängt alles,
 // was keine eigene Log-Zeile hat (Stat-Änderungen, Marken, Bereitmachen, Kontrollwechsel, Zonenwechsel …)
+// Reine Buchführung der Engine (wer hat angegriffen/geschadet/gespielt …) – im Diff nur Rauschen
+const DL_BOOK = /^(playedCard|hitBy|hitByHero|dealtDt|dealtDmg|attacked|allyHitHero|allyDied|equipDied|heroDmgTotal|heroCombatHero|heroCombatAlly|heroElemDmg|heroFatalAlly|heroHealed|heroFire|questDone|rfgPlayUid|fireAbilityBy|abil\d+)$/;
+const dlEff = l => l.map(m => m.k).filter(k => k && !DL_BOOK.test(k)).join(',');
 function dlSnap(s) {
     const cards = {}, pls = {};
     for (const e of inPlay(s)) {
         const c = e.c; if (!c || !c.uid) continue;
         const ch = isChar(c), cnt = c.counters && Object.keys(c.counters).length ? Object.keys(c.counters).filter(k => c.counters[k]).map(k => k + ':' + c.counters[k]).join(',') : '';
-        cards[c.uid] = { n: c.name, z: e.zone, p: e.pid, x: !!c.exhausted, f: !!c.flipped, k: cnt, at: c.attachedTo || '',
+        cards[c.uid] = { n: c.name, z: e.zone, p: e.pid, x: !!c.exhausted, f: !!c.flipped, k: cnt, at: c.attachedTo || '', e: dlEff(c.tm || []),
             a: ch ? atkOf(s, c, {}) : (c.type === 'Weapon' ? weaponAtk(s, c, {}) : null), h: ch ? hpOf(s, c) : null, d: ch ? (c.damage || 0) : null };
     }
     for (const p of allPl(s)) pls[p.id] = { hand: p.hand.length, deck: p.deck.length, gy: p.graveyard.length, rfg: (p.removed || []).length,
-        res: p.resources.length, rdy: p.resources.filter(r => !r.exhausted).length, up: p.resources.filter(r => r.faceUp).map(r => r.card.name).join(', ') };
+        res: p.resources.length, rdy: p.resources.filter(r => !r.exhausted).length, up: p.resources.filter(r => r.faceUp).map(r => r.card.name).join(', '),
+        // Zähler auf offenen Locations (Eye of the Storm …) und Spieler-Effekte "this turn" (nächster Schlag billiger, Schaden verhindern …)
+        loc: p.resources.filter(r => r.faceUp && r.card && r.card.counters).map(r => Object.keys(r.card.counters).filter(k => r.card.counters[k]).map(k => r.card.name + ' ' + k + ':' + r.card.counters[k]).join(',')).filter(Boolean).join('; '),
+        pe: dlEff((s.pe || []).filter(m => m.pid === p.id && !m.used)) };
     return { cards, pls };
 }
 function dlZoneOf(s, uid) {
@@ -177,6 +183,7 @@ function dlDiff(s) {
             if (a.x !== b.x) ch.push(b.x ? 'exhausted' : 'readied');
             if (a.f !== b.f) ch.push(b.f ? 'flipped' : 'unflipped');
             if (a.k !== b.k) ch.push(`counters [${a.k}]->[${b.k}]`);
+            if (a.e !== b.e) ch.push(`effects [${a.e}]->[${b.e}]`);
             if (a.at !== b.at) ch.push(`attached ${a.at ? dlName(s, a.at) : '-'}->${b.at ? dlName(s, b.at) : '-'}`);
             if (ch.length) dlog(s, 'diff', `~ ${nm}: ${ch.join(', ')}`, { pid: b.p });
         }
@@ -186,6 +193,8 @@ function dlDiff(s) {
             const ch = [];
             for (const k of ['hand', 'deck', 'gy', 'rfg', 'res', 'rdy']) if (a[k] !== b[k]) ch.push(`${k === 'rdy' ? 'ready res' : k} ${a[k]}->${b[k]}`);
             if (a.up !== b.up) ch.push(`face-up res [${a.up}]->[${b.up}]`);
+            if (a.loc !== b.loc) ch.push(`location counters [${a.loc}]->[${b.loc}]`);
+            if (a.pe !== b.pe) ch.push(`player effects [${a.pe}]->[${b.pe}]`);
             if (ch.length) dlog(s, 'diff', `~ ${DL_PL(pid)}: ${ch.join(', ')}`, { pid: +pid });
         }
         dlCheck(s, g);
@@ -210,7 +219,7 @@ function dlCheck(s, g) {
         if (isChar(c) && e.zone !== 'strand') {
             const hp = hpOf(s, c), immune = kwHas(s, c, 'forsaken') || isInvincible(s, c) || hasTM(s, c, 'rlNoLeave');
             if (hp <= 0 && !immune) dlFlag(s, g, 'hp0' + c.uid, `RULE ${dlCard(c)} has ${hp} health but is still in play (CR 410.6a: characters with 0 health are destroyed)`);
-            else if ((c.damage || 0) >= hp && hp > 0 && !immune && !isIndestructible(s, c)) dlFlag(s, g, 'fatal' + c.uid, `RULE ${dlCard(c)} has fatal damage ${c.damage}/${hp} but is still in play (CR 410.6a pre-priority check)`);
+            else if ((c.damage || 0) >= hp && hp > 0 && !immune && !isIndestructible(s, c) && !(FX[c.id] && FX[c.id].noFatal && active(s, c))) dlFlag(s, g, 'fatal' + c.uid, `RULE ${dlCard(c)} has fatal damage ${c.damage}/${hp} but is still in play (CR 410.6a pre-priority check)`);
             const a = atkOf(s, c, {}); if (a < 0) dlFlag(s, g, 'atk' + c.uid, `RULE ${dlCard(c)} has negative ATK ${a}`);
         }
         if (c.unique || (c.limitTags && c.limitTags.Unique)) (uniq[e.pid + '|' + c.name] = uniq[e.pid + '|' + c.name] || []).push(c);

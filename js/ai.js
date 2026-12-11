@@ -71,9 +71,13 @@ function evaluateStateNow(s, pid) {
     const low = awp(s, pid, 'low');
     if (oppHpL <= 6) score += (7 - oppHpL) * 16 * low * kF * hfOpp; else if (oppHpL <= 12) score += (13 - oppHpL) * 3 * low * kF * hfOpp;
     // Lage je Seite für die Schlüsselwörter: Angreifer, Protectors, mittlere ATK, Handkarten der Gegenseite
+    // Gebunden (Hardpacked Snowball, Deep Freeze, Cyclone …: "can't attack/protect"): greift nicht an bzw. schützt nicht –
+    // vorher zählten ATK, Protector und Waffe voll, die CPU warf einen Schneeball nie weiter und befreite ihren Helden nie
+    const lockOn = !aiOld(pid, 'lock'), lockA = c => lockOn && (hasTM(s, c, 'cantAttack') || kwHas(s, c, 'cantAttack')),
+        lockP = c => lockOn && (hasTM(s, c, 'cantProtect') || kwHas(s, c, 'cantProtect'));
     const sideInfo = p => { const al = alliesOf(p).filter(a => !a.isTotem && !doomed.has(a.uid)); let atk = 0, n = 0, prot = 0;
-        for (const a of al) { const x = atkOf(s, a, {}); if (x > 0) { n++; atk += x; } if (hasProtector(s, a) && !a.exhausted) prot++; }
-        if (p.hero.weapons.length) n++;
+        for (const a of al) { const x = lockA(a) ? 0 : atkOf(s, a, {}); if (x > 0) { n++; atk += x; } if (hasProtector(s, a) && !a.exhausted && !lockP(a)) prot++; }
+        if (p.hero.weapons.length && !lockA(p.hero)) n++;
         return { attackers: Math.min(n, 3), protectors: Math.min(prot, 2), avgAtk: n ? atk / n : 0, hand: Math.min(p.hand.length, 7) }; };
     const infoMe = sideInfo(me), infoOpp = sideInfo(opp);
     const allyVal = (a, mine) => {
@@ -81,7 +85,9 @@ function evaluateStateNow(s, pid) {
         // Greift mehrmals pro Zug an (macht sich nach dem Angriff selbst bereit: Windseer Tarus, Zy'lah Manslayer, Ras'fari …): ATK zählt mehr –
         // vorher gleich bewertet, ein ATK-Bonus ging so nie bevorzugt an diesen Ally (auch nicht an den eines Mitspielers)
         const re = !a.isTotem && !aiOld(pid, 'reattack') && AI_REATTACK.test((CARDS[a.id] || {}).text || '') && active(s, a) ? AI_REATTACK_F : 1;
-        let v = 3.5 + atk * re * (mine ? awp(s, pid, 'atkMine') : awp(s, pid, 'atkOpp')) + rem * (mine ? awp(s, pid, 'hpAllyMine') : awp(s, pid, 'hpAllyOpp'));
+        // Gebunden: ATK zählt nur noch beim Verteidigen (Schaden zurück) – etwa ein Drittel
+        const la = !a.isTotem && atk > 0 && lockA(a) ? 0.35 : 1;
+        let v = 3.5 + atk * re * la * (mine ? awp(s, pid, 'atkMine') : awp(s, pid, 'atkOpp')) + rem * (mine ? awp(s, pid, 'hpAllyMine') : awp(s, pid, 'hpAllyOpp'));
         if (a.isTotem) v += 3 + (a.cost || 0);
         // Schlüsselwörter nach Lage (Gegenseite = die, gegen die das Schlüsselwort wirkt): Protector/Elusive je Angreifer,
         // Stealth je Protector, Long-Range nach der ATK der Verteidiger, Untargetable nach den Handkarten (mögliche Entfernung)
@@ -91,7 +97,7 @@ function evaluateStateNow(s, pid) {
         // Schutz, der im Gegnerzug fehlte, hat die Simulation dort schon ausgespielt; ihn am Blatt noch einmal abzuziehen, bestrafte
         // jeden Angriff doppelt (die CPU griff mit Protectors kaum noch an)
         const exh = a.exhausted && !(mine && s._readyNext === pid && !(a.tm || []).some(m => m.k === 'noReady'));
-        if (hasProtector(s, a)) { const pv = 1.5 + 1.5 * o.attackers; v += mine ? (exh ? pv / 3 : pv) : (a.exhausted ? pv / 4 : pv + 0.5); }
+        if (hasProtector(s, a) && !lockP(a)) { const pv = 1.5 + 1.5 * o.attackers; v += mine ? (exh ? pv / 3 : pv) : (a.exhausted ? pv / 4 : pv + 0.5); }
         if (hasElusive(s, a)) v += (mine ? 1 : 1.3) + 0.8 * o.attackers;
         // Nach Forge (Magic-KI, CreatureEvaluator): Evasion je Angriffspunkt (Flying +10 je Power bei 15 je Power selbst),
         // Schutz vor Entfernung anteilig zum Kartenwert (Hexproof +35 bei rund 190 für einen 3/3 ≈ 18 %)
@@ -111,15 +117,15 @@ function evaluateStateNow(s, pid) {
     // allyMine 0,75/1,25 → 47/51 % – alles im Rauschen (± 7,4); die Zurückhaltung kam vom Zeitbudget der Finalisten, nicht vom Ally-Wert
     const wMine = aw(pid, 'allyMine'), wOpp = aw(pid, 'allyOpp');
     alliesOf(me).forEach(a => { if (!doomed.has(a.uid)) score += allyVal(a, true) * wMine; });
-    alliesOf(opp).forEach(a => { if (doomed.has(a.uid)) return; score -= allyVal(a, false) * kF * wOpp; if (!a.isTotem && (!a.exhausted || hasFerocity(s, a))) hits.push(atkOf(s, a, { attacking: true })); });
-    const ow = opp.hero.weapons.find(w => !w.exhausted);
+    alliesOf(opp).forEach(a => { if (doomed.has(a.uid)) return; score -= allyVal(a, false) * kF * wOpp; if (!a.isTotem && (!a.exhausted || hasFerocity(s, a)) && !lockA(a)) hits.push(atkOf(s, a, { attacking: true })); });
+    const ow = !lockA(opp.hero) && opp.hero.weapons.find(w => !w.exhausted);
     if (ow) hits.push(weaponAtk(s, ow, { attacking: true }));
     // Eigene bereite Protectors fangen je einen Angreifer ab (die stärksten; Stealth-Angreifer bleiben unberücksichtigt) –
     // vorher zählte die ganze gegnerische ATK, auch wenn eigene Protectors bereitstanden
     hits.sort((x, y) => y - x);
     // Raid/Dungeon: auch bereite Protectors der Mitspieler schützen den eigenen Helden (CR 602.2: jeder Gegner des Angreifers)
     const team = s.pids && !aiOld(pid, 'teamhelp');
-    const protOf = p => alliesOf(p).filter(a => !a.isTotem && !a.exhausted && hasProtector(s, a) && !doomed.has(a.uid)).length;
+    const protOf = p => alliesOf(p).filter(a => !a.isTotem && !a.exhausted && hasProtector(s, a) && !doomed.has(a.uid) && !lockP(a)).length;
     const prot = aiOld(pid, 'lethalprot') ? 0 : team ? livePids(s).filter(i => !isFoePid(s, pid, i)).reduce((n, i) => n + protOf(getPlayer(s, i)), 0) : protOf(me);
     const threat = hits.slice(prot).reduce((x, y) => x + y, 0);
     if (myHp <= threat) score -= wsgOn ? (s.wsg.vp[pid] || 0) * WSG_W.vp * 0.8 : aw(pid, 'lethal');
@@ -174,7 +180,8 @@ function evaluateStateNow(s, pid) {
         // Angreifer der Gegenseite im nächsten Zug (dann wieder bereit): Allies mit ATK – und der Held selbst mit ATK oder Waffe
         // (im Waffen-Spiegelmatch der wichtigste: sonst schlug die CPU mit Mother Misery kaum noch zurück)
         const foeAtk = alliesOf(opp).some(a => !a.isTotem && !doomed.has(a.uid) && atkOf(s, a, {}) > 0) || opp.hero.weapons.length > 0 || atkOf(s, opp.hero, {}) > 0;
-        me.hero.weapons.forEach(w => { score += 3 + weaponAtk(s, w, {}) * 1.5; if (!w.exhausted) score += aw(pid, 'readyWeapon'); });
+        const hlA = lockA(me.hero) ? 0.3 : 1;                                                   // gebundener Held: Waffe nur zum Zurückschlagen
+        me.hero.weapons.forEach(w => { score += 3 + weaponAtk(s, w, {}) * 1.5 * hlA; if (!w.exhausted) score += aw(pid, 'readyWeapon'); });
         let def = 0;
         if (foeAtk && !cantStrike(s, pid)) {
             const ws = me.hero.weapons.filter(w => !w.exhausted && !cantExhaust(s, w))
@@ -198,7 +205,8 @@ function evaluateStateNow(s, pid) {
     // Rüstungen und Gegenstände mit eigener Wirkung (Schaden verstärken, Karten ziehen, Kräfte …) sind mehr wert als ihr DEF –
     // sonst spielt die KI z. B. Chromatic Cloak (0 DEF, +1 Fähigkeitsschaden) nie aus
     me.hero.armors.forEach(a => { score += 2 + defOf(s, a) * 1.2 + aiFxWorth(a, 0.9); if (!a.exhausted) score += 0.5; });
-    opp.hero.weapons.forEach(w => { score -= (3.5 + weaponAtk(s, w, {}) * 1.8) * kF; });
+    const olA = lockA(opp.hero) ? 0.3 : 1;
+    opp.hero.weapons.forEach(w => { score -= (3.5 + weaponAtk(s, w, {}) * 1.8 * olA) * kF; });
     opp.hero.armors.forEach(a => { score -= (2 + defOf(s, a) * 1.2 + aiFxWorth(a, 0.9)) * kF; });
     // Laufende Fähigkeiten zählen für ihren Controller (mit eigener Wirkung etwas mehr)
     // Defensive Reaktionskarten (Power Word: Shield, Vanish …) wirken nur gegen Angriffe: im Spiel so viel wert wie die Angreifer der Gegenseite
@@ -751,7 +759,10 @@ function aiForcedAttack(state, pid, dec) {
 // Feste Abläufe statt Suche (AI_SCRIPT in engine.js, Dungeon)
 function aiScripted(s, pid) { for (const f of AI_SCRIPT) { const d = f(s, pid); if (d !== undefined) return d; } return undefined; }
 function searchBestAction(state, playerId, difficulty = 'normal') { const sc = aiScripted(state, playerId); if (sc !== undefined) return sc; return aiForcedAttack(state, playerId, searchBestActionCore(state, playerId, difficulty)); }
+// Detail-Log: bewertete Finalisten, wenn die Suche "Zug beenden" wählte (searchBestAction liefert dann null)
+let AI_LAST_PASS = null;
 function searchBestActionCore(state, playerId, difficulty = 'normal') {
+    AI_LAST_PASS = null;
     let legal = getLegalActions(state, playerId);
     if (legal.length === 0) return null;
     const oppPid = getOpponent(state, playerId).id;
@@ -838,7 +849,8 @@ function searchBestActionCore(state, playerId, difficulty = 'normal') {
         if (sib && mine && sib.act !== a && sib.score > mine.score + 0.01) best = { ...best, action: sib.act, reason: sib.act.desc };
     }
     // Detail-Log (gamelog.js): die bewerteten Finalisten (Vorausschau-Wert und jetzige Lage) mitgeben
-    if (best && best.action) best.alts = results.map(r => ({ d: String(r.reason || ''), s: Math.round(r.score * 100) / 100, now: Math.round(r.now * 100) / 100 })).sort((a, b) => b.s - a.s);
+    const alts = results.map(r => ({ d: String(r.reason || ''), s: Math.round(r.score * 100) / 100, now: Math.round(r.now * 100) / 100 })).sort((a, b) => b.s - a.s);
+    if (best && best.action) best.alts = alts; else AI_LAST_PASS = alts;
     return (best && best.action) ? best : null;
 }
 

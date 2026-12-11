@@ -97,6 +97,16 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-11', [
+            ["Valthak Spiritdrinker („Your hero can't be destroyed“): die CPU erkennt jetzt, dass sie erst Valthak zerstören muss – vorher hielt sie den Gegner mit 0 Leben für besiegt und spielte nichts mehr; Reincarnation wird dabei nicht mehr unnötig verbraucht",
+             "Valthak Spiritdrinker (\"Your hero can't be destroyed\"): the CPU now knows it has to destroy Valthak first – before, it treated a hero at 0 health as beaten and stopped playing; Reincarnation is no longer used up needlessly"],
+            ["Hesriana mit einem entfernten Ally mit Dauerwirkung (z. B. Steelsmith Joseph Carroll): Absturz beim Prüfen der Kosten behoben, die Wirkung gilt jetzt richtig",
+             "Hesriana with a removed ally that has a static effect (e.g. Steelsmith Joseph Carroll): fixed a crash when checking costs, the effect now works correctly"],
+            ["CPU: zahlt nicht mehr viel für einen schwachen Waffenschlag (z. B. 5 für +1 ATK), wenn sie dadurch eine Handkarte nicht mehr spielen kann – außer erst der Schlag zerstört den Verteidiger; gibt Conjured Cinnamon Roll nicht mehr sinnlos an sich selbst weiter",
+             "CPU: no longer pays a lot for a weak weapon strike (e.g. 5 for +1 ATK) when that leaves a card in hand unplayable – unless the strike is what destroys the defender; no longer pointlessly gives Conjured Cinnamon Roll to itself"],
+            ["CPU: berücksichtigt, dass gebundene Helden und Allies (Hardpacked Snowball, Deep Freeze, Cyclone …) nicht angreifen bzw. schützen können – wirft einen Hardpacked Snowball jetzt auf einen gegnerischen Angreifer weiter, statt ihn ewig am eigenen Helden zu lassen",
+             "CPU: now takes into account that bound heroes and allies (Hardpacked Snowball, Deep Freeze, Cyclone …) can't attack or protect – now throws a Hardpacked Snowball on to an opposing attacker instead of leaving it on its own hero forever"],
+            ["Winter Veil Disguise Kit: Absturz behoben, wenn ein Held mit Waffe einen Snowman angreift",
+             "Winter Veil Disguise Kit: fixed a crash when a hero with a weapon attacks a Snowman"],
             ["Log: neuer Detail-Log zum Umschalten (Knopf über dem Log) – zeigt jede Aktion, Kette, Entscheidung der CPU mit Bewertung, Ereignisse, Schaden und Wertänderungen, mit Filter, Kopieren und Export (nur Englisch). Der normale Log zeigt jetzt auch ausgelöste Effekte (⚡), Ziehen durch Effekte und von Effekten verhinderten Schaden; beim Umdrehen eines Helden fehlte der Name",
              "Log: new detailed log you can switch to (button above the log) – shows every action, chain link, CPU decision with its score, events, damage and stat changes, with filter, copy and export. The default log now also shows triggered effects (⚡), draws from effects and damage prevented by effects; flipping a hero no longer drops its name"],
             ["Doppelklassen-Helden (Tomb: Augh, High Guardian Malosun, Jasani, Mistress Nesala, Mogdar): haben jetzt beide Klassen – Klassenkarten beider Klassen sind im Deck erlaubt, Karten wie „for each Mage and Warlock you control“ oder „[Hunter] Hero:“ zählen sie für beide, und in der Heldenauswahl erscheinen sie unter beiden Klassen",

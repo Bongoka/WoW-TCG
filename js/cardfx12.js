@@ -81,7 +81,7 @@ function mendList0(s, c) {
     if (!c || !active(s, c)) return out;
     const d = CARDS[c.id]; if (d && d.mend) out.push(d.mend);
     const f = FX[c.id]; if (f && f.mendN) { const n = f.mendN(s, c); if (n > 0) out.push(n); }
-    for (const e of auraSrcs(s)) { const g = FX[e.c.id].aura.mend; if (!g) continue; const r = g(s, e.c, e.pid, c); if (Array.isArray(r)) out.push(...r.filter(n => n > 0)); else if (r > 0) out.push(r); }
+    for (const e of auraSrcs(s)) { const g = FX[e.fx || e.c.id].aura.mend; if (!g) continue; const r = g(s, e.c, e.pid, c); if (Array.isArray(r)) out.push(...r.filter(n => n > 0)); else if (r > 0) out.push(r); }
     tms(s, c, 'mend').forEach(m => out.push(m.v));
     return out;
 }

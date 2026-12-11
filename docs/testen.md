@@ -52,8 +52,18 @@ Zugübersicht mit Brett und Händen (`turn`), JS-Fehler (`err`) und **Regel-Chec
 node bin/logcheck.js --last        # neueste Partie aus dem Browser auswerten (nach einer Bug-Meldung zuerst!)
 node bin/logcheck.js               # alle gespeicherten Partien
 node bin/logcheck.js --sim 20      # 20 CPU-gegen-CPU-Partien in Node mit Detail-Log (reports/logs/sim/), ~4 s je Partie
-node bin/logcheck.js --sim 5 --search --seed 7   # volle CPU-Suche wie im Browser, reproduzierbar
+node bin/logcheck.js --sim 5 --search --seed 7   # volle CPU-Suche wie im Browser (~1–2 min je Partie, Zeitbudget → nicht exakt reproduzierbar)
+node bin/logcheck.js --sim 50 --decks tourney    # Deck-Pool: starter (Standard), tourney (Turnier-Decks aller Sets), mix, random (Zufallsdecks aller Helden)
+# viele Partien parallel: jeder Prozess eigener Seed, gemeinsamer Ordner, eigener Bericht; danach alles zusammen auswerten
+node bin/logcheck.js --sim 40 --decks mix --seed 7000 --out <ordner> --report <ordner>/s0.md   # (mehrfach mit anderem --seed)
+node bin/logcheck.js --dir <ordner> --report <ordner>/all.md
 ```
+
+Gefundene Muster (Dez. 2026, ~900 Partien): Fehlalarme der Liste „ohne sichtbare Wirkung“ sind meist bedingte Auslöser ohne
+Ziel (Amani Mask, Leeroy ohne andere Allies, Fa'tafi unverletzt) und Zähler am Maximum (Auchindoun). Der Diff zeigt jetzt auch
+Location-Zähler (`location counters`), Spieler-Effekte (`player effects`, z. B. nächster Schlag billiger) und Karten-Effekte
+(`effects`); reine Buchführung (playedCard, hitBy …) ist ausgeblendet. Beendet die CPU (volle Suche) den Zug, stehen die
+bewerteten Finalisten unter `ends turn` (auch im Browser).
 
 Bericht `reports/logcheck.md`: Fehler und Regelverstöße (gruppiert), unerlaubte CPU-Aktionen, 🐞-Markierungen, Karten/Kräfte, die
 überwiegend **ohne sichtbare Wirkung** auflösen (Kandidaten für falsch umgesetzte Karten – bedingte Effekte wie „heilt sich, falls

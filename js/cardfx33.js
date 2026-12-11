@@ -171,7 +171,7 @@ FX[32402] = { powers: [actPow('kit', tr('Eigener Ally wird Snowman'), { slots: s
     on: { defends: (s, c, d, pid) => { const b = s.battle; if (!b) return; const df = findCharacter(s, b.def), at = findCharacter(s, b.att);
         if (df && at && isAllyLike(df) && ctrlOf(s, df) === pid && hasType(df, 'Snowman') && !isFireChar33(s, at)) trig(s, { id: 32402, k: 'out', a: { uid: df.uid } }); } },
     k: { out: (s, a) => removeFromCombat(s, a.uid) } };
-const isFireChar33 = (s, c) => { if (c.type !== 'Hero') return allyDt(s, c) === 'Fire'; const p = me(s, ctrlOf(s, c)); return !!p && (p.hero.weapons || []).some(w => wdt(w) === 'Fire'); };   // angreifender Held: Schadensart seiner Waffe
+const isFireChar33 = (s, c) => { if (c.type !== 'Hero') return allyDt(s, c) === 'Fire'; const p = me(s, ctrlOf(s, c)); return !!p && (p.hero.weapons || []).some(w => (auraAny(s, 'wdt', w) || w.dmgType || (w.slot === 'Ranged' ? 'Ranged' : 'Melee')) === 'Fire'); };   // angreifender Held: Schadensart seiner Waffe
 // Apothecary Hummel: Resistance gegen die Schadensart jedes gegnerischen Allys
 FX[32403] = { aura: { prevent: (s, src, sp, t, from, o, amt) => { if (t.uid !== src.uid || resistLost(s, t)) return 0;
     const dts = new Set(foePids(s, sp).flatMap(i => alliesOf(me(s, i)).filter(a => ctrlOf(s, a) === i).map(a => allyDt(s, a)))); return [...dts].some(dt => dtHas(o, dt)) ? amt : 0; } } };

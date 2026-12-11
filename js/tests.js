@@ -5830,6 +5830,60 @@ function runRuleTests() {
         assert(clsCount(s, 1, ['Mage', 'Warlock']) === 1 && clsCount(s, 1, ['Hunter', 'Warrior']) === 1 && clsCount(s, 1, ['Priest']) === 0, 'Klassenzählung');
         assert(isClassChar(P(s, 1).hero, 'Mage') && isClassChar(P(s, 1).hero, 'Warrior'), 'isClassChar');
     });
+    test(379, 'Valthak Spiritdrinker ("Your hero can\'t be destroyed"): Held mit tödlichem Schaden bleibt im Spiel, gilt als unzerstörbar (kein KI-Sieg, kein Regel-Alarm, Reincarnation bleibt liegen); die KI tötet Valthak und gewinnt (Detail-Log: CPU passte 20 Züge, weil sie sich für den Sieger hielt)', () => {
+        const s = fresh(); P(s, 1).hand = [];
+        const v = put(s, 2, 263, { damage: 3 }), h2 = P(s, 2).hero; h2.damage = hpOf(s, h2) + 2;
+        process(s);
+        assert(!s.gameOver && isIndestructible(s, h2), 'Held fällt trotz Valthak');
+        assert(evaluateState(s, 1) < AI_WIN, 'KI hält die Partie für gewonnen');
+        const a = put(s, 1, ctVanilla(2).id);
+        const d = fastAiAction(s, 1);
+        assert(d && d.action && d.action.type === 'ATTACK' && d.action.defenderUid === v.uid, 'KI greift Valthak nicht an: ' + (d && d.reason));
+        applyAction(s, d.action, true, 1); autoResolve(s);
+        assert(s.gameOver && s.winner === 1, 'kein Sieg nach Valthaks Tod (Angreifer ' + a.name + ')');
+    });
+    test(380, 'Hesriana übernimmt einen Aura-Ally (Steelsmith Joseph Carroll: +1/+1 je eigener Ausrüstung): Kosten, Kräfte und Werte nutzen die Aura der entfernten Karte statt Hesrianas (Detail-Log: Absturz in getPlayCost)', () => {
+        const s = fresh(); const h = put(s, 1, 10073), t = put(s, 2, 1191);
+        put(s, 1, ctPlain('Armor').id);
+        const atk0 = atkOf(s, h);
+        FX[10073].k.rm(s, { pid: 1, uid: h.uid }, t.uid);
+        assert(h.hes11 && h.hes11.id === 1191, 'Steelsmith nicht übernommen');
+        P(s, 1).hand = [makeCardInst(ctVanilla(1).id, false, 1)];
+        let err = null; try { getLegalActions(s, 1); canPlayCard(s, 1, P(s, 1).hand[0]); getPowers(s, h); } catch (e) { err = e.message; }
+        assert(!err, 'Absturz: ' + err);
+        assert(atkOf(s, h) === atk0 + 1, 'Hesriana hat nicht +1 ATK je Ausrüstung: ' + atk0 + ' -> ' + atkOf(s, h));
+    });
+    test(381, 'KI-Waffenschlag: teurer Schlag (Hypnotic Blade +1 ATK für 5) unterbleibt, wenn er eine bezahlbare Handkarte blockiert – außer erst der Schlag zerstört den Verteidiger; günstige Schläge immer', () => {
+        const blade = Object.values(CARDS).find(c => c.name === 'Hypnotic Blade').id;
+        const run = (hp, cost) => {
+            const s = fresh(); P(s, 1).hand = [makeCardInst((ctVanilla(cost) || Object.values(CARDS).find(c => c.type === 'Ally' && c.cost === cost && !c.isToken)).id, false, 1)]; put(s, 1, blade); res(s, 1, 6);
+            const t = hp ? put(s, 2, ctVanilla(2).id) : P(s, 2).hero; if (hp) t.damage = hpOf(s, t) - hp;
+            const sd = EK.strikeDo; let v = null; EK.strikeDo = (s2, a, x) => { if (a.side === 'A') v = x; return sd(s2, a, x); };
+            try { act(s, { type: 'ATTACK', attackerUid: P(s, 1).hero.uid, defenderUid: t.uid }, 1); } finally { EK.strikeDo = sd; }
+            return v;
+        };
+        assert(run(0, 3) === '__none', 'schlägt für 5 zu, obwohl die 3er-Karte dann nicht mehr bezahlbar ist');
+        assert(run(1, 3) && run(1, 3) !== '__none', 'schlägt nicht zu, obwohl erst der Schlag den Ally (1 Leben) zerstört');
+        assert(run(0, 7) && run(0, 7) !== '__none', 'schlägt nicht zu, obwohl die Handkarte ohnehin nicht bezahlbar ist');
+    });
+    test(382, 'KI-Bewertung: gebundener Held/Ally (Hardpacked Snowball: can\'t attack/protect) zählt ATK und Waffe kaum – die CPU wirft den Schneeball auf einen gegnerischen Angreifer weiter', () => {
+        const s = fresh(); put(s, 1, Object.values(CARDS).find(c => c.name === "Eskhandar's Right Claw").id);
+        const foe = put(s, 2, ctVanilla(4).id); res(s, 1, 3);
+        const ball = makeCardInst(3981, false, 2); ball.attachedTo = P(s, 1).hero.uid; (P(s, 2).ongoing || (P(s, 2).ongoing = [])).push(ball);
+        assert(kwHas(s, P(s, 1).hero, 'cantAttack'), 'Schneeball bindet den Helden nicht');
+        const a = getLegalActions(s, 1).find(x => x.type === 'ACTIVATE' && /Snowball/.test(x.desc || '') && x.targets && x.targets.includes(foe.uid))
+            || getLegalActions(s, 1).find(x => x.type === 'ACTIVATE' && /Snowball/.test(x.desc || '') && JSON.stringify(x).includes(foe.uid));
+        assert(a, 'Weiterwerfen auf den Gegner-Ally nicht legal');
+        const sim = simApply(s, a, 1);
+        assert(sim && P(sim, 2).ongoing.find(o => o.id === 3981).attachedTo === foe.uid, 'Schneeball hängt nicht am Ziel');
+        assert(evaluateState(sim, 1) > evaluateState(s, 1) + 1, 'Weiterwerfen bringt keinen Vorteil in der Bewertung');
+    });
+    test(383, 'Winter Veil Disguise Kit: Snowman gegen einen Helden mit Waffe – [Fire]-Prüfung nach der Schadensart der Waffe (vorher Absturz "wdt is not defined")', () => {
+        const s = fresh(), fire = Object.values(CARDS).find(c => c.type === 'Weapon' && c.dmgType === 'Fire' && !c.isToken);
+        const melee = Object.values(CARDS).find(c => c.type === 'Weapon' && !c.dmgType && c.slot !== 'Ranged' && !c.isToken);
+        const w = put(s, 1, melee.id); assert(isFireChar33(s, P(s, 1).hero) === false, 'Nahkampfwaffe gilt als [Fire]');
+        P(s, 1).hero.weapons = []; put(s, 1, fire.id); assert(isFireChar33(s, P(s, 1).hero) === true, '[Fire]-Waffe nicht erkannt');
+    });
     return results;
 }
 

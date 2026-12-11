@@ -3,6 +3,11 @@
 //   node bin/logcheck.js                 alle gespeicherten Partien in reports/logs/ (gespielt im Browser über localhost)
 //   node bin/logcheck.js --last [N]      nur die neuesten N Logs (Standard 1) – nach einer Bug-Meldung des Nutzers
 //   node bin/logcheck.js --file <pfad>   eine bestimmte Datei
+//   node bin/logcheck.js --dir <ordner>  alle Logs eines Ordners (z. B. nach mehreren parallelen --sim-Läufen)
+//   --report <datei>                     Bericht woandershin schreiben (parallele Läufe überschreiben sich sonst)
+//   --out <ordner>                       --sim: Logs dorthin statt nach reports/logs/sim/
+//   --decks starter|tourney|mix|random   --sim: Deck-Pool – Starterdecks (GAME_DECKS, Standard), Turnier-Decks aller Sets
+//                                        (js/tourneydecks.js), beide gemischt oder Zufallsdecks beliebiger Helden (alle Sets, simcore.js)
 //   node bin/logcheck.js --sim N         N neue CPU-gegen-CPU-Partien in Node mit Detail-Log spielen (reports/logs/sim/) und auswerten
 //                                        --search: volle CPU-Suche wie im Browser (langsam), sonst die schnelle Sim-KI
 //                                        --seed S: Zufall festlegen (gleiche Partien reproduzieren)
@@ -20,11 +25,14 @@ function simulate(n, seed0, search) {
     globalThis.window = globalThis; globalThis.alert = () => {}; globalThis.addEventListener = () => {};
     globalThis.localStorage = { getItem: () => null, setItem: () => {} };
     for (const f of FILES) vm.runInThisContext(fs.readFileSync(path.join(ROOT, 'js', f + '.js'), 'utf8'), { filename: f + '.js' });
-    const dir = path.join(LOGDIR, 'sim'); fs.mkdirSync(dir, { recursive: true });
-    const decks = GAME_DECKS.filter(d => d && d.hero && d.cards && d.cards.length >= 30), files = [];
+    const dir = arg('--out') ? path.resolve(arg('--out')) : path.join(LOGDIR, 'sim'); fs.mkdirSync(dir, { recursive: true });
+    const starter = GAME_DECKS.filter(d => d && d.hero && d.cards && d.cards.length >= 30), files = [];
+    const pool = arg('--decks') || 'starter', decks = pool === 'starter' ? starter : pool === 'tourney' ? tourneyDecks() : pool === 'random' ? null : starter.concat(tourneyDecks());
+    const heroes = pool === 'random' ? Object.values(CARDS).filter(c => c.type === 'Hero' && !c.isToken && !c.masterHero && legalCardsFor(c.id).length >= 40) : null;
+    const pickDeck = () => { if (decks) return decks[Math.floor(Math.random() * decks.length)]; const h = heroes[Math.floor(Math.random() * heroes.length)]; return { ...randomLegalDeck(h.id), id: 'random_' + h.id }; };
     for (let i = 0; i < n; i++) {
         const seed = seed0 + i; Math.random = seededRandom(seed);
-        const a = decks[Math.floor(Math.random() * decks.length)], b = decks[Math.floor(Math.random() * decks.length)];
+        const a = pickDeck(), b = pickDeck();
         const s = newGameState(a.hero, a.cards, b.hero, b.cards); s.real = true; s.humans = [];
         globalThis.G = s;
         dealOpeningHands(s);
@@ -36,7 +44,7 @@ function simulate(n, seed0, search) {
                 const pid = s.activePlayer; let steps = 0;
                 while (!s.gameOver && steps < 25 && guard++ < 4000) {
                     if (s.pending) { autoResolve(s); continue; }
-                    const dec = pick(pid); if (!dec || !dec.action) break;
+                    const dec = pick(pid); if (!dec || !dec.action) { if (search && typeof AI_LAST_PASS !== 'undefined' && AI_LAST_PASS && steps < 25) dlog(s, 'ai', `CPU P${pid} ends turn (no action better than passing)\n` + AI_LAST_PASS.map(x => `      ${x.s.toFixed(2).padStart(9)} (now ${x.now.toFixed(2)})  ${x.d}`).join('\n'), { pid }); break; }
                     if (typeof dlog === 'function') dlog(s, 'ai', `CPU P${pid} chooses: ${dec.reason || ''}${typeof dec.score === 'number' ? ' (score ' + Math.round(dec.score * 100) / 100 + ')' : ''}${dec.alts ? '\n' + dec.alts.map(x => `      ${x.s.toFixed(2).padStart(9)} (now ${x.now.toFixed(2)})  ${x.d}`).join('\n') : ''}`, { pid });
                     if (!applyAction(s, dec.action, true, pid)) break;
                     autoResolve(s); steps++;
@@ -55,6 +63,22 @@ function simulate(n, seed0, search) {
     }
     PROC.stderr.write('\n');
     return files;
+}
+
+// Turnier-Decks wie in der Deck-Rangliste (features.js tourneySimDecks): Parser aus features.js herauslösen (die Datei braucht das DOM)
+function tourneyDecks() {
+    vm.runInThisContext(fs.readFileSync(path.join(ROOT, 'js', 'tourneydecks.js'), 'utf8').replace(/^const TOURNEY_DECKS/m, 'globalThis.TOURNEY_DECKS'));
+    const F = fs.readFileSync(path.join(ROOT, 'js', 'features.js'), 'utf8');
+    const grab = name => {                                                      // eine Top-Level-Definition samt Rumpf
+        const i = F.search(new RegExp('^(function|const|let) ' + name + '\\b', 'm')); if (i < 0) throw new Error('features.js: ' + name + ' fehlt');
+        const nl = F.indexOf('\n', i), line = F.slice(i, nl);
+        if (!/\{\s*$/.test(line) || /^const/.test(line) && !/=>\s*\{\s*$/.test(line) && /;\s*$/.test(line)) return line;
+        const end = F.indexOf('\n}', i); return F.slice(i, end + 2);
+    };
+    const code = ['dbNorm', 'DB_SET_CODES', 'dbLegal', 'dbParseList', 'TOURNEY_NAMES', 'tourneyMissing', 'tourneyHead', 'tourneySimDecks'].map(grab).join('\n')
+        .replace(/^(const|let) /gm, 'var ');
+    vm.runInThisContext('var currentDeckBuilder = null; var dbHero = () => null; var dbDeckSpec = () => null;\n' + code + '\nglobalThis.tourneySimDecks = tourneySimDecks;', { filename: 'features-extract.js' });
+    return tourneySimDecks().filter(d => d.cards.length >= 30);
 }
 
 // ---------------------------------------------------------------- Text-Log einlesen
@@ -112,13 +136,15 @@ function analyze(games) {
         // Angriffe der CPU: Ausgang (Angreifer/Verteidiger verlassen das Spiel)
         for (let i = 0; i < rows.length; i++) {
             const r = rows[i]; const m = /^CPU P\d+: ATTACK (.+?) -> (.+)$/.exec(r.m); if (r.c !== 'act' || !m) continue;
-            let aLeft = false, dLeft = false;
+            let aLeft = false, dLeft = false, def = m[2];
             for (let j = i + 1; j < rows.length && !(rows[j].c === 'act' && j > i); j++) {
-                const x = rows[j]; if (x.c !== 'diff') continue;
+                const x = rows[j], pr = x.c === 'log' && /^🛡 (.+) (protects|schützt)$/.exec(x.m);
+                if (pr) { def = pr[1]; continue; }                                    // Protector fängt den Angriff ab: er ist der Verteidiger
+                if (x.c !== 'diff') continue;
                 if (x.m.startsWith('- ' + m[1] + ' left')) aLeft = true;
-                if (x.m.startsWith('- ' + m[2] + ' left')) dLeft = true;
+                if (noUid(x.m).startsWith('- ' + noUid(def) + ' left')) dLeft = true;
             }
-            if (aLeft && dLeft) R.attacks.traded++; else if (dLeft) R.attacks.won++; else if (aLeft) { R.attacks.lost++; if (R.attacks.lostEx.length < 15) R.attacks.lostEx.push(`${g.name} T${r.n}: ${noUid(m[1])} -> ${noUid(m[2])}`); } else R.attacks.none++;
+            if (aLeft && dLeft) R.attacks.traded++; else if (dLeft) R.attacks.won++; else if (aLeft) { R.attacks.lost++; if (R.attacks.lostEx.length < 15) R.attacks.lostEx.push(`${g.name} T${r.n}: ${noUid(m[1])} -> ${noUid(m[2])}${def !== m[2] ? ' (Protector ' + noUid(def) + ')' : ''}`); } else R.attacks.none++;
         }
         // Lange Pausen (Browser-Logs: CPU-Denkzeit, hängende Animationen)
         for (let i = 1; i < rows.length; i++) if (rows[i].t - rows[i - 1].t > 8 && !humans.includes(rows[i].pid)) R.slow.push(`${g.name} T${rows[i].n}: ${(rows[i].t - rows[i - 1].t).toFixed(1)} s vor "${rows[i].m.split('\n')[0].slice(0, 90)}"`);
@@ -153,6 +179,7 @@ function report(R) {
 let files = [];
 if (arg('--sim') !== null) files = simulate(+(arg('--sim') || 10), +(arg('--seed') || Date.now() % 100000), ARGV.includes('--search'));
 else if (arg('--file')) files = [path.resolve(arg('--file'))];
+else if (arg('--dir')) { const d = path.resolve(arg('--dir')); files = fs.readdirSync(d).filter(f => f.endsWith('.txt')).map(f => path.join(d, f)); }
 else {
     const all = fs.existsSync(LOGDIR) ? fs.readdirSync(LOGDIR).filter(f => f.endsWith('.txt')).map(f => path.join(LOGDIR, f)) : [];
     all.sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
@@ -162,8 +189,9 @@ if (!files.length) { out('Keine Logs gefunden (reports/logs/*.txt). Im Browser �
 const R = analyze(files.map(parse));
 const md = report(R);
 fs.mkdirSync(path.join(ROOT, 'reports'), { recursive: true });
-fs.writeFileSync(path.join(ROOT, 'reports', 'logcheck.md'), md);
+const REP = arg('--report') ? path.resolve(arg('--report')) : path.join(ROOT, 'reports', 'logcheck.md');
+fs.writeFileSync(REP, md);
 const eff = Object.values(R.effects).filter(e => e.n >= 2 && e.none / e.n >= 0.5).length;
 out(`${files.length} Partie(n): ${R.problems.filter(p => p.kind === 'error').length} Fehler, ${R.problems.filter(p => p.kind === 'rule').length} Regelverstöße, ${R.problems.filter(p => p.kind === 'cpu-illegal').length} unerlaubte CPU-Aktionen, ${R.bugs.length} markierte Bugs, ${eff} Karten ohne Wirkung, CPU-Zugende mit spielbaren Karten ${R.cpu.passPlayable}/${R.cpu.endTurns}`);
-out('Bericht: reports/logcheck.md');
+out('Bericht: ' + path.relative(ROOT, REP));
 PROC.exitCode = R.problems.length ? 1 : 0;

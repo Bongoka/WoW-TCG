@@ -197,7 +197,8 @@ FX[7033] = { slots: (s, pid) => [{ label: tr('Ziel-Ally oder -Waffe'), cands: ta
     aura: { atk: (s, src, sp, c) => c.uid === src.attachedTo ? -3 : 0, watk: (s, src, sp, w) => w.uid === src.attachedTo ? -3 : 0 } };
 FX[7034] = {};
 FX[7035] = { powers: [{ key: 'roll', label: tr('Zerstören: Heile 1 je Ressource'), cost: 1, selfCost: selfDestroyCost, resolve: (s, it) => { const h = heroOf(s, it.pl); heroHeal(s, it.pl, h.uid, me(s, it.pl).resources.length); } },
-    { key: 'give', label: tr('Ziel-Spieler erhält die Kontrolle über diese Fähigkeit'), cost: 1, modes: (s, pid) => [{ label: tr('Gegner'), v: oppPid(s, pid), plFoe: true, ai: -2 }, { label: tr('Du selbst'), v: pid, plSelf: true, ai: -3 }],
+    // KI: nie weitergeben – sich selbst als Ziel ist wirkungslos, dem Gegner hilft es (Detail-Log: CPU zahlte 9× für "Du selbst")
+    { key: 'give', label: tr('Ziel-Spieler erhält die Kontrolle über diese Fähigkeit'), cost: 1, aiSkip: () => true, modes: (s, pid) => [{ label: tr('Gegner'), v: oppPid(s, pid), plFoe: true, ai: -2 }, { label: tr('Du selbst'), v: pid, plSelf: true, ai: -3 }],
         resolve: (s, it) => { const c = findCharacter(s, it.src); if (c && it.mode !== ctrlOf(s, c)) moveOngoing(s, c, it.mode); } }] };
 FX[7036] = { slots: slotAlly(tr('Ziel-Ally'), true), resolve: (s, it) => { const t = T1(s, it); if (t) heroDmg(s, it.pl, t.uid, t.exhausted ? 2 : 6, 'Frost'); } };
 FX[7037] = { slots: (s, pid) => [{ label: tr('Karte auf der Kette'), cands: chainCards(s, () => true), harm: true, ai: u => { const i = s.chain.find(x => x.card && x.card.uid === u); return i && isFoePid(s, pid, i.pl) ? 5 : -10; } }],
