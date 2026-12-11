@@ -44,6 +44,6 @@ self.onmessage = (e) => {
         state.real = false; state.humans = [];
         rlPrepare(state);
         const dec = searchBestAction(state, pid, difficulty);
-        self.postMessage({ id, dec: dec && dec.action ? { action: dec.action, reason: dec.reason, score: dec.score, alts: dec.alts } : null });
+        self.postMessage({ id, dec: dec && dec.action ? { action: dec.action, reason: dec.reason, score: dec.score, alts: dec.alts } : AI_LAST_PASS ? { action: null, alts: AI_LAST_PASS } : null });
     } catch (err) { self.postMessage({ id, error: String(err && err.message || err) }); }
 };

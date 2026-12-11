@@ -510,7 +510,7 @@ function skipCpuPauses() { if (!_cpuRunning || CPU_SKIP.on) return; CPU_SKIP.on 
 // (z. B. index.html direkt von der Festplatte geöffnet) oder antwortet er nicht, rechnet das Spiel wie bisher selbst.
 const CPU_WORKER = { w: null, broken: false, seq: 0, wait: new Map() };
 function cpuDecide(s, pid, difficulty) {
-    return cpuWorkerCall(s, { pid, difficulty }, () => searchBestAction(s, pid, difficulty));
+    return cpuWorkerCall(s, { pid, difficulty }, () => searchBestAction(s, pid, difficulty) || (AI_LAST_PASS ? { action: null, alts: AI_LAST_PASS } : null));
 }
 // Antwort-Vorausschau einer CPU (s.pending 'think', engine.js priorityStep) im Worker: [{a, gain}] oder []
 function cpuRespond(s, pid) {
@@ -606,7 +606,7 @@ async function driveCpu() {
             if (G !== g0 || G.gameOver) break;                                              // inzwischen neues Spiel / Spiel vorbei
             if (!dec || !dec.action) {
                 updateCpuStatus(true, tr("CPU beendet Zug."));
-                if (typeof dlog === 'function') dlog(G, 'ai', `CPU P${pid} ends turn (${steps >= 25 ? 'step limit 25' : 'no action better than passing'})`, { pid });
+                if (typeof dlog === 'function') dlog(G, 'ai', `CPU P${pid} ends turn (${steps >= 25 ? 'step limit 25' : 'no action better than passing'})${dec && dec.alts ? '\n' + dec.alts.map(a => `      ${a.s.toFixed(2).padStart(9)} (now ${a.now.toFixed(2)})  ${DL_EN(a.d)}`).join('\n') : ''}`, { pid });
                 await cpuSleep(400);
                 if (!applyAction(G, { type: 'END_TURN', actorId: pid }, false, pid)) {
                     // Zugende abgelehnt (Pflichtangriff, CR 600.2): sonst fragte die CPU endlos neu und das Spiel hing
