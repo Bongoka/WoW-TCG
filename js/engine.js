@@ -708,11 +708,14 @@ function eliminate(s, pid, why) {
     L(s, tr`☠ ${why || ''} ${p.hero.name} scheidet aus!`, "log-hit", pid);
     for (const q of allPl(s)) for (const o of [...q.ongoing]) if (o.owner === pid || ctrlOf(s, o) === pid) { q.ongoing.splice(q.ongoing.indexOf(o), 1); }
     for (const q of allPl(s)) for (const c of [...q.allies]) if (c.owner === pid && q.id !== pid) q.allies.splice(q.allies.indexOf(c), 1);
+    const gone = new Set([p.hero, ...p.allies, ...p.hero.weapons, ...p.hero.armors].map(c => c.uid));   // Karten, die mit dem Spieler das Spiel verlassen
     p.removed.push(...p.allies, ...p.hero.weapons, ...p.hero.armors, ...p.hand, ...p.graveyard, ...p.deck, ...p.resources.map(r => r.card).filter(Boolean));
     p.allies = []; p.hero.weapons = []; p.hero.armors = []; p.hand = []; p.graveyard = []; p.deck = []; p.resources = []; p.ongoing = [];
     p.out = true;
     if (s.chain) s.chain = s.chain.filter(it => it.pl !== pid);
     s.waitTrig = (s.waitTrig || []).filter(w => w.pid !== pid);
+    // Anhänge anderer Spieler an diesen Karten (z. B. Flames of the Incinerator am Helden) haben keinen Wirt mehr: CR 410.6c
+    for (const q of allPl(s)) for (const o of [...(q.ongoing || [])]) if (o.attachedTo && gone.has(o.attachedTo)) leavePlay(s, o, 'graveyard', { cause: 'hostLeft' });
     const teams = [...new Set(livePids(s).map(i => teamOf(s, i)))];
     if (teams.length <= 1) { s.gameOver = true; s.winner = teams.length ? ((s.teamLead || {})[teams[0]] || livePids(s)[0]) : null; s.winnerTeam = teams[0] || null; }
     else if (s.activePlayer === pid && !s.gameOver) { s.queue = []; s.win = null; s.battle = null; s.pending = null; s.queue.push({ op: 'turn', step: 'endPhase' }); }   // Zugspieler fällt: sein Zug endet
