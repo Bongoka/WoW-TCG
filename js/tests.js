@@ -3455,7 +3455,7 @@ function runRuleTests() {
         respondOptions(s, 1);
         assert(!P(s, 1).aiPlan.persona && P(s, 2).aiPlan.persona, 'Mensch behält Spielstil bzw. CPU verliert ihn');
     });
-    test(386, 'KI-Spielstile erzwingen (Debug-Menü „Tests“, AI_PERSONA_FORCE): gilt auch für ein Aggro-Deck (sonst nur balanced) und zieht genau eine Zufallszahl, Mensch ohne Stil; Raid/Dungeon: P1 für alle Raider, P2 für den Boss (auch wenn der Mensch den Boss spielt); Simulation setzt die Wahl je Partie und stellt sie zurück', () => {
+    test(388, 'KI-Spielstile erzwingen (Debug-Menü „Tests“, AI_PERSONA_FORCE): gilt auch für ein Aggro-Deck (sonst nur balanced) und zieht genau eine Zufallszahl, Mensch ohne Stil; Raid/Dungeon: P1 für alle Raider, P2 für den Boss (auch wenn der Mensch den Boss spielt); Simulation setzt die Wahl je Partie und stellt sie zurück', () => {
         const old = { 1: AI_PERSONA_FORCE[1], 2: AI_PERSONA_FORCE[2] }, rnd = Math.random, core = simulateOneGameCore;
         try {
             AI_PERSONA_FORCE[1] = 'hoarder'; AI_PERSONA_FORCE[2] = 'swarm';
@@ -5961,7 +5961,7 @@ function runRuleTests() {
         let n = 0; for (let i = 0; i < 3; i++) { const d = searchBestAction(mk(), 2, 'normal'); if (d && d.action && d.action.type === 'PLAY_CARD') n++; }
         if (n < 2) { const d = searchBestAction(mk(), 2, 'normal'); assert(false, `CPU passt gegen Xia mit spielbaren Allies (${n}/3 gespielt) ` + JSON.stringify(d && d.action && d.action.desc) + JSON.stringify(AI_LAST_PASS || (d && d.alts) || null).slice(0, 900)); }
     });
-    test(386, 'Raid: scheidet ein Raider aus, verlieren Anhänge anderer Spieler an seinen Karten den Wirt und werden zerstört (CR 410.6c) – Flames of the Incinerator brennt nicht weiter am ausgeschiedenen Helden', () => {
+    test(389, 'Raid: scheidet ein Raider aus, verlieren Anhänge anderer Spieler an seinen Karten den Wirt und werden zerstört (CR 410.6c) – Flames of the Incinerator brennt nicht weiter am ausgeschiedenen Helden', () => {
         const s = mcRaid(2), f = makeCardInst(17320, false, 2), fa = makeCardInst(17320, false, 2);
         f.attachedTo = P(s, 3).hero.uid; f.joinedTurn = 0; fa.joinedTurn = 0; P(s, 2).ongoing.push(f, fa);
         const al = put(s, 3, ctVanilla(2).id); fa.attachedTo = al.uid;
@@ -5969,7 +5969,7 @@ function runRuleTests() {
         assert(P(s, 3).out && !s.gameOver, 'Raider 3 nicht ausgeschieden oder Spiel vorbei');
         assert(!allPl(s).some(p => (p.ongoing || []).some(o => o.uid === f.uid || o.uid === fa.uid)), 'Anhang am ausgeschiedenen Helden/Ally liegt noch im Spiel');
     });
-    test(387, 'Detail-Log: Kopf nennt den ausgelosten Startspieler; Raid-Regel-Checks ohne Fehlalarm für Majordomo (Indestructible, kein Leben) und ausgeschiedene Raider; Spielende nennt das Sieger-Team, Überlebende und "out"', () => {
+    test(390, 'Detail-Log: Kopf nennt den ausgelosten Startspieler; Raid-Regel-Checks ohne Fehlalarm für Majordomo (Indestructible, kein Leben) und ausgeschiedene Raider; Spielende nennt das Sieger-Team, Überlebende und "out"', () => {
         const d1 = deck('alliance_mage'), d2 = deck('horde_warrior');
         const s = newGameState(d1.hero, d1.cards, d2.hero, d2.cards); s.real = true; s.humans = [];
         dealOpeningHands(s); s.activePlayer = 2; s.lastTurnOf = { 1: 0, 2: 1 };      // wie main.js: ausgelost wird nach dem Austeilen
@@ -5989,7 +5989,7 @@ function runRuleTests() {
         const end = g.rows.find(x => x.c === 'end' && /GAME OVER/.test(x.m));
         assert(end && /winner team boss · survivors P2 Majordomo/.test(end.m) && /P1 out/.test(end.m) && /P3 out/.test(end.m), 'Spielende-Zeile: ' + (end || {}).m);
     });
-    test(386, 'Deckbau: Tomb-Doppelklassen-Helden (Mistress Nesala, High Guardian Malosun) verbieten Talent-Karten jeder Art und erlauben Klassenkarten beider Klassen; Helden ohne Talent (Anaka) haben ihre Rasse – "Draenei Hero Required" passt, Garona zählt als Orc und Draenei', () => {
+    test(391, 'Deckbau: Tomb-Doppelklassen-Helden (Mistress Nesala, High Guardian Malosun) verbieten Talent-Karten jeder Art und erlauben Klassenkarten beider Klassen; Helden ohne Talent (Anaka) haben ihre Rasse – "Draenei Hero Required" passt, Garona zählt als Orc und Draenei', () => {
         const ok = (h, id) => cardMatchesPlayer(CARDS[id], { hero: CARDS[h] }) && talentReqOk(CARDS[id], CARDS[h]);
         // "Deckbuilding: You can't put [Horde], [Alliance], or Talent cards in your deck." – Typzeile "… Talent", "<Spec> Hero Required" (CR 100.2b), fettes "[Spec] Talent" (CR 100.2c)
         for (const [h, id] of [[23007, 92], [23007, 133], [23005, 70], [23005, 88], [23006, 19036]]) assert(!ok(h, id), `${CARDS[h].name}: Talent ${CARDS[id].name} erlaubt`);
@@ -6017,7 +6017,7 @@ function runRuleTests() {
         refreshDisplay(s);
         return { s, sard };
     };
-    test(386, 'KI legt eine Ressource für Lethal (L34 Zug 11): Mother Misery mit 5 Ressourcen – Maimgor\'s Bite (4) + Schläge Sinister Revenge und Black Amnesty (je 1) = 26 gegen 23 Leben braucht die sechste; vorher 22 Schaden, Obliveron überlebte mit 1', () => {
+    test(392, 'KI legt eine Ressource für Lethal (L34 Zug 11): Mother Misery mit 5 Ressourcen – Maimgor\'s Bite (4) + Schläge Sinister Revenge und Black Amnesty (je 1) = 26 gegen 23 Leben braucht die sechste; vorher 22 Schaden, Obliveron überlebte mit 1', () => {
         const { s } = l34();
         assert(!wantResource(s, P(s, 2)), 'Szenario: Ressourcen-Regel will schon von sich aus legen');
         for (let i = 0; i < 8 && !s.gameOver && s.activePlayer === 2; i++) {
@@ -6027,7 +6027,7 @@ function runRuleTests() {
         }
         assert(s.gameOver && s.winner === 2, 'Lethal verpasst: Obliveron hat noch ' + hp(s, P(s, 1).hero) + ' Leben');
     });
-    test(387, 'KI-Waffenschlag in Physical Resistance (L34 Zug 10): Mother Misery verteidigt gegen Sardok und schlägt nicht zurück (aller Nahkampfschaden verhindert) – gegen einen Ally ohne Resistenz schon', () => {
+    test(393, 'KI-Waffenschlag in Physical Resistance (L34 Zug 10): Mother Misery verteidigt gegen Sardok und schlägt nicht zurück (aller Nahkampfschaden verhindert) – gegen einen Ally ohne Resistenz schon', () => {
         for (const resist of [true, false]) {
             const { s, sard } = l34(); s.activePlayer = 1; s.lastTurnOf = { 1: 12, 2: 11 }; s.turn = 12;
             P(s, 2).hero.weapons = P(s, 2).hero.weapons.filter(w => w.name !== 'Black Amnesty');   // ohne ihre Kraft "aus dem Kampf entfernen"
