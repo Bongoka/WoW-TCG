@@ -2939,16 +2939,7 @@ function boardPick(uid) {
 // Einzigartigkeit (Unique, Legs (1), Pet (1), Totem, Form, Zweihänder + Off-Hand …): ein Klick genügt (CR 414.2/414.3).
 // Darf nur eine bleiben, ist die angeklickte Karte die, die bleibt – die übrigen werden nacheinander zerstört
 // ("You choose which one to keep", CR 414.3b); dürfen mehrere bleiben (Ring (2) …), wird die angeklickte zerstört.
-function limitPick(uid) {
-    const d = myPending('choose');
-    if (!d || !d.limit || d.limit.keep !== 1) { chooseV(uid); return; }
-    for (let n = 0; n < 12; n++) {
-        const p = myPending('choose');
-        if (!p || !p.limit || !p.opts.some(o => o.v === uid)) break;
-        const other = p.opts.find(o => o.v !== uid && typeof o.v === 'string'); if (!other) break;
-        if (!humanAct({ type: 'CHOOSE', v: other.v })) break;
-    }
-}
+function limitPick(uid) { chooseV(uid); }   // Einzigartigkeit: die geklickte Karte wird zerstört (CR 414.3)
 // Rückgängig-Knopf in Entscheidungen (Hinweis in der Mitte, Auswahlfenster) – nur ohne eigenes „Abbrechen“
 function addUndoButton(d, add) {
     if (typeof canUndo !== 'function' || !canUndo() || d.opts.some(o => o.v === '__cancel')) return;
@@ -2981,7 +2972,7 @@ function renderAimBanner(d) {
         const node = createCardDOM({ ...card, exhausted: false }, false); node.classList.add('no-fx'); node.style.setProperty('--cw', '100%');
         slot.appendChild(node); slot.classList.remove('fly-in'); void slot.offsetWidth; slot.classList.add('fly-in');
     }
-    el.querySelector('.ab-title').textContent = d.limit ? (d.limit.keep === 1 ? tr('Welche Karte willst du behalten?') : tr('Welche Karte willst du zerstören?'))
+    el.querySelector('.ab-title').textContent = d.limit ? (tr('Welche Karte willst du zerstören?'))
         : d.destroy ? tr('Wähle die Karte, die zerstört wird!') : d.protect ? tr('Protector einsetzen?') : d.target ? tr('Wähle ein Ziel!')
         : d.div !== undefined ? tr`Verteile den Schaden: noch ${d.div} – klicke ein Ziel für +1` : tr('Wähle eine Karte!');
     el.querySelector('.ab-prompt').textContent = (d.limit ? d.limit.rule : d.multi ? d.prompt.replace(/\s*\(\d+\/\d+\)$/, '') : d.prompt) || '';
@@ -3139,7 +3130,7 @@ function renderChoiceModal(d) {
     }
     // Einzigartigkeit: Regel dazu, ein Klick auf die Karte, die bleibt (bzw. bei Ring (2) … die zerstört wird)
     if (d.limit) {
-        title.textContent = d.limit.keep === 1 ? tr('Welche Karte willst du behalten?') : tr('Welche Karte willst du zerstören?');
+        title.textContent = tr('Welche Karte willst du zerstören?');
         prompt.textContent = d.limit.rule;
         d.opts.forEach(o => { const card = cardOfRef(o.v); if (card) addChoice(card, o.label, () => limitPick(o.v)); });
         addUndoButton(d, addButton);

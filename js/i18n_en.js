@@ -664,6 +664,7 @@ var I18N_EN = {
     'Welche Karte willst du behalten?': 'Which card do you want to keep?',
     'Welche Karte willst du zerstören?': 'Which card do you want to destroy?',
     '{0} ist Unique: Man darf nur eine Karte mit diesem Namen im Spiel haben.': '{0} is Unique: you may only have one card with this name in play.',
+    'Sextuple Wield: höchstens sechs Hände Nahkampfwaffen (Einhand = 1, Zweihand = 2, Off-Hand = 1).': 'Sextuple Wield: at most six hands of Melee weapons (One-Handed = 1, Two-Handed = 2, Off-Hand = 1).',
     'Man darf nicht zugleich eine Two-Handed-Waffe und Off-Hand-Equipment angelegt haben.': "You can't have a Two-Handed weapon and Off-Hand equipment at the same time.",
     'Man darf nur ein {0} ({1}) Equipment angelegt haben.': 'You may only have one {0} ({1}) equipment.',
     'Man darf nur eine Karte mit {0} ({1}) im Spiel haben.': 'You may only have one {0} ({1}) card in play.',

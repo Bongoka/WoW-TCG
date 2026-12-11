@@ -1132,13 +1132,19 @@ function findLimitViolationNow(s, p) {
     for (const t in tags) {
         let lim = tags[t].lim;
         // Dual Wield (CR 406.2): zwei Einhand-Nahkampfwaffen statt einer Off-Hand-Ausrüstung
-        if (t === 'Melee' && tags[t].cards.length === 2 && !offH.length && (titanGrip(s, p.id) || (tags[t].cards.every(w => !w.twoHanded) && hasDualWield(s, p.id)))) lim = 2;   // Titan's Grip (Set 7): Two-Handed Dual Wield
-        if (t === 'Ranged' && tags[t].cards.length === 2 && hasRangedDualWield(s, p.id)) lim = 2;            // Ranged Dual Wield (Double Barrel, Set 6)
+        if (t === 'Melee' && tags[t].cards.length >= 2 && !offH.length && (titanGrip(s, p.id) || (tags[t].cards.every(w => !w.twoHanded) && hasDualWield(s, p.id)))) lim = 2;   // Titan's Grip (Set 7): Two-Handed Dual Wield
+        if (t === 'Ranged' && tags[t].cards.length >= 2 && hasRangedDualWield(s, p.id)) lim = 2;            // Ranged Dual Wield (Double Barrel, Set 6)
         lim += auraSum(s, 'tagLimit', p.id, t, tags[t].cards);                             // Goldenmoon: ein zusätzliches Pet
-        if (t === 'Melee' && sextupleWield(s, p.id)) lim = Math.max(lim, 6 - tags[t].cards.filter(w => w.twoHanded).length);   // Sextuple Wield: sechs Hände
+        if (t === 'Melee' && sextupleWield(s, p.id)) continue;   // Sextuple Wield: Hände zählen, siehe unten (CR 406.3)
         if (t === 'Melee' && tags[t].cards.every(w => !w.twoHanded) && infiniteWield(s, p.id)) lim = Math.max(lim, tags[t].cards.length);   // Infinite Wield (CR 406.5)
         for (const f of TAG_LIMIT_EXTRA) lim += f(s, p.id, t) || 0;                         // Deuce (Set icecrown): im Friedhof
         if (tags[t].cards.length > lim) return { label: `${t} (${tags[t].lim})`, cards: tags[t].cards, tag: t, base: tags[t].lim, keep: Math.max(1, lim) };
+    }
+    // Sextuple Wield (CR 406.3/406.3a): bis zu sechs Hände – Einhand 1, Zweihand 2, Off-Hand-Equipment 1; darüber eine Karte zerstören, dann neu prüfen
+    if (sextupleWield(s, p.id)) {
+        const melee = p.hero.weapons.filter(w => w.limitTags && w.limitTags.Melee), hands = melee.reduce((n, w) => n + (w.twoHanded ? 2 : 1), 0) + offH.length;
+        if (hands > 6) return { label: 'Sextuple Wield', cards: [...melee, ...offH], hands: true, keep: melee.length + offH.length - 1 };
+        return null;   // Zweihänder + Off-Hand erlaubt (CR 406.3a)
     }
     // Zweihänder + Off-Hand (414.3c)
     const two = p.hero.weapons.filter(w => w.twoHanded), off = p.hero.armors.filter(a => a.limitTags && a.limitTags['Off-Hand']);
@@ -1148,6 +1154,7 @@ function findLimitViolationNow(s, p) {
 // Regel zu einer Einzigartigkeits-Verletzung als kurzer Satz (Auswahl „Welche Karte willst du behalten?“)
 function limitRule(v) {
     if (v.unique) return tr`${v.unique} ist Unique: Man darf nur eine Karte mit diesem Namen im Spiel haben.`;   // CR 414.3a
+    if (v.hands) return tr('Sextuple Wield: höchstens sechs Hände Nahkampfwaffen (Einhand = 1, Zweihand = 2, Off-Hand = 1).');   // CR 406.3
     if (v.twoOff) return tr('Man darf nicht zugleich eine Two-Handed-Waffe und Off-Hand-Equipment angelegt haben.');   // CR 414.3c
     const equip = v.cards.every(c => c.type === 'Weapon' || c.type === 'Armor' || c.type === 'Item');            // CR 414.3b
     if (v.keep === 1) return equip ? tr`Man darf nur ein ${v.tag} (${v.base}) Equipment angelegt haben.` : tr`Man darf nur eine Karte mit ${v.tag} (${v.base}) im Spiel haben.`;

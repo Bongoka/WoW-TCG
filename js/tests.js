@@ -6017,6 +6017,22 @@ function runRuleTests() {
         refreshDisplay(s);
         return { s, sard };
     };
+    test(396, 'Sextuple Wield (CR 406.3): Mother Misery hält bis zu sechs Hände (3 Zweihänder bzw. 6 Einhänder), siebte Hand = Auswahl „zerstören“, eine Karte weg, dann wieder erlaubt', () => {
+        const one = Object.values(CARDS).find(c => c.type === 'Weapon' && c.limitTags && c.limitTags.Melee && !c.twoHanded && !c.unique && !(c.limitTags.Unique));
+        const s = freshH(6022, 6023, 1); const W = P(s, 1).hero.weapons; W.length = 0;
+        const add = id => { const w = makeCardInst(id, false, 1); w.joinedTurn = 0; W.push(w); return w; };
+        add(313); add(313); add(313);
+        assert(!findLimitViolation(s, P(s, 1)), '3 Zweihänder bei Mother Misery verboten');
+        const x = add(one.id);
+        const v = findLimitViolation(s, P(s, 1));
+        assert(v && v.hands && v.keep === 3 && limitRule(v).includes('Sextuple'), 'siebte Hand nicht als Sextuple-Verletzung erkannt: ' + JSON.stringify(v && { keep: v.keep, label: v.label }));
+        W.splice(W.indexOf(x), 1); W.splice(0, 3); for (let i = 0; i < 6; i++) add(one.id);
+        assert(!findLimitViolation(s, P(s, 1)), '6 Einhänder verboten');
+        add(313); const v2 = findLimitViolation(s, P(s, 1));
+        assert(v2 && v2.keep === 6, '6 Einhänder + Zweihänder: keep ' + (v2 && v2.keep));
+        W.splice(0, 1); assert(findLimitViolation(s, P(s, 1)), '5 Einhänder + Zweihänder (7 Hände) erlaubt');
+        W.splice(0, 1); assert(!findLimitViolation(s, P(s, 1)), '4 Einhänder + Zweihänder (6 Hände) verboten');
+    });
     test(395, 'Online/Anzeige: unterbrochenes Kettenglied meldet sich (fx intr mit Unterbrecher Counterspell bzw. „kein gültiges Ziel“), der Gast bekommt es in seiner Sicht; Host sammelt Effekte vor dem Zeichnen ein', () => {
         const s = fresh('alliance_hunter', 'alliance_mage'); res(s, 1, 5); res(s, 2, 3); s.real = true; s.fxq = [];
         const j = hand(s, 1, 41), k = hand(s, 2, 51); s.humans = [1, 2];

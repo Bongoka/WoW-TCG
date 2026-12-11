@@ -98,6 +98,10 @@ const CHANGELOG = {
                        'First version: Heroes of Azeroth against the CPU'],
     ],
     days: [
+        ['2026-12-12', [
+            ["Einzigartigkeit: Die Abfrage fragt jetzt immer „Welche Karte willst du zerstören?“ – die angeklickte Karte wird zerstört. Dual Wield: ein dritter Dolch kostet nur einen der drei, nicht zwei. Mother Misery zählt Hände statt Waffen (Einhand 1, Zweihand 2, Off-Hand 1, höchstens 6) und darf Zweihänder mit Off-Hand tragen",
+             "Uniqueness: the question now always asks „Which card do you want to destroy?“ – the card you click is destroyed. Dual Wield: playing a third dagger costs only one of the three, not two. Mother Misery counts hands instead of weapons (One-Handed 1, Two-Handed 2, Off-Hand 1, at most 6) and may carry a Two-Handed weapon with Off-Hand equipment"],
+        ]],
         ['2026-12-11', [
             ["Online als Mitspieler: nach dem Mulligan werden gleich die neu gezogenen Karten ausgeteilt (vorher kamen erst die abgeworfenen zurück). Kampf, Zauber, ausgespielte Karten und Angriffe des Gegners sehen jetzt beide Spieler gleich. Wird etwas unterbrochen (Counterspell & Co.), erscheint es kurz in der Mitte – mit der Karte, die es unterbrochen hat",
              "Online as the joining player: after the mulligan you are dealt the newly drawn cards right away (before, the discarded ones came back first). Combat, spells, played cards and the opponent's attacks now look the same for both players. When something is interrupted (Counterspell and the like), it briefly appears in the middle – together with the card that interrupted it"],
