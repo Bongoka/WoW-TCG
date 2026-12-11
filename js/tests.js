@@ -5896,7 +5896,38 @@ function runRuleTests() {
         act(s, { type: 'PLAY_CARD', handIdx: 0, targets: [[a.uid]], actorId: 1 }, 1);
         const cp = P(s, 1).allies.find(x => x.uid !== a.uid && x.id === a.id); assert(cp && cp.isToken, 'Kopie fehlt oder ist kein Token');
         const gy = P(s, 1).graveyard.length; destroy(s, cp); process(s);
-        assert(!P(s, 1).allies.includes(cp) && P(s, 1).graveyard.filter(x => x.id === a.id).length === 0 && P(s, 1).graveyard.length === gy, 'Token-Kopie liegt im Friedhof');
+        assert(!P(s, 1).allies.includes(cp) && P(s, 1).graveyard.filter(x => x.id === a.id).length === 0 && P(s, 1).graveyard.length === gy, 'Token-Kopie liegtim Friedhof');
+    });
+    test(386, 'KI Molten Core: Majordomo Executus (keine Lebenspunkte) – Schaden an ihm ist wertlos, jeder zerstörte Ally ist Fortschritt; mit dem letzten Flamewaker Healer greift die KI den Ally an statt den Boss', () => {
+        const s = mcRaid(2), b = P(s, 2);
+        b.hero.damage = 6; process(s); autoResolve(s);
+        s.raid.runeDeck = []; s.pids = [2, 1, 3]; s.activePlayer = 3; advanceTurn(s, true);
+        assert(b.hero.id === 17309, 'Majordomo kommt nicht: ' + b.hero.name);
+        const e0 = evaluateState(s, 1); b.hero.damage = 300; const e1 = evaluateState(s, 1);
+        assert(Math.abs(e1 - e0) < 1e-6, `Schaden an Majordomo zählt (${e0.toFixed(1)} → ${e1.toFixed(1)})`);
+        s.raid.force = true; b.allies.filter(a => a.id !== 17404).forEach(a => removeFromGame(s, a));
+        const heal = b.allies.filter(a => a.id === 17404); heal.slice(1).forEach(a => removeFromGame(s, a)); s.raid.force = false;
+        assert(b.allies.length === 1, 'Aufbau: genau ein Healer erwartet');
+        const e2 = evaluateState(s, 1); s.raid.force = true; const h = b.allies[0]; removeFromGame(s, h); s.raid.force = false;
+        assert(evaluateState(s, 1) > e2 + 5, 'Letzten Ally Majordomos zu zerstören bringt nichts');
+        b.allies.push(h); h.damage = 0;
+        // Raider 1 mit einem bereiten 4-ATK-Ally im eigenen Zug: Angriff auf den Healer, nicht auf Majordomo
+        while (s.activePlayer !== 1 || s.phase !== 'main') { advanceTurn(s, true); process(s); autoResolve(s); }
+        const p1 = P(s, 1); p1.hand = []; const a = makeCardInst(ctVanilla(4).id, false, 1); a.joinedTurn = 0; p1.allies.push(a);
+        assert(atkOf(s, a, { attacking: true }) >= 3, 'Aufbau: Angreifer zu schwach');
+        const d = searchBestAction(s, 1, 'normal');
+        assert(d && d.action && d.action.type === 'ATTACK' && d.action.defenderUid === h.uid, 'KI greift nicht den letzten Healer an: ' + JSON.stringify(d && d.action) + ' ' + JSON.stringify(AI_LAST_PASS || (d && d.alts) || null).slice(0, 900));
+    });
+    test(387, 'KI gegen Xia, Queen of Suffering (ungenutzter Klau-Flip): die CPU spielt trotzdem Allies aus, statt mit freiem Mana zu passen (Community-Logs 12/2026: erster Ally erst in Zug 7–11)', () => {
+        const mk = () => {
+            const s = newGameState(6024, deck('horde_warrior').cards, 6023, deck('horde_warrior').cards); s.turn = 3; s.lastTurnOf = { 1: 2, 2: 3 };
+            s.activePlayer = 2; s.phase = 'main'; P(s, 1).hand = P(s, 1).hand.slice(0, 6); P(s, 2).hand = [];
+            res(s, 1, 2); res(s, 2, 2); s.placedResource = true; [22145, 22145, 22144].forEach(id => hand(s, 2, id)); return s;
+        };
+        const s = mk(); assert(heroFlipLeft(P(s, 1).hero) && heroFlipSteal(P(s, 1).hero), 'Xias Flip nicht als Klau erkannt');
+        const v0 = evaluateState(s, 2); P(s, 1).hero.flipped = true; assert(evaluateState(s, 2) - v0 > AI_STEAL_THREAT - 1, 'Ungenutzter Klau-Flip zählt nicht als Drohung'); P(s, 1).hero.flipped = false;
+        let n = 0; for (let i = 0; i < 3; i++) { const d = searchBestAction(mk(), 2, 'normal'); if (d && d.action && d.action.type === 'PLAY_CARD') n++; }
+        if (n < 2) { const d = searchBestAction(mk(), 2, 'normal'); assert(false, `CPU passt gegen Xia mit spielbaren Allies (${n}/3 gespielt) ` + JSON.stringify(d && d.action && d.action.desc) + JSON.stringify(AI_LAST_PASS || (d && d.alts) || null).slice(0, 900)); }
     });
     return results;
 }

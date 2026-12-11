@@ -101,7 +101,7 @@ FX[6020] = { backAura: true, powers: [flipPow(tr('Drei [Horde]-Allies zerstören
     aura: { kw: (s, src, sp, c, k) => src.flipped && k === 'ferocity' && c.type === 'Ally' && facIs(c, 'Horde') && ctrlOf(s, c) === sp } };
 FX[6021] = { backAura: true, aura: { kw: (s, src, sp, c, k) => k === 'elusive' && c.uid === src.uid } };   // Imp Lord Pinprik: Elusive auf beiden Seiten
 FX[6023] = { backAura: true, aura: { tagLimit: (s, src, sp, pid, t, cards) => pid === sp && t === 'Pet' ? cards.length : 0 } };   // Obliveron: beliebig viele Pets
-FX[6024] = { powers: [flipPow(tr('Kontrolle über Ziel-Ally'), 0, { myTurn: true, slots: slotAlly(tr('Ziel-Ally'), true, { side: 'enemy' }), resolve: (s, it) => { const t = T1(s, it); if (t) changeControl(s, t, it.pl); } })] };
+FX[6024] = { powers: [flipPow(tr('Kontrolle über Ziel-Ally'), 0, { myTurn: true, aiSteal: true, slots: slotAlly(tr('Ziel-Ally'), true, { side: 'enemy' }), resolve: (s, it) => { const t = T1(s, it); if (t) changeControl(s, t, it.pl); } })] };
 
 // ============================================================================
 // FÄHIGKEITEN (25–116)

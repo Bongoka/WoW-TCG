@@ -21,6 +21,10 @@ const mcFoe = (s, c) => { const p = ctrlOf(s, c); return !!p && isFoePid(s, s.ra
 const MC_ATK = { 17301: [2, 2], 17302: [5, 10], 17303: [2, 2], 17304: [3, 6], 17305: [0, 0], 17306: [2, 0], 17307: [4, 8], 17308: [5, 5], 17309: [0, 0], 17310: [0, 10] };
 const MC_ONLY_HEROES = { 17301: [1, 1], 17302: [1, 1], 17303: [1, 1], 17304: [1, 1], 17306: [1, 0], 17307: [1, 1], 17308: [1, 1], 17310: [0, 1] };
 const mcSide = (h, tab) => (tab[h.id] || [0, 0])[h.flipped ? 1 : 0];
+// KI (hpReserve): Restleben je Ally Majordomos zusätzlich zu dessen Gesundheit, dazu die Stufe selbst – erwacht Ragnaros, bekommt der Boss
+// 7 Handkarten und die Minion-Ressourcen als Allies; das sah die Vorausschau als Verschlechterung, die Raider liessen den letzten
+// Flamewaker Healer stehen (Partie lief 81 Züge). Die Majordomo-Stufe muss aber überwunden werden – sie zählt wie verbleibendes Boss-Leben
+const MC_MAJ_ALLY = 4, MC_MAJ_STAGE = 25;
 
 RAIDS.mc = {
     id: 'mc', name: 'Molten Core', bossName: 'Ragnaros', order: 2, stages: 1, stageDraw: false, eventPhase: false, afterDraw: 'mcNewBoss',
@@ -45,7 +49,12 @@ RAIDS.mc = {
     // R300.6: der Raider links vom Boss beginnt und zieht im ersten Draw-Step (die Partie startet in seiner Aktionsphase)
     begin(s) { s.phase = 'main'; if (s.raid.setupTokens) { s.raid.setupTokens = false; mcTokensFor(s, MC.LUCIFRON); drawCards(s, getPlayer(s, s.activePlayer), 1); } },
     bossMulligan: false,
-    hpReserve(s) { let n = 0; for (const r of s.raid.runeDeck || []) n += CARDS[CARDS[r].runeOf].hp || 0; if (!mcIs(s, MC.RAGNAROS)) n += CARDS[MC.RAGNAROS].hp; return n; },
+    // Majordomo Executus hat keine Lebenspunkte – besiegt ist er, wenn er am Zugende keine Allies mehr hat (dann erwacht Ragnaros).
+    // Seine Allies zählen darum als sein Restleben (verbleibende Gesundheit + MC_MAJ_ALLY je Ally): jeder zerstörte Ally ist für die
+    // KI Fortschritt. Vorher griffen die Raider nur den Boss an (Schaden auf 0 Leben galt als immer tieferes Minus-Leben)
+    hpReserve(s) { let n = 0; for (const r of s.raid.runeDeck || []) n += CARDS[CARDS[r].runeOf].hp || 0; if (!mcIs(s, MC.RAGNAROS)) n += CARDS[MC.RAGNAROS].hp;
+        if (mcLive(s, MC.MAJORDOMO) && !mcBack(s)) { n += MC_MAJ_STAGE; for (const a of bossP(s).allies) n += Math.max(0, hpOf(s, a) - (a.damage || 0)) + MC_MAJ_ALLY; }
+        return n; },
     status(s) {
         const h = mcHero(s), left = (s.raid.runeDeck || []).length;
         return `${h.raidGone ? tr('Kein Boss') : h.name} · ${tr`${left} Rune-Bosse übrig`} · ${tr`${mcRuneN(s)} Runen`} · ${tr`${(s.raid.minion || []).length} Minions`}`;

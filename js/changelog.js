@@ -99,6 +99,10 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-11', [
+            ["Raid Molten Core: Die CPU-Raider zerstören bei Majordomo Executus jetzt seine Allies, statt endlos auf den Boss ohne Lebenspunkte einzuschlagen – so erwacht Ragnaros",
+             "Molten Core raid: against Majordomo Executus the CPU raiders now destroy his allies instead of endlessly hitting the boss who has no health – so Ragnaros awakens"],
+            ["CPU gegen Xia, Queen of Suffering: Die CPU spielt wieder Allies aus, statt aus Angst vor Xias Flip (Kontrolle über einen Ally) mit freiem Mana zu passen",
+             "CPU against Xia, Queen of Suffering: the CPU plays allies again instead of passing with unspent resources for fear of Xia's flip (gain control of an ally)"],
             ["Optionen → Darstellung: neuer Schalter „Zufällige Foils“ (Treasure-Karten bleiben Foil); die Vorschaukarte wird unter der Maus groß und kippt in 3D; kompakter mit kürzeren Texten",
              "Options → Display: new “Random foils” switch (treasure cards stay foil); the preview card grows and tilts in 3D under the mouse; more compact with shorter texts"],
             ["Optionen → Darstellung aufgeräumt: HD-Zoom mit 3D-Vorschaukarte ganz oben, neu „Gebrauchsspuren“ (abgenutzte Karten aus), Spielfeld-Größe mit Regler und Beispiel-Spielfeld; die Spielfeld-Größe passt sich jetzt automatisch dem Fenster an",

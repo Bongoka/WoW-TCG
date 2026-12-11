@@ -50,7 +50,11 @@ function evaluateStateNow(s, pid) {
     const me = getPlayer(s, pid), opp = getOpponent(s, pid);
     // Raid: spätere Boss-Stufen zählen als Restleben (Stufe 1 auf 0 Leben ist nicht das Ende)
     const reserve = p => typeof raidHpReserve === 'function' ? raidHpReserve(s, p) : 0;
-    const myHp = hpOf(s, me.hero) - me.hero.damage + reserve(me), oppHp = hpOf(s, opp.hero) - opp.hero.damage + reserve(opp);
+    // Ein Held, der nicht zerstört werden kann (Raid: Majordomo Executus ohne Lebenspunkte, Spirit of Redemption), hat höchstens 0 Leben übrig –
+    // vorher zählte jeder weitere Schaden als immer tieferes Minus-Leben samt Zuschlag "fast besiegt": Searing Totem bewertete Majordomo
+    // mit 355 Schaden bei 736, den letzten Flamewaker Healer bei 5,5 – die Raider schlugen endlos auf den Boss ein
+    const left = h => { const v = hpOf(s, h) - h.damage; return v < 0 && !aiOld(pid, 'indestrhp') && isIndestructible(s, h) ? 0 : v; };
+    const myHp = left(me.hero) + reserve(me), oppHp = left(opp.hero) + reserve(opp);
     // Warsong Gulch (warsong.js): ein Heldentod kostet nur die Siegpunkte (Held wird geheilt) – Lebens-Posten zählen je nach Siegpunkten
     const wsgOn = !!(s.wsg && !s.wsg.done && typeof wsgHpF === 'function'), hfMe = wsgOn ? wsgHpF(s, pid) : 1, hfOpp = wsgOn ? wsgHpF(s, opp.id) : 1;
     if (myHp <= 0 && !isIndestructible(s, me.hero) && !wsgOn) return AI_LOSS;   // Spirit of Redemption (Set wrathgate): 0 Leben, aber nicht zerstörbar
@@ -163,8 +167,13 @@ function evaluateStateNow(s, pid) {
     for (const c of [...(me.ongoing || []), ...me.hero.armors, ...me.hero.weapons, ...alliesOf(me)]) if (!c.exhausted && FX[c.id] && FX[c.id].powers) score += 0.05;
     // Ein noch nicht genutzter Helden-Flip (einmal pro Spiel) ist etwas wert – verschwendet man ihn ohne Wirkung
     // (z. B. Gorebelly ohne Waffe), sinkt die Bewertung; genutzt wird er nur, wenn er mehr bringt
-    if (heroFlipLeft(me.hero)) score += AI_FLIP_VALUE;
-    if (heroFlipLeft(opp.hero)) score -= AI_FLIP_VALUE * 0.5 * kF;
+    // Klau-Flip (Xia: "Flip Xia >>> Gain control of target ally", einmal pro Spiel): eine feste Drohung, unabhängig vom Brett. Vorher zählte
+    // nur, was die Vorausschau sah – jeder ausgespielte Ally wurde sofort gestohlen (doppelter Verlust), also spielte die CPU gegen Xia
+    // bis Zug 7–11 keinen Ally (Fel Onslaught, Community-Logs 12/2026). Der Klau kommt so oder so: AI_STEAL_THREAT zählt, solange der
+    // Flip nicht genutzt ist – ein kleiner Ally als Köder lohnt sich, und Xia stiehlt nur, was mehr wert ist als die Drohung
+    const st = !aiOld(pid, 'flipthreat');
+    if (heroFlipLeft(me.hero)) score += st && heroFlipSteal(me.hero) ? AI_STEAL_THREAT : AI_FLIP_VALUE;
+    if (heroFlipLeft(opp.hero)) score -= (st && heroFlipSteal(opp.hero) ? AI_STEAL_THREAT : AI_FLIP_VALUE * 0.5) * kF;
     if (aiOld(pid, 'readyw')) {
         if (!me.hero.exhausted) score += 1.5;
         me.hero.weapons.forEach(w => { score += 3 + weaponAtk(s, w, {}) * 1.5; if (!w.exhausted) score += 2; });
@@ -432,6 +441,9 @@ function aiHumanNoPersona(s) { for (const pid of s.humans || []) { const pl = ge
 
 const AI_FLIP_VALUE = 4;
 const heroFlipLeft = h => !h.flipped && !!(FX[h.id] && (FX[h.id].powers || []).some(pw => pw.flip));
+// Flip, der einen gegnerischen Ally stiehlt (FX-Kraft mit aiSteal) – Wert etwa der Tausch eines mittleren Allys (weg bei mir, dazu beim Gegner)
+const AI_STEAL_THREAT = 18;
+const heroFlipSteal = h => !!(FX[h.id] && (FX[h.id].powers || []).some(pw => pw.flip && pw.aiSteal));
 // Mana für den Zug des Gegners zurückhalten: Instants, die gerade dann wirken (unterbrechen, Schaden verhindern,
 // Kampftricks, Angreifer entfernen), lohnen sich nur mit bereitem Mana. Bewertet wird das wertvollste bezahlbare –
 // im Gegnerzug spielt man meist eins. Andere Instants (Karten ziehen …) spielt die KI ohnehin mit übrigem Mana am
