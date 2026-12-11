@@ -16,7 +16,8 @@ window.onerror = function(msg, url, line) {
 function esc(str) { return String(str == null ? '' : str).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 // pid: Spieler, dem die Zeile gehört – Spieler 1 (du, unten) blau, Spieler 2 rot; 'log-sep' = Trennlinie beim Zugwechsel
 function addLog(msg, cls = "", pid = 0) {
-    const box = document.getElementById("log-area"); if (!box) { console.log(msg); return; }
+    if (cls !== 'log-sep' && typeof dlogUi === 'function') dlogUi(msg, cls, pid);              // Detail-Log: Zeilen außerhalb der Engine (Engine-Zeilen schreibt L selbst)
+    const box = typeof document !== "undefined" ? document.getElementById("log-area") : null; if (!box) return;   // ohne Oberfläche (Node-Tests): nur der Detail-Log
     if (cls === 'log-sep') { if (box.firstChild && !box.firstChild.classList.contains('log-sep')) { const sep = document.createElement("div"); sep.className = "log-sep"; box.prepend(sep); } return; }
     const row = document.createElement("div"); row.className = "log-entry " + cls + (pid === 1 ? ' log-me' : pid === 2 ? ' log-opp' : ''); row.textContent = msg; box.prepend(row);
 }

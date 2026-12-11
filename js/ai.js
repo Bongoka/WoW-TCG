@@ -837,6 +837,8 @@ function searchBestActionCore(state, playerId, difficulty = 'normal') {
         const sib = scored.filter(x => same(x.act)).sort((p, q) => q.score - p.score)[0], mine = scored.find(x => x.act === a);
         if (sib && mine && sib.act !== a && sib.score > mine.score + 0.01) best = { ...best, action: sib.act, reason: sib.act.desc };
     }
+    // Detail-Log (gamelog.js): die bewerteten Finalisten (Vorausschau-Wert und jetzige Lage) mitgeben
+    if (best && best.action) best.alts = results.map(r => ({ d: String(r.reason || ''), s: Math.round(r.score * 100) / 100, now: Math.round(r.now * 100) / 100 })).sort((a, b) => b.s - a.s);
     return (best && best.action) ? best : null;
 }
 

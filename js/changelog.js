@@ -97,6 +97,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-11', [
+            ["Log: neuer Detail-Log zum Umschalten (Knopf über dem Log) – zeigt jede Aktion, Kette, Entscheidung der CPU mit Bewertung, Ereignisse, Schaden und Wertänderungen, mit Filter, Kopieren und Export (nur Englisch). Der normale Log zeigt jetzt auch ausgelöste Effekte (⚡), Ziehen durch Effekte und von Effekten verhinderten Schaden; beim Umdrehen eines Helden fehlte der Name",
+             "Log: new detailed log you can switch to (button above the log) – shows every action, chain link, CPU decision with its score, events, damage and stat changes, with filter, copy and export. The default log now also shows triggered effects (⚡), draws from effects and damage prevented by effects; flipping a hero no longer drops its name"],
             ["Doppelklassen-Helden (Tomb: Augh, High Guardian Malosun, Jasani, Mistress Nesala, Mogdar): haben jetzt beide Klassen – Klassenkarten beider Klassen sind im Deck erlaubt, Karten wie „for each Mage and Warlock you control“ oder „[Hunter] Hero:“ zählen sie für beide, und in der Heldenauswahl erscheinen sie unter beiden Klassen",
              "Dual-class heroes (Tomb: Augh, High Guardian Malosun, Jasani, Mistress Nesala, Mogdar): now have both classes – class cards of both classes are allowed in the deck, cards like \"for each Mage and Warlock you control\" or \"[Hunter] Hero:\" count them for both, and the hero picker lists them under both classes"],
         ]],

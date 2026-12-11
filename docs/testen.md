@@ -32,6 +32,43 @@ Kartenprüfung (alle Karten + KI): `node bin/cardcheck.js` → `reports/cardchec
 
 Online (Ende zu Ende): lokalen Server starten (`cd server/net && npx wrangler dev --port 8787`), dann `node bin/nete2e.js team|duel|raid onyxia|raid mc [--drop|--spec|--hostdrop]` – mehrere Spieler mit dem echten Spiel-Code spielen über den Server; geprüft werden gleicher Endstand, keine verdeckten Karten in den empfangenen Sichten, keine Fehler. Im Browser: `?net=ws://127.0.0.1:8787/net` an die Adresse hängen.
 
+## Detail-Log (`js/gamelog.js`) und Auswertung (`bin/logcheck.js`)
+
+Jede echte Partie zeichnet einen englischen Detail-Log auf (immer, auch im Standard-Log-Modus; KI-Kopien nie):
+Aktionen, Kettenglieder, Auflösung, Prioritäten, Entscheidungen samt Optionen, CPU-Wahl mit den bewerteten Finalisten
+(`ai`), Ereignisse, Schadensschritte, Zustands-Diff an jedem Ruhepunkt (`diff`: ATK/HP/Schaden/Erschöpfung/Zonen/Zähler),
+Zugübersicht mit Brett und Händen (`turn`), JS-Fehler (`err`) und **Regel-Checks** (`rule!`).
+
+- **Regel-Checks** (Invarianten, `dlCheck`): tödlicher Schaden oder 0 Leben noch im Spiel (CR 410.6a), Unique doppelt (CR 414.3a),
+  zu viele Ressourcen (CR 412.1), Handlimit nach dem Zug (CR 415.4b/503.2), Kette beim Zugwechsel nicht leer, gleiche Karteninstanz
+  in zwei Zonen, negativer ATK. Neue Invarianten dort ergänzen – sie wirken im Browser, in `--sim` und in Test #378.
+- **Speicherort**: über localhost (`.claude/serve.ps1`, Route `__log/`) jede Partie als `reports/logs/<Datum>_<Held>_vs_<Held>_<id>.txt`
+  (beim Zugwechsel und Spielende). Läuft noch ein alter Server ohne `__log/`, landet sie als `reports/sim/gamelog_*.json` (Server neu starten).
+  Cloudflare: nur „Copy“/„Export“ im Log-Fenster. Verdeckte Infos (Hand, Deckliste, verdeckte Ressourcen) sind im Fenster während der
+  Partie maskiert, in der Datei vollständig; online immer maskiert.
+- **🐞-Knopf** über dem Log: der Spieler markiert eine Stelle mit Notiz (`BUG`-Zeile samt Brett), der Log wird sofort gespeichert.
+
+```bash
+node bin/logcheck.js --last        # neueste Partie aus dem Browser auswerten (nach einer Bug-Meldung zuerst!)
+node bin/logcheck.js               # alle gespeicherten Partien
+node bin/logcheck.js --sim 20      # 20 CPU-gegen-CPU-Partien in Node mit Detail-Log (reports/logs/sim/), ~4 s je Partie
+node bin/logcheck.js --sim 5 --search --seed 7   # volle CPU-Suche wie im Browser, reproduzierbar
+```
+
+Bericht `reports/logcheck.md`: Fehler und Regelverstöße (gruppiert), unerlaubte CPU-Aktionen, 🐞-Markierungen, Karten/Kräfte, die
+überwiegend **ohne sichtbare Wirkung** auflösen (Kandidaten für falsch umgesetzte Karten – bedingte Effekte wie „heilt sich, falls
+verletzt“ sind oft Fehlalarme, im Log nachsehen), CPU-Zugenden mit spielbaren Karten und bereiten Ressourcen, Ausgang der CPU-Angriffe,
+lange Pausen (Denkzeit) in Browser-Logs. Exit-Code 1 bei Fehlern/Regelverstößen.
+
+**Arbeitsablauf:**
+- Bug-Meldung des Nutzers („gerade eben“, „im letzten Spiel“): zuerst `node bin/logcheck.js --last`, dann die Logdatei lesen
+  (nach `BUG`, `rule!`, `err` bzw. Kartennamen suchen). Der Log zeigt Kette, Ziele, Entscheidungen und Diffs – meist ist die Ursache
+  ohne Nachstellen sichtbar. Für den Regeltest die Situation aus der Zugübersicht (`turn`-Zeilen) nachbauen.
+- Nach Engine-Umbau, neuem Set oder KI-Umbau (wie `--full`): `node bin/logcheck.js --sim 20` – muss ohne Fehler/Regelverstöße laufen.
+- KI verbessern: in `reports/logcheck.md` die Beispiele „Zugende trotz spielbarer Karten“ bzw. „verlorene Angriffe“ öffnen; die
+  `ai`-Zeilen zeigen die bewerteten Finalisten (Vorausschau-Wert, jetzige Lage) – daran sieht man, warum die CPU so entschied.
+- Neue Karten/Sets: nach `--sim` die Liste „ohne sichtbare Wirkung“ auf die neuen Karten prüfen.
+
 ## Simulation & Statistik
 
 - Je Karte zählen nur Spiele, in denen sie im Deck war: Winrate wenn **früh gezogen** (Starthand nach Mulligan + oberste `SIM_EARLY_DRAWS` Karten) vs. wenn **nicht früh gezogen** (Δ). Gilt auch für Quests. Ausgabe: beste/schlechteste Karten je Manakosten (8+ zusammengefasst) und Quests.

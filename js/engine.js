@@ -22,7 +22,14 @@ const EK = {};                                                  // Engine-Fortse
 function isReal(s) { return !!s.real; }
 function isHuman(s, pid) { return !!(s.humans && s.humans.includes(pid)); }
 // Log: knapp, ohne "[Held]"-Präfix – die Zeile gehört einem Spieler (pid: wer handelt bzw. wessen Karte), die Oberfläche färbt danach
-function L(s, msg, cls, pid) { if (isReal(s) && typeof addLog === 'function') addLog(logStrip(s, msg, !pid), cls || "", pid || s._logPid || s.activePlayer); }
+function L(s, msg, cls, pid) {
+    if (!isReal(s)) return;
+    const m = logStrip(s, msg, !pid), who = pid || s._logPid || s.activePlayer;
+    if (m && typeof dlog === 'function') dlog(s, 'log', m, { pid: who });                 // Detail-Log (gamelog.js): enthält auch alle normalen Zeilen
+    if (typeof addLog === 'function') { if (typeof DLOG !== 'undefined') DLOG.inL = true; try { addLog(m, cls || "", who); } finally { if (typeof DLOG !== 'undefined') DLOG.inL = false; } }
+}
+// Detail-Log (gamelog.js, nur Englisch): D(s, Kategorie, Text, {pid, hid, pub}) – nur echte Partien, nie in KI-Kopien
+function D(s, cat, msg, o) { if (s.real && typeof dlog === 'function') dlog(s, cat, msg, o); }
 // Kartentexte (ohne eigene pid) beginnen oft mit dem Heldennamen ("Thrall deckt auf: …"): Name weg, Rest groß
 function logStrip(s, msg, lead) {
     for (const p of allPl(s)) {
@@ -681,6 +688,7 @@ function drawCards(s, p, n) {
         if (isReal(s) && typeof sfx !== 'undefined') sfx.play('draw');
         evt(s, 'drew', { pid: p.id, uid: c.uid });                                          // "When a player draws a card" (Set 2/3)
     }
+    if (got > 0 && !MS_NODRAW && s.phase !== 'draw') L(s, got === 1 ? tr`🂠 ${p.hero.name} zieht 1 Karte.` : tr`🂠 ${p.hero.name} zieht ${got} Karten.`, '', p.id);   // Ziehen durch Effekte (nicht Starthand/Ziehschritt)
     return got;
 }
 function lose(s, pid, why) {
@@ -847,6 +855,7 @@ function q(s, step) { (s._batch || (s._batch = [])).push(step); }
 function trig(s, t) { q(s, { op: 'trig', ...t }); }
 // Ereignis an alle Karten im Spiel melden: FX[id].on[name](s, card, data, ctrlPid)
 function evt(s, name, data) {
+    if (s.real && typeof dlEvt === 'function') dlEvt(s, name, data || {});
     const list = inPlay(s).concat(locEntries(s));                                          // offene Locations lösen ebenfalls aus
     // Aktiver Spieler zuerst
     list.sort((a, b) => (a.pid === s.activePlayer ? 0 : 1) - (b.pid === s.activePlayer ? 0 : 1));
@@ -969,11 +978,13 @@ function execStep(s, st) {
         case 'ask': {
             const d = st.dec;
             d.opts = expandPlayerOpts(s, d.pid, (d.opts || []).filter(Boolean));
-            if (!d.opts.length) { if (d.none !== undefined) callK(s, d.k, d.a, d.none); break; }
+            if (s.real) D(s, 'ask', `${'P' + d.pid} decides "${DL_EN(String(d.prompt || ''))}"${d.src ? ' [' + DL_EN(String(d.src)) + ']' : ''} k=${d.k} · ${d.opts.length} option(s): ${d.opts.map(o => DL_EN(String(o.label)) + (typeof o.ai === 'number' ? ` (ai ${Math.round(o.ai * 100) / 100})` : '')).join(' | ')}`, { pid: d.pid, hid: d.pid, pub: `${'P' + d.pid} decides "${DL_EN(String(d.prompt || ''))}" (${d.opts.length} options)` });
+            if (!d.opts.length) { if (s.real) D(s, 'pick', `no options -> ${d.none !== undefined ? JSON.stringify(d.none) : 'skipped'}`, { pid: d.pid }); if (d.none !== undefined) callK(s, d.k, d.a, d.none); break; }
             if (d.opts.length === 1 && d.auto !== false && !d.keep) {
                 // Einzige Möglichkeit: der Mensch soll sehen, was gewählt wurde (ui.js autoPickFx, Fadenkreuz rastet ein) – nicht beim Waffenschlag (jeder Angriff)
                 const o = d.opts[0], uid = o.heroUid || (typeof o.v === 'string' ? o.v : null);
                 if (uid && isReal(s) && isHuman(s, d.pid) && d.k !== 'E:strikeDo' && locate(s, uid)) fxEvent(s, { t: 'auto', uid, pid: d.pid });
+                if (s.real) D(s, 'pick', `auto (only option): "${DL_EN(String(o.label))}"`, { pid: d.pid, hid: d.pid, pub: 'auto (only option)' });
                 callK(s, d.k, d.a, o.v); break;
             }
             if (isHuman(s, d.pid)) {
@@ -981,6 +992,7 @@ function execStep(s, st) {
                 s.pending = { kind: 'choose', ...d }; break;
             }
             const v = aiPick(s, d);
+            if (s.real) { const o = d.opts.find(x => sameV(x.v, v)); D(s, 'pick', `CPU ${'P' + d.pid} picks "${o ? DL_EN(String(o.label)) : JSON.stringify(v)}"`, { pid: d.pid, hid: d.pid, pub: `CPU ${'P' + d.pid} picks (hidden)` }); }
             if (isReal(s) && d.pid !== s.activePlayer) s._oppDecided = true;
             callK(s, d.k, d.a, v);
             break;
@@ -1015,12 +1027,14 @@ function process(s) {
         if (s.queue.length) { execStep(s, s.queue.shift()); continue; }
         if (stateBased(s)) continue;
         if (s.waitTrig && s.waitTrig.length) { addWaitingTriggers(s); continue; }
-        if (s.win) { if (priorityStep(s)) continue; return; }
+        if (s.win) { if (s.real && typeof dlDiff === 'function') dlDiff(s); if (priorityStep(s)) continue; return; }
         if (s.chain.length) { s.win = { prio: s.activePlayer, passes: 0 }; continue; }
         if (s.battle) { const before = s.battle.step; battleStep(s, s.battle.step); if (s.battle && s.battle.step === before && !s.queue.length && !s.pending && !s.win) { endBattle(s, tr('Kampf hing')); } continue; }
+        if (s.real && typeof dlDiff === 'function') dlDiff(s);
         return;
     }
-    if (guard >= 50000) { console.error('Engine-Schleife abgebrochen', [...new Set(trace || [])].slice(0, 8).join(' | ')); s.queue = []; s.win = null; }
+    if (s.real && typeof dlDiff === 'function') dlDiff(s);
+    if (guard >= 50000) { D(s, 'err', 'ENGINE LOOP ABORTED (50000 steps): ' + [...new Set(trace || [])].slice(0, 8).join(' | ')); console.error('Engine-Schleife abgebrochen', [...new Set(trace || [])].slice(0, 8).join(' | ')); s.queue = []; s.win = null; }
 }
 function isIdle(s) { return !s.gameOver && !s.pending && !s.queue.length && !s.win && !s.chain.length && !s.battle && s.phase === 'main'; }
 
@@ -1195,12 +1209,13 @@ function respondDecide(s, pid, opts, stopAll) {
     const ctx = isHuman(s, pid) ? respondCtx(s, pid) : null;
     if (ctx && !stopAll && s.declinedTurn === s.turn) { const no = (s.declined || {})[ctx] || []; opts = opts.filter(o => !no.includes(respondKey(s, pid, o.a))); }
     if (!opts.length) { passPriority(s); return true; }
+    if (isHuman(s, pid) && s.real) D(s, 'prio', `human P${pid} has priority: ${opts.length} useful response(s)${w.reason ? ' window=' + w.reason : ''} chain=${s.chain.length}`, { pid });
     if (isHuman(s, pid)) {
         // Sinnvolle Antworten (beste zuerst) merken: die Oberfläche zeigt sie vorn und hebt sie hervor
         const good = (stopAll ? respondOptions(s, pid) : opts).map(o => respondKey(s, pid, o.a));
         s.pending = { kind: 'priority', pid, prompt: priorityPrompt(s, pid), reason: w.reason, good: [...new Set(good)], ctx }; return false;
     }
-    if (isReal(s)) s._oppDecided = true;
+    if (isReal(s)) { s._oppDecided = true; D(s, 'ai', `CPU P${pid} responds (best of ${opts.length}${typeof opts[0].gain === 'number' ? ', gain ' + Math.round(opts[0].gain * 100) / 100 : ''})`, { pid }); }
     doAction(s, opts[0].a, pid);
     return true;
 }
@@ -1600,7 +1615,7 @@ function respondDecline(s, pend) {
     if (s.declinedTurn !== s.turn) { s.declined = {}; s.declinedTurn = s.turn; }
     s.declined[pend.ctx] = [...new Set([...(s.declined[pend.ctx] || []), ...pend.good])];
 }
-function passPriority(s) { const w = s.win; if (!w) return; w.passes++; w.prio = nextPid(s, w.prio); }
+function passPriority(s) { const w = s.win; if (!w) return; if (s.real) D(s, 'prio', `P${w.prio} passes (${w.passes + 1}/${livePids(s).length})${w.reason ? ' window=' + w.reason : ''} chain=${s.chain.length}`, { pid: w.prio }); w.passes++; w.prio = nextPid(s, w.prio); }
 function priorityPrompt(s, pid) {
     if (s.chain.length) { const t = s.chain[s.chain.length - 1]; return tr`Auf der Kette: ${chainDesc(s, t)}. Reagieren?`; }
     if (s.battle) return tr`Kampf: ${nameOf(s, s.battle.att)} greift ${nameOf(s, s.battle.def)} an. Reagieren?`;
@@ -1859,7 +1874,7 @@ function applyAction(s, action, isSim = false, actorId = null) {
     if (!action || !s || s.gameOver) return false;
     const pid = action.actorId || actorId || s.activePlayer;
     const err = validateAction(s, action, pid);
-    if (err) return false;                                                                // Grund zeigt die Oberfläche (Meldung im Spielfeld)
+    if (err) { if (s.real) D(s, 'rej', `REJECTED ${action.type} by P${pid}: ${DL_EN(String(err))}`, { pid }); return false; }                                                               // Grund zeigt die Oberfläche (Meldung im Spielfeld)
     const undoSnap = (isReal(s) && pid === 1 && typeof takeUndoSnapshot === 'function') ? takeUndoSnapshot() : null;   // auch Entscheidungen: Rückgängig Schritt für Schritt
     s._hidden = false; s._oppDecided = false;
     doAction(s, action, pid);
@@ -1983,6 +1998,7 @@ function checkGivenTargets(s, pid, f, card, a) {
 function doAction(s, a, pid) {
     const p = getPlayer(s, pid);
     s._logPid = pid;                                                                       // Log-Zeilen dieser Aktion gehören pid
+    if (s.real && typeof dlAction === 'function') { try { const d = dlAction(s, a, pid); D(s, 'act', `${isHuman(s, pid) ? 'human' : 'CPU'} P${pid}: ${d.m}`, { pid, hid: d.hid, pub: d.pub && `${isHuman(s, pid) ? 'human' : 'CPU'} P${pid}: ${d.pub}` }); } catch (e) { D(s, 'err', 'action log failed: ' + e.message); } }
     if (a.type !== 'CHOOSE') s.resolvingPl = null;                                          // neue Aktion: keine Wirkung löst gerade auf
     if (s.pending && s.pending.pid === pid) {
         const pend = s.pending;
@@ -2305,6 +2321,7 @@ const NO_INTERRUPT = [];   // (s, Kettenglied) => true: kann nicht unterbrochen 
 function resolveTop(s) {
     if (isReal(s) && s.chain.length) { msMax(s, s.chain[0].pl, 'chain', s.chain.length); msSample(s); }   // Statistik: Kettenlänge, Momentaufnahme
     const it = s.chain.pop(); if (!it) return;
+    if (s.real && typeof dlChainDesc === 'function') { DLOG.cur && (DLOG.cur.chainIds = s.chain.map(x => x.id)); const h = it.kind === 'resource' && !it.faceUp ? it.pl : 0; D(s, 'res', `RESOLVE link ${s.chain.length + 1}: P${it.pl} ${dlChainDesc(s, it)}${dlTargets(s, it)}${it.interrupted ? ' (marked interrupted)' : ''}${h ? ' = ' + dlCard(it.res) : ''}`, { pid: it.pl, hid: h, pub: h ? `RESOLVE link ${s.chain.length + 1}: P${it.pl} resource (face down)` : null }); }
     s.resolvingPl = it.pl;                                                                 // wer die gerade auflösende Wirkung kontrolliert (Nerves of Steel, Set drums)
     s._logPid = it.pl;                                                                     // Wirkungen gehören dem Controller des Links
     const p = getPlayer(s, it.pl);
@@ -2321,6 +2338,7 @@ function resolveTop(s) {
     if (it.kind === 'trigger') {
         s.trigSrc = it.src || null; s.trigSrcId = it.srcId;
         if (it.interrupted && !NO_INTERRUPT.some(f => f(s, it))) { L(s, tr`✖ ${chainDesc(s, it)} wurde unterbrochen.`, "log-hit"); return; }
+        if (it.srcName) L(s, tr`⚡ ${it.srcName}`, '', it.pl);                                // Log: woher die folgenden Wirkungen kommen (ausgelöster Effekt)
         it.steps.forEach(st => q(s, st));
         return;
     }
@@ -2595,7 +2613,7 @@ EK.prepItemPower = (s) => {
         if (pw.act && !(rl && rl.zone === 'resource')) exhaustPaid(s, src);
         if (pw.exhaustHero) exhaustPaid(s, p.hero);
         if (pw.once === 'turn') { src.usedTurn = src.usedTurn || {}; src.usedTurn[pw.key] = s.turn; }
-        if (pw.flip) { src.flipped = true; L(s, tr`🔄 ${src.name} wird umgedreht.`); fxEvent(s, { t: 'flip', uid: src.uid, back: true }); if (src.type === 'Hero') evt(s, 'heroFlipped', { pid: ctrlOf(s, src), uid: src.uid }); }   // King Dred's Helm (Set scourgewar)
+        if (pw.flip) { src.flipped = true; L(s, tr`🔄 ${src.name} wird umgedreht.`, '', ctrlOf(s, src) || it.pl); fxEvent(s, { t: 'flip', uid: src.uid, back: true }); if (src.type === 'Hero') evt(s, 'heroFlipped', { pid: ctrlOf(s, src), uid: src.uid }); }   // King Dred's Helm (Set scourgewar)
         if (pw.payExtra) { pw.payExtra(s, it, src); return; }   // weitere Kosten (z.B. Ally zerstören) – ruft danach E:finishPrep
         if (pw.selfCost) pw.selfCost(s, it, src);
     }
@@ -2693,6 +2711,7 @@ function dealDamage(s, o) {
 }
 function srcHeroPid(s, srcUid) { const c = findCharacter(s, srcUid); return c && c.type === 'Hero' ? ctrlOf(s, c) : null; }
 function dmgStep(s, o) {
+    if (s.real) D(s, 'dmg', `damage step: ${o.amt} ${o.dt ? o.dt + ' ' : ''}${o.combat ? 'combat ' : ''}damage ${o.src ? 'from ' + dlName(s, o.src) + ' ' : ''}to ${dlName(s, o.tgt)}${o.weapon ? ' (weapon ' + dlName(s, o.weapon) + ')' : ''}${o.redirected ? ' [redirected]' : ''}`);
     let tl = locate(s, o.tgt);
     if (!tl || !isInPlayZone(tl.zone) || !isChar(tl.c) || s.gameOver) { if (o.after) q(s, { op: 'call', k: o.after.k, a: { ...o.after.a, dealt: 0 } }); return; }
     // 0) Umleitung (Ersatzeffekt): "it's dealt to your hero instead" (Blessing of Sacrifice, Intervene) – Set 2/3
@@ -2798,6 +2817,8 @@ function dmgShields(s, c) {
         }
         t.tm = (t.tm || []).filter(m => !(m.k === 'shield' && m.v <= 0));
     }
+    // Log: von Effekten verhinderter Schaden (Rüstung meldet sich selbst danach); o.pre = Schaden vor allen Verhinderungen
+    if (t && o.pre !== undefined && o.pre > c.amt) L(s, tr`🛡 ${o.pre - c.amt} Schaden an ${t.name} verhindert`, '', c.tp);
     const st = { ...o, amt: c.amt, unprev: c.unprev, sp: c.sp, tp: c.tp, heroSrc: c.heroSrc, reflect: c.reflect };
     if (c.reflect > 0 && src) dealDamage(s, { src: tp.hero.uid, tgt: src.uid, amt: c.reflect, dt: 'Holy' }); // Holy Shield
     // 3) Rüstung
@@ -2850,6 +2871,7 @@ function dmgApply(s, st) {
     const tl = locate(s, st.tgt);
     if (!tl || !isInPlayZone(tl.zone) || s.gameOver) { if (st.after) q(s, { op: 'call', k: st.after.k, a: { ...st.after.a, dealt: 0 } }); return; }
     const t = tl.c; const amt = st.amt;
+    if (s.real) D(s, 'dmg', `damage dealt: ${amt} to ${dlName(s, t.uid)}${st.pre !== undefined && st.pre > amt ? ` (${st.pre - amt} of ${st.pre} prevented)` : ''}${st.src ? ' from ' + dlName(s, st.src) : ''} -> ${(t.damage || 0) + Math.max(0, amt)}/${hpOf(s, t)} damage`, { pid: tl.pid });
     const wasDamaged = (t.damage || 0) > 0;
     if (st.pre > amt) msAdd(s, tl.pid, 'prev', st.pre - amt);                                     // Statistik: verhinderter Schaden
     if (st.pre > amt) evt(s, 'dmgPrevented', { tgt: t.uid, tpid: tl.pid, src: st.src || null, amt: st.pre - amt });   // Divine Riposte (Set 7)
@@ -3783,6 +3805,7 @@ const AFTER_DRAW = [];     // (s, p) => Name des Schritts nach dem Draw-Step sta
 const DRAW_STEP_N = [];    // (s, p, n) => Anzahl Karten im Draw-Step (Raid: Boss zieht so viele wie die Stufe, R201.1)
 function turnStep(s, step) {
     const p = getPlayer(s, s.activePlayer);
+    if (s.real) { if (step === 'ready' && typeof dlTurn === 'function') dlTurn(s); D(s, 'phase', `-- ${step} (P${p.id})`, { pid: p.id }); }
     if (TURN_STEP_FX[step]) return TURN_STEP_FX[step](s, p);
     if (step === 'endPhase') {
         s.phase = 'end';

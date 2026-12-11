@@ -575,6 +575,7 @@ async function driveCpu() {
             if (G !== g0 || G.gameOver) break;                                              // inzwischen neues Spiel / Spiel vorbei
             if (!dec || !dec.action) {
                 updateCpuStatus(true, tr("CPU beendet Zug."));
+                if (typeof dlog === 'function') dlog(G, 'ai', `CPU P${pid} ends turn (${steps >= 25 ? 'step limit 25' : 'no action better than passing'})`, { pid });
                 await cpuSleep(400);
                 if (!applyAction(G, { type: 'END_TURN', actorId: pid }, false, pid)) {
                     // Zugende abgelehnt (Pflichtangriff, CR 600.2): sonst fragte die CPU endlos neu und das Spiel hing
@@ -587,6 +588,7 @@ async function driveCpu() {
                 continue;
             }
             updateCpuStatus(true, `CPU: ${dec.reason}`);
+            if (typeof dlog === 'function') dlog(G, 'ai', `CPU P${pid} chooses: ${DL_EN(String(dec.reason || ''))}${typeof dec.score === 'number' ? ' (score ' + Math.round(dec.score * 100) / 100 + ')' : ''}${dec.alts ? '\n' + dec.alts.map(a => `      ${a.s.toFixed(2).padStart(9)} (now ${a.now.toFixed(2)})  ${DL_EN(a.d)}`).join('\n') : ''}`, { pid });
             const played = dec.action.type === 'PLAY_CARD' ? getPlayer(G, pid).hand[dec.action.handIdx] : null;
             if (pid === 2 && dec.action.type === 'ATTACK') cpuSay('attack', 0.35);
             else if (pid === 2 && played && (played.cost || 0) >= 5) cpuSay('big', 0.6);

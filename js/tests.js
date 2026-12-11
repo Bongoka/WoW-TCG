@@ -5792,6 +5792,33 @@ function runRuleTests() {
         P(s, 2).removed = P(s, 2).removed.filter(x => x.uid !== t.uid);
         assert(!kwHas(s, h, 'protector'), 'Protector bleibt, obwohl die Karte nicht mehr entfernt ist');
     });
+    test(378, 'Detail-Log (gamelog.js): echte Partie zeichnet Aktionen, Kette, Auflösung, Zustands-Diff und Zugübersicht auf, normale Log-Zeilen fürs Ziehen; KI-Kopien schreiben nichts', () => {
+        const d1 = deck('alliance_mage'), d2 = deck('horde_warrior');
+        const s = newGameState(d1.hero, d1.cards, d2.hero, d2.cards); s.real = true; s.humans = [];
+        dealOpeningHands(s); s._batch = [];
+        for (let turn = 0, g = 0; turn < 6 && !s.gameOver && g < 300; turn++) {
+            const pid = s.activePlayer;
+            for (let k = 0; k < 10 && g++ < 300; k++) { if (s.pending) { autoResolve(s); continue; } const dec = fastAiAction(s, pid); if (!dec || !dec.action || !applyAction(s, dec.action, true, pid)) break; autoResolve(s); }
+            if (!applyAction(s, { type: 'END_TURN', actorId: pid }, true, pid)) advanceTurn(s, true);
+            autoResolve(s);
+        }
+        const g = DLOG.cur; assert(g && g.id === s.logId, 'keine Aufzeichnung für die Partie');
+        const cats = new Set(g.rows.map(r => r.c));
+        for (const c of ['act', 'chain', 'res', 'diff', 'turn', 'phase', 'evt', 'prio']) assert(cats.has(c), `Kategorie ${c} fehlt (${[...cats].join(',')})`);
+        assert(g.rows.some(r => r.c === 'turn' && /===== TURN \d+/.test(r.m)), 'keine Zugübersicht');
+        assert(g.rows.some(r => r.hid && r.pub), 'verdeckte Zeilen ohne öffentliche Fassung');
+        assert(dlogText(g, { full: true }).includes('decklist (hidden P2)') && !dlogText(g, { viewers: [1] }).includes('decklist (hidden P2)'), 'Maskierung der Deckliste');
+        // Ziehen durch einen Effekt: normale Log-Zeile
+        const n0 = g.rows.length; q(s, { op: 'call', k: 'E:draw', a: { pid: s.activePlayer, n: 2 } }); s.phase = 'main'; process(s);
+        assert(g.rows.slice(n0).some(r => r.c === 'log' && /🂠 .* (zieht 2 Karten|draws 2 cards)\./.test(r.m)), 'Ziehen durch Effekt fehlt im Log');
+        // Kopien (KI-Vorausschau) schreiben nichts
+        const c = cloneState(s), n1 = g.rows.length; q(c, { op: 'call', k: 'E:draw', a: { pid: c.activePlayer, n: 1 } }); process(c);
+        assert(g.rows.length === n1, 'KI-Kopie schreibt in den Detail-Log');
+        // Regel-Check (CR 410.6a): ein Ally mit tödlichem Schaden darf an einem Ruhepunkt nicht mehr im Spiel sein
+        s.queue = []; s.chain = []; s.pending = null; s.waitTrig = []; s.chainPrep = null;
+        const al = put(s, 1, 181); al.damage = 99; dlDiff(s);
+        assert(g.rows.some(r => r.c === 'rule!' && /fatal damage/.test(r.m)), 'Regel-Check meldet tödlichen Schaden nicht');
+    });
     test(377, 'Doppelklassen-Helden (Tomb, CR 206.1a/100.2a): Augh ist Mage und Warrior – Klassenkarten beider Klassen im Deck, andere nicht; zählt im Spiel für beide Klassen', () => {
         const augh = CARDS[23004], jasani = CARDS[23006];
         assert(heroClasses(augh).join() === 'Mage,Warrior' && heroClasses(jasani).join() === 'Druid,Hunter', 'Klassen fehlen');

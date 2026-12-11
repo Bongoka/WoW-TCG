@@ -58,4 +58,6 @@ node bin/ruletests.js          # Quick-Test (~6 s): alle Tests außer den langen
 node bin/ruletests.js --full   # voller Test (~2,5 min): alle Tests, alle Karten
 ```
 
+**Detail-Log** (`js/gamelog.js`, englisch): jede echte Partie wird vollständig aufgezeichnet, lokal als `reports/logs/*.txt` gespeichert; `rule!`-Zeilen = Regel-Checks zur Laufzeit, `BUG` = vom Nutzer per 🐞 markiert. **Bei Bug-Meldungen zuerst `node bin/logcheck.js --last` und die Logdatei lesen.** Nach großen Änderungen zusätzlich `node bin/logcheck.js --sim 20` (keine Fehler/Regelverstöße). Details und KI-Auswertung: `docs/testen.md` („Detail-Log“).
+
 Weitere Optionen: `--only 89,90` (nur diese, vollständig), `--times` (langsamste Tests), `--workers N`. Die langen Tests stehen in `SLOW` (bin/ruletests.js); ein neuer Test über ~10 s gehört dort hinein. Der Ein-Thread-Weg (`runRuleTests()` direkt) steht in `docs/testen.md`.

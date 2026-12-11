@@ -16,6 +16,12 @@ while ($l.IsListening) {
                 $sr = [IO.StreamReader]::new($ctx.Request.InputStream, [Text.Encoding]::UTF8); $body = $sr.ReadToEnd(); $sr.Close()
                 [IO.File]::WriteAllText((Join-Path $dir $Matches[1]), $body, [Text.UTF8Encoding]::new($false))
                 $ctx.Response.StatusCode = 204
+            } elseif ($rel -match '^__log/([A-Za-z0-9_.-]+\.txt)$') {
+                # Detail-Logs der Partien (js/gamelog.js) nach reports/logs/
+                $dir = Join-Path $root 'reports\logs'; [void][IO.Directory]::CreateDirectory($dir)
+                $sr = [IO.StreamReader]::new($ctx.Request.InputStream, [Text.Encoding]::UTF8); $body = $sr.ReadToEnd(); $sr.Close()
+                [IO.File]::WriteAllText((Join-Path $dir $Matches[1]), $body, [Text.UTF8Encoding]::new($false))
+                $ctx.Response.StatusCode = 204
             } else { $ctx.Response.StatusCode = 403 }
             continue
         }
