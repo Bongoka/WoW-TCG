@@ -99,6 +99,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-11', [
+            ["Doppelte Decks werden entfernt: gleicher Held, gleiche Karten mit gleicher Anzahl und gleiches Sideboard = ein Deck (das älteste bleibt) – auch beim Abgleich zwischen PC, Tablet und Handy. Ein schon vorhandenes Deck wird im Deck-Builder nicht noch einmal gespeichert",
+             "Duplicate decks are removed: same hero, same cards in the same amounts and same sideboard = one deck (the oldest stays) – also when syncing between PC, tablet and phone. The deck builder no longer saves a deck that already exists"],
             ["Online-Version (Cloudflare): fehlende Kartenbilder in der Starthand und leere Deck-Boxen (u. a. Raid- und Dungeon-Helden) behoben; Varimathras, Dreadlord Insurgent und Warglaive of Azzinoth (Betrayal) zeigen wieder ihr Bild",
              "Online version (Cloudflare): fixed missing card images in the opening hand and empty deck boxes (including raid and dungeon heroes); Varimathras, Dreadlord Insurgent and Warglaive of Azzinoth (Betrayal) show their image again"],
             ["Deck-Übersicht mit Filtern: Zuletzt (gespielt, erstellt, geändert – Standard), Favoriten (im Deck-Builder mit ☆ markieren), Klassen mit Talenten, Weitere, Alle, Fraktion. Die Suche findet Decks auch über Held, Talent und jede Karte im Deck",

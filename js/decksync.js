@@ -18,6 +18,7 @@ function dsyncSetTombs(t) { try { localStorage.setItem(DSYNC_TOMBS, JSON.stringi
 // Jedes Speichern (Deck-Builder, Löschen, Wiederherstellen …) läuft über saveCustomDecks: hier Zeiten und Grabsteine setzen
 const dsyncRawSave = saveCustomDecks;
 saveCustomDecks = function (list) {
+    deckDedup(list);                                                                         // doppelte Decks raus → werden unten zu Grabsteinen
     const prev = new Map(loadCustomDecks().filter(dsyncOwn).map(d => [d.id, d])), now = Date.now(), tombs = dsyncTombs();
     let changed = false;
     for (const d of list) {
@@ -90,6 +91,12 @@ async function deckSync() {
             const remote = { decks: (srv.data && srv.data.decks) || [], tombs: (srv.data && srv.data.tombs) || {} };
             const local = { decks: loadCustomDecks().filter(dsyncOwn), tombs: dsyncTombs() };
             const merged = dsyncMerge(local, remote);
+            // Doppelte Decks (gleiche Karten, andere ID – z. B. auf zwei Geräten gleich angelegt) auch auf dem Server löschen:
+            // Grabstein nicht älter als das Deck, sonst käme es beim nächsten Abgleich zurück
+            for (const [id] of deckDedup(merged.decks)) {
+                const d = local.decks.concat(remote.decks).filter(x => x.id === id).reduce((m, x) => Math.max(m, x.mt || 0), 0);
+                merged.tombs[id] = Math.max(Date.now(), d);
+            }
             if (dsyncKey(merged) !== dsyncKey(dsyncMerge(remote, { decks: [], tombs: {} }))) {
                 const w = await dsyncReq(how, 'POST', '?rev=' + srv.rev, JSON.stringify(merged));
                 if (w.status === 409) continue;                                                // anderes Gerät war schneller
@@ -130,6 +137,11 @@ const dsyncRawOverview = openDeckOverview;
 openDeckOverview = function (opts = {}) { DSYNC.ov = opts; return dsyncRawOverview(opts); };
 
 function deckSyncSoon(ms) { clearTimeout(DSYNC.timer); DSYNC.timer = setTimeout(deckSync, ms); }
+// Beim Start einmal aufräumen: schon gespeicherte doppelte Decks entfernen (Grabsteine → beim Abgleich auch auf den anderen Geräten)
+(() => {
+    const list = loadCustomDecks(), n = list.length;
+    if (deckDedup([...list]).size && saveCustomDecks(list)) showToast(tr`${n - list.length} doppelte Deck(s) entfernt`, false, 3000);
+})();
 // Beim Start, regelmäßig (jede Minute; nach Fehlschlägen seltener, höchstens alle 5 Minuten) und bei Rückkehr in die App
 if (dsyncTransport()) {
     deckSyncSoon(1500);

@@ -33,7 +33,7 @@ const DB_CLASS_DE = { Druid: tr('Druide'), Hunter: tr('Jäger'), Mage: tr('Magie
 // Karte für eine Klasse spielbar (ohne Held: Fraktion/Talent noch offen)
 const dbClassOk = (c, cls) => !c.allowedClasses || !c.allowedClasses.length || c.allowedClasses.includes(cls);
 function loadCustomDecks() { try { return JSON.parse(localStorage.getItem(DB_KEY) || '[]'); } catch (e) { return []; } }
-function saveCustomDecks(list) { try { localStorage.setItem(DB_KEY, JSON.stringify(list)); return true; } catch (e) { alert(tr('Speichern fehlgeschlagen: ') + e.message); return false; } }
+function saveCustomDecks(list) { deckDedup(list); try { localStorage.setItem(DB_KEY, JSON.stringify(list)); return true; } catch (e) { alert(tr('Speichern fehlgeschlagen: ') + e.message); return false; } }
 // Deck-Übersicht: „Zuletzt“ (gespielt, erstellt, geändert – Zeitstempel je Deck-ID) und Favoriten (im Deck-Builder mit ☆ markiert)
 const DECK_RECENT_KEY = 'wow_tcg_deck_recent', DECK_FAV_KEY = 'wow_tcg_deck_favs';
 function deckRecent() { try { return JSON.parse(localStorage.getItem(DECK_RECENT_KEY) || '{}') || {}; } catch (e) { return {}; } }
@@ -50,7 +50,42 @@ function deckFavToggle(id) {
     try { localStorage.setItem(DECK_FAV_KEY, JSON.stringify([...f])); } catch (e) {}
     return f.has(id);
 }
-const dbHero = () => CARDS[currentDeckBuilder.heroId];
+// Doppelte eigene Decks (gleicher Held, gleiche Karten je Anzahl, gleiches Sideboard – Name egal) entfernen: es bleibt das
+// älteste (kleinste Erstellzeit in custom_<ms>), auf jedem Gerät dasselbe – so löschen zwei Geräte beim Abgleich nie beide.
+// Ändert list an Ort und Stelle (das behaltene Deck rückt an den Platz des ersten), Favorit/„Zuletzt“ gehen aufs behaltene über.
+// Rückgabe: Map entfernte ID → behaltenes Deck. Turnier-Decks (custom_tourney_*) bleiben unberührt.
+const deckSig = d => d.hero + '#' + [...d.cards].sort().join(',') + '|' + [...new Set(d.side || [])].sort().join(',');
+function deckDedup(list) {
+    const gone = new Map(); if (!Array.isArray(list)) return gone;
+    const born = d => { const m = String(d.id).match(/^custom_(\d+)$/); return m ? +m[1] : Infinity; };
+    const older = (a, b) => born(a) - born(b) || (String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0);
+    const keep = new Map();                                                                 // Signatur → behaltenes Deck
+    for (const d of list) {
+        if (!d || !d.id || !Array.isArray(d.cards) || String(d.id).startsWith('custom_tourney_')) continue;
+        const k = deckSig(d), o = keep.get(k);
+        if (!o) keep.set(k, d); else if (older(d, o) < 0) { gone.set(o.id, d); keep.set(k, d); } else gone.set(d.id, o);
+    }
+    if (!gone.size) return gone;
+    for (const [id, d] of gone) { let k = d; while (gone.has(k.id)) k = gone.get(k.id); gone.set(id, k); }
+    const out = [], placed = new Set();
+    for (const d of list) {
+        const k = d && gone.has(d.id) ? gone.get(d.id) : d;
+        if (k && k.id && placed.has(k.id)) continue;
+        if (k && k.id) placed.add(k.id); out.push(k);
+    }
+    list.splice(0, list.length, ...out);
+    try {
+        const f = deckFavs(), r = deckRecent(); let fc = false, rc = false;
+        for (const [id, k] of gone) {
+            if (f.has(id)) { f.delete(id); f.add(k.id); fc = true; }
+            if (r[id]) { r[k.id] = Math.max(r[k.id] || 0, r[id]); delete r[id]; rc = true; }
+        }
+        if (fc) localStorage.setItem(DECK_FAV_KEY, JSON.stringify([...f]));
+        if (rc) localStorage.setItem(DECK_RECENT_KEY, JSON.stringify(r));
+    } catch (e) {}
+    return gone;
+}
+const dbHero =() => CARDS[currentDeckBuilder.heroId];
 // CR 100.2c: Held ohne Talent – die Talent-Richtung mit den meisten Karten im Deck legt fest, Talente anderer Richtungen sind unzulässig
 function dbDeckSpec(hero) {
     if (!hero || hero.talent || !currentDeckBuilder) return null;
@@ -739,11 +774,20 @@ function dbSave() {
     const deck = { id: currentDeckBuilder.id || 'custom_' + Date.now(), hero: hero.id, faction: hero.faction, class: hero.class, name, cards: [...currentDeckBuilder.cards], ...(currentDeckBuilder.side.length ? { side: [...currentDeckBuilder.side] } : {}) };
     const i = list.findIndex(d => d.id === deck.id);
     if (i >= 0) list[i] = deck; else list.push(deck);
-    if (!saveCustomDecks(list)) return null;
+    const n0 = list.length;
+    if (!saveCustomDecks(list)) return null;                                                // entfernt dabei doppelte Decks (deckDedup)
+    // Gleiches Deck gab es schon (älter): kein Duplikat – weiter mit dem vorhandenen
+    const twin = list.find(d => d.id === deck.id) ? null : list.find(d => !isTourneyDeck(d) && deckSig(d) === deckSig(deck));
+    if (twin) {
+        deckRecentTouch(twin.id);
+        currentDeckBuilder.id = twin.id; currentDeckBuilder.name = twin.name; document.getElementById('db-name').value = twin.name;
+        dbFlash(tr`Dieses Deck gibt es schon als „${twin.name}“ – kein Duplikat gespeichert.`);
+        return twin;
+    }
     if (typeof deckPing === 'function') deckPing(deck);
     deckRecentTouch(deck.id);
     currentDeckBuilder.id = deck.id; currentDeckBuilder.name = name; document.getElementById('db-name').value = name;
-    dbFlash(tr`„${name}“ gespeichert (${deck.cards.length} Karten)`);
+    dbFlash(tr`„${name}“ gespeichert (${deck.cards.length} Karten)` + (list.length < n0 ? tr` – gleiches Deck entfernt (doppelt).` : ''));
     return deck;
 }
 document.getElementById("db-save-only-btn").onclick = () => dbSave();
@@ -1665,7 +1709,7 @@ const DECK_ARCHIVE_PICKS = [
     'custom_1793743033303',   // opencode v2         Mage    · Horde     75 %
     'custom_1794867212526',   // Arena               Shaman  · Horde     71 %
     'custom_1795565444471',   // Misery (optimiert)  Waffen  · neutral   70 %
-    'custom_1794260985468',   // krieger             Warrior · Horde     68 %
+    'custom_1794260585758',   // krieger (= bester krieger test, gleiche Liste) Warrior · Horde 68 %
     'custom_1794266654951',   // berserk             Priest  · Horde     56 %
     'custom_1795295360838',   // Arcane druid        Druid   · Allianz   56 %
     'custom_1795388678004',   // Enhance             Shaman  · Horde     52 %
