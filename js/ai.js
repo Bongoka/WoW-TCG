@@ -543,6 +543,45 @@ function chooseResourceAction(s, pid, legal) {
     down.sort((a, b) => resourceKeepValue(s, p, p.hand[a.handIdx]) - resourceKeepValue(s, p, p.hand[b.handIdx]));
     return down[0];
 }
+// Ressource für Lethal (L34, Mother Misery gegen Obliveron): wantResource legt keine Ressource mehr, sobald sie für die teuerste
+// Karte reichen. Im Siegzug braucht man aber oft mehr als eine Karte: Maimgor's Bite (4) plus die Schläge mit Sinister Revenge und
+// Black Amnesty (je 1) = 6 bei 5 Ressourcen – ohne die sechste 22 statt 26 Schaden, der Gegner überlebte mit 1 Leben. Legt die Regel
+// nichts und ist die Lage ohne sie verloren (searchBestActionCore), prüft eine kleine Suche mit der zusätzlichen Ressource, ob der Zug
+// sicher gewinnt (turnWins); nur dann wird gelegt.
+// Verdeckt geprüft werden die zwei nutzlosesten verschiedenen Karten (die Ressourcenkarte fehlt danach auf der Hand).
+const AI_RESLETHAL_DEPTH = 2, AI_RESLETHAL_NODES = 60, AI_RESLETHAL_MS = 2500;
+function resourceLethal(s, pid, legal) {
+    if (aiOld(pid, 'reslethal') || s.gameOver) return null;
+    const p = getPlayer(s, pid), seen = new Set();
+    const down = legal.filter(a => a.type === 'PLACE_RESOURCE' && !a.faceUp && p.hand[a.handIdx])
+        .sort((a, b) => resourceKeepValue(s, p, p.hand[a.handIdx]) - resourceKeepValue(s, p, p.hand[b.handIdx]))
+        .filter(a => { const id = p.hand[a.handIdx].id; if (seen.has(id)) return false; seen.add(id); return true; }).slice(0, 2);
+    const budget = { n: 0 };
+    for (const a of down) {
+        if (!aiTimeLeft()) return null;
+        const ns = simApply(s, a, pid);
+        if (ns && turnWins(ns, pid, AI_RESLETHAL_DEPTH, budget)) return a;
+    }
+    return null;
+}
+// Gewinnt pid noch in diesem Zug? Angriffe (einzeln und als Angriffsplan) und davor bis zu depth andere Aktionen (Waffe, Fähigkeit,
+// Kraft). Höchstens AI_RESLETHAL_NODES Simulationen je Aufruf (budget wird geteilt).
+function turnWins(s, pid, depth, budget) {
+    const won = st => st && st.gameOver && st.winner === pid;
+    const legal = aiDistinct(s, getLegalActions(s, pid).filter(a => a.type !== 'PLACE_RESOURCE'));
+    for (const a of legal.filter(x => x.type === 'ATTACK')) {
+        if (++budget.n > AI_RESLETHAL_NODES || !aiTimeLeft()) return false;
+        if (won(simApply(s, a, pid))) return true;
+    }
+    if (attackPlans(s, pid).some(pl => won(pl.state))) return true;
+    if (depth <= 0) return false;
+    for (const a of legal.filter(x => x.type !== 'ATTACK')) {
+        if (++budget.n > AI_RESLETHAL_NODES || !aiTimeLeft()) return false;
+        const ns = simApply(s, a, pid); if (!ns) continue;
+        if (won(ns) || (!ns.gameOver && turnWins(ns, pid, depth - 1, budget))) return true;
+    }
+    return false;
+}
 // Schneller Vorab-Wert einer Aktion (für die Reihenfolge in der Suche): ein Schritt simulieren und bewerten
 // Zeitbudget der Suche (ms): danach die einfachere Variante (erste Aktionen, nur Einzel-Gegenaktionen)
 const AI_BUDGET = { hard: 2500, normal: 1200 }, AI_FINAL_MS = 4000;   // AI_FINAL_MS: Notbremse für die Gegnerzüge der Finalisten
@@ -777,6 +816,7 @@ function searchBestActionCore(state, playerId, difficulty = 'normal') {
     AI_LAST_PASS = null;
     let legal = getLegalActions(state, playerId);
     if (legal.length === 0) return null;
+    const legal0 = legal;
     const oppPid = getOpponent(state, playerId).id;
     _aiDeadline = performance.now() + (AI_BUDGET[difficulty] || 1200);
     // Ressource zuerst und nach eigener Regel (ob überhaupt und welche Karte) – nicht über die Bewertung
@@ -851,6 +891,13 @@ function searchBestActionCore(state, playerId, difficulty = 'normal') {
     // nahe am besten zählt die jetzige Lage – wie ein Mensch (Healing Touch heilte sonst einen Unverletzten, Boris flippte für
     // 1 Heilung, Piana heilte niemanden; bei sicherem Verlust hofft man so auf einen Fehler des Gegners)
     const top = Math.max(...results.map(r => r.score));
+    // Ohne weitere Ressource ist alles verloren (L34: jede Option −1000000)? Dann prüfen, ob eine zusätzliche Ressource den Sieg in
+    // diesem Zug bringt – eigenes Zeitfenster, die Suche oben ist schon fertig. Nur hier, weil die Prüfung teuer ist (je Angriff ~20 ms)
+    if (difficulty !== 'easy' && top <= AI_LOSS + 1) {
+        _aiDeadline = performance.now() + AI_RESLETHAL_MS;
+        const rl = resourceLethal(state, playerId, legal0);
+        if (rl) return { action: rl, score: 99999, reason: 'Ressource für Lethal: ' + rl.desc };
+    }
     const near = results.filter(r => r.score >= top - (top > AI_LOSS + 1 && top < 99999 ? 1 : 0));
     best = near.sort((a, b) => b.now - a.now || b.score - a.score)[0] || null;
     // Ziel verfeinern: unter den Geschwister-Varianten (gleiche Karte/Kraft, gleiches X und gleicher Modus, nur andere Ziele) zählt die
