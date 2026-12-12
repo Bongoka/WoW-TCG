@@ -2402,3 +2402,13 @@ body.log-detail #dlog-bar .dlog-tools, body.log-detail #dlog-chips { display: fl
 #pt-panel .pt-btns { display: flex; gap: 5px; margin-top: 7px; }
 #pt-panel .pt-btns button { flex: 1; padding: 3px 4px; font-size: 12px; }
 #pt-panel .pt-btns button:disabled { opacity: .4; }
+/* Hauptmenü-Knöpfe: Die Pfeilform (clip-path) schnitt die Kante rechts ab – Rand an der Spitze als schmale Pfeilform (clip-path) nachziehen, rechter Rand entfällt.
+   Farbe = Kantenfarbe des Knopfs (--mm-edge). */
+.mm-btn { --mm-edge: rgba(201,168,76,.4); }
+.mm-btn:hover { --mm-edge: var(--gold); }
+.mm-btn.mm-primary { --mm-edge: #f2d27a; }
+.mm-btn.mm-rl { --mm-edge: rgba(124,58,237,.55); }
+html:not(.classic) .mm-btn { border-right-width: 0; }
+.mm-btn::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: var(--mm-edge);
+    clip-path: polygon(calc(100% - 16px) 0, 100% 50%, calc(100% - 16px) 100%, calc(100% - 17.4px) 100%, calc(100% - 1.4px) 50%, calc(100% - 17.4px) 0); }
+html.classic #main-menu .mm-btn::after { display: none; }

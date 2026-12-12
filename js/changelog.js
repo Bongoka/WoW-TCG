@@ -99,6 +99,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-12', [
+            ["Hauptmenü: „Spielen“ und „Roguelike“ ohne Untertitel; die Goldkante der Menüknöpfe läuft jetzt auch um die Pfeilspitze (war rechts abgeschnitten).",
+             "Main menu: „Play“ and „Roguelike“ without subtitles; the gold edge of the menu buttons now runs around the arrow tip too (was cut off on the right)."],
             ["Kurze Hinweise flach in der Mitte: Eine einfache Frage („Welchen Ally …?“) steht jetzt in einer Zeile mitten auf dem Feld, die Knöpfe direkt daneben – kurze Wege. Hinweise und Auswahlfenster leuchten dezent golden und blitzen beim Erscheinen kurz auf, damit der Blick sofort hingeht. Löst eine Gegnerkarte eine Frage an dich aus (Fel-Acid Breath, Piercing Howl …), ist sie klein daneben zu sehen.",
              "Short prompts flat in the middle: a simple question („Which ally …?“) now sits on one line in the middle of the board, with its buttons right next to it – short paths. Prompts and choice windows glow softly in gold and flash briefly when they appear, so your eye goes there at once. If an opponent's card asks you something (Fel-Acid Breath, Piercing Howl …), it is shown small next to the question."],
             ["Karten nie doppelt: Handkarten wählst du auf der Hand, Ressourcen direkt in der Ressourcenreihe (z. B. „eigene Ressource zerstören“) – beide leuchten. Mischt eine Abfrage Hand und Deck (Call of Yogg-Saron), zeigt das Fenster nur noch die Deck-Karten. Liar's Tongue Gloves: Wahl der Karte auf der Hand, Ansage, Tipp des Gegners und Aufdecken sehen beide Spieler.",
