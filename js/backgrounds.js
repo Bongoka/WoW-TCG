@@ -112,6 +112,20 @@ function mbgTurn() {
         const mid = Math.round(r && r.height ? r.top + r.height / 2 : innerHeight / 2) + 'px';
         if (wrap.style.getPropertyValue('--amid') !== mid) wrap.style.setProperty('--amid', mid); }
 }
+// Karte gespielt: kurzes Spotlight um die Karte (sonst Bildschirmmitte) – der übrige Hintergrund dunkelt leicht ab.
+// Kurzer Effekt, nur opacity/transform, danach werden die Ebenen entfernt – nichts läuft im Ruhezustand weiter (Regel 5).
+function mbgGlow(rect) {
+    const wrap = document.getElementById('match-bg');
+    if (!wrap || !wrap.classList.contains('on') || (typeof G !== 'undefined' && G && G.pids)) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || wrap.querySelectorAll('.mbg-dim').length >= 2) return;
+    const x = rect && rect.width ? rect.left + rect.width / 2 : innerWidth / 2, y = rect && rect.height ? rect.top + rect.height / 2 : innerHeight / 2;
+    const R = Math.max(150, Math.min(360, (rect && rect.height ? rect.height : 200) * 1.9));   // Radius des hellen Bereichs
+    const dim = document.createElement('div'); dim.className = 'mbg-dim';
+    dim.style.background = `radial-gradient(circle at ${x}px ${y}px, transparent ${R * 0.55}px, rgba(0,0,0,.5) ${R * 2.4}px)`;
+    wrap.appendChild(dim);                                                            // über beiden Hälften (Ebene der Seite am Zug)
+    const ms = 650;
+    dim.animate([{ opacity: 0 }, { opacity: 1, offset: .25 }, { opacity: 0 }], { duration: ms, easing: 'ease-in-out' }).finished.catch(() => {}).then(() => dim.remove());
+}
 addEventListener('load', () => {
     if (typeof render !== 'function') return;
     const r0 = render;

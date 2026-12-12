@@ -99,6 +99,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-12', [
+            ["Spielfeld-Hintergrund ruhiger: etwas unschärfer und weniger farbig (auch auf der Seite am Zug), damit die Karten mehr hervortreten. Wird eine Karte gespielt, dunkelt der Hintergrund kurz um sie herum ab – ein kleines Spotlight.",
+             "Calmer board background: a bit blurrier and less colourful (also on the side whose turn it is), so the cards stand out more. When a card is played, the background briefly darkens around it – a small spotlight."],
             ["Hauptmenü: „Spielen“ und „Roguelike“ ohne Untertitel; die Goldkante der Menüknöpfe läuft jetzt auch um die Pfeilspitze (war rechts abgeschnitten).",
              "Main menu: „Play“ and „Roguelike“ without subtitles; the gold edge of the menu buttons now runs around the arrow tip too (was cut off on the right)."],
             ["Kurze Hinweise flach in der Mitte: Eine einfache Frage („Welchen Ally …?“) steht jetzt in einer Zeile mitten auf dem Feld, die Knöpfe direkt daneben – kurze Wege. Hinweise und Auswahlfenster leuchten dezent golden und blitzen beim Erscheinen kurz auf, damit der Blick sofort hingeht. Löst eine Gegnerkarte eine Frage an dich aus (Fel-Acid Breath, Piercing Howl …), ist sie klein daneben zu sehen.",

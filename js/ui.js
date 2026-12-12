@@ -1727,6 +1727,7 @@ function playFxList(evs, prevRects) {
             continue;
         }
         if (e.t === 'play') {
+            if (typeof mbgGlow === 'function') { const n = document.querySelector(`#arena [data-uid="${e.uid}"]`); mbgGlow(n ? n.getBoundingClientRect() : prevRects.get(e.uid)); }   // Spotlight im Hintergrund (backgrounds.js)
             if (e.pid === 1 && e.cost >= 7) screenShake(1.2);                                   // CPU-Karten wackeln beim Landen (landShowcase)
             else if (e.pid === 2 && !SHOWCASED.has(e.uid)) showcasePlayed(e.uid, e.cost);       // Online-Gegner, CPU-Reaktionen im eigenen Zug
             continue;
