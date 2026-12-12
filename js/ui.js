@@ -3108,7 +3108,8 @@ function decisionFocus(d) {
         return { src: prep.kind === 'card' ? prep.card.uid : prep.src, tgts: tg, slots: prepSlotCount(prep), prep };
     }
     if ((d.protect || d.k === 'E:strikeDo') && G.battle) return { src: G.battle.att, tgts: [[G.battle.def]] };
-    const c = cardByName(d.src); return c && c.uid ? { src: c.uid, tgts: [] } : null;
+    // Quelle ohne Zone (Fähigkeit des Gegners löst gerade auf, Fel-Acid Breath …): über die Karten-ID, damit sie im Hinweis klein zu sehen ist
+    const c = cardByName(d.src); return !c ? null : c.uid && !String(c.uid).startsWith('pv_') ? { src: c.uid, tgts: [] } : { srcId: c.id, tgts: [] };
 }
 function renderFocusMarks(d) {
     document.querySelectorAll('#arena .dec-src').forEach(n => n.classList.remove('dec-src', 'dec-shake'));
