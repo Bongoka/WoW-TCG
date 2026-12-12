@@ -2637,6 +2637,7 @@ function loadPromptTest(step) {
 }
 function ptPanel() {
     let box = document.getElementById('pt-panel');
+    if (box && box.dataset.kind === 'ct') { box.remove(); box = null; }
     if (!box) {
         box = document.createElement('div'); box.id = 'pt-panel';
         box.innerHTML = '<div class="pt-head"><b></b><button type="button" class="pt-x" aria-label="Close">✕</button></div><div class="pt-title"></div><div class="pt-hint"></div>'
@@ -2655,6 +2656,98 @@ function ptPanel() {
     box.querySelector('.pt-next').textContent = tr('Weiter ▶');
     box.querySelector('.pt-prev').disabled = PT.step === 0;
     box.querySelector('.pt-next').disabled = PT.step === PT_STEPS.length - 1;
+}
+
+// Karten-Test (Debug): jede Karte nacheinander auf die Hand, Set für Set (Heroes of Azeroth zuerst).
+// Alle Karten außer Tokens; Helden: statt einer Handkarte wird dein Held getauscht.
+// Jeder Schritt baut ein frisches Feld mit verschiedenen Karten auf beiden Seiten; Position bleibt gespeichert.
+const CT = { list: null, idx: +(localStorage.getItem('cardTestIdx') || 0) };
+function ctList() {
+    if (CT.list) return CT.list;
+    CT.list = Object.values(CARDS).filter(c => !c.isToken).map(c => c.id).sort(collSort);
+    return CT.list;
+}
+function loadCardTest(idx) {
+    if (typeof mmHide === 'function') mmHide();
+    const list = ctList();
+    CT.idx = Math.max(0, Math.min(list.length - 1, idx === undefined ? CT.idx : idx));
+    localStorage.setItem('cardTestIdx', CT.idx);
+    const tc = CARDS[list[CT.idx]];
+    // Held passend zu Klasse/Fraktion der Karte, Gegner von der anderen Fraktion
+    const isHero = tc.type === 'Hero';
+    const cls = isHero ? tc.class : (tc.allowedClasses || [])[0], fac = isHero ? tc.faction : (tc.allowedFactions || [])[0];
+    const a = GAME_DECKS.find(d => d.class === cls && (!fac || d.faction === fac)) || GAME_DECKS.find(d => fac && d.faction === fac && d.id !== 'horde_shaman')
+        || GAME_DECKS.find(d => d.id === 'alliance_paladin');
+    const b = GAME_DECKS.find(d => d.faction !== a.faction && d.class !== a.class) || GAME_DECKS.find(d => d.id === 'horde_shaman');
+    UNDO.stack = []; hideGameOver();
+    G = newGameState(isHero ? tc.id : a.hero, a.cards, b.hero, b.cards);
+    G.real = true; G.humans = [1];
+    G.turn = 6; G.activePlayer = 1; G.phase = 'main'; G.placedResource = true; G.lastTurnOf = { 1: 6, 2: 5 };
+    const vals = Object.values(CARDS);
+    const plain = ptPlain(14);
+    const prot = vals.filter(c => c.type === 'Ally' && c.text === 'Protector' && !c.unique && !c.isToken).map(c => c.id);
+    const fero = vals.filter(c => c.type === 'Ally' && /^Ferocity/.test(c.text || '') && !c.unique && !c.isToken).map(c => c.id);
+    const gear = t => vals.filter(c => c.type === t && !c.text && !c.isToken).map(c => c.id);
+    const weapons = gear('Weapon'), armors = gear('Armor');
+    const card = (id, pid) => ptFree(makeCardInst(id, false, pid));
+    const ally = (id, pid) => Object.assign(card(id, pid), { joinedTurn: 0, exhausted: false });
+    const equip = (id, pid) => Object.assign(card(id, pid), { exhausted: false });
+    for (const p of [G.p1, G.p2]) {
+        p.ongoing = []; p.hero.damage = 4;
+        p.resources = Array.from({ length: 15 }, () => ({ card: makeCardInst(plain[0], false, p.id), faceUp: false, exhausted: false }));
+    }
+    const me = G.p1, foe = G.p2;
+    // Eigene Seite: verletzter Ally, Protector, Ferocity-Ally, Waffe, Rüstung; Hand: Testkarte + drei weitere
+    me.allies = [ally(plain[1], 1), ally(prot[0] || plain[2], 1), ally(fero[0] || plain[3], 1)]; me.allies[0].damage = 2;
+    me.hero.weapons = weapons[0] ? [equip(weapons[0], 1)] : []; me.hero.armors = armors[0] ? [equip(armors[0], 1)] : [];
+    me.hand = [card(isHero ? plain[2] : tc.id, 1), card(165, 1), card(24, 1), card(plain[4], 1)];
+    me.graveyard = [plain[5], plain[6], 113, weapons[1] || 331].filter(id => CARDS[id]).map(id => makeCardInst(id, false, 1));
+    // Gegner: vier Allies (einer verletzt, ein Protector), Waffe, Rüstung, Dauereffekt, volle Hand, Friedhof
+    foe.allies = [ally(plain[7], 2), ally(plain[8], 2), ally(prot[1] || plain[9], 2), ally(fero[1] || plain[10], 2)]; foe.allies[1].damage = 1;
+    foe.hero.weapons = [equip(331, 2)]; foe.hero.armors = armors[1] ? [equip(armors[1], 2)] : [];
+    foe.ongoing = CARDS[66] ? [equip(66, 2)] : [];
+    foe.hand = [plain[11], plain[12], 113, 192].filter(id => CARDS[id]).map(id => card(id, 2));
+    foe.graveyard = [plain[13], plain[5], 2049].filter(id => CARDS[id]).map(id => makeCardInst(id, false, 2));
+    UI.reset(); UI.handOrder = null;
+    addLog(tr`🧪 Karten-Test ${CT.idx + 1}/${list.length}: ${tc.name}`, 'log-turn');
+    refreshDisplay(G); render(); ctPanel(tc);
+}
+function ctPanel(tc) {
+    let box = document.getElementById('pt-panel');
+    if (box && box.dataset.kind !== 'ct') { box.remove(); box = null; }
+    if (!box) {
+        box = document.createElement('div'); box.id = 'pt-panel'; box.dataset.kind = 'ct';
+        box.innerHTML = '<div class="pt-head"><b></b><button type="button" class="pt-x" aria-label="Close">✕</button></div><div class="pt-title"></div>'
+            + '<div class="pt-btns"><button type="button" class="pt-prev">◀</button><button type="button" class="pt-again"></button><button type="button" class="pt-next success"></button></div>'
+            + '<div class="ct-search" style="display:flex;gap:4px;margin-top:6px;"><input type="text" class="ct-q" list="ct-names" autocomplete="off" style="flex:1;min-width:0;font-size:11px;background:#0a0705;border:1px solid var(--border);color:var(--text-main);padding:3px 5px;border-radius:3px;"><button type="button" class="ct-go" style="padding:3px 8px;">🔍</button></div><datalist id="ct-names"></datalist>';
+        document.body.appendChild(box);
+        box.querySelector('.pt-prev').onclick = () => loadCardTest(CT.idx - 1);
+        box.querySelector('.pt-again').onclick = () => loadCardTest(CT.idx);
+        box.querySelector('.pt-next').onclick = () => loadCardTest(CT.idx + 1);
+        box.querySelector('.pt-x').onclick = () => box.remove();
+        const q = box.querySelector('.ct-q'), go = () => ctSearch(q.value);
+        box.querySelector('.ct-go').onclick = go;
+        q.onkeydown = e => { if (e.key === 'Enter') go(); };
+        q.onchange = () => { if (ctList().some(id => CARDS[id].name === q.value)) go(); };   // Auswahl aus der Vorschlagsliste
+        q.placeholder = tr('Karte suchen (Name oder Nr.) …');
+        const dl = box.querySelector('#ct-names'); [...new Set(ctList().map(id => CARDS[id].name))].forEach(n => { const o = document.createElement('option'); o.value = n; dl.appendChild(o); });
+    }
+    const n = ctList().length;
+    box.querySelector('.pt-head b').textContent = tr`🧪 Karten-Test ${CT.idx + 1}/${n}`;
+    box.querySelector('.pt-title').textContent = tc.name;
+    box.querySelector('.pt-again').textContent = tr('↻ Nochmal');
+    box.querySelector('.pt-next').textContent = tr('Weiter ▶');
+    box.querySelector('.pt-prev').disabled = CT.idx === 0;
+    box.querySelector('.pt-next').disabled = CT.idx === n - 1;
+}
+// Suche: Nummer = Position in der Liste; genauer Name = diese Karte; sonst nächster Treffer im Namen ab der aktuellen Karte (erneut Enter = weiter)
+function ctSearch(q) {
+    const list = ctList(), t = (q || '').trim().toLowerCase(); if (!t) return;
+    if (/^\d+$/.test(t)) { loadCardTest(+t - 1); return; }
+    let i = list.findIndex(id => CARDS[id].name.toLowerCase() === t);
+    if (i < 0) for (let k = 1; k <= list.length; k++) { const j = (CT.idx + k) % list.length; if (CARDS[list[j]].name.toLowerCase().includes(t)) { i = j; break; } }
+    if (i >= 0) loadCardTest(i);
+    else { const b = document.querySelector('#pt-panel .ct-q'); if (b) { b.style.borderColor = '#f87171'; setTimeout(() => b.style.borderColor = '', 800); } }
 }
 
 function loadMaskTest() {
