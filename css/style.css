@@ -45,6 +45,22 @@ body {
 #deck-overview-box { max-width: 900px; width: 90%; max-height: 85vh; overflow-y: auto; }
 #graveyard-box { max-width: 95vw; width: 95%; max-height: 92vh; overflow-y: auto; }
 #graveyard-content { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; padding: 20px 0; }
+/* Auswahl im Friedhof (ui.js renderZonePick): kompakter Text, wählbare Karten leuchten, Rest abgeblendet; „Feld ansehen“ klappt auf die Kopfzeile ein */
+#graveyard-btns:empty { display: none; }
+#graveyard-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+#graveyard-btns button { padding: 6px 16px; font-size: 13px; }
+#graveyard-modal:not(.pick) #graveyard-btns { display: none; }
+#graveyard-modal.pick #graveyard-close-btn { display: none; }
+#graveyard-modal.pick #graveyard-title { font-size: 20px; line-height: 1.2; }
+#graveyard-modal.pick .gy-src { display: block; font: 11px sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #fdba74; }
+#graveyard-modal.pick { background: rgba(0,0,0,.6); backdrop-filter: none; align-items: flex-start; }
+#graveyard-modal.pick #graveyard-box { margin-top: 6px; padding: 12px 18px; }
+#graveyard-modal.pick .gy-pick { cursor: pointer; }
+#graveyard-modal.pick .gy-pick:hover { transform: translateY(-6px); }
+#graveyard-modal.pick .gy-dim { opacity: .38; filter: grayscale(.8); pointer-events: none; }
+#graveyard-modal.pick.gy-min { background: none; pointer-events: none; }
+#graveyard-modal.pick.gy-min #graveyard-box { pointer-events: auto; }
+#graveyard-modal.pick.gy-min #graveyard-content { display: none; }
 #graveyard-content .gy-section { flex-basis: 100%; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border); color: var(--gold); font-weight: bold; text-align: center; }
 .deck-view-card { width: var(--hand-w); height: var(--hand-h); transition: transform 0.2s; transform-origin: center bottom; }
 .grave-btn { cursor: pointer; }
@@ -455,6 +471,10 @@ button.danger { color: #e6a3a3; border-color: #7a2d2d; }
 .cm-card .card-wrapper, .cm-card .card-wrapper.hand-card { --cw: clamp(100px, 9vw, 150px); }
 .cm-card:hover .card-visual { box-shadow: 0 0 0 0.9cqw #facc15, 0 0 4cqw rgba(250,204,21,.75); }
 .cm-warn { margin-top: 8px; color: #f87171; font-weight: bold; }
+.cm-hint { margin-top: 6px; color: #93c5fd; font-size: .9em; }
+/* Wahl einer verdeckten Ressource (resPick): ruhiger blauer Rand, keine Dauer-Animation (Regel 5) */
+.res-card.choice-target { outline: 3px solid #3b82f6; outline-offset: 1px; box-shadow: 0 0 10px 3px rgba(59,130,246,.85); border-radius: 6px; z-index: 5; }
+.res-card.choice-target.multi-picked { outline-color: #22c55e; box-shadow: 0 0 10px 3px rgba(34,197,94,.85); }
 .cm-card.cm-picked .card-visual { box-shadow: 0 0 0 0.9cqw #ef4444, 0 0 4cqw rgba(239,68,68,.8); }
 .cm-card.cm-picked { transform: translateY(-6px); }
 /* Mehrfachauswahl (pickMany): markiert = grün, Zähler über den Karten */
@@ -1260,7 +1280,8 @@ body.side-open #side-tab { opacity: 0; pointer-events: none; }
 #aim-banner.top .ab-box { padding: 6px 16px 8px; gap: 4px; }
 #aim-banner.top .ab-title { font-size: 18px; }
 /* Oben statt Vollbild: kein Abdunkeln des Felds, kleinere Karten */
-#choice-modal.top { align-items: flex-start; background: linear-gradient(to bottom, rgba(0,0,0,.7), rgba(0,0,0,.2) 55%, rgba(0,0,0,0)); backdrop-filter: none; }
+#choice-modal.top { align-items: flex-start; background: none; backdrop-filter: none; pointer-events: none; }   /* Feld bleibt sichtbar und ansehbar */
+#choice-modal.top #choice-box { pointer-events: auto; box-shadow: 0 8px 30px rgba(0,0,0,.85); }
 #choice-modal.top #choice-box { max-height: 60vh; margin-top: 6px; padding: 10px 18px 12px; gap: 8px; }
 #choice-modal.top #cm-title { font-size: 17px; }
 #choice-modal.top #cm-prompt { font-size: 13px; line-height: 1.35; }
@@ -1290,6 +1311,92 @@ body.side-open #side-tab { opacity: 0; pointer-events: none; }
     #cm-buttons button, #choice-modal.top #cm-buttons button { padding: 4px 12px; font-size: 13px; }
 }
 .card-wrapper.destroy-picked .card-visual { box-shadow: 0 0 0 0.9cqw #ef4444, 0 0 4cqw rgba(239,68,68,.85) !important; }
+/* Zahlen-Schieberegler (ui.js xsDraw): oben, Goldschiene, Edelstein-Griff; Hinweis und Fenster rücken darunter (--xs-h) */
+#x-slider { position: fixed; left: 50%; top: 6px; transform: translateX(-50%); z-index: 9450; display: none; flex-direction: column; align-items: center; gap: 2px;
+    width: min(420px, 92vw); padding: 6px 22px 10px; box-sizing: border-box; outline: none;
+    background: linear-gradient(rgba(24,18,11,.94), rgba(12,9,6,.94)); border: 1px solid rgba(201,168,76,.6); border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,230,160,.12); }
+#x-slider.show { display: flex; animation: xsIn .22s cubic-bezier(.2,.9,.3,1.2); }
+@keyframes xsIn { from { opacity: 0; transform: translate(-50%, -14px); } }
+#x-slider .xs-head { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #fdba74; }
+#x-slider .xs-head:empty { display: none; }
+#x-slider .xs-num { display: flex; align-items: baseline; gap: 8px; }
+#x-slider .xs-lbl { font: bold 15px Georgia, serif; color: #cfc8b8; }
+#x-slider .xs-lbl:empty { display: none; }
+#x-slider.xs-txt .xs-val { font-size: 22px; min-width: 0; }   /* Wert mit Text („3 heilen“) */
+#x-slider .xs-val { display: inline-block; min-width: 1.6em; text-align: center; font: bold 30px/1.05 Georgia, serif; color: #fde68a; text-shadow: 0 0 12px rgba(250,204,21,.45), 0 2px 4px #000; }
+#x-slider .xs-track { position: relative; width: 100%; height: 30px; cursor: pointer; touch-action: none; --pad: 11px; }
+#x-slider .xs-rail, #x-slider .xs-fill { position: absolute; left: var(--pad); right: var(--pad); top: 12px; height: 6px; border-radius: 3px; }
+#x-slider .xs-rail { background: #2a2118; box-shadow: inset 0 1px 3px rgba(0,0,0,.9); border: 1px solid rgba(201,168,76,.25); }
+#x-slider .xs-fill { background: linear-gradient(90deg, #8a6a24, #f5d77a); transform-origin: left center; transform: scaleX(var(--f, 0)); transition: transform .12s cubic-bezier(.2,.8,.2,1); box-shadow: 0 0 8px rgba(250,204,21,.35); }
+#x-slider .xs-ticks { position: absolute; left: var(--pad); right: var(--pad); top: 0; bottom: 0; pointer-events: none; }
+#x-slider .xs-ticks i { position: absolute; top: 22px; width: 2px; height: 5px; margin-left: -1px; border-radius: 1px; background: rgba(201,168,76,.35); }
+#x-slider .xs-ticks i.on { background: #f5d77a; }
+#x-slider .xs-tpos { position: absolute; left: var(--pad); right: var(--pad); top: 4px; height: 22px; pointer-events: none; transform: translateX(calc(var(--f, 0) * 100%)); transition: transform .12s cubic-bezier(.2,.8,.2,1); }
+#x-slider .xs-thumb { position: absolute; top: 0; left: 0; width: 22px; height: 22px; margin-left: -11px; border-radius: 50%; transition: scale .12s;
+    background: radial-gradient(circle at 35% 30%, #fff7d0, #f2c94c 40%, #9a6b14 85%); border: 1px solid #fff2b8; box-shadow: 0 2px 6px rgba(0,0,0,.8), 0 0 10px rgba(250,204,21,.5); }
+#x-slider.drag .xs-tpos { transition: none; }
+#x-slider.drag .xs-thumb { scale: 1.18; }
+#x-slider.drag .xs-fill { transition: none; }
+#x-slider .xs-ends { display: flex; justify-content: space-between; align-items: center; width: 100%; font-size: 11px; color: #a8a29e; }
+#x-slider .xs-hint { font-style: italic; color: #cfc8b8; }
+#x-slider .xs-btns { display: flex; gap: 8px; margin-top: 4px; }
+#x-slider .xs-btns:empty { display: none; }
+#x-slider .xs-btns button { padding: 5px 16px; font-size: 13px; }
+#aim-banner.top { top: calc(6px + var(--xs-h, 0px)); }
+#choice-modal.top #choice-box { margin-top: calc(6px + var(--xs-h, 0px)); }
+@media (max-height: 520px) { #x-slider { padding: 4px 16px 6px; } #x-slider .xs-val { font-size: 22px; } #x-slider .xs-track { height: 26px; } }
+/* Liar's Tongue Gloves: Nennen, Raten, Aufdecken (ui.js liarFx) */
+.liar-fx { position: fixed; left: 50%; top: 12%; transform: translateX(-50%); z-index: 9700; pointer-events: none; width: min(380px, 92vw); box-sizing: border-box; padding: 10px 18px 12px;
+    display: flex; flex-direction: column; align-items: center; gap: 6px; background: linear-gradient(rgba(24,18,11,.95), rgba(12,9,6,.95)); border: 1px solid rgba(201,168,76,.7); border-radius: 12px;
+    box-shadow: 0 10px 36px rgba(0,0,0,.85); animation: xsIn .25s cubic-bezier(.2,.9,.3,1.2); transition: opacity .35s, translate .35s; }
+.liar-fx.out { opacity: 0; translate: 0 -12px; }
+.liar-fx .bk-title { font: bold 17px Georgia, serif; color: var(--gold-light); }
+.liar-fx .lf-line { font: bold 14px Georgia, serif; color: #e7e2d6; text-align: center; }
+.liar-fx .lf-guess { opacity: 0; translate: 0 6px; transition: opacity .3s, translate .3s; color: #fde68a; }
+.liar-fx.s-guess .lf-guess { opacity: 1; translate: 0 0; }
+.liar-fx .lf-card { width: min(130px, 26vh); aspect-ratio: 63 / 88; perspective: 700px; }
+.liar-fx .lf-flip { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .5s cubic-bezier(.3,.7,.2,1); }
+.liar-fx.s-flip .lf-flip { transform: rotateY(180deg); }
+.liar-fx .lf-back, .liar-fx .lf-face { position: absolute; inset: 0; backface-visibility: hidden; }
+.liar-fx .lf-back img { width: 100%; height: 100%; object-fit: cover; border-radius: 6%; display: block; }
+.liar-fx .lf-face { transform: rotateY(180deg); }
+.liar-fx .lf-face .card-wrapper { width: 100%; }
+.liar-fx .lf-res { display: flex; flex-direction: column; align-items: center; font: bold 19px Georgia, serif; opacity: 0; scale: .7; transition: opacity .25s, scale .3s cubic-bezier(.2,.9,.3,1.5); }
+.liar-fx .lf-res small { font: 12px sans-serif; color: #cfc8b8; margin-top: 2px; }
+.liar-fx .lf-res.ok { color: #86efac; } .liar-fx .lf-res.no { color: #fca5a5; }
+.liar-fx.s-res .lf-res { opacity: 1; scale: 1; }
+/* Barak the Shamed: Gebote aufdecken (ui.js barakFx) – gleiche Regler wie beim Bieten, steigen gemeinsam */
+.barak-fx { position: fixed; left: 50%; top: 18%; transform: translateX(-50%); z-index: 9700; pointer-events: none; width: min(460px, 92vw); box-sizing: border-box; padding: 10px 22px 12px;
+    display: flex; flex-direction: column; gap: 6px; background: linear-gradient(rgba(24,18,11,.95), rgba(12,9,6,.95)); border: 1px solid rgba(201,168,76,.7); border-radius: 12px;
+    box-shadow: 0 10px 36px rgba(0,0,0,.85); animation: xsIn .25s cubic-bezier(.2,.9,.3,1.2); transition: opacity .35s, translate .35s; }
+.barak-fx.out { opacity: 0; translate: 0 -12px; }
+.barak-fx .bk-title { text-align: center; font: bold 18px Georgia, serif; color: var(--gold-light); }
+.barak-fx .bk-sub { text-align: center; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #fdba74; margin-top: -4px; }
+.barak-fx .bk-row { display: grid; grid-template-columns: minmax(70px, 30%) 1fr 2.2em; align-items: center; gap: 10px; transition: opacity .3s; }
+.barak-fx .bk-name { font-size: 13px; font-weight: bold; color: #e7e2d6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.barak-fx .bk-val { font: bold 24px Georgia, serif; color: #fde68a; text-align: right; text-shadow: 0 0 10px rgba(250,204,21,.4); }
+.barak-fx .xs-track { position: relative; height: 30px; --pad: 11px; }
+.barak-fx .xs-rail, .barak-fx .xs-fill { position: absolute; left: var(--pad); right: var(--pad); top: 12px; height: 6px; border-radius: 3px; }
+.barak-fx .xs-rail { background: #2a2118; box-shadow: inset 0 1px 3px rgba(0,0,0,.9); border: 1px solid rgba(201,168,76,.25); }
+.barak-fx .xs-fill { background: linear-gradient(90deg, #8a6a24, #f5d77a); transform-origin: left center; transform: scaleX(var(--f, 0)); transition: transform .14s cubic-bezier(.2,.8,.2,1); }
+.barak-fx .xs-tpos { position: absolute; left: var(--pad); right: var(--pad); top: 4px; height: 22px; transform: translateX(calc(var(--f, 0) * 100%)); transition: transform .14s cubic-bezier(.2,.8,.2,1); }
+.barak-fx .xs-thumb { position: absolute; left: 0; width: 22px; height: 22px; margin-left: -11px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff7d0, #f2c94c 40%, #9a6b14 85%); border: 1px solid #fff2b8; box-shadow: 0 2px 6px rgba(0,0,0,.8); transition: scale .2s; }
+.barak-fx .bk-row.stop { opacity: .55; }
+.barak-fx .bk-row.win .xs-thumb { scale: 1.25; box-shadow: 0 0 0 3px rgba(250,204,21,.35), 0 0 16px rgba(250,204,21,.9); }
+.barak-fx .bk-row.win .bk-val { color: #fff3b0; }
+.barak-fx .bk-res { text-align: center; font: bold 14px Georgia, serif; color: #fde68a; min-height: 1.3em; opacity: 0; transition: opacity .3s; }
+.barak-fx .bk-res.show { opacity: 1; }
+/* Auswahl auf der Karte (ui.js openCardMenu): oben Angriff/Spielen, unten halbdurchsichtig über dem Textfeld die Kraft */
+#card-menu { position: fixed; z-index: 9400; display: flex; flex-direction: column; gap: 6px; padding: 6px; box-sizing: border-box; animation: cmnIn .14s ease-out; }
+@keyframes cmnIn { from { opacity: 0; transform: scale(.94); } }
+#card-menu .cmn-top, #card-menu .cmn-bot { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 5px; }
+#card-menu button { width: 100%; padding: 6px 4px; border-radius: 8px; font: bold 13px/1.15 sans-serif; cursor: pointer; overflow-wrap: anywhere; }
+#card-menu .cmn-main { background: linear-gradient(#2f7d32, #1f5a22); color: #fff; border: 1px solid #86efac; box-shadow: 0 3px 10px rgba(0,0,0,.7); }
+#card-menu .cmn-ghost { background: rgba(20,14,8,.55); color: #fde68a; border: 1px solid rgba(253,230,138,.75); text-shadow: 0 1px 3px #000; backdrop-filter: blur(1px); }
+#card-menu .cmn-ghost:only-child, #card-menu .cmn-main:only-child { flex: 0 0 auto; }
+#card-menu .cmn-top:empty, #card-menu .cmn-bot:empty { visibility: hidden; }
+#card-menu button:hover { filter: brightness(1.2); }
+@media (max-height: 520px) { #card-menu button { font-size: 11px; padding: 4px 3px; } }
 /* Hand blockiert nur dort, wo Karten liegen (dahinter liegende Ressourcen bleiben anklickbar) */
 #bot-hand { pointer-events: none; }
 #bot-hand > * { pointer-events: auto; }

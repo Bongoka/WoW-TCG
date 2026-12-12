@@ -50,11 +50,19 @@ function isMine(uid) { const l = locate(G, uid); return !!l && l.pid === 1; }
 // Mehrspieler (Raid, raidui.js): VIEW.on – jede Seite zeigt einen Spieler ihres Teams, die Kamera fährt zum Spieler am Zug.
 const VIEW = { on: false, bot: 1, top: 2 };
 function viewP(side) { const def = side === 'top' ? G.p2 : G.p1; return VIEW.on && G.pids ? getPlayer(G, VIEW[side]) || def : def; }
+// Karte einer Option in einer Zone: Spieler-Wahl über den Helden, Wert = uid, oder uid mit Kürzel davor („d:uid“ abwerfen,
+// „x:uid“ zerstören, „h:uid“ aus der Hand …) – so wird auch dort direkt in der Zone gewählt (CLAUDE.md Regel 6)
+function optUid(o) {
+    if (o.heroUid) return o.heroUid;
+    if (typeof o.v !== 'string' || o.v.startsWith('__')) return null;
+    if (locate(G, o.v)) return o.v;
+    const m = o.v.match(/^[a-z]{1,3}:(.+)$/); return m && locate(G, m[1]) ? m[1] : null;
+}
 function choiceUids() {
     const d = myPending('choose'); if (!d) return new Set();
-    return new Set(d.opts.map(o => o.heroUid || o.v).filter(v => typeof v === 'string' && locate(G, v)));   // Spieler-Wahl: der Held des Spielers
+    return new Set(d.opts.map(optUid).filter(Boolean));
 }
-function chooseV(v) { humanAct({ type: 'CHOOSE', v }); }
+function chooseV(v) { if (XS.snap && G && G.chainPrep) XS.after.push(v); humanAct({ type: 'CHOOSE', v }); }
 // Erstes Ziel-Slot einer Handkarte (für Hervorhebung beim Ziehen)
 function firstSlotCands(card) {
     try {
@@ -96,6 +104,67 @@ function renderDeckZone(player, prefix) {
     st.onclick = () => openGraveyard(player);
     // Nutzbare Kräfte aus Friedhof oder Entfernt-Bereich (Fan of Knives, Blinky): Ablage leuchtet wie eine spielbare Karte
     if (player.id === 1 && [...player.graveyard, ...(player.removed || [])].some(c => usablePowers(c).length)) st.classList.add('can-act');
+}
+// ---------------------------------------------------------------- Auswahl im Friedhof (UI-Regel CLAUDE.md 6: Karten nie doppelt zeigen)
+// Liegen alle wählbaren Karten einer Entscheidung im Friedhof oder im Entfernt-Bereich, öffnet sich die echte Friedhof-Ansicht
+// (kurzer Flug aus dem Stapel): wählbare Karten leuchten, die übrigen sind abgeblendet; oben ein kurzer Text und die Knöpfe.
+function zoneChoice(d) {
+    if (!d || d.kind !== 'choose' || d.look || d.limit || d.destroy || d.opts.some(o => o.nm || o.heroUid)) return null;
+    const picks = new Map(), pids = new Set(), opt = new Set();
+    for (const o of d.opts) {
+        const vz = optUid(o);                                                             // Wert ist die Karte selbst (uid, auch mit Kürzel)
+        if (!vz && o.card !== undefined && typeof o.card !== 'string') return null;       // Karte aus dem Deck: nur im Fenster sichtbar
+        const ref = vz || (o.card !== undefined ? o.card : typeof o.v === 'string' && !o.v.startsWith('__') ? o.v : null);
+        if (!ref) continue;
+        const l = locate(G, ref);
+        if (!l || (l.zone !== 'graveyard' && l.zone !== 'removed')) return null;
+        picks.set(ref, o); pids.add(l.pid); opt.add(o);
+    }
+    return picks.size ? { picks, opt, pids: [...pids].sort((a, b) => (a === 1 ? -1 : b === 1 ? 1 : a - b)) } : null;
+}
+function zonePickTitle(d) {
+    if (d.target && d.slot) { const prep = G.chainPrep, src = prepSource(prep) || cardByName(d.src); return targetTitle(d, prep, src, prep ? prepSlotCount(prep) : 1).title; }
+    const sp = splitPrompt(d.prompt); return sp.title || d.prompt;
+}
+function renderZonePick(d) {
+    const m = document.getElementById('graveyard-modal');
+    const zc = !UI.busy && zoneChoice(d);
+    if (!zc) { if (m.classList.contains('pick')) { m.classList.remove('pick', 'gy-min'); m.style.display = 'none'; UI.zoneKey = null; } return false; }
+    const key = d.k + '|' + d.prompt, fresh = UI.zoneKey !== key; UI.zoneKey = key;
+    if (fresh) m.classList.remove('gy-min');
+    m.classList.add('pick');
+    const who = pid => pid === 1 ? tr('Dein Friedhof') : G.spectate ? tr`Friedhof Spieler ${pid}` : tr('Friedhof des Gegners');
+    document.getElementById('graveyard-title').innerHTML = `<small class="gy-src">${esc(d.src || '')}</small>${esc(zonePickTitle(d))}`;
+    const box = document.getElementById('graveyard-content'); box.innerHTML = '';
+    const sel = d.multi ? multiSel(d) : [];
+    const show = c => {
+        const o = zc.picks.get(c.uid), wrap = document.createElement('div'); wrap.className = 'deck-view-card' + (o ? ' gy-pick' : ' gy-dim');
+        const n = createCardDOM({ ...c, damage: 0, exhausted: false }, false); if (o) n.classList.add('choice-target'); if (sel.includes(c.uid)) n.classList.add('multi-picked');
+        wrap.appendChild(n);
+        if (o) wrap.onclick = (e) => { e.stopPropagation(); if (d.multi) { multiToggle(d, o.v); render(); } else chooseV(o.v); };
+        box.appendChild(wrap);
+    };
+    zc.pids.forEach(pid => {
+        const p = getPlayer(G, pid), rem = p.removed || [];
+        if (zc.pids.length > 1) { const h = document.createElement('div'); h.className = 'gy-section'; h.textContent = who(pid); box.appendChild(h); }
+        p.graveyard.forEach(show);
+        if (rem.length) { const h = document.createElement('div'); h.className = 'gy-section'; h.textContent = tr`Aus dem Spiel entfernt (${rem.length})`; box.appendChild(h); rem.forEach(show); }
+    });
+    // Knöpfe: Bestätigen (Mehrfachauswahl), Kein Ziel/Fertig/Abbrechen …, Rückgängig, Feld ansehen
+    const bar = document.getElementById('graveyard-btns'); bar.innerHTML = '';
+    const add = (label, cls, fn) => { const b = document.createElement('button'); b.textContent = label; if (cls) b.className = cls; b.onclick = (e) => { e.stopPropagation(); fn(); }; bar.appendChild(b); };
+    if (d.multi) add(sel.length ? tr`Bestätigen (${sel.length})` : tr('Keine wählen'), 'success', multiConfirm);
+    d.opts.filter(o => !zc.opt.has(o) && !(d.multi && o.v === '__done')).forEach(o => add(o.label, o.v === '__cancel' ? 'danger' : '', () => chooseV(o.v)));
+    addUndoButton(d, add);
+    add(m.classList.contains('gy-min') ? tr('Friedhof zeigen') : tr('Feld ansehen'), 'gy-peek', () => { m.classList.toggle('gy-min'); render(); });
+    if (m.style.display !== 'flex') {
+        m.style.display = 'flex';
+        const pile = document.getElementById((zc.pids[0] === viewP('top').id ? 'p2' : 'p1') + '-deck-stack'), gb = document.getElementById('graveyard-box');
+        if (pile && fresh) { const a = pile.getBoundingClientRect(), b = gb.getBoundingClientRect();
+            gb.animate([{ transform: `translate(${a.left + a.width / 2 - b.left - b.width / 2}px, ${a.top + a.height / 2 - b.top - b.height / 2}px) scale(.12)`, opacity: .2 }, { transform: 'none', opacity: 1 }],
+                { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' }); }
+    }
+    return true;
 }
 function openGraveyard(player) {
     const removed = player.removed || [];
@@ -143,6 +212,14 @@ function zonePlayOpts(key) {
     return [{ label: tr`${src.card.name} spielen (${free ? 0 : getPlayCost(G, G.p1, src.card, 0)})`, card: src.card, run: () => humanAct({ type: 'PLAY_CARD', handIdx: -1, gyUid: key }) }];
 }
 // ---------------------------------------------------------------- Ressourcen (getappt = erschöpft)
+// Entscheidung über eine Ressource („eigene Ressource zerstören“, „Ziel-Ressource“): direkt in der Reihe wählen (CLAUDE.md Regel 6)
+function resPick(el, mark, uid) {
+    if (!choiceUids().has(uid)) return false;
+    mark.classList.add('choice-target'); el.style.cursor = 'pointer'; el.title = '';
+    if (UI.destroyPick === uid || (myPending('choose') && myPending('choose').multi && multiSel(myPending('choose')).includes(uid))) mark.classList.add('multi-picked');
+    el.onclick = (e) => { e.stopPropagation(); boardPick(uid); };
+    return true;
+}
 function renderResourceTray(player, containerId, isHuman) {
     const box = document.getElementById(containerId); if (!box) return; box.innerHTML = "";
     const activeRow = document.createElement("div"); activeRow.className = "active-quests-row";
@@ -159,6 +236,7 @@ function renderResourceTray(player, containerId, isHuman) {
             addStunMark(wrap, r.card, r.exhausted);                                               // Thud! auf Quest/Location
             shown.push([r, wrap, cardNode.querySelector('.cfx-rot')]);
             if (r.card.type === 'Location') locCapBadge(cardNode, r.card);
+            if (resPick(wrap, cardNode, r.card.uid)) { activeRow.appendChild(wrap); return; }   // offene Entscheidung: Quest/Location hier wählen
             if (r.card.type === 'Location' && isHuman) {
                 decorateInPlay(cardNode, r.card);                                                 // offene Location (Set drums): Kräfte per Klick
                 if (usablePowers(r.card).length) { cardNode.classList.remove('can-act'); cardNode.classList.add('loc-ready'); }   // genug Zähler, aktivierbar: eigene Farbe
@@ -175,8 +253,8 @@ function renderResourceTray(player, containerId, isHuman) {
                 if (canDone && qc && qc.costNow < qc.costBase) cardNode.classList.add('cost-down');   // verbilligte Quest: grün wie günstigere Handkarten
                 const opts = [...(canDone ? [{ label: tr('Quest abschließen'), cls: 'success', run: () => humanAct(qAct) }] : []), ...pows];
                 wrap.title = opts.length === 1 ? (canDone ? tr("Klicken: Quest abschließen") : opts[0].label) : tr("Klicken: Quest abschließen oder Kraft nutzen");
-                wrap.onclick = () => { if (opts.length === 1) { opts[0].run(); return; }
-                    openDecisionModal(r.card.name, tr('Was möchtest du tun?'), [...opts.map(o => ({ label: o.label, cls: o.cls || '', action: o.run })), { label: tr('Abbrechen'), action: () => {} }]); };
+                wrap.onclick = (e) => { if (opts.length === 1) { opts[0].run(); return; } e.stopPropagation();
+                    openCardMenu(cardNode, opts.map((o, i) => ({ ...o, pos: canDone && i === 0 ? 'top' : 'bot' }))); };
             }
             if (!isHuman) markSabotageTarget(wrap, r.card.uid);                                   // Sabotage: Quest/Ressource angreifen
             activeRow.appendChild(wrap);
@@ -186,12 +264,12 @@ function renderResourceTray(player, containerId, isHuman) {
             slot.dataset.uid = r.card.uid; if (UI.flipHide === r.card.uid) slot.style.visibility = 'hidden';   // Stash-Animation (stashFlipAnim)
             slot.appendChild(back); miniRow.appendChild(slot);
             addStunMark(slot, r.card, r.exhausted);                                               // Thud!: verdeckte Ressource bleibt erschöpft
+            if (resPick(slot, slot, r.card.uid)) { shown.push([r, slot, back]); return; }        // offene Entscheidung: verdeckte Ressource hier wählen
             // Verdeckte Ressource mit verliehener Kraft (Invocation: "resources you control have [Activate] >>> Draw a card")
             const pows = isHuman ? [...cardActions(r.card), ...zonePlayOpts(r.card.uid)] : [];   // zonePlayOpts: aus der Ressourcenreihe spielen (Bloodmage Kael'thas)
             if (pows.length) {
                 slot.classList.add("can-act"); slot.style.cursor = "pointer"; slot.title = pows.length === 1 ? pows[0].label : tr('Kraft nutzen');
-                slot.onclick = () => { if (pows.length === 1) { pows[0].run(); return; }
-                    openDecisionModal(tr('Ressource'), tr('Was möchtest du tun?'), [...pows.map(o => ({ label: o.label, action: o.run })), { label: tr('Abbrechen'), action: () => {} }]); };
+                slot.onclick = (e) => { if (pows.length === 1) { pows[0].run(); return; } e.stopPropagation(); openCardMenu(slot, pows.map(o => ({ ...o, pos: 'bot' }))); };
             }
             if (!isHuman) markSabotageTarget(slot, r.card.uid);
             shown.push([r, slot, back]);
@@ -1641,6 +1719,8 @@ function playFxList(evs, prevRects) {
             if (wait && rest.length) { setTimeout(() => playFxList(rest, prevRects), wait); return; }
             continue;
         }
+        if (e.t === 'liar') { const wait = liarFx(e), rest = evs.slice(i + 1); if (rest.length) { setTimeout(() => playFxList(rest, prevRects), wait); return; } continue; }
+        if (e.t === 'barak') { const wait = barakFx(e), rest = evs.slice(i + 1); if (rest.length) { setTimeout(() => playFxList(rest, prevRects), wait); return; } continue; }
         if (e.t === 'reward' || e.t === 'reveal' || e.t === 'look' || e.t === 'intr') {    // Quest-Belohnung / aufgedeckte Karte(n) / Unterbrechung: erst zeigen, dann die Wirkungen
             const wait = e.t === 'reward' ? rewardFx(e, prevRects) : e.t === 'look' ? lookFx(e) : e.t === 'intr' ? interruptFx(e) : revealFx(e), rest = evs.slice(i + 1);
             if (wait && rest.length) { setTimeout(() => playFxList(rest, prevRects), wait); return; }
@@ -1714,7 +1794,8 @@ function attackOrSabotage(attUid, uid, weaponUid = null) {
     sabs.forEach(c => opts.push({ label: tr`Sabotieren: ${sabotageLabel(G, c, att)}`, cls: 'success', action: () => doHumanSabotage(attUid, c.uid) }));
     if (!opts.length) { doHumanAttack(attUid, uid, weaponUid); return; }                 // zeigt den Grund
     if (opts.length === 1) { opts[0].action(); return; }
-    openDecisionModal(att.name, tr('Angreifen oder sabotieren?'), [...opts, { label: tr('Abbrechen'), action: () => {} }]);
+    const dn = document.querySelector(`#arena [data-uid="${uid}"]`);
+    openCardMenu(dn, opts.map((o, i) => ({ label: o.label, run: o.action, pos: i === 0 && !validateAction(G, { type: 'ATTACK', attackerUid: attUid, defenderUid: uid }, 1) ? 'top' : 'bot' })));
 }
 // Sabotage gegen den gegnerischen SPIELER (Sabotage: Player / Hand / Deck / Graveyard, z. B. Retainer Ryn): Ziel ist nicht der Held,
 // sondern ein eigener Bereich des Gegners – Spielerzeile, Handfächer, Deckanzeige bzw. Friedhofsstapel. Die Engine vertritt den
@@ -1802,7 +1883,7 @@ function decorateInPlay(node, c) {
             node.onclick = (e) => {
                 e.stopPropagation();
                 if (opts.length === 1 && !opts[0].ask) { opts[0].run(); return; }   // ask: immer erst fragen (Gladiator's Maul)
-                openDecisionModal(c.name, tr('Was möchtest du tun?'), [...opts.map(o => ({ label: o.label, cls: o.cls || '', action: o.run })), { label: tr('Abbrechen'), action: () => {} }]);
+                openCardMenu(node, opts);
             };
         }
         const dragAttack = (canMain() && isChar(c) && canAttackNow(G, c, G.p1)) ? { kind: 'attack', uid } : swing ? { kind: 'attack', uid: G.p1.hero.uid, weapon: uid } : null;
@@ -1857,18 +1938,19 @@ function cardActions(c) {
     const out = [];
     if (canMain() && isChar(c) && canAttackNow(G, c, G.p1)) {
         const canSab = sabotageTargets(G, c).length > 0, canHitNow = attackTargets(G, c).length > 0;
-        if (UI.attacker === c.uid) out.push({ label: tr('Angriff abbrechen'), cls: 'success', run: () => { UI.attacker = null; UI.sabMode = null; UI.preStrike = null; render(); } });
+        if (UI.attacker === c.uid) out.push({ label: tr('Angriff abbrechen'), cls: 'success', pos: 'top', run: () => { UI.attacker = null; UI.sabMode = null; UI.preStrike = null; render(); } });
         else {
             // Charaktere mit Sabotage: erst wählen, ob normaler Angriff ODER Sabotage (CR: Sabotage-Kampf oder normaler Kampf, 601.1)
-            if (!canSab || canHitNow) out.push({ label: tr('Angreifen'), cls: 'success', run: () => { UI.attacker = c.uid; UI.sabMode = null; UI.preStrike = null; render(); } });
-            if (canSab) out.push({ label: tr('Sabotieren'), cls: 'success', run: () => { UI.attacker = c.uid; UI.sabMode = c.uid; UI.preStrike = null; render(); } });
+            if (!canSab || canHitNow) out.push({ label: tr('Angreifen'), cls: 'success', pos: 'top', run: () => { UI.attacker = c.uid; UI.sabMode = null; UI.preStrike = null; render(); } });
+            if (canSab) out.push({ label: tr('Sabotieren'), cls: 'success', pos: 'top', run: () => { UI.attacker = c.uid; UI.sabMode = c.uid; UI.preStrike = null; render(); } });
         }
     }
     if (weaponSwing(c))
-        out.push({ label: tr`Mit ${c.name} angreifen`, cls: 'success', run: () => { UI.attacker = G.p1.hero.uid; UI.sabMode = null; UI.preStrike = c.uid; render(); } });
-    usablePowers(c).forEach(pw => {
+        out.push({ label: tr`Mit ${c.name} angreifen`, cls: 'success', pos: 'top', run: () => { UI.attacker = G.p1.hero.uid; UI.sabMode = null; UI.preStrike = c.uid; render(); } });
+    const pws = usablePowers(c);
+    pws.forEach(pw => {
         const cost = pw.cost === 'X' ? 'X' : (pw.cost || 0);
-        out.push({ label: `${pw.flip ? '' : ''}${pw.label}${cost ? ` (${cost})` : ''}`, run: () => humanAct({ type: 'ACTIVATE', srcUid: c.uid, key: pw.key }) });
+        out.push({ label: `${pw.flip ? '' : ''}${pw.label}${cost ? ` (${cost})` : ''}`, pos: 'bot', power: pws.length === 1 ? tr('Kraft') + (cost ? ` (${cost})` : '') : null, run: () => humanAct({ type: 'ACTIVATE', srcUid: c.uid, key: pw.key }) });
     });
     // Gladiator's Maul: "You can place the top card of your deck face down (as your one resource per turn)" – Option an der Waffe
     if (c.id === 10173 && isMine(c.uid)) { const a = { type: 'PLACE_RESOURCE', handIdx: -1, fromDeckTop: true, faceUp: false };
@@ -2332,7 +2414,7 @@ function openHandCardMenu(idx) {
     if (zq) {                                                                          // Water Breathing (Set drums): Quest aus der Hand abschließen
         const opts = [{ label: tr('Abschließen (wird entfernt)'), cls: 'success', action: () => humanAct({ type: 'COMPLETE_QUEST_ZONE', uid: zq.uid }) }];
         if (canMain() && !G.placedResource) opts.push({ label: tr('Als Ressource legen'), action: () => humanAct({ type: 'PLACE_RESOURCE', handIdx: idx, faceUp: true }) });
-        openDecisionModal(card.name, tr('Was möchtest du tun?'), [...opts, { label: tr('Abbrechen'), action: () => {} }]);
+        openCardMenu(handNode(card.uid), opts.map((o, i) => ({ label: o.label, run: o.action, pos: i === 0 ? 'top' : 'bot' })));
         return;
     }
     if (card.type === 'Quest' || card.type === 'Location') {
@@ -2346,9 +2428,9 @@ function openHandCardMenu(idx) {
     const hp = getPowers(G, card).find(pw => !canUsePower(G, 1, card, pw));
     if (hp && err) { humanAct({ type: 'ACTIVATE', srcUid: card.uid, key: hp.key }); return; }
     if (hp) {                                                                           // Kraft von der Hand oder Karte spielen
-        openDecisionModal(card.name, esc(tr`„${hp.label}“ (${hp.cost || 0}) nutzen oder die Karte spielen?`), [
-            { label: tr('Kraft nutzen'), cls: 'success', action: () => humanAct({ type: 'ACTIVATE', srcUid: card.uid, key: hp.key }) },
-            { label: tr('Karte spielen'), action: () => humanAct({ type: 'PLAY_CARD', handIdx: idx }) }]);
+        openCardMenu(handNode(card.uid), [
+            { label: tr('Karte spielen'), pos: 'top', run: () => humanAct({ type: 'PLAY_CARD', handIdx: idx }) },
+            { label: tr('Kraft') + ` (${hp.cost || 0})`, pos: 'bot', run: () => humanAct({ type: 'ACTIVATE', srcUid: card.uid, key: hp.key }) }]);
         return;
     }
     if (err) { addLog(`${card.name}: ${err}`, "log-hit"); showToast(`${card.name}: ${err}`); render(); return; }
@@ -2948,7 +3030,9 @@ function renderPendingPanel() {
     const board = boardChoice(d);
     renderFocusMarks(d);
     if (!board) UI.destroyPick = null;
-    renderChoiceModal(board ? null : d);
+    const slid = xsRender(d);                                                             // Zahl (X, geheime Zahl): Schieberegler statt Knopfreihe
+    const inZone = renderZonePick(board || slid ? null : d);                                  // Karten im Friedhof/Entfernt-Bereich: dort wählen (CLAUDE.md Regel 6)
+    renderChoiceModal(board || slid || inZone ? null : d);
     renderAimBanner(board ? d : null);
     if (d || !chain.length) { panel.style.display = 'none'; return; }
     panel.style.display = 'flex';
@@ -2958,13 +3042,15 @@ function renderPendingPanel() {
     title.textContent = tr('Kette'); prompt.textContent = softWait() ? tr`${getPlayer(G, G.pending.pid).hero.name} kann reagieren – tippe auf die leuchtende Tafel, spiel einfach weiter oder tippe auf „Weiter“.` : G.hotseat || G.online ? '' : tr('Die CPU reagiert …');
 }
 // Optionen, die Karten auf dem Feld oder der eigenen Hand sind (die wählt man dort)
-const boardOpt = o => { const l = o.heroUid ? locate(G, o.heroUid) : typeof o.v === 'string' ? locate(G, o.v) : null; return !!l && (isInPlayZone(l.zone) || (l.zone === 'hand' && l.pid === 1)); };
+// Ressourcen zählen dazu: sie liegen offen bzw. verdeckt in der Ressourcenreihe und werden dort angeklickt
+const boardOpt = o => { const u = optUid(o), l = u ? locate(G, u) : null; return !!l && (isInPlayZone(l.zone) || l.zone === 'resource' || (l.zone === 'hand' && l.pid === 1)); };
 function boardChoice(d) {
     if (!d || d.kind !== 'choose') return false;   // Mehrfachauswahl: liegen alle Karten auf dem Feld/der Hand, dort markieren, sonst im Fenster
     let cards = 0;
     for (const o of d.opts) {
-        if (o.card !== undefined) return false;
-        const l = o.heroUid ? locate(G, o.heroUid) : typeof o.v === 'string' ? locate(G, o.v) : null;
+        const u = optUid(o);
+        if (o.card !== undefined && !u) return false;                                    // Karten-ID ohne Karte in einer Zone (Deck …): Fenster
+        const l = u ? locate(G, u) : null;
         if (!l) continue;
         if (!boardOpt(o)) return false;
         cards++;
@@ -2977,7 +3063,7 @@ function boardPick(uid) {
     if (d && d.multi) { multiToggle(d, uid); render(); return; }
     if (d && d.limit) { limitPick(uid); return; }
     if (d && d.destroy) { UI.destroyPick = uid; render(); return; }
-    const po = d && d.opts.find(o => o.heroUid === uid);                                  // Spieler-Wahl über seinen Helden
+    const po = d && d.opts.find(o => optUid(o) === uid);                                 // Spieler-Wahl über den Helden, „d:uid“ …
     chooseV(po ? po.v : uid);
 }
 // Einzigartigkeit (Unique, Legs (1), Pet (1), Totem, Form, Zweihänder + Off-Hand …): ein Klick genügt (CR 414.2/414.3).
@@ -3056,6 +3142,50 @@ function purposeHTML(text, slot, nSlots) {
     ms.forEach((m, i) => { out += esc(text.slice(at, m.index)); out += `<mark class="${slot === -2 || (nSlots > 1 && ms.length === nSlots && i !== slot) ? 'off' : 'on'}">${esc(m[0])}</mark>`; at = m.index + m[0].length; });
     return out + esc(text.slice(at));
 }
+// Zielfrage in Klartext: Was passiert mit dem Ziel? Aus dem Satz des Kartentexts mit dem gerade gefragten „target …“
+// („deals 2 shadow damage to target ally“ → „Wer bekommt 2 Schattenschaden?“). Eigene, sprechende Slot-Namen der Karte haben Vorrang;
+// ohne bekanntes Muster bleibt nur dieser eine Satz (mit markiertem Ziel) als Hinweis – nie der ganze Kartentext.
+const DMG_WORD = { arcane: 'Arkanschaden', fire: 'Feuerschaden', frost: 'Frostschaden', holy: 'Heiligschaden', nature: 'Naturschaden', shadow: 'Schattenschaden', melee: 'Nahkampfschaden', ranged: 'Fernkampfschaden' };
+function targetQuestion(card, prep, slotIdx, nSlots) {
+    const txt = card ? effectText(card, prep) : ''; if (!txt) return null;
+    const ms = [...txt.matchAll(TGT_RX)]; if (!ms.length) return null;
+    const m = ms[nSlots > 1 && ms.length === nSlots ? slotIdx : 0] || ms[0];
+    const sents = [...txt.matchAll(/[^.!]+[.!]?/g)], s = sents.find(x => x.index <= m.index && m.index < x.index + x[0].length);
+    const sent = s ? s[0].trim() : txt, at = s ? m.index - s.index - (s[0].length - s[0].trimStart().length) : m.index;
+    const pre = sent.slice(0, at).toLowerCase().replace(/\[(\w+)\]/g, '$1').replace(/unpreventable /g, '').replace(/(?:\b(?:a|an|the) )?(?:\b(?:second|third|fourth|fifth) )?$/, ''), post = sent.slice(at + m[0].length).toLowerCase(), lc = sent.toLowerCase();
+    let q = null, g;
+    const dmgW = t => t ? tr(DMG_WORD[t]) : tr('Schaden').replace(/^D/, 'd');
+    if ((g = pre.match(/deals? ((?:\d+\+)?(?:\d+|x)) (?:(arcane|fire|frost|holy|nature|shadow|melee|ranged) )?damage (?:to|divided among|divided as you choose (?:to|among)) (?:each of |any number of )?$/))) q = tr`Wer bekommt ${g[1].toUpperCase()} ${dmgW(g[2])}?`;
+    else if ((g = pre.match(/deals? (?:(arcane|fire|frost|holy|nature|shadow|melee|ranged) )?damage (?:equal to [^.]*? )?to $/))) q = tr`Wer bekommt ${dmgW(g[1])}?`;
+    else if (/attach to $/.test(pre) && (g = lc.match(/deals? (\d+|x) (?:(arcane|fire|frost|holy|nature|shadow|melee|ranged) )?damage to it\b/))) q = tr`Wer bekommt ${g[1].toUpperCase()} ${dmgW(g[2])}?`;
+    else if (/attach to $/.test(pre)) q = tr('Woran wird die Karte angelegt?');
+    else if (/interrupt $/.test(pre)) q = tr('Was wird unterbrochen?');
+    else if ((g = post.match(/^\s*can't (attack|block|ready)\b/))) q = tr({ attack: 'Wer kann nicht angreifen?', block: 'Wer kann nicht blocken?', ready: 'Wer kann nicht bereitgemacht werden?' }[g[1]]);
+    else if ((g = pre.match(/heals? (\d+|x|all) damage (?:from|on|to) $/)) || (g = post.match(/^\s*heals? (\d+|x|all) damage/))) q = g[1] === 'all' ? tr('Wer wird vollständig geheilt?') : tr`Wer wird um ${g[1].toUpperCase()} geheilt?`;
+    else if (/destroy (?:x |\d+ )?$/.test(pre)) q = tr('Was wird zerstört?');
+    else if (/remove $/.test(pre) && /from the game/.test(lc)) q = tr('Was wird aus dem Spiel entfernt?');
+    else if (/(?:gain control of|you control) $/.test(pre)) q = tr('Was übernimmst du?');
+    else if (/exhaust $/.test(pre)) q = tr('Was wird erschöpft?');
+    else if (/ready $/.test(pre)) q = tr('Was wird bereitgemacht?');
+    else if (/return $/.test(pre) && /hand/.test(lc)) q = tr('Was kommt zurück auf die Hand?');
+    else if (/put $/.test(pre) && /into play/.test(lc)) q = tr('Was kommt ins Spiel?');
+    else if (/put $/.test(pre) && /hand/.test(lc)) q = tr('Was kommt auf die Hand?');
+    else if (/prevent [^.]*to $/.test(pre)) q = tr('Wen schützt du?');
+    else if (/^\s*discards?\b/.test(post)) q = tr('Wer wirft ab?');
+    else if (/^\s*draws?\b/.test(post)) q = tr('Wer zieht?');
+    else if ((g = sent.slice(at + m[0].length).match(/^\s*(?:gets?|gains?|has) ([^.,]+?)(?: this turn| until\b|[.,]|$)/i)) && g[1].length <= 24) q = tr`Wer bekommt ${g[1]}?`;
+    return { q, sent, mark: m[0] };
+}
+// Slot-Name nur Platzhalter („Ziel“, „Ziel-Rüstung“, „Target …“)? Dann ist die Frage aus dem Kartentext klarer.
+const genericSlot = l => !l || /^(ziel|target)\b/i.test(String(l)) || /^Ziel-/.test(String(l));
+// Titel und Hinweiszeile einer Zielwahl (Hinweis auf dem Feld und Auswahlfenster gleich)
+function targetTitle(d, prep, srcCard, nSlots) {
+    const i = prep && prep._slot ? prep._slot.i : 0;
+    if (!genericSlot(d.slot)) return { title: /\?$/.test(d.slot) ? d.slot : tr`Wähle: ${d.slot}`, hint: '' };   // Slot als Frage („Welcher Ally kommt auf die Hand?“): so übernehmen
+    const tq = targetQuestion(srcCard, prep, i, nSlots);
+    if (tq && tq.q) return { title: tq.q, hint: '' };
+    return { title: d.slot && d.slot !== tr('Ziel') ? tr`Wähle: ${d.slot}` : tr('Wähle ein Ziel!'), hint: tq ? tq.sent : '' };
+}
 // Frage aufteilen: "Quelle: Frage?" → kleine Kopfzeile + große Frage; "Aussage. Frage?" → Frage groß, Aussage darunter
 function splitPrompt(p) {
     let head = '', body = String(p || '').trim();
@@ -3090,20 +3220,22 @@ function renderAimBanner(d) {
         : d.div !== undefined ? tr`Verteile den Schaden: noch ${d.div} – klicke ein Ziel für +1` : tr('Wähle eine Karte!');
     el.querySelector('.ab-prompt').textContent = (d.limit ? d.limit.rule : d.multi ? d.prompt.replace(/\s*\(\d+\/\d+\)$/, '') : d.prompt) || '';
     // Klarer Titel statt „Wähle ein Ziel!“: wofür (Zielart, Ziel i von n) und von welcher Karte; sonst die Frage selbst groß
-    let head = '';
+    let head = '', hint = '';
     const srcCard = prepSource(prep) || (foc && foc.src ? cardOfRef(foc.src) : null) || (foc && foc.srcId ? cardOfRef(foc.srcId) : null);
     if (d.target && prep && prep._slot) {
         const n = foc ? foc.slots : 1, srcName = srcCard ? srcCard.name : d.src || '', cnt = d.prompt.slice((srcName + ': ' + d.slot).length).trim();
         head = srcName + (n > 1 ? ' · ' + tr`Ziel ${prep._slot.i + 1} von ${n}` : '');
-        el.querySelector('.ab-title').textContent = tr`Wähle: ${d.slot}` + (cnt ? ' ' + cnt : '');
+        const tt = targetTitle(d, prep, srcCard, n);
+        el.querySelector('.ab-title').textContent = tt.title + (cnt ? ' ' + cnt : '');
         el.querySelector('.ab-prompt').textContent = '';
+        hint = tt.hint;
     } else if (!d.limit && !d.multi && !d.protect && d.div === undefined && !(d.destroy && !d.prompt)) {
         const sp = splitPrompt(d.prompt);
         if (sp.title) { head = sp.head; el.querySelector('.ab-title').textContent = sp.title; el.querySelector('.ab-prompt').textContent = sp.rest; }
     }
     el.querySelector('.ab-head').textContent = head;
-    // Kein Kartentext mehr (Wunsch: kompakt, nur der gerade relevante Schritt – die Quelle zeigt die Karte daneben)
-    el.querySelector('.ab-purpose').innerHTML = '';
+    // Kein ganzer Kartentext (kompakt): nur wenn die Frage nicht in Klartext ging, der eine Satz mit dem markierten Ziel
+    el.querySelector('.ab-purpose').innerHTML = hint ? purposeHTML(hint, 0, 1) : '';
     if (d.multi) { el.querySelector('.ab-title').textContent = tr`Markiere bis zu ${d.multi.max - d.multi.picked} Karten!`;
         const cnt = document.createElement('div'); cnt.className = 'cm-multi-count'; cnt.textContent = tr`${d.multi.picked + multiSel(d).length}/${d.multi.max} gewählt`; el.querySelector('.ab-prompt').appendChild(cnt); }
     const warn = [];
@@ -3255,7 +3387,10 @@ function renderChoiceModal(d) {
     title.textContent = d.protect ? tr('Angriff! Protector einsetzen?') : (d.src ? tr(d.src) : tr('Entscheidung'));
     prompt.textContent = d.prompt;
     // Klarer Titel wie im Ziel-Hinweis (renderAimBanner): Zielart bzw. die Frage selbst groß, Quelle darunter
-    if (d.target && d.slot) { title.textContent = tr`Wähle: ${d.slot}`; prompt.textContent = d.src || ''; }
+    if (d.target && d.slot) {
+        const prep = G.chainPrep, src = prepSource(prep) || cardByName(d.src), tt = targetTitle(d, prep, src, prep ? prepSlotCount(prep) : 1);
+        title.textContent = tt.title; prompt.textContent = [d.src, tt.hint].filter(Boolean).join(' · ');
+    }
     else if (!d.protect) { const sp = splitPrompt(d.prompt); if (sp.title) { title.textContent = sp.title; prompt.textContent = [sp.head, sp.rest].filter(Boolean).join(' · '); } }
     fillContext(decisionContext(d));
     if (d.k === 'E:strikeDo' && strikeFormRisk().length) {
@@ -3284,8 +3419,9 @@ function renderChoiceModal(d) {
         const sel = multiSel(d);
         prompt.textContent = d.prompt.replace(/\s*\(\d+\/\d+\)$/, '');
         const cnt = document.createElement("div"); cnt.className = "cm-multi-count"; cnt.textContent = tr`${d.multi.picked + sel.length}/${d.multi.max} gewählt`; prompt.appendChild(cnt);
+        if (d.opts.some(boardOpt)) { const w = document.createElement("div"); w.className = "cm-hint"; w.textContent = tr('Leuchtende Karten auf dem Feld oder der Hand wählst du dort.'); prompt.appendChild(w); }
         d.opts.forEach(o => {
-            if (o.v === '__done') return;
+            if (o.v === '__done' || boardOpt(o)) return;                                  // Feld/Hand: dort markieren (Regel 6)
             const ref = o.card !== undefined ? o.card : (typeof o.v === 'number' ? null : o.v), card = cardOfRef(ref);
             const toggle = () => { multiToggle(d, o.v); renderChoiceModal(d); };
             if (card) addChoice(card, optionCaption(o, card), toggle, sel.includes(o.v) ? 'cm-sel' : '');
@@ -3328,7 +3464,9 @@ function renderChoiceModal(d) {
         addUndoButton(d, addButton);
         return;
     }
+    if (d.opts.some(boardOpt)) { const w = document.createElement("div"); w.className = "cm-hint"; w.textContent = tr('Leuchtende Karten auf dem Feld oder der Hand wählst du dort.'); prompt.appendChild(w); }
     d.opts.forEach(o => {
+        if (boardOpt(o)) return;                                                          // liegt sichtbar auf Feld/Hand: dort wählen, keine Kopie (Regel 6)
         // Zahlen als Wert sind keine Karten-IDs (Ja/Nein = 1/0, Modi, X …) – Karten aus dem Deck tragen ihre ID in o.card
         const ref = o.card !== undefined ? o.card : (typeof o.v === 'number' ? null : o.v);
         const card = o.v !== '__none' && o.v !== '__cancel' && o.v !== '__done' ? cardOfRef(ref) : null;
@@ -3337,6 +3475,186 @@ function renderChoiceModal(d) {
     });
     addUndoButton(d, addButton);
 }
+
+// Liar's Tongue Gloves: Wer nennt welchen Typ, wie rät der Gegner – dann dreht sich die verdeckte Karte um und das Ergebnis
+// erscheint (richtig: Friedhof; falsch: zurück auf die Hand, 2 Karten ziehen). Für beide Spieler (online: fxq, pid je Sicht getauscht).
+function liarFx(e) {
+    const name = pid => { const p = getPlayer(G, pid); return p && p.hero ? p.hero.name : tr`Spieler ${pid}`; };
+    const liar = e.pid, guesser = liar === 1 ? 2 : 1, ty = tr(e.typeDe), c = CARDS[e.id];
+    const el = document.createElement('div'); el.className = 'liar-fx';
+    el.innerHTML = `<div class="bk-title">Liar's Tongue Gloves</div>
+        <div class="lf-line lf-claim">${esc(tr`${name(liar)} nennt: ${ty}`)}</div>
+        <div class="lf-card"><div class="lf-flip"><div class="lf-back"><img src="cards/Card Back.png" alt=""></div><div class="lf-face"></div></div></div>
+        <div class="lf-line lf-guess">${esc(e.guess ? tr`${name(guesser)} tippt: „Stimmt, es ist ${ty}“` : tr`${name(guesser)} tippt: „Gelogen!“`)}</div>
+        <div class="lf-res ${e.right ? 'ok' : 'no'}">${esc(e.right ? tr('Richtig geraten!') : tr('Falsch geraten!'))}<small>${esc(e.right ? tr('Die Karte kommt auf den Friedhof.') : tr`${name(liar)} nimmt sie zurück und zieht 2 Karten.`)}</small></div>`;
+    if (c) { const n = createCardDOM({ ...c, id: e.id, uid: 'liar_' + e.id, damage: 0, exhausted: false }, false); n.classList.add('no-fx'); n.style.setProperty('--cw', '100%'); el.querySelector('.lf-face').appendChild(n); }
+    document.body.appendChild(el);
+    const at = (ms, fn) => setTimeout(fn, ms);
+    at(700, () => { el.classList.add('s-guess'); sfx.play('click'); });
+    at(1600, () => { el.classList.add('s-flip'); sfx.play('flip'); });
+    at(2150, () => { el.classList.add('s-res'); sfx.play(e.right ? 'play' : 'turn'); });
+    at(4000, () => { el.classList.add('out'); at(400, () => el.remove()); });
+    return 3900;
+}
+// Barak the Shamed: geheime Gebote aufdecken – beide Regler steigen gemeinsam Raste für Raste, der kleinere bleibt stehen,
+// der größere läuft weiter; dann leuchtet der Gewinner (bekommt Barak und so viel Schaden). Für beide Spieler (online: fxq).
+function barakFx(e) {
+    const ids = [1, 2], bid = pid => e.bids[pid] || 0, top = Math.max(bid(1), bid(2)), max = Math.max(10, top);
+    const el = document.createElement('div'); el.className = 'barak-fx';
+    const name = pid => (getPlayer(G, pid) || {}).hero ? getPlayer(G, pid).hero.name : tr`Spieler ${pid}`;
+    el.innerHTML = `<div class="bk-title">Barak the Shamed</div><div class="bk-sub">${esc(tr('Geheime Gebote'))}</div>` + ids.map(pid => `<div class="bk-row" data-pid="${pid}"><span class="bk-name">${esc(name(pid))}</span>
+        <div class="xs-track"><div class="xs-rail"></div><div class="xs-fill"></div><div class="xs-tpos"><div class="xs-thumb"></div></div></div><b class="bk-val">0</b></div>`).join('') + '<div class="bk-res"></div>';
+    document.body.appendChild(el);
+    const rows = Object.fromEntries(ids.map(pid => [pid, el.querySelector(`.bk-row[data-pid="${pid}"]`)]));
+    const set = (pid, v) => { rows[pid].style.setProperty('--f', v / max); rows[pid].querySelector('.bk-val').textContent = v; };
+    ids.forEach(pid => set(pid, 0));
+    const step = Math.max(90, Math.min(240, 2600 / Math.max(1, top))), t0 = 600;
+    for (let v = 1; v <= top; v++) setTimeout(() => {
+        let moved = false;
+        ids.forEach(pid => { if (bid(pid) >= v) { set(pid, v); moved = true; if (bid(pid) === v && v < top) { rows[pid].classList.add('stop'); } } });
+        if (moved) sfx.notch(v / max);
+    }, t0 + (v - 1) * step);
+    const tEnd = t0 + Math.max(0, top - 1) * step + 350;
+    setTimeout(() => {
+        const res = el.querySelector('.bk-res');
+        if (e.winner) { rows[e.winner].classList.add('win'); rows[e.winner === 1 ? 2 : 1].classList.add('stop');
+            res.textContent = tr`${name(e.winner)} erhält Barak und ${bid(e.winner)} Schaden`; }
+        else { ids.forEach(pid => rows[pid].classList.add('win')); res.textContent = tr('Gleichstand – Barak geht an den, den sein Besitzer wählt'); }
+        res.classList.add('show'); sfx.play('flip');
+    }, tEnd);
+    setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, tEnd + 1900);
+    return tEnd + 1600;
+}
+// ---------------------------------------------------------------- Zahlen-Schieberegler (X, geheime Zahl)
+// Statt einer Knopfreihe „X = 0 … X = 15“: ein Regler oben, Start auf dem Höchstwert (Barak: 0), feines Klicken je Raste.
+// Geht es danach in derselben Vorbereitung weiter (Modus, Ziele, Kosten), wird X sofort gesetzt und der Regler bleibt stehen:
+// Verschieben setzt die Vorbereitung auf den Stand vor X zurück und wiederholt die schon getroffenen Wahlen (Modus …) mit dem
+// neuen X. Das letzte Ziel bestätigt alles – dann verschwindet er. Sonst (kein weiterer Schritt, Online) ein „Bestätigen“-Knopf.
+const XS_TPL = { t: '#', labels: {} };
+const XS = { key: null, vals: null, i: 0, src: '', barak: false, follow: false, snap: null, undoLen: 0, after: [], busy: false, cancel: false };
+function xChoice(d) {
+    if (!d || d.kind !== 'choose' || d.multi || d.target || d.look) return null;
+    const nums = d.opts.filter(o => typeof o.v === 'number');
+    if (nums.length < 3 || d.opts.some(o => typeof o.v !== 'number' && o.v !== '__cancel')) return null;
+    // Alle Optionen tragen ihre Zahl im selben Muster („X = 3“, „3“, „3 heilen“, „3 Schaden“, „3× (1) zahlen“, „(3)“);
+    // die kleinste darf anders heißen („Kein Schaden“, „Nichts umleiten“). Modus-Fragen mit Zahl als Index fallen so heraus.
+    const sorted = nums.slice().sort((a, b) => a.v - b.v), lo = sorted[0].v;
+    if (sorted.some((o, i) => i && o.v !== sorted[i - 1].v + 1)) return null;
+    const tpl = o => { const l = String(o.label).trim(), m = l.match(new RegExp('(^|[^\\d])' + o.v + '(?!\\d)')); return m ? l.slice(0, m.index + m[1].length) + '#' + l.slice(m.index + m[0].length) : null; };
+    const tpls = sorted.filter(o => o.v !== lo).map(tpl);
+    if (tpls.some(t => !t || t !== tpls[0])) return null;
+    XS_TPL.t = tpls[0]; XS_TPL.labels = Object.fromEntries(sorted.map(o => [o.v, String(o.label).trim()]));
+    return sorted.map(o => o.v);
+}
+// Führt diese Zahl in derselben Vorbereitung zu einer weiteren eigenen Entscheidung (Modus, Ziel …)? – in einer Kopie geprüft
+function xsFollows(d, v) {
+    if (G.online || !G.chainPrep) return false;
+    try { const c = cloneState(G); c.real = false; c.humans = (G.humans || [1]).slice(); applyAction(c, { type: 'CHOOSE', v, actorId: d.pid }, true, d.pid); return !!(c.chainPrep && c.pending && c.pending.pid === d.pid && c.pending.kind === 'choose'); }
+    catch (e) { return false; }
+}
+function xsRender(d) {
+    const vals = xChoice(d);
+    if (vals) {
+        const key = d.k + '|' + d.src + '|' + vals.join(',');
+        if (XS.key !== key) {
+            Object.assign(XS, { key, vals, tpl: XS_TPL.t, labels: XS_TPL.labels, src: d.src || '', barak: d.k === '227:set', snap: null, after: [], busy: false, cancel: d.opts.some(o => o.v === '__cancel') });
+            XS.i = XS.barak ? 0 : vals.length - 1;
+            XS.follow = xsFollows(d, vals[XS.i]);
+        }
+        if (XS.follow && !XS.busy) { XS.busy = true; setTimeout(xsCommit, 0); }
+        xsDraw(); return true;
+    }
+    // Weiter in derselben Vorbereitung (Modus, Ziele, Kosten): der Regler bleibt
+    if (XS.snap && G.chainPrep && d && d.kind === 'choose') { xsDraw(); return false; }
+    if (!XS.busy) { XS.key = null; XS.snap = null; XS.after = []; }
+    xsHide(); return false;
+}
+// X setzen und den Stand davor merken (zum Verschieben)
+function xsCommit() {
+    const d = myPending('choose'); if (!d || !xChoice(d)) { XS.busy = false; return; }
+    if (UI.busy) { XS.busy = false; setTimeout(render, 120); return; }
+    XS.snap = structuredClone({ ...G, _undo: null }); XS.undoLen = UNDO.stack.length; XS.after = [];
+    humanAct({ type: 'CHOOSE', v: XS.vals[XS.i] });
+    UNDO.stack.length = Math.min(UNDO.stack.length, XS.undoLen);                          // kein eigener Rückgängig-Schritt: X stellt der Regler
+    XS.busy = false;
+    if (!(G.chainPrep && myPending('choose'))) { XS.snap = null; XS.key = null; xsHide(); }   // war doch der letzte Schritt
+}
+// Regler losgelassen: neuen Wert übernehmen
+function xsSet(i) {
+    if (i === null || i === undefined || i === XS.i) { xsDraw(); return; }
+    XS.i = i; sfx.play('click');
+    if (!XS.follow) { xsDraw(); return; }
+    if (!XS.snap || UI.busy) return;
+    const after = XS.after.slice();
+    XS.busy = true;
+    G = structuredClone(XS.snap); G.real = true; G.humans = G.hotseat ? [1, 2] : [1];   // wie Rückgängig (main.js undoLastAction)
+    UNDO.stack.length = Math.min(UNDO.stack.length, XS.undoLen);
+    XS.snap = structuredClone({ ...G, _undo: null }); XS.after = [];
+    humanAct({ type: 'CHOOSE', v: XS.vals[i] });
+    UNDO.stack.length = Math.min(UNDO.stack.length, XS.undoLen);
+    for (const v of after) {                                                            // schon getroffene Wahlen (Modus …) mit neuem X wiederholen
+        const p = myPending('choose');
+        if (!p || !G.chainPrep || !p.opts.some(o => sameV(o.v, v))) break;
+        XS.after.push(v); humanAct({ type: 'CHOOSE', v });
+    }
+    XS.busy = false; render();
+}
+function xsHide() { const el = document.getElementById('x-slider'); if (el) el.classList.remove('show'); document.body.style.removeProperty('--xs-h'); }
+function xsDraw() {
+    let el = document.getElementById('x-slider');
+    if (!el) {
+        el = document.createElement('div'); el.id = 'x-slider'; el.tabIndex = -1;
+        el.innerHTML = '<div class="xs-head"></div><div class="xs-num"><span class="xs-lbl"></span><b class="xs-val"></b></div>'
+            + '<div class="xs-track"><div class="xs-rail"></div><div class="xs-fill"></div><div class="xs-ticks"></div><div class="xs-tpos"><div class="xs-thumb"></div></div></div>'
+            + '<div class="xs-ends"><span class="xs-min"></span><span class="xs-hint"></span><span class="xs-max"></span></div><div class="xs-btns"></div>';
+        document.body.appendChild(el);
+        const tr0 = el.querySelector('.xs-track');
+        const idxAt = x => { const r = tr0.getBoundingClientRect(), n = XS.vals.length - 1; return Math.max(0, Math.min(n, Math.round((x - r.left) / r.width * n))); };
+        let drag = null;
+        tr0.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); tr0.setPointerCapture(e.pointerId); drag = XS.i; el.classList.add('drag'); xsShow(idxAt(e.clientX)); });
+        tr0.addEventListener('pointermove', e => { if (drag !== null) xsShow(idxAt(e.clientX)); });
+        const up = e => { if (drag === null) return; drag = null; el.classList.remove('drag'); const i = el._shown; el._shown = null; xsSet(i); };
+        tr0.addEventListener('pointerup', up); tr0.addEventListener('pointercancel', up);
+        el.addEventListener('keydown', e => { const n = XS.vals.length - 1, k = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key];
+            if (k) { e.preventDefault(); const i = Math.max(0, Math.min(n, XS.i + k)); if (i !== XS.i) { xsShow(i); el._shown = null; xsSet(i); } }
+            else if (e.key === 'Enter' && !XS.follow) xsConfirm(); });
+    }
+    const n = XS.vals.length - 1;
+    el.querySelector('.xs-head').textContent = XS.src;
+    const plain = /^(X\s*=\s*)?#$/.test(XS.tpl || '#');
+    el.querySelector('.xs-lbl').textContent = XS.barak ? tr('Geheime Zahl') : /^X/.test(XS.tpl || '') || !plain ? (plain ? 'X' : '') : tr('Zahl');
+    el.classList.toggle('xs-txt', !plain && !XS.barak);
+    el.querySelector('.xs-min').textContent = XS.vals[0]; el.querySelector('.xs-max').textContent = XS.vals[n];
+    el.querySelector('.xs-hint').textContent = XS.follow ? tr('Die Zielwahl bestätigt') : '';
+    const ticks = el.querySelector('.xs-ticks');
+    if (ticks.childElementCount !== XS.vals.length) ticks.innerHTML = XS.vals.map((v, i) => `<i style="left:${n ? i / n * 100 : 50}%"></i>`).join('');
+    const btns = el.querySelector('.xs-btns'); btns.innerHTML = '';
+    if (!XS.follow) {
+        const b = document.createElement('button'); b.className = 'success'; b.onclick = xsConfirm; btns.appendChild(b); el._ok = b;
+        if (XS.cancel) { const c = document.createElement('button'); c.className = 'danger'; c.textContent = tr('Abbrechen'); c.onclick = () => chooseV('__cancel'); btns.appendChild(c); }
+    } else el._ok = null;
+    el.classList.add('show');
+    if (!el.classList.contains('drag')) xsShow(XS.i, true);
+    document.body.style.setProperty('--xs-h', (el.offsetHeight + 8) + 'px');            // Hinweis/Fenster rücken darunter
+    if (document.activeElement === document.body) el.focus({ preventScroll: true });
+}
+// Anzeige auf Raste i (beim Ziehen sofort, mit Klick und kleinem Hüpfer der Zahl)
+function xsShow(i, quiet) {
+    const el = document.getElementById('x-slider'); if (!el) return;
+    const n = XS.vals.length - 1, f = n ? i / n : 1, prev = el._shown === undefined || el._shown === null ? XS.i : el._shown;
+    el.style.setProperty('--f', f);
+    el.querySelectorAll('.xs-ticks i').forEach((t, k) => t.classList.toggle('on', k <= i));
+    const val = el.querySelector('.xs-val'), plain = /^(X\s*=\s*)?#$/.test(XS.tpl || '#');
+    val.textContent = plain || XS.barak ? XS.vals[i] : (XS.labels[XS.vals[i]] || XS.vals[i]);   // „3 heilen“, „Kein Schaden“ …
+    if (el._ok) el._ok.textContent = XS.barak || !plain ? tr`${XS.vals[i]} wählen` : tr`X = ${XS.vals[i]} bestätigen`;
+    if (el._ok && !plain && !XS.barak) el._ok.textContent = tr('Bestätigen');
+    el._shown = i;
+    if (!quiet && i !== prev) {
+        sfx.notch(f);
+        val.animate([{ transform: 'scale(1.28)' }, { transform: 'scale(1)' }], { duration: 170, easing: 'cubic-bezier(.2,.9,.3,1.4)' });
+    }
+}
+function xsConfirm() { const v = XS.vals[XS.i]; XS.key = null; xsHide(); chooseV(v); }
 
 // Kurze Meldung mitten auf dem Spielfeld (wichtige Infos gehören ins Hauptfenster, nicht ins Log)
 let _toastTimer = 0;
@@ -3364,6 +3682,31 @@ function uiAskNumber(title, text, def, min, onOk) {
     const inp = document.getElementById('dm-num'); inp.focus(); inp.select();
     inp.onkeydown = (e) => { if (e.key === 'Enter') document.querySelector('#decision-actions button').click(); };
 }
+// Auswahl direkt auf der Karte statt Vollbild-Fenster: oben Angriff (bzw. Spielen/Abschließen), unten – halbdurchsichtig über
+// dem Textfeld – die Kraft (CR 700/701.3: „Power“). Ein Klick daneben bricht ab (der Klick wirkt dann sonst nirgends).
+function handNode(uid) { const s = document.querySelector(`#bot-hand .hand-card-slot[data-uid="${uid}"]`); return s && (s.querySelector('.card-wrapper') || s); }
+function openCardMenu(anchor, opts) {
+    closeCardMenu();
+    if (!anchor || !anchor.isConnected || !opts.length) return;
+    const r = anchor.getBoundingClientRect(), w = Math.max(r.width, 112), h = Math.max(r.height, 150);
+    const m = document.createElement('div'); m.id = 'card-menu';
+    m.style.left = Math.min(Math.max(4, r.left + r.width / 2 - w / 2), innerWidth - w - 4) + 'px';
+    m.style.top = Math.min(Math.max(4, r.top + r.height / 2 - h / 2), innerHeight - h - 4) + 'px';
+    m.style.width = w + 'px'; m.style.height = h + 'px';
+    const top = document.createElement('div'), bot = document.createElement('div'); top.className = 'cmn-top'; bot.className = 'cmn-bot';
+    opts.forEach(o => {
+        const b = document.createElement('button'); b.textContent = o.power || o.label; if (o.power) b.title = o.label;
+        b.className = o.pos === 'top' ? 'cmn-main' : 'cmn-ghost';
+        b.onclick = (e) => { e.stopPropagation(); closeCardMenu(); o.run(); };
+        (o.pos === 'top' ? top : bot).appendChild(b);
+    });
+    m.append(top, bot); document.body.appendChild(m);
+}
+function closeCardMenu() { const m = document.getElementById('card-menu'); if (m) m.remove(); }
+let _cmnSwallow = false;
+document.addEventListener('pointerdown', (e) => { const m = document.getElementById('card-menu'); if (!m || m.contains(e.target)) return; closeCardMenu(); _cmnSwallow = true; e.stopPropagation(); }, true);
+document.addEventListener('click', (e) => { if (!_cmnSwallow) return; _cmnSwallow = false; e.stopPropagation(); e.preventDefault(); }, true);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeCardMenu(); });
 function openDecisionModal(title, text, buttons) {
     const m = document.getElementById("decision-modal");
     m.classList.remove('peek');                                                      // „peek“ (Spielfeld sichtbar) setzt nur, wer es braucht – z. B. der Mulligan

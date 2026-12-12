@@ -5510,7 +5510,8 @@ function runRuleTests() {
         FX[3204].k.rm(s, { pid: 1, t: 'Ability' }, lc.uid);
         assert(!revs(s).length, "Liar's Tongue Gloves: verdeckt entfernte Karte angezeigt");
         FX[3204].k.guess(s, { pid: 1, t: 'Ability', uid: lc.uid }, 1); process(s); autoResolve(s);
-        r = revs(s); assert(r.length === 1 && r[0].ids[0] === 4118, "Liar's Tongue Gloves: nach dem Raten nicht aufgedeckt " + JSON.stringify(r));
+        const lv = (s.fxq || []).filter(e => e.t === 'liar');   // eigene Aufdeckung mit Nennen und Raten (ui.js liarFx)
+        assert(lv.length === 1 && lv[0].id === 4118 && lv[0].guess === 1 && lv[0].pid === 1, "Liar's Tongue Gloves: nach dem Raten nicht aufgedeckt " + JSON.stringify(lv));
         } finally { globalThis.addLog = log0; }
     });
     test(283, 'Quest-Leuchten: Belohnung ohne Wirkung (Finkle Einhorn ohne Ally mit Kosten ≤ 2 im Friedhof) erkannt, Abschließen bleibt erlaubt', () => {

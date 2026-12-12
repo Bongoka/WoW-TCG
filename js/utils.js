@@ -78,6 +78,16 @@ class SoundManager {
         const now = this.ctx.currentTime, t = Math.max(now, Math.min(this.next[type] || 0, now + 0.6));
         this.next[type] = t + gap; return t;
     }
+    // Raste des Zahlen-Schiebereglers (ui.js xsShow): kurzes, helles Klicken, höher je größer der Wert; schnelles Ziehen gedrosselt
+    notch(f) {
+        if (this.muted) return;
+        try {
+            this.init(); if (!this.ctx) return;
+            const now = this.ctx.currentTime; if (now - (this.last.notch || 0) < 0.022) return; this.last.notch = now;
+            this.v = { p: 1, d: 1, g: SFX_CARD_VOL };
+            this.tick(now, 0.075, 2200 + f * 1800); this.tone(now, 700 + f * 500, 520 + f * 380, 0.028, 0.03);
+        } catch (e) {}
+    }
     play(type) {
         haptic(type);                                                                     // Vibration (Einstellung, Standard aus) – auch bei stummem Ton
         if (this.muted) return;

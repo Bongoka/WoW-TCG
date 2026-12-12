@@ -774,7 +774,7 @@ function bootGame() {
         if (e.key === 'Escape') {
             const dm = open.find(m => m.id === 'decision-modal');
             if (dm) { const b = [...dm.querySelectorAll('#decision-actions button')].find(x => x.textContent === tr('Abbrechen')); if (b) b.click(); return; }
-            const close = open.find(m => ['sim-modal', 'deck-overview-modal', 'graveyard-modal'].includes(m.id));
+            const close = open.find(m => ['sim-modal', 'deck-overview-modal', 'graveyard-modal'].includes(m.id) && !m.classList.contains('pick'));
             if (close) { if (close.id === 'sim-modal') { if (SIM_STOP.running) simToBackground(); else document.getElementById('sim-close-btn').click(); } else close.style.display = 'none'; }   // laufende Simulation: Esc = im Hintergrund weiter
             else if (open.length) {}
             else if (typeof psOpen === 'function' && psOpen()) closePlay();                    // Spielen-Bildschirm (auch über der Partie) schließen
@@ -832,7 +832,7 @@ function bootGame() {
     document.getElementById("sim-close-btn").onclick = () => { SIM_STOP.req = true; SIM_STOP.closed = true; document.getElementById("sim-modal").style.display = "none"; const b = document.getElementById("sim-badge"); if (b) b.style.display = "none"; };   // laufende Simulation beenden (keine Hintergrund-Anzeige)
     document.getElementById("deck-overview-close-btn").onclick = () => { document.getElementById("deck-overview-modal").style.display = "none"; };
     document.getElementById("graveyard-close-btn").onclick = () => { document.getElementById("graveyard-modal").style.display = "none"; };
-    document.getElementById("graveyard-modal").onclick = (e) => { if (e.target.id === "graveyard-modal") e.target.style.display = "none"; };
+    document.getElementById("graveyard-modal").onclick = (e) => { if (e.target.id === "graveyard-modal" && !e.target.classList.contains('pick')) e.target.style.display = "none"; };   // Auswahl im Friedhof: nur über die Knöpfe
     document.getElementById("btn-mask-test").onclick = loadMaskTest;
 
     // Simulationen: Anzahl über das spieleigene Eingabefenster (statt prompt)

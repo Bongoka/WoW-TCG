@@ -87,7 +87,8 @@ FX[3204] = { powers: [actPow('liar', tr('Kartentyp nennen, Karte verdeckt entfer
                 // noSim: eine durchgespielte Kopie enthielte die verdeckte Karte – die CPU riet so immer richtig (60/60); sie schätzt aus dem Deck
                 opts: [{ label: tr('Ja'), v: 1, ai: share }, { label: tr('Nein'), v: 0, ai: 1 - share }], k: '3204:guess', a: { ...a, uid: c.uid }, noSim: true }); },
         guess: (s, a, v) => { const p = me(s, a.pid); const i = p.removed.findIndex(c => c.uid === a.uid); if (i < 0) return; const c = p.removed[i]; const has = hasType15(c.id, a.t), right = !!v === has;
-            L(s, tr`Liar's Tongue Gloves: Die Karte ist ${c.name} – ${right ? tr('richtig geraten') : tr('falsch geraten')}.`, '', a.pid); fxReveal(s, a.pid, c, "Liar's Tongue Gloves");
+            L(s, tr`Liar's Tongue Gloves: Die Karte ist ${c.name} – ${right ? tr('richtig geraten') : tr('falsch geraten')}.`, '', a.pid);
+            fxEvent(s, { t: 'liar', pid: a.pid, id: c.id, typeDe: TYPE_DE15[a.t], guess: v ? 1 : 0, right });   // Nennen, Raten, Aufdecken für beide (ui.js liarFx)
             p.removed.splice(i, 1); resetInst(c);
             if (right) me(s, c.owner || a.pid).graveyard.push(c); else { p.hand.push(c); drawCards(s, p, 2); } } } };
 // Soul-Eater's Handwraps: "When an ability, ally, equipment, or hero readies, its controller puts the top card of his deck into his graveyard."
