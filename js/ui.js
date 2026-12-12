@@ -3196,10 +3196,16 @@ function splitPrompt(p) {
     if (body.endsWith('?') || body.length <= 70) return { head, title: body.charAt(0).toUpperCase() + body.slice(1), rest: '' };
     return { head, title: '', rest: body };
 }
+// Neue Abfrage: kurz groß aufblitzen und sofort auf normale Größe schrumpfen (einmalig, nur transform/opacity – Regel 5)
+function msgPop(el, slot, key) {
+    if (!el || UI[slot] === key) return;
+    UI[slot] = key;
+    el.classList.remove('msg-pop'); void el.offsetWidth; el.classList.add('msg-pop');
+}
 function renderAimBanner(d) {
     renderDivBadges(d);
     let el = document.getElementById('aim-banner');
-    if (!d) { if (el) el.classList.remove('show'); UI.bannerSrc = null; return; }
+    if (!d) { if (el) el.classList.remove('show'); document.body.classList.remove('aim-mid'); UI.bannerSrc = null; UI.popAim = null; return; }
     if (!el) {
         el = document.createElement('div'); el.id = 'aim-banner';
         el.innerHTML = '<div class="ab-card"></div><div class="ab-box"><div class="ab-head"></div><b class="ab-title"></b><div class="ab-prompt"></div><div class="ab-purpose"></div><div class="ab-warn"></div><div class="ab-btns"></div></div>';
@@ -3253,9 +3259,14 @@ function renderAimBanner(d) {
     if (d.limit) addUndoButton(d, (label, cls, fn) => { const b = document.createElement('button'); b.textContent = label; b.style.cssText = 'pointer-events:auto;margin-left:10px;padding:2px 10px;font-size:13px';
         b.onclick = (e) => { e.stopPropagation(); fn(); }; el.querySelector('.ab-prompt').appendChild(b); });
     else addUndoButton(d, add);
-    // Immer ganz oben bei der Gegnerhand: dort ist Platz, Spielfeld, eigene Hand und Raid-Tafeln (Mittellinie) bleiben sichtbar
-    el.classList.add('top'); el.style.top = '';
+    // Kurzer Hinweis (eine Frage, keine Erklärung/Warnung): flach in einer Zeile in der Mitte – nah an Feld und Knöpfen.
+    // Längere Hinweise ganz oben bei der Gegnerhand, damit Spielfeld und eigene Hand frei bleiben.
+    const txt = [head, el.querySelector('.ab-title').textContent, el.querySelector('.ab-prompt').textContent].join(' ');
+    const flat = !hint && !warn.length && !d.limit && txt.length <= 120;
+    el.classList.toggle('flat', flat); el.classList.toggle('top', !flat); el.style.top = '';
+    document.body.classList.toggle('aim-mid', flat);   // Hinweis in der Mitte: Reihen weichen leicht aus (css: body.aim-mid)
     el.classList.add('show');
+    msgPop(el, 'popAim', (d.k || '') + '|' + d.prompt);
 }
 // Würde eine eigene Karte sich dadurch selbst zerstören (Formen, Mind Control, Shadowform, Tree of Life …)?
 // Die Ereignisse laufen in einer Kopie durch die Karteneffekte; gesammelt werden ausgelöste "destroy this"-Trigger.
@@ -3364,8 +3375,9 @@ function multiConfirm() {
 function renderChoiceModal(d) {
     const m = document.getElementById("choice-modal"); if (!m) return;
     if (UI.lookLive && (!d || !d.look || UI.lookLive.key !== d.src + '|' + d.k + '|' + d.look.join(','))) lookLiveDrop();   // Auswahl in der Reveal-Reihe erledigt sich anders
-    if (!d || UI.busy || UI.lookHold) { m.style.display = 'none'; return; }
+    if (!d || UI.busy || UI.lookHold) { m.style.display = 'none'; UI.popCm = null; return; }
     m.style.display = 'flex';
+    msgPop(document.getElementById('choice-box'), 'popCm', d.kind + '|' + (d.k || '') + '|' + d.prompt);
     m.classList.add('top');   // immer ganz oben bei der Gegnerhand: Spielfeld und eigene Hand bleiben sichtbar
     const title = document.getElementById("cm-title"), ctx = document.getElementById("cm-context"), prompt = document.getElementById("cm-prompt"),
         cards = document.getElementById("cm-cards"), btns = document.getElementById("cm-buttons");

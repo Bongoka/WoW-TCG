@@ -1279,6 +1279,27 @@ body.side-open #side-tab { opacity: 0; pointer-events: none; }
 #aim-banner.top .ab-card { width: clamp(54px, 4.6vw, 84px); flex: none; }
 #aim-banner.top .ab-box { padding: 6px 16px 8px; gap: 4px; }
 #aim-banner.top .ab-title { font-size: 18px; }
+/* Kurzer Hinweis: flach, eine Zeile, in der Mitte (ui.js renderAimBanner „flat“) – Quelle als Mini-Karte links, Knöpfe rechts */
+#aim-banner.flat { top: 50%; transform: translate(-50%, -50%); flex-direction: row; align-items: center; gap: 8px; width: max-content; max-width: 96vw; }
+#aim-banner.flat .ab-card { width: clamp(34px, 2.8vw, 46px); flex: none; filter: drop-shadow(0 4px 10px rgba(0,0,0,.9)); }
+#aim-banner.flat .ab-tag { display: none; }
+#aim-banner.flat .ab-box { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 12px; padding: 6px 8px 6px 18px; border-radius: 999px; }
+#aim-banner.flat .ab-box:has(.ab-btns:empty) { padding-right: 18px; }
+#aim-banner.flat .ab-head { font-size: 11px; }
+#aim-banner.flat .ab-title { font-size: 17px; white-space: nowrap; }
+#aim-banner.flat .ab-prompt { font-size: 13px; color: #cfc8b8; }
+#aim-banner.flat .ab-btns { flex-wrap: nowrap; gap: 6px; }
+#aim-banner.flat .ab-btns button { padding: 5px 14px; border-radius: 999px; }
+/* Hinweise sind der Blickfang: goldener Schein, der sanft atmet (zweite Ebene per opacity, Regel 5) … */
+#aim-banner .ab-box { position: relative; border-color: rgba(232,197,106,.8); box-shadow: 0 6px 24px rgba(0,0,0,.75), 0 0 14px rgba(232,197,106,.35); }
+#aim-banner .ab-box::after { content: ''; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none;
+    box-shadow: 0 0 0 1px rgba(253,230,138,.7), 0 0 22px 4px rgba(232,197,106,.45); opacity: .25; animation: msgGlow 2.4s ease-in-out infinite; }
+@keyframes msgGlow { 50% { opacity: 1; } }
+#choice-modal.top #choice-box { border-color: rgba(232,197,106,.8); box-shadow: 0 8px 30px rgba(0,0,0,.85), 0 0 18px rgba(232,197,106,.4); }
+/* … und beim Erscheinen kurz groß aufblitzen, dann sofort auf normale Größe (einmalig) */
+.msg-pop { animation: msgPop .42s cubic-bezier(.2,.9,.25,1); }
+@keyframes msgPop { 0% { scale: 1.18; opacity: 0; filter: brightness(1.8); } 40% { scale: .985; opacity: 1; filter: brightness(1.25); } 70% { scale: 1.01; } 100% { scale: 1; filter: none; } }
+@media (prefers-reduced-motion: reduce) { .msg-pop { animation: none; } #aim-banner .ab-box::after { animation: none; opacity: .6; } }
 /* Oben statt Vollbild: kein Abdunkeln des Felds, kleinere Karten */
 #choice-modal.top { align-items: flex-start; background: none; backdrop-filter: none; pointer-events: none; }   /* Feld bleibt sichtbar und ansehbar */
 #choice-modal.top #choice-box { pointer-events: auto; box-shadow: 0 8px 30px rgba(0,0,0,.85); }
@@ -2090,6 +2111,10 @@ body:has(#decision-modal.peek[style*="flex"]) #bot-hand { transform: translate(c
    gespiegelt. Jede Karte liegt in einem absolut gesetzten .bf-slot (Position, Überlappung, Stapel und Reihenfolge rechnet
    layoutBoard). Erschöpfen dreht nur die Karte, der Platz bleibt gleich. */
 .battlefield-row { position: relative; display: block; width: 100%; flex: 1 1 0; min-height: 0; padding: 0; overflow: visible; }
+/* Hinweis in der Mitte (#aim-banner.flat): eigene Reihe rückt leicht nach unten, gegnerische nach oben – nur kurzer Übergang */
+#top-allies, #bot-allies { transition: transform .3s ease; }
+body.aim-mid #top-allies { transform: translateY(calc(-1 * clamp(6px, 1.8vh, 18px))); }
+body.aim-mid #bot-allies { transform: translateY(clamp(6px, 1.8vh, 18px)); }
 .bf-ally-zone, .bf-equip-zone { position: absolute; inset: 0; pointer-events: none; }
 .bf-slot { position: absolute; width: var(--field-w); height: calc(var(--field-w) * 1.4); pointer-events: auto; }
 .bf-slot > .card-wrapper.is-exhausted { margin-inline: 0; }
