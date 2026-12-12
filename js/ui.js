@@ -3205,7 +3205,7 @@ function msgPop(el, slot, key) {
 function renderAimBanner(d) {
     renderDivBadges(d);
     let el = document.getElementById('aim-banner');
-    if (!d) { if (el) el.classList.remove('show'); document.body.classList.remove('aim-mid'); UI.bannerSrc = null; UI.popAim = null; return; }
+    if (!d) { if (el) el.classList.remove('show'); UI.bannerSrc = null; UI.popAim = null; return; }
     if (!el) {
         el = document.createElement('div'); el.id = 'aim-banner';
         el.innerHTML = '<div class="ab-card"></div><div class="ab-box"><div class="ab-head"></div><b class="ab-title"></b><div class="ab-prompt"></div><div class="ab-purpose"></div><div class="ab-warn"></div><div class="ab-btns"></div></div>';
@@ -3264,7 +3264,6 @@ function renderAimBanner(d) {
     const txt = [head, el.querySelector('.ab-title').textContent, el.querySelector('.ab-prompt').textContent].join(' ');
     const flat = !hint && !warn.length && !d.limit && txt.length <= 120;
     el.classList.toggle('flat', flat); el.classList.toggle('top', !flat); el.style.top = '';
-    document.body.classList.toggle('aim-mid', flat);   // Hinweis in der Mitte: Reihen weichen leicht aus (css: body.aim-mid)
     el.classList.add('show');
     msgPop(el, 'popAim', (d.k || '') + '|' + d.prompt);
 }

@@ -2111,10 +2111,6 @@ body:has(#decision-modal.peek[style*="flex"]) #bot-hand { transform: translate(c
    gespiegelt. Jede Karte liegt in einem absolut gesetzten .bf-slot (Position, Überlappung, Stapel und Reihenfolge rechnet
    layoutBoard). Erschöpfen dreht nur die Karte, der Platz bleibt gleich. */
 .battlefield-row { position: relative; display: block; width: 100%; flex: 1 1 0; min-height: 0; padding: 0; overflow: visible; }
-/* Hinweis in der Mitte (#aim-banner.flat): eigene Reihe rückt leicht nach unten, gegnerische nach oben – nur kurzer Übergang */
-#top-allies, #bot-allies { transition: transform .3s ease; }
-body.aim-mid #top-allies { transform: translateY(calc(-1 * clamp(6px, 1.8vh, 18px))); }
-body.aim-mid #bot-allies { transform: translateY(clamp(6px, 1.8vh, 18px)); }
 .bf-ally-zone, .bf-equip-zone { position: absolute; inset: 0; pointer-events: none; }
 .bf-slot { position: absolute; width: var(--field-w); height: calc(var(--field-w) * 1.4); pointer-events: auto; }
 .bf-slot > .card-wrapper.is-exhausted { margin-inline: 0; }
