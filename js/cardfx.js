@@ -657,7 +657,7 @@ FX[227] = { enter: (s, c, pid) => q(s, { op: 'call', k: '227:bid', a: { uid: c.u
             ask(s, { pid: next, prompt: tr('Barak the Shamed: Wähle geheim eine Zahl. Höchste Zahl erhält Barak und so viel Schaden.'), src: 'Barak the Shamed', opts, k: '227:set', a: { ...a, who: next }, auto: false, noSim: true }); },
         set: (s, a, v) => { a.bids = { ...a.bids, [a.who]: v }; q(s, { op: 'call', k: '227:bid', a }); },
         settle: (s, a) => { const b1 = a.bids[1], b2 = a.bids[2]; L(s, tr`Barak: Gebote ${me(s, 1).hero.name} ${b1}, ${me(s, 2).hero.name} ${b2}.`);
-            if (b1 === b2) { ask(s, { pid: a.owner, prompt: tr('Barak: Gleichstand – wer erhält Barak?'), src: 'Barak', opts: [{ label: 'Ich', v: a.owner, ai: 1 }, { label: tr('Gegner'), v: a.owner === 1 ? 2 : 1, ai: 0 }], k: '227:give', a: { ...a, amt: b1 } }); return; }
+            if (b1 === b2) { ask(s, { pid: a.owner, prompt: tr('Barak: Gleichstand – wer erhält Barak?'), src: 'Barak', opts: [{ label: tr('Ich'), v: a.owner, ai: 1 }, { label: tr('Gegner'), v: a.owner === 1 ? 2 : 1, ai: 0 }], k: '227:give', a: { ...a, amt: b1 } }); return; }
             FX[227].k.give(s, { ...a, amt: Math.max(b1, b2) }, b1 > b2 ? 1 : 2); },
         give: (s, a, pid) => { const c = findCharacter(s, a.uid); putDamage(s, heroOf(s, pid), a.amt); if (c && ctrlOf(s, c) !== pid) changeControl(s, c, pid); } } };
 FX[229] = { powers: [{ key: 'besh', label: tr('Eigenen Ally zerstören: Zerstöre Ziel-Fähigkeit'), slots: FX[77].slots,

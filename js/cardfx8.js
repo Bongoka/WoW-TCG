@@ -215,7 +215,8 @@ FX[6058] = { resolve: (s, it) => { const p = me(s, it.pl);
     if (ownSub(s, it.pl, 'Seal')) { readyCard(s, p.hero); p.hero.weapons.forEach(w => readyCard(s, w)); } } };
 FX[6059] = { slots: slotAlly(tr('Ziel-Ally'), false), resolve: (s, it) => { it.attachTo = T(it)[0]; },
     aura: { hp: (s, src, sp, c) => c.uid === src.attachedTo ? Math.max(0, ...me(s, sp).hero.armors.filter(a => a.type === 'Armor').map(a => defOf(s, a))) : 0 } };
-FX[6060] = { slots: (s, pid) => [{ label: tr('Zweiter Ziel-Ally (in deinem Friedhof)'), cands: gyCands(s, pid, c => isAllyCard(c)), harm: false, min: 0 }, { label: tr('Dritter Ziel-Ally (eigener, auf die Hand)'), cands: targetCands(s, pid, { ally: true, side: 'friendly' }), harm: false, min: 0 }],
+// Full Circle / Vicious Circle: beide Ziele sind Pflicht – ohne legale Ziele kein Ausspielen (CR 707.1d), nur das Abwerfen/Ins-Spiel-Bringen ist "may"
+FX[6060] = { slots: (s, pid) => [{ label: tr('Zweiter Ziel-Ally (in deinem Friedhof)'), cands: gyCands(s, pid, c => isAllyCard(c)), harm: false }, { label: tr('Dritter Ziel-Ally (eigener, auf die Hand)'), cands: targetCands(s, pid, { ally: true, side: 'friendly' }), harm: false }],
     resolve: (s, it) => { const p = me(s, it.pl); const hand = p.hand.filter(c => c.type === 'Ally');
         if (!hand.length) return; ask(s, { pid: it.pl, prompt: tr('Full Circle: Einen Ally abwerfen?'), src: 'Full Circle', opts: [...hand.map(c => ({ label: c.name, v: c.uid, ai: -(c.cost || 0) })), { label: tr('Nein'), v: 0, ai: -20 }], k: '6060:do', a: { pid: it.pl, gy: T(it, 0)[0], back: T(it, 1)[0] } }); },
     k: { do: (s, a, v) => { if (!v) return; EK.discardDo(s, {}, v); if (a.gy && gyCard(s, a.gy)) fromGyToPlay(s, a.gy, a.pid); const c = a.back && findCharacter(s, a.back); if (c && ctrlOf(s, c) === a.pid) leavePlay(s, c, 'hand'); } } };
@@ -338,9 +339,9 @@ FX[6101] = { modes: () => [{ label: tr('Zugende: 1 Feuer an jeden gegnerischen A
 FX[6102] = { powers: [{ key: 'sarlia', label: tr('Andere eigene Allies erhalten Elusive'), cost: 1, resolve: (s, it, src) => alliesOf(me(s, it.pl)).filter(a => !src || a.uid !== src.uid).forEach(a => addTM(a, { k: 'elusive', turn: s.turn })) }] };
 FX[6103] = { canProtect: (s, c, def) => def.type === 'Hero' && ctrlOf(s, def) === ctrlOf(s, c),
     powers: [{ key: 'velnoth', label: tr('Heilt allen Schaden an sich'), cost: 2, resolve: (s, it, src) => { if (src && !src.gone && src.damage > 0) heal(s, src.uid, src.uid, src.damage); } }] };
-FX[6104] = { slots: (s, pid) => [{ label: tr('Zweiter Ziel-Ally (eigener, zerstören)'), cands: targetCands(s, pid, { ally: true, side: 'friendly' }), harm: false, min: 0 }, { label: tr('Dritter Ziel-Ally (in deinem Friedhof)'), cands: gyCands(s, pid, c => isAllyCard(c)), harm: false, min: 0 }],
+FX[6104] = { slots: (s, pid) => [{ label: tr('Eigener Ally, der zerstört wird'), cands: targetCands(s, pid, { ally: true, side: 'friendly' }), harm: false }, { label: tr('Ally im Friedhof, der auf die Hand kommt'), cands: gyCands(s, pid, c => isAllyCard(c)), harm: false }],
     resolve: (s, it) => { const p = me(s, it.pl); const hand = p.hand.filter(c => c.type === 'Ally'); if (!hand.length) return;
-        ask(s, { pid: it.pl, prompt: tr('Vicious Circle: Einen Ally von der Hand ins Spiel bringen?'), src: 'Vicious Circle', opts: [...hand.map(c => ({ label: c.name, v: c.uid, ai: c.cost || 0 })), { label: tr('Nein'), v: 0, ai: -1 }], k: '6104:do', a: { pid: it.pl, kill: T(it, 0)[0], back: T(it, 1)[0] } }); },
+        ask(s, { pid: it.pl, prompt: tr('Vicious Circle: Ally von der Hand ins Spiel bringen?'), src: 'Vicious Circle', opts: [...hand.map(c => ({ label: c.name, v: c.uid, ai: c.cost || 0 })), { label: tr('Nein'), v: 0, ai: -1 }], k: '6104:do', a: { pid: it.pl, kill: T(it, 0)[0], back: T(it, 1)[0] } }); },
     k: { do: (s, a, v) => { if (!v) return; const p = me(s, a.pid), c = p.hand.find(x => x.uid === v); if (!c) return; p.hand.splice(p.hand.indexOf(c), 1); evt(s, 'handLeft', { pid: p.id, uid: c.uid }); putIntoPlay(s, c, p.id);
         const k = a.kill && findCharacter(s, a.kill); if (k && ctrlOf(s, k) === a.pid) destroy(s, k); if (a.back && gyCard(s, a.back)) fromGyToHand(s, a.back); } } };
 FX[6105] = { modes: playerModes(-4, 4), resolve: (s, it) => [...me(s, it.mode).hero.weapons].forEach(w => destroy(s, w)) };

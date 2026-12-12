@@ -84,7 +84,8 @@ FX[3204] = { powers: [actPow('liar', tr('Kartentyp nennen, Karte verdeckt entfer
             L(s, tr`Liar's Tongue Gloves: ${p.hero.name} entfernt eine Karte verdeckt und nennt „${tr(TYPE_DE15[a.t])}“.`, '', a.pid); evt(s, 'handLeft', { pid: a.pid });
             const op = foe(s, a.pid), share = p.deck.length ? p.deck.filter(id => hasType15(id, a.t)).length / p.deck.length : 0.5;
             ask(s, { pid: op.id, prompt: tr`Liar's Tongue Gloves: Hat die verdeckte Karte den Typ „${tr(TYPE_DE15[a.t])}“?`, src: "Liar's Tongue Gloves",
-                opts: [{ label: tr('Ja'), v: 1, ai: share }, { label: tr('Nein'), v: 0, ai: 1 - share }], k: '3204:guess', a: { ...a, uid: c.uid } }); },
+                // noSim: eine durchgespielte Kopie enthielte die verdeckte Karte – die CPU riet so immer richtig (60/60); sie schätzt aus dem Deck
+                opts: [{ label: tr('Ja'), v: 1, ai: share }, { label: tr('Nein'), v: 0, ai: 1 - share }], k: '3204:guess', a: { ...a, uid: c.uid }, noSim: true }); },
         guess: (s, a, v) => { const p = me(s, a.pid); const i = p.removed.findIndex(c => c.uid === a.uid); if (i < 0) return; const c = p.removed[i]; const has = hasType15(c.id, a.t), right = !!v === has;
             L(s, tr`Liar's Tongue Gloves: Die Karte ist ${c.name} – ${right ? tr('richtig geraten') : tr('falsch geraten')}.`, '', a.pid); fxReveal(s, a.pid, c, "Liar's Tongue Gloves");
             p.removed.splice(i, 1); resetInst(c);

@@ -2946,6 +2946,7 @@ function renderPendingPanel() {
     const d = myPending();
     const chain = G.chain || [];
     const board = boardChoice(d);
+    renderFocusMarks(d);
     if (!board) UI.destroyPick = null;
     renderChoiceModal(board ? null : d);
     renderAimBanner(board ? d : null);
@@ -2998,27 +2999,111 @@ function renderDivBadges(d) {
         const b = document.createElement('div'); b.className = 'div-badge'; b.textContent = n; node.appendChild(b);
     }));
 }
+// ---------------------------------------------------------------- Wer wirkt auf wen? (Quelle und Ziele einer Entscheidung)
+// Zu jeder offenen Entscheidung: woher sie kommt (Quelle: orangener Rand, Schild „⚡ Quelle“, wackelt einmal beim Erscheinen)
+// und worauf sie wirkt (gewählte Ziele: Schild „🎯 Ziel“, bei mehreren Zielarten mit Nummer). Nur Anzeige.
+function prepSource(prep) { return !prep ? null : prep.kind === 'card' ? prep.card : findCharacter(G, prep.src); }
+function prepSlotCount(prep) {
+    try { const c = prepSource(prep), f = prep.kind === 'card' ? fx(prep.card) : getPower(G, c, prep.key); return targetSlots(G, prep.pl, f, c, prep).length; } catch (e) { return 1; }
+}
+function decisionFocus(d) {
+    if (!d || !G) return null;
+    const prep = G.chainPrep && G.chainPrep.pl === 1 ? G.chainPrep : null;
+    if (d.kind === 'priority') {
+        const top = G.chain[G.chain.length - 1];
+        if (top && top.kind === 'proposal') return { src: top.att, tgts: [[top.def]] };
+        if (top) return { src: top.card ? top.card.uid : top.src || null, srcId: top.card ? top.card.id : top.srcId, tgts: (top.targets || []).map(x => [].concat(x || [])) };
+        return G.battle ? { src: G.battle.att, tgts: [[G.battle.def]] } : null;
+    }
+    if (d.kind !== 'choose') return null;
+    if (d.from !== undefined || d.at) return { src: d.from || null, srcId: d.fromId, tgts: d.at ? [d.at] : [] };
+    if (prep) {
+        const tg = (prep.targets || []).map(x => x || []); if (prep._slot) tg[prep._slot.i] = prep._slot.picked;
+        return { src: prep.kind === 'card' ? prep.card.uid : prep.src, tgts: tg, slots: prepSlotCount(prep), prep };
+    }
+    if ((d.protect || d.k === 'E:strikeDo') && G.battle) return { src: G.battle.att, tgts: [[G.battle.def]] };
+    const c = cardByName(d.src); return c && c.uid ? { src: c.uid, tgts: [] } : null;
+}
+function renderFocusMarks(d) {
+    document.querySelectorAll('#arena .dec-src').forEach(n => n.classList.remove('dec-src', 'dec-shake'));
+    document.querySelectorAll('#arena .focus-badge').forEach(n => n.remove());
+    const f = d && !UI.busy ? decisionFocus(d) : null;
+    if (!f) { UI.focusKey = null; return; }
+    const key = d.kind + '|' + (d.k || '') + '|' + (f.src || '') + '|' + (d.prompt || '');
+    const fresh = UI.focusKey !== key; UI.focusKey = key;
+    const nodes = u => u ? document.querySelectorAll(`#arena [data-uid="${u}"]`) : [];
+    const badge = (n, cls, text) => { const b = document.createElement('div'); b.className = 'focus-badge ' + cls; b.textContent = text; n.appendChild(b); };
+    if (f.src) nodes(f.src).forEach(n => { n.classList.add('dec-src'); if (fresh) n.classList.add('dec-shake'); badge(n, 'src', tr('⚡ Quelle')); });
+    const numbered = (f.slots || 0) > 1;
+    f.tgts.forEach((list, i) => (list || []).forEach(u => nodes(u).forEach(n => badge(n, 'tgt', numbered ? tr`🎯 Ziel ${i + 1}` : tr('🎯 Ziel')))));
+}
+// Kartentext der Quelle (englisch, wie auf der Karte) mit hervorgehobenem „target …“: so sieht man, WOFÜR das Ziel gewählt wird.
+// Kräfte: nur der Absatz der Kraft (">>>"); gespielte Karten: der Absatz mit dem Ziel. Bei mehreren Zielen leuchtet das gerade gefragte;
+// bei anderen Fragen (Kosten, Rüstung …) ist das Ziel nur gestrichelt unterlegt (slot = -2).
+const TGT_RX = /\b(?:up to (?:one|two|three|four|five|six|\d+|X) )?(?:another |other )?targets?\b(?:\s+(?!(?:and|with|gets?|has|have|loses?|deals?|can't|cannot|is|are|to|for|until|this|that|where|in|from|of|at|on|by|as|if|then|gains?|becomes?|takes?|must|may|returns?|discards?|draws?|puts?|reveals?|shuffles?|chooses?|pays?|was|were|would)\b)[\w'\[\]\/+-]+){0,4}/gi;
+function effectText(card, prep) {
+    const txt = String((CARDS[card.id] || {}).text || card.text || ''); if (!txt) return '';
+    const paras = txt.split(/\s*<p>\s*/i).filter(Boolean);
+    let pick = paras;
+    if (prep && prep.kind === 'power') {
+        const pw = paras.filter(p => p.includes('>>>')), list = (fx(card) || {}).powers || [], idx = list.findIndex(p => p.key === prep.key);
+        pick = pw.length === 1 ? pw : idx >= 0 && pw[idx] ? [pw[idx]] : pw.length ? pw : paras;
+    } else if (prep) { const np = paras.filter(p => !p.includes('>>>') && /\btarget/i.test(p)); if (np.length) pick = np; }
+    return pick.join(' · ');
+}
+function purposeHTML(text, slot, nSlots) {
+    const ms = [...text.matchAll(TGT_RX)]; let out = '', at = 0;
+    ms.forEach((m, i) => { out += esc(text.slice(at, m.index)); out += `<mark class="${slot === -2 || (nSlots > 1 && ms.length === nSlots && i !== slot) ? 'off' : 'on'}">${esc(m[0])}</mark>`; at = m.index + m[0].length; });
+    return out + esc(text.slice(at));
+}
+// Frage aufteilen: "Quelle: Frage?" → kleine Kopfzeile + große Frage; "Aussage. Frage?" → Frage groß, Aussage darunter
+function splitPrompt(p) {
+    let head = '', body = String(p || '').trim();
+    const m = body.match(/^([^:?]{1,60}):\s+(.+)$/); if (m) { head = m[1]; body = m[2]; }
+    const q = body.match(/^(.*[.!])\s+([^.!?]+\?)$/);
+    if (q) return { head, title: q[2], rest: q[1] };
+    if (body.endsWith('?') || body.length <= 70) return { head, title: body.charAt(0).toUpperCase() + body.slice(1), rest: '' };
+    return { head, title: '', rest: body };
+}
 function renderAimBanner(d) {
     renderDivBadges(d);
     let el = document.getElementById('aim-banner');
     if (!d) { if (el) el.classList.remove('show'); UI.bannerSrc = null; return; }
     if (!el) {
         el = document.createElement('div'); el.id = 'aim-banner';
-        el.innerHTML = '<div class="ab-card"></div><div class="ab-box"><b class="ab-title"></b><div class="ab-prompt"></div><div class="ab-warn"></div><div class="ab-btns"></div></div>';
+        el.innerHTML = '<div class="ab-card"></div><div class="ab-box"><div class="ab-head"></div><b class="ab-title"></b><div class="ab-prompt"></div><div class="ab-purpose"></div><div class="ab-warn"></div><div class="ab-btns"></div></div>';
         document.body.appendChild(el);
     }
-    const prep = G.chainPrep, card = prep && prep.kind === 'card' && prep.card ? prep.card : null;
+    // Quelle im Banner: die gespielte Karte – oder eine Quelle, die nicht auf dem Feld liegt (Fähigkeit auf der Kette, Rüstungsfrage …)
+    const prep = G.chainPrep, foc = decisionFocus(d);
+    let card = prep && prep.kind === 'card' && prep.card ? prep.card : null;
+    if (!card && !prep && foc && (foc.src || foc.srcId)) { const l = foc.src && locate(G, foc.src); if (!(l && isInPlayZone(l.zone))) card = cardOfRef(l ? foc.src : foc.srcId) || null; }
     const slot = el.querySelector('.ab-card');
     if (!card) { slot.innerHTML = ''; UI.bannerSrc = null; }
     else if (UI.bannerSrc !== card.uid) {
         UI.bannerSrc = card.uid; slot.innerHTML = '';
         const node = createCardDOM({ ...card, exhausted: false }, false); node.classList.add('no-fx'); node.style.setProperty('--cw', '100%');
-        slot.appendChild(node); slot.classList.remove('fly-in'); void slot.offsetWidth; slot.classList.add('fly-in');
+        slot.appendChild(node); const tag = document.createElement('div'); tag.className = 'ab-tag'; tag.textContent = tr('⚡ Quelle'); slot.appendChild(tag); slot.classList.remove('fly-in'); void slot.offsetWidth; slot.classList.add('fly-in');
     }
     el.querySelector('.ab-title').textContent = d.limit ? (tr('Welche Karte willst du zerstören?'))
         : d.destroy ? tr('Wähle die Karte, die zerstört wird!') : d.protect ? tr('Protector einsetzen?') : d.target ? tr('Wähle ein Ziel!')
         : d.div !== undefined ? tr`Verteile den Schaden: noch ${d.div} – klicke ein Ziel für +1` : tr('Wähle eine Karte!');
     el.querySelector('.ab-prompt').textContent = (d.limit ? d.limit.rule : d.multi ? d.prompt.replace(/\s*\(\d+\/\d+\)$/, '') : d.prompt) || '';
+    // Klarer Titel statt „Wähle ein Ziel!“: wofür (Zielart, Ziel i von n) und von welcher Karte; sonst die Frage selbst groß
+    let head = '';
+    const srcCard = prepSource(prep) || (foc && foc.src ? cardOfRef(foc.src) : null) || (foc && foc.srcId ? cardOfRef(foc.srcId) : null);
+    if (d.target && prep && prep._slot) {
+        const n = foc ? foc.slots : 1, srcName = srcCard ? srcCard.name : d.src || '', cnt = d.prompt.slice((srcName + ': ' + d.slot).length).trim();
+        head = srcName + (n > 1 ? ' · ' + tr`Ziel ${prep._slot.i + 1} von ${n}` : '');
+        el.querySelector('.ab-title').textContent = tr`Wähle: ${d.slot}` + (cnt ? ' ' + cnt : '');
+        el.querySelector('.ab-prompt').textContent = '';
+    } else if (!d.limit && !d.multi && !d.protect && d.div === undefined && !(d.destroy && !d.prompt)) {
+        const sp = splitPrompt(d.prompt);
+        if (sp.title) { head = sp.head; el.querySelector('.ab-title').textContent = sp.title; el.querySelector('.ab-prompt').textContent = sp.rest; }
+    }
+    el.querySelector('.ab-head').textContent = head;
+    // Kein Kartentext mehr (Wunsch: kompakt, nur der gerade relevante Schritt – die Quelle zeigt die Karte daneben)
+    el.querySelector('.ab-purpose').innerHTML = '';
     if (d.multi) { el.querySelector('.ab-title').textContent = tr`Markiere bis zu ${d.multi.max - d.multi.picked} Karten!`;
         const cnt = document.createElement('div'); cnt.className = 'cm-multi-count'; cnt.textContent = tr`${d.multi.picked + multiSel(d).length}/${d.multi.max} gewählt`; el.querySelector('.ab-prompt').appendChild(cnt); }
     const warn = [];
@@ -3035,10 +3120,8 @@ function renderAimBanner(d) {
     if (d.limit) addUndoButton(d, (label, cls, fn) => { const b = document.createElement('button'); b.textContent = label; b.style.cssText = 'pointer-events:auto;margin-left:10px;padding:2px 10px;font-size:13px';
         b.onclick = (e) => { e.stopPropagation(); fn(); }; el.querySelector('.ab-prompt').appendChild(b); });
     else addUndoButton(d, add);
-    // Raid: Auf der Mittellinie liegen die Spieler-Tafeln (#raid-strip) – der Hinweis rückt darüber, damit sie sichtbar und anklickbar bleiben
-    const strip = document.getElementById('raid-strip'), sr = strip && strip.offsetParent ? strip.getBoundingClientRect() : null;
-    el.classList.toggle('above-strip', !!(sr && sr.height));
-    el.style.top = sr && sr.height ? Math.max(8, sr.top - 8) + 'px' : '';
+    // Immer ganz oben bei der Gegnerhand: dort ist Platz, Spielfeld, eigene Hand und Raid-Tafeln (Mittellinie) bleiben sichtbar
+    el.classList.add('top'); el.style.top = '';
     el.classList.add('show');
 }
 // Würde eine eigene Karte sich dadurch selbst zerstören (Formen, Mind Control, Shadowform, Tree of Life …)?
@@ -3095,6 +3178,8 @@ function chainContext() {
 }
 function decisionContext(d) {
     if (d.show) return d.show;
+    // Quelle → Betroffene (Schadensverhinderung, Rüstung …: engine ask from/fromId/at)
+    if (d.from || d.fromId) { const l = d.from && locate(G, d.from), c = l ? l.c : cardOfRef(d.fromId); if (c) return [c, ...(d.at && d.at.length ? ['→', ...d.at] : [])]; }
     if ((d.protect || d.src === 'Waffenschlag') && G.battle) return [G.battle.att, '→', G.battle.def];
     if (d.target) { const it = G.chainPrep; const c = it && (it.card || cardOfRef(it.src)); if (c) return [c]; }
     const c = cardByName(d.src);
@@ -3148,6 +3233,7 @@ function renderChoiceModal(d) {
     if (UI.lookLive && (!d || !d.look || UI.lookLive.key !== d.src + '|' + d.k + '|' + d.look.join(','))) lookLiveDrop();   // Auswahl in der Reveal-Reihe erledigt sich anders
     if (!d || UI.busy || UI.lookHold) { m.style.display = 'none'; return; }
     m.style.display = 'flex';
+    m.classList.add('top');   // immer ganz oben bei der Gegnerhand: Spielfeld und eigene Hand bleiben sichtbar
     const title = document.getElementById("cm-title"), ctx = document.getElementById("cm-context"), prompt = document.getElementById("cm-prompt"),
         cards = document.getElementById("cm-cards"), btns = document.getElementById("cm-buttons");
     ctx.innerHTML = cards.innerHTML = btns.innerHTML = '';
@@ -3168,6 +3254,9 @@ function renderChoiceModal(d) {
     }
     title.textContent = d.protect ? tr('Angriff! Protector einsetzen?') : (d.src ? tr(d.src) : tr('Entscheidung'));
     prompt.textContent = d.prompt;
+    // Klarer Titel wie im Ziel-Hinweis (renderAimBanner): Zielart bzw. die Frage selbst groß, Quelle darunter
+    if (d.target && d.slot) { title.textContent = tr`Wähle: ${d.slot}`; prompt.textContent = d.src || ''; }
+    else if (!d.protect) { const sp = splitPrompt(d.prompt); if (sp.title) { title.textContent = sp.title; prompt.textContent = [sp.head, sp.rest].filter(Boolean).join(' · '); } }
     fillContext(decisionContext(d));
     if (d.k === 'E:strikeDo' && strikeFormRisk().length) {
         const w = document.createElement("div"); w.className = "cm-warn"; w.textContent = tr`Achtung: Ein Waffenschlag zerstört ${strikeFormRisk().join(', ')}.`; prompt.appendChild(w);

@@ -920,9 +920,12 @@ function addWaitingTriggers(s) {
     const ap = s.activePlayer;
     for (const pid of turnOrderFrom(s, ap)) {
         const mine = s.waitTrig.filter(t => t.pid === pid);
-        // Gefragt wird nur ein Mensch und nur, wenn die Reihenfolge das Ergebnis ändern kann (sonst unnötiger Halt)
+        // Gefragt wird nur ein Mensch und nur, wenn die Reihenfolge das Ergebnis ändern kann (sonst unnötiger Halt) – oder wenn ein
+        // Auslöser ihn selbst etwas wählen lässt (Ziel, "may"): die Probe in der Kopie wählt dort wie die KI und sieht nicht, dass
+        // seine eigene Wahl von der Reihenfolge abhängen kann (Mezzik + Mojo Masher Shakko/Ven'dango, Nutzer 12.12.2026)
+        const putFirst = (c, t) => { const x = c.waitTrig.find(w => w.srcName === t.srcName && JSON.stringify(w.steps) === JSON.stringify(t.steps)); if (x) chainTrigger(c, x); addWaitingTriggers(c); };
         if (mine.length > 1 && isHuman(s, pid) && new Set(mine.map(t => t.srcName + JSON.stringify(t.steps))).size > 1
-            && choiceMatters(s, mine, (c, t) => { const x = c.waitTrig.find(w => w.srcName === t.srcName && JSON.stringify(w.steps) === JSON.stringify(t.steps)); if (x) chainTrigger(c, x); addWaitingTriggers(c); })) {
+            && (trigAsksPlayer(s, pid, mine, putFirst) || choiceMatters(s, mine, putFirst))) {
             mine.forEach(t => { if (!t.wid) t.wid = newUid('w_'); });
             ask(s, { pid, prompt: tr('Mehrere ausgelöste Effekte: Welcher kommt zuerst auf die Kette (löst zuletzt auf)?'), src: tr('Ausgelöste Effekte'),
                 opts: mine.map((t, i) => ({ label: t.srcName, v: t.wid, card: t.srcId || undefined, ai: -i })), k: 'E:trigFirst', a: {}, keep: true });
@@ -931,6 +934,23 @@ function addWaitingTriggers(s) {
         mine.forEach(t => chainTrigger(s, t));
     }
     trigWindow(s);
+}
+// Stellt einer der wartenden Auslöser von pid beim Auflösen pid eine echte Frage (mindestens zwei Optionen)? In einer Kopie geprüft,
+// Fragen anderer Karten zählen nicht (Quelle per Name bzw. Schlüssel "id:…")
+function trigAsksPlayer(s, pid, mine, apply) {
+    const names = new Set(mine.map(t => t.srcName)), ids = new Set(mine.map(t => String(t.srcId)));
+    try {
+        const c = cloneState(s); c.humans = (s.humans || []).slice();                // Kopie: Menschen bleiben Menschen (sonst entscheidet die KI sofort mit)
+        apply(c, mine[0]);
+        for (let n = 0; n < 300; n++) {
+            process(c); const d = c.pending; if (!d) break;
+            if (d.kind !== 'priority' && d.pid === pid && d.opts.filter(o => o.v !== '__cancel').length > 1
+                && (names.has(d.src) || ids.has(String(d.k || '').split(':')[0]))) return true;
+            c.pending = null;
+            if (d.kind === 'priority') passPriority(c); else c.queue.unshift({ op: 'call', k: d.k, a: d.a, v: aiPick(c, d) });
+        }
+    } catch (e) { return true; }
+    return false;
 }
 // Ändert eine Wahl etwas? Jede Option in einer Kopie anwenden (apply(kopie, option)), alles bis zur nächsten Ruhe
 // durchspielen – mit gleichem Zufall – und die Ergebnisse vergleichen. Nur dann lohnt es, den Spieler zu fragen.
@@ -2852,7 +2872,7 @@ function dmgShields(s, c) {
             if (c.picked) { m = usable.find(x => x.sid === c.picked) || m; c.picked = null; }
             else if (isHuman(s, c.tp) && c.amt < usable.reduce((n, x) => n + x.v, 0) && new Set(usable.map(x => JSON.stringify({ ...x, v: 0, sid: 0 }))).size > 1) {
                 usable.forEach(x => { if (!x.sid) x.sid = newUid('sh_'); });
-                ask(s, { pid: c.tp, prompt: tr`${t.name} erhält ${c.amt} Schaden: Welche Verhinderung zuerst?`, src: tr('Schadensverhinderung'),
+                ask(s, { pid: c.tp, prompt: tr`${t.name} erhält ${c.amt} Schaden: Welche Verhinderung zuerst?`, src: tr('Schadensverhinderung'), from: o.abilityUid || o.src || null, fromId: o.abilityId || null, at: [t.uid],
                     opts: usable.map(x => ({ label: shieldLabel(s, x), v: x.sid, ai: x.reflect ? 1 : 0 })), k: 'E:shieldPick', a: { c }, keep: true });
                 return;
             }
@@ -2902,7 +2922,12 @@ EK.armorAsk = (s, a) => {
     if (!armors.length || st.amt <= 0) { q(s, { ...st, op: 'dmgApply' }); return; }
     const opts = armors.map(x => ({ label: tr`${x.name} erschöpfen (verhindert ${Math.min(armorPv(s, x, st), st.amt)})`, v: x.uid, ai: Math.min(armorPv(s, x, st), st.amt) * 2 - defOf(s, x) * 0.1 }));
     opts.push({ label: tr`Keine Rüstung – ${st.amt} Schaden nehmen`, v: '__none', ai: 0 });
-    ask(s, { pid: tp.id, prompt: tr`${tp.hero.name} erhält ${st.amt} Schaden. Rüstung benutzen?`, src: 'Rüstung', opts, k: 'E:armorUse', a: { st }, keep: true });
+    // Anzeige (ui.js decisionFocus): woher der Schaden kommt (from) und wen er trifft (at) – Quelle leuchtet auf dem Feld
+    // Schaden einer Fähigkeit: die Fähigkeit nennen (nicht den Helden, der sie gespielt hat)
+    const tgt = findCharacter(s, st.tgt), abil = st.abilityId ? CARDS[st.abilityId] : null, srcC0 = st.src ? findCharacter(s, st.src) || (locate(s, st.src) || {}).c : null;
+    const srcC = abil ? { name: abil.name, uid: st.abilityUid || null, id: st.abilityId } : srcC0, dtx = st.dt ? ` (${dtName(st.dt)})` : '';
+    ask(s, { pid: tp.id, prompt: srcC && (abil || srcC.uid !== st.tgt) ? tr`${srcC.name} fügt ${(tgt || tp.hero).name} ${st.amt} Schaden${dtx} zu. Rüstung benutzen?` : tr`${(tgt || tp.hero).name} erhält ${st.amt} Schaden${dtx}. Rüstung benutzen?`,
+        src: 'Rüstung', from: srcC ? srcC.uid : null, fromId: srcC ? srcC.id : null, at: [st.tgt], opts, k: 'E:armorUse', a: { st }, keep: true });
 };
 EK.armorUse = (s, a, v) => {
     const st = a.st;

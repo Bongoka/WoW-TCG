@@ -355,13 +355,15 @@ FX[7086] = { aura: { atk: (s, src, sp, c) => { const l = alliesOf(me(s, sp)); re
 FX[7087] = { slots: slotAlly(tr('Ziel-Ally'), true), resolve: (s, it) => { const t = T1(s, it); if (t) leavePlay(s, t, 'deckTop', { destroyed: false }); } };
 FX[7088] = { slots: slotChar(tr('Ziel'), true), resolve: (s, it) => { it.attachTo = T(it)[0]; },
     aura: { mustAttack: (s, src, sp, c) => c.uid === src.attachedTo, attackOnlyAll: (s, src, sp, att) => att.uid === src.attachedTo ? heroOf(s, sp).uid : null } };
+// War of Attrition: "Players can't put more than fatal damage on an ally this way" – genau tödlicher Schaden ist erlaubt (Schaden = Leben),
+// nur darüber hinaus nicht (CR 405.2 "fatal damage", 405.3: Schaden kann nicht über die Gesundheit hinaus gelegt werden)
 FX[7089] = { resolve: (s, it) => q(s, { op: 'call', k: '7089:put', a: { pid: it.pl, n: 0 } }),
-    k: { put: (s, a) => { const room = alliesOf(me(s, a.pid)).filter(c => hpOf(s, c) - (c.damage || 0) > 1);
+    k: { put: (s, a) => { const room = alliesOf(me(s, a.pid)).filter(c => hpOf(s, c) - (c.damage || 0) > 0);
             if (!room.length) return FX[7089].k.done(s, a);
             ask(s, { pid: a.pid, prompt: tr`War of Attrition: 1 Schaden auf einen eigenen Ally legen (bisher ${a.n})`, src: 'War of Attrition', opts: [...room.map(c => ({ label: targetLabel(s, c.uid, a.pid), v: c.uid, ai: -1 })), { label: tr('Fertig'), v: 0, ai: 0 }], k: '7089:add', a, auto: false }); },
         add: (s, a, v) => { if (!v) return FX[7089].k.done(s, a); const c = findCharacter(s, v); if (c) putDamage(s, c, 1); q(s, { op: 'call', k: '7089:put', a: { ...a, n: a.n + 1 } }); },
         done: (s, a) => { if (a.n > 0) q(s, { op: 'call', k: '7089:opp', a: { pid: oppPid(s, a.pid), n: a.n } }); },
-        opp: (s, a) => { if (a.n <= 0) return; const room = alliesOf(me(s, a.pid)).filter(c => hpOf(s, c) - (c.damage || 0) > 1); if (!room.length) return;
+        opp: (s, a) => { if (a.n <= 0) return; const room = alliesOf(me(s, a.pid)).filter(c => hpOf(s, c) - (c.damage || 0) > 0); if (!room.length) return;
             ask(s, { pid: a.pid, prompt: tr`War of Attrition: 1 Schaden auf einen eigenen Ally legen (noch ${a.n})`, src: 'War of Attrition', opts: room.map(c => ({ label: targetLabel(s, c.uid, a.pid), v: c.uid, ai: hpOf(s, c) - (c.damage || 0) })), k: '7089:oppAdd', a }); },
         oppAdd: (s, a, v) => { const c = findCharacter(s, v); if (c) putDamage(s, c, 1); q(s, { op: 'call', k: '7089:opp', a: { ...a, n: a.n - 1 } }); } } };
 FX[7090] = { on: { cardPlayed: (s, c, d, pid) => { if (d.pid === pid && d.card.type === 'Weapon' && d.card.slot === 'Melee') trig(s, { id: 7090, k: 'add', a: { uid: c.uid } }); } },

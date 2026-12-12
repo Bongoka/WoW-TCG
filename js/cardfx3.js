@@ -444,7 +444,8 @@ FX[2191] = { enter: (s, c, pid) => trig(s, { id: 2191, k: 'pick', a: { pid, n: 0
             askMany(s, a.pid, tr`Vorden: Eigenen Ally zerstören (bisher ${a.n})`, 'Vorden', al, '2191:do', a, u => { const c = findCharacter(s, u); return c.isToken ? 2 : -cardValue(s, c) * 0.3 + 1; }); },
         do: (s, a, v) => { if (v === '__done') { FX[2191].k.kill(s, a); return; } const c = findCharacter(s, v); const ok = c && destroy(s, c); q(s, { op: 'call', k: '2191:pick', a: { ...a, n: a.n + (ok ? 1 : 0) } }); },
         kill: (s, a) => { if (a.n > 0) q(s, { op: 'call', k: '2191:opp', a: { ...a, left: a.n } }); },
-        opp: (s, a) => { if (a.left <= 0) return; const t = targetCands(s, a.pid, { ally: true, side: 'enemy' }); if (!t.length) return;
+        // "destroy an opposing ally" zielt nicht (CR 706.1a): auch Untargetable-Allies sind wählbar, Bolvar/Grounding Totem zwingen nichts
+        opp: (s, a) => { if (a.left <= 0) return; const t = foePids(s, a.pid).flatMap(o => alliesOf(getPlayer(s, o))).map(c => c.uid); if (!t.length) return;
             ask(s, { pid: a.pid, prompt: tr`Vorden: Gegnerischen Ally zerstören (noch ${a.left})`, src: 'Vorden', opts: t.map(u => ({ label: targetLabel(s, u, a.pid), v: u, ai: aiTargetValue(s, a.pid, u, true) })), k: '2191:oppDo', a }); },
         oppDo: (s, a, v) => { const c = findCharacter(s, v); if (c) destroy(s, c); q(s, { op: 'call', k: '2191:opp', a: { ...a, left: a.left - 1 } }); } } };
 FX[2192] = { enter: (s, c, pid) => { L(s, '📣 "I bring PANDAMONIUM!"', 'log-combat'); addPE(s, pid, { k: 'alliesCantAttack' }); },

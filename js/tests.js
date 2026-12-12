@@ -6017,6 +6017,62 @@ function runRuleTests() {
         refreshDisplay(s);
         return { s, sard };
     };
+    test(398, 'Nutzer 12.12.2026: Mezzik zerstört als Kosten einen Ally – Shakko und Ven\'dango lösen aus; der Mensch wählt ihre Reihenfolge (CR 708.1a), auch wenn die KI-Probe keinen Unterschied sieht (beide fragen ihn nach einem Ziel); Mezziks Kraft liegt darunter und löst zuletzt auf (CR 707.1f, 708.1)', () => {
+        const s = fresh('alliance_paladin', 'horde_shaman'); res(s, 1, 2); s.humans = [1];
+        const mez = put(s, 1, 207), kor = put(s, 1, 192); put(s, 1, 10134); put(s, 1, 10135);
+        put(s, 2, 331); put(s, 2, 66);
+        assert(applyAction(s, { type: 'ACTIVATE', srcUid: mez.uid, key: 'mezzik', targets: [[P(s, 2).hero.uid]], actorId: 1 }, true, 1), 'Mezzik nicht nutzbar');
+        assert(s.pending && s.pending.k === '207:pay', 'Kostenfrage fehlt');
+        applyAction(s, { type: 'CHOOSE', v: kor.uid, actorId: 1 }, true, 1);
+        const d = s.pending;
+        assert(d && d.k === 'E:trigFirst' && d.opts.length === 2, 'Reihenfolge der Mojo-Auslöser nicht gefragt: ' + (d && d.prompt));
+        assert(s.chain.length === 1 && s.chain[0].kind !== 'trigger', 'Mezziks Kraft liegt nicht unten auf der Kette');
+        const ven = d.opts.find(o => /Ven'dango/.test(o.label));
+        applyAction(s, { type: 'CHOOSE', v: ven.v, actorId: 1 }, true, 1);
+        // Shakko liegt oben (oder löst schon auf und fragt nach seinem Ziel), Ven'dango darunter, Mezzik ganz unten
+        const shakkoNext = (s.chain[2] && /Shakko/.test(s.chain[2].srcName)) || (s.pending && /Shakko/.test(s.pending.prompt || ''));
+        assert(/Ven'dango/.test((s.chain[1] || {}).srcName) && shakkoNext, 'Reihenfolge auf der Kette: ' + s.chain.map(x => x.srcName || x.kind).join(' > '));
+    });
+    test(397, 'Kartenlabor 12.12.2026: War of Attrition legt genau tödlichen Schaden (CR 405.2/405.3), Vorden zerstört auch Untargetable-Allies (kein „target“, CR 706.1a), Vicious/Full Circle brauchen beide Ziele (CR 707.1d), Liar\'s Tongue Gloves: CPU rät ohne Blick auf die verdeckte Karte, Barak-Gleichstand übersetzt', () => {
+        const passAll = s => { for (let g = 0; g < 30 && s.pending && s.pending.kind === 'priority'; g++) applyAction(s, { type: 'PASS', actorId: s.pending.pid }, true, s.pending.pid); };
+        const ch = (s, pid, v) => { passAll(s); assert(s.pending && s.pending.pid === pid && s.pending.opts.some(o => sameV(o.v, v)), `P${pid}: Wahl ${v} nicht angeboten (${s.pending && s.pending.prompt})`); applyAction(s, { type: 'CHOOSE', v, actorId: pid }, true, pid); };
+        const zone = (s, c) => (locate(s, c.uid) || {}).zone;
+        // War of Attrition: Araelun (1/3) bekommt 3 (tödlich), der Gegner muss 3 verteilen – auch tödlich
+        { const s = fresh('alliance_paladin', 'horde_shaman'); res(s, 1, 3); s.humans = [1, 2];
+          const a1 = put(s, 1, 1198), b1 = put(s, 2, 262), b2 = put(s, 2, 1193);
+          assert(applyAction(s, { type: 'PLAY_CARD', handIdx: hand(s, 1, 7089), targets: [], actorId: 1 }, true, 1), 'War of Attrition nicht spielbar');
+          for (let k = 0; k < 3; k++) ch(s, 1, a1.uid);
+          for (let k = 0; k < 3; k++) { passAll(s); assert(!s.pending.opts.some(o => o.v === 0), 'Gegner darf beim Verteilen aufhören'); ch(s, 2, b1.uid); }
+          passAll(s); s.humans = []; autoResolve(s);
+          assert(zone(s, a1) === 'graveyard' && zone(s, b1) === 'graveyard' && !(b2.damage > 0), `genau tödlicher Schaden nicht erlaubt: Araelun ${zone(s, a1)}, Vaerik ${zone(s, b1)}, Valanos ${b2.damage || 0}`); }
+        // Vorden: gegnerischer Untargetable-Ally ist wählbar
+        { const unt = Object.values(CARDS).find(c => c.type === 'Ally' && /^Untargetable\.?$/.test(String(c.text || '').trim()) && !c.unique && !c.isToken);
+          const s = fresh('alliance_paladin', 'horde_shaman'); res(s, 1, 6); s.humans = [1];
+          const own = put(s, 1, 192), u = put(s, 2, unt.id); put(s, 2, 262);
+          assert(applyAction(s, { type: 'PLAY_CARD', handIdx: hand(s, 1, 2191), targets: [], actorId: 1 }, true, 1), 'Vorden nicht spielbar');
+          ch(s, 1, own.uid); ch(s, 1, '__done'); ch(s, 1, u.uid);
+          passAll(s); s.humans = []; autoResolve(s);
+          assert(zone(s, u) === 'graveyard', `${unt.name} (Untargetable) nicht zerstört: ${zone(s, u)}`); }
+        // Vicious Circle / Full Circle: ohne Ally im eigenen Friedhof nicht spielbar, sonst nur mit beiden Zielen
+        { const s = fresh('alliance_paladin', 'horde_shaman'); res(s, 1, 8); P(s, 1).graveyard = [];
+          hand(s, 1, 6104); hand(s, 1, 6060); hand(s, 1, 1239); put(s, 1, 192);
+          const vars = () => getLegalActions(s, 1).filter(a => a.type === 'PLAY_CARD' && [6104, 6060].includes(P(s, 1).hand[a.handIdx].id));
+          assert(!vars().length && canPlayCard(s, 1, P(s, 1).hand[0]) && canPlayCard(s, 1, P(s, 1).hand[1]), 'ohne Friedhofs-Ally spielbar: ' + vars().map(a => a.desc).join(', '));
+          P(s, 1).graveyard.push(makeCardInst(2167, false, 1));
+          const v = vars(); assert(v.length >= 2 && v.every(a => a.targets.length === 2 && a.targets.every(t => t.length === 1)), 'Variante ohne beide Ziele: ' + v.map(a => a.desc).join(', ')); }
+        // Liar's Tongue Gloves: die Rate-Frage der CPU wird nicht in einer Kopie durchgespielt (die Kopie kennt die verdeckte Karte)
+        { const s = fresh('alliance_paladin', 'horde_shaman'); res(s, 1, 2); s.humans = [1, 2];   // P2 als Mensch: die Rate-Frage bleibt offen
+          const gl = put(s, 1, 3204); hand(s, 1, 192); hand(s, 1, 24);
+          assert(applyAction(s, { type: 'ACTIVATE', srcUid: gl.uid, key: 'liar', targets: [], actorId: 1 }, true, 1), 'Handschuhe nicht nutzbar');
+          ch(s, 1, 'Ally'); ch(s, 1, P(s, 1).hand[1].uid);
+          const d = s.pending;
+          assert(d && d.pid === 2 && d.k === '3204:guess' && d.noSim && aiPickSim(s, d) === undefined, 'CPU-Raten wird durchgespielt (sieht die Karte)'); }
+        // Barak: Gleichstand-Frage übersetzt
+        { const s = fresh('alliance_paladin', 'horde_shaman'); res(s, 1, 3); s.humans = [1, 2];
+          assert(applyAction(s, { type: 'PLAY_CARD', handIdx: hand(s, 1, 227), targets: [], actorId: 1 }, true, 1), 'Barak nicht spielbar');
+          ch(s, 1, 3); ch(s, 2, 3); passAll(s);
+          assert(s.pending && s.pending.k === '227:give' && s.pending.opts[0].label === tr('Ich') && (LANG === 'de' || tr('Ich') !== 'Ich'), 'Barak-Gleichstand: „Ich“ nicht übersetzt'); }
+    });
     test(396, 'Sextuple Wield (CR 406.3): Mother Misery hält bis zu sechs Hände (3 Zweihänder bzw. 6 Einhänder), siebte Hand = Auswahl „zerstören“, eine Karte weg, dann wieder erlaubt', () => {
         const one = Object.values(CARDS).find(c => c.type === 'Weapon' && c.limitTags && c.limitTags.Melee && !c.twoHanded && !c.unique && !(c.limitTags.Unique));
         const s = freshH(6022, 6023, 1); const W = P(s, 1).hero.weapons; W.length = 0;

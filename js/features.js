@@ -2551,6 +2551,112 @@ function loadFxTest() {
     render();
 }
 
+// Abfragen-Test (Debug): die VERWICKELTEN Entscheidungen des Spiels nacheinander – mehrere Ziele verschiedener Art, Kosten +
+// Ziel + Auslöser, gleichzeitige Auslöser (Reihenfolge), Friedhofsziele, X + Modus + Ziel, Gegnerkarten, bei denen du wählst,
+// mehrere Schadensverhinderungen, Antworten mit Ziel auf einen Gegnerzauber, Angriff auf zwei Verteidiger, geheime Zahlen …
+// Jeder Schritt baut ein eigenes Feld (reichlich Ressourcen, Kartenbeschränkungen aufgehoben); das Panel links führt durch.
+const PT = { step: 0 };
+const PT_STEPS = [
+    { t: 'Kosten, Ziel und zwei gleichzeitige Auslöser', h: 'Nutze Mezzik Darkspark: Ziel wählen, dann einen eigenen Ally zerstören. Dadurch lösen Mojo Masher Shakko und Ven\'dango gleichzeitig aus und fragen je nach einem optionalen Ziel (gegnerische Fähigkeit bzw. Ausrüstung). Ändert die Reihenfolge etwas, fragt das Spiel zuerst, welcher Auslöser zuerst kommt.',
+      set: k => { k.allies(1, 207, 10134, 10135); k.foeStuff(); } },
+    { t: 'Zwei Ziele mit Gegenteil + Kosten', h: 'Nutze Prophet Velen: Schaden an einem gegnerischen Ziel, Heilung an einem eigenen, dann einen Draenei als Kosten erschöpfen.',
+      set: k => { k.allies(1, 2138, ...k.race('Draenei', 2)); } },
+    { t: 'Drei Ziele inklusive Friedhof', h: 'Spiele Vicious Circle: erst die Ziele – einen eigenen Ally, der zerstört wird, und einen Ally aus deinem Friedhof für die Hand –, beim Auflösen dann „Ally aus der Hand ins Spiel bringen?“.',
+      set: k => { k.hand(1, 6104, k.plain(1, 20)[0]); k.allies(1, ...k.plain(2, 22)); } },
+    { t: 'Abwerfen, Friedhof ins Spiel, eigener Ally zurück', h: 'Spiele Full Circle: erst die Ziele – ein Ally aus dem Friedhof, der ins Spiel kommt, und ein eigener Ally für die Hand –, beim Auflösen dann „Einen Ally abwerfen?“.',
+      set: k => { k.hand(1, 6060, k.plain(1, 20)[0]); k.allies(1, ...k.plain(2, 22)); } },
+    { t: 'X, Modus und Ziel', h: 'Spiele Meltdown: X wählen, dann Modus (Schaden an einem Ally oder Waffe mit Kosten X zerstören), dann das Ziel.',
+      set: k => { k.hand(1, 8037); k.foeStuff(); } },
+    { t: 'Schaden auf eigene und gegnerische Allies verteilen', h: 'Spiele War of Attrition: Schaden auf deine Allies verteilen – danach verteilt der Gegner genauso viel auf seine.',
+      set: k => { k.hand(1, 7089); k.allies(1, ...k.plain(2, 22)); } },
+    { t: 'Eigene Allies opfern, dann Gegner-Allies zerstören', h: 'Spiele Vorden the Shadowbringer: beliebig viele eigene Allies zerstören, danach je einen gegnerischen.',
+      set: k => { k.hand(1, 2191); k.allies(1, ...k.plain(2, 22)); k.allies(2, ...k.plain(2, 24)); } },
+    { t: 'Geheime Zahl', h: 'Spiele Barak the Shamed: beide Spieler wählen geheim eine Zahl – der Höhere bekommt Barak und so viel Schaden.',
+      set: k => { k.hand(1, 227); } },
+    { t: 'Kartentyp nennen, verdeckt entfernen, Gegner rät', h: 'Nutze Liar\'s Tongue Gloves: einen Kartentyp nennen, eine Handkarte verdeckt entfernen – der Gegner rät.',
+      set: k => { k.armor(1, 3204); k.hand(1, 165, 24, k.plain(1, 20)[0]); } },
+    { t: 'Angriff auf zwei Verteidiger', h: 'Greif mit Uberserc an: erstes Ziel wählen, dann „Weiteren Verteidiger wählen?“.',
+      set: k => { k.allies(1, 23024); } },
+    { t: 'Gegner: Du wählst drei Allies in Reihenfolge', h: 'Der Gegner spielt Fel-Acid Breath: Du wählst nacheinander, welcher deiner Allies 3, 2 und 1 Schaden bekommt.',
+      set: k => { k.allies(1, ...k.plain(2, 22)); k.foeHand(3329); }, foe: k => k.foePlay() },
+    { t: 'Gegner: Ally zurück und abwerfen', h: 'Der Gegner spielt Soul Rend: Du wählst einen deiner Allies für die Hand und wirfst danach eine Karte ab.',
+      set: k => { k.allies(1, ...k.plain(2, 22)); k.hand(1, 165, 52, 24); k.foeHand(2062); }, foe: k => k.foePlay() },
+    { t: 'Gegner: drei Allies oben aufs Deck', h: 'Der Gegner spielt Piercing Howl: Du wählst nacheinander drei deiner Allies, die oben auf dein Deck kommen.',
+      set: k => { k.allies(1, ...k.plain(3, 22)); k.foeHand(4117); }, foe: k => k.foePlay() },
+    { t: 'Gegner: zwei Schilde – welcher zuerst?', h: 'Der Gegner spielt Lightning Bolt auf deinen Helden. Dein Held hat zwei Schutzeffekte (2 und 5 mit Rückschlag) – welcher wirkt zuerst?',
+      set: k => { k.foeHand(113); k.shields(); }, foe: k => k.foePlay([[k.me.hero.uid]]) },
+    { t: 'Gegner: Schaden mit Nebenwirkung → Rüstung', h: 'Der Gegner nutzt Lt. Commander Dudefella gegen deinen Helden (danach kann er nicht angreifen). Rüstung benutzen?',
+      set: k => { k.allies(2, 203); k.armor(1, 283); k.me.allies = []; }, foe: k => k.foePower(203, [[k.me.hero.uid]]) },
+    { t: 'Gegner: Zauber auf der Kette – mit Ziel antworten', h: 'Der Gegner spielt Lightning Bolt auf deinen Ally. Antworte mit Guarded by the Light oder Mark of the Wild – das Antwort-Ziel wählst du, während der Gegnerzauber noch auf der Kette liegt.',
+      set: k => { k.hand(1, 2049, 24); k.foeHand(113); }, foe: k => k.foePlay([[k.me.allies[0].uid]]) },
+];
+function ptFree(c) { c.allowedClasses = null; c.allowedFactions = null; c.heroReq = null; c.talentReq = null; c.talentSpec = null; c.raceReq = null; return c; }
+function ptPlain(n, skip = 0) { return Object.values(CARDS).filter(c => c.type === 'Ally' && !c.text && !c.isToken && !c.unique && (c.hp || 0) >= 3).slice(skip, skip + n).map(c => c.id); }
+function loadPromptTest(step) {
+    if (typeof mmHide === 'function') mmHide();
+    PT.step = Math.max(0, Math.min(PT_STEPS.length - 1, step === undefined ? PT.step : step));
+    const st = PT_STEPS[PT.step];
+    const a = GAME_DECKS.find(d => d.id === 'alliance_paladin'), b = GAME_DECKS.find(d => d.id === 'horde_shaman');
+    UNDO.stack = []; hideGameOver();
+    G = newGameState(a.hero, a.cards, b.hero, b.cards);
+    G.real = true; G.humans = [1];
+    const foeTurn = !!st.foe;
+    G.turn = foeTurn ? 7 : 6; G.activePlayer = foeTurn ? 2 : 1; G.phase = 'main'; G.placedResource = true; G.lastTurnOf = { 1: 6, 2: foeTurn ? 7 : 5 };
+    const plain = ptPlain(12);
+    for (const p of [G.p1, G.p2]) {
+        p.hand = []; p.allies = []; p.ongoing = []; p.hero.armors = []; p.hero.weapons = []; p.hero.damage = 3;
+        p.resources = Array.from({ length: 15 }, () => ({ card: makeCardInst(plain[0], false, p.id), faceUp: false, exhausted: false }));
+        p.graveyard = plain.slice(8, 11).map(id => makeCardInst(id, false, p.id));
+    }
+    const pl = pid => getPlayer(G, pid), card = (id, pid) => ptFree(makeCardInst(id, false, pid));
+    const ally = (id, pid) => Object.assign(card(id, pid), { joinedTurn: 0, exhausted: false });
+    const k = {
+        me: G.p1, foe: G.p2, card, ally,
+        plain: (n, skip) => ptPlain(n, skip),
+        race: (r, n) => Object.values(CARDS).filter(c => c.type === 'Ally' && c.race === r && !c.text && !c.isToken && !c.unique).slice(0, n).map(c => c.id),
+        allies: (pid, ...ids) => ids.forEach(id => pl(pid).allies.push(ally(id, pid))),
+        hand: (pid, ...ids) => ids.forEach(id => pl(pid).hand.push(card(id, pid))),
+        armor: (pid, id) => pl(pid).hero.armors.push(Object.assign(card(id, pid), { exhausted: false })),
+        weapon: (pid, id) => pl(pid).hero.weapons.push(Object.assign(card(id, pid), { exhausted: false })),
+        ongoing: (pid, id) => pl(pid).ongoing.push(Object.assign(card(id, pid), { exhausted: false })),
+        foeHand: (...ids) => { G.p2.hand = ids.map(id => card(id, 2)); },
+        foeStuff: () => { k.weapon(2, 331); k.ongoing(2, 66); },                                    // Ziele für „Fähigkeit/Ausrüstung“: Krol Blade, Devotion Aura
+        // Zwei verschiedene Schadensverhinderungen am eigenen Helden (wie nach Desperate Block und Holy Shield gegen den gegnerischen Helden)
+        shields: () => { addTM(G.p1.hero, { k: 'shield', v: 2, turn: G.turn }); addTM(G.p1.hero, { k: 'shield', v: 5, turn: G.turn, srcUid: G.p2.hero.uid, reflect: true }); },
+        foePlay: (targets) => applyAction(G, { type: 'PLAY_CARD', handIdx: 0, ...(targets ? { targets } : {}) }, false, 2),
+        foePower: (id, targets) => { const c = G.p2.allies.find(x => x.id === id); applyAction(G, { type: 'ACTIVATE', srcUid: c.uid, key: (FX[id].powers[0] || {}).key, targets }, false, 2); },
+    };
+    k.allies(1, plain[1]); G.p1.allies[0].damage = 1;                                                // verletzt: Heilziel
+    k.allies(2, plain[2], plain[3]);
+    if (!G.p2.hand.length) G.p2.hand = plain.slice(4, 7).map(id => card(id, 2));
+    st.set(k);
+    UI.reset(); UI.handOrder = null;
+    addLog(tr`🧪 Abfragen-Test ${PT.step + 1}/${PT_STEPS.length}: ${tr(st.t)}`, 'log-turn');
+    refreshDisplay(G); render(); ptPanel();
+    if (st.foe) { const g = G; setTimeout(() => { if (G !== g) return; st.foe(k); render(); playEventAnimations(); if (!G.pending || G.pending.pid !== 1) driveCpu(); }, 900); }
+}
+function ptPanel() {
+    let box = document.getElementById('pt-panel');
+    if (!box) {
+        box = document.createElement('div'); box.id = 'pt-panel';
+        box.innerHTML = '<div class="pt-head"><b></b><button type="button" class="pt-x" aria-label="Close">✕</button></div><div class="pt-title"></div><div class="pt-hint"></div>'
+            + '<div class="pt-btns"><button type="button" class="pt-prev">◀</button><button type="button" class="pt-again"></button><button type="button" class="pt-next success"></button></div>';
+        document.body.appendChild(box);
+        box.querySelector('.pt-prev').onclick = () => loadPromptTest(PT.step - 1);
+        box.querySelector('.pt-again').onclick = () => loadPromptTest(PT.step);
+        box.querySelector('.pt-next').onclick = () => loadPromptTest(PT.step + 1);
+        box.querySelector('.pt-x').onclick = () => box.remove();
+    }
+    const st = PT_STEPS[PT.step];
+    box.querySelector('.pt-head b').textContent = tr`🧪 Abfragen-Test ${PT.step + 1}/${PT_STEPS.length}`;
+    box.querySelector('.pt-title').textContent = tr(st.t);
+    box.querySelector('.pt-hint').textContent = tr(st.h);
+    box.querySelector('.pt-again').textContent = tr('↻ Nochmal');
+    box.querySelector('.pt-next').textContent = tr('Weiter ▶');
+    box.querySelector('.pt-prev').disabled = PT.step === 0;
+    box.querySelector('.pt-next').disabled = PT.step === PT_STEPS.length - 1;
+}
+
 function loadMaskTest() {
     initGame('alliance_paladin', 'horde_warrior');
     document.getElementById("decision-modal").style.display = "none";
