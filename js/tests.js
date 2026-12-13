@@ -6034,6 +6034,15 @@ function runRuleTests() {
         const shakkoNext = (s.chain[2] && /Shakko/.test(s.chain[2].srcName)) || (s.pending && /Shakko/.test(s.pending.prompt || ''));
         assert(/Ven'dango/.test((s.chain[1] || {}).srcName) && shakkoNext, 'Reihenfolge auf der Kette: ' + s.chain.map(x => x.srcName || x.kind).join(' > '));
     });
+    test(401, 'Gurok the Usurper übernimmt einen anderen Gurok: keine Quest-Kräfte (der hat weder Bedingung noch Belohnung), kein Stack-Überlauf in questCond/Legalen Aktionen', () => {
+        const s = fresh(); res(s, 1, 3);
+        const a = makeCardInst(4304, false, 1), b = makeCardInst(4304, false, 1);
+        P(s, 1).resources.push({ card: a, faceUp: true, exhausted: false }, { card: b, faceUp: true, exhausted: false });
+        a.gurok6 = { id: 4304, turn: s.turn }; b.gurok6 = { id: 4304, turn: s.turn };
+        const r = P(s, 1).resources.find(x => x.card === a);
+        assert(typeof FX[4304].questCond(s, 1, r) === 'string', 'Gurok-auf-Gurok als abschließbar gewertet');
+        getLegalActions(s, 1); FX[4304].reward(s, 1, r);
+    });
     test(400, 'Karten-Test 13.12.2026: Expose Armor mit X = 0 (keine Combos im Friedhof) – „Destroy X target armor“ fragt nach keinem Ziel und zerstört nichts (Zielslot mit höchstens 0 Zielen)', () => {
         const arm = Object.values(CARDS).find(c => c.type === 'Armor' && !c.text && !c.isToken && !c.unique);
         const s = freshH(7, 9); res(s, 1, 3); s.humans = [1];

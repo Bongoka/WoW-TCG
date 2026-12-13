@@ -832,10 +832,12 @@ FX[4318] = { questCond: (s, pid) => pes(s, foe(s, pid).id, 'allyDied').length ? 
 FX[4319] = { reward: (s, pid) => drawCards(s, me(s, pid), alliesOf(me(s, pid)).some(a => isDemonS7(s, a)) ? 2 : 1) };
 // Nicht exakt umsetzbar
 // Gurok the Usurper: "[Activate] >>> Choose a quest you control. This quest has that quest's powers this turn." (Abschlussbedingung, Kosten, Belohnung der gewählten Quest)
-const gurokOf = (s, r) => { const g = r && r.card && r.card.gurok6; return g && g.turn === s.turn ? g.id : null; };
+// Gurok auf Gurok: der andere Gurok hat keine Abschlussbedingung und keine Belohnung (nur dieselbe [Activate]-Kraft) – übernimmt
+// nichts; vorher rief sich questCond endlos selbst auf (Stack-Überlauf in der CPU-Suche)
+const gurokOf = (s, r) => { const g = r && r.card && r.card.gurok6; return g && g.turn === s.turn && g.id !== 4304 ? g.id : null; };
 FX[4304] = { resPowers: true,
     powers: [actPow('gurok', tr('Kräfte einer eigenen Quest übernehmen'), { canUse: (s, pid, src) => me(s, pid).resources.some(r => r.faceUp && r.card.type === 'Quest' && r.card.uid !== src.uid) || tr('Keine andere offene Quest'),
-        resolve: (s, it) => { const l = me(s, it.pl).resources.filter(r => r.faceUp && r.card.type === 'Quest' && r.card.uid !== it.src); ask(s, { pid: it.pl, prompt: tr('Gurok the Usurper: Welche Quest?'), src: 'Gurok the Usurper', opts: l.map(r => ({ label: r.card.name, v: r.card.id, card: r.card.id, ai: 2 - (r.card.questCost || 0) / 3 })), k: '4304:set', a: { uid: it.src } }); } })],
+        resolve: (s, it) => { const l = me(s, it.pl).resources.filter(r => r.faceUp && r.card.type === 'Quest' && r.card.uid !== it.src); ask(s, { pid: it.pl, prompt: tr('Gurok the Usurper: Welche Quest?'), src: 'Gurok the Usurper', opts: l.map(r => ({ label: r.card.name, v: r.card.id, card: r.card.id, ai: r.card.id === 4304 ? -1 : 2 - (r.card.questCost || 0) / 3 })), k: '4304:set', a: { uid: it.src } }); } })],
     k: { set: (s, a, id) => { const l = locate(s, a.uid); if (l && l.c) l.c.gurok6 = { id, turn: s.turn }; } },
     questCond: (s, pid, r) => { const g = gurokOf(s, r); if (!g) return tr('Gurok hat in diesem Zug keine Quest-Kräfte'); const f = FX[g] || {}; return f.questCond ? f.questCond(s, pid, r) : null; },
     questSelfLess: (s, pid) => { const r = me(s, pid).resources.find(x => x.card.id === 4304 && gurokOf(s, x)); return r ? -(CARDS[gurokOf(s, r)].questCost || 0) : 0; },

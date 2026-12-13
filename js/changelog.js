@@ -99,6 +99,10 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-13', [
+            ["CPU: Discard wird deutlich höher bewertet (jede gegnerische Handkarte etwa viermal so viel) – per Selbstspiel gemessen: das Discard-Deck „shadow discard“ gewinnt mit der schnellen CPU 48 % statt 41 %, andere Decks unverändert.",
+             "CPU: discard is valued much higher (each card in the opponent's hand about four times as much) – measured in self-play: the discard deck „shadow discard“ wins 48 % instead of 41 % with the fast CPU, other decks unchanged."],
+            ["Karten-Fix: Gurok the Usurper, der einen anderen Gurok wählt, übernimmt nichts mehr (der hat keine Quest-Kräfte) – vorher konnte das die CPU-Suche abstürzen lassen.",
+             "Card fix: Gurok the Usurper choosing another Gurok no longer copies anything (it has no quest powers) – this could crash the CPU search before."],
             ["Karten-Fix: Expose Armor mit X = 0 (keine Combos im Friedhof) zerstört keine Rüstung mehr – vorher durfte man trotzdem ein Ziel wählen.",
              "Card fix: Expose Armor with X = 0 (no Combos in your graveyard) no longer destroys an armor – you could pick a target anyway before."],
             ["Klarere Abfragen: konkrete Fragen statt „Wähle ein Ziel!“ bzw. „Wähle“ bei vielen Karten (Innervate „Wer zieht?“, Atonement, Koth, Tremor Shock, Echo-Karten …), Deck-Suche und aufgedeckte Karten fragen „Welche Karte kommt auf die Hand?“; deutsche Reste im englischen Spiel übersetzt (Aimed Shot, Lynda Steele …).",

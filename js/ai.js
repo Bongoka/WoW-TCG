@@ -144,7 +144,14 @@ function evaluateStateNow(s, pid) {
     // eine Karte. Vorher zählte nur, was bis zur nächsten Entscheidung geschah (2 bezahlt, Karte zerstört, nichts gezogen):
     // die KI aktivierte Invocation praktisch nie. Etwas unter dem Wert einer gezogenen Karte, damit sie danach auch zieht.
     if (!aiOld(pid, 'invoc') && pes(s, pid, 'invoc5062').length) score += aiResDrawValue(s, me) * Math.min(getReadyRes(me), me.deck.length);
-    score -= opp.hand.length * awp(s, pid, 'oppCard') * kF;
+    // Gegnerische Handkarten (= Wert von Discard). Messung 13.12.2026 (bin/discardtune.js, schnelle Sim-KI, Deck "shadow discard" gegen
+    // die 15 Archiv-Decks, je 1200 Partien): oppCard 2,5 → 40,8 %, 5 → 45,1 %, 7,5 → 47,3 %, 10 → 47,8 %, 12,5 → 48,1 %, 20 → 46,8 %;
+    // andere Decks unverändert (±1 %). Abknickende Kurve (ab 5 Karten weniger) brachte nichts, ab 5 Karten gar nicht mehr zählen −4 %;
+    // Stufen (letzte Handkarte am meisten, jede weitere weniger: 26/22/18/14…, 32/26/20…, 40/32/24…, 20/17/14…, 16/14/12…, 14/13/12…)
+    // je 1200 Partien: 46–48 % – keine besser als linear, je steiler, desto schlechter.
+    // Raid/Dungeon nicht gemessen: dort der alte Wert (oppCardRaid) – der Boss füllt seine Hand beim Stufenwechsel neu (Ragnaros erwacht
+    // mit 7 Karten), mit 11 je Karte griff die KI den letzten Flamewaker Healer nicht mehr an (Test #386)
+    score -= opp.hand.length * awp(s, pid, s.raid ? 'oppCardRaid' : 'oppCard') * kF;
     // Leeres Deck: wer ziehen muss und nicht kann, verliert (CR 410.6b). Vorher kein Posten – die CPU zog mit Quests und
     // "Draw a card" bis zum letzten Blatt und schied im 2 gegen 2 mit vollem Leben aus. Ab wenigen Karten kostet jede gezogene
     // mehr, als sie auf der Hand bringt; die Gegenseite genauso (zählt für mich)
@@ -357,7 +364,7 @@ function aiDoomed(s) { const out = new Set(); for (const f of AI_DOOM) for (cons
 const AI_HP_W = { me: 1.0, opp: 1.6 };
 // Gewichte der Bewertung, je Spieler überschreibbar (AI_W[pid] = { hpOpp: 1.2, … }) – zum Nachjustieren per Selbstspiel
 // (bin/aicompare.js --w): eine Variante spielt gegen die Standard-CPU, ausgewertet Partie für Partie gegen den Nulllauf
-const AI_W_DEF = { hpMe: AI_HP_W.me, hpOpp: AI_HP_W.opp, atkMine: 2.2, atkOpp: 2.6, hpAllyMine: 1.5, hpAllyOpp: 1.6, lethal: 50, oppCard: 2.5, res: 7, card: 2.6, low: 1,
+const AI_W_DEF = { hpMe: AI_HP_W.me, hpOpp: AI_HP_W.opp, atkMine: 2.2, atkOpp: 2.6, hpAllyMine: 1.5, hpAllyOpp: 1.6, lethal: 50, oppCard: 11, oppCardRaid: 2.5, res: 7, card: 2.6, low: 1,
     readyHero: 0.3, readyWeapon: 0.3, strikeBack: 0.6, strikeBackCap: 2, allyMine: 1, allyOpp: 1 };   // bereiter Held/Waffe, Zurückschlagen je ATK (höchstens Cap je Waffe)
 const AI_W = { 1: null, 2: null };
 const aw = (pid, k) => (AI_W[pid] && AI_W[pid][k] !== undefined ? AI_W[pid][k] : AI_W_DEF[k]);
