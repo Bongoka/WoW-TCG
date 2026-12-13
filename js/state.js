@@ -42,10 +42,12 @@ function createPlayerState(id, heroId, deckList) {
     const heroInst = applyRandomDamage({ ...hero, uid: 'hero_' + id, isFoil: Math.random() < 0.1, damage: 0, exhausted: false,
         weapons: [], armors: [], tm: [], counters: {}, owner: id, flipped: false,
         b: { atk: 0, hp: hero.hp || 0, def: 0, strike: 0 } });
+    // Pandaren-Helden (Set mists): der Held gilt als die Fraktion seines Decks ("either [Alliance] or [Horde] cards"); ohne Fraktionskarten neutral
+    if (hero.factionChoice && typeof deckFactionOf === 'function') { const f = deckFactionOf(deckList); if (f.length === 1) heroInst.faction = f[0]; }
     return {
         id, hero: heroInst,
         deck: shuffleDeck(deckList), hand: [], allies: [], resources: [], graveyard: [], ongoing: [], removed: [],
-        className: hero.class || 'Neutral', faction: hero.faction || 'Neutral', talent: hero.talent || null,
+        className: hero.class || 'Neutral', faction: heroInst.faction || 'Neutral', talent: hero.talent || null,
         maxHandSize: 7, mulliganed: false,
         stats: { played: {}, completed: {} },
         // Deck-Plan für die CPU-Bewertung (ai.js): wie das Deck gewinnen will (aggro/midrange/control), aus der Deckliste

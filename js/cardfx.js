@@ -127,9 +127,11 @@ EK.search = (s, a) => {
     p.deck.forEach(id => { const c = CARDS[id]; if (!a.pred(c)) return; if (seen.has(id)) return; seen.add(id); opts.push({ label: c.name, v: id, card: id, ai: (c.cost || 0) }); });
     if (!opts.length) { searchMiss(s, a.pid, a.src); shuffleInPlace(p); s._hidden = true; return; }
     opts.push({ label: tr('Nichts nehmen'), v: 0, ai: -1 });
-    ask(s, { pid: p.id, prompt: tr`${a.src}: Wähle eine Karte aus deinem Deck`, src: a.src, opts, k: 'E:searchDo', a: { ...a, pred: undefined }, auto: false });
+    ask(s, { pid: p.id, prompt: searchAsk(a), src: a.src, opts, k: 'E:searchDo', a: { ...a, pred: undefined }, auto: false });
 };
 function searchDeck(s, pid, src, predName, n = 1, dest = 'hand') { q(s, { op: 'call', k: 'E:searchStep', a: { pid, src, predName, n, dest } }); }
+// Frage der Decksuche: wohin die Karte kommt (CLAUDE.md Regel 6, nie nur „Wähle“)
+const searchAsk = a => a.dest === 'top' ? tr`${a.src}: Welche Karte kommt oben auf dein Deck?` : a.dest === 'play' ? tr`${a.src}: Welche Karte kommt ins Spiel?` : tr`${a.src}: Welche Karte kommt auf die Hand?`;
 const PRED = {
     ally: c => isAllyCard(c),
     weapon: c => c.type === 'Weapon',
@@ -144,7 +146,7 @@ EK.searchStep = (s, a) => {
     if (!opts.length && a.n > 0 && !a.took) searchMiss(s, a.pid, a.src);
     if (!opts.length || a.n <= 0) { if (a.dest !== 'top') { shuffleInPlace(p); } return; }
     opts.push({ label: tr('Nichts (mehr) nehmen'), v: 0, ai: -1 });
-    ask(s, { pid: p.id, prompt: tr`${a.src}: Wähle aus deinem Deck`, src: a.src, opts, k: 'E:searchDo', a, auto: false });
+    ask(s, { pid: p.id, prompt: searchAsk(a), src: a.src, opts, k: 'E:searchDo', a, auto: false });
 };
 // Sagt die suchende Karte "reveal"? Nur dann ist die gefundene Karte öffentlich (Meeting Stone, Anduin Wrynn: nicht)
 const SEARCH_REVEALS = new Map();
@@ -270,7 +272,7 @@ FX[21] = {};
 FX[22] = { slots: slotChar(tr('Heile 10'), false), resolve: (s, it) => { const t = T(it)[0]; if (t) heroHeal(s, it.pl, t, 10); } };
 FX[23] = { modes: (s, pid) => [{ label: tr('Du ziehst 3 Karten'), v: pid, plSelf: true, ai: 5 }, { label: tr('Gegner zieht 3 Karten'), v: oppId(s, pid), plFoe: true, ai: -5 }],
     resolve: (s, it) => drawCards(s, me(s, it.mode), 3) };
-FX[24] = { slots: slotAlly('Ally +2/+2', false), resolve: (s, it) => { it.attachTo = T(it)[0]; } };
+FX[24] = { slots: slotAlly(tr('Ally +2/+2'), false), resolve: (s, it) => { it.attachTo = T(it)[0]; } };
 FX[25] = { on: bearOn, resolve: (s, it) => addTM(heroOf(s, it.pl), { k: 'atk', v: 1, turn: s.turn }) };
 FX[26] = {};
 FX[27] = { modes: () => [{ label: tr('3 Naturschaden'), v: 0 }, { label: tr('Heile 3'), v: 1 }],
@@ -282,7 +284,7 @@ FX[30] = { slots: slotAlly('Ziel-Ally', false), resolve: (s, it) => { const t = 
     on: { endOfTurn: (s, c, d, pid) => { if (c.attachedTo) tHeroHeal(s, pid, c.attachedTo, 1); } } };
 FX[31] = { slots: slotChar(tr('5 Arkanschaden'), true), resolve: (s, it) => { const t = T(it)[0]; if (t) heroDmg(s, it.pl, t, 5, 'Arcane'); drawCards(s, me(s, it.pl), 1); } };
 // --- Jäger
-FX[32] = { xRange: () => ({ min: 0, max: 30 }), slots: slotChar('X Fernkampfschaden', true), resolve: (s, it) => { const t = T(it)[0]; if (t) heroDmg(s, it.pl, t, it.x || 0, 'Ranged'); } };
+FX[32] = { xRange: () => ({ min: 0, max: 30 }), slots: slotChar(tr('X Fernkampfschaden'), true), resolve: (s, it) => { const t = T(it)[0]; if (t) heroDmg(s, it.pl, t, it.x || 0, 'Ranged'); } };
 FX[33] = { slots: slotChar(tr('1 Arkanschaden'), true), resolve: (s, it) => { const t = T(it)[0]; if (t) heroDmg(s, it.pl, t, 1, 'Arcane'); drawCards(s, me(s, it.pl), 1); } };
 FX[34] = {};
 FX[35] = { slots: (s, pid) => [{ label: 'Ziel-Pet', cands: targetCands(s, pid, { ally: true, pet: true }), harm: false }],

@@ -1563,7 +1563,7 @@ function lookFx(e) {
     const tSort = LOOK_IN + ids.length * 70 + LOOK_ALL;
     setTimeout(() => {                                                                     // aussortieren: unpassende grau, passende leuchten
         if (!ok.size) cap.textContent = tr`${e.src}: keine passende Karte`;
-        else if (e.pick) cap.textContent = tr`${e.src}: Wähle eine Karte`;
+        else if (e.pick) cap.textContent = tr`${e.src}: Welche Karte kommt auf die Hand?`;
         nodes.forEach((el, i) => el.classList.add(ok.has(i) ? 'look-ok' : 'look-no'));
     }, tSort);
     if (e.pick) {                                                                          // Mensch wählt direkt in der Reihe (lookPickLive); geht das nicht, übernimmt das Auswahlfenster
@@ -1593,7 +1593,7 @@ function lookPickLive(box, nodes, ids, e, from, cap) {
     if (!G || !d || !d.look || d.look.length !== ids.length || d.look.some((id, i) => id !== ids[i])) return false;
     UI.lookLive = { box, key: d.src + '|' + d.k + '|' + d.look.join(',') };
     box.classList.add('look-live');
-    cap.textContent = tr`${e.src}: Wähle eine Karte`;
+    cap.textContent = tr`${e.src}: Welche Karte kommt auf die Hand?`;
     const foot = document.createElement('div'); foot.className = 'look-fx-btns';   // nur bei „may“ (Keine nehmen) bzw. Rückgängig
     const btns = foot; box.appendChild(foot);
     const hand = document.getElementById(e.pid === 1 ? 'bot-hand' : 'top-hand');
@@ -3131,7 +3131,8 @@ function renderFocusMarks(d) {
 const TGT_RX = /\b(?:up to (?:one|two|three|four|five|six|\d+|X) )?(?:another |other )?targets?\b(?:\s+(?!(?:and|with|gets?|has|have|loses?|deals?|can't|cannot|is|are|to|for|until|this|that|where|in|from|of|at|on|by|as|if|then|gains?|becomes?|takes?|must|may|returns?|discards?|draws?|puts?|reveals?|shuffles?|chooses?|pays?|was|were|would)\b)[\w'\[\]\/+-]+){0,4}/gi;
 function effectText(card, prep) {
     const txt = String((CARDS[card.id] || {}).text || card.text || ''); if (!txt) return '';
-    const paras = txt.split(/\s*<p>\s*/i).filter(Boolean);
+    // Erinnerungstext in Klammern (Echo: „… choose new targets for the copy.“) zählt nicht – Kosten wie (3) bleiben
+    const paras = txt.split(/\s*<p>\s*/i).map(p => p.replace(/\s*\((?=[^)]*[a-z]{3})[^)]*\)/gi, '').trim()).filter(Boolean);
     let pick = paras;
     if (prep && prep.kind === 'power') {
         const pw = paras.filter(p => p.includes('>>>')), list = (fx(card) || {}).powers || [], idx = list.findIndex(p => p.key === prep.key);
@@ -3156,13 +3157,14 @@ function targetQuestion(card, prep, slotIdx, nSlots) {
     const sent = s ? s[0].trim() : txt, at = s ? m.index - s.index - (s[0].length - s[0].trimStart().length) : m.index;
     const pre = sent.slice(0, at).toLowerCase().replace(/\[(\w+)\]/g, '$1').replace(/unpreventable /g, '').replace(/(?:\b(?:a|an|the) )?(?:\b(?:second|third|fourth|fifth) )?$/, ''), post = sent.slice(at + m[0].length).toLowerCase(), lc = sent.toLowerCase();
     let q = null, g;
-    const dmgW = t => t ? tr(DMG_WORD[t]) : tr('Schaden').replace(/^D/, 'd');
-    if ((g = pre.match(/deals? ((?:\d+\+)?(?:\d+|x)) (?:(arcane|fire|frost|holy|nature|shadow|melee|ranged) )?damage (?:to|divided among|divided as you choose (?:to|among)) (?:each of |any number of )?$/))) q = tr`Wer bekommt ${g[1].toUpperCase()} ${dmgW(g[2])}?`;
-    else if ((g = pre.match(/deals? (?:(arcane|fire|frost|holy|nature|shadow|melee|ranged) )?damage (?:equal to [^.]*? )?to $/))) q = tr`Wer bekommt ${dmgW(g[1])}?`;
+    const dmgW = t => t && DMG_WORD[t] ? tr(DMG_WORD[t]) : tr('Schaden').replace(/^D/, 'd');
+    if ((g = pre.match(/deals? ((?:\d+\+)?(?:\d+|x)(?: plus (?:\d+|x))?) (?:((?:arcane|fire|frost|holy|nature|shadow|melee|ranged)(?: or (?:arcane|fire|frost|holy|nature|shadow|melee|ranged))?) )?damage (?:to|divided among|divided as you choose (?:to|among)) (?:each of |any number of )?$/))) q = tr`Wer bekommt ${g[1].replace(' plus ', '+').toUpperCase()} ${dmgW(g[2])}?`;
+    else if ((g = pre.match(/deals? (?:\d+ )?(?:(arcane|fire|frost|holy|nature|shadow|melee|ranged) )?damage (?:equal to [^.]*? |of the chosen type )?to $/))) q = tr`Wer bekommt ${dmgW(g[1])}?`;
+    else if ((g = pre.match(/deals? (\d+|x) (arcane|fire|frost|holy|nature|shadow|melee|ranged) damage and (\d+|x) (arcane|fire|frost|holy|nature|shadow|melee|ranged) damage to $/))) q = tr`Wer bekommt ${g[1].toUpperCase()} ${dmgW(g[2])} und ${g[3].toUpperCase()} ${dmgW(g[4])}?`;
     else if (/attach to $/.test(pre) && (g = lc.match(/deals? (\d+|x) (?:(arcane|fire|frost|holy|nature|shadow|melee|ranged) )?damage to it\b/))) q = tr`Wer bekommt ${g[1].toUpperCase()} ${dmgW(g[2])}?`;
-    else if (/attach to $/.test(pre)) q = tr('Woran wird die Karte angelegt?');
+    else if (/attach\b[^.]*? to $/.test(pre)) q = tr('Woran wird die Karte angelegt?');
     else if (/interrupt $/.test(pre)) q = tr('Was wird unterbrochen?');
-    else if ((g = post.match(/^\s*can't (attack|block|ready)\b/))) q = tr({ attack: 'Wer kann nicht angreifen?', block: 'Wer kann nicht blocken?', ready: 'Wer kann nicht bereitgemacht werden?' }[g[1]]);
+    else if ((g = post.match(/^\s*can't (attack|block|ready|protect|be destroyed)\b/))) q = tr({ 'be destroyed': 'Wer kann nicht zerstört werden?', attack: 'Wer kann nicht angreifen?', block: 'Wer kann nicht blocken?', ready: 'Wer kann nicht bereitgemacht werden?', protect: 'Wer kann nicht beschützen?' }[g[1]]);
     else if ((g = pre.match(/heals? (\d+|x|all) damage (?:from|on|to) $/)) || (g = post.match(/^\s*heals? (\d+|x|all) damage/))) q = g[1] === 'all' ? tr('Wer wird vollständig geheilt?') : tr`Wer wird um ${g[1].toUpperCase()} geheilt?`;
     else if (/destroy (?:x |\d+ )?$/.test(pre)) q = tr('Was wird zerstört?');
     else if (/remove $/.test(pre) && /from the game/.test(lc)) q = tr('Was wird aus dem Spiel entfernt?');
@@ -3173,9 +3175,14 @@ function targetQuestion(card, prep, slotIdx, nSlots) {
     else if (/put $/.test(pre) && /into play/.test(lc)) q = tr('Was kommt ins Spiel?');
     else if (/put $/.test(pre) && /hand/.test(lc)) q = tr('Was kommt auf die Hand?');
     else if (/prevent [^.]*to $/.test(pre)) q = tr('Wen schützt du?');
+    else if (/^\s*must attack\b/.test(post)) q = tr('Wer muss angreifen?');
+    else if (/^\s*deals? combat damage to your\b/.test(post) && /also deals/.test(lc)) q = tr('Wer bekommt den Schaden zurück?');
+    else if ((/^\s*would be dealt damage\b/.test(post) || /would be dealt to $/.test(pre)) && /prevent/.test(lc)) q = tr('Wen schützt du?');
+    else if (/^\s*would deal\b/.test(post) && /prevent/.test(pre)) q = tr('Wessen Schaden wird verhindert?');
+    else if ((g = sent.slice(0, at).match(/(?:has|have|gets?|gains?) ([^.,]{1,20}?) while in combat with (?:a |an |the )?$/i))) q = tr`Gegen wen gilt ${g[1]}?`;
     else if (/^\s*discards?\b/.test(post)) q = tr('Wer wirft ab?');
     else if (/^\s*draws?\b/.test(post)) q = tr('Wer zieht?');
-    else if ((g = sent.slice(at + m[0].length).match(/^\s*(?:gets?|gains?|has) ([^.,]+?)(?: this turn| until\b|[.,]|$)/i)) && g[1].length <= 24) q = tr`Wer bekommt ${g[1]}?`;
+    else if ((g = sent.slice(at + m[0].length).match(/^\s*(?:gets?|gains?|has) ([^.,]+?)(?: this turn| until\b| while\b| and\b|[.,]|$)/i)) && g[1].length <= 24) q = tr`Wer bekommt ${g[1]}?`;
     return { q, sent, mark: m[0] };
 }
 // Slot-Name nur Platzhalter („Ziel“, „Ziel-Rüstung“, „Target …“)? Dann ist die Frage aus dem Kartentext klarer.
@@ -3186,12 +3193,13 @@ function targetTitle(d, prep, srcCard, nSlots) {
     if (!genericSlot(d.slot)) return { title: /\?$/.test(d.slot) ? d.slot : tr`Wähle: ${d.slot}`, hint: '' };   // Slot als Frage („Welcher Ally kommt auf die Hand?“): so übernehmen
     const tq = targetQuestion(srcCard, prep, i, nSlots);
     if (tq && tq.q) return { title: tq.q, hint: '' };
-    return { title: d.slot && d.slot !== tr('Ziel') ? tr`Wähle: ${d.slot}` : tr('Wähle ein Ziel!'), hint: tq ? tq.sent : '' };
+    return { title: d.slot && d.slot !== tr('Ziel') ? tr`Wähle: ${tr(d.slot)}` : tr('Wähle ein Ziel!'), hint: tq ? tq.sent : '' };
 }
 // Frage aufteilen: "Quelle: Frage?" → kleine Kopfzeile + große Frage; "Aussage. Frage?" → Frage groß, Aussage darunter
 function splitPrompt(p) {
     let head = '', body = String(p || '').trim();
     const m = body.match(/^([^:?]{1,60}):\s+(.+)$/); if (m) { head = m[1]; body = m[2]; }
+    if (/^(Wähle|Choose)$/.test(body)) return { head, title: tr('Welche Wirkung wählst du?'), rest: '', bare: true };   // „Name: Wähle“ (Modus) – nie nur „Wähle“ (Regel 6)
     const q = body.match(/^(.*[.!])\s+([^.!?]+\?)$/);
     if (q) return { head, title: q[2], rest: q[1] };
     if (body.endsWith('?') || body.length <= 70) return { head, title: body.charAt(0).toUpperCase() + body.slice(1), rest: '' };
@@ -3206,7 +3214,7 @@ function msgPop(el, slot, key) {
 function renderAimBanner(d) {
     renderDivBadges(d);
     let el = document.getElementById('aim-banner');
-    if (!d) { if (el) el.classList.remove('show'); UI.bannerSrc = null; UI.popAim = null; return; }
+    if (!d) { if (el) el.classList.remove('show'); document.body.classList.remove('aim-mid'); UI.bannerSrc = null; UI.popAim = null; return; }
     if (!el) {
         el = document.createElement('div'); el.id = 'aim-banner';
         el.innerHTML = '<div class="ab-card"></div><div class="ab-box"><div class="ab-head"></div><b class="ab-title"></b><div class="ab-prompt"></div><div class="ab-purpose"></div><div class="ab-warn"></div><div class="ab-btns"></div></div>';
@@ -3239,6 +3247,7 @@ function renderAimBanner(d) {
         hint = tt.hint;
     } else if (!d.limit && !d.multi && !d.protect && d.div === undefined && !(d.destroy && !d.prompt)) {
         const sp = splitPrompt(d.prompt);
+        if (sp.bare && srcCard) { const tq = targetQuestion(srcCard, prep, 0, 1); if (tq && tq.q) sp.title = tq.q; }   // Spieler als Modus (Innervate): „Wer zieht?“
         if (sp.title) { head = sp.head; el.querySelector('.ab-title').textContent = sp.title; el.querySelector('.ab-prompt').textContent = sp.rest; }
     }
     el.querySelector('.ab-head').textContent = head;
@@ -3265,6 +3274,7 @@ function renderAimBanner(d) {
     const txt = [head, el.querySelector('.ab-title').textContent, el.querySelector('.ab-prompt').textContent].join(' ');
     const flat = !hint && !warn.length && !d.limit && txt.length <= 120;
     el.classList.toggle('flat', flat); el.classList.toggle('top', !flat); el.style.top = '';
+    document.body.classList.toggle('aim-mid', flat);   // Hinweis in der Mitte: Reihen weichen leicht aus (css: body.aim-mid)
     el.classList.add('show');
     msgPop(el, 'popAim', (d.k || '') + '|' + d.prompt);
 }

@@ -544,7 +544,7 @@ FX[7159] = { aura: { hp: (s, src, sp, c) => c.uid !== src.uid && isAllyLike(c) &
 FX[7160] = chooseResist(7160);
 FX[7161] = { on: { questDone: (s, c, d, pid) => { if (d.pid === pid && firstQuest(s, pid)) trig(s, { id: 7161, k: 'ask', a: { pid, uid: d.uid } }); } },
     k: { ask: (s, a) => { const l = locate(s, a.uid); if (l && l.zone === 'resource' && !l.res.faceUp) yesNo(s, a.pid, tr('Chief Researcher Amereldine: Quest wieder aufdecken?'), 'Chief Researcher Amereldine', '7161:do', a, true); },
-        do: (s, a, v) => { const l = locate(s, a.uid); if (v && l && l.zone === 'resource') { l.res.faceUp = true; L(s, tr`${l.c.name} wird wieder aufgedeckt.`, '', a.pid); } } } };
+        do: (s, a, v) => { const l = locate(s, a.uid); if (v && l && l.zone === 'resource' && resFaceUpOk(s, a.uid)) { l.res.faceUp = true; L(s, tr`${l.c.name} wird wieder aufgedeckt.`, '', a.pid); } } } };
 const abilitiesOf = (s, p) => [...(p.ongoing || []), ...totemsOf(p)].filter((c, i, a) => a.indexOf(c) === i);
 FX[7162] = fxMix(onEnter(7162, 'ask'), { k: { ask: (s, a) => mustPick(s, a.pid, tr('Cromarius Blackfist: Gegnerische Fähigkeit zerstören'), 'Cromarius Blackfist', targetCands(s, a.pid, { ability: true, side: 'enemy' }), '7162:do', a),
     do: (s, a, v) => { const t = v && findCharacter(s, v); if (t && abilitiesOf(s, me(s, ctrlOf(s, t))).length > abilitiesOf(s, me(s, a.pid)).length) destroy(s, t); } } });

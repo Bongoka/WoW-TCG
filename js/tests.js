@@ -6034,6 +6034,29 @@ function runRuleTests() {
         const shakkoNext = (s.chain[2] && /Shakko/.test(s.chain[2].srcName)) || (s.pending && /Shakko/.test(s.pending.prompt || ''));
         assert(/Ven'dango/.test((s.chain[1] || {}).srcName) && shakkoNext, 'Reihenfolge auf der Kette: ' + s.chain.map(x => x.srcName || x.kind).join(' > '));
     });
+    test(400, 'Karten-Test 13.12.2026: Expose Armor mit X = 0 (keine Combos im Friedhof) – „Destroy X target armor“ fragt nach keinem Ziel und zerstört nichts (Zielslot mit höchstens 0 Zielen)', () => {
+        const arm = Object.values(CARDS).find(c => c.type === 'Armor' && !c.text && !c.isToken && !c.unique);
+        const s = freshH(7, 9); res(s, 1, 3); s.humans = [1];
+        const a = put(s, 2, arm.id), b = put(s, 1, arm.id);
+        assert(applyAction(s, { type: 'PLAY_CARD', handIdx: hand(s, 1, 98), actorId: 1 }, true, 1), 'Expose Armor nicht spielbar');
+        for (let g = 0; g < 10 && s.pending && s.pending.pid === 1; g++) {
+            const d = s.pending;
+            assert(d.k !== 'E:prepTarget', 'Zielfrage trotz X = 0: ' + d.prompt);
+            applyAction(s, d.kind === 'priority' ? { type: 'PASS', actorId: 1 } : { type: 'CHOOSE', v: d.opts.find(o => o.v !== '__cancel').v, actorId: 1 }, true, 1);
+        }
+        s.humans = []; autoResolve(s);
+        assert(P(s, 2).hero.armors.includes(a) && P(s, 1).hero.armors.includes(b), 'Rüstung zerstört trotz X = 0');
+    });
+    test(399, '+1 / +1-Zähler zählen für ATK und Health (General Husam 0/0 mit vier Zählern = 4/4, Vorgo mit X Zählern, Faithseer Jasmina nicht doppelt); Schaden entfernt bei Husam Zähler statt ihn zu verletzen', () => {
+        const s = fresh();
+        const hu = put(s, 1, 23121), vo = put(s, 1, 24158), ja = put(s, 1, 21108);
+        hu.counters = { pp1: 4 }; vo.counters = { pp1: 3 }; ja.counters = { pp1: 2 }; refreshDisplay(s);
+        assert(atkOf(s, hu) === 4 && hpOf(s, hu) === 4, 'Husam ' + atkOf(s, hu) + '/' + hpOf(s, hu));
+        assert(atkOf(s, vo) === 3 && hpOf(s, vo) === 3, 'Vorgo ' + atkOf(s, vo) + '/' + hpOf(s, vo));
+        assert(atkOf(s, ja) === CARDS[21108].atk + 2 && hpOf(s, ja) === CARDS[21108].hp + 2, 'Jasmina ' + atkOf(s, ja) + '/' + hpOf(s, ja));
+        heroDmg(s, 2, hu.uid, 1, 'Melee', { ability: false }); process(s); autoResolve(s); refreshDisplay(s);
+        assert(findCharacter(s, hu.uid) && hu.counters.pp1 === 3 && !(hu.damage > 0) && hpOf(s, hu) === 3, 'Husam nach 1 Schaden: Zähler ' + hu.counters.pp1 + ', Schaden ' + hu.damage);
+    });
     test(397, 'Kartenlabor 12.12.2026: War of Attrition legt genau tödlichen Schaden (CR 405.2/405.3), Vorden zerstört auch Untargetable-Allies (kein „target“, CR 706.1a), Vicious/Full Circle brauchen beide Ziele (CR 707.1d), Liar\'s Tongue Gloves: CPU rät ohne Blick auf die verdeckte Karte, Barak-Gleichstand übersetzt', () => {
         const passAll = s => { for (let g = 0; g < 30 && s.pending && s.pending.kind === 'priority'; g++) applyAction(s, { type: 'PASS', actorId: s.pending.pid }, true, s.pending.pid); };
         const ch = (s, pid, v) => { passAll(s); assert(s.pending && s.pending.pid === pid && s.pending.opts.some(o => sameV(o.v, v)), `P${pid}: Wahl ${v} nicht angeboten (${s.pending && s.pending.prompt})`); applyAction(s, { type: 'CHOOSE', v, actorId: pid }, true, pid); };

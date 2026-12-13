@@ -499,6 +499,8 @@ function renderDBDeck(highlightId) {
     const mix = talentMixErr(hero, cards);   // CR 100.2c: Held ohne Talent, Talente mehrerer Richtungen
     if (mix) { const w = document.createElement('div'); w.className = 'db-warn';
         w.textContent = tr`⚠ Talente mehrerer Richtungen (${mix.join(', ')}) – ${hero.name} hat kein Talent und darf nur Talente einer Richtung im Deck haben`; warn.appendChild(w); }
+    if (factionMixErr(hero, cards)) { const w = document.createElement('div'); w.className = 'db-warn';   // Pandaren-Helden (Set mists)
+        w.textContent = tr`⚠ ${hero.name} darf Alliance- oder Horde-Karten spielen, aber nicht beide`; warn.appendChild(w); }
     if (bad.length) { const w = document.createElement('div'); w.className = 'db-warn';
         w.innerHTML = tr`⚠ ${bad.length} Karte(n) passen nicht zu ${esc(hero ? hero.name : '?')} <button id="db-fix-btn">entfernen</button>`; warn.appendChild(w);
         w.querySelector('button').onclick = () => { currentDeckBuilder.cards = currentDeckBuilder.cards.filter(id => dbLegal(CARDS[id])); renderDBAll(); }; }

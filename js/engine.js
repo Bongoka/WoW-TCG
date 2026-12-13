@@ -229,6 +229,8 @@ function pushTrig(s, pid, srcId, steps, srcUid = null) {
 // Temporäre Modifikatoren "this turn" / "this combat"
 // Zusätzliche Wert-Änderungen ohne Karte im Spiel ("Opposing allies have -1 [Health] this turn", Set drums): (s, c, 'atk'|'hp', ctx) => Zahl
 const STAT_MODS = [];
+// +1 / +1-Zähler (Kind pp1): jeder Zähler gibt +1 ATK und +1 [Health] (General Husam, Vorgo, Faithseer Jasmina, Inner Peace im Set mists …)
+STAT_MODS.push((s, c, st) => (st === 'atk' || st === 'hp') && c.counters && c.counters.pp1 > 0 ? c.counters.pp1 : 0);
 // Werte festsetzen ("Each ally has ATK and [Health] equal to its cost, and can't gain or lose ATK or [Health]"): (s, c, kind) => Zahl | null; die neueste Quelle gilt
 const STAT_SET = [];
 function statSetOf(s, c, kind) { let best = null, t = -1; for (const f of STAT_SET) { const r = f(s, c, kind); if (r && r.t >= t) { best = r.v; t = r.t; } } return best; }
@@ -1067,6 +1069,8 @@ function isIdle(s) { return !s.gameOver && !s.pending && !s.queue.length && !s.w
 
 // Zustandsbasierte Aktionen: tödlicher Schaden, Einzigartigkeit
 const STATE_FIX = [];
+const RES_NO_FACEUP = [];   // Desecrated Ground (Set mists): "Attached resource can't be turned face up by cards or effects."
+function resFaceUpOk(s, uid) { return !RES_NO_FACEUP.some(f => f(s, uid)); }
 const SNAP_EXTRA = [];   // (s, Karte, Schnappschuss) => void: letzte bekannte Werte beim Verlassen des Spiels ergänzen
 const HERO_DESTROY_SAVE = [];   // (s, p) => true: Ersatzeffekt auch für "destroy target hero" (destroy) – Warsong Gulch
 const HERO_SAVE = [];   // (s, p) => true: "If your hero would be destroyed, … instead" hat ersetzt (Zustand geändert)
@@ -1794,7 +1798,10 @@ function cardMatchesPlayer(card, player) {
     if (typeof HERO_DECK_RULES !== 'undefined' && hero0 && HERO_DECK_RULES[hero0.id]) return HERO_DECK_RULES[hero0.id](card, hero0);   // Dämonen-Helden (Set illidan): eigene Deckbau-Regel
     const fac = dh ? dh.faction : player.faction || (player.hero && player.hero.faction);
     const kh = dh || player.hero || null, klasses = kh && kh.classes ? kh.classes : [dh ? dh.class : player.className || player.class || (player.hero && player.hero.class)];
-    if (card.allowedFactions && card.allowedFactions.length && !card.allowedFactions.includes(fac)) return false;
+    // Set mists, Pandaren-Helden (factionChoice): "You can include either [Alliance] or [Horde] cards" – solange keine Fraktion feststeht (Deckbau), passen beide;
+    // im Spiel gilt die Fraktion des Decks (createPlayerState, deckFactionOf). Beide gemischt meldet factionMixErr.
+    const facFree = hero0 && hero0.factionChoice && fac !== 'Alliance' && fac !== 'Horde';
+    if (card.allowedFactions && card.allowedFactions.length && !card.allowedFactions.includes(fac) && !(facFree && card.allowedFactions.some(f => f === 'Alliance' || f === 'Horde'))) return false;
     if (card.allowedClasses && card.allowedClasses.length && !card.allowedClasses.some(k => klasses.includes(k))) return false;
     if (!heroReqOk(hero0, card)) return false;                                            // "<Race>/<Faction> Hero Required" (Deckbau)
     return true;
@@ -1807,12 +1814,15 @@ function talentReqOk(card, hero) { return (card.talentReq !== 'Traitor' || hero.
 // CR 100.2b: ältere "<Talent Spec> Hero Required"-Karten (card.talentReq) gelten als "[Talent Spec] Talent"
 function cardTalentSpec(card) { return card.talentSpec || (card.talentReq && card.talentReq !== 'Traitor' ? card.talentReq : null); }
 function talentSpecOk(card, hero) { const sp = cardTalentSpec(card); return !sp || (!hero.traitorCards && (!hero.talent || hero.talent === sp)); }
+// Set mists, Pandaren-Helden: Fraktion des Decks (nur Alliance- oder nur Horde-Karten) und Fehler bei beiden
+function deckFactionOf(ids) { const f = new Set(); for (const id of ids || []) { const c = CARDS[id]; if (!c) continue; for (const x of [...(c.allowedFactions || []), c.factionReq].filter(Boolean)) if (x === 'Alliance' || x === 'Horde') f.add(x); } return [...f]; }
+function factionMixErr(hero, ids) { return hero && hero.factionChoice && deckFactionOf(ids).length > 1; }
 function talentMixErr(hero, ids) { if (!hero || hero.talent) return null; const sp = [...new Set(ids.map(id => CARDS[id] && cardTalentSpec(CARDS[id])).filter(Boolean))]; return sp.length > 1 ? sp : null; }
 // "<Race> Hero Required" / "<Faction> Hero Required" (Set 2/3)
 function heroReqOk(hero, card) {
     if (!card || !hero) return true;
     if (card.raceReq && !(' ' + (hero.race || '') + ' ').includes(' ' + card.raceReq + ' ')) return false;   // Garona "Orc Draenei": beide Rassen (CR 206.1)
-    if (card.factionReq && hero.faction !== card.factionReq) return false;
+    if (card.factionReq && hero.faction !== card.factionReq && !(hero.factionChoice && hero.faction !== 'Alliance' && hero.faction !== 'Horde' && (card.factionReq === 'Alliance' || card.factionReq === 'Horde'))) return false;   // Pandaren (Set mists): im Deckbau beide
     if (card.loyalReq && hero.talent === 'Traitor') return false;                       // "Loyal Hero Required" (Set illidan): kein Traitor-Held
     if (card.classReq && !card.classReq.some(k => hasHeroClass(hero, k)) && !(card.scourgeOr && hero.scourge)) return false;   // "[Hunter], [Mage] … Hero Required", "Scourge or [Death Knight] Hero Required" (Sets scourgewar/icecrown)
     if (card.scourgeReq && !hero.scourge) return false;
@@ -2252,6 +2262,7 @@ EK.prepItem = (s) => {
         if (it.targets[i]) continue;
         const sl = slots[i];
         const mn = sl.min === undefined ? 1 : sl.min, mx = sl.max === undefined ? 1 : sl.max;
+        if (mx <= 0) { it.targets[i] = []; continue; }                                  // "X target …" mit X = 0 (Expose Armor): kein Ziel wählbar
         const used = it.targets.flat();
         const cands = sl.cands.filter(u => !(f.distinct && used.includes(u)));
         if (cands.length < mn) return abortPrep(s, tr('Kein legales Ziel'));
@@ -2344,6 +2355,7 @@ function finishPrep0(s) {
         if (!it.altPaid) {
             const cost = getPlayCost(s, p, it.card, it.x || 0, it.targets);
             if (!payRes(p, cost)) { returnPrepCard(s, it); L(s, tr('[Abgebrochen] Nicht genug Ressourcen'), 'log-hit'); return; }
+            if (pes(s, p.id, 'nextCardLess').some(m => !m.used && m.sol36)) it.noInt = true;   // Speed of Light (Set mists): "That card can't be interrupted."
             pes(s, p.id, 'nextCardLess').forEach(m => m.used = true);
             if (it.card.type === 'Ability') { pes(s, p.id, 'nextAbilityLess').forEach(m => m.used = true); pes(s, p.id, 'ruins').forEach(m => m.used = true); }
             if (it.card.isPet) pes(s, p.id, 'nextPetLess').forEach(m => m.used = true);
@@ -2358,7 +2370,7 @@ function finishPrep0(s) {
         if (isReal(s) && typeof sfx !== 'undefined') sfx.play('play');
         fxEvent(s, { t: 'play', uid: it.card.uid, pid: p.id, cost: it.card.cost || 0 });
         statPlayed(s, p.id, it.card.id);
-        evt(s, 'cardPlayed', { pid: p.id, card: it.card });
+        evt(s, 'cardPlayed', { pid: p.id, card: it.card, fromHand: !it.fromGy && !it.fromRfg && !it.fromDeck && !it.fromRes && !it.fromHandOf });   // fromHand: Darkspear Pathfinder (Set mists)
     } else {
         s.chain.push(it);
         L(s, `▶ ${nameOf(s, it.src)}: ${it.label || tr('Kraft')}${it.targets && it.targets.flat().length ? ' → ' + it.targets.flat().map(u => nameOf(s, u)).join(', ') : ''}`);
@@ -2420,6 +2432,7 @@ function resolveTop(s) {
     let interrupted = !!it.interrupted && !(it.kind === 'card' && ['Ability', 'Ally', 'Weapon', 'Armor', 'Item'].includes(it.card.type) && (unattachedOngoing(p, 4019).length || (it.kind === 'card' && it.card.type === 'Ability' && !!auraAny(s, 'noInterruptAbility', p.id))));
     // Karte mit "This ability can't be interrupted" (Nether Fissure, FX.noInterrupt) – das Flag wurde bisher nie gelesen
     if (interrupted && it.kind === 'card' && fx(it.card).noInterrupt) interrupted = false;
+    if (interrupted && it.noInt) interrupted = false;
     if (interrupted && NO_INTERRUPT.some(f => f(s, it))) interrupted = false;              // Raid: Home Lair Advantage ("your cards can't be interrupted")
     if (!interrupted && it.targets && it.targets.length) {
         const f = it.kind === 'card' ? fx(it.card) : powerDef(it);
@@ -2659,6 +2672,7 @@ EK.prepItemPower = (s) => {
         if (it.targets[i]) continue;
         const sl = slots[i];
         const mn = sl.min === undefined ? 1 : sl.min, mx = sl.max === undefined ? 1 : sl.max;
+        if (mx <= 0) { it.targets[i] = []; continue; }                                  // "X target …" mit X = 0 (Expose Armor): kein Ziel wählbar
         const used = it.targets.flat();
         const cands = sl.cands.filter(u => !(pw.distinct && used.includes(u)));
         if (cands.length < mn) return abortPrep(s, tr('Kein legales Ziel'));

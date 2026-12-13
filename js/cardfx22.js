@@ -795,7 +795,7 @@ FX[21107] = { on: { endOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { 
     k: { go: (s, a) => { if (!findCharacter(s, a.uid)) return; const n = ownAllies20(s, a.pid).length; if (n > 0) ownChars20(s, a.pid).forEach(c => heal(s, a.uid, c.uid, n)); } } };
 // Faithseer Jasmina: "If this ally would be dealt non-fatal damage, prevent it. <p> When you play an ability, ally, or equipment, you may put a +1 / +1 counter on this ally."
 FX[21108] = { aura: { prevent: (s, src, sp, t, from, o, amt) => t.uid === src.uid && amt < hpOf(s, t) - (t.damage || 0) ? amt : 0,
-        atk: (s, src, sp, c) => c.uid === src.uid ? ((src.counters && src.counters.pp1) || 0) : 0, hp: (s, src, sp, c) => c.uid === src.uid ? ((src.counters && src.counters.pp1) || 0) : 0 },
+        },   // +1/+1-Zähler rechnet die Engine (STAT_MODS, pp1)
     on: { cardPlayed: (s, c, d, pid) => { const k = d.card; if (d.pid === pid && k && k.uid !== c.uid && (k.type === 'Ability' || isAllyCard(k) || isEquip(k))) trig(s, { id: 21108, k: 'go', a: { pid, uid: c.uid } }); } },
     k: { go: (s, a) => { if (findCharacter(s, a.uid)) yesNo(s, a.pid, tr('Faithseer Jasmina: +1/+1-Zähler?'), 'Faithseer Jasmina', '21108:do', a, true); }, do: (s, a, v) => { const c = v && findCharacter(s, a.uid); if (c) addCounter(s, c, 'pp1', 1); } } };
 // Fumdol Mountainfrost / Alethia Brightsong / Naz'jar Harpooner: "When this ally enters play, Delve."

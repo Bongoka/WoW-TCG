@@ -279,7 +279,7 @@ FX[3418] = { on: { endOfTurn: (s, c, d, pid) => { if (d.pid === pid && gyAlliesA
 FX[3419] = { powers: [actPow('web', tr('Zufällige verdeckte Ressource aufdecken'), { cost: 1, canUse: (s, pid) => me(s, pid).resources.some(r => !r.faceUp) || tr('Keine verdeckte Ressource'),
     resolve: (s, it) => { const p = me(s, it.pl); const l = p.resources.filter(r => !r.faceUp); if (!l.length) return; const r = l[Math.floor(Math.random() * l.length)]; s._hidden = true;
         L(s, tr`Torn Web Wrapping deckt auf: ${r.card.name}`, '', it.pl); fxReveal(s, it.pl, r.card, 'Torn Web Wrapping');
-        if (r.card.type === 'Location' || r.card.type === 'Quest') { r.faceUp = true; return; }
+        if (r.card.type === 'Location' || r.card.type === 'Quest') { if (resFaceUpOk(s, r.card.uid)) r.faceUp = true; return; }
         p.resources.splice(p.resources.indexOf(r), 1); const c = r.card; resetInst(c); me(s, c.owner || it.pl).hand.push(c); evt(s, 'resDestroyed', { pid: it.pl, uid: c.uid, left: true }); } })] };
 // Voice of Reason: "Your hero has Mend 2 for each 5 damage on it. <p> Your hero has Protector while you control no damaged allies."
 FX[3420] = { aura: { mend: (s, src, sp, c) => c.uid === heroOf(s, sp).uid ? Array(Math.floor((c.damage || 0) / 5)).fill(2) : 0,

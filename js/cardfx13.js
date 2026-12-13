@@ -563,7 +563,7 @@ FX[12201] = { questCond: myTurnQ12, reward: (s, pid) => { const p = me(s, pid); 
     if (deckRevealed(s, pid, [id], 'No Mere Dream', { k: '12201:res', a: { pid } })) return; FX[12201].k.res(s, { pid, ids: [id] }); },
     k: { res: (s, a) => { const pid = a.pid, p = me(s, pid), id = a.ids[0]; if (!id) return; const c = makeCardInst(id, false, pid);   // nach Warp: Karte weg
     p.resources.push({ card: c, faceUp: false, exhausted: true }); if (c.type === 'Location' || c.type === 'Quest') yesNo(s, pid, tr`No Mere Dream: ${c.name} offen umdrehen?`, 'No Mere Dream', '12201:up', { uid: c.uid }, true); },
-        up: (s, a, v) => { const l = locate(s, a.uid); if (v && l && l.res) { l.res.faceUp = true; evt(s, 'resEnters', { pid: l.pid, faceUp: true, uid: a.uid, id: l.c.id }); } } } };
+        up: (s, a, v) => { const l = locate(s, a.uid); if (v && l && l.res && resFaceUpOk(s, a.uid)) { l.res.faceUp = true; evt(s, 'resEnters', { pid: l.pid, faceUp: true, uid: a.uid, id: l.c.id }); } } } };
 FX[12202] = { reward: (s, pid) => mustPick(s, pid, tr('Paladin Training: eigenes Ziel erhält Protector'), 'Paladin Training', targetCands(s, pid, { char: true, side: 'friendly' }), '12202:do', { pid }),
     k: { do: (s, a, v) => { const c = v && findCharacter(s, v); if (!c) return; addTM(c, { k: 'protector', turn: s.turn }); addTM(c, { k: 'protPrev13', turn: s.turn }); } } };
 DMG_PRE.push((s, o) => { if (o.unprev || !s.battle) return; const t = o.tgt && findCharacter(s, o.tgt); if (t && hasTM(s, t, 'protPrev13') && s.battle.protectedBy === t.uid) o.amt = 0; });

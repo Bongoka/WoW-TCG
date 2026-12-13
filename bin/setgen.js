@@ -55,6 +55,8 @@ const SETS = {
     'Reign':              { set: 94, base: 33000, file: 34, folder: 'reign', prefix: 'REIGN', tokens: 33501 },
     // Caverns of Time Treasure (Raid-Loot): fehlt in beiden Card References → Texte von den Scans abgeschrieben (docs/wow_ocr_cot.txt)
     'Caverns Treasure':   { set: 95, base: 34000, file: 35, folder: 'caverns treasure', prefix: 'CAVERNS TREASURE', tokens: 34501 },
+    // Into the Mists (Fan-Set von wowtcgreborn.com, MISTS 1–330): Regeltext von den Kartenbildern der Galerie abgelesen (docs/wow_ocr_mists.txt)
+    'Mists':              { set: 96, base: 37000, file: 36, folder: 'mists', prefix: 'MISTS', tokens: 37501 },   // 35000–36999 belegt (strand.js, warsong.js)
 };
 const CODE_NAMES = ['Azeroth', 'Dark Portal', 'Outland', 'Legion', 'Betrayer', 'Illidan', 'Drums', 'Gladiators', 'Honor', 'Scourgewar', 'Wrathgate', 'Icecrown', 'Worldbreaker',
     'Class', 'Citadel Raid', 'Citadel', 'Black Temple Raid', 'Black Temple', 'Onyxia', 'Molten Core', 'Magtheridon', 'Naxxramas', 'Knight', 'Crafted', 'Winter Veil', 'Grand Melee',
@@ -63,7 +65,7 @@ const CODE_NAMES = ['Azeroth', 'Dark Portal', 'Outland', 'Legion', 'Betrayer', '
     'WOTLK Promo', 'Blizzard 2010', 'Blizzard 2009', 'Outland Loot', 'Honor Loot', 'Drums Loot', 'Legion Loot', 'Icecrown Loot', 'Wrathgate Loot', 'Worldbreaker Loot', 'Scourgewar Loot', 'Illidan Loot', 'Betrayer Loot', 'Azeroth Loot', 'Dark Portal Loot', 'Gladiators Loot',
     // Card Reference 2013
     'Elements', 'Twilight', 'Throne', 'Crown', 'Tomb', 'Ancients', 'Betrayal', 'Aspects Treasure', 'Timewalkers', 'Dungeon Treasure', 'Class Promo', 'Champ Promo',
-    'Aftermath Justice', 'Aftermath Crafted', 'Timewalkers Justice', 'Reign', 'Timewalkers Crafted', 'Caverns Treasure', 'Jaina', 'Hogger', 'Elderlimb', 'Sylvanas', 'Murkdeep', 'BlizzCon', 'Blizzard',
+    'Aftermath Justice', 'Aftermath Crafted', 'Timewalkers Justice', 'Reign', 'Timewalkers Crafted', 'Caverns Treasure', 'Mists', 'Jaina', 'Hogger', 'Elderlimb', 'Sylvanas', 'Murkdeep', 'BlizzCon', 'Blizzard',
     ...['Elements', 'Twilight', 'Throne', 'Crown', 'Tomb', 'Ancients', 'Betrayal'].map(x => x + ' Loot'),
     ...['Alliance', 'Horde'].flatMap(f => ['DK', 'Druid', 'Hunter', 'Mage', 'Paladin', 'Priest', 'Rogue', 'Shaman', 'Warlock', 'Warrior'].map(c => f + ' ' + c))]
     .sort((a, b) => b.length - a.length);
@@ -85,7 +87,9 @@ function parseOCR() {
     // Reign of Fire (2013, nach der Card Reference erschienen): Regeltext von den Scans abgeschrieben
     const c = fs.existsSync(path.join(ROOT, 'docs/wow_ocr_reign.txt')) ? [...b, ...parseOCRFile('docs/wow_ocr_reign.txt')] : b;
     // Caverns of Time Treasure (2013, Raid-Loot, in keiner Card Reference): Regeltext von den Scans abgeschrieben
-    return fs.existsSync(path.join(ROOT, 'docs/wow_ocr_cot.txt')) ? [...c, ...parseOCRFile('docs/wow_ocr_cot.txt')] : c;
+    const d = fs.existsSync(path.join(ROOT, 'docs/wow_ocr_cot.txt')) ? [...c, ...parseOCRFile('docs/wow_ocr_cot.txt')] : c;
+    // Into the Mists (Fan-Set): Regeltext von den Kartenbildern abgelesen
+    return fs.existsSync(path.join(ROOT, 'docs/wow_ocr_mists.txt')) ? [...d, ...parseOCRFile('docs/wow_ocr_mists.txt')] : d;
 }
 function parseOCRFile(file) {
     // OCR: Karte ohne Kosten (Quest) an den Text der vorigen Karte angehängt – "… this way. Reoccupation (Throne-256U) Quest On your turn: …" → eigene Zeilen
@@ -136,7 +140,7 @@ function joinLine(a, l) { if (!a) return l; if (/[A-Za-z]-$/.test(a) && /^[A-Z]/
 function splitHead(c) {
     const parts = c.head.replace(/,\s*$/, '').split(/,\s*/).flatMap(x => { const m = x.match(/^(\d+) (Alliance|Horde|Neutral)$/); return m ? [m[1], m[2]] : [x]; });   // OCR-Fehler: "Kelena Ashford, 3 Horde" (Komma fehlt)   // OCR: "Pit Lord's Destroyer, 4, DkPaWa, " (Komma am Ende)
     let cost = null, who = [];
-    const isWho = x => /^(Alliance|Horde|Neutral)$/.test(x) || /^(Dr|Hu|Ma|Pa|Pr|Ro|Sh|Wa|Lo|Dk)+$/.test(x) || /^(Druid|Hunter|Mage|Paladin|Priest|Rogue|Shaman|Warlock|Warrior|Death Knight)$/.test(x);
+    const isWho = x => /^(Alliance|Horde|Neutral)$/.test(x) || /^(Dr|Hu|Ma|Mo|Pa|Pr|Ro|Sh|Wa|Lo|Dk)+$/.test(x) || /^(Druid|Hunter|Mage|Monk|Paladin|Priest|Rogue|Shaman|Warlock|Warrior|Death Knight)$/.test(x);
     while (parts.length > 1 && isWho(parts[parts.length - 1])) who.unshift(parts.pop());
     if (parts.length > 1 && /^(\d+(\+X)?|X)$/.test(parts[parts.length - 1])) cost = parts.pop();
     return { ...c, name: parts.join(', '), cost, who };
@@ -144,11 +148,11 @@ function splitHead(c) {
 
 // ---------------------------------------------------------------- Engine laden (Kartendaten bzw. alles)
 const CARD_FILES = ['i18n_en', 'i18n', 'utils', 'gamelog', 'cards', 'cards2', 'cards3', 'cards4', 'cards5', 'cards6', 'cards7', 'cards8', 'cards9', 'cards10', 'cards11', 'cards12', 'cards13', 'cards14', 'cards15', 'cards16', 'cards17', 'cards18', 'cards19', 'cards20', 'cards21', 'cards22', 'cards23', 'cards24', 'cards25', 'cards26', 'cards27', 'cards28', 'cards29', 'cards30', 'cards31', 'cards32', 'cards33', 'cards34', 'cards35'];
-const FX_FILES = ['decks', 'state', 'engine', 'cardfx', 'cardfx2', 'cardfx3', 'cardfx4', 'cardfx5', 'cardfx6', 'cardfx7', 'cardfx8', 'cardfx9', 'cardfx10', 'cardfx11', 'cardfx12', 'cardfx13', 'cardfx14', 'cardfx15', 'cardfx16', 'cardfx17', 'cardfx19', 'cardfx20', 'cardfx21', 'cardfx22', 'cardfx23', 'cardfx24', 'cardfx25', 'cardfx26', 'cardfx27', 'cardfx28', 'cardfx29', 'cardfx30', 'cardfx31', 'cardfx32', 'cardfx33', 'cardfx34', 'cardfx35', 'raid', 'raid_mc', 'dungeon', 'dungeon_sfk', 'dungeon_sm', 'dungeon_wc', 'dungeon_scholo', 'ai', 'simcore', 'coach', 'tests'];
+const FX_FILES = ['decks', 'state', 'engine', 'cardfx', 'cardfx2', 'cardfx3', 'cardfx4', 'cardfx5', 'cardfx6', 'cardfx7', 'cardfx8', 'cardfx9', 'cardfx10', 'cardfx11', 'cardfx12', 'cardfx13', 'cardfx14', 'cardfx15', 'cardfx16', 'cardfx17', 'cardfx19', 'cardfx20', 'cardfx21', 'cardfx22', 'cardfx23', 'cardfx24', 'cardfx25', 'cardfx26', 'cardfx27', 'cardfx28', 'cardfx29', 'cardfx30', 'cardfx31', 'cardfx32', 'cardfx33', 'cardfx34', 'cardfx35', 'raid', 'raid_mc', 'dungeon', 'dungeon_sfk', 'dungeon_sm', 'dungeon_wc', 'dungeon_scholo', 'strand', 'warsong', 'ai', 'matchresult', 'simcore', 'coach', 'online', 'tests'];   // wie bin/ruletests.js (Strand/Warsong/2-gegen-2-Tests)
 function loadEngine(full, extraCards = [], extraFx = []) {
     globalThis.window = globalThis; globalThis.alert = () => {};
     globalThis.localStorage = { getItem: () => null, setItem: () => {} };
-    const files = [...new Set([...CARD_FILES, ...extraCards, ...(full ? [...FX_FILES.slice(0, -3), ...extraFx, ...FX_FILES.slice(-3)] : [])])];   // eingebundene Sets nicht doppelt laden
+    const files = [...new Set([...CARD_FILES, ...extraCards, ...(full ? [...FX_FILES.slice(0, -5), ...extraFx, ...FX_FILES.slice(-5)] : [])])];   // eingebundene Sets nicht doppelt laden
     for (const f of files) vm.runInThisContext(fs.readFileSync(path.join(ROOT, 'js', f + '.js'), 'utf8'), { filename: f + '.js' });
 }
 
@@ -164,26 +168,26 @@ function cmdList() {
     console.log('vollständig vorhanden: ' + rows.filter(r => !r[1].miss.length).map(r => r[0]).join(', '));
 }
 // Kopfteil besteht nur aus Kosten/Klassen/Fraktion (Kopf wurde umbrochen)
-const headOnly = t => t.split(/,\s*/).map(x => x.trim()).filter(Boolean).every(x => /^(\d+(\+X)?|X|Alliance|Horde|Neutral|(Dr|Hu|Ma|Pa|Pr|Ro|Sh|Wa|Lo|Dk)+|Druid|Hunter|Mage|Paladin|Priest|Rogue|Shaman|Warlock|Warrior|Death Knight)$/.test(x));
+const headOnly = t => t.split(/,\s*/).map(x => x.trim()).filter(Boolean).every(x => /^(\d+(\+X)?|X|Alliance|Horde|Neutral|(Dr|Hu|Ma|Mo|Pa|Pr|Ro|Sh|Wa|Lo|Dk)+|Druid|Hunter|Mage|Monk|Paladin|Priest|Rogue|Shaman|Warlock|Warrior|Death Knight)$/.test(x));
 const normName = n => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase();
 
 // ---------------------------------------------------------------- Kartendaten erzeugen (Format wie js/cards12.js)
-const CLASS_NAMES = ['Death Knight', 'Druid', 'Hunter', 'Mage', 'Paladin', 'Priest', 'Rogue', 'Shaman', 'Warlock', 'Warrior'];
-const CL_ABBR = { 'Death Knight': 'Dk', Druid: 'Dr', Hunter: 'Hu', Mage: 'Ma', Paladin: 'Pa', Priest: 'Pr', Rogue: 'Ro', Shaman: 'Sh', Warlock: 'Lo', Warrior: 'Wa' };
+const CLASS_NAMES = ['Death Knight', 'Druid', 'Hunter', 'Mage', 'Monk', 'Paladin', 'Priest', 'Rogue', 'Shaman', 'Warlock', 'Warrior'];
+const CL_ABBR = { 'Death Knight': 'Dk', Druid: 'Dr', Hunter: 'Hu', Mage: 'Ma', Monk: 'Mo', Paladin: 'Pa', Priest: 'Pr', Rogue: 'Ro', Shaman: 'Sh', Warlock: 'Lo', Warrior: 'Wa' };
 const TALENTS = ['Arcane', 'Fire', 'Frost', 'Feral', 'Balance', 'Restoration', 'Beast Mastery', 'Marksmanship', 'Survival', 'Holy', 'Protection', 'Retribution', 'Discipline', 'Shadow',
     'Combat', 'Assassination', 'Subtlety', 'Elemental', 'Enhancement', 'Affliction', 'Demonology', 'Destruction', 'Arms', 'Fury', 'Blood', 'Unholy'];
-const RACES = ['Blood Elf', 'Night Elf', 'Draenei', 'Dwarf', 'Gnome', 'Human', 'Worgen', 'Goblin', 'Orc', 'Tauren', 'Troll', 'Undead'];
+const RACES = ['Blood Elf', 'Night Elf', 'Draenei', 'Dwarf', 'Gnome', 'Human', 'Worgen', 'Goblin', 'Pandaren', 'Orc', 'Tauren', 'Troll', 'Undead'];
 const DTS = ['Melee', 'Ranged', 'Arcane', 'Fire', 'Frost', 'Holy', 'Nature', 'Shadow'];
 const FACTIONS = ['Alliance', 'Horde', 'Neutral'];
 const J = v => JSON.stringify(v), Q1 = v => v === null || v === undefined ? 'null' : `'${String(v).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
 // Klassenliste "DrHuMa…" bzw. "Rogue" → 'Dr,Hu,Ma'
-const clsList = who => { const out = []; for (const w of who) { if (CL_ABBR[w]) out.push(CL_ABBR[w]); else if (/^(Dr|Hu|Ma|Pa|Pr|Ro|Sh|Wa|Lo|Dk)+$/.test(w)) out.push(...w.match(/../g)); } return out.join(','); };
+const clsList = who => { const out = []; for (const w of who) { if (CL_ABBR[w]) out.push(CL_ABBR[w]); else if (/^(Dr|Hu|Ma|Mo|Pa|Pr|Ro|Sh|Wa|Lo|Dk)+$/.test(w)) out.push(...w.match(/../g)); } return out.join(','); };
 const whoFaction = who => who.find(w => FACTIONS.includes(w)) || null;
 const whoClass = who => who.find(w => CLASS_NAMES.includes(w)) || null;
 const paras = t => t.split(/\s*<p>\s*/).map(x => x.trim()).filter(Boolean);
 const noRem = t => { let x = t, y; do { y = x; x = x.replace(/\s*\([^()]*\)/g, ''); } while (x !== y); return x.trim(); };
 // Schlüsselwort-Absätze ("Protector", "Protector, Assault 1, Mend 2", "Stealth (…)") → Flags der Kartendaten
-const KW_FLAGS = { 'Protector': 'protector', 'Ferocity': 'ferocity', 'Elusive': 'elusive', 'Stealth': 'stealth', 'Long-Range': 'longRange', 'Untargetable': 'untargetable', 'Smash': 'smash', 'Harmonize': 'harmonize', 'Conspicuous': 'conspicuous', 'Sentinel': 'sentinel', 'Spellshield': 'spellshield' };
+const KW_FLAGS = { 'Protector': 'protector', 'Ferocity': 'ferocity', 'Elusive': 'elusive', 'Stealth': 'stealth', 'Long-Range': 'longRange', 'Untargetable': 'untargetable', 'Smash': 'smash', 'Harmonize': 'harmonize', 'Conspicuous': 'conspicuous', 'Sentinel': 'sentinel', 'Spellshield': 'spellshield', 'Inner Peace': 'innerPeace' };   // Inner Peace: Set mists
 const KW_OTHER = ['Eternal', 'Enrage', 'Delve'];   // Schlüsselwörter ohne Datenflag (Verhalten in FX) – stören die Erkennung der übrigen nicht
 function kwFlags(text, ex) {
     for (const p of paras(text)) {
@@ -224,7 +228,7 @@ function genCard(e, id, setNo, codeEntry) {
         delete ex.scourge;
         src = `H(${id},${name},${m[6]},${Q1(m[3])},${Q1(m[1] ? 'Neutral' : fac || 'Neutral')},${Q1(m[4])},${J(text)}); Object.assign(CARDS[${id}],${extraSrc(head, m[1] ? { ...ex, scourge: true } : ex)});`;
         if (!m[1] && !fac) problems.push('Fraktion des Helden fehlt im Kopf');
-    } else if ((m = t.match(/^Hero—(.+?) (Death Knight|Druid|Hunter|Mage|Paladin|Priest|Rogue|Shaman|Warlock|Warrior), (\d+) Health$/))) {
+    } else if ((m = t.match(/^Hero—(.+?) (Death Knight|Druid|Hunter|Mage|Monk|Paladin|Priest|Rogue|Shaman|Warlock|Warrior), (\d+) Health$/))) {
         // Helden ab Elements (Card Reference 2013): ohne Talent und Berufe
         src = `H(${id},${name},${m[3]},${Q1(m[2])},${Q1(fac || 'Neutral')},null,${J(text)}); Object.assign(CARDS[${id}],${extraSrc(head, ex)});`;
         if (!fac) problems.push('Fraktion des Helden fehlt im Kopf');

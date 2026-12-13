@@ -98,11 +98,19 @@ const CHANGELOG = {
                        'First version: Heroes of Azeroth against the CPU'],
     ],
     days: [
+        ['2026-12-13', [
+            ["Karten-Fix: Expose Armor mit X = 0 (keine Combos im Friedhof) zerstört keine Rüstung mehr – vorher durfte man trotzdem ein Ziel wählen.",
+             "Card fix: Expose Armor with X = 0 (no Combos in your graveyard) no longer destroys an armor – you could pick a target anyway before."],
+            ["Klarere Abfragen: konkrete Fragen statt „Wähle ein Ziel!“ bzw. „Wähle“ bei vielen Karten (Innervate „Wer zieht?“, Atonement, Koth, Tremor Shock, Echo-Karten …), Deck-Suche und aufgedeckte Karten fragen „Welche Karte kommt auf die Hand?“; deutsche Reste im englischen Spiel übersetzt (Aimed Shot, Lynda Steele …).",
+             "Clearer prompts: concrete questions instead of „Choose a target!“ or „Choose“ for many cards (Innervate „Who draws?“, Atonement, Koth, Tremor Shock, Echo cards …), deck searches and revealed cards ask „Which card goes to your hand?“; German leftovers in the English game translated (Aimed Shot, Lynda Steele …)."],
+        ]],
         ['2026-12-12', [
             ["Spielfeld-Hintergrund ruhiger: etwas unschärfer und weniger farbig (auch auf der Seite am Zug), damit die Karten mehr hervortreten. Wird eine Karte gespielt, dunkelt der Hintergrund kurz um sie herum ab – ein kleines Spotlight.",
              "Calmer board background: a bit blurrier and less colourful (also on the side whose turn it is), so the cards stand out more. When a card is played, the background briefly darkens around it – a small spotlight."],
             ["Hauptmenü: „Spielen“ und „Roguelike“ ohne Untertitel; die Goldkante der Menüknöpfe läuft jetzt auch um die Pfeilspitze (war rechts abgeschnitten).",
              "Main menu: „Play“ and „Roguelike“ without subtitles; the gold edge of the menu buttons now runs around the arrow tip too (was cut off on the right)."],
+            ["Karten-Fix: +1/+1-Zähler zählen jetzt für ATK und Health – General Husam und Vorgo, Timewalker Stormlord starben vorher sofort als 0/0.",
+             "Card fix: +1/+1 counters now count towards ATK and Health – General Husam and Vorgo, Timewalker Stormlord used to die at once as 0/0."],
             ["Kurze Hinweise flach in der Mitte: Eine einfache Frage („Welchen Ally …?“) steht jetzt in einer Zeile mitten auf dem Feld, die Knöpfe direkt daneben – kurze Wege. Hinweise und Auswahlfenster leuchten dezent golden und blitzen beim Erscheinen kurz auf, damit der Blick sofort hingeht. Löst eine Gegnerkarte eine Frage an dich aus (Fel-Acid Breath, Piercing Howl …), ist sie klein daneben zu sehen.",
              "Short prompts flat in the middle: a simple question („Which ally …?“) now sits on one line in the middle of the board, with its buttons right next to it – short paths. Prompts and choice windows glow softly in gold and flash briefly when they appear, so your eye goes there at once. If an opponent's card asks you something (Fel-Acid Breath, Piercing Howl …), it is shown small next to the question."],
             ["Karten nie doppelt: Handkarten wählst du auf der Hand, Ressourcen direkt in der Ressourcenreihe (z. B. „eigene Ressource zerstören“) – beide leuchten. Mischt eine Abfrage Hand und Deck (Call of Yogg-Saron), zeigt das Fenster nur noch die Deck-Karten. Liar's Tongue Gloves: Wahl der Karte auf der Hand, Ansage, Tipp des Gegners und Aufdecken sehen beide Spieler.",
