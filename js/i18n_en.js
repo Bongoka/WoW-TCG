@@ -3098,6 +3098,9 @@ var I18N_EN = {
     "{0} kann das Spiel nicht verlassen (Will of the Forsaken).": "{0} can't leave play (Will of the Forsaken).",
     "{0} kann das Spiel nicht verlassen (Invincible).": "{0} can't leave play (Invincible).",
     "{0} geht auf die Hand zurück.": "{0} returns to hand.",
+    "Unvollständig: {0} Karten – manche Karten gibt es im Spiel noch nicht": "Incomplete: {0} cards – some cards are not in the game yet",
+    "⚠ Unvollständiges Deck ({0} Karten): {1} gibt es im Spiel noch nicht.": "⚠ Incomplete deck ({0} cards): {1} not in the game yet.",
+    "Unvollständig ({0} Karten) – diese Karten gibt es im Spiel noch nicht und fehlen im Deck: {1}": "Incomplete ({0} cards) – these cards are not in the game yet and are missing from the deck: {1}",
     "Noch nicht spielbar – diese Karten gibt es im Spiel noch nicht: {0}": "Not playable yet – these cards are not in the game yet: {0}",
     // Sets scourgewar, wrathgate, icecrown
     '2 unverhinderbarer Heiligschaden an jeden Gegner, der Schaden zugefügt hat': '2 unpreventable holy damage to each opponent that dealt damage',

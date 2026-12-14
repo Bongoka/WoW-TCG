@@ -123,6 +123,8 @@ const CHANGELOG = {
              "CPU: discard is valued much higher (each card in the opponent's hand about four times as much) – measured in self-play: the discard deck „shadow discard“ wins 48 % instead of 41 % with the fast CPU, other decks unchanged."],
             ["Karten-Fix: Gurok the Usurper, der einen anderen Gurok wählt, übernimmt nichts mehr (der hat keine Quest-Kräfte) – vorher konnte das die CPU-Suche abstürzen lassen.",
              "Card fix: Gurok the Usurper choosing another Gurok no longer copies anything (it has no quest powers) – this could crash the CPU search before."],
+            ["Turnier-Decks: neuer Ordner „Milan Classic 2026“ (Italien) mit den 11 Decklisten. Turnier-Decks mit Karten, die es im Spiel noch nicht gibt, sind jetzt ohne diese Karten spielbar und mit ⚠ markiert (gesperrt nur noch, wenn der Held fehlt).",
+             "Tournament decks: new folder „Milan Classic 2026“ (Italy) with its 11 decklists. Tournament decks with cards not yet in the game are now playable without those cards and marked with ⚠ (locked only if the hero is missing)."],
             ["Karten-Fix: Expose Armor mit X = 0 (keine Combos im Friedhof) zerstört keine Rüstung mehr – vorher durfte man trotzdem ein Ziel wählen.",
              "Card fix: Expose Armor with X = 0 (no Combos in your graveyard) no longer destroys an armor – you could pick a target anyway before."],
             ["Klarere Abfragen: konkrete Fragen statt „Wähle ein Ziel!“ bzw. „Wähle“ bei vielen Karten (Innervate „Wer zieht?“, Atonement, Koth, Tremor Shock, Echo-Karten …), Deck-Suche und aufgedeckte Karten fragen „Welche Karte kommt auf die Hand?“; deutsche Reste im englischen Spiel übersetzt (Aimed Shot, Lynda Steele …).",

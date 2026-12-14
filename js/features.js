@@ -1557,8 +1557,9 @@ function tourneyMeta(i) {
     const hl = text.match(/^(?:hero|held)\s*:?\s*(.+)$/im);
     const w = head && head[3].match(/World Championship\s+(.+?),\s*(.+?)\s+(\d{4})/);
     const worlds = w && typeof WORLDS !== 'undefined' ? WORLDS.find(e => e.year === +w[3]) : null;
+    const ev = !worlds && head && typeof TOURNEY_EVENTS !== 'undefined' ? TOURNEY_EVENTS.find(e => head[3].includes(e.match)) : null;   // weiteres Turnier (kein Worlds) mit eigenem Ordner
     return { text, place: head ? +head[1] : 99, to: th ? th.to : 0, label: th ? th.label : '', player: head ? head[2].trim() : '', event: head ? head[3].trim() : '', hero: hl ? hl[1].trim() : '',
-        folder: worlds ? 'worlds' + worlds.year : head && /^DMF/.test(head[3]) ? 'dmf' : 'other', worlds };
+        folder: worlds ? 'worlds' + worlds.year : ev ? ev.key : head && /^DMF/.test(head[3]) ? 'dmf' : 'other', worlds, ev };
 }
 function importTourneyDecks() {
     if (typeof TOURNEY_DECKS === 'undefined') return;
@@ -1581,14 +1582,22 @@ function importTourneyDecks() {
             // Platzierung korrigiert (Kopfzeile geändert): Name des übernommenen Decks nachziehen, solange er noch der alte Turnier-Name ist
             if (d && head && /^(Platz|Place) [0-9?–-]+ · /.test(d.name)) d.name = tourneyName(head);
             if (d && rev < REV && hero && d.hero === hero.id && r.cards.length > d.cards.length && d.cards.every(c => r.cards.includes(c))) d.cards = r.cards;
+            // Unvollständig übernommen (Karten fehlten im Spiel): neu dazugekommene Karten nachtragen, solange das Deck nicht selbst geändert wurde
+            if (d && d.miss) {
+                const miss = tourneyMissing(text);
+                if (miss.length < d.miss.length && hero && d.hero === hero.id && r.cards.length > d.cards.length && d.cards.every(c => r.cards.includes(c))) d.cards = r.cards;
+                if (miss.length) d.miss = miss; else delete d.miss;
+            }
             return;
         }
-        // Listen mit Karten, die es im Spiel noch nicht gibt, werden erst übernommen, wenn alle Karten da sind
-        if (!hero || !r.cards.length || tourneyMissing(text).length) return;
+        // Listen mit Karten, die es im Spiel noch nicht gibt: ohne diese Karten übernehmen und als unvollständig markieren (miss);
+        // fehlt der Held selbst, bleibt die Liste gesperrt
+        if (!hero || !r.cards.length) return;
+        const miss = tourneyMissing(text);
         done.push(i + 1);
         const name = head ? tourneyName(head) : `Turnier-Deck ${i + 1}`;
         if (list.some(d => d.name === name)) return;
-        list.push({ id, hero: hero.id, faction: hero.faction, class: hero.class, name, cards: r.cards });
+        list.push({ id, hero: hero.id, faction: hero.faction, class: hero.class, name, cards: r.cards, ...(miss.length ? { miss } : {}) });
     });
     if (saveCustomDecks(list)) try { localStorage.setItem(TOURNEY_KEY, JSON.stringify(done)); localStorage.setItem(TOURNEY_KEY + '_rev', String(REV)); localStorage.removeItem('wow_tcg_tourney_imported_v1'); } catch (e) {}
 }
@@ -1651,6 +1660,7 @@ function deckBoxHTML(deck, size = '') {                                      // 
 const isTourneyDeck = d => String(d.id).startsWith('custom_tourney_');
 // Kleine Landesflagge (SVG) für die Worlds-Ordner; unbekannte Länder ohne Flagge
 const WORLDS_FLAGS = {
+    Italy: '<rect width="19" height="10" fill="#fff"/><rect width="6.33" height="10" fill="#009246"/><rect x="12.67" width="6.33" height="10" fill="#ce2b37"/>',
     France: '<rect width="19" height="10" fill="#fff"/><rect width="6.33" height="10" fill="#002395"/><rect x="12.67" width="6.33" height="10" fill="#ed2939"/>',
     USA: '<rect width="19" height="10" fill="#b22234"/><path d="M0 1.154h19M0 2.692h19M0 4.231h19M0 5.769h19M0 7.308h19M0 8.846h19" stroke="#fff" stroke-width=".77"/>'
         + '<rect width="7.6" height="5.385" fill="#3c3b6e"/><g fill="#fff">' + [0, 1, 2, 3].map(r => [0, 1, 2, 3, 4].map(c => `<circle cx="${.8 + c * 1.5 + (r % 2) * .75}" cy="${.75 + r * 1.3}" r=".32"/>`).join('')).join('') + '</g>',
@@ -1677,7 +1687,7 @@ function deckPreview(deck, tile) {
     }
     const hero = CARDS[deck.hero];
     DB_TYPES.find(t => t.k === 'Ally').color = hero && hero.faction === 'Horde' ? '#c41e2a' : '#1c78b4';    // Ally-Farbe nach Fraktion (wie renderDBDeck)
-    box.innerHTML = ``
+    box.innerHTML = (deck.miss && deck.miss.length ? `<div class="dp-locked">⚠ ${esc(tr`Unvollständig (${deck.cards.length} Karten) – diese Karten gibt es im Spiel noch nicht und fehlen im Deck: ${deck.miss.join(', ')}`)}</div>` : '')
         + `<div class="db-stats"><div class="db-stat-cols"><div class="db-curve-box"><div class="db-curve"></div></div>`
         + `<div class="db-types-box"><div class="db-typebar"></div><div class="db-typelegend"></div></div></div></div>`
         + `<div class="db-deck-list" id="dp-cards"></div>`;
@@ -1746,10 +1756,14 @@ function openDeckOverview(opts = {}) {
         const parts = deck.name.split(' · ');
         const title = parts.length > 2 ? parts.slice(0, 2).join(' · ') : deck.name, event = parts.length > 2 ? parts.slice(2).join(' · ') : '';
         el.innerHTML = deckBoxHTML(deck) + `<div class="deck-tile-name" title="${esc(deck.name)}">${esc(title)}</div>`
-            + `<div class="deck-tile-sub">${esc((folder ? '' : event) || (hero ? hero.name : ''))}</div>`;   // im Ordner: Held statt Turnier
+            + `<div class="deck-tile-sub">${esc((folder ? '' : event) || (hero ? hero.name : ''))}</div>`   // im Ordner: Held statt Turnier
+            + (deck.miss && deck.miss.length ? `<span class="deck-lock" title="${esc(tr`Unvollständig: ${deck.cards.length} Karten – manche Karten gibt es im Spiel noch nicht`)}">⚠</span>` : '');
         el.dataset.q = `${deck.name} ${hero ? hero.name : ''} ${deck.class || ''}`.toLowerCase();
         el.onmouseenter = () => deckPreview(deck, el);
-        el.onclick = () => choose(el, () => { if (pick) pick(deck); else openDeckBuilder(deck); });
+        el.onclick = () => {
+            if (deck.miss && deck.miss.length) showToast(tr`⚠ Unvollständiges Deck (${deck.cards.length} Karten): ${deck.miss.join(', ')} gibt es im Spiel noch nicht.`, false, 3500);
+            choose(el, () => { if (pick) pick(deck); else openDeckBuilder(deck); });
+        };
         return el;
     };
     const pv = document.getElementById('deck-preview'); delete pv.dataset.id;
@@ -1759,7 +1773,7 @@ function openDeckOverview(opts = {}) {
     // Turnier-Decks in Ordnern (je World Championship einer, Darkmoon Faire zusammen): übernommene Decks aus "Deine Decks",
     // dazu gesperrt die Listen, deren Karten es im Spiel noch nicht gibt
     const folders = {};
-    const addTo = (m, deck) => (folders[m.folder] = folders[m.folder] || { key: m.folder, worlds: m.worlds, decks: [] }).decks.push({ deck, m });
+    const addTo = (m, deck) => (folders[m.folder] = folders[m.folder] || { key: m.folder, worlds: m.worlds, ev: m.ev, decks: [] }).decks.push({ deck, m });
     decks.filter(isTourneyDeck).forEach(d => { const i = +String(d.id).replace('custom_tourney_', '') - 1; addTo(tourneyMeta(i), d); });
     if (typeof TOURNEY_DECKS !== 'undefined') TOURNEY_DECKS.forEach((text, i) => {
         const m = tourneyMeta(i), miss = tourneyMissing(text);
@@ -1767,7 +1781,7 @@ function openDeckOverview(opts = {}) {
         const hc = Object.values(CARDS).find(c => c.type === 'Hero' && c.name === m.hero), hi = hc ? [hc.faction, hc.class] : (typeof TOURNEY_HEROES !== 'undefined' && TOURNEY_HEROES[m.hero]) || [];
         addTo(m, { id: `locked_tourney_${i + 1}`, locked: true, miss, text, hero: hc ? hc.id : null, heroName: m.hero, faction: hi[0], class: hi[1], name: tr`Platz ${m.label} · ${m.player} · ${m.event}` });
     });
-    const rank = f => f.worlds ? -f.worlds.year : f.key === 'dmf' ? 0 : 1;                  // Worlds (neueste zuerst), dann Darkmoon Faire
+    const rank = f => f.worlds ? -f.worlds.year : f.key === 'dmf' ? 0 : f.ev ? 2 + f.ev.year / 1e4 : 1;   // Worlds (neueste zuerst), Darkmoon Faire, weitere Turniere ganz am Ende
     const order = Object.values(folders).sort((a, b) => rank(a) - rank(b));
     order.forEach(f => f.decks.sort((a, b) => a.m.place - b.m.place));
     const cur = opts.current && order.find(f => f.decks.some(x => x.deck.id === opts.current));
@@ -1823,14 +1837,15 @@ function openDeckOverview(opts = {}) {
     // Ordner-Kachel: Mappe mit Worlds-Emblem und Jahr, darunter Stadt und Flagge
     const folderTile = (f) => {
         const el = document.createElement('div'); el.className = 'deck-tile folder' + (f.worlds ? ' worlds' : '');
-        const w = f.worlds, n = f.decks.length;
-        const face = w ? `<img class="wfold-logo" src="icons/worlds_logo.png" alt=""><span class="wfold-year">${w.year}</span>`
+        const w = f.worlds, ev = f.ev, n = f.decks.length;
+        const face = ev ? `<span class="wfold-text">${esc(ev.name)}<br>${ev.year}</span>` : w ? `<img class="wfold-logo" src="icons/worlds_logo.png" alt=""><span class="wfold-year">${w.year}</span>`
             : `<span class="wfold-text">${f.key === 'dmf' ? 'Darkmoon<br>Faire' : esc(tr('Turnier'))}</span>`;
         el.innerHTML = `<div class="wfold"><div class="wfold-back"></div><div class="wfold-papers"><i></i><i></i><i></i></div><div class="wfold-front">${face}</div></div>`
-            + (w ? `<div class="deck-tile-name">${worldsFlag(w.country)}${esc(w.city)}, ${esc(w.country)}</div><div class="deck-tile-sub">World Championship · ${tr`${n} Decks`}</div>`
+            + (ev ? `<div class="deck-tile-name">${worldsFlag(ev.country)}${esc(ev.city)}, ${esc(ev.country)}</div><div class="deck-tile-sub">${esc(ev.name)} · ${tr`${n} Decks`}</div>`
+               : w ? `<div class="deck-tile-name">${worldsFlag(w.country)}${esc(w.city)}, ${esc(w.country)}</div><div class="deck-tile-sub">World Championship · ${tr`${n} Decks`}</div>`
                  : `<div class="deck-tile-name">${f.key === 'dmf' ? 'Darkmoon Faire' : esc(tr('Weitere Turnier-Decks'))}</div><div class="deck-tile-sub">${tr`${n} Decks`}</div>`);
         el.dataset.q = f.decks.map(x => `${x.deck.name} ${x.deck.heroName || (CARDS[x.deck.hero] || {}).name || ''} ${x.deck.class || ''}`).join(' ').toLowerCase()
-            + (w ? ` worlds world championship ${w.year} ${w.city} ${w.country}` : ' darkmoon faire dmf').toLowerCase();
+            + (ev ? ` ${ev.name} ${ev.year} ${ev.city} ${ev.country}` : w ? ` worlds world championship ${w.year} ${w.city} ${w.country}` : ' darkmoon faire dmf').toLowerCase();
         el.onclick = () => { if (typeof sfx !== 'undefined') sfx.play('click'); folder = f.key; render(); };
         return el;
     };
@@ -1913,6 +1928,7 @@ function openDeckOverview(opts = {}) {
             const w = f.worlds, hd = document.createElement('div'); hd.className = 'deck-folder-head' + (w ? ' worlds' : '');
             hd.innerHTML = `<button class="deck-folder-back">‹ ${esc(tr('Zurück'))}</button>`
                 + (w ? `<img class="dfh-text" src="icons/worlds_text.png" alt="World Championship"><div class="dfh-info"><span class="dfh-year">${w.year}</span><span class="dfh-place">${worldsFlag(w.country)}${esc(w.city)}, ${esc(w.country)}</span><span class="dfh-sub">Top 8</span></div>`
+                     : f.ev ? `<div class="dfh-info"><span class="dfh-year dfh-name">${esc(f.ev.name)} ${f.ev.year}</span><span class="dfh-place">${worldsFlag(f.ev.country)}${esc(f.ev.city)}, ${esc(f.ev.country)}</span></div>`
                      : `<div class="dfh-info"><span class="dfh-year dfh-name">${f.key === 'dmf' ? 'Darkmoon Faire' : esc(tr('Weitere Turnier-Decks'))}</span><span class="dfh-sub">2006 – 2007</span></div>`);
             hd.querySelector('button').onclick = () => { folder = null; render(); };
             grid.appendChild(hd);
@@ -2279,7 +2295,7 @@ function drShortKeys() {
 }
 // Turnier-Decks (js/tourneydecks.js) für die Simulation: direkt aus den Listen, unabhängig von "Deine Decks"
 function tourneySimDecks() {
-    const shortEvent = e => e.replace(/World Championship[^,]*, [^0-9]*(\d{4})/, 'Worlds $1').replace(/DMF: ([^,]+), [^0-9]*(\d{4})/, 'DMF $1 $2');
+    const shortEvent = e => e.replace(/World Championship[^,]*, [^0-9]*(\d{4})/, 'Worlds $1').replace(/DMF: ([^,]+), [^0-9]*(\d{4})/, 'DMF $1 $2').replace(/^([A-Za-z]+) Classic, [^0-9]*(\d{4})/, '$1 $2');
     return TOURNEY_DECKS.map((text, i) => {
         const th = tourneyHead(text), head = th && [null, th.label, th.player, th.event];
         const r = dbParseList(text, null), hero = CARDS[r.heroId];

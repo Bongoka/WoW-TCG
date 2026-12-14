@@ -986,6 +986,246 @@ Hero: Loraala the Frigid
 2 Finkle Einhorn, At Your Service!
 4 Burly Berta
 4 Wanton Warlord`,
+// --- Milan Classic 2026 (Italien, kein Worlds-Turnier; 11 Listen in Platz-Reihenfolge), Quelle: wowtcgreborn.com/2026-may-milan-classic ---
+`#1 Zacaria Minola, Milan Classic, Italy 2026
+Hero: Cerripha Sunstreak
+1 Kil'jaeden the Deceiver
+4 The Taste of Arcana
+4 Spell Suppression
+1 Boundless Magic
+4 Nether Fracture
+1 Tuskarr Kite
+3 Combustion
+3 Secrets of the Ages
+4 Mulgore Guardian
+4 Chuho Dawnchaser
+4 Kahul the Sunseer
+3 Daedak the Graveborne
+2 Sixto the Earth-Blessed
+4 Cairne, Earthmother's Chosen
+2 Miniature Voodoo Mask
+3 Shadowfang Keep
+3 A Question of Gluttony
+3 What is Worth Fighting For
+3 All Things in Good Time
+2 Rituals of Power
+2 Solanian's Belongings
+// Side deck: 3 Silvermoon City, 1 Miniature Voodoo Mask, 1 Blue Suede Shoes, 1 Engulfing Blaze, 1 Combustion, 1 Nether Fissure, 1 Battle Mage's Baton, 1 The Abominable Greench`,
+`#2 Emanuele Lolla, Milan Classic, Italy 2026
+Hero: Deacon Marcus Hallow
+4 Splintered Thought
+4 Shadow Word: Despair
+3 Mist of Corrosion
+4 Redeeming Dispel
+4 Devouring Plague
+3 Equalize
+4 Ruby Stalker
+4 Burly Berta
+4 Mikael the Blunt
+4 Shadowy Apparition
+3 Archdruid Fandral Staghelm
+3 Shadowseer Calista
+3 Belthira the Black Thorn
+2 Eye of the Storm
+4 The Ichor of Undeath
+4 The Essence of Enmity
+3 Mystery Goo
+// Side deck: 1 Mist of Corrosion, 1 Equalize, 3 Jeishal, 2 Shanla, Herald of the Faith, 1 Belthira the Black Thorn, 2 Finkle Einhorn, At Your Service!`,
+`#3 Edoardo Sandon, Milan Classic, Italy 2026
+Hero: Yrdalynn, Mage Hunter Ascendant
+4 Kalecgos
+4 Eagle Sight
+4 Glaciate
+4 Hunting Preparations
+4 Mana Gem
+4 Planned Assault
+4 Spark of Brilliance
+4 Track into the Mists
+3 Forgotten Secrets
+2 Boundless Magic
+2 Rain of Arrows
+4 Sudden Shot
+2 Bear Trap
+3 Eye of the Storm
+4 Seeds of their Demise
+4 Forces of Jaedenar
+4 A Question of Gluttony
+// Side deck: 2 Spell Suppression, 2 Fizzle, 3 Explosive Trap, 2 Gloves of Unerring Aim, 1 Forgotten Vulnerability`,
+`#4 Federico Zermian, Milan Classic, Italy 2026
+Hero: Souldrinker Bogmara
+3 Life Tap
+4 Lesson of the Nether
+4 Feldrake
+4 Bloodsoul
+4 Onnekra Bloodfang
+3 Rosalyne von Erantor
+4 Bazul, Herald of the Fel
+4 Dagax the Butcher
+4 Takara, Timewalker Warlord
+4 Twilight Vanquisher Knolan
+4 Cairne, Earthmother's Chosen
+3 Miniature Voodoo Mask
+4 Bottled Void
+4 Akama's Promise
+4 Orders From Lady Vashj
+3 Finkle Einhorn, At Your Service!
+// Side deck: 4 The Promises of Darkness, 3 Skumm Bag'go, 2 Talisman of the Horde, 1 Miniature Voodoo Mask`,
+`#5 Omar Ruoti, Milan Classic, Italy 2026
+Hero: Tyrus Blackhorn
+1 Kil'jaeden the Deceiver
+3 The Promises of Darkness
+4 Eye of Kilrogg
+3 Fel Blaze
+3 Banish to the Nether
+3 Unholy Power
+2 Legacy of Betrayal
+1 Shroud of the Nethermancer
+4 Jadefire Scout
+4 Bazul, Herald of the Fel
+3 Maazhum
+3 Prince Xavalis
+3 Warbringer Arix'amal
+3 Doom Commander Zaakuul
+2 Zalekor the Ferocious
+1 Archimonde, Hand of Sargeras
+1 Vylokx
+2 Bottled Void
+4 If You're Not Against Us . . .
+4 What Illidan Wants, Illidan Gets . . .
+3 Dreadsteed of Xoroth
+3 You Are Rakh'likh, Demon
+// Side deck: 3 Suspended Curse, 1 Banish to the Nether, 2 Demonic Torrent, 1 Legacy of Betrayal, 3 Amulet of Spell Shield`,
+`#6 Giommaria Carboni, Milan Classic, Italy 2026
+Hero: Anaka the Light's Bulwark
+4 Holy Shock
+3 Sacred Purification
+3 Hammer of Justice
+3 Penance
+3 Burly Berta
+3 Chipper Ironbane
+3 Mikael the Blunt
+3 Adam Eternum
+3 Flint Shadowmore
+3 Parvink
+3 Myriam Starcaller
+2 Edwin VanCleef
+3 Weldon Barov
+2 Muradin Bronzebeard
+2 Pappy Ironbane
+3 Vindicator's Brand
+2 Shadowmourne
+3 Eye of the Storm
+3 A Question of Gluttony
+3 The Defias Brotherhood
+3 Rescue the Survivors!
+// Side deck: 3 Naisha, 3 Netherbane, 4 Band of the Inevitable`,
+`#7 Alessio Venturini, Milan Classic, Italy 2026
+Hero: Drazul the Molten
+4 The Taste of Arcana
+4 Spell Suppression
+3 Fire Blast
+4 Ice Barrier
+4 Nether Fracture
+4 Infinite Brilliance
+4 Kino the Cold
+3 Skumm Bag'go
+4 Lordann the Bloodreaver
+4 Baxtan, Herald of the Flame
+4 Daedak the Graveborne
+4 Mazu'kon
+3 Cairne, Earthmother's Chosen
+4 If You're Not Against Us . . .
+4 A Question of Gluttony
+3 The Culmination of Our Efforts
+// Side deck: 4 Arcane Breach, 2 Vuz'din, 4 Munkin Blackfist`,
+`#8 Danny Martucci, Milan Classic, Italy 2026
+Hero: Jasani, Shrine Keeper
+2 Thrall the Earth-Warder
+3 Avatar of the Wild
+4 Hibernate
+4 Snipe
+4 Starshot
+3 Natural Repossession
+4 Explosive Trap
+4 Innervate
+4 Hurricane
+2 Legacy of the Legion
+2 Utopia
+4 Yertle
+3 Boots of the Whirling Mist
+2 Seth's Graphite Fishing Pole
+3 Eye of the Storm
+4 Zapped Giants
+4 No Mere Dream
+4 A Question of Gluttony
+// Side deck: 2 Spoils of the Hunt, 1 Natural Repossession, 3 Commander Ulthok, 2 Gnash, 2 Taretha's Diversion`,
+`#9 Oscar Santaterra, Milan Classic, Italy 2026
+Hero: Souldrinker Bogmara
+3 Life Tap
+4 Lesson of the Nether
+4 Feldrake
+4 Bloodsoul
+4 Onnekra Bloodfang
+3 Rosalyne von Erantor
+4 Bazul, Herald of the Fel
+4 Dagax the Butcher
+4 Takara, Timewalker Warlord
+4 Twilight Vanquisher Knolan
+4 Cairne, Earthmother's Chosen
+3 Miniature Voodoo Mask
+4 Bottled Void
+4 Akama's Promise
+4 Orders From Lady Vashj
+3 Finkle Einhorn, At Your Service!
+// Side deck: 4 The Promises of Darkness, 3 Skumm Bag'go, 1 Miniature Voodoo Mask, 2 Talisman of the Horde`,
+`#10 Simone D'Alessandro, Milan Classic, Italy 2026
+Hero: Xerandaal, Shade Servitor
+4 Mind Spike
+3 Leap of Faith
+2 Dispersion
+1 Tithe
+1 Mind Melt
+4 Insanity
+4 Legacy of the Horde
+1 Gathering of Wits
+1 Druid of the Talon
+4 Great Elekk
+2 Emerald Lifewarden
+4 Valeera
+1 Alana the Hopebringer
+2 Arcanium Signet Bands
+4 Tihan, Scepter of the Sleeping Emperor
+4 Seeds of Their Demise
+4 Capture a Mine
+4 Concerted Efforts
+4 A Rare Bean
+2 Proving Grounds
+4 What is Worth Fighting For
+// Side deck: 3 Dispel Magic, 2 Dispersion, 2 Tithe, 3 Miniature Voodoo Mask`,
+`#11 Filippo Andrea D'Angelo, Milan Classic, Italy 2026
+Hero: Eadric the Pure
+// Hinweis des Veranstalters: Stormwind City ist mit Eadric the Pure nicht legal
+3 Guardian of the Light
+4 Lesson of the Divine
+1 Blessing of Kings
+4 Veteran Crusader Aliocha Segard
+2 Bernard, Zealot of the Light
+4 Sister Colleen Tulley
+4 Father Gustav
+2 Eris Havenfire
+3 Flint Shadowmore
+3 Aurius
+3 Crusade Engineer Spitzpatrick
+2 High Commander Halford Wyrmbane
+3 Weldon Barov
+3 Crusade Commander Entari
+2 Pappy Ironbane
+4 Doomhammer
+4 Stormwind City
+4 Tirion's Gambit
+4 Uncatalogued Species
+2 Taretha's Diversion
+// Side deck: 2 Highlord Tirion Fordring, 3 Sacred Purification, 2 Penance, 3 Band of the Inevitable`,
 ];
 
 // World Championships als Ordner in der Deck-Übersicht (features.js): Decks gehören über ihre Kopfzeile
@@ -995,6 +1235,10 @@ const WORLDS = [
     { year: 2008, city: 'Paris', country: 'France' },
     { year: 2009, city: 'Austin', country: 'USA' },
     { year: 2010, city: 'Indianapolis', country: 'USA' },
+];
+// Weitere Turniere (keine World Championship) als eigene Ordner: Decks gehören über ihre Kopfzeile ("…, <match> …") dazu
+const TOURNEY_EVENTS = [
+    { key: "milan2026", match: "Milan Classic", name: "Milan Classic", year: 2026, city: "Milan", country: "Italy" },
 ];
 // Helden der Listen, deren Set im Spiel noch fehlt: Fraktion und Klasse für die (gesperrte) Deck-Box
 const TOURNEY_HEROES = {
