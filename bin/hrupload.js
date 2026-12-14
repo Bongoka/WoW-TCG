@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// High-Res-Zoom: lädt die Ordner "cards/<set> big" (1432 px: normal, Extended Art, Heldenrückseite) in den R2-Bucket
-// wowtcg-hr (Schlüssel "<set> big/<Datei>"); die Pages-Funktion server/pages/functions/hr/[[path]].js liefert sie unter
+// High-Res-Zoom: lädt die Ordner "cards/<set> big" (1432 px: normal, Extended Art, Heldenrückseite) sowie "<set> small" und "<set>"
+// in den R2-Bucket wowtcg-hr (Schlüssel "<Ordner>/<Datei>"); die Pages-Funktion server/pages/functions/hr/[[path]].js liefert sie unter
 // https://wowtcg.pages.dev/hr/… aus. Nur neue oder geänderte Dateien (Merker ../wowtcg-hr-uploaded.json: Größe + Zeit).
 //   node bin/hrupload.js           hochladen (wird von bin/cfdeploy.js aufgerufen)
 //   node bin/hrupload.js --dry     nur zählen
@@ -12,7 +12,8 @@ const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0,
 process.chdir(ROOT);
 let done = {}; try { if (!process.argv.includes('--all')) done = JSON.parse(fs.readFileSync(STATE, 'utf8')); } catch (e) {}
 const todo = [];
-for (const d of fs.readdirSync('cards').filter(d => / big$/.test(d)).sort())
+// Dazu "<set> small" und "<set>" (bearbeitet, ohne Scans) für Hand/Spielfeld im Stil des HD-Zooms (main.js hrStyleCandidates)
+for (const d of fs.readdirSync('cards').filter(d => !/ scans( small)?$/.test(d) && fs.statSync(`cards/${d}`).isDirectory()).sort())
     for (const f of fs.readdirSync(`cards/${d}`)) {
         if (!f.endsWith('.webp')) continue;
         const key = `${d}/${f}`, st = fs.statSync(`cards/${key}`), sig = `${st.size}:${Math.round(st.mtimeMs)}`;

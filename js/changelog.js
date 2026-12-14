@@ -98,6 +98,10 @@ const CHANGELOG = {
                        'First version: Heroes of Azeroth against the CPU'],
     ],
     days: [
+        ['2026-12-15', [
+            ["Neu: Bildstil für Hand und Spielfeld (Optionen → Darstellung → Hand & Spielfeld): Scan, Normal oder Extended Art, unabhängig vom HD-Zoom – jetzt auch online",
+              "New: image style for hand and board (Options → Display → Hand & board): scan, normal or extended art, separate from the HD zoom – now online too"],
+        ]],
         ['2026-12-14', [
             ["CPU bei Barak the Shamed: bietet weniger vorhersehbar (ihr Gebot schwankt) und setzt viel Leben auf Barak, wenn sie im nächsten Zug ohnehin verlieren würde.",
               "CPU with Barak the Shamed: bids less predictably (its bid varies) and stakes a lot of health on Barak when it would lose next turn anyway."],

@@ -6276,6 +6276,8 @@ var I18N_EN = {
     "HD-Zoom": "HD zoom",
     "Zoom-Karte in 1432 px (ca. 300 KB). Ohne HD-Bild bleibt das bisherige.": "Zoomed card in 1432 px (about 300 KB). Cards without an HD image keep the current one.",
     "Scan": "Scan",
+    "Hand & Spielfeld": "Hand & board",
+    "Kartenbilder auf der Hand und dem Spielfeld.": "Card images in hand and on the board.",
     "Scan · 745 px": "Scan · 745 px",
     "Bisheriges Bild": "Current image",
     "nicht verfügbar": "not available",

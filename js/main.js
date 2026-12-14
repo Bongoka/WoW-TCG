@@ -123,6 +123,25 @@ function hrCandidates(id, variant = imgHr(), back = false) {
     if (hrHas(dir, num, 'n')) out.push(f(''));
     return out.filter(u => !IMG_BAD.has(imgKey404(u)));
 }
+// Bildstil für Hand und Spielfeld (Optionen → Darstellung, getrennt vom HD-Zoom, Nutzer 15.12.2026): 'nr' normales bearbeitetes Bild, 'ea' Extended Art
+// (ohne EA: normales Bild), statt der Scans. Online liegen "<set> small" (358 px) und "<set>" (716 px) dafür ebenfalls im R2-Bucket
+// (bin/hrupload.js, Index IMG_HR[Ordner].s… / .m…); lokal die Ordner selbst. q: Qualitätsstufe, back: Heldenrückseite.
+// Liefert [] bei 'off' – dann wie bisher (Scans bzw. Kartenbilder-Einstellung).
+const IMG_FIELD_KEY = 'wow_tcg_img_field';
+const imgField = () => { try { const v = localStorage.getItem(IMG_FIELD_KEY); return v === 'ea' || v === 'nr' ? v : 'off'; } catch (e) { return 'off'; } };
+function hrStyleCandidates(id, q, back = false) {
+    const variant = imgField(), cd = CARDS[id];
+    if (variant === 'off' || !cd || cd.isToken || TOKEN_IMG[id]) return [];
+    const si = SET_IMG[cd.set || 1]; if (!si) return [];
+    const [dir] = si, num = cd.set ? cd.num : id, base = cardImgBase(cd);
+    const kinds = back ? ['b'] : variant === 'ea' && cd.type !== 'Hero' ? ['ea', 'n'] : ['n'];
+    const SUF = { n: '', ea: IMG_SUF['-EA'], b: IMG_SUF['-Back'] };
+    const online = typeof IMG_HR !== 'undefined', root = online ? IMG_HR_BASE : 'cards/';
+    const sizes = { small: [' small', ''], norm: ['', ' small'], big: online ? ['', ' small'] : [' big', '', ' small'] }[q] || ['', ' small'];
+    const has = (sz, k) => online ? hrHas(dir, num, (sz === ' small' ? 's' : sz === ' big' ? '' : 'm') + k)
+        : !IMG_DIR_MISSING.has(dir + sz) && (k !== 'ea' || hasEA(dir, num));
+    return sizes.flatMap(sz => kinds.filter(k => has(sz, k)).map(k => encodeURI(`${root}${dir}${sz}/${base}${SUF[k]}.webp`)));
+}
 // Cloudflare: IMG_V (js/imgindex.js von bin/cfdeploy.js) hängt ?v= an Karten-/Token-Bilder. Pages lieferte fehlende Dateien als
 // index.html mit Status 200 und 30 Tagen Cache – ein vor dem Hochladen angefragtes Bild blieb im Browser so kaputt; neue Nummer = neue Adresse.
 const imgV = u => typeof IMG_V !== 'undefined' && IMG_V && u && !u.includes('?') ? `${u}?v=${IMG_V}` : u;
@@ -148,6 +167,12 @@ function imageCandidatesRaw(id, mode = 'ea', q) {
     const sc = (folder, back) => IMG_DIR_MISSING.has(`${dir} ${folder}`) ? [] : [encodeURI(`cards/${dir} ${folder}/${base}${back ? IMG_SUF['-Back'] : ''}.webp`)];
     const scans = back => q === 'small' ? [...sc('scans small', back), ...sc('scans', back)] : [...sc('scans', back), ...sc('scans small', back)];   // Scans: nur klein und normal
     if (mode === 'eaCard') return [...at(['-EA', '']), ...scans(false), ...old];
+    // Hand/Spielfeld im gewählten Bildstil (hrStyleCandidates); dahinter die bisherige Reihe als Ersatz
+    const hs = mode === 'ea' || mode === 'back' ? hrStyleCandidates(id, q, mode === 'back') : [];
+    if (hs.length) return [...hs, ...imageCandidatesRawBase(id, mode, q, cd, at, scans, old)];
+    return imageCandidatesRawBase(id, mode, q, cd, at, scans, old);
+}
+function imageCandidatesRawBase(id, mode, q, cd, at, scans, old) {
     if (useScans()) {
         const back = mode === 'back';                                                          // ohne Scan: bearbeitetes Bild
         return [...scans(back), ...(back ? at(['-Back']) : []), ...at(['']), ...old];

@@ -66,27 +66,33 @@ for (const d of dirs) if (!/ scans( small)?$/.test(d))
     for (const f of fs.readdirSync('cards/' + d)) if (f.endsWith('.webp') && !prefixes.some(p => f.startsWith(p))) { put(`cards/${d}/${f}`); extra.push(`${d}/${f}`); }
 // 2b. High-Res-Zoom (Optionen): "<set> big" (1432 px, Extended Art + normal + Heldenrückseite) liegt nicht auf Pages (Datei-Limit),
 //     sondern im R2-Bucket wowtcg-hr (bin/hrupload.js, ausgeliefert unter /hr/ von server/pages/functions/hr). Hier nur der
-//     Index IMG_HR[Ordner] = { n, ea, b } (Kartennummern) – nicht in IMG_DIRS, sonst nähmen Hand/Spielfeld sie als Ersatz
+//     Index IMG_HR[Ordner] = { n, ea, b, sn, sea, sb, mn, mea, mb } (Kartennummern) – nicht in IMG_DIRS, sonst nähmen Hand/Spielfeld sie als Ersatz
 const ranges = nums => { const a = [...new Set(nums)].sort((x, y) => x - y), out = [];
     for (let i = 0; i < a.length; i++) { let j = i; while (j + 1 < a.length && a[j + 1] === a[j] + 1) j++; out.push(j > i ? `${a[i]}-${a[j]}` : `${a[i]}`); i = j; }
     return out.join(','); };
+//     Dazu "<set> small" (Präfix s) und "<set>" (Präfix m) für Hand/Spielfeld im Stil des HD-Zooms (main.js hrStyleCandidates)
 const hr = {}; let nHr = 0;
 for (const [d] of Object.values(ctx.SET_IMG)) {
-    const folder = `cards/${d} big`; if (!fs.existsSync(folder) || hr[d]) continue;
-    const k = { n: [], ea: [], b: [] };
-    for (const f of fs.readdirSync(folder)) {
-        const m = f.match(/^.+?-(\d+) .*?( \(EA\)| \(Back\))?\.webp$/); if (!m) continue;
-        nHr++;
-        k[m[2] === ' (EA)' ? 'ea' : m[2] === ' (Back)' ? 'b' : 'n'].push(+m[1]);
+    if (hr[d]) continue;
+    const e = {};
+    for (const [sz, p] of [[' big', ''], [' small', 's'], ['', 'm']]) {
+        const folder = `cards/${d}${sz}`; if (!fs.existsSync(folder)) continue;
+        const k = { n: [], ea: [], b: [] };
+        for (const f of fs.readdirSync(folder)) {
+            const m = f.match(/^.+?-(\d+) .*?( \(EA\)| \(Back\))?\.webp$/); if (!m) continue;
+            nHr++;
+            k[m[2] === ' (EA)' ? 'ea' : m[2] === ' (Back)' ? 'b' : 'n'].push(+m[1]);
+        }
+        for (const t in k) if (k[t].length) e[p + t] = ranges(k[t]);
     }
-    hr[d] = { n: ranges(k.n), ea: ranges(k.ea), b: ranges(k.b) };
+    if (Object.keys(e).length) hr[d] = e;
 }
 console.log(`High-Res-Zoom: ${nHr} Bilder im Index (R2)`);
 // 3. Bildindex nur für den Upload: keine Extended Art, nur vorhandene Ordner
 const idx = ['// Erzeugt von bin/cfdeploy.js (Cloudflare-Upload): keine Extended Art, nur hochgeladene Bildordner.',
     'const IMG_EA = {', ...Object.values(ctx.SET_IMG).map(([d]) => `    ${JSON.stringify(d)}: "",`), '};',
     'const IMG_DIRS = [', ...[...dirs].sort().map(d => `    ${JSON.stringify(d)},`), '];',
-    '// High-Res-Zoom: Kartennummern je Ordner mit Bild in "<Ordner> big" (n normal, ea Extended Art, b Heldenrückseite)',
+    '// R2-Bilder: Kartennummern je Ordner in "<Ordner> big" (n normal, ea Extended Art, b Heldenrückseite), "<Ordner> small" (sn, sea, sb), "<Ordner>" (mn, mea, mb)',
     'const IMG_HR = {', ...Object.entries(hr).map(([d, v]) => `    ${JSON.stringify(d)}: ${JSON.stringify(v)},`), '};',
     'const IMG_HR_BASE = "hr/";', `const IMG_V = "${IMG_V}";`, ''].join('\n');
 fs.writeFileSync(path.join(OUT, 'js/imgindex.js'), idx); n++;

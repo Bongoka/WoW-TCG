@@ -90,6 +90,10 @@ function optItems() {
           seg: onOff, get: () => dmgOn() ? '1' : '0', keep: true, set: v => { optSet(DMG_KEY, v === '1' ? null : '0'); optDmgShow(v); optRerenderImgs(); } },
         { tab: 'view', key: 'foil', join: true, label: tr('Zufällige Foils'), desc: tr('Treasure-Karten bleiben Foil.'),
           seg: onOff, get: () => foilOn() ? '1' : '0', keep: true, set: v => { optSet(FOIL_KEY, v === '1' ? null : '0'); optFoilShow(v); optRerenderImgs(); } },
+        // Bildstil für Hand und Spielfeld, getrennt vom HD-Zoom (Nutzer 15.12.2026); online aus R2 wie der HD-Zoom (main.js hrStyleCandidates)
+        { tab: 'view', label: tr('Hand & Spielfeld'), desc: tr('Kartenbilder auf der Hand und dem Spielfeld.'),
+          seg: [['off', useScans() ? tr('Scan') : tr('Standard')], ['nr', tr('Normal')], ['ea', 'Extended Art']], get: imgField,
+          set: v => { optSet(IMG_FIELD_KEY, v === 'off' ? null : v); optRerenderImgs(); } },
         // Spielfeld-Größe: kurz ein Beispiel-Spielfeld zeigen, dort mit Regler einstellen, „Fertig“ führt zurück (optBoardTest)
         { tab: 'view', label: tr('Spielfeld-Größe'), desc: tr('Karten und Abstände auf dem Spielfeld.') + ' ' + tr`Jetzt: ${uiZoom()} %` + (uiZoomAuto() ? ' ' + tr('(automatisch passend zum Fenster)') : ''),
           range: [UI_ZOOM_MIN, UI_ZOOM_MAX, ' %'], get: uiZoom, live: v => optApplyZoom(v, false), set: v => { optApplyZoom(v, true); optZoomDesc(); },
