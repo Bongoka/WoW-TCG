@@ -1356,6 +1356,35 @@ function rewardFx(e, prevRects) {
     return Math.round(REWARD_MS * (FLIP_AT.back + 0.04));                                  // Wirkungen, wenn die Karte fast wieder an ihrem Platz ist
 }
 const REWARD_MS = 4200;
+// Unterbrochene eigene Karte (Nutzer 12.12.2026): erscheint groß in der Mitte, reißt in zwei Hälften, die auseinanderfallen und verblassen.
+// Nur transform/opacity (kurz, einmalig); danach wird alles entfernt.
+function interruptFx(e) {
+    const card = CARDS[e.id]; if (!card) return;
+    const w = Math.round(Math.max(120, Math.min(260, innerHeight * 0.42 / 1.4))), h = Math.round(w * 1.4);
+    const box = document.createElement('div'); box.className = 'intr-fx';
+    box.style.cssText = `left:${Math.round(innerWidth / 2 - w / 2)}px;top:${Math.round(innerHeight * 0.42 - h / 2)}px;width:${w}px;height:${h}px;`;
+    // Zickzack-Riss von oben nach unten, leicht schräg
+    const pts = []; for (let i = 0; i <= 8; i++) pts.push([50 + (i % 2 ? 6 : -6) + (i - 4) * 1.2, i * 12.5]);
+    const left = 'polygon(0 0,' + pts.map(p => p[0] + '% ' + p[1] + '%').join(',') + ',0 100%)';
+    const right = 'polygon(100% 0,' + pts.map(p => p[0] + '% ' + p[1] + '%').join(',') + ',100% 100%)';
+    const halves = [left, right].map((cp, i) => {
+        const half = document.createElement('div'); half.className = 'intr-fx-half'; half.style.clipPath = cp;
+        const n = createCardDOM({ ...card, uid: 'intr' + i + '_' + e.uid, damage: 0, exhausted: false }, false, null, { imageMode: 'full' });
+        n.classList.add('no-fx'); n.style.setProperty('--cw', w + 'px'); half.appendChild(n); box.appendChild(half); return half;
+    });
+    const cap = document.createElement('div'); cap.className = 'intr-fx-cap'; cap.textContent = tr('Unterbrochen!');
+    box.appendChild(cap); document.body.appendChild(box);
+    const IN = 260, HOLD = 520, OUT = 820;
+    box.animate([{ transform: 'scale(.6)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: IN, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    cap.animate([{ opacity: 0 }, { opacity: 1, offset: .3 }, { opacity: 1, offset: .8 }, { opacity: 0 }], { duration: IN + HOLD + OUT, fill: 'forwards' });
+    halves.forEach((el, i) => {
+        const d = i ? 1 : -1;
+        el.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${d * 2}px, 0) rotate(${d * 1}deg)`, opacity: 1, offset: .35 },
+            { transform: `translate(${d * w * 0.55}px, ${h * 0.55}px) rotate(${d * 24}deg)`, opacity: 0 }],
+            { duration: HOLD + OUT, delay: IN, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' });
+    });
+    setTimeout(() => box.remove(), IN + HOLD + OUT + 80);
+}
 // Kleine Belohnung: die Quest springt kurz offen aus ihrem Platz (Richtung Spielfeldmitte), leuchtet auf und verblasst
 function rewardHint(r, card, uid) {
     const w = Math.max(64, Math.min(r.width, 120)), h = w * 1.4, cx = r.left + r.width / 2, cy = r.top + r.height / 2;
@@ -1534,6 +1563,25 @@ function flipShowAnim(node, r, uid, from, to, glowTop, o = {}) {
         { ...opt, easing: 'ease-in-out' }).finished.catch(() => {}).then(() => { box.remove(); UI.flipHide = null; UI.flipWait = null; document.querySelectorAll(`#arena [data-uid="${uid}"]`).forEach(n => { n.style.visibility = ''; }); });
     if (typeof sfx !== 'undefined') setTimeout(() => sfx.play('flip'), MS * T.glow);
 }
+// Auswertung geheimer Gebote (cardfx.js Barak the Shamed, Event "bids"): Fenster mit beiden Geboten und dem Ergebnis, mit OK bestätigen.
+// UI.modalWait: die CPU wartet, bis es geschlossen ist (main.js driveCpu).
+function bidsFx(e, done) {
+    const nameOf = pid => { const h = getPlayer(G, pid).hero.name; return isHuman(G, pid) && !G.hotseat ? tr`Du (${h})` : h; };
+    const ov = document.createElement('div'); ov.className = 'bids-fx';
+    const box = document.createElement('div'); box.className = 'modal-box bids-fx-box';
+    const h = document.createElement('h3'); h.textContent = tr`${e.src}: Gebote`;
+    const rows = document.createElement('div'); rows.className = 'bids-fx-rows';
+    e.bids.forEach(b => { const r = document.createElement('div'); r.className = 'bids-fx-row' + (b.pid === e.win ? ' win' : '');
+        const n = document.createElement('span'); n.textContent = nameOf(b.pid); const v = document.createElement('b'); v.textContent = String(b.v);
+        r.append(n, v); rows.appendChild(r); });
+    const res = document.createElement('p'); res.className = 'bids-fx-res';
+    const tie = e.bids.length === 2 && e.bids[0].v === e.bids[1].v;
+    res.textContent = (tie ? tr('Gleichstand – der Besitzer hat entschieden.') + ' ' : '') + (isHuman(G, e.win) && !G.hotseat ? tr`Du erhältst Barak und ${e.amt} Schaden.` : tr`${nameOf(e.win)} erhält Barak und ${e.amt} Schaden.`);
+    const ok = document.createElement('button'); ok.textContent = 'OK';
+    let release; UI.modalWait = new Promise(r => { release = r; });
+    ok.onclick = () => { ov.remove(); UI.modalWait = null; release(); done(); };
+    box.append(h, rows, res, ok); ov.appendChild(box); document.body.appendChild(ov); ok.focus();
+}
 function playFxEvents(prevRects) {
     const evs = G.fxq; if (!evs || !evs.length) return;
     G.fxq = [];
@@ -1551,6 +1599,8 @@ function playFxList(evs, prevRects) {
             if (wait && rest.length) { setTimeout(() => playFxList(rest, prevRects), wait); return; }
             continue;
         }
+        if (e.t === 'interrupt') { interruptFx(e); continue; }                                // eigene Karte unterbrochen: zerreißt in der Mitte
+        if (e.t === 'bids') { const rest = evs.slice(i + 1); bidsFx(e, () => { if (rest.length) playFxList(rest, prevRects); }); return; }   // Gebote: erst bestätigen
         if (e.t === 'reward' || e.t === 'reveal' || e.t === 'look') {                       // Quest-Belohnung / aufgedeckte Karte(n): erst zeigen, dann die Wirkungen
             const wait = e.t === 'reward' ? rewardFx(e, prevRects) : e.t === 'look' ? lookFx(e) : revealFx(e), rest = evs.slice(i + 1);
             if (wait && rest.length) { setTimeout(() => playFxList(rest, prevRects), wait); return; }
@@ -1945,7 +1995,8 @@ const STATUS_DEF = {
     shield:       { icon: 'Spells/PowerWordShield.png',    name: 'Schadensschild', text: 'Verhindert den nächsten Schaden (Zahl = verbleibende Menge).', good: true },
     preventAll:   { icon: 'Spells/DivineIntervention.png', name: 'Schadensimmun', text: 'Aller Schaden, der ihr zugefügt würde, wird verhindert.', good: true },
     invincible:   { icon: 'Abilities/ShieldWall.png',      name: 'Invincible', text: 'Kann das Spiel nicht verlassen, nicht anvisiert werden und keinen Schaden erhalten.', good: true },
-    untargetable: { icon: 'Spells/SpellDeflection.png',    name: 'Nicht anvisierbar', text: 'Kann nicht anvisiert werden (Spellshield: nicht von Gegnern).', good: true },
+    untargetable: { icon: 'Spells/SpellDeflection.png',    name: 'Untargetable', text: 'Kann von niemandem anvisiert werden.', good: true },
+    spellshield:  { icon: 'Spells/SpellDeflection.png',    name: 'Spellshield', text: 'Kann von Gegnern nicht anvisiert werden.', good: true },
     indestructible: { icon: 'Abilities/CheatDeath.png',    name: 'Unzerstörbar', text: 'Kann nicht zerstört werden.', good: true },
     unattackable: { icon: 'Abilities/Vanish.png',          name: 'Kann nicht angegriffen werden', text: 'Kann nicht angegriffen werden (Elusive).', good: true },
     stealth:      { icon: 'Abilities/Stealth.png',         name: 'Stealth', text: 'Während sie angreift, kann niemand beschützen.', good: true },
@@ -1984,11 +2035,12 @@ function cardStatuses(c) {
             if (sh.length) add('shield', sh.some(m => m.turn === undefined) ? 'perm' : 'turn', sh.some(m => m.whole) ? undefined : sh.reduce((n, m) => n + m.v, 0));
             const inv = tmDur(c, 'invincible'); add('invincible', inv);
             if (!inv) add('preventAll', tmDur(c, 'preventAll', 'noCombatDmgIn') || (attachedTo(G, c.uid, 63).length ? 'perm' : null));   // Blessing of Protection
-            if (!inv) add('untargetable', tmDur(c, 'untargetable', 'spellshield') || grantedKw(c, 'untargetable') || grantedKw(c, 'spellshield'));
+            // Untargetable (alle) und Spellshield (nur Gegner) getrennt anzeigen (Nutzer 12.12.2026)
+            if (!inv) { const ut = tmDur(c, 'untargetable') || grantedKw(c, 'untargetable'); add('untargetable', ut); if (!ut) add('spellshield', tmDur(c, 'spellshield') || grantedKw(c, 'spellshield')); }
             add('unattackable', tmDur(c, 'cantBeAttacked') || grantedKw(c, 'elusive'));
             if (ready) { add('stealth', grantedKw(c, 'stealth')); add('longRange', grantedKw(c, 'longRange')); }
             if (ready && own && c.type === 'Ally' && !(c.joinedTurn !== undefined && c.joinedTurn < turnStartOf(G, pid))) add('ferocity', grantedKw(c, 'ferocity'));   // nur solange sie sonst noch schliefe
-        } else if (!tmDur(c, 'invincible')) add('untargetable', tmDur(c, 'untargetable', 'spellshield'));
+        } else if (!tmDur(c, 'invincible')) { const ut = tmDur(c, 'untargetable'); add('untargetable', ut); if (!ut) add('spellshield', tmDur(c, 'spellshield')); }
         add('indestructible', tmDur(c, 'indestructible') || (!printedKw(c, 'indestructible') && isIndestructible(G, c) ? 'perm' : null));
     } catch (e) {}
     return out;
@@ -3021,8 +3073,9 @@ function decisionContext(d) {
 }
 // Was der Spieler im Prioritätsfenster tun kann – je Quelle eine Karte
 function priorityChoices() {
-    const seen = new Set(), out = [];
+    const seen = new Set(), out = [], hide = (G.pending && G.pending.hide) || [];
     for (const a of getPriorityActions(G, 1)) {
+        if (hide.includes(respondKey(G, 1, a))) continue;                                   // wirkungslos (engine.js respondNoEffect)
         if (a.type === 'PLAY_CARD' && a.gyUid && (String(a.gyUid).startsWith('deck:') || G.p1.resources.some(r => r.card.uid === a.gyUid) || allPl(G).some(o => o.id !== 1 && o.hand.some(c => c.uid === a.gyUid)))) {
             if (seen.has(a.gyUid)) continue; seen.add(a.gyUid); const o = zonePlayOpts(a.gyUid)[0]; if (!o) continue;
             out.push({ card: o.card, caption: o.label.replace(o.card.name, '').trim(), run: o.run });

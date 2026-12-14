@@ -222,6 +222,15 @@
 .rl-choice:hover { border-color: #c9a84c; transform: translateX(4px); }
 .rl-choice b { color: #f3e4b6; }
 .rl-choice small { color: #a99d8c; }
+.rl-choice.cant { opacity: .5; }
+.rl-choice.cant:hover { transform: none; border-color: rgba(201, 168, 76, .2); }
+/* Offene verzögerte Folgen (Seitenleiste der Karte) */
+.rl-delayed { display: grid; gap: 5px; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(190, 90, 70, .35); background: rgba(40, 14, 10, .55); }
+.rl-delayed > small { color: #d9a08a; text-transform: uppercase; letter-spacing: .08em; font-size: 11px; }
+.rl-delayed-item { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: center; font-size: 13px; }
+.rl-delayed-item span { grid-row: span 2; font-size: 18px; }
+.rl-delayed-item b { color: #f3e4b6; font-weight: 600; }
+.rl-delayed-item i { color: #a99d8c; font-size: 12px; }
 
 /* ---------------------------------------------------------------- Deck / Picker / Overlays */
 .rl-overlay { position: fixed; inset: 0; z-index: 99600;   /* über .rl-root (99500), unter Kartenvorschau und Meldungen */ display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(0, 0, 0, .78); backdrop-filter: blur(5px); }
@@ -460,6 +469,22 @@
 .rl-bh-gold { display: flex; align-items: center; gap: 6px; color: #fff3cd; font-size: 15px; }
 .rl-bh-gold img { width: 22px; height: 22px; border-radius: 4px; }
 .rl-bh-prevent { color: #bfe3ff; font-size: 13px; cursor: help; }
+/* Ritualzähler (S02): Altar mit Stand und Countdown. Leuchten im Stör-Zug = eigene Ebene, die nur per opacity pulsiert (CLAUDE.md Regel 5);
+   "+1" beim Opfer = einmalige Animation (transform/opacity). */
+.rl-bh-altar { position: relative; display: flex; align-items: center; gap: 6px; cursor: help; color: #ffb4a0; font-size: 15px; padding: 2px 8px 2px 2px; border-radius: 8px; }
+.rl-bh-altar img { width: 24px; height: 24px; border-radius: 5px; }
+.rl-bh-altar small { font-size: 11px; color: #cdbfa8; white-space: nowrap; }
+.rl-bh-altar.ready::after { content: ''; position: absolute; inset: -2px; border-radius: 9px; pointer-events: none;
+    box-shadow: 0 0 0 2px rgba(255, 110, 80, .85), 0 0 18px rgba(255, 90, 60, .75); opacity: 0; animation: rlAltarPulse 1.6s ease-in-out infinite; }
+@keyframes rlAltarPulse { 0%, 100% { opacity: .15; } 50% { opacity: 1; } }
+.rl-bh-altar.bump::before { content: '+1'; position: absolute; left: 14px; top: -4px; color: #ff7a5c; font-weight: 700; font-size: 16px; text-shadow: 0 1px 3px #000;
+    pointer-events: none; opacity: 0; animation: rlAltarBump 1.4s ease-out 1; }
+.rl-bh-gahz { display: flex; align-items: center; gap: 6px; cursor: help; color: #9fd8ff; }
+.rl-bh-gahz img { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; object-position: 50% 22%; border: 1px solid rgba(159, 216, 255, .6); }
+.rl-bh-gahz small { font-size: 11px; white-space: nowrap; }
+.rl-bh-gahz.locked { opacity: .55; }
+.rl-bh-gahz.done img { filter: grayscale(.6); }
+@keyframes rlAltarBump { 0% { opacity: 0; transform: translateY(6px) scale(.8); } 20% { opacity: 1; transform: translateY(0) scale(1.15); } 100% { opacity: 0; transform: translateY(-18px) scale(1); } }
 .rl-bh-flag { background: none; border: 0; padding: 0 2px; cursor: pointer; font-size: 15px; opacity: .55; }
 .rl-bh-flag:hover { opacity: 1; }
 /* Gegner-Übersicht: Symbol im Kampf-HUD (Zahl = aktive Sonderfähigkeiten) und Fenster */
@@ -493,6 +518,17 @@
 .rl-shop-pot b { color: #fff3cd; font-size: 13px; }
 .rl-shop-pot span { color: #bfb3a2; font-size: 12px; }
 .rl-shop-pot em { font-style: normal; color: #f3d68a; white-space: nowrap; }
+/* Händler in die Breite (Nutzer 12.12.2026): oben 5 Tränke, Mitte 5 Artefakte, unten 10 Karten (bei zu wenig Platz 2 × 5) */
+.rl-panel.rl-shop-panel { max-width: min(1900px, 98vw); }
+.rl-shop-pots.rl-shop-wide { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.rl-shop-pots.rl-shop-wide .rl-shop-pot { min-width: 0; max-width: none; flex-direction: column; align-items: center; text-align: center; gap: 6px; }
+.rl-shop-pots.rl-shop-wide .rl-shop-pot div { align-items: center; }
+.rl-artifact-row.small.rl-shop-wide { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.rl-shop-cards.rl-shop-wide { display: grid; grid-template-columns: repeat(10, max-content); justify-content: center; }
+@media (max-width: 1900px) { .rl-shop-cards.rl-shop-wide { grid-template-columns: repeat(5, max-content); } }
+@media (max-width: 1000px) { .rl-shop-cards.rl-shop-wide { display: flex; flex-wrap: wrap; justify-content: center; } }
+.rl-shop-pot.free { border-color: rgba(120, 220, 140, .8); }
+.rl-shop-pot.free em { color: #8fe0a0; font-weight: 600; }
 
 @media (max-width: 860px) {
     .rl-map-screen { height: auto; }
@@ -517,6 +553,15 @@
     margin: 4px 0 2px; font-size: clamp(26px, 2.4vw, 40px); font-weight: 400; letter-spacing: .04em; color: #f3dfa2;
     text-shadow: 0 2px 0 #000, 0 0 26px rgba(201, 168, 76, .35);
 }
+/* Gewählter Held links, gewähltes Artefakt rechts neben dem Titel (Nutzer 12.12.2026) */
+.rl-draft-titlerow { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 22px; width: 100%; }
+.rl-draft-pick { display: flex; align-items: center; gap: 10px; min-width: 0; color: #e9dcc0; font-size: 14px; }
+.rl-draft-pick.hero { justify-content: flex-end; }
+.rl-draft-pick.art { justify-content: flex-start; }
+.rl-draft-pick span { max-width: 220px; text-align: left; }
+.rl-draft-pick.hero span { text-align: right; order: -1; }
+.rl-draft-arti { width: 46px; height: 46px; border-radius: 10px; overflow: hidden; display: flex; align-items: center; justify-content: center; border: 1px solid rgba(201, 168, 76, .6); background: rgba(0, 0, 0, .35); color: #f3dfa2; font-size: 22px; flex: none; }
+.rl-draft-arti img { width: 100%; height: 100%; object-fit: cover; }
 .rl-draft-pips { display: flex; gap: 10px; align-items: center; }
 .rl-draft-pips i { width: 9px; height: 9px; transform: rotate(45deg); border: 1px solid rgba(201, 168, 76, .55); background: transparent; }
 .rl-draft-pips i.rare { border-color: rgba(167, 123, 255, .8); }
@@ -576,6 +621,16 @@
 .rl-draft-opt.pack:hover .rl-draft-row > :nth-child(3) { transform: rotate(8deg) translate(8px, 8px); }
 .rl-draft-screen.pack .rl-draft-options, .rl-draft-screen.rare .rl-draft-options { align-items: center; }
 .rl-draft-screen.pack .rl-draft-opt { padding: 26px 24px 40px; }
+/* Heldenwahl: 4 Helden in einer Reihe, ohne Karten; Startkarten: ein Angebot mittig (Nutzer 09.12.2026) */
+.rl-draft-screen.hero .rl-draft-options { grid-template-columns: repeat(4, 1fr); align-items: center; }
+.rl-draft-screen.start .rl-draft-options { align-items: center; }
+.rl-draft-screen.start .rl-draft-opt { padding: 26px 24px 40px; }
+.rl-draft-opt.start .rl-draft-row { gap: 0; padding-top: 14px; }
+.rl-draft-opt.start .rl-draft-row > * { margin: 0 calc(var(--cw, 150px) * -0.125); transition: transform .2s ease; }
+.rl-draft-opt.start .rl-draft-row > :nth-child(1) { transform: rotate(-6deg) translateY(10px); }
+.rl-draft-opt.start .rl-draft-row > :nth-child(2) { z-index: 2; transform: translateY(-4px); }
+.rl-draft-opt.start .rl-draft-row > :nth-child(3) { transform: rotate(6deg) translateY(10px); }
+@media (max-width: 899px) { .rl-draft-screen.hero .rl-draft-options { grid-template-columns: 1fr; } }
 
 /* ---------------------------------------------------------------- Klassenwahl (schlicht: Titel + Klassensymbole) */
 .rl-pick-screen { min-height: calc(100vh - 82px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 34px; }

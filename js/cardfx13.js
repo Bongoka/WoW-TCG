@@ -475,7 +475,7 @@ FX[12169] = { on: { damaged: (s, c, d, pid) => { const src = findCharacter(s, d.
 FX[12170] = { on: { armorPrevented: (s, c, d, pid) => { if (d.uid === c.uid) trig(s, { id: 12170, k: 'go', a: { pid } }); } },
     k: { go: (s, a) => { if (getReadyRes(me(s, a.pid)) >= 4) yesNo(s, a.pid, tr('Boots of the Renewed Flight: (4) bezahlen und eine Karte ziehen?'), 'Boots of the Renewed Flight', '12170:do', a, false); }, do: (s, a, v) => { if (v && payRes(me(s, a.pid), 4)) drawCards(s, me(s, a.pid), 1); } } };
 FX[12171] = { aura: { kw: (s, src, sp, c, k) => k === 'protector' && c.uid === heroOf(s, sp).uid,
-    atk: (s, src, sp, c) => isAllyLike(c) && ctrlOf(s, c) !== sp && heroOf(s, sp).class === 'Druid' ? -1 : 0, hp: (s, src, sp, c) => isAllyLike(c) && ctrlOf(s, c) !== sp && heroOf(s, sp).class === 'Warrior' ? -1 : 0 } };
+    atk: (s, src, sp, c) => isAllyLike(c) && ctrlOf(s, c) !== sp && heroHasClass(heroOf(s, sp), 'Druid') ? -1 : 0, hp: (s, src, sp, c) => isAllyLike(c) && ctrlOf(s, c) !== sp && heroHasClass(heroOf(s, sp), 'Warrior') ? -1 : 0 } };
 FX[12172] = { powers: [{ key: 'spider', label: tr('Spider-Token'), cost: 2, myTurn: true, resolve: (s, it) => makeToken(s, 12504, it.pl) },
     actPow('copy', tr('Zerstören: Kopie eines Ally-Tokens'), { selfCost: selfDestroyCost, slots: (s, pid) => [{ label: tr('Ally-Token'), cands: targetCands(s, pid, { ally: true, filter: c => !!c.isToken }), harm: false }], resolve: (s, it) => { const t = T1(s, it); if (t) makeToken(s, t.id, it.pl); } })] };
 FX[12173] = { aura: { watk: (s, src, sp, w) => ctrlOf(s, w) === sp ? 1 : 0, def: (s, src, sp, a) => a.uid !== src.uid && a.type === 'Armor' && ctrlOf(s, a) === sp ? 1 : 0 } };
@@ -484,7 +484,7 @@ FX[12174] = { on: { damaged: (s, c, d, pid) => { const src = findCharacter(s, d.
 onEvt('left', (s, d) => { if (d.dest === 'graveyard' && isAllyCard(CARDS[d.snap.id])) s.allyGy13 = s.turn; });
 onEvt('cardDiscarded', (s, d) => { if (isAllyCard(CARDS[d.id])) s.allyGy13 = s.turn; });
 FX[12175] = { aura: { def: (s, src, sp, a) => a.uid === src.uid && s.allyGy13 === s.turn ? 4 : 0 } };
-FX[12176] = { aura: { def: (s, src, sp, a) => a.uid === src.uid && heroOf(s, sp).class === 'Paladin' ? 2 : 0 }, selfCost: (s, pid) => heroOf(s, pid).class === 'Shaman' ? -2 : 0 };
+FX[12176] = { aura: { def: (s, src, sp, a) => a.uid === src.uid && heroHasClass(heroOf(s, sp), 'Paladin') ? 2 : 0 }, selfCost: (s, pid) => heroHasClass(heroOf(s, pid), 'Shaman') ? -2 : 0 };
 FX[12177] = { on: { armorPrevented: (s, c, d, pid) => { if (d.uid === c.uid && d.src && s.battle && s.battle.att === d.src) trig(s, { id: 12177, k: 'go', a: { pid, att: d.src, n: d.amt } }); } },
     k: { go: (s, a) => { if (findCharacter(s, a.att)) heroDmg(s, a.pid, a.att, a.n, 'Holy', { unprev: true, ability: false }); } } };
 DMG_PRE.push((s, o) => { if (o.symp13 || !(o.amt > 0)) return; const t = o.tgt && findCharacter(s, o.tgt); if (!t || !isAllyLike(t)) return; const pid = ctrlOf(s, t); const n = me(s, pid).hero.armors.filter(a => a.id === 12178 && active(s, a)).length; if (!n) return;
@@ -498,8 +498,8 @@ FX[12181] = { powers: [actPow('idol', tr('Held heilt 2'), { cost: 2, slots: slot
 FX[12182] = { powers: [actPow('lib', tr('1 unverhinderbarer Heiligschaden'), { cost: 1, slots: slotChar(tr('Ziel'), true), resolve: (s, it) => { const t = T(it)[0]; if (t) heroDmg(s, it.pl, t, 1, 'Holy', { unprev: true, ability: false }); } })],
     on: { cardPlayed: (s, c, d, pid) => { if (d.pid === pid && d.card.type === 'Armor' && (d.card.allowedClasses || []).includes('Paladin') && c.exhausted) trig(s, { id: 12182, k: 'r', a: { uid: c.uid } }); } }, k: { r: (s, a) => { const c = findCharacter(s, a.uid); if (c) readyCard(s, c); } } };
 FX[12183] = { powers: [
-    actPow('pal', tr('Karte abwerfen: Schaden an eigenen Charakteren je 1 verhindern'), { canUse: (s, pid) => firstErr((heroOf(s, pid).class === 'Paladin' || tr('Nur mit Paladin-Helden')), (me(s, pid).hand.length > 0 || tr('Keine Handkarte'))), payExtra: discardCost(12183), resolve: (s, it) => addPE(s, it.pl, { k: 'locket13' }) }),
-    actPow('pri', tr('Karte abwerfen: nächsten Schaden an Ziel verhindern'), { canUse: (s, pid) => firstErr((heroOf(s, pid).class === 'Priest' || tr('Nur mit Priester-Helden')), (me(s, pid).hand.length > 0 || tr('Keine Handkarte'))), payExtra: discardCost(12183),
+    actPow('pal', tr('Karte abwerfen: Schaden an eigenen Charakteren je 1 verhindern'), { canUse: (s, pid) => firstErr((heroHasClass(heroOf(s, pid), 'Paladin') || tr('Nur mit Paladin-Helden')), (me(s, pid).hand.length > 0 || tr('Keine Handkarte'))), payExtra: discardCost(12183), resolve: (s, it) => addPE(s, it.pl, { k: 'locket13' }) }),
+    actPow('pri', tr('Karte abwerfen: nächsten Schaden an Ziel verhindern'), { canUse: (s, pid) => firstErr((heroHasClass(heroOf(s, pid), 'Priest') || tr('Nur mit Priester-Helden')), (me(s, pid).hand.length > 0 || tr('Keine Handkarte'))), payExtra: discardCost(12183),
         slots: slotChar(tr('Ziel'), false), resolve: (s, it) => { const t = T1(s, it); if (t) addTM(t, { k: 'nextAll13', turn: s.turn }); } })] };
 DMG_PRE.push((s, o) => { if (o.unprev || !(o.amt > 0) || !s.pe || !s.pe.length) return; const t = o.tgt && findCharacter(s, o.tgt); if (!t || !isChar(t)) return; const n = friendPids(s, ctrlOf(s, t)).reduce((k, i) => k + pes(s, i, 'locket13').length, 0); if (n) o.amt = Math.max(0, o.amt - n); });
 FX[12184] = { powers: [actPow('disk', tr('Nächster Ally deiner Klasse (1) billiger'), { resolve: (s, it) => addPE(s, it.pl, { k: 'disk13', v: 1 }) })] };
@@ -610,11 +610,15 @@ FX[12217] = { ...exhaustQuest(12217, 4), reward: (s, pid) => drawCards(s, me(s, 
 // ============================================================================
 const facTarget = fac => (s, pid) => [{ label: tr`Eigener ${fac}-Held oder -Ally`, cands: targetCands(s, pid, { char: true, side: 'friendly', filter: c => facIs(c, fac) || (c.type === 'Hero' && c.faction === fac) }), harm: false }];
 const nameHas = (s, pid, part) => alliesOf(me(s, pid)).some(a => a.name.includes(part));
-FX[12218] = { powers: [actPow('a1', tr('Eigener Allianz-Charakter Assault 1'), { slots: facTarget('Alliance'), resolve: (s, it) => { const t = T1(s, it); if (t) addTM(t, { k: 'assault', v: 1, turn: s.turn }); } }),
+// KI (Nutzer 12.12.2026): Assault wirkt nur beim Angreifen – nur auf Charaktere, die in diesem Zug noch angreifen können
+const vanAtk = (s, pid, uid) => { const c = findCharacter(s, uid); return !!c && s.activePlayer === pid && canAttackNow(s, c, me(s, pid)); };
+const vanAi = fac => ({ aiSkip: (s, pid) => !facTarget(fac)(s, pid)[0].cands.some(u => vanAtk(s, pid, u)),
+    aiSkipT: (s, pid, src, tg) => !tg.flat().every(u => vanAtk(s, pid, u)) });
+FX[12218] = { powers: [actPow('a1', tr('Eigener Allianz-Charakter Assault 1'), { ...vanAi('Alliance'), slots: facTarget('Alliance'), resolve: (s, it) => { const t = T1(s, it); if (t) addTM(t, { k: 'assault', v: 1, turn: s.turn }); } }),
     actPow('a2', tr('Alle eigenen Allianz-Charaktere Assault 1 (Bolvar)'), { canUse: (s, pid) => nameHas(s, pid, 'Bolvar') || tr('Du brauchst einen Ally mit „Bolvar“ im Namen'),
         resolve: (s, it) => partyOf(me(s, it.pl)).filter(c => facIs(c, 'Alliance') || (c.type === 'Hero' && c.faction === 'Alliance')).forEach(c => addTM(c, { k: 'assault', v: 1, turn: s.turn })) })] };
-FX[12219] = { powers: [actPow('h1', tr('Eigener Horde-Charakter Assault 1'), { slots: facTarget('Horde'), resolve: (s, it) => { const t = T1(s, it); if (t) addTM(t, { k: 'assault', v: 1, turn: s.turn }); } }),
-    actPow('h3', tr('Eigener Horde-Charakter Assault 3 (Saurfang)'), { canUse: (s, pid) => nameHas(s, pid, 'Saurfang') || tr('Du brauchst einen Ally mit „Saurfang“ im Namen'), slots: facTarget('Horde'),
+FX[12219] = { powers: [actPow('h1', tr('Eigener Horde-Charakter Assault 1'), { ...vanAi('Horde'), slots: facTarget('Horde'), resolve: (s, it) => { const t = T1(s, it); if (t) addTM(t, { k: 'assault', v: 1, turn: s.turn }); } }),
+    actPow('h3', tr('Eigener Horde-Charakter Assault 3 (Saurfang)'), { ...vanAi('Horde'), canUse: (s, pid) => nameHas(s, pid, 'Saurfang') || tr('Du brauchst einen Ally mit „Saurfang“ im Namen'), slots: facTarget('Horde'),
         resolve: (s, it) => { const t = T1(s, it); if (t) addTM(t, { k: 'assault', v: 3, turn: s.turn }); } })] };
 
 // ---------------------------------------------------------------- nicht exakt umsetzbar

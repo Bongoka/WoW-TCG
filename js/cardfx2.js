@@ -413,7 +413,11 @@ FX[1123] = { endStop: true, canPlay: (s, pid) => !s.battle || tr('Nicht während
     slots: (s, pid) => { const h = heroOf(s, pid).uid; return [{ label: tr('Ally, der deinen Helden ohne Kampfschaden angegriffen hat'), cands: targetCands(s, pid, { ally: true, filter: c => tms(s, c, 'attacked').some(m => m.def === h) && !tms(s, c, 'dealtDmg').some(m => m.to === h && m.cmb) }), harm: true }]; },
     resolve: (s, it) => { const t = T1(s, it); if (t) destroy(s, t); } };
 FX[1124] = { slots: slotChar(tr('Ziel'), true), resolve: (s, it) => { const t = T(it)[0]; if (t) heroDmg(s, it.pl, t, 1 + bestWeaponAtk(s, it.pl, w => w.slot === 'Melee'), 'Melee'); } };
-FX[1125] = { resolve: (s, it) => opposingChars(s, it.pl).forEach(c => heroDmg(s, it.pl, c.uid, 1, 'Melee', { after: { k: '1125:weak', a: { uid: c.uid } } })),
+// KI (Nutzer 12.12.2026): im eigenen Zug nur, wenn danach noch angegriffen wird (−1 ATK der Verteidiger) oder es etwas tötet –
+// sonst lieber zu Beginn des gegnerischen Zuges (−1 ATK der Angreifer)
+FX[1125] = { aiSkip: (s, pid) => !isHuman(s, pid) && s.activePlayer === pid &&!partyOf(me(s, pid)).some(c => canAttackNow(s, c, me(s, pid)))
+        && !opposingChars(s, pid).some(c => c && hpOf(s, c) - (c.damage || 0) <= 1),
+    resolve:(s, it) => opposingChars(s, it.pl).forEach(c => heroDmg(s, it.pl, c.uid, 1, 'Melee', { after: { k: '1125:weak', a: { uid: c.uid } } })),
     k: { weak: (s, a) => { if (a.dealt > 0) { const c = findCharacter(s, a.uid); if (c) addTM(c, { k: 'atk', v: -1, turn: s.turn }); } } } };
 FX[1126] = { aura: { kw: (s, src, sp, c, k) => k === 'protector' && c.uid === heroOf(s, sp).uid },
     powers: [{ key: 'vig', label: tr('Deinen Helden bereit machen'), act: true, oppTurn: true, canUse: (s, pid) => heroOf(s, pid).exhausted || tr('Held ist bereit'), resolve: (s, it) => readyCard(s, heroOf(s, it.pl)) }] };

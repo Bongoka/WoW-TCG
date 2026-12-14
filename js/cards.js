@@ -803,6 +803,18 @@ const OCR = {
 360:["Quest","Pay (3) to complete this quest. Reward: Draw a card."],
 361:["Quest","Pay (2) to complete this quest. Reward: Reveal the top three cards of your deck. Put a revealed ability into your hand and the rest on the bottom of your deck."]
 };
+// Rasse eines Helden oder Meisterhelden aus der Typzeile, wenn kein Talent in Klammern steht (ab Elements, Meisterhelden, Dämonen-
+// und Geißel-Helden): "Hero—Troll Death Knight, 29 Health" → Troll. Spielbare Völker stehen vorn ("Night Elf Demon Demonhunter Traitor"
+// → Night Elf, "Human Prophet" → Human), damit "<Volk> Hero Required" greift; sonst zählt der Typ ohne Klasse/Talent ("Eredar Demon").
+const HERO_RACES = ['Blood Elf', 'Night Elf', 'Draenei', 'Dwarf', 'Gnome', 'Goblin', 'Human', 'Orc', 'Pandaren', 'Tauren', 'Troll', 'Undead', 'Worgen'];
+function heroRaceFromTypeLine(tl) {
+    const head = ((tl.split('—')[1] || '').split(',')[0] || '').replace(/\s*\([^)]*\)/g, '').trim();
+    const pr = HERO_RACES.find(r => head === r || head.startsWith(r + ' '));
+    if (pr) return pr;
+    // alle Klassen entfernen (Monsterhelden mit zwei Klassen: "Pygmy Mage Warrior" → Pygmy), Talent am Ende ("Spirit Holy Talent" → Spirit)
+    const t = head.replace(/\s+\S+\s+Talent$/, '').replace(/\b(Death Knight|Druid|Hunter|Mage|Paladin|Priest|Rogue|Shaman|Warlock|Warrior)\b/g, '').replace(/\s+/g, ' ').trim();
+    return t || undefined;
+}
 // Typzeile und Text der Card Reference übernehmen (auch für Set 2/3: js/cards2.js, js/cards3.js)
 function applyOCR(map) {
     for (const id in map) {
@@ -811,7 +823,12 @@ function applyOCR(map) {
         c.typeLine = tl; c.text = tx.replace(/ <p> /g, ' ');
         if (/Your hero has Cat Form/.test(tx)) c.catForm = true;
         if (/Your hero has Bear Form/.test(tx)) c.bearForm = true;
-        if (c.type === 'Hero') { const m = tl.match(/\(([^)]+)\)/); if (m) c.talent = m[1]; const r = tl.match(/Hero—(.+?) (?:Death Knight|\w+) \(/); if (r) c.race = r[1]; continue; }
+        if (c.type === 'Hero') { const m = tl.match(/\(([^)]+)\)/); if (m) c.talent = m[1]; const r = tl.match(/Hero—(.+?) (?:Death Knight|\w+) \(/); if (r) c.race = r[1]; if (!c.race) c.race = heroRaceFromTypeLine(tl);
+            // zwei Klassen in der Typzeile (Monster-Helden aus Tomb: "Pygmy Mage Warrior") → beide (CR 206.1a); sonst bleibt c.class allein
+            const hk = ((tl.split('—')[1] || '').split(',')[0].replace(/\s*\([^)]*\)/g, '').match(/\b(Death Knight|Druid|Hunter|Mage|Paladin|Priest|Rogue|Shaman|Warlock|Warrior)\b/g) || []);
+            if (hk.length >= 2 && hk.includes(c.class)) c.classes = hk;
+            continue; }
+        if (c.type === 'Master Hero' && !c.race) c.race = heroRaceFromTypeLine(tl);
         if (c.type === 'Location') { c.limitTags = {}; continue; }                     // "Objective (5)" ist die Kapazität, kein Limit
         c.instant = /^Instant/.test(tl);
         c.talentCard = /\bTalent\b/.test(tl);

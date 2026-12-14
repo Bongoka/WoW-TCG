@@ -587,7 +587,7 @@ function s7Unprev(s, o, t) {
     const src = o.src ? findCharacter(s, o.src) : null, sp = src ? ctrlOf(s, src) : o.srcPl;
     if (src && src.type === 'Hero' && countCtrl(s, sp, 297) > 0) return true;
     if (src && hasTM(s, src, 'unprevOut')) return true;
-    if (o.weapon && o.combat) { const w = findCharacter(s, o.weapon); if (w && w.id === 312) return true; }
+    if (o.combat && (o.weapons && o.weapons.length ? o.weapons : o.weapon ? [o.weapon] : []).some(u => { const w = findCharacter(s, u); return w && (w.id === 312 || w.id === 6226); })) return true;   // alle geschlagenen Waffen (CR 408.3c/d)
     return !!auraAny(s, 'unprev', src, t, o);
 }
 EK.s7dmg = (s, a, v) => dmgStep(s, v ? { ...a.o, tgt: v } : { ...a.o, redirected: false, fleshDeclined: true });

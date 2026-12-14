@@ -327,9 +327,24 @@ FX[7075] = { slots: slotChar(tr('Ziel'), true), resolve: (s, it) => { it.attachT
     on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 7075, k: 'add', a: { uid: c.uid } }); } }, k: { add: (s, a) => addCounter(s, findCharacter(s, a.uid), 'fatigue', 1) },
     aura: { hp: (s, src, sp, c) => c.uid === src.attachedTo ? -((src.counters || {}).fatigue || 0) : 0 } };
 FX[7076] = { modes: playerModes(-3, 3), resolve: (s, it) => { q(s, { op: 'call', k: 'E:discard', a: { pid: it.mode, n: 1, src: 'Drain Will' } }); q(s, { op: 'call', k: 'E:draw', a: { pid: it.pl, n: 1 } }); } };
-FX[7077] = fxMix(resist('Fire'), { on: { endOfTurn: (s, c, d, pid) => { if (d.pid === pid && !c.lost9 && !(s.demon9 || {})[pid + ':' + s.turn]) trig(s, { id: 7077, k: 'go', a: { pid, uid: c.uid } }); } },
+// KI für Enslaved Abyssal: nur ausspielen, wenn eine weitere Dämon-/Dämonologie-Karte auf der Hand ist, die im nächsten Zug bezahlbar ist
+// (im Zug des Ausspielens zählt er selbst als Dämon); liegt er im Spiel, wertet die KI ihn ohne solche Karte beim Zugende als Ally des Gegners (ai.js)
+function isDemonPlay9(c) { return !!c && (hasType(c, 'Demon') || /\bDemon\b/.test(c.race || '') || c.school === 'Demonology'); }
+function aiAbyssalLeaving(s, a) {
+    if (a.id !== 7077 || a.lost9) return false;
+    const pid = ctrlOf(s, a);
+    return s.activePlayer === pid && !(s.demon9 || {})[pid + ':' + s.turn];
+}
+// KI vorausschauend (Nutzer 10.12.2026): Ohne Folgekarte trotzdem spielen, wenn der Abyssal im nächsten Zug den Gegner töten kann –
+// dann ist es egal, dass er danach wechseln würde. Schätzung: Angriff aller eigenen Charaktere nächsten Zug + Abyssal,
+// jeder gegnerische Protector fängt einen der stärksten Angreifer ab.
+function aiAbyssalLethal(s, pid, c) { return aiLethalNext(s, pid, c.atk || 0); }   // aiLethalNext: ai.js
+FX[7077] = fxMix(resist('Fire'), { aiSkip: (s, pid, c) => { if (isHuman(s, pid)) return false; const p = me(s, pid), res = p.resources.length + 1;
+        if (aiAbyssalLethal(s, pid, c)) return false;
+        return !p.hand.some(h => h !== c && h.uid !== c.uid && isDemonPlay9(h) && (h.cost || 0) <= res); },
+    on: { endOfTurn: (s, c, d, pid) => { if (d.pid === pid && !c.lost9 && !(s.demon9 || {})[pid + ':' + s.turn]) trig(s, { id: 7077, k: 'go', a: { pid, uid: c.uid } }); } },
     k: { go: (s, a) => { const c = findCharacter(s, a.uid); if (!c || c.lost9 || ctrlOf(s, c) !== a.pid) return; c.lost9 = true; changeControl(s, c, oppPid(s, a.pid)); } } });
-onEvt('cardPlayed', (s, d) => { const c = d.card; if (hasType(c, 'Demon') || /\bDemon\b/.test(c.race || '') || c.school === 'Demonology') (s.demon9 = s.demon9 || {})[d.pid + ':' + s.turn] = 1; });
+onEvt('cardPlayed', (s, d) => { const c = d.card; if (isDemonPlay9(c)) (s.demon9 = s.demon9 || {})[d.pid + ':' + s.turn] = 1; });
 FX[7078] = { powers: [{ key: 'gakmat', label: tr('X Feuerschaden an Ziel-Ally und sich selbst'), cost: 'X', act: true, slots: slotAlly(tr('Ziel-Ally'), true),
     resolve: (s, it) => { const t = T(it)[0], x = it.x || 0; if (!x) return; if (t) dealDamage(s, { src: it.src, tgt: t, amt: x, dt: 'Fire' }); if (findCharacter(s, it.src)) dealDamage(s, { src: it.src, tgt: it.src, amt: x, dt: 'Fire' }); } }] };
 FX[7079] = { resolve: (s, it) => opposingChars(s, it.pl).forEach(c => heroDmg(s, it.pl, c.uid, 1, 'Shadow', { after: { k: '7079:mark', a: { uid: c.uid, pl: it.pl } } })),
@@ -533,7 +548,7 @@ FX[7153] = fxMix(KW9.shadowmeld, { on: { dmg: (s, c, d, pid) => { const t = find
 FX[7154] = fxMix(KW9.shadowmeld, { aura: { prevent: (s, src, sp, t, from, o, amt) => t.uid === heroOf(s, sp).uid && src.exhausted ? amt : 0 } });
 FX[7155] = { on: { defends: (s, c, d, pid) => { const a = findCharacter(s, d.att); if (d.def === c.uid && a && isAllyLike(a)) trig(s, { id: 7155, k: 'hit', a: { pid, uid: c.uid } }); } },
     k: { hit: (s, a) => { if (!s.battle) return; const att = findCharacter(s, s.battle.att); if (att && isAllyLike(att) && !untargetableBy(s, att, a.pid) && findCharacter(s, a.uid)) dealDamage(s, { src: a.uid, tgt: att.uid, amt: 3, dt: 'Holy', unprev: true }); } } };
-const isDruid9 = c => c.type === 'Hero' ? c.class === 'Druid' : (c.allyClass === 'Druid' || (c.allyTypes || []).includes('Druid'));
+const isDruid9 = c => c.type === 'Hero' ? heroHasClass(c, 'Druid') : (c.allyClass === 'Druid' || (c.allyTypes || []).includes('Druid'));
 FX[7156] = { aura: { atk: (s, src, sp, c) => c.uid !== src.uid && isChar(c) && friendOf(s, c, sp) && isDruid9(c) ? 1 : 0, hp: (s, src, sp, c) => c.uid !== src.uid && isChar(c) && friendOf(s, c, sp) && isDruid9(c) ? 1 : 0 } };
 FX[7157] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 7157, k: 'go', a: { pid } }); } }, k: { go: (s, a) => peasants(s, a.pid, 'ferocity') } };
 FX[7158] = {};

@@ -1270,6 +1270,17 @@ function runRuleTests() {
         assert(!canAttackNow(s, m, P(s, 1)), 'Mount darf angreifen');
         assert(!attackTargets(s, x).some(d => d.uid === m.uid), 'Mount kann angegriffen werden');
     });
+    test(384, 'KI-Mend mit Eclipse (5079): heilt einen beschädigten Gegner, den der doppelte Schattenschaden tötet, statt den eigenen Helden', () => {
+        const s = fresh(); put(s, 1, 11181); put(s, 1, 5079); const a = P(s, 1).hero; a.damage = 5;
+        const x = put(s, 2, 262); x.damage = hpOf(s, x) - 1;                               // 2 heilen → 4 Schattenschaden tötet
+        evt(s, 'startOfTurn', { pid: 1 }); process(s); autoResolve(s);
+        assert(a.damage === 5, `eigener Held geheilt (Schaden ${a.damage})`);
+        assert(a.damage === 5, `eigener Held geheilt (Schaden ${a.damage})`);
+        assert(!P(s, 2).allies.some(y => y.uid === x.uid), 'gegnerischer Ally nicht durch Eclipse zerstört');
+        const s2 = fresh(); put(s2, 1, 11181); const a2 = P(s2, 1).hero; a2.damage = 5; const x2 = put(s2, 2, 262); x2.damage = 1;
+        evt(s2, 'startOfTurn', { pid: 1 }); process(s2); autoResolve(s2);
+        assert(a2.damage === 3 && x2.damage === 1, 'ohne Eclipse: Gegner statt eigenem Helden geheilt');
+    });
     test(123, 'Death Knights: Klasse, "If you control another Death Knight: Flip", Unholy Presence', () => {
         assert(CARDS[11003].class === 'Death Knight' && CARDS[11003].talent === 'Unholy', 'Erondra: Klasse/Talent falsch');
         const s = freshH(11003, 13); const pow = getPowers(s, P(s, 1).hero).find(p => p.flip);
@@ -1788,12 +1799,13 @@ function runRuleTests() {
         for (const id of Object.keys(RARITIES)) assert(CARDS[id].rarity === RARITIES[id], `Set 1 #${id}: Seltenheit ${CARDS[id].rarity} statt ${RARITIES[id]}`);
         assert(RL.rarityWeight(CARDS[167]) === 1.6 && RL.rarityWeight(CARDS[20]) === 10, 'Set 1: Seltenheitsgewicht Epic/Common');
     });
-    test(338, 'Roguelike-Kurve: je Zeile +15 % Leben (Boss Zeile 6 = +75 %), ab Zeile 3 eine, ab Zeile 5 zwei Start-Ressourcen (nicht kumuliert); Boss-Leben = Heldenleben, kein Elite-Bonus; jede Karte hat genau 1 Shop, 1 Lagerfeuer, mindestens 1 Elite und die Typen je Zeile', () => {
+    test(338, 'Roguelike-Kurve: 7 Stufen, je Stufe +15 % Leben (Boss Stufe 7 = +90 %), keine Start-Ressourcen (Nutzer 11.12.2026); Boss-Leben = Heldenleben, kein Elite-Bonus; Breite je Stufe 2–4; jede Karte hat genau 2 Händler und 2 Lagerfeuer (nie benachbart), mindestens 1 Elite und die Typen je Stufe', () => {
         if (typeof RL === 'undefined' || !RL.genMap) return;                              // Node-Testlauf ohne Roguelike-Dateien
         const sc = r => RL.stepScale(r), near = (a, b) => Math.abs(a - b) < 1e-9;
-        const want = [[1, 0], [1.15, 0], [1.3, 1], [1.45, 1], [1.6, 2], [1.75, 2]];
-        want.forEach(([hp, res], r) => assert(near(sc(r).hp, hp) && sc(r).res === res, `Zeile ${r + 1}: ` + JSON.stringify(sc(r))));
-        assert(RL.BOSS_ROW === 5, 'Boss nicht in Zeile 6');
+        const want = [[1, 0], [1.15, 0], [1.3, 0], [1.45, 0], [1.6, 0], [1.75, 0], [1.9, 0]];
+        want.forEach(([hp, res], r) => assert(near(sc(r).hp, hp) && sc(r).res === res, `Stufe ${r + 1}: ` + JSON.stringify(sc(r))));
+        assert(RL.BOSS_ROW === 6, 'Boss nicht auf Stufe 7');
+        assert(RL.START_RES_CARD === 1145 && CARDS[1145] && CARDS[1145].name === 'Legend of Mount Hyjal', 'Start-Ressource ist nicht Legend of Mount Hyjal');
         const run0 = { act: 1, row: 3, seenFixed: [], seenArch: [] };
         const boss = RL.enemyFor(run0, 'boss');
         assert(boss.hp === CARDS[boss.hero].hp, `Boss-Leben ${boss.hp} statt Heldenleben ${CARDS[boss.hero].hp}`);
@@ -1802,17 +1814,28 @@ function runRuleTests() {
         for (let i = 0; i < 300; i++) for (const act of [1]) {
             const rows = RL.genMap(act), types = rows.flat().map(n => n.type);
             const c = t => types.filter(x => x === t).length;
-            assert(c('elite') >= 1 && c('shop') === 1 && c('campfire') === 1, `Akt ${act}: Elite ${c('elite')}, Händler ${c('shop')}, Lagerfeuer ${c('campfire')} (${types.join(',')})`);
+            assert(rows.length === 7 && rows.slice(0, 6).every(r => r.length >= 2 && r.length <= 4) && rows[6].length === 1, 'Stufen/Breiten: ' + rows.map(r => r.length).join());
+            for (const r of rows.slice(1)) for (const n of r) assert(rows[n.row - 1].some(m => m.next.includes(n.id)), `Feld ${n.id} nicht erreichbar`);
+            assert(c('elite') >= 1 && c('shop') === 2 && c('campfire') === 2, `Akt ${act}: Elite ${c('elite')}, Händler ${c('shop')}, Lagerfeuer ${c('campfire')} (${types.join(',')})`);
             assert(rows[rows.length - 1][0].type === 'boss' && c('boss') === 1, 'Bosszeile verändert');
-            // Typen je Zeile (Nutzer 06.12.2026)
-            const okRow = [['fight'], ['campfire', 'event', 'fight'], ['campfire', 'event', 'fight'], ['elite', 'fight', 'shop', 'campfire', 'event'], ['fight', 'elite', 'event', 'shop', 'campfire']];
-            okRow.forEach((ok, r) => rows[r].forEach(n => assert(ok.includes(n.type), `Akt ${act}, Zeile ${r + 1}: ${n.type}`)));
+            // Typen je Stufe (Nutzer 09.12.2026): 1 Kampf/Ereignis, 2–3 ohne Elite, 4–6 alles
+            const any = ['fight', 'elite', 'event', 'shop', 'campfire'], noEl = any.filter(t => t !== 'elite');
+            const okRow = [['fight', 'event'], noEl, noEl, any, any, any];
+            okRow.forEach((ok, r) => rows[r].forEach(n => assert(ok.includes(n.type), `Akt ${act}, Stufe ${r + 1}: ${n.type}`)));
+            // zwei Lagerfeuer / zwei Händler nie benachbart (nebeneinander in einer Stufe oder direkt hintereinander auf einem Weg)
+            const flat = rows.flat();
+            for (const t of ['shop', 'campfire']) {
+                const ns = flat.filter(n => n.type === t);
+                const adj = (a, b) => (a.row === b.row && Math.abs(a.col - b.col) === 1) || a.next.includes(b.id) || b.next.includes(a.id);
+                assert(!adj(ns[0], ns[1]), `${t} benachbart: Stufe ${ns[0].row + 1}/${ns[0].col} und ${ns[1].row + 1}/${ns[1].col}`);
+            }
         }
     });
     test(339, 'Roguelike: die Kartenauswahl des Spielers ist auf Block 1, 2, Drums (Sets 1–3, 6–9) und die Raid-Sets begrenzt; Gegner-Decks dürfen alle Sets nutzen', () => {
         if (typeof RL === 'undefined' || !RL.PLAYER_SETS) return;                          // Node-Testlauf ohne Roguelike-Dateien
         // Raid-Sets (Nutzer 02.12.2026): Onyxia 4, Molten Core 5, Magtheridon 16, Black Temple 17, Naxxramas 18, Icecrown Citadel 19
-        const ok = new Set([1, 2, 3, 6, 7, 8, 9, 20, 33, 4, 5, 16, 17, 18, 19]);   // + DK-Starter-Set (20), Black Temple Raid (33)
+        // Icecrown Citadel (19) seit 09.12.2026 nur noch für Gegner (neuer Hersteller Cryptozoic)
+        const ok = new Set([1, 2, 3, 6, 7, 8, 9, 20, 21, 22, 33, 4, 5, 16, 17, 18]);   // + DK-Starter-Set (20), Drums/BC Crafted (21, 22, Nutzer 10.12.2026), Black Temple Raid (33)
         for (const [cls, fac] of [['Warrior', 'Horde'], ['Mage', 'Alliance'], ['Warlock', 'Horde']]) {
             const pl = RL.poolFor(cls, fac, 4, {}), foe = RL.poolFor(cls, fac, 4, { enemy: true });
             // Ausnahme (Nutzer 02.12.2026): Todesritter-Verbündete aus Block 4 und dem DK-Starter-Set gehören zur allgemeinen Auswahl
@@ -1821,8 +1844,9 @@ function runRuleTests() {
             assert(!bad.length, `${cls}: Spielerpool enthält ${bad.length} Karten außerhalb (z. B. ${bad[0] && bad[0].name}, Set ${bad[0] && RL.setOf(bad[0])})`);
             assert(pl.some(c => RL.setOf(c) === 9), `${cls}: keine Drums-Karten im Spielerpool`);
             assert(foe.some(c => RL.setOf(c) >= 12), `${cls}: Gegnerpool ohne Sets ab 12`);
+            assert(!pl.some(c => RL.setOf(c) === 19), `${cls}: Icecrown-Citadel-Karten im Spielerpool`);
             for (const rs of [4, 5, 16, 17, 18, 19]) {
-                assert(pl.some(c => RL.setOf(c) === rs), `${cls}: keine Karten aus Raid-Set ${rs} im Spielerpool`);
+                if (rs !== 19) assert(pl.some(c => RL.setOf(c) === rs), `${cls}: keine Karten aus Raid-Set ${rs} im Spielerpool`);
                 assert(foe.some(c => RL.setOf(c) === rs), `${cls}: keine Karten aus Raid-Set ${rs} im Gegnerpool`);
             }
         }
@@ -1843,7 +1867,7 @@ function runRuleTests() {
         assert(atkOf(s, m1) === base && hpOf(s, m1) === hb, 'Verbündeter des Spielers bekommt den Bonus');
         s.p2.allies.pop(); assert(atkOf(s, a1) === base, 'Bonus bleibt nach Verlust des zweiten Verbündeten');
     });
-    test(346, 'Roguelike-Boss Akt 1: Defensive Stance (unzerstörbar, nicht entfernbar), Terokk\'s Quill und Slayer\'s Waistguard (untargetable) liegen von Beginn an; Deck ohne Annihilator/Wraith Scythe/Draconian Deflector, ohne weitere Stance', () => {
+    test(346, 'Roguelike-Boss Akt 1: Stalwart Protector (unzerstörbar, nicht entfernbar) und Terokk\'s Quill (untargetable) liegen von Beginn an, kein Slayer\'s Waistguard; Deck ohne Annihilator/Wraith Scythe/Draconian Deflector, ohne Stance', () => {
         if (typeof RL === 'undefined') return;                                            // Node-Testlauf ohne Roguelike-Dateien
         const b = RL.block(1).boss;
         assert(b.deck.length === 60, `Bossdeck hat ${b.deck.length} Karten`);
@@ -1853,22 +1877,25 @@ function runRuleTests() {
         const s = fresh(); s.rl = { arts: [], f: {}, act: 1, pid: 1, boss: true };
         const p2 = s.p2; p2.ongoing = []; p2.hero.weapons = []; p2.hero.armors = [];
         RL.bossStartPlay(s);
-        const st = p2.ongoing.find(c => c.id === 139), q = p2.hero.weapons.find(c => c.id === 4291), w = p2.hero.armors.find(c => c.id === 8166);
-        assert(st && q && w, 'Startkarten liegen nicht aus');
-        assert(!destroy(s, st) && p2.ongoing.includes(st), 'Defensive Stance wurde zerstört');
-        assert(!removeFromGame(s, st) && !leavePlay(s, st, 'removed') && p2.ongoing.includes(st), 'Defensive Stance wurde entfernt');
-        assert(untargetableBy(s, q, 1) && untargetableBy(s, w, 1), 'Quill/Waistguard sind als Ziel wählbar');
+        const st = p2.ongoing.find(c => c.id === 148), q = p2.hero.weapons.find(c => c.id === 4291);
+        assert(st && q, 'Startkarten liegen nicht aus');
+        assert(!p2.ongoing.some(c => c.id === 139) && !p2.hero.armors.some(c => c.id === 8166), 'Defensive Stance / Slayer\'s Waistguard liegen noch aus');
+        assert(hasProtector(s, p2.hero),'Boss-Held hat durch Stalwart Protector kein Protector');
+        assert(!destroy(s, st) && p2.ongoing.includes(st), 'Stalwart Protector wurde zerstört');
+        assert(!removeFromGame(s, st) && !leavePlay(s, st, 'removed') && p2.ongoing.includes(st), 'Stalwart Protector wurde entfernt');
+        assert(untargetableBy(s, q, 1), 'Terokk\'s Quill ist als Ziel wählbar');
+        assert(untargetableBy(s, st, 1) && untargetableBy(s, st, 2), 'Stalwart Protector ist als Ziel wählbar (stehlbar)');
         const s2 = fresh(); s2.rl = { arts: [], f: {}, act: 1, pid: 1, boss: false }; s2.p2.ongoing = [];
         RL.bossStartPlay(s2); assert(!s2.p2.ongoing.length, 'Startkarten auch ohne Boss');
     });
-    test(347, 'Roguelike ab Akt 2: je Position +10 % Leben zusätzlich, immer 2 Start-Ressourcen, 0/3/6/9/12/15 aufgewertete Gegnerkarten (ohne Quests, Locations, Gold-, Run- und Nachteil-Aufwertungen); Aufwertungen wirken für den Gegner; zweite Eigenschaft', () => {
+    test(347, 'Roguelike ab Akt 2: je Position +10 % Leben zusätzlich, keine Start-Ressourcen, 0/3/6/9/12/15 aufgewertete Gegnerkarten (ohne Quests, Locations, Gold-, Run- und Nachteil-Aufwertungen); Aufwertungen wirken für den Gegner; zweite Eigenschaft', () => {
         if (typeof RL === 'undefined' || !RL.upgradeFoeDeck) return;                      // Node-Testlauf ohne Roguelike-Dateien
         const near = (a, b) => Math.abs(a - b) < 1e-9;
         const hp2 = [1.10, 1.35, 1.60, 1.85, 2.10, 2.35], ups = [0, 3, 6, 9, 12, 15];
         for (let r = 0; r < 6; r++) {
             const a2 = RL.stepScale(r, 2), a3 = RL.stepScale(r, 3), a1 = RL.stepScale(r, 1);
-            assert(near(a2.hp, hp2[r]) && a2.res === 2 && a2.ups === ups[r], `Akt 2, Position ${r + 1}: ` + JSON.stringify(a2));
-            assert(near(a3.hp, a2.hp) && a3.res === 2 && a3.ups === a2.ups, `Akt 3 weicht von Akt 2 ab (Position ${r + 1})`);
+            assert(near(a2.hp, hp2[r]) && a2.res === 0 && a2.ups === ups[r], `Akt 2, Position ${r + 1}: ` + JSON.stringify(a2));
+            assert(near(a3.hp, a2.hp) && a3.res === 0 && a3.ups === a2.ups, `Akt 3 weicht von Akt 2 ab (Position ${r + 1})`);
             assert(a1.ups === 0, `Akt 1 hat aufgewertete Karten (Position ${r + 1})`);
         }
         // Auswahl der Gegnerkarten
@@ -1930,7 +1957,7 @@ function runRuleTests() {
             assert(RL.enemyFor(run, 'boss').name === s01.boss.name, 'Boss von S01 in Akt 2 fehlt');
             const n = RL.enemyFor(run, 'normal');
             assert(RL.FIXED_NORMAL.S01.some(f => f.name === n.name), 'fester Gegner von S01 in Akt 2 fehlt: ' + n.name);
-            assert(RL.eventsFor('S01').filter(e => e.scen && e.scen.includes('S01')).length === 6 &&!RL.eventsFor('SX1').some(e => e.scen && e.scen.includes('S01')), 'Ereignisse von S01');
+            assert(RL.eventsFor('S01').filter(e => e.scen && e.scen.includes('S01')).length === 20 &&!RL.eventsFor('SX1').some(e => e.scen && e.scen.includes('S01')), 'Ereignisse von S01');
         } finally { RL.SCENARIOS.length = 0; keepS.forEach(x => RL.SCENARIOS.push(x)); RL.FINALES.length = 0; keepF.forEach(x => RL.FINALES.push(x)); }
     });
     test(349, 'Eigenschaft Schlachtruf-Drill (Orkische Patrouille, S01): Fortifying Shout liegt ab Kampfbeginn; ohne Shout in der Gruppe muss der Gegner zu Beginn seines Zuges einen Shout aus dem Friedhof kostenlos ausspielen', () => {
@@ -2000,11 +2027,9 @@ function runRuleTests() {
         assert(hpOf(s, his[0]) === CARDS[his[0].id].hp, 'Pet des Spielers bekommt +1 Gesundheit');
         const v = findLimitViolation(s, P(s, 1)); assert(v && v.tag === 'Pet', 'Pet (1) gilt für den Spieler nicht mehr');
     });
-    test(353, 'Roguelike Aufgeben: kostet 20 % der maximalen Leben (aufgerundet), höchstens 3x pro Run, beim Boss nicht möglich', () => {
-        if (typeof RL === 'undefined' || !RL.surrenderCost) return;                         // Node-Testlauf ohne Roguelike-Dateien
-        let hp = 30; const seq = [];
-        for (let i = 0; i < 3; i++) { hp -= RL.surrenderCost(hp); seq.push(hp); }
-        assert(seq.join() === '24,19,15', 'Leben nach Aufgeben: ' + seq);
+    test(353, 'Roguelike Aufgeben: kostet 2 zufällige Flüche (statt Leben), höchstens 3x pro Run, beim Boss nicht möglich', () => {
+        if (typeof RL === 'undefined' || !RL.CURSES) return;                                 // Node-Testlauf ohne Roguelike-Dateien
+        assert(RL.SURRENDER_CURSES === 2 && !RL.surrenderCost, 'Aufgeben kostet noch Leben');
         assert(RL.SURRENDER_MAX === 3, 'Limit ' + RL.SURRENDER_MAX);
         const foe = { isBoss: false }, boss = { isBoss: true };
         assert([0, 1, 2].every(n => RL.canSurrender({ surrenders: n }, foe)) && !RL.canSurrender({ surrenders: 3 }, foe), 'Limit 3x pro Run');
@@ -2204,6 +2229,575 @@ function runRuleTests() {
         assert(handCardValue(s, p, up) > 0.5 && resourceKeepValue(s, p, up) > -10, 'KI hält Unholy Power für unspielbar');
         if (typeof RL !== 'undefined') assert(RL.FIXED_ELITE.S01.find(x => x.id === 'meister_teufelsmagie').deck.includes(7141), 'Ryno fehlt im Deck des Meisters');
     });
+    test(362, 'Barak the Shamed: KI bietet geheim (ohne das andere Gebot zu sehen) und sinnvoll – gesund nie 0, knapp vor dem Tod 0; Auswertungsfenster (Event "bids")', () => {
+        const s = freshH(11016, 9);
+        // Nutzer 10.12.2026: Gebote schwanken mit Lage und Zufall – kein festes Gebot gewinnt Barak sicher; gesund nie 0
+        const og = [], gg = [];
+        for (let i = 0; i < 200; i++) { og.push(barakAiBid(s, 1, 1)); gg.push(barakAiBid(s, 2, 1)); }
+        assert(Math.min(...og, ...gg) > 0, 'KI bietet gesund 0');
+        assert(new Set(gg).size >= 3, 'Gegner-Gebot kaum zufällig: ' + [...new Set(gg)]);
+        assert(Math.max(...gg) > 8 && Math.max(...og) > 8, `ein festes Gebot von 8 gewänne Barak immer (Höchstgebote ${Math.max(...og)}/${Math.max(...gg)})`);
+        assert(Math.max(...og, ...gg) <= barakSafe(s, 1) + barakSafe(s, 2), 'Gebot über der Sicherheitsgrenze');
+        // Wenig Leben (Nutzer 10.12.2026): trotzdem mitbieten – so viel, dass der nächste Angriff überlebt wird
+        P(s, 2).hero.damage = hpOf(s, P(s, 2).hero) - 6; P(s, 1).allies = []; P(s, 2).allies = [];
+        const thr = Math.max(0, atkOf(s, P(s, 1).hero));
+        const low = Array.from({ length: 60 }, () => barakAiBid(s, 2, 1));
+        assert(Math.max(...low) > 0 && Math.max(...low) <= 6 - thr - 1, `Gebote mit 6 Leben: ${[...new Set(low)]}`);
+        for (let i = 0; i < 20; i++) assert(barakAiBid(s, 1, 1) <= 5, 'Besitzer bietet mehr, als der Gegner überhaupt bieten kann');
+        // Ohnehin tödlich bedroht: bis knapp unter das restliche Leben
+        const big = Object.values(CARDS).find(c => c.type === 'Ally' && !c.text && !c.isToken && c.atk >= 6);
+        put(s, 1, big.id);
+        const des = Array.from({ length: 60 }, () => barakAiBid(s, 2, 1));
+        assert(Math.min(...des) > 0 && Math.max(...des) <= 5 && Math.max(...des) >= 4, `Gebote in Todesgefahr (5 möglich): ${[...new Set(des)]}`);
+        P(s, 1).allies = [];
+        // Ausspielen: nur wenn sie ihn sicher bekommt oder wieder loswerden kann
+        const bk = makeCardInst(227, false, 1);
+        assert(barakAiPlayOk(s, 1, bk), 'KI spielt Barak nicht, obwohl der Gegner nicht mitbieten kann');
+        P(s, 2).hero.damage = 0; P(s, 1).hero.damage = hpOf(s, P(s, 1).hero) - 8;          // KI knapp, Gegner gesund: Gegner bekäme ihn
+        P(s, 1).hand = [bk];
+        assert(!barakAiPlayOk(s, 1, bk), 'KI spielt Barak, obwohl der Gegner ihn sicher bekommt');
+        const rm = Object.values(CARDS).find(c => c.type === 'Ability' && /^Destroy target ally\.?$/i.test(c.text || ''));
+        P(s, 1).hand.push(makeCardInst(rm.id, false, 1));
+        assert(barakAiPlayOk(s, 1, bk), `KI spielt Barak nicht trotz ${rm.name} auf der Hand`);
+        // Geheim: die Wahl wird nicht in Kopien durchgespielt
+        assert(aiPickSim(s, { k: '227:set', pid: 2, secret: true, a: { bids: { 1: 3 } }, opts: [{ v: 0 }, { v: 4 }] }) === undefined, 'KI spielt die geheime Wahl in Kopien durch');
+        // Auswertung: Event mit beiden Geboten, Gewinner und Schaden
+        s.real = true; s.fxq = [];
+        FX[227].k.give(s, { uid: 'none', owner: 1, bids: { 1: 2, 2: 4 }, amt: 4 }, 2);
+        const e = s.fxq.find(x => x.t === 'bids');
+        assert(e && e.win === 2 && e.amt === 4 && e.bids.find(b => b.pid === 1).v === 2 && e.bids.find(b => b.pid === 2).v === 4, 'Event bids fehlt/falsch: ' + JSON.stringify(e));
+    });
+    test(376, 'Roguelike 12.12.: Rallying Cry nur bei echter Ferocity; Shalu ohne Furious Kalla; Fiery Weapon; Händler 10/5/5 und Goblin Ledger; Entfernen-Preise je Akt', () => {
+        if (typeof RL === 'undefined' || !RL.handFerocity) return;                         // Node-Testlauf ohne Roguelike-Dateien
+        // Rallying Cry
+        const s = fresh('horde_warlock', 'alliance_warrior', 1); s.rl = { arts: ['warpath'], f: {}, act: 1, pid: 1 }; s.real = false;
+        const p = P(s, 1); p.allies = []; p.hero.weapons = [];
+        const hand = id => makeCardInst(id, false, 1);
+        assert(RL.handFerocity(s, 1, hand(4187)), 'Gurzuk (aufgedruckt) zählt nicht');
+        assert(!RL.handFerocity(s, 1, hand(3717)), 'Grogmar ohne Waffe zählt');
+        put(s, 1, 4291); assert(RL.handFerocity(s, 1, hand(3717)), 'Grogmar mit Waffe zählt nicht');
+        assert(!RL.handFerocity(s, 1, hand(5180)), 'Tarn Darkwalker selbst zählt');
+        const demon = Object.values(CARDS).find(c => c.type === 'Ally' && !c.ferocity && /Demon/.test((c.allyTypes || []).join(' ') + ' ' + (c.race || '')) && !/Ferocity/.test(c.text || ''));
+        if (demon) {
+            assert(!RL.handFerocity(s, 1, hand(demon.id)), demon.name + ' ohne Tarn zählt');
+            const t = put(s, 1, 5180); t.joinedTurn = 0;
+            assert(RL.handFerocity(s, 1, hand(demon.id)), demon.name + ' mit Tarn im Spiel zählt nicht');
+        }
+        assert(!p.allies.some(a => String(a.uid).startsWith('rlfero_')), 'Probekopie blieb in der Party');
+        // Fiery Weapon: eine eigene Waffe wird erschöpft → 1 Feuerschaden an einem zufälligen Feind
+        {
+            const s3 = fresh('horde_warrior', 'alliance_warrior', 1); s3.rl = { arts: ['emberheart'], f: {}, act: 1, pid: 1 }; s3.real = false;
+            P(s3, 2).allies = []; const w = put(s3, 1, 4291); w.exhausted = false;
+            const d0 = P(s3, 2).hero.damage || 0;
+            exhaust(s3, w); process(s3);
+            assert((P(s3, 2).hero.damage || 0) === d0 + 1, `Fiery Weapon: Gegner-Held ${d0} → ${P(s3, 2).hero.damage}`);
+        }
+        // Shalu ohne Furious Kalla, 60 Karten
+        const sh = (RL.FIXED_NORMAL.S01 || []).find(e => e && e.id === 'schamane');
+        const ids = sh ? sh.deck : [];
+        assert(ids.length === 60 && !ids.includes(8123), `Shalu-Deck: ${ids.length} Karten, Kalla ${ids.filter(i => i === 8123).length}x`);
+        // Händler
+        const run = { act: 1, hero: 9, deck: [], artifacts: [], priceMod: 1, faction: 'Horde', clsKey: 'warrior', cls: 'Warrior' };
+        assert(RL.removeCost(run, 'shop') === 25 && RL.removeCost(run, 'event') === 15, 'Entfernen Akt 1');
+        run.act = 3; assert(RL.removeCost(run, 'shop') === 45 && RL.removeCost(run, 'event') === 35, 'Entfernen Akt 3');
+        run.act = 1;
+        let st = RL.shopStock(run);
+        assert(st.cards.length === 10 && st.pots.length === 5 && st.arts.length <= 5 && st.arts.length >= 4 && st.freePot === -1, 'Sortiment ' + JSON.stringify([st.cards.length, st.arts.length, st.pots.length, st.freePot]));
+        run.artifacts = ['goldgier'];
+        for (let i = 0; i < 5; i++) {
+            st = RL.shopStock(run);
+            const hiC = st.cards.filter(id => ['Rare', 'Epic'].includes(RL.rarityOf(id))).length, hiA = st.arts.filter(id => (RL.art(id).tier || 0) >= 3).length;
+            assert(hiC >= 3 && hiA >= 2 && st.freePot >= 0 && st.freePot < 5, `Goblin Ledger: ${hiC} seltene Karten, ${hiA} seltene Artefakte, freier Trank ${st.freePot}`);
+        }
+    });
+    test(377, 'KI: erschöpfte Gegner-Allies werden im Ready-Schritt wieder bereit (CR 501.1a) – kein 0-ATK-Heldenangriff, nur damit ein Protector abfängt', () => {
+        const fill = Array(40).fill(ctVanilla(2).id);
+        const s = newGameState(Object.values(CARDS).find(c => c.type === 'Hero' && c.class === 'Shaman' && !c.set).id, fill, 5022, fill);
+        s.turn = 10; s.activePlayer = 2; s.lastTurnOf = { 1: 9, 2: 10 }; s.placedResource = true; s.phase = 'main'; s.real = false; s.humans = [];
+        for (const p of [s.p1, s.p2]) for (let i = 0; i < 7; i++) p.resources.push({ card: makeCardInst(ctVanilla(1).id, false, p.id), faceUp: false, exhausted: i >= 3 });
+        const h2 = s.p2.hero; h2.damage = 19;                                                  // Lionar mit 11 Leben, ohne Waffe
+        [10153, 1259, 290].forEach(id => { const c = makeCardInst(id, false, 2); c.exhausted = false; h2.armors.push(c); });
+        s.p2.ongoing.push(makeCardInst(140, false, 2));                                       // Demoralizing Shout
+        const al = id => { const c = makeCardInst(id, false, 1); c.joinedTurn = 0; s.p1.allies.push(c); return c; };
+        const geo = al(7169); al(270); al(ctVanilla(3).id); al(ctVanilla(4).id);           // Geoffrey Kimble (Protector), Wazzuli …
+        const base = evaluateState(s, 2), c = cloneState(s); findCharacter(c, geo.uid).exhausted = true;
+        assert(Math.abs(evaluateState(c, 2) - base) < 0.5, `erschöpfter Geoffrey ändert die Bewertung um ${(evaluateState(c, 2) - base).toFixed(2)}`);
+        const dec = fastAiAction(s, 2), a = dec && dec.action;
+        assert(!(a && a.type === 'ATTACK' && a.attackerUid === h2.uid), 'CPU greift mit dem Helden ohne ATK an');
+        // Gegenprobe: im Zug des Gegners (er ist am Zug) kann ein erschöpfter Ally wirklich nicht mehr angreifen
+        const t = cloneState(s); t.activePlayer = 1; const t2 = cloneState(t); findCharacter(t2, geo.uid).exhausted = true;
+        assert(evaluateState(t2, 2) > evaluateState(t, 2) + 1, 'im Gegnerzug zählt ein erschöpfter Angreifer weiter als Bedrohung');
+    });
+    test(380, 'Helden mit zwei Klassen (Tomb: Augh = Mage + Warrior): Deckbau mit Karten beider Klassen (CR 100.2a), beide Klassen bei "[Class] Hero Required" und Klassen-Wirkungen (CR 206.1a)', () => {
+        const augh = CARDS[23004];
+        assert(JSON.stringify(heroClasses(augh)) === '["Mage","Warrior"]', 'Augh: ' + heroClasses(augh));
+        assert(JSON.stringify(heroClasses(CARDS[23008])) === '["Death Knight","Shaman"]', 'Mogdar: ' + heroClasses(CARDS[23008]));
+        assert(JSON.stringify(heroClasses(CARDS[2013])) === '["Warrior"]', 'Indalamar: ' + heroClasses(CARDS[2013]));
+        const pick = k => Object.values(CARDS).find(c => !c.isToken && c.type === 'Ability' && (c.allowedClasses || []).join() === k && !c.allowedFactions && !c.talentReq && !c.talentSpec && !c.talent && !/Talent/.test(c.typeLine || '') && !c.raceReq && !c.classReq);
+        const pl = { hero: augh };
+        assert(cardMatchesPlayer(pick('Mage'), pl), 'Augh darf keine Magierkarte: ' + pick('Mage').name);
+        assert(cardMatchesPlayer(pick('Warrior'), pl), 'Augh darf keine Kriegerkarte: ' + pick('Warrior').name);
+        assert(!cardMatchesPlayer(pick('Priest'), pl), 'Augh darf eine Priesterkarte: ' + pick('Priest').name);
+        assert(heroReqOk(augh, { classReq: ['Mage'] }) && heroReqOk(augh, { classReq: ['Warrior'] }) && !heroReqOk(augh, { classReq: ['Rogue'] }), '[Class] Hero Required');
+        // Klassen-Wirkung im Spiel: Blastershot Launcher (Jäger-Held: 3 Fernkampfschaden) greift bei Jasani (Druid + Hunter)
+        const s = fresh('horde_hunter', 'alliance_warrior', 1); s.real = false; s.humans = [];
+        const h = P(s, 1).hero; h.id = 23006; h.class = 'Hunter'; delete h.classes;
+        assert(heroHasClass(h, 'Druid') && heroHasClass(h, 'Hunter') && !heroHasClass(h, 'Mage'), 'Jasani im Spiel: ' + heroClasses(h));
+    });
+    test(379, 'Heldenrasse aus der Typzeile auch ohne Talent in Klammern (ab Elements, Meister-, Monster-, Dämonen- und Geißel-Helden): "<Volk> Hero Required" greift', () => {
+        const hs = Object.values(CARDS).filter(c => /Hero/.test(c.type) && !c.isToken && c.typeLine);
+        assert(hs.every(c => c.race), 'ohne Rasse: ' + hs.filter(c => !c.race).map(c => c.name).slice(0, 5));
+        const exp = { 19020: 'Troll', 30192: 'Troll', 19001: 'Night Elf', 27013: 'Ogre', 23004: 'Pygmy', 23007: 'Succubus Demon', 6019: 'Eredar Demon', 12064: 'Spirit' };
+        for (const id in exp) if (CARDS[id]) assert(CARDS[id].race === exp[id], `${CARDS[id].name}: ${CARDS[id].race} statt ${exp[id]}`);
+        assert(heroReqOk(CARDS[19020], CARDS[1240]), "Zin'sul erfüllt Troll Hero Required (Warcaller Zin'bawa) nicht");
+        assert(!heroReqOk(CARDS[19001], CARDS[1240]), 'Nachtelf erfüllt Troll Hero Required');
+        assert(CARDS[2013].race === 'Troll' && CARDS[2013].talent === 'Protection', 'ältere Helden verändert');
+    });
+    test(381, "Roguelike S02 Zul'Farrak: Stationskarte (5 Stationen, mind. 1 Elite und 3 normale, je 2 Wege aus 2 Knoten, 1–2 Lagerfeuer, Händler, Boss), noch nicht im Szenariopool, Aufgeben an Stationen höchstens 2x", () => {
+        if (typeof RL === 'undefined' || !RL.genStationMap) return;                        // Node-Testlauf ohne Roguelike-Dateien
+        const sc = RL.scen('S02');
+        assert(sc.id === 'S02' && sc.layout === 'stations' && sc.boss.hero === 19020, 'S02 fehlt');
+        for (let k = 0; k < 40; k++) {
+            const ns = RL.genStationMap(1)[0], st = ns.filter(n => n.station != null && n.path == null), paths = ns.filter(n => n.path != null);
+            assert(st.length === 5 && st.filter(n => n.type === 'elite').length >= 1 && st.filter(n => n.type === 'fight').length >= 3, 'Stationen: ' + st.map(n => n.type));
+            assert(paths.length === 20 && paths.every(n => n.type === 'event' || n.type === 'campfire'), 'Wege');
+            const fires = paths.filter(n => n.type === 'campfire');
+            assert(fires.length >= 1 && fires.length <= 2 && new Set(fires.map(n => n.station)).size === fires.length, 'Lagerfeuer: ' + fires.length);
+            assert(ns.filter(n => n.type === 'shop').length === 1 && ns.filter(n => n.type === 'boss').length === 1, 'Händler/Boss');
+            assert(new Set(ns.map(n => n.id)).size === ns.length, 'doppelte IDs');
+            assert(!RL.planScenarios().includes('S02'), 'S02 schon im Szenariopool');
+        }
+        assert(RL.ST_SURRENDER_MAX === 2, 'Aufgeben-Limit');
+        assert(RL.canSurrender({ st: { blocked: [1] }, surrenders: 3 }, {}, true) && !RL.canSurrender({ st: { blocked: [1, 2] } }, {}, true), 'Aufgeben an Stationen');
+        assert(!RL.canSurrender({ st: { blocked: [] } }, { isBoss: true }, true), 'Aufgeben beim Boss');
+    });
+    test(382, 'Roguelike S02 Ritualzähler: +1 zu Beginn des 5./8./11. Gegnerzugs (Boss weiter 14 …), Stören im Spielerzug derselben Nummer: Held erschöpfen + (Zug − 1)', () => {
+        if (typeof RL === 'undefined' || !RL.ritualStop) return;                            // Node-Testlauf ohne Roguelike-Dateien
+        assert([5, 8, 11].every(n => RL.ritualTurn({ rl: {} }, n)) && ![4, 6, 14].some(n => RL.ritualTurn({ rl: {} }, n)) && RL.ritualTurn({ rl: { boss: true } }, 14), 'Opfer-Züge');
+        const s = fresh('horde_warrior', 'alliance_warrior', 1); s.real = false; s.humans = [];
+        s.rl = { arts: [], f: {}, pid: 1, ritual: 0, tn: { 1: 1, 2: 0 }, ritualStop: {}, boss: false };
+        const turn = pid => { s.activePlayer = pid; for (const f of HOOKS.startOfTurn) f(s, { pid }); };
+        for (let n = 1; n <= 11; n++) { if (n > 1) turn(1); if (n === 8) {                 // Spielerzug 8: Ritual stören
+                assert(RL.ritualCanStop(s) !== null && RL.ritualPrice(s) === 7, 'Zug 8 nicht störbar');
+                const p = P(s, 1); p.resources = []; for (let i = 0; i < 7; i++) p.resources.push({ card: makeCardInst(1145, false, 1), faceUp: false, exhausted: false });
+                p.hero.exhausted = false; s.chain = []; s.pending = null; s.battle = null;
+                assert(RL.ritualStop(s) && p.hero.exhausted && p.resources.every(r => r.exhausted), 'Stören hat nicht bezahlt');
+                assert(RL.ritualCanStop(s) !== true, 'zweimal störbar'); }
+            else if (n !== 5 && n !== 11) assert(RL.ritualCanStop(s) === null, 'Zug ' + n + ' störbar');
+            turn(2); }
+        assert(s.rl.ritual === 2, 'Ritualzähler nach 11 Zügen: ' + s.rl.ritual + ' statt 2 (5 und 11, 8 gestört)');
+        assert(RL.ritualNext(s) === null, 'normaler Kampf: nach Zug 11 kein Opfer mehr');
+        s.rl.boss = true; assert(RL.ritualNext(s) === 14, 'Boss: nächstes Opfer in Zug 14');
+    });
+    test(385, "Roguelike S02 Anführer: Zuteilung an Stationen und alle neun Fähigkeiten (Berserking, Schlange, Mend, Ferocity, Leichenfresser, Früheres Ritual + Psychischer Schrei, Untotenträger, Hardiness, Unantastbar)", () => {
+        if (typeof RL === 'undefined' || !RL.installLeaderHooks) return;                      // Node-Testlauf ohne Roguelike-Dateien
+        RL.installHooks();
+        const st = ['elite', 'fight', 'elite', 'fight', 'fight'].map(type => ({ type })); RL.assignLeaders(st);
+        assert(st.every(n => RL.leader(n.leader) && !!RL.leader(n.leader).elite === (n.type === 'elite')) && new Set(st.map(n => n.leader)).size === 5, 'Zuteilung falsch');
+        const trollId = 229;                                                                 // Besh'iah: Troll 4/4, nur eine aktivierte Kraft
+        const mk = (...leaders) => { const s = fresh(); s.real = false; s.humans = []; s.rl = { arts: [], f: {}, pid: 1, leaders, ritual: 0, tn: { 1: 1, 2: 0 }, ritualStop: {}, scen: 'S02' }; return s; };
+        // Henker + Ruuzlu: Berserking und +1 ANG; Ruuzlu: nicht Ziel einer Fähigkeit des Spielers
+        let s = mk('henker', 'ruuzlu'); let t = put(s, 2, trollId); const a0 = CARDS[trollId].atk; t.damage = 2;
+        assert(atkOf(s, t, {}) === a0 + 3, `Berserking/+1 ANG: ATK ${atkOf(s, t, {})} statt ${a0 + 3}`);
+        _tgtCard = { type: 'Ability' }; const ut = untargetableBy(s, t, 1); _tgtCard = null;
+        assert(ut && !untargetableBy(s, t, 1), 'Unantastbar falsch');
+        // Velratha: Mend 1; Theka: Hardiness
+        s = mk('velratha', 'theka'); t = put(s, 2, trollId);
+        assert(mendList(s, t).includes(1), 'Mend 1 fehlt');
+        dealDamage(s, { src: P(s, 1).hero.uid, tgt: t.uid, amt: 2, dt: 'Fire', ability: true }); process(s); autoResolve(s);
+        assert(t.damage === 1, `Hardiness: Schaden ${t.damage} statt 1`);
+        // Dünenräuber: erster Troll pro Zug mit Ferocity, der zweite nicht
+        s = mk('duene'); s.activePlayer = 2; const t1 = makeCardInst(trollId, false, 2), t2 = makeCardInst(trollId, false, 2);
+        putIntoPlay(s, t1, 2); putIntoPlay(s, t2, 2);
+        assert(kwGain(s, t1, 'ferocity') && !kwGain(s, t2, 'ferocity'), 'Ferocity nur für den ersten Troll falsch');
+        // Nekrum: Verbündeter des Spielers zerstört → Troll +1/+1
+        s = mk('nekrum'); t = put(s, 2, trollId); const x = put(s, 1, 262); const h0 = hpOf(s, t);
+        destroy(s, x); process(s); autoResolve(s);
+        assert(atkOf(s, t, {}) === a0 + 1 && hpOf(s, t) === h0 + 1, 'Leichenfresser +1/+1 fehlt');
+        // Zum'rah: kommt einmal zurück mit Schaden = Leben − 1, beim zweiten Mal nicht
+        s = mk('zumrah'); t = put(s, 2, trollId);
+        destroy(s, t); process(s); autoResolve(s);
+        const back = P(s, 2).allies.find(c => c.id === trollId);
+        assert(back && back.damage === CARDS[trollId].hp - 1 && hasType(back, 'Undead'), 'Untotenträger: nicht zurück oder falscher Schaden');
+        destroy(s, back); process(s); autoResolve(s);
+        assert(!P(s, 2).allies.some(c => c.id === trollId), 'Untotenträger: zweimal zurück');
+        // Sezz'ziz: Opfer schon im 3. Zug; Psychischer Schrei schickt die teuerste Karte zurück, Token nur zuletzt
+        s = mk('sezz'); assert(RL.ritualTurn(s, 3) && !RL.ritualTurn(mk(), 3), 'Früheres Ritual falsch');
+        const cheap = put(s, 1, 262); makeToken(s, 9601, 1);
+        const big = put(s, 1, Object.values(CARDS).filter(c => c.type === 'Ally' && !c.isToken && (c.cost || 0) >= 5 && !(FX[c.id] || {}).on && !(FX[c.id] || {}).aura)[0].id);
+        assert(RL.psychicScream(s) && P(s, 1).hand.some(c => c.uid === big.uid) && P(s, 1).allies.some(c => c.uid === cheap.uid), 'Psychischer Schrei wählt nicht die teuerste Karte');
+        // Antu'sul: Schlange zu Beginn seines Zuges
+        s = mk('antusul'); evt(s, 'startOfTurn', { pid: 2 }); process(s); autoResolve(s);
+        assert(P(s, 2).allies.some(c => c.id === 9601), 'Schlange fehlt');
+    });
+    test(383, "Roguelike S02 Gahz'rilla: nur der S02-Boss, Kosten nach Ritualzähler (0–2 gesperrt, 3–5: 9, 6–8: 7, ab 9: 5), einmal pro Kampf, mit Will of the Forsaken", () => {
+        if (typeof RL === 'undefined' || !RL.gahzTry) return;                              // Node-Testlauf ohne Roguelike-Dateien
+        assert([0, 2, 3, 5, 6, 8, 9, 14].map(r => RL.gahzCost({ rl: { ritual: r } })).join() === ',,9,9,7,7,5,5', 'Kosten');
+        const mk = (ritual, boss, res) => {
+            const s = fresh('horde_warrior', 'alliance_warrior', 1); s.real = false; s.humans = [];
+            s.rl = { arts: [], f: {}, pid: 1, ritual, tn: { 1: 5, 2: 5 }, ritualStop: {}, boss, scen: 'S02' };
+            s.activePlayer = 2; s.phase = 'main'; s.chain = []; s.pending = null; s.battle = null; s.waitTrig = [];
+            const p = P(s, 2); p.resources = []; for (let i = 0; i < res; i++) p.resources.push({ card: makeCardInst(1145, false, 2), faceUp: false, exhausted: false });
+            return s;
+        };
+        assert(!RL.gahzTry(mk(2, true, 12)), 'Zähler 2: beschworen');
+        assert(!RL.gahzTry(mk(5, false, 12)), 'normaler Kampf: beschworen');
+        assert(!RL.gahzTry(mk(4, true, 8)), 'zu wenig Ressourcen: beschworen');
+        const s = mk(7, true, 7);
+        assert(RL.gahzTry(s), 'Zähler 7 mit 7 Ressourcen: nicht beschworen');
+        const g = P(s, 2).allies.find(a => a.id === 25015);
+        assert(g && kwHas(s, g, 'forsaken') && P(s, 2).resources.every(r => r.exhausted), 'Gahz\'rilla fehlt, ohne Will of the Forsaken oder nicht bezahlt');
+        P(s, 2).resources.forEach(r => r.exhausted = false);
+        assert(!RL.gahzTry(s), 'zweimal beschworen');
+        const t = mk(7, true, 7); t.activePlayer = 1; assert(!RL.gahzTry(t), 'im Spielerzug beschworen');
+    });
+    test(378, 'Roguelike Ereignis-Arten: alle S01-Ereignisse haben eine gültige Art (je 4 Schatz/Wissen/Pakt/Begegnung/Gefahr), jede Art hat Symbol, Name und Hinweis', () => {
+        if (typeof RL === 'undefined' || !RL.EVENT_CATS) return;                            // Node-Testlauf ohne Roguelike-Dateien
+        const cats = Object.keys(RL.EVENT_CATS);
+        assert(cats.join() === 'treasure,lore,pact,encounter,danger', 'Arten: ' + cats);
+        for (const k of cats) { const c = RL.EVENT_CATS[k]; assert(c.img && c.label && c.hint, 'Art unvollständig: ' + k); }
+        const evs = RL.eventsFor('S01').filter(e => e.scen && e.scen.includes('S01'));
+        assert(evs.every(e => cats.includes(e.cat)), 'ohne Art: ' + evs.filter(e => !cats.includes(e.cat)).map(e => e.id));
+        for (const k of cats) assert(evs.filter(e => e.cat === k).length === 4, `${k}: ${evs.filter(e => e.cat === k).length} statt 4`);
+    });
+    test(374, 'Annihilator: mit zwei Waffen geschlagen ist der ganze Kampfschaden unverhinderbar (CR 408.3c/d), auch wenn Annihilator die zweite Waffe ist', () => {
+        const s = fresh('horde_warrior', 'alliance_warrior', 1); s.real = false;
+        const w1 = put(s, 1, 4291), ann = put(s, 1, 312);                                   // Terokk's Quill + Annihilator
+        const h2 = P(s, 2).hero; h2.damage = 0; addTM(h2, { k: 'shield', v: 3 });
+        dealDamage(s, { src: P(s, 1).hero.uid, tgt: h2.uid, amt: 10, dt: 'Melee', combat: true, weapon: w1.uid, weapons: [w1.uid, ann.uid] }); process(s);
+        assert(h2.damage === 10, `Held hat ${h2.damage} Schaden statt 10 (verhindert)`);
+        // Gegenprobe: nur Terokk's Quill – Schild verhindert 3
+        h2.damage = 0; h2.tm = (h2.tm || []).filter(m => m.k !== 'shield'); addTM(h2, { k: 'shield', v: 3 });   // der erste Schild blieb (unverhinderbar)
+        dealDamage(s, { src: P(s, 1).hero.uid, tgt: h2.uid, amt: 10, dt: 'Melee', combat: true, weapon: w1.uid, weapons: [w1.uid] }); process(s);
+        assert(h2.damage === 7, `Gegenprobe: ${h2.damage} Schaden statt 7`);
+    });
+    test(375, 'KI-Hinweise: Outrider Zarg ohne Schaden im eigenen Zug gilt als verloren; Kor\'kron Vanguard nur auf Charaktere, die angreifen können; Thunder Clap im eigenen Zug nur mit Angriff oder tödlichem Treffer', () => {
+        const s = fresh('horde_hunter', 'alliance_warrior', 1); s.real = false; s.humans = [];
+        const z = put(s, 1, 1227); z.joinedTurn = 0;
+        assert(aiDoomed(s).has(z.uid), 'Zarg ohne Schaden nicht als verloren eingeplant');
+        addTM(z, { k: 'dealtDmg', turn: s.turn });
+        assert(!aiDoomed(s).has(z.uid), 'Zarg mit Schaden trotzdem als verloren eingeplant');
+        // Kor'kron Vanguard: Ally, der nicht angreifen kann (gerade gekommen, ohne Ferocity), ist kein Ziel
+        const al = put(s, 1, ctVanilla(3).id); al.joinedTurn = s.turn; al.faction = 'Horde';
+        const pw = FX[12219].powers[0];
+        assert(pw.aiSkipT(s, 1, null, [[al.uid]]), 'Vanguard-Ziel ohne Angriffsmöglichkeit nicht ausgelassen');
+        al.joinedTurn = 0;
+        assert(!pw.aiSkipT(s, 1, null, [[al.uid]]), 'Vanguard-Ziel mit Angriffsmöglichkeit ausgelassen');
+        // Thunder Clap: im eigenen Zug ohne Angreifer und ohne tödlichen Treffer auslassen
+        const s2 = fresh('horde_warrior', 'alliance_warrior', 1); s2.real = false; s2.humans = [];
+        P(s2, 1).allies = []; P(s2, 1).hero.exhausted = true; P(s2, 1).hero.weapons = [];
+        const f = put(s2, 2, ctVanilla(3).id); f.damage = 0;
+        assert(FX[1125].aiSkip(s2, 1), 'Thunder Clap ohne Angriff im eigenen Zug gespielt');
+        f.damage = hpOf(s2, f) - 1;
+        assert(!FX[1125].aiSkip(s2, 1), 'Thunder Clap trotz tödlichem Treffer ausgelassen');
+        s2.humans = [1]; f.damage = 0;
+        assert(!FX[1125].aiSkip(s2, 1), 'Thunder Clap für den Menschen gesperrt');
+    });
+    test(373, 'Wirkungslos-Prüfung (respondNoEffect): Instants mit "may"-Wahl oder Wirkung gelten als wirksam, ohne Ziel/Voraussetzung als wirkungslos', () => {
+        const check = (id, want) => {
+            const s = fresh('horde_hunter', 'alliance_warrior', 1); s.real = false; s.humans = [1];
+            P(s, 1).hand = [makeCardInst(id, false, 1)]; res(s, 1, 8);
+            const my = put(s, 1, ctVanilla(3).id); my.joinedTurn = 0; my.damage = 1; P(s, 1).hero.damage = 5;
+            const foe = put(s, 2, ctVanilla(3).id); foe.damage = 1;
+            const t = makeCardInst(165, false, 2); s.chain.push({ kind: 'card', id: 'L1', pl: 2, card: t }); s.win = { prio: 1, passes: 0 };
+            const acts = getPriorityActions(s, 1).filter(a => a.type === 'PLAY_CARD' && a.handIdx === 0);
+            assert(acts.length, CARDS[id].name + ': nicht spielbar (Testaufbau)');
+            const none = acts.every(a => respondNoEffect(s, 1, a, false));
+            assert(none === want, `${CARDS[id].name}: ${want ? 'nicht als wirkungslos erkannt' : 'fälschlich wirkungslos'} – ${respondNoEffect(s, 1, acts[0], false, true)}`);
+        };
+        check(3003, false);   // Cull the Weak: eigenen Ally zerstören ("may") → Schaden
+        check(4061, false);   // Martyr's Mending: Heilung in frei wählbarer Höhe
+        check(13054, true);   // Desperate Plea: Held hat keine 15 Schaden
+        check(14094, true);   // Breath of the Elements: kein Ally erschöpft
+    });
+    test(372, 'Finkle Einhorn: Quest ohne Ally mit Kosten ≤ 2 im Friedhof wird dem Menschen nicht als Reaktion angeboten', () => {
+        const s = fresh('horde_hunter', 'alliance_warrior', 1); s.real = false; s.humans = [1];
+        P(s, 1).hand = []; P(s, 1).graveyard = []; res(s, 1, 6, 1316);
+        const t = makeCardInst(165, false, 2); s.chain.push({ kind: 'card', id: 'L1', pl: 2, card: t });
+        s.win = { prio: 1, passes: 0 };
+        const q = () => respondOptions(s, 1).filter(x => x.a.type === 'COMPLETE_QUEST');
+        assert(getPriorityActions(s, 1).some(a => a.type === 'COMPLETE_QUEST'), 'Quest-Abschluss gar nicht erlaubt (Testaufbau): ' + getPriorityActions(s, 1).map(a => a.type).join(','));
+        const o = q();
+        assert(!o.length, `Finkle Einhorn ohne Ziel als Reaktion angeboten (Gewinn ${o.map(x => x.gain.toFixed(2)).join(', ')})`);
+        // Das Fenster zeigt sie auch nicht als mögliche Aktion (wirkungslos: respondNoEffect / pending.hide)
+        const qa = getPriorityActions(s, 1).find(a => a.type === 'COMPLETE_QUEST');
+        assert(respondNoEffect(s, 1, qa, false), 'Finkle Einhorn ohne Ally im Friedhof gilt nicht als wirkungslos: ' + respondNoEffect(s, 1, qa, false, true));
+        assert(respondUselessKeys(s, 1, []).includes(respondKey(s, 1, qa)), 'Finkle Einhorn wird im Fenster nicht ausgeblendet');
+        // Gegenprobe: mit einem Ally mit Kosten ≤ 2 im Friedhof wirkt die Belohnung
+        P(s, 1).graveyard.push(makeCardInst(ctVanilla(2).id, false, 1));
+        const qa2 = getPriorityActions(s, 1).find(a => a.type === 'COMPLETE_QUEST');
+        assert(!respondNoEffect(s, 1, qa2, false), 'Finkle Einhorn mit Ally im Friedhof gilt als wirkungslos: ' + respondNoEffect(s, 1, qa2, false, true));
+        P(s, 1).graveyard = [];
+        // Ausnahmen: Karten, die das Abschließen selbst belohnen ("When you complete a quest") …
+        // … oder einen Abschluss in diesem Zug brauchen (Scent of Nature auf der Hand)
+        P(s, 1).hand = [makeCardInst(12035, false, 1)];
+        assert(!respondNoEffect(s, 1, qa, false), 'Finkle Einhorn mit Scent of Nature auf der Hand gilt als wirkungslos');
+        addPE(s, 1, { k: 'questDone', id: 1300 });
+        assert(respondNoEffect(s, 1, qa, false), 'Finkle Einhorn: Quest schon abgeschlossen – Scent of Nature braucht keinen zweiten Abschluss');
+        s.pe = s.pe.filter(e => e.k !== 'questDone'); P(s, 1).hand = [];
+        const rose = put(s, 1, 1266);
+        assert(locate(s, rose.uid), "Penelope's Rose nicht im Spiel (Testaufbau)");
+        assert(!respondNoEffect(s, 1, qa, false), "Finkle Einhorn mit Penelope's Rose gilt als wirkungslos: " + respondNoEffect(s, 1, qa, false, true));
+        assert(!respondUselessKeys(s, 1, []).includes(respondKey(s, 1, qa)), "Finkle Einhorn mit Penelope's Rose ausgeblendet");
+        {   // ausgelöster Effekt beim Abschließen (Loremaster Pooth: 2/2-Worgen-Token)
+            const s2 = fresh('horde_hunter', 'alliance_warrior', 1); s2.real = false; s2.humans = [1];
+            P(s2, 1).hand = []; P(s2, 1).graveyard = []; res(s2, 1, 6, 1316); put(s2, 1, 25078);
+            const t2 = makeCardInst(165, false, 2); s2.chain.push({ kind: 'card', id: 'L1', pl: 2, card: t2 }); s2.win = { prio: 1, passes: 0 };
+            const qb = getPriorityActions(s2, 1).find(a => a.type === 'COMPLETE_QUEST');
+            assert(qb && !respondNoEffect(s2, 1, qb, false), 'Finkle Einhorn mit Loremaster Pooth gilt als wirkungslos: ' + (qb && respondNoEffect(s2, 1, qb, false, true)));
+        }
+        // Kampf im eigenen Zug (Schadensschritt): ebenfalls nicht
+        s.chain = []; const al = put(s, 1, ctVanilla(3).id); al.joinedTurn = 0; const foe = put(s, 2, ctVanilla(3).id);
+        s.battle = { id: 'b1', att: al.uid, def: foe.uid, orig: foe.uid, apid: 1, dpid: 2, step: 'damage', strikeA: null, strikeD: null, longRange: false };
+        s.win = { prio: 1, passes: 0, reason: 'combat' };
+        const o2 = q();
+        assert(!o2.length, `Finkle Einhorn ohne Ziel im Kampf angeboten (Gewinn ${o2.map(x => x.gain.toFixed(2)).join(', ')})`);
+    });
+    test(371, "Jil'ti: Long-Range \"this turn\" wird dem Menschen nicht am Ende des gegnerischen Zuges angeboten (wirkt nicht mehr)", () => {
+        const s = fresh('horde_hunter', 'alliance_warrior', 1); s.real = false; s.humans = [1];
+        P(s, 1).hand = []; const j = put(s, 1, 7174); res(s, 1, 4);
+        assert(applyAction(s, { type: 'END_TURN', actorId: 1 }, true, 1), 'Zugende nicht möglich'); process(s);
+        s.pending = null; s.win = { prio: 1, passes: 1, reason: 'end', after: [] };
+        const o = respondOptions(s, 1).filter(x => x.a.type === 'ACTIVATE' && x.a.srcUid === j.uid);
+        assert(!o.length, `Jil'ti am Zugende des Gegners angeboten (Gewinn ${o.map(x => x.gain.toFixed(2)).join(', ')})`);
+        const ja = getPriorityActions(s, 1).find(x => x.type === 'ACTIVATE' && x.srcUid === j.uid);
+        assert(ja && respondUselessKeys(s, 1, []).includes(respondKey(s, 1, ja)), "Jil'ti am Zugende nicht ausgeblendet: " + (ja && respondNoEffect(s, 1, ja, true, true)));
+        // Gegenprobe: eine Kraft mit echter Wirkung (Lifemender Dorn heilt den verletzten Helden) wird am Zugende weiter angeboten
+        const d = put(s, 1, 7179); d.joinedTurn = 0; P(s, 1).hero.damage = 6;
+        assert(respondOptions(s, 1).some(x => x.a.type === 'ACTIVATE' && x.a.srcUid === d.uid), 'Lifemender Dorn (Heilung) am Zugende nicht mehr angeboten');
+    });
+    test(370, 'Roguelike-Draft: Ausrüstung je Spec (gearFit) und Ausrüstungsanteil im Deck (Nutzer 10.12.2026)', () => {
+        if (typeof RL === 'undefined') return;                                               // Roguelike nur im Browser geladen
+        const byName = n => Object.values(CARDS).find(c => c.name === n && typeof c.id === 'number');
+        const fit = (cls, talent, n, text) => RL.gearFit({ type: 'Hero', class: cls, talent, text: text || '', typeLine: '' })(byName(n));
+        // Protection: Einhand ja, Zweihand nur die Ausnahmen; Hellreaver/Terokk's Quill nur mit Protector-Held
+        assert(fit('Warrior', 'Protection', 'Annihilator') > 0, 'Prot: Einhandwaffe ohne Bonus');
+        assert(fit('Warrior', 'Protection', 'Arcanite Reaper') === 0 && fit('Paladin', 'Protection', 'Truesilver Champion') === 0, 'Prot: Zweihänder mit Bonus');
+        assert(fit('Warrior', 'Protection', 'Greatsword of Forlorn Visions') > 0 && fit('Paladin', 'Protection', "Plasma Rat's Hyper-Scythe") > 0, 'Prot: Ausnahme-Zweihänder ohne Bonus');
+        assert(fit('Paladin', 'Protection', 'Hellreaver') === 0 && fit('Paladin', 'Protection', 'Hellreaver', '[Back]: Protector') > 0, 'Prot: Hellreaver/Protector falsch');
+        // Angriffs-Specs: Nahkampfwaffen mit Angriff; andere Specs: Waffen mit Effekt, Zauberstäbe
+        assert(fit('Warrior', 'Arms', 'Arcanite Reaper') > 0 && fit('Rogue', 'Subtlety', 'Krol Blade') > 0, 'Angriffs-Spec: Waffe ohne Bonus');
+        assert(fit('Paladin', 'Holy', 'Arcanite Reaper') === 0 && fit('Paladin', 'Holy', 'The Essence Focuser') > 0, 'Holy: Waffenwahl falsch');
+        assert(fit('Priest', 'Shadow', 'Argent Crusader') > 0 && fit('Mage', 'Fire', 'Wand of Eternal Light') > 0, 'Zauberer: Stab/Zauberstab ohne Bonus');
+        // Jäger: Fernkampf (Marksmanship besonders), Nahkampf (Survival besonders); Braxxis für alle Druiden
+        assert(fit('Hunter', 'Marksmanship', 'Heartseeker') > 0 || fit('Hunter', 'Beast Mastery', 'Hellreaver') > 0, 'Jäger: Nahkampfwaffe ohne Bonus');
+        assert(fit('Druid', 'Balance', "Braxxis' Staff of Slumber") > 0 && fit('Druid', 'Restoration', "Braxxis' Staff of Slumber") > 0, 'Braxxis ohne Bonus');
+        // Simulierte Drafts: Ausrüstungsanteil 6–8 von 34 im Schnitt (Toleranz), Waffen-Klassen genug Waffen, Jäger auch Fernkampf
+        const isGear = c => ['Weapon', 'Armor', 'Item'].includes(c.type);
+        let all = 0, nAll = 0;
+        for (const k of ['warrior', 'paladin', 'shaman', 'hunter', 'rogue', 'druid', 'mage', 'priest', 'warlock', 'deathknight']) {
+            let g = 0, w = 0, r = 0; const N = 10;                                             // Zufallswahl schwankt: Schnitt über 10 Drafts
+            for (let i = 0; i < N; i++) {
+                const d = RL.autoDraft(k); const cs = d.deck.map(id => CARDS[id]);
+                g += cs.filter(isGear).length; w += cs.filter(c => c.type === 'Weapon').length; r += cs.filter(c => c.slot === 'Ranged' && c.type === 'Weapon').length;
+            }
+            all += g; nAll += N;
+            assert(g / N >= 4 && g / N <= 11, `${k}: ${(g / N).toFixed(1)} Ausrüstungskarten im Schnitt`);
+            if (['warrior', 'rogue', 'hunter'].includes(k)) assert(w / N >= 2, `${k}: nur ${(w / N).toFixed(1)} Waffen im Schnitt`);
+            if (k === 'hunter') assert(r / N >= 0.8, `Jäger: nur ${(r / N).toFixed(1)} Fernkampfwaffen im Schnitt`);
+        }
+        assert(all / nAll >= 5.8, `Ausrüstung im Schnitt nur ${(all / nAll).toFixed(1)} von 34`);
+    });
+    test(363, 'Roguelike: Barak the Shamed gibt es wieder für Spieler und Gegner (Nutzer 10.12.2026)', () => {
+        if (typeof RL === 'undefined') return;                                               // Roguelike nur im Browser geladen
+        assert(RL.isPoolCard(CARDS[227]), 'Barak ist keine Poolkarte');
+        assert(RL.poolFor('Warrior', 'Horde', 1, {}).some(c => c.id === 227), 'Barak fehlt im Spielerpool (Horde-Krieger)');
+        assert(RL.poolFor('Warrior', 'Horde', 1, { enemy: true }).some(c => c.id === 227), 'Barak fehlt im Gegnerpool');
+    });
+    test(364, 'Roguelike: Duo-Themen im Draft (mit passendem Duo-Artefakt mindestens 2-mal angeboten, 3 passende Verbündete); freie Aufwertung: 3 verschiedene, zur Karte passende Aufwertungen', () => {
+        if (typeof RL === 'undefined' || !RL.DUO_THEMES) return;                             // Roguelike nur im Browser geladen
+        assert(RL.DUO_THEMES.length === 11 && RL.DUO_THEMES.every(([id]) => RL.draftThemeById('duo_' + id) && RL.ART_NEED[id]), 'Duo-Themen unvollständig');
+        for (const [cls, art] of [['warrior', 'cls_wa_dk'], ['priest', 'cls_pa_pr'], ['hunter', 'cls_hu_ro']]) {
+            const d = RL.draftNew(cls); RL.draftChoose(d, 0); d.arts = [art];
+            let fin = false, seen = 0;
+            while (!fin) {
+                for (const o of d.offers) if (o.theme === 'duo_' + art) {
+                    seen++;
+                    assert(o.cards.length === 3 && o.cards.every(id => CARDS[id].type === 'Ally' && RL.ART_NEED[art](CARDS[id])), `${art}: Paket passt nicht – ` + o.cards.map(id => CARDS[id].name).join(', '));
+                }
+                const i = d.offers.findIndex(o => o.theme !== 'duo_' + art);
+                fin = RL.draftChoose(d, i < 0 ? 0 : i);
+            }
+            assert(seen >= 2, `${cls}/${art}: Duo-Thema nur ${seen}-mal angeboten`);
+        }
+        for (const id of [20, 113, 139, 285]) {
+            const cd = CARDS[id], opts = RL.upgradeOptions(cd, 3);
+            assert(opts.length === 3 && new Set(opts).size === 3, `${cd.name}: ${opts.length} Aufwertungen`);
+            for (const e of opts) { assert(RL.effectFits(RL.EFFECTS[e], cd), `${cd.name}: ${e} passt nicht`); assert(RL.upgraded(id, e) === 'RLUP_' + id + '_' + e, `${cd.name}: ${e} nicht übernommen`); }
+        }
+    });
+    test(366, 'Roguelike-Flüche: nicht als Ressource legbar, beim Handlimit nicht abwerfbar, Burden unspielbar, Guilt/Whispers/Betrayal/Fever wirken nur auf der Hand', () => {
+        if (typeof RL === 'undefined' || !RL.CURSES) return;                                 // Roguelike nur im Browser geladen
+        RL.installHooks();
+        assert(RL.CURSES.length === 5 && RL.CURSES.every(c => CARDS[c.id] && CARDS[c.id].rlCurse && CARDS[c.id].isToken), 'Fluchkarten fehlen');
+        assert(!RL.poolFor('Warrior', 'Horde', 1, {}).some(c => c.rlCurse), 'Fluch im Spielerpool');
+        const mk = () => { const s = fresh(); s.rl = { arts: [], f: {}, act: 1, pid: 1 }; s.humans = []; s.activePlayer = 1; P(s, 1).hand = []; return s; };
+        // Ressource
+        let s = mk(); s.placedResource = false; hand(s, 1, 'RLCURSE_burden'); hand(s, 1, 7141);
+        const pr = getLegalActions(s, 1).filter(a => a.type === 'PLACE_RESOURCE');
+        assert(pr.length && pr.every(a => a.handIdx === 1), 'Fluch als Ressource angeboten / normale Karte nicht: ' + pr.map(a => a.handIdx));
+        assert(applyAction(s, { type: 'PLACE_RESOURCE', handIdx: 0, actorId: 1 }, true, 1) !== true && P(s, 1).hand.length === 2, 'Fluch ließ sich als Ressource legen');
+        assert(FX.RLCURSE_burden.canPlay(s, 1, P(s, 1).hand[0]) && !FX.RLCURSE_guilt.canPlay, 'Burden spielbar / Guilt unspielbar');
+        // Handlimit: nur Nicht-Flüche wählbar; nur Flüche -> nichts abwerfen
+        s = mk(); hand(s, 1, 'RLCURSE_guilt'); hand(s, 1, 7141);
+        q(s, { op: 'call', k: 'E:discard', a: { pid: 1, n: 1, src: 'Handlimit' } }); process(s);
+        assert(P(s, 1).hand.map(c => c.id).join() === 'RLCURSE_guilt', 'Fluch beim Handlimit abgeworfen: Hand ' + P(s, 1).hand.map(c => c.id));
+        s = mk(); hand(s, 1, 'RLCURSE_guilt'); q(s, { op: 'call', k: 'E:discard', a: { pid: 1, n: 1, src: 'Handlimit' } }); process(s);
+        assert(P(s, 1).hand.length === 1 && (!s.pending || s.pending.kind === 'priority'), 'Nur Flüche auf der Hand: abgeworfen oder Abfrage');
+        s = mk(); hand(s, 1, 'RLCURSE_burden'); q(s, { op: 'call', k: 'E:discard', a: { pid: 1, n: 1, src: 'Test' } }); process(s);
+        assert(!P(s, 1).hand.length, 'Burden durch eigenen Abwurfeffekt nicht abwerfbar');
+        // Survivor's Guilt: Zugbeginn 2 Schaden
+        s = mk(); hand(s, 1, 'RLCURSE_guilt'); const d0 = P(s, 1).hero.damage || 0;
+        evt(s, 'startOfTurn', { pid: 1 }); process(s); passAll(s);
+        assert((P(s, 1).hero.damage || 0) === d0 + 2, `Guilt: ${(P(s, 1).hero.damage || 0) - d0} Schaden`);
+        // Whispering Voices: Zugende eine andere zufällige Karte abwerfen
+        s = mk(); hand(s, 1, 'RLCURSE_whispers'); hand(s, 1, 7141); hand(s, 1, 7141);
+        evt(s, 'endOfTurn', { pid: 1 }); process(s); passAll(s);
+        assert(P(s, 1).hand.length === 2 && P(s, 1).hand.some(c => c.id === 'RLCURSE_whispers'), 'Whispers: Hand ' + P(s, 1).hand.map(c => c.name));
+        // Betrayal: Held macht sich nicht bereit
+        s = mk(); hand(s, 1, 'RLCURSE_betrayal'); P(s, 1).hero.exhausted = true; readyCard(s, P(s, 1).hero);
+        assert(P(s, 1).hero.exhausted, 'Betrayal: Held wurde bereit');
+        P(s, 1).hand = []; readyCard(s, P(s, 1).hero); assert(!P(s, 1).hero.exhausted, 'ohne Betrayal nicht bereit');
+        // Swamp Fever: erste Karte je Zug kostet (1) mehr
+        s = mk(); hand(s, 1, 'RLCURSE_fever'); const al = makeCardInst(7141, false, 1);
+        assert(getPlayCost(s, P(s, 1), al) === (CARDS[7141].cost || 0) + 1, 'Fever: erste Karte nicht teurer');
+        s.rl.played1 = { 1: s.turn }; assert(getPlayCost(s, P(s, 1), al) === (CARDS[7141].cost || 0), 'Fever: zweite Karte teurer');
+        // Außerhalb des Roguelike wirkt nichts
+        s = mk(); s.rl = null; hand(s, 1, 'RLCURSE_fever'); assert(getPlayCost(s, P(s, 1), al) === (CARDS[7141].cost || 0), 'Fever ohne Roguelike');
+    });
+    test(367, 'Roguelike-Ereignisse S01: 20 verschiedene, nur bekannte Schritte, verzögerte Folgen höchstens die Ausnahme, abbrechbare Auswahl vor Kosten', () => {
+        if (typeof RL === 'undefined' || !RL.EVENTS) return;                                 // Roguelike nur im Browser geladen
+        const evs = RL.eventsFor('S01');
+        assert(evs.length === 20 && new Set(evs.map(e => e.id)).size === 20 && new Set(evs.map(e => e.title)).size === 20, 'nicht 20 verschiedene Ereignisse: ' + evs.length);
+        const KNOWN = ['gold', 'hp', 'maxhp', 'curse', 'cleanse', 'potion', 'losePotion', 'cardPick', 'cardRand', 'remove', 'upgrade', 'transform', 'duplicate', 'artifact', 'gamble', 'delay', 'stage'];
+        const PICK = ['remove', 'upgrade', 'transform', 'duplicate'];
+        let delays = 0;
+        const chk = (steps, where) => (steps || []).forEach((st, i) => {
+            assert(KNOWN.includes(st.t), `${where}: unbekannter Schritt ${st.t}`);
+            if (st.t === 'curse' && st.id) assert(RL.isCurse(st.id), `${where}: unbekannter Fluch ${st.id}`);
+            if (PICK.includes(st.t)) assert(steps.slice(0, i).every(x => PICK.includes(x.t)), `${where}: Auswahl ${st.t} nach Kosten`);
+            if (st.t === 'delay') { delays++; assert(st.title && st.text && (st.do || []).length && st.in >= 1, `${where}: Folge unvollständig`); chk(st.do, where + '/Folge'); }
+            if (st.t === 'gamble') { chk(st.win, where + '/Glück'); chk(st.lose, where + '/Pech'); }
+            if (st.t === 'stage') (st.choices || []).forEach(c => chk(c.do, where + '/Stufe'));
+        });
+        evs.forEach(e => { assert(e.choices.length >= 2, e.id + ': zu wenige Wahlen'); e.choices.forEach(c => { assert(Array.isArray(c.do), e.id + ': Wahl ohne Schritte'); chk(c.do, e.id); }); });
+        assert(delays >= 1 && delays <= 6, 'verzögerte Folgen sollen die Ausnahme sein: ' + delays);
+    });
+    test(368, 'Roguelike-Artefakt Spell Warding: erster Verbündeter je Zug hat Untargetable bis zum Beginn deines nächsten Zuges; Verbündete mit Untargetable +1/+1', () => {
+        if (typeof RL === 'undefined' || !RL.art || !RL.art('aegis')) return;                 // Roguelike nur im Browser geladen
+        RL.installHooks();
+        const s = fresh(); s.rl = { arts: ['aegis'], f: {}, act: 1, pid: 1 }; s.humans = []; P(s, 1).allies = [];
+        const plain = Object.values(CARDS).find(c => c.type === 'Ally' && !c.isToken && !c.text && (c.hp || 0) >= 2 && (c.atk || 0) >= 1);
+        const a = put(s, 1, plain.id), b = put(s, 1, plain.id);
+        evt(s, 'allyEnters', { pid: 1, uid: a.uid }); evt(s, 'allyEnters', { pid: 1, uid: b.uid });
+        assert(untargetableBy(s, a, 2) && !untargetableBy(s, b, 2), 'nur der erste Verbündete hat Untargetable');
+        assert(hpOf(s, a) === plain.hp + 1 && atkOf(s, a) === plain.atk + 1, `+1/+1 fehlt: ${atkOf(s, a)}/${hpOf(s, a)}`);
+        assert(hpOf(s, b) === plain.hp && atkOf(s, b) === plain.atk, 'Verbündeter ohne Untargetable bekommt +1/+1');
+        evt(s, 'startOfTurn', { pid: 2 }); assert(untargetableBy(s, a, 2), 'endet schon beim Zug des Gegners');
+        const c = put(s, 1, plain.id); evt(s, 'allyEnters', { pid: 1, uid: c.uid });
+        assert(untargetableBy(s, c, 2), 'im gegnerischen Zug: erster Verbündeter dieses Zuges ohne Untargetable');
+        evt(s, 'startOfTurn', { pid: 1 }); assert(!untargetableBy(s, a, 2) && !untargetableBy(s, c, 2) && hpOf(s, a) === plain.hp, 'Untargetable endet nicht zu Beginn deines Zuges');
+    });
+    test(365, 'KI Enslaved Abyssal: spielt ihn nur mit bezahlbarer Folge-Dämonkarte; liegt er im Spiel, spielt sie vor dem Zugende eine Dämon-/Dämonologie-Karte', () => {
+        const demon = Object.values(CARDS).find(c => c.type === 'Ally' && !c.isToken && c.id !== 7077 && (c.allyTypes || []).includes('Demon') && (c.cost || 0) >= 1 && (c.cost || 0) <= 3 && !c.unique && !(typeof CARD_ISSUES !== 'undefined' && CARD_ISSUES[c.id]));
+        assert(demon, 'kein billiger Dämon gefunden');
+        // Ausspielen
+        const s = fresh(); s.humans = []; const p = P(s, 1); p.hand = []; res(s, 1, 7);
+        hand(s, 1, 7077); const ab = p.hand[0];
+        assert(FX[7077].aiSkip(s, 1, ab), 'KI spielt Abyssal ohne Folgekarte');
+        hand(s, 1, demon.id);
+        assert(!FX[7077].aiSkip(s, 1, ab), `KI spielt Abyssal trotz ${demon.name} auf der Hand nicht`);
+        s.humans = [1]; p.hand = [ab]; assert(!FX[7077].aiSkip(s, 1, ab), 'Mensch wird eingeschränkt');
+        // Vorausschauend (Nutzer 10.12.2026): tödlich im nächsten Zug → trotzdem spielen; ein gegnerischer Protector fängt ihn ab
+        s.humans = []; p.allies = []; p.hero.weapons = []; const o = P(s, 2); o.allies = [];
+        o.hero.damage = hpOf(s, o.hero) - 3;
+        assert(!FX[7077].aiSkip(s, 1, ab), 'KI hält tödlichen Abyssal zurück (Gegner 3 Leben)');
+        const pr = Object.values(CARDS).find(c => c.type === 'Ally' && !c.isToken && /^Protector\b/.test(c.text || '') && !(typeof CARD_ISSUES !== 'undefined' && CARD_ISSUES[c.id]));
+        put(s, 2, pr.id);
+        assert(FX[7077].aiSkip(s, 1, ab), `KI spielt Abyssal, obwohl ${pr.name} (Protector) den Angriff abfängt`);
+        o.hero.damage = 0;
+        // Im Spiel: Dämon nachlegen
+        const s2 = fresh(); s2.humans = []; const p2 = P(s2, 1); p2.hand = []; p2.allies = []; P(s2, 2).allies = []; res(s2, 1, 4);
+        const a2 = put(s2, 1, 7077);
+        assert(aiAbyssalLeaving(s2, a2), 'Abyssal gilt nicht als gefährdet');
+        hand(s2, 1, demon.id);
+        const d = searchBestAction(s2, 1, 'normal');
+        assert(d && d.action.type === 'PLAY_CARD' && p2.hand[d.action.handIdx].id === demon.id, `KI spielt ${demon.name} nicht: ` + JSON.stringify(d && d.action && d.action.desc));
+        s2.demon9 = { ['1:' + s2.turn]: 1 }; assert(!aiAbyssalLeaving(s2, a2), 'nach Dämonkarte weiter gefährdet');
+    });
+    test(369, 'KI Karten mit Bedingung (Nutzer 10.12.2026): Scraps, Infernal, Naolin, Brok, Divine Hymn, Fel Fury, Last Stand, Bleed', () => {
+        const ok = c => !c.isToken && !c.unique && !(typeof CARD_ISSUES !== 'undefined' && CARD_ISSUES[c.id]);
+        const vanilla = Object.values(CARDS).find(c => c.type === 'Ally' && !c.text && ok(c) && c.atk >= 2 && c.hp >= 3);
+        const demon = CARDS[130];                                                                       // Sarmoth (Demon)
+        const mender = Object.values(CARDS).find(c => c.type === 'Ally' && ok(c) && c.mend === 1 && !/heal|damage to/i.test((c.text || '').replace(/\(At the start[^)]*\)/, '')));
+        const abil = Object.values(CARDS).find(c => c.type === 'Ability' && ok(c) && (c.cost || 0) === 1 && !c.talent && !c.school);
+        assert(vanilla && demon && mender, 'Testkarten fehlen');
+        const base = () => { const s = fresh(); s.humans = []; s.real = false; for (const p of [P(s, 1), P(s, 2)]) { p.hand = []; p.allies = []; p.graveyard = []; p.ongoing = []; p.hero.weapons = []; p.hero.damage = 0; } P(s, 1).resources = []; return s; };
+        const skip = (s, id, o) => { const c = makeCardInst(id, false, 1); P(s, 1).hand.push(c); return FX[id].aiSkip(s, 1, c, o || {}); };
+        // Scraps
+        let s = base(); res(s, 1, 4); assert(skip(s, 4039), 'Scraps ohne Ally im Friedhof gespielt');
+        s = base(); res(s, 1, 4); P(s, 2).graveyard.push(makeCardInst(vanilla.id, false, 2)); assert(!skip(s, 4039), 'Scraps trotz Ally im Friedhof zurückgehalten');
+        // Infernal
+        s = base(); res(s, 1, 6); assert(skip(s, 127), 'Infernal ohne weitere Handkarte gespielt');
+        s = base(); res(s, 1, 6); hand(s, 1, vanilla.id); assert(!skip(s, 127), 'Infernal trotz Handkarte zurückgehalten');
+        // Karten, die bis zum eigenen Zugbeginn noch kommen: Quest mit Kartenziehen im Zug des Gegners (bezahlbar mit dem Rest)
+        const drawQ = Object.values(CARDS).find(c => c.name === 'Your Fortune Awaits You');
+        s = base(); res(s, 1, 9); res(s, 1, 1, drawQ.id); assert(!skip(s, 127), 'Infernal trotz Quest mit Kartenziehen zurückgehalten');
+        // … auch zu Beginn des eigenen Zuges vor dem Abwerfen: Ressourcen sind dann wieder bereit (CR 501.1a, 702.2)
+        s = base(); res(s, 1, 6); res(s, 1, 1, drawQ.id); assert(!skip(s, 127), 'Infernal zurückgehalten, obwohl die Quest zu Zugbeginn bezahlbar ist');
+        // Im Spiel: Auslöser auf der Kette (CR 501.1a), die CPU schließt vor dem Abwerfen die Quest ab und behält Infernal (CR 702.2)
+        for (const withQ of [true, false]) {
+            const g = base(); g.activePlayer = 2; g.lastTurnOf = { 1: 5, 2: 6 }; const p = P(g, 1);
+            for (let i = 0; i < 3; i++) p.resources.push({ card: makeCardInst(192, false, 1), faceUp: false, exhausted: true });
+            if (withQ) p.resources.push({ card: makeCardInst(drawQ.id, false, 1), faceUp: true, exhausted: true });
+            const inf = put(g, 1, 127);
+            applyAction(g, { type: 'END_TURN', actorId: 2 }, true, 2); let n = 0; do autoResolve(g); while (g.pending && n++ < 50);
+            assert(g.activePlayer === 1, 'Zug von Spieler 1 nicht erreicht');
+            const mine = p.allies.some(a => a.uid === inf.uid);
+            assert(withQ ? mine && !p.resources.some(r => r.faceUp) : !mine, withQ ? 'CPU schließt die Quest nicht vor dem Abwerfen ab' : 'Infernal ohne Karte zum Abwerfen behalten');
+        }
+        // "On an opponent's turn" geht nur im Zug des Gegners – mit den dann noch bereiten Ressourcen
+        const oppQ = Object.values(CARDS).find(c => c.type === 'Quest' && /^On an opponent's turn: Pay \(\d\) to complete this quest\. ?(<p> )?Reward: Draw a card\.$/i.test(c.text || ''));
+        if (oppQ) {
+            s = base(); res(s, 1, 6); res(s, 1, 1, oppQ.id); assert(skip(s, 127), `Infernal gespielt, obwohl ${oppQ.name} im Zug des Gegners nicht mehr bezahlbar ist`);
+            s = base(); res(s, 1, 9); res(s, 1, 1, oppQ.id); assert(!skip(s, 127), `Infernal trotz bezahlbarer ${oppQ.name} zurückgehalten`);
+        }
+        // Naolin Sunsurge (4): Fähigkeit muss in diesem Zug noch bezahlbar sein
+        if (abil) {
+            s = base(); res(s, 1, 4); hand(s, 1, abil.id); assert(skip(s, 1225), 'Naolin ohne bezahlbare Fähigkeit gespielt');
+            s = base(); res(s, 1, 5); hand(s, 1, abil.id); assert(!skip(s, 1225), 'Naolin trotz bezahlbarer Fähigkeit zurückgehalten');
+        }
+        s = base(); const nao = put(s, 1, 1225); assert(aiDoomed(s).has(nao.uid), 'Naolin ohne Fähigkeit zählt im eigenen Zug noch');
+        // Brok Bloodcaller: unverletzt im eigenen Zug = verloren; ohne angreifbaren Ally nicht spielen
+        s = base(); const brok = put(s, 1, 6148); assert(aiDoomed(s).has(brok.uid), 'unverletzter Brok zählt noch');
+        brok.damage = 1; assert(!aiDoomed(s).has(brok.uid), 'verletzter Brok gilt als verloren');
+        s = base(); res(s, 1, 4); assert(skip(s, 6148), 'Brok ohne gegnerischen Ally gespielt');
+        s = base(); res(s, 1, 4); put(s, 2, vanilla.id); assert(!skip(s, 6148), 'Brok trotz gegnerischem Ally zurückgehalten');
+        s = base(); res(s, 1, 4); P(s, 2).hero.damage = hpOf(s, P(s, 2).hero) - 3; assert(!skip(s, 6148), 'tödlicher Brok zurückgehalten');
+        // Divine Hymn
+        s = base(); res(s, 1, 2); assert(skip(s, 14075), 'Divine Hymn ohne eigenen Ally gespielt');
+        s = base(); res(s, 1, 2); put(s, 1, vanilla.id); assert(!skip(s, 14075), 'Divine Hymn trotz Ally zurückgehalten');
+        // Fel Fury
+        s = base(); res(s, 1, 5); assert(skip(s, 13076), 'Fel Fury ohne Dämon und ohne Nutzen gespielt');
+        s = base(); res(s, 1, 5); put(s, 1, demon.id); assert(!skip(s, 13076), 'Fel Fury trotz Dämon zurückgehalten');
+        s = base(); res(s, 1, 5); for (let i = 0; i < 2; i++) { const a = put(s, 2, vanilla.id); a.damage = hpOf(s, a) - 1; } assert(!skip(s, 13076), 'Fel Fury trotz zwei sterbender Gegner-Allies zurückgehalten');
+        // Last Stand
+        s = base(); res(s, 1, 1); assert(skip(s, 143), 'Last Stand ohne Gefahr gespielt');
+        // … nur, wenn sie zu Beginn ihres Zuges zwei Karten abwerfen oder genug heilen kann
+        const danger = (cards) => { const s = base(); res(s, 1, 6); P(s, 1).hero.damage = hpOf(s, P(s, 1).hero) - 3; put(s, 2, vanilla.id); cards.forEach(id => hand(s, 1, id)); return s; };
+        assert(!skip(danger([vanilla.id, vanilla.id]), 143), 'Last Stand trotz tödlicher Gefahr und zwei Handkarten zurückgehalten');
+        assert(skip(danger([vanilla.id]), 143), 'Last Stand mit nur einer Karte zum Abwerfen und ohne Heilung gespielt');
+        { const s = danger([vanilla.id]); res(s, 1, 1, drawQ.id); assert(!skip(s, 143), 'Last Stand trotz einer Karte + Quest mit Kartenziehen zurückgehalten'); }
+        const healer = Object.values(CARDS).filter(c => c.type === 'Ability' && ok(c) && /^Instant/.test(c.typeLine || '') && (c.cost || 0) <= 5 && /heals \d+ damage from target hero or ally/i.test(c.text || ''))
+            .sort((a, b) => +/heals (\d+)/.exec(b.text)[1] - +/heals (\d+)/.exec(a.text)[1])[0];
+        if (healer && +/heals (\d+)/.exec(healer.text)[1] > vanilla.atk - 3) assert(!skip(danger([healer.id]), 143), `Last Stand trotz ${healer.name} (Heilung) zurückgehalten`);
+        // Bleed: Heilung bis zum nächsten eigenen Zug abziehen
+        s = base(); res(s, 1, 3); let t = put(s, 2, vanilla.id); assert(skip(s, 10075, { targets: [[t.uid]] }), 'Bleed an unverletztes Ziel');
+        t.damage = 2; assert(!skip(s, 10075, { targets: [[t.uid]] }), 'Bleed an verletztes Ziel zurückgehalten');
+        t.damage = 1; put(s, 2, mender.id); assert(skip(s, 10075, { targets: [[t.uid]] }), `Bleed trotz ${mender.name} (Mend 1) an Ziel mit 1 Schaden`);
+        // Menschen spielen frei
+        s = base(); s.humans = [1]; assert(!skip(s, 4039) && !skip(s, 143), 'Mensch wird eingeschränkt');
+    });
     test(355, 'Chilly Slobberknocker: die KI nennt als erste Schadensart (+1) die ihres eigenen Decks, nicht pauschal Frost', () => {
         for (const [id, want] of [[113, 'Nature'], [1094, 'Fire']]) {            // Lightning Bolt (Natur) bzw. Flame Shock (Feuer)
             const s = fresh(); s.humans = []; const p = P(s, 2); p.allies = []; p.hand = []; p.graveyard = [];
@@ -2363,7 +2957,9 @@ function runRuleTests() {
         RL.POTIONS.forEach(p => { add(p.name); add(p.text); }); RL.ELITE_TRAITS.forEach(p => { add(p.name); add(p.text); });
         RL.ARCHETYPES.forEach(a => { add(a.name); add(a.blurb); }); RL.CLASSES.forEach(c => { add(c.name); add(c.tag); add(c.blurb); });
         RL.SCENARIOS.concat(RL.FINALES).forEach(b => { [b.name, b.short, b.blurb, b.story, b.boss.name, b.boss.quote].forEach(add); [...(b.names || []), ...(b.eliteNames || []), ...(b.banter || [])].forEach(add); });
-        RL.EVENTS.forEach(e => { add(e.title); add(e.text); (e.choices || []).forEach(c => { add(c.label); add(c.hint); }); });
+        const evCh = c => { add(c.label); add(c.hint); (c.do || []).forEach(st => { [st.title, st.text, st.hint, st.winText, st.loseText].forEach(add); (st.choices || []).forEach(evCh); }); };
+        RL.EVENTS.forEach(e => { add(e.title); add(e.text); (e.choices || []).forEach(evCh); });
+        (RL.CURSES || []).forEach(c => add(c.name));
         RL.DRAFT_THEMES.forEach(t => { add(t.name); add(t.desc); });
         const german = /[äöüÄÖÜß]|\b(der|die|das|und|nicht|kein|mit|für|auf|ist|wird|Zug|Karte|Ziel|Wähle|Schaden|deine?[nm]?|haben|kosten|erhalte|ziehe)\b/;
         const miss = [...new Set(all)].filter(t => german.test(t) && i18nGet(t) === undefined);
@@ -2381,12 +2977,19 @@ function runRuleTests() {
             assert(new Set(offers.map(o => CARDS[o.hero].talent)).size === want, `${cls.name}: Talentbäume doppelt`);
             for (const o of offers) {
                 const h = CARDS[o.hero];
-                assert(h.class === cls.en && o.cards.length === 3, `${cls.name}: Heldenangebot ${h.name} unvollständig`);
-                assert(o.cards.some(id => ['Rare', 'Epic', 'Legendary'].includes(CARDS[id].rarity)), `${h.name}: keine seltene Karte`);
+                assert(h.class === cls.en && !o.cards.length, `${cls.name}: Heldenangebot ${h.name} mit Karten`);
+                // Startkarten (Nutzer 09.12.2026): echte Wahl aus 3 Paketen, je eine seltene Karte, keine Karte doppelt
+                const st = RL.draftStartOffers(o.hero), ids = st.flatMap(p => p.cards);
+                assert(st.length === 3 && st.every(p => p.cards.length === 3), `${h.name}: ${st.length} Startpakete`);
+                const rareN = RL.draftPool(o.hero).filter(cd => RL.startFits(h)(cd) && ['Rare', 'Epic', 'Legendary'].includes(cd.rarity || RL.rarityOf(cd.id))).length;
+                if (rareN >= 3) assert(st.every(p => p.cards.some(id => ['Rare', 'Epic', 'Legendary'].includes(CARDS[id].rarity || RL.rarityOf(id)))), `${h.name}: Startpaket ohne seltene Karte`);
+                // Nutzer 10.12.2026: nur Fähigkeiten der Spezialisierung; Verräter-Helden: nur Verräter-Karten (alle Typen)
+                assert(ids.every(id => RL.startFits(h)(CARDS[id])), `${h.name}: Startkarte passt nicht zur Spezialisierung: ` + ids.filter(id => !RL.startFits(h)(CARDS[id])).map(id => CARDS[id].name));
+                assert(new Set(ids).size === ids.length, `${h.name}: Karte in zwei Startpaketen`);
             }
             const d = RL.autoDraft(cls.key), hero = CARDS[d.hero];
             assert(d.deck.length === RL.DRAFT_SIZE, `${cls.name}: Deck hat ${d.deck.length} Karten`);
-            const fake = { hero: { id: hero.id, class: hero.class, faction: hero.faction, talent: hero.talent }, faction: hero.faction, className: hero.class };
+            const fake = { hero: { id: hero.id, class: hero.class, faction: hero.faction, talent: hero.talent, type: 'Hero', typeLine: hero.typeLine || '' }, faction: hero.faction, className: hero.class };   // Berufe für "<Beruf> Hero Required"
             const cnt = {};
             for (const id of d.deck) {
                 cnt[id] = (cnt[id] || 0) + 1;
@@ -2397,9 +3000,15 @@ function runRuleTests() {
         }
         // Pakete: drei Karten, jede passt zum Thema (Hauptkarte oder Verstärker); Fraktions-Pakete nur für die eigene Fraktion
         const d = RL.draftNew('warrior'); RL.draftChoose(d, 0);
+        // Nutzer 09.12.2026: Held ohne Karten; die 3 Startkarten kommen erst als eigener Schritt (nach dem ersten Artefakt)
+        assert(!d.deck.length && d.offers.length === 3 && d.offers.every(o => o.kind === 'start' && o.cards.length === 3), 'Startkarten-Schritt fehlt: ' + JSON.stringify(d.offers));
+        RL.draftChoose(d, 0);
+        assert(d.deck.length === 3, `nach den Startkarten ${d.deck.length} Karten im Deck`);
         for (const p of d.offers) {
             const t = RL.draftThemeById(p.theme);
-            assert(p.cards.length === 3 && p.cards.every(id => t.core(CARDS[id]) || (t.support && t.support(CARDS[id]))), `Paket ${t.name} passt nicht zum Thema`);
+            // Spezialisierungs-Pakete enthalten zusätzlich passende Ausrüstung des Helden (RL.gearFit, Nutzer 10.12.2026)
+            const gf = RL.gearFit(CARDS[d.hero]), specGear = cd => t.id.indexOf('tree_') === 0 && gf(cd) > 0;
+            assert(p.cards.length === 3 && p.cards.every(id => t.core(CARDS[id]) || (t.support && t.support(CARDS[id])) || specGear(CARDS[id])), `Paket ${t.name} passt nicht zum Thema`);
             assert(!t.fac || t.fac === CARDS[d.hero].faction, `Paket ${t.name} für die falsche Fraktion`);
         }
         // Klassenthemen nur für die eigene Klasse; erste Artefaktwahl: drei Artefakte, darunter das der Klasse, keine fremden Klassen-Artefakte
@@ -2412,8 +3021,15 @@ function runRuleTests() {
             while (!fin) { const s = dq.offers.map(o => nq(o.cards)); fin = RL.draftChoose(dq, s.indexOf(mode === 'seek' ? Math.max(...s) : Math.min(...s))); }
             assert(nq(dq.deck) === 6, `${k}/${mode}: ${nq(dq.deck)} Quests im Deck`);
         }
-        const first = RL.firstArtifacts(run);
-        assert(first.length === 3 && first.includes('bloodpact'), 'Erste Artefaktwahl: ' + first.join(', '));
+        // Erste Artefaktwahl (Nutzer 09.12.2026): 5, darunter das Klassen-Artefakt und ein zum Helden passendes Duo-Artefakt, nur Stufe 1–2
+        for (let i = 0; i < 30; i++) {
+            const first = RL.firstArtifacts({ ...run, artifacts: [], deck: [] });
+            assert(first.length === 5 && first.includes('bloodpact'), 'Erste Artefaktwahl: ' + first.join(', '));
+            assert(first.every(id => RL.art(id).tier <= 2), 'Seltenes/Episches in der ersten Wahl: ' + first.join(', '));
+            const duos = first.filter(id => RL.DUO_THEMES.some(t => t[0] === id));
+            assert(duos.length >= 1, 'kein Duo-Artefakt: ' + first.join(', '));
+            for (const id of duos) assert(RL.DUO_FACTION[id] ? RL.DUO_FACTION[id] === CARDS[d.hero].faction : RL.DUO_CLASSES[id].includes('Warrior'), `Duo ${id} passt nicht zum Helden`);
+        }
         for (let i = 0; i < 40; i++) assert(!RL.availableArtifacts(run, 3).some(id => { const a = RL.art(id); return a.cls && a.cls !== 'Warrior'; }), 'Fremdes Klassen-Artefakt angeboten');
     });
     test(145, 'Untertypen nach dem Komma (Aura, Seal …), Roshen the Oathsworn verbilligt Auren/Segen/Siegel; Holy Shield beim Angriff', () => {
@@ -2982,7 +3598,7 @@ function runRuleTests() {
         // zugleich ist je Angebot mindestens ein Thema neu
         let syn = 0, wild = 0, rounds = 0;
         for (let i = 0; i < 24; i++) {
-            const d = RL.draftNew(RL.CLASSES[i % RL.CLASSES.length].key); RL.draftChoose(d, 0); RL.draftChoose(d, 0);
+            const d = RL.draftNew(RL.CLASSES[i % RL.CLASSES.length].key); RL.draftChoose(d, 0); RL.draftChoose(d, 0); RL.draftChoose(d, 0);   // Held, Startkarten, erstes Paket
             const t = RL.draftThemeById(Object.keys(d.picked)[0]);
             while (RL.DRAFT_STEPS[d.step] !== 'pack') RL.draftChoose(d, 0);
             if (d.offers.length < 3) continue;
