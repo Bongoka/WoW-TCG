@@ -461,6 +461,14 @@ button.danger { color: #e6a3a3; border-color: #7a2d2d; }
 
 /* ===== Entscheidungsfenster (mittig, Kartenbilder) ===== */
 #choice-modal { position: fixed; inset: 0; z-index: 9500; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.6); backdrop-filter: blur(2px); }
+.bids-fx { position: fixed; inset: 0; z-index: 9600; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.6); }
+.bids-fx-box { min-width: min(340px, 90vw); display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+.bids-fx-box h3 { margin: 0; color: var(--gold); }
+.bids-fx-rows { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.bids-fx-row { display: flex; justify-content: space-between; gap: 24px; padding: 6px 12px; border: 1px solid rgba(201,168,76,.3); border-radius: 3px; }
+.bids-fx-row b { font-size: 1.3em; }
+.bids-fx-row.win { border-color: var(--gold); background: rgba(201,168,76,.15); }
+.bids-fx-res { margin: 0; }
 #choice-box { max-width: min(1100px, 92vw); max-height: 90vh; overflow-y: auto; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; padding: 18px 24px; }
 #cm-title { margin: 0; color: var(--gold); font-size: 18px; }
 #cm-prompt { font-size: 14px; line-height: 1.45; color: var(--text-main); max-width: 640px; }
@@ -571,6 +579,11 @@ button.danger { color: #e6a3a3; border-color: #7a2d2d; }
 .rw-hint { position: fixed; z-index: 99000; pointer-events: none; }
 .rw-hint .card-wrapper { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; }
 .rw-hint-glow { position: absolute; inset: -6px; border-radius: 10px; opacity: 0; box-shadow: 0 0 18px 6px rgba(255,205,90,.85); }
+/* Unterbrochene eigene Karte zerreißt (ui.js interruptFx, Nutzer 12.12.2026) */
+.intr-fx { position: fixed; z-index: 99000; pointer-events: none; }
+.intr-fx-half { position: absolute; inset: 0; }
+.intr-fx-half .card-wrapper { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; }
+.intr-fx-cap { position: absolute; left: 50%; top: -38px; transform: translateX(-50%); white-space: nowrap; font-size: 22px; font-weight: 700; color: #ff6b5a; text-shadow: 0 2px 0 #000, 0 0 12px rgba(0,0,0,.9); }
 
 /* ===== Bild-Test-Szene ===== */
 

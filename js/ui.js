@@ -2118,7 +2118,8 @@ const STATUS_DEF = {
     shield:       { icon: 'Spells/PowerWordShield.png',    name: 'Schadensschild', text: 'Verhindert den nächsten Schaden (Zahl = verbleibende Menge).', good: true },
     preventAll:   { icon: 'Spells/DivineIntervention.png', name: 'Schadensimmun', text: 'Aller Schaden, der ihr zugefügt würde, wird verhindert.', good: true },
     invincible:   { icon: 'Abilities/ShieldWall.png',      name: 'Invincible', text: 'Kann das Spiel nicht verlassen, nicht anvisiert werden und keinen Schaden erhalten.', good: true },
-    untargetable: { icon: 'Spells/SpellDeflection.png',    name: 'Nicht anvisierbar', text: 'Kann nicht anvisiert werden (Spellshield: nicht von Gegnern).', good: true },
+    untargetable: { icon: 'Spells/SpellDeflection.png',    name: 'Untargetable', text: 'Kann von niemandem anvisiert werden.', good: true },
+    spellshield:  { icon: 'Spells/SpellDeflection.png',    name: 'Spellshield', text: 'Kann von Gegnern nicht anvisiert werden.', good: true },
     indestructible: { icon: 'Abilities/CheatDeath.png',    name: 'Unzerstörbar', text: 'Kann nicht zerstört werden.', good: true },
     unattackable: { icon: 'Abilities/Vanish.png',          name: 'Kann nicht angegriffen werden', text: 'Kann nicht angegriffen werden (Elusive).', good: true },
     stealth:      { icon: 'Abilities/Stealth.png',         name: 'Stealth', text: 'Während sie angreift, kann niemand beschützen.', good: true },
@@ -2157,12 +2158,13 @@ function cardStatuses(c) {
             if (sh.length) add('shield', sh.some(m => m.turn === undefined) ? 'perm' : 'turn', sh.some(m => m.whole) ? undefined : sh.reduce((n, m) => n + m.v, 0));
             const inv = tmDur(c, 'invincible'); add('invincible', inv);
             if (!inv) add('preventAll', tmDur(c, 'preventAll', 'noCombatDmgIn') || (attachedTo(G, c.uid, 63).length ? 'perm' : null));   // Blessing of Protection
-            if (!inv) add('untargetable', tmDur(c, 'untargetable', 'spellshield') || grantedKw(c, 'untargetable') || grantedKw(c, 'spellshield'));
+            // Untargetable (alle) und Spellshield (nur Gegner) getrennt anzeigen (Nutzer 12.12.2026)
+            if (!inv) { const ut = tmDur(c, 'untargetable') || grantedKw(c, 'untargetable'); add('untargetable', ut); if (!ut) add('spellshield', tmDur(c, 'spellshield') || grantedKw(c, 'spellshield')); }
             add('unattackable', tmDur(c, 'cantBeAttacked') || grantedKw(c, 'elusive'));
             if (ready) { add('stealth', grantedKw(c, 'stealth')); add('longRange', grantedKw(c, 'longRange')); }
             if (ready && own && c.type === 'Ally' && !(c.joinedTurn !== undefined && c.joinedTurn < turnStartOf(G, pid))) add('ferocity', grantedKw(c, 'ferocity'));   // nur solange sie sonst noch schliefe
-        } else if (!tmDur(c, 'invincible')) add('untargetable', tmDur(c, 'untargetable', 'spellshield'));
-        if (!c.wsgFlag) add('indestructible', tmDur(c, 'indestructible') || (!printedKw(c, 'indestructible') && isIndestructible(G, c) ? 'perm' : null));   // Warsong-Flaggen: Spielregel, kein Symbol
+    } else if (!tmDur(c, 'invincible')) { const ut = tmDur(c, 'untargetable'); add('untargetable', ut); if (!ut) add('spellshield', tmDur(c, 'spellshield')); }
+    if (!c.wsgFlag) add('indestructible', tmDur(c, 'indestructible') || (!printedKw(c, 'indestructible') && isIndestructible(G, c) ? 'perm' : null));   // Warsong-Flaggen: Spielregel, kein Symbol
     } catch (e) {}
     return out;
 }
@@ -3342,8 +3344,9 @@ function decisionContext(d) {
 }
 // Was der Spieler im Prioritätsfenster tun kann – je Quelle eine Karte
 function priorityChoices() {
-    const seen = new Set(), out = [];
+    const seen = new Set(), out = [], hide = (G.pending && G.pending.hide) || [];
     for (const a of getPriorityActions(G, 1)) {
+        if (hide.includes(respondKey(G, 1, a))) continue;                                   // wirkungslos (engine.js respondNoEffect)
         if (a.type === 'PLAY_CARD' && a.gyUid && (String(a.gyUid).startsWith('deck:') || G.p1.resources.some(r => r.card.uid === a.gyUid) || allPl(G).some(o => o.id !== 1 && o.hand.some(c => c.uid === a.gyUid)))) {
             if (seen.has(a.gyUid)) continue; seen.add(a.gyUid); const o = zonePlayOpts(a.gyUid)[0]; if (!o) continue;
             out.push({ card: o.card, caption: o.label.replace(o.card.name, '').trim(), run: o.run });

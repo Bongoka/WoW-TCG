@@ -593,6 +593,7 @@ async function driveCpu() {
             await menuPauseGate();
             if (G.gameOver || G !== game) break;
             if (UI.flipWait) await UI.flipWait;                       // Flip eines Helden erst ganz zeigen (heroFlipAnim)
+            if (UI.modalWait) await UI.modalWait;                     // Auswertungsfenster (Barak: ui.js barakFx) erst bestätigen
             if (G.pending && G.pending.kind === 'think') { await cpuThink(); continue; }   // Antwort einer CPU im Hintergrund (cpuThink)
             if (G.pending) break;                                     // Mensch muss entscheiden
             if (!isIdle(G)) { process(G); render(); if (G.pending || !isIdle(G)) break; }

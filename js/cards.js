@@ -803,6 +803,18 @@ const OCR = {
 360:["Quest","Pay (3) to complete this quest. Reward: Draw a card."],
 361:["Quest","Pay (2) to complete this quest. Reward: Reveal the top three cards of your deck. Put a revealed ability into your hand and the rest on the bottom of your deck."]
 };
+// Rasse eines Helden oder Meisterhelden aus der Typzeile, wenn kein Talent in Klammern steht (ab Elements, Meisterhelden, Dämonen-
+// und Geißel-Helden): "Hero—Troll Death Knight, 29 Health" → Troll. Spielbare Völker stehen vorn ("Night Elf Demon Demonhunter Traitor"
+// → Night Elf, "Human Prophet" → Human), damit "<Volk> Hero Required" greift; sonst zählt der Typ ohne Klasse/Talent ("Eredar Demon").
+const HERO_RACES = ['Blood Elf', 'Night Elf', 'Draenei', 'Dwarf', 'Gnome', 'Goblin', 'Human', 'Orc', 'Pandaren', 'Tauren', 'Troll', 'Undead', 'Worgen'];
+function heroRaceFromTypeLine(tl) {
+    const head = ((tl.split('—')[1] || '').split(',')[0] || '').replace(/\s*\([^)]*\)/g, '').trim();
+    const pr = HERO_RACES.find(r => head === r || head.startsWith(r + ' '));
+    if (pr) return pr;
+    // alle Klassen entfernen (Monsterhelden mit zwei Klassen: "Pygmy Mage Warrior" → Pygmy), Talent am Ende ("Spirit Holy Talent" → Spirit)
+    const t = head.replace(/\s+\S+\s+Talent$/, '').replace(/\b(Death Knight|Druid|Hunter|Mage|Paladin|Priest|Rogue|Shaman|Warlock|Warrior)\b/g, '').replace(/\s+/g, ' ').trim();
+    return t || undefined;
+}
 // Typzeile und Text der Card Reference übernehmen (auch für Set 2/3: js/cards2.js, js/cards3.js)
 function applyOCR(map) {
     for (const id in map) {
@@ -815,7 +827,10 @@ function applyOCR(map) {
             // Helden ohne Talent ("Hero—Draenei Paladin, 29 Health", Sets ab Elements): Rasse = Typzeile ohne die Klasse (CR 206.1);
             // sonst schlug "Draenei Hero Required" bei Anaka fehl. Nur gewöhnliche Helden mit bekannter Klasse (nicht Monster/Scourge/Dämonen).
             else if (!c.race && c.class) { const t = (tl.match(/^Hero—([^,(]+)/) || [])[1]; const w = t ? t.trim() : ''; if (w.endsWith(' ' + c.class)) c.race = w.slice(0, -c.class.length - 1).trim() || undefined; }
+            // übrige (Monster-, Dämonen-, Geißel-Helden, unbekannte Klasse): Rasse aus der Typzeile (heroRaceFromTypeLine)
+            if (!c.race) c.race = heroRaceFromTypeLine(tl);
             continue; }
+        if (c.type === 'Master Hero' && !c.race) c.race = heroRaceFromTypeLine(tl);
         if (c.type === 'Location') { c.limitTags = {}; continue; }                     // "Objective (5)" ist die Kapazität, kein Limit
         c.instant = /^Instant/.test(tl);
         c.talentCard = /\bTalent\b/.test(tl);

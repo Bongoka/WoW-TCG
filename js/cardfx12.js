@@ -83,13 +83,23 @@ function mendList0(s, c) {
     const f = FX[c.id]; if (f && f.mendN) { const n = f.mendN(s, c); if (n > 0) out.push(n); }
     for (const e of auraSrcs(s)) { const g = FX[e.fx || e.c.id].aura.mend; if (!g) continue; const r = g(s, e.c, e.pid, c); if (Array.isArray(r)) out.push(...r.filter(n => n > 0)); else if (r > 0) out.push(r); }
     tms(s, c, 'mend').forEach(m => out.push(m.v));
+    for (const g of MEND_EXTRA) { const n = g(s, c); if (n > 0) out.push(n); }
     return out;
 }
+const MEND_EXTRA = [];   // (s, c) => N: c hat Mend N ohne Karte (Roguelike S02: Velratha – Trolle haben Mend 1)
 onEvt('startOfTurn', (s, d) => {
     for (const c of partyOf(me(s, d.pid))) for (const n of mendList(s, c)) pushTrig(s, d.pid, c.id, [{ op: 'call', k: 'E:mend12', a: { pid: d.pid, uid: c.uid, n } }], c.uid);
 });
 EK.mend12 = (s, a) => { const c = findCharacter(s, a.uid); if (!c) return;
-    mayPick(s, a.pid, tr`${c.name}: Mend ${a.n} – Schaden heilen?`, c.name, targetCands(s, a.pid, { char: true, filter: x => (x.damage || 0) > 0 && !(x.type === 'Hero' && FX[c.id] && FX[c.id].mendNoHero) }), 'E:mend12Do', a, u => ctrlOf(s, findCharacter(s, u)) === a.pid ? Math.min(a.n, findCharacter(s, u).damage) : -5); };
+    mayPick(s, a.pid, tr`${c.name}: Mend ${a.n} – Schaden heilen?`, c.name, targetCands(s, a.pid, { char: true, filter: x => (x.damage || 0) > 0 && !(x.type === 'Hero' && FX[c.id] && FX[c.id].mendNoHero) }), 'E:mend12Do', a, u => mendScore12(s, a, findCharacter(s, u))); };
+// KI-Zielwahl für Mend: eigene heilen; mit eigenem aktivem Eclipse (5079: "When damage is healed from an opposing hero or ally, your hero deals
+// double that much shadow damage to that character") lohnt auch ein beschädigter Gegner – bevorzugt einer, den der doppelte Schaden tötet
+function mendScore12(s, a, t) {
+    const h = Math.min(a.n, t.damage || 0);
+    if (ctrlOf(s, t) === a.pid) return h;
+    if (!cardsInPlayOf(s, me(s, a.pid)).some(x => x && x.id === 5079 && active(s, x))) return -5;
+    return 2 * h >= hpOf(s, t) - t.damage + h ? 20 : h + 0.5;
+}
 EK.mend12Do = (s, a, v) => { if (v && findCharacter(s, a.uid)) heal(s, a.uid, v, a.n); };
 
 // ---------------------------------------------------------------- Assault (CR Glossar)

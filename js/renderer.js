@@ -13,6 +13,8 @@
     // Zähler-Symbole (icons/counters, aus dem WoW Icon Pack): capture = Warsong-Flagge, honor = PvP-Ehre, arena = Gladiatorenwaffe
     const COUNTER_ICONS = { capture: 'capture', honor: 'honor', arena: 'arena' };
 
+    // Vengeful Gladiator's Vestments, Gladiator's Regalia, Scourgeborne Battlegear: EA-Bild ohne gedruckten DEF
+    const EA_NO_DEF = new Set([7215, 7209, 3418]);
     function createCardDOM(card, isField = false, forceFoil = null, opts = {}) {
         const wrap = el('div', 'card-wrapper' + (isField ? '' : ' hand-card'));
         wrap.dataset.uid = card.uid;
@@ -122,6 +124,16 @@
             const cb = el('div', 'cfx-cost-now ' + (opts.costNow < costBase ? 'down' : 'up')); cb.textContent = opts.costNow;
             face.appendChild(cb);
             const markEa = () => face.classList.toggle('img-ea', /\(EA\)|%28EA%29/.test(img.src));
+            if (known) markEa(); else img.addEventListener('load', markEa);
+        }
+        // Rüstungssets, deren Extended-Art-Bild keinen DEF-Wert zeigt (Nutzer 14.12.2026): DEF-Plakette an der Stelle des gedruckten Werts,
+        // nur wenn wirklich das EA-Bild geladen ist und keine Wertleiste (Spielfeld) daneben steht. Zeigt den aktuellen Wert.
+        if (EA_NO_DEF.has(card.upgradedFrom || card.id) && !face.querySelector('.cfx-stats-bar')) {
+            const dp = el('div', 'cfx-def-print'); dp.innerHTML = `<span>${card.def || 0}</span>`; dp.title = 'DEF';
+            const base = CARDS[card.upgradedFrom || card.id];
+            if (base && (card.def || 0) > (base.def || 0)) dp.classList.add('up'); else if (base && (card.def || 0) < (base.def || 0)) dp.classList.add('down');
+            face.appendChild(dp);
+            const markEa = () => face.classList.toggle('def-ea', /\(EA\)|%28EA%29/.test(img.src));
             if (known) markEa(); else img.addEventListener('load', markEa);
         }
         // Bekannte Abweichung vom Kartentext (CARD_ISSUES): Warnzeichen auf der Karte

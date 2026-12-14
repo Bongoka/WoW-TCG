@@ -13,7 +13,7 @@ function evaluateState(s, pid) { return readScope(s, () => evaluateStateNow(s, p
 var AI_BARAK_EXP = 2, AI_BARAK_SWING = 0.5;
 function aiBarakBid(s, uid, owner, pid) {
     const foeId = getOpponent(s, pid).id;
-    const cap = x => { const h = getPlayer(s, x).hero; return Math.max(0, Math.min(15, hpOf(s, h) - h.damage - 1)); };
+    const cap = x => { const h = getPlayer(s, x).hero; return Math.max(0, hpOf(s, h) - h.damage - 1); };   // kein Limit (Kartentext), nur nicht tot bieten
     const withBarak = to => { const c = cloneState(s); c._aiSim = true; c._batch = []; const b = findCharacter(c, uid); if (b && ctrlOf(c, b) !== to) changeControl(c, b, to); return c; };
     const sOf = { [pid]: withBarak(pid), [foeId]: withBarak(foeId) };
     const val = (who, n, x) => { const c = sOf[who], h = getPlayer(c, who).hero, d0 = h.damage; h.damage = d0 + n; try { return evaluateState(c, x); } finally { h.damage = d0; } };
@@ -25,8 +25,18 @@ function aiBarakBid(s, uid, owner, pid) {
     const limit = (x, y) => { const free = val(x, 0, x), lose = free - AI_BARAK_SWING * (free - val(y, 0, x)); let r = -1; for (let b = 0; b <= cap(x); b++) { if (val(x, b, x) - lifeCost(x, b) >= lose) r = b; else break; } return r; };
     const rMe = limit(pid, foeId), rFoe = limit(foeId, pid);
     const bid = Math.max(0, Math.min(rMe, rFoe + (owner === pid ? 0 : 1)));
-    // Am Maximum (15) nicht immer 15: zufällig 10–15 (Nutzerwunsch), nie über dem eigenen Limit
-    return bid >= 15 ? 10 + Math.floor(Math.random() * 6) : bid;
+    // Hohe Gebote nicht immer gleich (Nutzerwunsch): ab 15 zufällig bis zu 5 darunter, nie über dem eigenen Limit
+    return bid >= 15 ? bid - Math.floor(Math.random() * 6) : bid;
+}
+// Wird diese erschöpfte Karte im nächsten Ready-Schritt ihres Controllers bereit? (CR 501.1a; dieselben Sperren wie engine.js turn 'ready':
+// "can't ready during … next ready step", Entangling Roots, Earthbind Totem, Hamstring & Co., READY_BLOCK)
+function aiReadiesNext(s, c) {
+    if (!c.exhausted) return true;
+    if ((c.tm || []).some(m => m.k === 'noReady')) return false;
+    if (isAllyLike(c) && attachedTo(s, c.uid, 20).length) return false;
+    if (isAllyLike(c) && foePids(s, ctrlOf(s, c)).some(i => totemsOf(getPlayer(s, i)).some(t => t.id === 107))) return false;
+    if (auraAny(s, 'noReady', c) || READY_BLOCK.some(f => f(s, c))) return false;
+    return true;
 }
 function evaluateStateNow(s, pid) {
     if (s.gameOver) return s.winner && teamOf(s, s.winner) === teamOf(s, pid) ? AI_WIN : (s.winner ? AI_LOSS : 0);
@@ -84,6 +94,10 @@ function evaluateStateNow(s, pid) {
         if (p.hero.weapons.length && !lockA(p.hero)) n++;
         return { attackers: Math.min(n, 3), protectors: Math.min(prot, 2), avgAtk: n ? atk / n : 0, hand: Math.min(p.hand.length, 7) }; };
     const infoMe = sideInfo(me), infoOpp = sideInfo(opp);
+    // Eigener Zug: was beim Gegner erschöpft ist, wird in seinem Ready-Schritt wieder bereit (CR 501.1a) – zählt nur dann als erschöpft,
+    // wenn es in diesem Zug noch darauf ankommt (Bedrohung unten, Protector bei weiteren eigenen Angriffen mit ATK)
+    const oppNext = s.activePlayer === pid && !aiOld(pid, 'oppready');
+    let atkLeft; const myAtkLeft = () => atkLeft !== undefined ? atkLeft : (atkLeft = partyOf(me).some(c => canAttackNow(s, c, me) && atkOf(s, c, { attacking: true }) > 0));
     const allyVal = (a, mine) => {
         const atk = a.isTotem ? 0 : atkOf(s, a, {}), rem = Math.max(0, hpOf(s, a) - (a.damage || 0));
         // Greift mehrmals pro Zug an (macht sich nach dem Angriff selbst bereit: Windseer Tarus, Zy'lah Manslayer, Ras'fari …): ATK zählt mehr –
@@ -101,7 +115,10 @@ function evaluateStateNow(s, pid) {
         // Schutz, der im Gegnerzug fehlte, hat die Simulation dort schon ausgespielt; ihn am Blatt noch einmal abzuziehen, bestrafte
         // jeden Angriff doppelt (die CPU griff mit Protectors kaum noch an)
         const exh = a.exhausted && !(mine && s._readyNext === pid && !(a.tm || []).some(m => m.k === 'noReady'));
-        if (hasProtector(s, a) && !lockP(a)) { const pv = 1.5 + 1.5 * o.attackers; v += mine ? (exh ? pv / 3 : pv) : (a.exhausted ? pv / 4 : pv + 0.5); }
+        // Gegnerischer Protector erschöpft: nützt nur, solange in diesem Zug noch eigene Angriffe mit ATK kommen – sonst ist er bis
+        // zum nächsten eigenen Zug wieder bereit (CR 501.1a; Nutzer 13.12.2026: Held mit 0 ATK griff nur an, damit er abfängt)
+        const oExh = a.exhausted && !(!mine && oppNext && !myAtkLeft() && aiReadiesNext(s, a));
+        if (hasProtector(s, a) && !lockP(a)) { const pv = 1.5 + 1.5 * o.attackers; v += mine ? (exh ? pv / 3 : pv) : (oExh ? pv / 4 : pv + 0.5); }
         if (hasElusive(s, a)) v += (mine ? 1 : 1.3) + 0.8 * o.attackers;
         // Nach Forge (Magic-KI, CreatureEvaluator): Evasion je Angriffspunkt (Flying +10 je Power bei 15 je Power selbst),
         // Schutz vor Entfernung anteilig zum Kartenwert (Hexproof +35 bei rund 190 für einen 3/3 ≈ 18 %)
@@ -120,9 +137,13 @@ function evaluateStateNow(s, pid) {
     // Messung 11/2026 (echte Suche, 400 ms, eigene Decks, je ~176 Partien gegen Standard): allyOpp 0,75/1,3/1,6 → 48/50/51 %,
     // allyMine 0,75/1,25 → 47/51 % – alles im Rauschen (± 7,4); die Zurückhaltung kam vom Zeitbudget der Finalisten, nicht vom Ally-Wert
     const wMine = aw(pid, 'allyMine'), wOpp = aw(pid, 'allyOpp');
-    alliesOf(me).forEach(a => { if (!doomed.has(a.uid)) score += allyVal(a, true) * wMine; });
-    alliesOf(opp).forEach(a => { if (doomed.has(a.uid)) return; score -= allyVal(a, false) * kF * wOpp; if (!a.isTotem && (!a.exhausted || hasFerocity(s, a)) && !lockA(a)) hits.push(atkOf(s, a, { attacking: true })); });
-    const ow = !lockA(opp.hero) && opp.hero.weapons.find(w => !w.exhausted);
+    // Enslaved Abyssal (7077): ohne Dämon-/Dämonologie-Karte in diesem Zug wechselt er am Zugende zum Gegner – zählt dann schon als dessen Ally,
+    // so spielt die CPU vorher eine passende Karte (s. aiAbyssalLeaving)
+    alliesOf(me).forEach(a => { if (doomed.has(a.uid)) return; if (aiAbyssalLeaving(s, a)) score -= allyVal(a, false) * kF * wOpp; else score += allyVal(a, true) * wMine; });
+    // Im eigenen Zug: was beim Gegner erschöpft ist, greift nach seinem Ready-Schritt wieder an (oppNext) – vorher fiel es aus der
+    // Bedrohung: die CPU griff mit 0 ATK an, nur damit ein Protector abfängt und "erschöpft" bleibt (Nutzer 13.12.2026)
+    alliesOf(opp).forEach(a => { if (doomed.has(a.uid)) return; if (aiAbyssalLeaving(s, a)) { score += allyVal(a, true) * wMine; return; } score -= allyVal(a, false) * kF * wOpp; if (!a.isTotem && (!a.exhausted || hasFerocity(s, a) || (oppNext && aiReadiesNext(s, a))) && !lockA(a)) hits.push(atkOf(s, a, { attacking: true })); });
+    const ow = !lockA(opp.hero) && opp.hero.weapons.find(w => !w.exhausted || (oppNext && aiReadiesNext(s, w)));
     if (ow) hits.push(weaponAtk(s, ow, { attacking: true }));
     // Eigene bereite Protectors fangen je einen Angreifer ab (die stärksten; Stealth-Angreifer bleiben unberücksichtigt) –
     // vorher zählte die ganze gegnerische ATK, auch wenn eigene Protectors bereitstanden
@@ -357,7 +378,134 @@ const AI_DOOM = [
     s => [...alliesOf(s.p1), ...alliesOf(s.p2)].filter(a => AI_EOT_TOKENS.has(a.id)).map(a => a.uid),
     // X-51 Nether-Rocket: "At end of turn, destroy it."
     s => (s.delayed || []).filter(d => d.k === '5216:boom' && d.a).map(d => d.a.uid),
+    // Im eigenen Zug des Controllers (Nutzer 10.12.2026): Naolin Sunsurge ohne gespielte Fähigkeit und unverletzter Brok Bloodcaller
+    // sterben am Zugende – zählen nicht mehr, so spielt die CPU vorher eine Fähigkeit bzw. greift mit Brok einen Ally an
+    s => [...alliesOf(s.p1), ...alliesOf(s.p2)].filter(a => aiLostAtEOT(s, a)).map(a => a.uid),
 ];
+function aiLostAtEOT(s, a) {
+    if (a.id !== 1225 && a.id !== 6148 && a.id !== 1227) return false;
+    const pid = ctrlOf(s, a); if (!pid || s.activePlayer !== pid) return false;
+    if (a.id === 6148) return !(a.damage > 0);
+    if (a.id === 1227) return !tms(s, a, 'dealtDmg').length;                                // Outrider Zarg ohne Schaden in diesem Zug (Nutzer 12.12.2026): greift lieber an, als am Zugende umsonst zu sterben
+    return !pes(s, pid, 'playedCard').some(m => m.type === 'Ability');
+}
+
+// ---------------------------------------------------------------- Karten mit Bedingung (Nutzer 10.12.2026)
+// Die CPU spielt sie nur, wenn sie die Bedingung erfüllen kann – sonst wären sie verschenkt. Menschen spielen frei.
+// Angriffskraft im nächsten eigenen Zug gegen das restliche Leben des Gegners; jeder gegnerische Protector fängt einen der stärksten Angreifer ab
+function aiLethalNext(s, pid, extraAtk) {
+    const p = getPlayer(s, pid), o = getOpponent(s, pid), left = hpOf(s, o.hero) - (o.hero.damage || 0);
+    const atk = extraAtk ? [extraAtk] : [];
+    for (const x of [p.hero].concat(alliesOf(p))) if (x && !x.isTotem && !x.cantAttack && !hasTM(s, x, 'cantAttack')) atk.push(Math.max(0, atkOf(s, x)));
+    atk.sort((a, b) => b - a);
+    const prot = alliesOf(o).filter(a => !a.isTotem && hasProtector(s, a)).length;
+    return atk.slice(prot).reduce((n, v) => n + v, 0) >= left;
+}
+// Bedrohung für den eigenen Helden: ATK aller gegnerischen Charaktere, die angreifen können
+function aiThreatOn(s, pid) {
+    const o = getOpponent(s, pid); let n = 0;
+    for (const x of [o.hero].concat(alliesOf(o))) if (x && !x.isTotem && !x.cantAttack && !hasTM(s, x, 'cantAttack')) n += Math.max(0, atkOf(s, x, { attacking: true }));
+    if (s.battle && s.battle.def === getPlayer(s, pid).hero.uid) { const a = findCharacter(s, s.battle.att); if (a && ctrlOf(s, a) !== o.id) n += Math.max(0, atkOf(s, a, { attacking: true })); }
+    return n;
+}
+// Heilung, die ein Charakter bis zum Beginn des nächsten eigenen Zuges (also im Zug seines Controllers) bekommen kann:
+// Mend aller Charaktere seines Controllers, "At the start of … turn … heal(s) N" auf dessen Karten im Spiel und auf Anhängen am Ziel
+function aiExpectedHeal(s, t) {
+    const pid = ctrlOf(s, t); if (!pid) return 0;
+    const p = getPlayer(s, pid), txt = c => (c && (c.text || (CARDS[c.id] || {}).text)) || '';
+    let h = 0;
+    for (const c of [p.hero].concat(alliesOf(p))) if (c) h += (typeof mendList === 'function' ? mendList(s, c) : []).reduce((n, v) => n + v, 0);
+    const attached = allPl(s).flatMap(x => x.ongoing.filter(o => o.attachedTo === t.uid));
+    const srcs = [...alliesOf(p), ...p.ongoing, ...p.hero.weapons, ...p.hero.armors, p.hero, ...attached.filter(o => !p.ongoing.includes(o))];
+    const re = /At the start of (?:each|your) turn,[^.]*?heals? (\d+|all) damage/i;
+    for (const c of srcs) { const m = re.exec(txt(c)); if (m) h += m[1] === 'all' ? 99 : +m[1]; }
+    return h;
+}
+// Heilung für den eigenen Helden bis zum Abwerfen von Last Stand: Instant-Heilungen auf der Hand (Ressourcen sind zu Beginn des
+// eigenen Zuges wieder bereit, CR 501.1a; Antwort auf den Auslöser möglich) und Heilungen zu Beginn des Zuges (Mend u. a.)
+function aiLastStandHeal(s, pid, hand) {
+    const p = getPlayer(s, pid), txt = c => c.text || (CARDS[c.id] || {}).text || '';
+    let budget = p.resources.length, h = aiExpectedHeal(s, p.hero);
+    const heals = hand.filter(c => /^Instant/.test(c.typeLine || (CARDS[c.id] || {}).typeLine || '') && /heals? (\d+) damage/i.test(txt(c)) && !/heals? \d+ damage from target ally\b/i.test(txt(c)))
+        .map(c => ({ n: +/heals? (\d+) damage/i.exec(txt(c))[1], cost: c.cost || 0 })).sort((a, b) => b.n - a.n);
+    for (const x of heals) if (x.cost <= budget) { budget -= x.cost; h += x.n; }
+    return h;
+}
+// Karten, die bis zum eigenen Zugbeginn (Abwerfen im Bereitmachschritt, vor dem Ziehen, CR 501.1a) noch auf die Hand kommen
+// (Nutzer 10.12.2026): Quests, die sich nur gegen Bezahlen abschließen lassen und Karten ziehen, und Instant-Karten auf der
+// Hand, die Karten ziehen (zählen netto: die Karte selbst geht von der Hand).
+const AI_DRAW_N = { a: 1, one: 1, two: 2, three: 3, four: 4 };
+function aiDrawsBeforeUpkeep(s, pid, hand, budget) {
+    const p = getPlayer(s, pid), txt = c => c.text || (CARDS[c.id] || {}).text || '';
+    // nur unbedingtes Ziehen (Satz beginnt nicht mit When/If/At …), abzüglich "then discard N" im selben Satz; "Discard your hand" zählt nicht
+    const num = w => AI_DRAW_N[w.toLowerCase()] || +w || 0;
+    const drawN = t => { let n = 0;
+        for (const sen of t.split(/(?<=\.)\s+|<p>|Choose one(?: or more)?:|; or /i)) {
+            const m = /\bdraw (a|one|two|three|four|\d+) cards?\b/i.exec(sen);
+            if (!m || /^\s*(When|Whenever|If|At |While|As long)/i.test(sen) || /(opponent|each player|target player|its controller) draws/i.test(sen) || /discard your hand/i.test(sen)
+                || /\b(for each|unless|if)\b/i.test(sen.slice(m.index))) continue;                  // abhängige Anzahl/Bedingung: nicht sicher
+            const d = /then[^.]*?discard (a|one|two|three|four|\d+) cards?/i.exec(sen);
+            n = Math.max(n, num(m[1]) - (d ? num(d[1]) : 0));
+        }
+        return n; };
+    // when: '' = jederzeit, 'opp' = nur im Zug des Gegners, 'own' = nur im eigenen Zug
+    const opts = [];
+    for (const r of p.resources) {
+        if (!r.faceUp || r.card.type !== 'Quest') continue;
+        // nur reines Bezahlen ohne weitere Bedingung
+        const t = txt(r.card), i = t.search(/Pay \(\d+\) to complete this quest/i), pre = i < 0 ? null : t.slice(0, i).trim();
+        if (pre === null || !/^(On (an opponent's|your) turn:)?$/i.test(pre)) continue;
+        const n = drawN((t.split(/Reward:/i)[1]) || ''); if (n > 0) opts.push({ n, cost: questCostOf(s, p, r.card), when: /opponent/i.test(pre) ? 'opp' : /your/i.test(pre) ? 'own' : '' });
+    }
+    for (const c of hand) if (/^Instant/.test(c.typeLine || (CARDS[c.id] || {}).typeLine || '')) { const n = drawN(txt(c)) - 1; if (n > 0) opts.push({ n, cost: c.cost || 0, when: '' }); }
+    opts.sort((a, b) => b.n / Math.max(1, b.cost) - a.n / Math.max(1, a.cost));
+    // Zwei Fenster (CR 501.1a: im Bereitmachschritt werden erst alle Ressourcen bereit, dann löst der Effekt aus – Antwort mit
+    // Quests (CR 702.2) und Instants vor dem Abwerfen möglich): zuerst der eigene Zugbeginn mit allen Ressourcen, dann der
+    // Zug des Gegners mit dem, was jetzt noch bereit ist
+    let k = 0; const used = new Set();
+    let own = p.resources.length;
+    for (const o of opts) if (o.when !== 'opp' && o.cost <= own) { own -= o.cost; k += o.n; used.add(o); }
+    for (const o of opts) if (!used.has(o) && o.when !== 'own' && o.cost <= budget) { budget -= o.cost; k += o.n; }
+    return k;
+}
+const aiHandAfter = (s, pid, c) => getPlayer(s, pid).hand.filter(h => h.uid !== c.uid);
+const aiResAfter = (s, pid, c) => getReadyRes(getPlayer(s, pid)) - (c.cost || 0);
+const aiDemonChar = (s, x) => !!x && (typeof isDemon8 === 'function' ? isDemon8(s, x) : hasType(x, 'Demon'));
+const AI_COND_SKIP = {
+    // Scraps: "At the start of your turn, destroy this ally unless you remove an ally in a graveyard from the game."
+    4039: (s, pid) => !allPl(s).some(p => p.graveyard.some(x => isAllyCard(x))),
+    // Infernal: Abwerfen geschieht im Bereitmachschritt, vor dem Ziehen (CR 501.1a/501.2a) – nach dem Ausspielen muss noch eine Karte auf der Hand sein
+    127: (s, pid, c) => { const h = aiHandAfter(s, pid, c); return h.length + (h.length < 1 ? aiDrawsBeforeUpkeep(s, pid, h, aiResAfter(s, pid, c)) : 0) < 1; },
+    // Naolin Sunsurge: stirbt am Zugende ohne gespielte Fähigkeit – nur, wenn noch eine Fähigkeit bezahlbar ist (oder schon eine gespielt wurde)
+    1225: (s, pid, c) => !pes(s, pid, 'playedCard').some(m => m.type === 'Ability') && !aiHandAfter(s, pid, c).some(h => h.type === 'Ability' && (h.cost || 0) <= aiResAfter(s, pid, c)),
+    // Brok Bloodcaller (Ferocity): ohne angreifbaren Ally stirbt er unverletzt – außer sein Angriff ist tödlich
+    6148: (s, pid, c) => !alliesOf(getOpponent(s, pid)).some(a => !a.isTotem && atkOf(s, a) > 0) && !aiLethalNext(s, pid, c.atk || 0),
+    // Divine Hymn: am Ende des eigenen Zuges zerstört, wenn kein eigener Ally
+    14075: (s, pid) => !alliesOf(getPlayer(s, pid)).some(a => ctrlOf(s, a) === pid),
+    // Fel Fury: mit Dämon (in der Gruppe oder noch in diesem Zug bezahlbar) normal; ohne nur, wenn sich der 1 Schaden lohnt
+    13076: (s, pid, c) => {
+        const p = getPlayer(s, pid), o = getOpponent(s, pid);
+        if (aiDemonChar(s, p.hero) || alliesOf(p).some(a => aiDemonChar(s, a))) return false;
+        if (aiHandAfter(s, pid, c).some(h => h.type === 'Ally' && hasType(h, 'Demon') && (h.cost || 0) <= aiResAfter(s, pid, c))) return false;
+        const hit = q => alliesOf(q).filter(a => !a.isTotem && !aiDemonChar(s, a)), dies = q => hit(q).filter(a => hpOf(s, a) - (a.damage || 0) <= 1).length;
+        return !(dies(o) > dies(p) || hit(o).length >= hit(p).length + 2);
+    },
+    // Last Stand: nur, wenn der eigene Held sonst stirbt – und nur, wenn sie zu Beginn ihres Zuges (vor dem Ziehen, CR 501.1a)
+    // zwei Karten abwerfen kann oder bis dahin genug heilen kann, um unter das normale Leben zu kommen
+    143: (s, pid, c) => {
+        const p = getPlayer(s, pid), h = p.hero, threat = aiThreatOn(s, pid), hp = hpOf(s, h);
+        if (threat < hp - (h.damage || 0)) return true;
+        const rest = aiHandAfter(s, pid, c);
+        if (rest.length + aiDrawsBeforeUpkeep(s, pid, rest, aiResAfter(s, pid, c)) >= 2) return false;
+        return (h.damage || 0) + threat - aiLastStandHeal(s, pid, rest) >= hp;
+    },
+    // Bleed: nur an ein Ziel, das zu Beginn des nächsten eigenen Zuges noch verletzt ist (Heilung bis dahin abgezogen)
+    10075: (s, pid, c, o) => { const t = o && o.targets && o.targets[0] && findCharacter(s, o.targets[0][0]); return !t || ctrlOf(s, t) === pid || (t.damage || 0) - aiExpectedHeal(s, t) <= 0; },
+};
+for (const id in AI_COND_SKIP) {
+    const f = FX[id] = FX[id] || {}, own = f.aiSkip, g = AI_COND_SKIP[id];
+    f.aiSkip = (s, pid, c, o) => (own && own(s, pid, c, o)) || (!isHuman(s, pid) && g(s, pid, c, o || {}));
+}
 const AI_EOT_TOKENS = new Set([9004, 9401, 3654]);
 function aiDoomed(s) { const out = new Set(); for (const f of AI_DOOM) for (const u of f(s)) out.add(u); return out; }
 // Leben linear (je Punkt); bei wenig Leben kommen oben die starken Zuschläge dazu

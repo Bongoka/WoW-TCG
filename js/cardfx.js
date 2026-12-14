@@ -650,19 +650,61 @@ FX[218] = { enter: (s, c, pid) => trig(s, { id: 218, k: 'go', a: { uid: c.uid, p
 FX[223] = { powers: [{ key: 'wilba', label: 'Charlotte (1/1 Spinne)', cost: 3, resolve: (s, it) => makeToken(s, 9003, it.pl) }] };
 FX[224] = { powers: [{ key: 'wyneth', label: tr('Zerstöre Untoten-Ally'), act: true, cost: 3, slots: slotAlly(tr('Untoter Ally'), true, { undead: true }), resolve: (s, it) => { const t = T1(s, it); if (t) destroy(s, t); } }] };
 FX[225] = { leave: (s, snap, dest, info) => { if (dest === 'graveyard' && info.destroyed) { const o = foe(s, snap.wasCtrl); [o.hero, ...alliesOf(o)].forEach(c => dealDamage(s, { src: null, srcPl: snap.wasCtrl, tgt: c.uid, amt: 1, dt: 'Fire' })); } } };
-FX[227] = { enter: (s, c, pid) => q(s, { op: 'call', k: '227:bid', a: { uid: c.uid, owner: pid, bids: {} } }),
+// Barak-KI (geheimes Gebot, Nutzer 10.12.2026): Nur der Gewinner zahlt (Schaden in Höhe seines Gebots). Es geht um den Unterschied
+// "5/5 bei mir statt beim Gegner" – das ist mehr als ein 5/5er wert. Der Wert hängt von der Lage ab (Rückstand auf dem Brett → mehr,
+// eigene Entfernung auf der Hand → weniger, der Besitzer hat schon Karte und Ressourcen investiert → mehr) und wird geschätzt unter dem
+// Wert geboten (nur der Gewinner zahlt). Dazu ein kräftiger Zufallsanteil, damit kein festes Gebot Barak sicher gewinnt – die genauen
+// Werte sollen für Spieler nicht berechenbar sein. Nie so viel, dass der Held danach in Reichweite der gegnerischen Angreifer fällt.
+const BARAK_REMOVAL = /destroy target (opposing )?ally|destroy target (hero or )?ally|gain control of target/i;
+const BARAK_W = { swing: 11, shade: 0.66, behind: 1.25, ahead: 0.85, removal: 0.7, owner: 1.5, rndLo: 0.7, rndHi: 1.4, margin: 6 };
+// Höchstes vertretbares Gebot (Nutzer 10.12.2026: wenig Leben heißt nicht "nicht mitbieten"):
+//  - Kann der Gegner sie im nächsten Zug ohnehin töten, kostet ein Gebot praktisch nichts – bis knapp unter das restliche Leben
+//    (Barak ist dann die Chance, das Spiel zu drehen).
+//  - Sonst so viel, dass sie den nächsten Angriff noch überlebt, mit einem kleinen, schwankenden Abstand (rnd: true).
+function barakSafe(s, pid, rnd) {
+    const p = me(s, pid), o = foe(s, pid), left = hpOf(s, p.hero) - (p.hero.damage || 0);
+    if (left <= 1) return 0;
+    if (typeof aiLethalNext === 'function' && aiLethalNext(s, o.id, 0)) return left - 1;
+    const threat = [o.hero, ...alliesOf(o)].reduce((n, c) => n + Math.max(0, atkOf(s, c) || 0), 0);
+    const margin = rnd ? Math.floor(Math.random() * (BARAK_W.margin + 1)) : 0;
+    return Math.max(0, left - threat - 1 - margin);
+}
+const barakDoomed = (s, pid) => typeof aiLethalNext === 'function' && aiLethalNext(s, foe(s, pid).id, 0);
+function barakWorth(s, pid, owner, removalCard) {         // erwarteter Gebotswert ohne Zufall
+    const W = BARAK_W, board = p => alliesOf(p).filter(a => !a.isTotem).reduce((n, a) => n + Math.max(0, atkOf(s, a)) + Math.max(0, hpOf(s, a) - (a.damage || 0)), 0);
+    const mine = board(me(s, pid)), theirs = board(foe(s, pid));
+    let v = W.swing * W.shade;
+    if (theirs > mine + 4) v *= W.behind; else if (mine > theirs + 4) v *= W.ahead;
+    if (me(s, pid).hand.some(h => h.uid !== removalCard && BARAK_REMOVAL.test(h.text || (CARDS[h.id] || {}).text || ''))) v *= W.removal;
+    if (alliesOf(foe(s, pid)).filter(a => !a.isTotem && hasProtector(s, a)).length >= 2) v *= W.ahead;   // viele Beschützer: Barak ändert wenig
+    if (pid === owner) v += W.owner;
+    return v;
+}
+// Höchstgebot, das von pid realistisch zu erwarten ist (obere Zufallsgrenze, begrenzt durch die Sicherheit)
+function barakMaxBid(s, pid, owner) { return Math.min(barakSafe(s, pid), Math.round(barakWorth(s, pid, owner) * BARAK_W.rndHi)); }
+// KI spielt Barak nur in guten Momenten: wenn sie ihn sehr wahrscheinlich bekommt (ihr erwartetes Gebot liegt über dem, was der Gegner
+// realistisch bieten kann) oder wenn sie ihn wieder loswerden kann (Karte auf der Hand, die einen Ally zerstört)
+function barakAiPlayOk(s, pid, c) {
+    const o = foe(s, pid).id;
+    if (Math.min(barakSafe(s, pid), barakWorth(s, pid, pid, c.uid)) >= barakMaxBid(s, o, pid)) return true;
+    return me(s, pid).hand.some(h => h.uid !== c.uid && BARAK_REMOVAL.test(h.text || (CARDS[h.id] || {}).text || ''));
+}
+FX[227] = { aiSkip: (s, pid, c) => !isHuman(s, pid) && !barakAiPlayOk(s, pid, c),
+    enter: (s, c, pid) => q(s, { op: 'call', k: '227:bid', a: { uid: c.uid, owner: pid, bids: {} } }),
     k: { bid: (s, a) => { const next = turnOrder(s).find(x => a.bids[x] === undefined); if (!next) { FX[227].k.settle(s, a); return; }   // Zugspieler wählt zuerst (CR 802.1)
             const p = me(s, next); const left = hpOf(s, p.hero) - p.hero.damage; const opts = [];
             // CPU-Gebot aus der Brettbewertung (aiBarakBid, ai.js) – sieht a.bids nicht ("secretly"); noSim: keine Kopie mit dem schon gewählten Gebot durchspielen
             const bid = aiBarakBid(s, a.uid, a.owner, next);
-            for (let n = 0; n <= Math.min(15, left - 1); n++) opts.push({ label: String(n), v: n, ai: n === bid ? 1 : -Math.abs(n - bid) });
+            // keine Obergrenze (Kartentext: "secretly chooses a number") – nur nicht tot bieten
+            for (let n = 0; n <= left - 1; n++) opts.push({ label: String(n), v: n, ai: n === bid ? 1 : -Math.abs(n - bid) });
             ask(s, { pid: next, prompt: tr('Barak the Shamed: Wähle geheim eine Zahl. Höchste Zahl erhält Barak und so viel Schaden.'), src: 'Barak the Shamed', opts, k: '227:set', a: { ...a, who: next }, auto: false, noSim: true }); },
         set: (s, a, v) => { a.bids = { ...a.bids, [a.who]: v }; q(s, { op: 'call', k: '227:bid', a }); },
         settle: (s, a) => { const b1 = a.bids[1], b2 = a.bids[2]; L(s, tr`Barak: Gebote ${me(s, 1).hero.name} ${b1}, ${me(s, 2).hero.name} ${b2}.`);
             fxEvent(s, { t: 'barak', bids: { 1: b1, 2: b2 }, winner: b1 === b2 ? 0 : b1 > b2 ? 1 : 2 });   // Aufdecken für beide Spieler (ui.js barakFx; online: bids/winner werden je Sicht getauscht)
             if (b1 === b2) { ask(s, { pid: a.owner, prompt: tr('Barak: Gleichstand – wer erhält Barak?'), src: 'Barak', opts: [{ label: tr('Ich'), v: a.owner, ai: 1 }, { label: tr('Gegner'), v: a.owner === 1 ? 2 : 1, ai: 0 }], k: '227:give', a: { ...a, amt: b1 } }); return; }
             FX[227].k.give(s, { ...a, amt: Math.max(b1, b2) }, b1 > b2 ? 1 : 2); },
-        give: (s, a, pid) => { const c = findCharacter(s, a.uid); putDamage(s, heroOf(s, pid), a.amt); if (c && ctrlOf(s, c) !== pid) changeControl(s, c, pid); } } };
+        give: (s, a, pid) => { const c = findCharacter(s, a.uid);
+            putDamage(s, heroOf(s, pid), a.amt); if (c && ctrlOf(s, c) !== pid) changeControl(s, c, pid); } } };
 FX[229] = { powers: [{ key: 'besh', label: tr('Eigenen Ally zerstören: Zerstöre Ziel-Fähigkeit'), slots: FX[77].slots,
     canUse: (s, pid) => alliesOf(me(s, pid)).length > 0 || tr('Kein eigener Ally'),
     payExtra: (s, it) => chooseOwnAlly(s, it.pl, tr("Besh'iah: Welchen eigenen Ally zerstören?"), "Besh'iah", '229:pay', {}),

@@ -610,11 +610,15 @@ FX[12217] = { ...exhaustQuest(12217, 4), reward: (s, pid) => drawCards(s, me(s, 
 // ============================================================================
 const facTarget = fac => (s, pid) => [{ label: tr`Eigener ${fac}-Held oder -Ally`, cands: targetCands(s, pid, { char: true, side: 'friendly', filter: c => facIs(c, fac) || (c.type === 'Hero' && c.faction === fac) }), harm: false }];
 const nameHas = (s, pid, part) => alliesOf(me(s, pid)).some(a => a.name.includes(part));
-FX[12218] = { powers: [actPow('a1', tr('Eigener Allianz-Charakter Assault 1'), { slots: facTarget('Alliance'), resolve: (s, it) => { const t = T1(s, it); if (t) addTM(t, { k: 'assault', v: 1, turn: s.turn }); } }),
+// KI (Nutzer 12.12.2026): Assault wirkt nur beim Angreifen – nur auf Charaktere, die in diesem Zug noch angreifen können
+const vanAtk = (s, pid, uid) => { const c = findCharacter(s, uid); return !!c && s.activePlayer === pid && canAttackNow(s, c, me(s, pid)); };
+const vanAi = fac => ({ aiSkip: (s, pid) => !facTarget(fac)(s, pid)[0].cands.some(u => vanAtk(s, pid, u)),
+    aiSkipT: (s, pid, src, tg) => !tg.flat().every(u => vanAtk(s, pid, u)) });
+FX[12218] = { powers: [actPow('a1', tr('Eigener Allianz-Charakter Assault 1'), { ...vanAi('Alliance'), slots: facTarget('Alliance'), resolve: (s, it) => { const t = T1(s, it); if (t) addTM(t, { k: 'assault', v: 1, turn: s.turn }); } }),
     actPow('a2', tr('Alle eigenen Allianz-Charaktere Assault 1 (Bolvar)'), { canUse: (s, pid) => nameHas(s, pid, 'Bolvar') || tr('Du brauchst einen Ally mit „Bolvar“ im Namen'),
         resolve: (s, it) => partyOf(me(s, it.pl)).filter(c => facIs(c, 'Alliance') || (c.type === 'Hero' && c.faction === 'Alliance')).forEach(c => addTM(c, { k: 'assault', v: 1, turn: s.turn })) })] };
-FX[12219] = { powers: [actPow('h1', tr('Eigener Horde-Charakter Assault 1'), { slots: facTarget('Horde'), resolve: (s, it) => { const t = T1(s, it); if (t) addTM(t, { k: 'assault', v: 1, turn: s.turn }); } }),
-    actPow('h3', tr('Eigener Horde-Charakter Assault 3 (Saurfang)'), { canUse: (s, pid) => nameHas(s, pid, 'Saurfang') || tr('Du brauchst einen Ally mit „Saurfang“ im Namen'), slots: facTarget('Horde'),
+FX[12219] = { powers: [actPow('h1', tr('Eigener Horde-Charakter Assault 1'), { ...vanAi('Horde'), slots: facTarget('Horde'), resolve: (s, it) => { const t = T1(s, it); if (t) addTM(t, { k: 'assault', v: 1, turn: s.turn }); } }),
+    actPow('h3', tr('Eigener Horde-Charakter Assault 3 (Saurfang)'), { ...vanAi('Horde'), canUse: (s, pid) => nameHas(s, pid, 'Saurfang') || tr('Du brauchst einen Ally mit „Saurfang“ im Namen'), slots: facTarget('Horde'),
         resolve: (s, it) => { const t = T1(s, it); if (t) addTM(t, { k: 'assault', v: 3, turn: s.turn }); } })] };
 
 // ---------------------------------------------------------------- nicht exakt umsetzbar

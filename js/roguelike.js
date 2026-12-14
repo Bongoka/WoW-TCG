@@ -50,6 +50,7 @@
     // ---------------------------------------------------------------- Run-Speicher
     function saveRun() {
         try {
+            if (run && run.drafting) return;                    // Run im Start-Draft: erst nach dem Draft speichern
             if (run) localStorage.setItem(SAVE_KEY, JSON.stringify(run));
             else localStorage.removeItem(SAVE_KEY);
         } catch (e) { }
@@ -82,6 +83,14 @@
         } catch (e) { return null; }
     }
     function clearRun() { run = null; saveRun(); }
+    // Lebensstand (Nutzer 09.12.2026): Vollheilung am ENDE eines Kampfes, nicht zu Beginn – Schaden aus Ereignissen wirkt im nächsten Kampf.
+    // Mehr maximales Leben heilt nur um den Zuwachs; Ereignisschaden lässt mindestens 1 Leben übrig.
+    function hpNow() { if (typeof run.hp !== 'number' || isNaN(run.hp)) run.hp = run.maxHp; run.hp = Math.min(run.hp, run.maxHp); return run.hp; }
+    function loseHp(n) { run.hp = Math.max(1, hpNow() - (n || 0)); }
+    function healHp(n) { run.hp = Math.min(run.maxHp, hpNow() + (n || 0)); }
+    function addMaxHp(n) { const h = hpNow(); run.maxHp += n; run.hp = Math.min(run.maxHp, h + Math.max(0, n)); }
+    function loseMaxHp(n, min) { hpNow(); run.maxHp = Math.max(min || 12, run.maxHp - n); run.hp = Math.min(run.hp, run.maxHp); }
+    function addCurses(n) { const got = []; for (let i = 0; i < n; i++) { const id = R.randomCurse(); run.deck.push({ uid: uid(), id }); got.push(CARDS[id].name); } saveRun(); return got; }
 
     // ---------------------------------------------------------------- Karten-DOM
     function cardNode(cardOrId, width) {
@@ -141,7 +150,7 @@
         return `<div class="rl-hud">
             <div class="rl-hud-left">
                 <div class="rl-class"><img src="${esc(cls ? cls.icon : '')}" alt=""><div><b>${esc(cls ? cls.name : '')}</b><small>${tr`Akt ${run.act}/${R.actCount(run)}`} · ${esc(tr(block.short))}</small></div></div>
-                <div class="rl-stat life" title="${tr('Maximales Leben – vor jedem Kampf ist dein Held voll geheilt')}"><span>❤</span><b>${run.maxHp}</b></div>
+                <div class="rl-stat life" title="${tr('Leben / maximales Leben – nach jedem Kampf ist dein Held voll geheilt')}"><span>❤</span><b>${hpNow() < run.maxHp ? hpNow() + '/' + run.maxHp : run.maxHp}</b></div>
                 <div class="rl-stat gold" title="Gold"><img src="${ICON('Miscellaneous/Coin_02.png')}" alt=""><b>${run.gold}</b></div>
                 ${potionSlotsHtml(false)}
             </div>
@@ -211,19 +220,27 @@
     function startRun(key) {
         const cls = R.classByKey(key);
         if (!cls) return;
-        // Das Startdeck wird gedraftet (openDraft); danach beginnt der Run mit dem gewählten Helden
-        const begin = () => openDraft(key, draft => {
+        // Ablauf (Nutzer 09.12.2026): Klasse → Held (nur Held und Fraktion) → erstes Artefakt → Draft (zuerst die 3 Startkarten des
+        // Helden, dann der übrige Draft). Der Run entsteht schon bei der Heldenwahl (für die Artefaktwahl), wird aber erst nach
+        // dem Draft gespeichert (run.drafting) – ein abgebrochener Draft überschreibt keinen gespeicherten Run.
+        const onHero = (draft, cont) => {
             const hero = CARDS[draft.hero];
-            const maxHp = hero.hp || 28;
+            const maxHp = hero.hp || 28, scen = R.planScenarios();
             run = {
-                v: 2, act: 1, scen: R.planScenarios(), clsKey: key, cls: cls.name, clsEn: cls.en, hero: draft.hero, faction: hero.faction,
-                deck: draft.deck.map(id => ({ uid: uid(), id })), maxHp, hp: maxHp, gold: 55, artifacts: [], potions: [R.randomPotion()],
-                priceMod: 1, map: genMap(1), row: -1, node: null, visited: {}, seenEvents: [],
-                battles: 0, elites: 0, boss: false, createdAt: Date.now(), goldEarnedTotal: 0
+                v: 2, act: 1, scen, clsKey: key, cls: cls.name, clsEn: cls.en, hero: draft.hero, faction: hero.faction,
+                deck: [], maxHp, hp: maxHp, gold: 55, artifacts: [], potions: [R.randomPotion()],
+                priceMod: 1, map: genMap(1, scen[0]), row: -1, node: null, visited: {}, seenEvents: [],
+                battles: 0, elites: 0, boss: false, createdAt: Date.now(), goldEarnedTotal: 0,
+                firstArt: true, drafting: true                                                  // erstes Artefakt gibt es jetzt vor dem Draft, nicht nach dem ersten Kampf
             };
+            openArtifactChoice(R.firstArtifacts(run), () => { draft.arts = run.artifacts.slice(); cont(); }, true);
+        };
+        const begin = () => openDraft(key, draft => {
+            run.deck = draft.deck.map(id => ({ uid: uid(), id })).concat(run.deck);            // Karten, die ein Artefakt schon gebracht hat, bleiben
+            delete run.drafting;
             saveRun();
             openActIntro(() => openMap());
-        });
+        }, onHero);
         if (G && !G.gameOver && !G.rl) {
             try { uiConfirm(tr('Laufende Partie beenden?'), tr('Für den Roguelike-Run wird das aktuelle Spiel gegen die CPU beendet.'), tr('Run starten'), begin); return; }
             catch (e) { }
@@ -242,19 +259,17 @@
         const colW = one ? vw - 32 : (vw - 64 - 2 * 28) / 3;
         const availH = one ? 9999 : vh - 330;                                          // Kopf + Fußleiste + Ränder
         const inner = colW - 48;
-        if (kind === 'hero') {
-            let small = Math.min((inner - 2 * 14) / 3, 190);
-            let big = Math.min(inner * 0.66, 300, (availH - 52 - small * 1.4 - 18) / 1.4);
-            if (big < small * 1.25) { small = Math.max(80, (availH - 52 - 18) / 1.4 / 2.25); big = Math.min(inner * 0.66, small * 1.25, 300); }
-            return { big: Math.max(120, big), small: Math.max(80, small) };
+        if (kind === 'hero') {                                                         // 4 Helden in einer Reihe, ohne Karten (Nutzer 09.12.2026)
+            const col4 = one ? vw - 32 : (vw - 64 - 3 * 28) / 4;
+            return { big: Math.max(140, Math.min(col4 - 40, (availH - 60) / 1.4, 330)) };
         }
-        if (kind === 'pack' || kind === 'quest') return { small: Math.max(90, Math.min(inner / 2.5, (availH - 90) / 1.4, 270)) };   // gefächert: Karten überlappen um ein Viertel
+        if (kind === 'pack' || kind === 'quest' || kind === 'start') return { small: Math.max(90, Math.min(inner / 2.5, (availH - 90) / 1.4, 270)) };   // gefächert: Karten überlappen um ein Viertel
         return { big: Math.max(150, Math.min(inner - 40, (availH - 20) / 1.4, 330)) };
     }
-    function openDraft(key, done) {
+    function openDraft(key, done, onHero) {
         const cls = R.classByKey(key); if (!cls) return;
         const draft = R.draftNew(key);
-        const TITLE = { hero: 'Wähle deinen Helden', pack: 'Wähle drei Karten', quest: 'Wähle drei Quests', rare: 'Wähle eine Karte' };
+        const TITLE = { hero: 'Wähle deinen Helden', start: 'Wähle deine Startkarten', pack: 'Wähle drei Karten', quest: 'Wähle drei Quests', rare: 'Wähle eine Karte' };
         const render = draftRender = () => {
             ensureRoot(); showRoot(); applyBg();
             const kind = R.DRAFT_STEPS[draft.step];
@@ -268,7 +283,11 @@
                 <div class="rl-draft-screen ${kind}" style="--cl:${cls.color}">
                     <header class="rl-draft-head">
                         <img class="rl-draft-cls" src="${esc(cls.icon)}" alt="">
-                        <h1>${tr(TITLE[kind])}</h1>
+                        <div class="rl-draft-titlerow">
+                            <div class="rl-draft-pick hero" id="rl-draft-hero"></div>
+                            <h1>${tr(TITLE[kind])}</h1>
+                            <div class="rl-draft-pick art" id="rl-draft-art"></div>
+                        </div>
                         <div class="rl-draft-pips">${pips}</div>
                     </header>
                     <div class="rl-draft-options" id="rl-draft-options"></div>
@@ -281,6 +300,17 @@
                         <button class="rl-btn ghost" id="rl-draft-deck" ${n ? '' : 'disabled'}>${tr('Deck ansehen')}</button>
                     </footer>
                 </div>`;
+            // Gewählter Held (links) und gewähltes Artefakt (rechts) neben dem Titel (Nutzer 12.12.2026)
+            const heroEl = mainEl.querySelector('#rl-draft-hero'), artEl = mainEl.querySelector('#rl-draft-art');
+            if (draft.hero && CARDS[draft.hero] && kind !== 'hero') {
+                heroEl.appendChild(cardNode(draft.hero, 74));
+                const nm = document.createElement('span'); nm.textContent = CARDS[draft.hero].name; heroEl.appendChild(nm);
+            }
+            const art0 = (draft.arts || []).map(id => R.art(id)).filter(Boolean)[0];
+            if (art0 && kind !== 'hero') {
+                artEl.innerHTML = `<div class="rl-draft-arti">${R.artIconHtml(art0)}</div><span>${esc(art0.name)}</span>`;
+                artEl.title = art0.text || '';
+            }
             const wrap = mainEl.querySelector('#rl-draft-options');
             draft.offers.forEach((o, i) => {
                 const b = document.createElement('button');
@@ -293,41 +323,50 @@
                 if (h) {
                     const top = document.createElement('div'); top.className = 'rl-draft-herorow';
                     top.appendChild(cardNode(h.id, sz.big));
-                    const row = document.createElement('div'); row.className = 'rl-draft-row';
-                    o.cards.forEach(id => row.appendChild(cardNode(id, sz.small)));
-                    cardsEl.append(top, row);
+                    cardsEl.append(top);
                 } else {
                     const row = document.createElement('div'); row.className = 'rl-draft-row';
                     o.cards.forEach(id => row.appendChild(cardNode(id, o.kind === 'rare' ? sz.big : sz.small)));
                     cardsEl.appendChild(row);
                 }
-                b.onclick = () => { if (R.draftChoose(draft, i)) { draftRender = null; done(draft); } else render(); };
+                b.onclick = () => {
+                    const wasHero = o.kind === 'hero';
+                    if (R.draftChoose(draft, i)) { draftRender = null; done(draft); }
+                    else if (wasHero && onHero) { const rr = draftRender; draftRender = null; onHero(draft, () => { draftRender = rr; render(); }); }   // erstes Artefakt nach der Heldenwahl
+                    else render();
+                };
                 wrap.appendChild(b);
             });
             on('#rl-draft-deck', 'click', () => { if (n && R.showCardList) R.showCardList(tr('Dein Deck'), draft.deck, null); });
             on('#rl-draft-back', 'click', () => {
-                try { uiConfirm(tr('Draft abbrechen?'), tr('Das bisher gewählte Deck geht verloren.'), tr('Abbrechen'), () => { draftRender = null; openClassSelect(); }); }
-                catch (e) { draftRender = null; openClassSelect(); }
+                const quit = () => { draftRender = null; if (run && run.drafting) run = null; openClassSelect(); };   // nicht gespeicherten Start-Run verwerfen
+                try { uiConfirm(tr('Draft abbrechen?'), tr('Das bisher gewählte Deck geht verloren.'), tr('Abbrechen'), quit); }
+                catch (e) { quit(); }
             });
         };
         render();
     }
 
     // ---------------------------------------------------------------- Karte
-    function genMap(act) {
+    // Zufallsgewichte der Knotentypen (bisherige Zufallszeile, Nutzer 09.12.2026 für alle zufälligen Stufen)
+    const MAP_W = { fight: 35, elite: 15, event: 25, shop: 10, campfire: 15 };
+    function genMap(act, sid) {
         act = act || 1;
-        // Kurze Akte: WoW-TCG-Duelle dauern länger als StS-Kämpfe. Pro Akt 2–4 Kämpfe (Start, ggf. Kampf/Elite, Boss),
-        // dazwischen Ereignisse, Shop und Lagerfeuer. Ein ganzer Run hat damit etwa 10–15 Duelle.
-        const ROWS = 6, rows = [];
-        const counts = [3, 4, 3, 4, 3, 1];                                                  // eine Stufe breiter als vorher (2, 3, 2, 3, 2, 1) – Nutzerwunsch
-        // Typen je Zeile (Nutzer 06.12.2026), alle Typen einer Zeile gleich wahrscheinlich:
-        // Zeile 1 Kampf; Zeile 2–3 Lagerfeuer/Ereignis/Kampf; Zeile 4 Elite/Kampf/Shop/Lagerfeuer/Ereignis; Zeile 5 zufällig; Zeile 6 Boss.
+        if (sid && R.isStations(sid)) return genStationMap(act);
+        // 7 Stufen (Nutzer 09.12.2026): Stufe 1 Kampf oder Ereignis; Stufe 2–3 zufällig, aber nie Elite; Stufe 4–6 zufällig; Stufe 7 Boss.
+        // Je Karte genau 2 Lagerfeuer und 2 Händler (nie benachbart) und mindestens 1 Elite.
+        const ROWS = 7, rows = [];
+        const counts = [0, 0, 0, 0, 0, 0].map(() => 2 + Math.floor(Math.random() * 3)).concat([1]);   // Breite je Stufe zufällig 2–4, Boss 1 (Nutzer 09.12.2026)
+        const wPick = (noElite) => {
+            const ks = Object.keys(MAP_W).filter(k => !(noElite && k === 'elite'));
+            let r = Math.random() * ks.reduce((a, k) => a + MAP_W[k], 0);
+            for (const k of ks) { r -= MAP_W[k]; if (r <= 0) return k; }
+            return ks[ks.length - 1];
+        };
         const typeFor = r => {
             if (r === ROWS - 1) return 'boss';
-            if (r === ROWS - 2) { const y = Math.random(); return y < 0.35 ? 'fight' : y < 0.5 ? 'elite' : y < 0.75 ? 'event' : y < 0.85 ? 'shop' : 'campfire'; }   // Reihe 5: zufällig (Nutzerwunsch)
-            if (r === 0) return 'fight';
-            if (r === 1 || r === 2) return R.pick(['campfire', 'event', 'fight']);
-            return R.pick(['elite', 'fight', 'shop', 'campfire', 'event']);                  // Zeile 4
+            if (r === 0) return R.pick(['fight', 'event']);
+            return wPick(r <= 2);
         };
         for (let r = 0; r < ROWS; r++) {
             const n = counts[r], nodes = [];
@@ -351,20 +390,72 @@
                 if (!a[best].next.includes(n.id)) a[best].next.push(n.id);
             });
         }
-        // Je Karte genau 1 Lagerfeuer und 1 Shop, mindestens 1 Elite (Nutzer 06.12.2026). Überzählige Shops/Lagerfeuer werden zu Ereignissen;
-        // fehlt ein Typ, kommt er auf einen zufälligen Knoten einer Zeile, in der er vorkommen darf (Elite/Shop: Zeile 4–5, Lagerfeuer: Zeile 2–5).
+        // Je Karte genau 2 Lagerfeuer und 2 Händler, mindestens 1 Elite (Nutzer 09.12.2026). Zwei gleiche (Lagerfeuer/Händler) sind nie
+        // benachbart: nicht direkt nebeneinander in einer Stufe und nicht direkt hintereinander auf einem Weg.
+        // Überzählige oder benachbarte werden zu Ereignissen; fehlende kommen auf zufällige passende Knoten (Stufe 2–6, Elite Stufe 4–6).
         const all = () => rows.flat(), cnt = t => all().filter(n => n.type === t).length;
-        for (const t of ['shop', 'campfire']) R.shuffle(all().filter(n => n.type === t)).slice(1).forEach(n => { n.type = 'event'; });
+        const adj = (a, b) => (a.row === b.row && Math.abs(a.col - b.col) === 1) || a.next.includes(b.id) || b.next.includes(a.id);
+        const clash = (n, type) => all().some(m => m !== n && m.type === type && adj(n, m));
+        for (const t of ['shop', 'campfire']) {
+            const keep = [];
+            for (const n of R.shuffle(all().filter(n => n.type === t))) {
+                if (keep.length < 2 && !keep.some(m => adj(n, m))) keep.push(n); else n.type = 'event';
+            }
+        }
+        const MIN = { elite: 1, shop: 2, campfire: 2 }, EXACT = { shop: 2, campfire: 2 };
         const place = (type, fromRow) => {
-            if (cnt(type)) return;
-            const safe = n => !['elite', 'shop', 'campfire'].includes(n.type) || cnt(n.type) > 1;                // nie die einzige Elite/den einzigen Shop/das einzige Lagerfeuer überschreiben
-            const pool = R.shuffle(rows.slice(fromRow, ROWS - 1).flat().filter(safe));                           // Ort zufällig unter den passenden Reihen
-            (pool.length ? pool[0] : R.pick(rows[fromRow])).type = type;
+            while (cnt(type) < MIN[type]) {
+                const safe = n => n.type !== type && (!MIN[n.type] || cnt(n.type) > MIN[n.type]) && (!EXACT[type] || !clash(n, type));
+                const pool = R.shuffle(rows.slice(fromRow, ROWS - 1).flat().filter(safe));
+                if (!pool.length) break;
+                pool[0].type = type;
+            }
         };
-        place('elite', 3); place('shop', 3); place('campfire', 1);
+        place('elite', 3); place('shop', 1); place('campfire', 1);
         return rows;
     }
     R.genMap = genMap;                                                                      // für Tests
+    // Stationskarte (S02 Zul'Farrak, Nutzer 14.12.2026): Boss in der Mitte, R.ST_COUNT Stationen (mind. 1 Elite, mind. 3 normale Gegner),
+    // zu jeder Station 2 Wege aus je 2 Knoten (Ereignisse, im ganzen Akt 1–2 Lagerfeuer an verschiedenen Stationen), dazu ein Händler.
+    // Alle Knoten liegen in einer Liste (run.map = [nodes]); Felder station/path/step ordnen sie zu. Ablauf: run.st, siehe stAvail.
+    function genStationMap(act) {
+        const a = 'a' + act, nodes = [];
+        const elites = 1 + rnd(2), types = R.shuffle(Array.from({ length: R.ST_COUNT }, (_, i) => i < elites ? 'elite' : 'fight'));
+        const fires = 1 + rnd(2), fireAt = R.shuffle(Array.from({ length: R.ST_COUNT }, (_, i) => i)).slice(0, fires).map(s => ({ s, p: rnd(2), i: rnd(2) }));
+        for (let s = 0; s < R.ST_COUNT; s++) {
+            for (let p = 0; p < 2; p++) for (let i = 0; i < 2; i++)
+                nodes.push({ id: `${a}s${s}p${p}n${i}`, row: i, col: s, station: s, path: p, step: i, next: [],
+                    type: fireAt.some(f => f.s === s && f.p === p && f.i === i) ? 'campfire' : 'event' });
+            nodes.push({ id: `${a}s${s}`, row: 2, col: s, station: s, type: types[s], next: [] });
+        }
+        R.assignLeaders(nodes.filter(n => n.path == null));                                  // je Station ein Anführer (R.LEADERS)
+        nodes.push({ id: a + 'shop', row: 0, col: 0, type: 'shop', next: [] });
+        nodes.push({ id: a + 'boss', row: R.BOSS_ROW, col: 0, type: 'boss', next: [] });
+        return [nodes];
+    }
+    R.genStationMap = genStationMap;                                                        // für Tests
+    const isSt = () => !!run && R.isStations(R.scenId(run));
+    function stState() { return run.st || (run.st = { wins: [], blocked: [], at: null, shop: false, lastLost: false }); }
+    // Anführer, die noch leben (Station nicht besiegt) – ihre Fähigkeiten erbt der Boss
+    function aliveLeaders() {
+        if (!isSt() || !run.map) return [];
+        const st = stState();
+        return run.map.flat().filter(n => n.station != null && n.path == null && n.leader && !st.wins.includes(n.station)).map(n => n.leader);
+    }
+    // Erreichbar: nach R.ST_WINS Siegen nur der Boss; auf einem Weg nur dessen nächster Knoten bzw. am Ende die Station; sonst die
+    // ersten Knoten aller Wege zu offenen Stationen und der Händler (einmal im Akt, am Anfang oder nach einem Sieg).
+    function stAvail() {
+        const st = stState(), a = 'a' + run.act, ids = new Set();
+        if (st.wins.length >= R.ST_WINS) return ids.add(a + 'boss');
+        if (st.at) return ids.add(st.at.i < 2 ? `${a}s${st.at.s}p${st.at.p}n${st.at.i}` : `${a}s${st.at.s}`);
+        for (let s = 0; s < R.ST_COUNT; s++) if (!st.wins.includes(s) && !st.blocked.includes(s)) { ids.add(`${a}s${s}p0n0`); ids.add(`${a}s${s}p1n0`); }
+        if (!st.shop && !st.lastLost) ids.add(a + 'shop');
+        return ids;
+    }
+    // Knoten als besucht markieren; auf der Stationskarte zählt run.row die betretenen Knoten (für verzögerte Folgen), sonst = Stufe
+    function markNode(n) { run.node = n.id; run.visited[n.id] = true; if (!isSt()) run.row = n.row; }
+    // Stufe, die ein Knoten beim Betreten erreicht (verzögerte Folgen)
+    function rowAt(n) { return isSt() ? Math.max(0, run.row) + 1 : n.row; }
     function findNode(id) {
         if (!run || !run.map) return null;
         for (const row of run.map) for (const n of row) if (n.id === id) return n;
@@ -372,6 +463,7 @@
     }
     function availableIds() {
         if (!run) return new Set();
+        if (isSt()) return stAvail();
         if (!run.node) return new Set((run.map[0] || []).map(n => n.id));
         const cur = findNode(run.node);
         return new Set(cur ? cur.next : []);
@@ -381,40 +473,89 @@
     function cardImg(id) {
         try { return (typeof imageCandidatesAll === 'function' && imageCandidatesAll(id, 'ea', 'norm')[0]) || ''; } catch (e) { return ''; }
     }
+    // Sichtbare Ereignis-Arten (Nutzer 13.12.2026): Haben alle Ereignisse des Szenarios eine Art (`cat`), bekommt jeder noch offene
+    // Ereignis-Knoten sein Ereignis schon beim Kartenaufbau (möglichst ungesehen und auf der Karte nicht doppelt). Die Karte zeigt
+    // nur die Art; der Inhalt bleibt bis zum Betreten verdeckt. Läuft auch für Karten aus älteren Spielständen nach.
+    function assignEventCats() {
+        const all = R.eventsFor(R.scenId(run));
+        if (!all.length || !all.every(e => e.cat && R.EVENT_CATS[e.cat])) return;
+        const nodes = run.map.flat().filter(n => n.type === 'event');
+        const taken = new Set(nodes.map(n => n.eventId).filter(Boolean));
+        let changed = false;
+        for (const n of nodes) {
+            if (n.eventId) {
+                const ev = R.eventById(n.eventId);
+                if (ev && ev.cat && n.cat !== ev.cat) { n.cat = ev.cat; changed = true; }
+                continue;
+            }
+            if (run.visited[n.id]) continue;
+            const free = all.filter(e => !taken.has(e.id)), fresh = free.filter(e => !run.seenEvents.includes(e.id));
+            const ev = pick(fresh.length ? fresh : free.length ? free : all);
+            n.eventId = ev.id; n.cat = ev.cat; taken.add(ev.id); changed = true;
+        }
+        if (changed) saveRun();
+    }
     function openMap() {
         if (!run) return;
+        assignEventCats();
         ensureRoot(); showRoot();
         const avail = availableIds();
         const rows = run.map, ROWS = rows.length;
         const block = R.block(run.act, run);
         const boss = block.boss;
         const bossImg = cardImg(boss.hero);
-        // Position in Prozent der Kartenfläche: Start unten, Boss oben
+        const stMap = isSt(), stS = stMap ? stState() : null;
+        // Position in Prozent der Kartenfläche: Start unten, Boss oben. Stationskarte: Boss in der Mitte, Stationen im Kreis,
+        // je Station zwei Wege von außen nach innen, Händler oben links.
+        const polar = (deg, r) => ({ x: 50 + r * 0.86 * Math.cos(deg * Math.PI / 180), y: 50 + r * 0.86 * Math.sin(deg * Math.PI / 180) });
         const pos = (n) => {
+            if (stMap) {
+                if (n.type === 'boss') return { x: 50, y: 50 };
+                if (n.type === 'shop') return { x: 8, y: 9 };
+                const deg = -90 + 360 / R.ST_COUNT * n.station, side = n.path ? 1 : -1;
+                return n.path == null ? polar(deg, 21) : n.step === 1 ? polar(deg + side * 13, 34) : polar(deg + side * 17, 46);
+            }
             const row = rows[n.row] || [n];
             const x = (row.length === 1) ? 50 : 14 + (n.col / (row.length - 1)) * 72;
             const y = 92 - (n.row / Math.max(1, ROWS - 1)) * 82;
             return { x, y };
         };
         const edges = [];
-        for (const row of rows) for (const n of row) for (const nx of n.next) {
+        const line = (n, t, cls) => { const a = pos(n), b = pos(t); edges.push(`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" class="rl-edge${cls}"/>`); };
+        if (stMap) {
+            // Wege: Knoten 1 → Knoten 2 → Station; Stationen → Boss
+            const a = 'a' + run.act, bossN = findNode(a + 'boss');
+            for (let s = 0; s < R.ST_COUNT; s++) {
+                const stn = findNode(`${a}s${s}`);
+                for (let p = 0; p < 2; p++) {
+                    const n0 = findNode(`${a}s${s}p${p}n0`), n1 = findNode(`${a}s${s}p${p}n1`);
+                    for (const [f, t] of [[n0, n1], [n1, stn]]) line(f, t, (run.visited[f.id] && run.visited[t.id] ? ' done' : '') + (avail.has(t.id) && run.node === f.id ? ' next' : ''));
+                }
+                line(stn, bossN, (stS.wins.includes(s) ? ' done' : '') + (avail.has(bossN.id) && stS.wins.includes(s) ? ' next' : ''));
+            }
+        } else for (const row of rows) for (const n of row) for (const nx of n.next) {
             const t = findNode(nx); if (!t) continue;
-            const a = pos(n), b = pos(t);
-            const cls = (run.visited[n.id] && run.visited[nx] ? ' done' : '') + (avail.has(nx) && (run.node === n.id || (!run.node && n.row === 0)) ? ' next' : '');
-            edges.push(`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" class="rl-edge${cls}"/>`);
+            line(n, t, (run.visited[n.id] && run.visited[nx] ? ' done' : '') + (avail.has(nx) && (run.node === n.id || (!run.node && n.row === 0)) ? ' next' : ''));
         }
         const nodeHtml = rows.flat().map(n => {
-            const p = pos(n), info = NODE_INFO[n.type] || NODE_INFO.fight;
+            const p = pos(n), info = (n.type === 'event' && n.cat && R.EVENT_CATS[n.cat]) || NODE_INFO[n.type] || NODE_INFO.fight;
             const isCur = run.node === n.id, isNext = avail.has(n.id), done = !!run.visited[n.id] && !isCur;
             const st = (isCur ? ' current' : '') + (isNext ? ' next' : '') + (done ? ' done' : '') + (!isCur && !isNext && !done ? ' locked' : '');
-            const label = n.type === 'boss' ? tr(boss.name.split(',')[0]) : tr(info.label);
+            // Stationskarte: besiegte und gesperrte Stationen benennen
+            const stLbl = stMap && n.station != null && n.path == null ? (stS.wins.includes(n.station) ? 'Besiegt' : stS.blocked.includes(n.station) ? 'Gesperrt' : null) : null;
+            const ld = stMap && n.station != null && n.path == null && n.leader ? R.leader(n.leader) : null;   // Anführer der Station (offen sichtbar)
+            const label = n.type === 'boss' ? tr(boss.name.split(',')[0]) : stLbl ? tr(stLbl) : ld ? tr(ld.name) : tr(info.label);
             const img = n.type === 'boss' && bossImg ? `<img class="rl-node-card" src="${bossImg}" alt="">` : `<img src="${ICON(info.img)}" alt="">`;
+            const tip = ld ? tr(ld.name) + ' (' + tr(info.label) + ') – ' + tr(ld.ab) + ': ' + tr(ld.text) : tr(info.label) + ' – ' + tr(info.hint);
             return `<div class="rl-node-wrap${st}" style="left:${p.x}%;top:${p.y}%">
-                <button class="rl-node ${n.type}${st}" data-node="${n.id}" title="${esc(tr(info.label) + ' – ' + tr(info.hint))}">${img}</button>
+                <button class="rl-node ${n.type}${st}" data-node="${n.id}" title="${esc(tip)}">${img}</button>
                 <span class="rl-node-label">${esc(label)}</span>
             </div>`;
         }).join('');
-        const legend = ['fight', 'elite', 'event', 'shop', 'campfire'].map(k => `<div class="rl-legend-item" title="${esc(NODE_INFO[k].hint)}"><img src="${ICON(NODE_INFO[k].img)}" alt=""><span>${esc(NODE_INFO[k].label)}</span></div>`).join('');
+        // Mit Ereignis-Arten stehen in der Legende die Arten statt „Ereignis“
+        const withCats = rows.flat().some(n => n.type === 'event' && n.cat && R.EVENT_CATS[n.cat]);
+        const legend = ['fight', 'elite', 'event', 'shop', 'campfire'].flatMap(k => k === 'event' && withCats ? Object.values(R.EVENT_CATS) : [NODE_INFO[k]])
+            .map(i => `<div class="rl-legend-item" title="${esc(i.hint)}"><img src="${ICON(i.img)}" alt=""><span>${esc(i.label)}</span></div>`).join('');
         setMain(`
             <div class="rl-map-screen">
                 ${hudHtml()}
@@ -427,6 +568,9 @@
                             ${bossImg ? `<img src="${bossImg}" alt="">` : ''}
                             <div><small>Wächter des Akts</small><b>${esc(boss.name)}</b><i>„${esc(tr(boss.quote || ''))}"</i></div>
                         </div>
+                        ${stMap ? `<div class="rl-delayed"><small>${esc(tr('Fortschritt'))}</small><div class="rl-delayed-item"><span>⚔</span><b>${tr`Siege: ${stS.wins.length} von ${R.ST_WINS}`}</b><i>${esc(tr(stS.wins.length >= R.ST_WINS ? 'Jetzt folgt der Boss.' : 'Danach folgt der Boss.'))}</i></div></div>` : ''}
+                        ${stMap && aliveLeaders().length ? `<div class="rl-delayed"><small>${esc(tr`${boss.name.split(',')[0]} erbt von den lebenden Anführern`)}</small>${aliveLeaders().map(R.leader).filter(Boolean).map(l => `<div class="rl-delayed-item" title="${esc(tr(l.text))}"><span>☠</span><b>${esc(tr(l.ab))}</b><i>${esc(tr(l.name))}</i></div>`).join('')}</div>` : ''}
+                        ${delayedHtml()}
                         <div class="rl-legend">${legend}</div>
                     </aside>
                     <div class="rl-map-board">
@@ -447,15 +591,30 @@
         });
     }
 
-    function enterNode(n) {
+    // Offene verzögerte Folgen (Seitenleiste der Karte): wann sie spätestens eintreten
+    function delayedHtml() {
+        const list = (run && run.delayed) || [];
+        if (!list.length) return '';
+        const when = d => !isSt() && d.due >= R.BOSS_ROW ? tr('vor dem Boss') : (d.due - (run.row || 0) <= 1 ? tr('beim nächsten Schritt') : tr`in ${d.due - (run.row || 0)} Schritten`);
+        return `<div class="rl-delayed"><small>${esc(tr('Offene Folgen'))}</small>${list.map(d => `<div class="rl-delayed-item" title="${esc(tr(d.hint || ''))}"><span>${d.icon}</span><b>${esc(tr(d.title))}</b><i>${esc(when(d))}</i></div>`).join('')}</div>`;
+    }
+    function enterNode(n, skipDelayed) {
         if (!run) return;
+        if (!skipDelayed && (run.delayed || []).length) return runDelayed(n, () => enterNode(n, true));
+        if (isSt()) {
+            // Stationskarte: ein begonnener Weg muss bis zur Station gegangen werden (st.at); der Händler ist danach verbraucht
+            const st = stState();
+            run.row = Math.max(0, run.row) + 1;
+            if (n.path != null) st.at = { s: n.station, p: n.path, i: n.step + 1 };
+            if (n.type === 'shop') st.shop = true;
+        }
         if (n.type === 'fight' || n.type === 'elite' || n.type === 'boss') {
             run.pending = { node: n.id, kind: n.type };
             saveRun();
             startBattle(n, false);
             return;
         }
-        run.node = n.id; run.row = n.row; run.visited[n.id] = true;
+        markNode(n);
         saveRun();
         if (n.type === 'event') openEvent(n);
         else if (n.type === 'shop') openShop(n);
@@ -464,22 +623,22 @@
     }
     function finishNode(n) {
         if (!run) return;
-        run.node = n.id; run.row = n.row; run.visited[n.id] = true;
+        markNode(n);
         run.pending = null;
         saveRun();
         openMap();
     }
 
     // ---------------------------------------------------------------- Kampf
+    // Start-Ressourcen liegen schon bereit (nicht aus dem Deck): verdeckt, immer "Legend of Mount Hyjal" (Nutzer 09.12.2026)
     function addStartRes(p, n) {
-        for (let i = 0; i < n; i++) {
-            if (!p.deck.length) break;
-            const id = p.deck.pop();
-            p.resources.push({ card: makeCardInst(id, false, p.id), faceUp: false, exhausted: false });
-        }
+        for (let i = 0; i < n; i++) p.resources.push({ card: makeCardInst(R.START_RES_CARD, false, p.id), faceUp: false, exhausted: false });
     }
     function startBattle(node, fromEvent) {
         const enemy = R.enemyFor(run, node.type === 'boss' ? 'boss' : node.type);
+        // Anführer (S02): Station = ihr Anführer (auch als Name des Gegners), Boss = alle noch lebenden
+        enemy.leaders = !isSt() || fromEvent ? [] : node.type === 'boss' ? aliveLeaders() : (node.station != null && node.path == null && node.leader ? [node.leader] : []);
+        if (node.type !== 'boss' && enemy.leaders.length) enemy.name = R.leader(enemy.leaders[0]).name + (node.type === 'elite' ? ' (Elite)' : '');
         battleCtx = { node, enemy, fromEvent: !!fromEvent, finished: false };
         hideRoot();
         // Spielfeld-Hintergrund passend zum Akt (Boss: das Motiv des Akts)
@@ -491,7 +650,8 @@
         const pDeck = run.deck.map(e => e.id).filter(id => CARDS[id]);
         // Wachsende Kurve im Akt (Nutzer 06.12.2026): Boss = Zeile 6; ab Akt 2 zusätzlich Leben, 2 Start-Ressourcen, aufgewertete Gegnerkarten
         const late = (run.act || 1) >= 2;
-        const stepSc = R.stepScale(enemy.isBoss ? R.BOSS_ROW : node.row, run.act || 1);
+        // Stationskarte: Stärke nach Siegen im Akt (+15/30/45 % Leben, Boss +90 %, Nutzer 14.12.2026)
+        const stepSc = R.stepScale(enemy.isBoss ? R.BOSS_ROW : isSt() ? stState().wins.length + 1 : node.row, run.act || 1);
         const foeDeck = R.upgradeFoeDeck(enemy.deck, stepSc.ups);
         G = newGameState(run.hero, pDeck, enemy.hero, foeDeck);
         G.real = true; G.humans = [1];
@@ -504,16 +664,19 @@
             foeOwn: [...new Set(enemy.deck)]                  // Sammlung des Gegners = seine Deckliste ("from your collection", engine.js collectionOf)
         };
         enemy.traits = [trait1, trait2].filter(Boolean);
+        // Ritualzähler (S02): in jedem Kampf des Szenarios, Stand aus dem Run (R.installRitualHooks)
+        if (isSt()) { altarShown = null; G.rl.ritual = run.ritual || 0; G.rl.tn = { 1: 1, 2: 0 }; G.rl.ritualStop = {}; G.rl.leaders = enemy.leaders.slice(); }
         UI.reset(); UI.handOrder = null;
         UI.overFor = G;                                         // Standard-Siegbildschirm unterdrücken
         // Lebensstand aus dem Run übernehmen
-        run.hp = run.maxHp;                                     // Jeder Kampf ist fair: volles Leben (kein Lebensverlust zwischen den Kämpfen)
+        // Vollheilung erst am Ende eines Kampfes (Nutzer 09.12.2026): Schaden aus Ereignissen bleibt bis zum Kampf
         G.p1.hero.b.hp = run.maxHp; G.p1.hero.hp = run.maxHp;
-        G.p1.hero.damage = 0;
+        G.p1.hero.damage = run.maxHp - hpNow();
         // Gegner
         enemy.hp = Math.round(enemy.hp * stepSc.hp);
         G.p2.hero.b.hp = enemy.hp; G.p2.hero.hp = enemy.hp;
         addStartRes(G.p2, stepSc.res);
+        if (!late) addStartRes(G.p1, stepSc.res);              // Akt 1: beide Spieler (Nutzer 09.12.2026)
         G.p2.rlAnyCard = true;                                  // feste Gegnerdecks dürfen Karten anderer Fraktionen/Klassen spielen (engine.js cardMatchesPlayer)
         G.p2.hero.name = / \(Elite\)$/.test(enemy.name) ? tr(enemy.name.replace(/ \(Elite\)$/, '')) + ' (Elite)' : tr(enemy.name);
         // Boss: im Spiel die ID des Originalhelden, damit seine Kartenregeln greifen (z. B. Lich King: "Allies you control are Scourge")
@@ -577,29 +740,82 @@
             <span class="rl-bh-gold" title="Gold"><img src="${ICON('Miscellaneous/Coin_02.png')}" alt=""><b>${gold}</b></span>
             ${potionSlotsHtml(true)}
             ${battleArtsHtml()}
+            ${altarHtml()}
             ${pv > 0 ? `<span class="rl-bh-prevent" title="${tr`Dein Held verhindert in diesem Zug noch ${pv} Schaden.`}">🛡 ${pv}</span>` : ''}
             ${battleCtx && battleCtx.enemy ? `<button class="rl-bh-foe" id="rl-bh-foe" title="${tr('Gegner und Sonderfähigkeiten')}">👁${foeTraits(battleCtx.enemy).length ? `<b>${foeTraits(battleCtx.enemy).length}</b>` : ''}</button>` : ''}
-            ${R.canSurrender(run, battleCtx && battleCtx.enemy) ? `<button class="rl-bh-flag" id="rl-bh-concede" title="${tr('Kampf aufgeben')}">🏳</button>` : ''}
+            ${R.canSurrender(run, battleCtx && battleCtx.enemy, stFight()) ? `<button class="rl-bh-flag" id="rl-bh-concede" title="${tr('Kampf aufgeben')}">🏳</button>` : ''}
         </div>`;
         battleHud.querySelectorAll('.rl-pot.use').forEach(b => b.onclick = () => usePotionAt(+b.dataset.pot));
         battleHud.querySelectorAll('[data-rl="arts"]').forEach(b => b.onclick = openArtsView);
         battleHud.querySelectorAll('.rl-bh-artuse').forEach(b => b.onclick = () => useArtifactNow(b.dataset.art));
         const fb = battleHud.querySelector('#rl-bh-foe'); if (fb) fb.onclick = () => openFoeView(battleCtx && battleCtx.enemy);
+        const rb = battleHud.querySelector('#rl-bh-ritual');
+        if (rb) rb.onclick = () => {
+            if (!G || !R.ritualStop(G)) return;
+            if (G.rl.scream === G.turn) try { showToast(tr("Psychischer Schrei! Sezz'ziz schickt eine deiner Karten zurück auf die Hand."), false, 5000); } catch (e) { }
+            try { process(G); } catch (e) { }
+            try { render(); } catch (e) { }
+            renderBattleHud();
+        };
         const c = battleHud.querySelector('#rl-bh-concede');
         if (c) c.onclick = () => {
-            if (!R.canSurrender(run, battleCtx && battleCtx.enemy)) return;
+            const stf = stFight();
+            if (!R.canSurrender(run, battleCtx && battleCtx.enemy, stf)) return;
             // Bestätigung mit den Folgen (Nutzerwunsch: nie versehentlich aufgeben)
-            const lose = R.surrenderCost(run.maxHp), left = R.SURRENDER_MAX - (run.surrenders || 0) - 1;
-            uiConfirm(tr('Kampf aufgeben?'),
-                tr`Du kehrst zur Karte zurück, zu dem Ort, von dem du gekommen bist, und verlierst ${lose} maximale Leben (${run.maxHp} → ${Math.max(1, run.maxHp - lose)}). Danach kannst du noch ${left} von ${R.SURRENDER_MAX} Mal aufgeben.`,
+            const left = stf ? R.ST_SURRENDER_MAX - stState().blocked.length - 1 : R.SURRENDER_MAX - (run.surrenders || 0) - 1;
+            uiConfirm(tr('Kampf aufgeben?'), stf
+                ? tr`Du kehrst zur Karte zurück. Diese Station bleibt dir verwehrt, und der Ritualzähler steigt um 1. Danach kannst du in diesem Akt noch ${left} von ${R.ST_SURRENDER_MAX} Mal aufgeben.`
+                : tr`Du kehrst zur Karte zurück, zu dem Ort, von dem du gekommen bist, und ${R.SURRENDER_CURSES} zufällige Flüche kommen in dein Deck. Danach kannst du noch ${left} von ${R.SURRENDER_MAX} Mal aufgeben.`,
                 tr('Aufgeben'), () => {
                     if (G && !G.gameOver && battleCtx && !battleCtx.finished) { battleCtx.surrendered = true; G.gameOver = true; G.winner = 2; try { render(); } catch (e) { } }
                 });
         };
-        battleHud.dataset.sig = gold + '|' + pv + '|' + (run.potions || []).join(',') + '|' + battleArtSig();
+        battleHud.dataset.sig = gold + '|' + pv + '|' + (run.potions || []).join(',') + '|' + battleArtSig() + '|' + ritualSig();
     }
+    // Ritualzähler (S02): Altar mit Stand und Countdown; in den Stör-Zügen leuchtet er, dazu der Knopf "Ritual stören (X)".
+    // Steigt der Zähler, zeigt der Altar kurz "+1" (einmalige Animation).
+    let altarShown = null;
+    const ALTAR_RULE = 'Ritualzähler: Zu Beginn des 5., 8. und 11. Gegnerzugs steigt er um 1, im Bosskampf weiter alle 3 Züge. In deinem Zug mit derselben Nummer kannst du das Ritual stören: Held erschöpfen und (Zug − 1) zahlen.';
+    function ritualSig() {
+        if (!G || !R.ritualOn(G)) return '';
+        const c = R.ritualCanStop(G);
+        return G.rl.ritual + '/' + R.ritualTn(G, 1) + '/' + R.ritualTn(G, 2) + '/' + G.activePlayer + '/' + (c === true ? 'y' : c === null ? '-' : c) + '/' + (G.rl.gahzDone ? 'g' : '');
+    }
+    // Gahz'rilla neben dem Altar (nur Bosskampf): gesperrt, Kosten oder beschworen
+    function gahzHtml() {
+        if (!R.gahzOn(G)) return '';
+        const cost = R.gahzCost(G);
+        const st = G.rl.gahzDone ? tr('beschworen') : cost == null ? tr('gesperrt') : tr`kostet (${cost})`;
+        const tip = tr("Gahz'rilla: Ukorz kann sie einmal in diesem Kampf beschwören, sobald er zahlen kann. Kosten nach Ritualzähler: 0–2 gesperrt, 3–5 (9), 6–8 (7), ab 9 (5). Sie hat zusätzlich Will of the Forsaken.");
+        const img = cardImg(R.GAHZ_ID);
+        return `<span class="rl-bh-gahz${G.rl.gahzDone ? ' done' : cost == null ? ' locked' : ''}" title="${esc(tip)}">${img ? `<img src="${img}" alt="">` : '🐉'}<small>${esc(st)}</small></span>`;
+    }
+    function altarHtml() {
+        if (!G || !R.ritualOn(G)) return '';
+        const can = R.ritualCanStop(G), nx = R.ritualNext(G), d = nx == null ? 0 : nx - R.ritualTn(G, 2);
+        const when = nx == null ? tr('Kein weiteres Opfer') : d <= 1 ? tr('Opfer im nächsten Gegnerzug') : tr`Opfer in ${d} Gegnerzügen`;
+        const bump = altarShown != null && G.rl.ritual > altarShown;
+        altarShown = G.rl.ritual;
+        const altar = `<span class="rl-bh-altar${can !== null ? ' ready' : ''}${bump ? ' bump' : ''}" title="${esc(tr(ALTAR_RULE))}">
+            <img src="${ICON('Spells/RitualOfSacrifice.png')}" alt=""><b>${G.rl.ritual}</b><small>${esc(when)}</small></span>`;
+        if (can === null) return altar + gahzHtml();
+        return altar + gahzHtml() + `<button class="rl-btn small rl-bh-artuse" id="rl-bh-ritual" ${can === true ? '' : 'disabled'} title="${esc(can === true ? tr(ALTAR_RULE) : can)}">${tr`Ritual stören (${R.ritualPrice(G)})`}</button>`;
+    }
+    // Zugbanner im Stör-Zug: "Dein Zug! – Ritual stören möglich (X)"
+    if (typeof showTurnBanner === 'function') {
+        const _rlBanner0 = showTurnBanner;
+        showTurnBanner = function (text) {
+            try { if (G && G.rl && R.ritualOn(G) && text === tr('Dein Zug!') && R.ritualCanStop(G) !== null) text = tr`Dein Zug! – Ritual stören möglich (${R.ritualPrice(G)})`; } catch (e) { }
+            return _rlBanner0.call(this, text);
+        };
+    }
+    // Kampf an einer Station der Stationskarte (nicht der Boss, nicht ein Elite-Kampf aus einem Ereignis)
+    function stFight() { return !!(battleCtx && !battleCtx.fromEvent && battleCtx.node && battleCtx.node.station != null && isSt()); }
     // Gegner-Übersicht im Kampf (Nutzerwunsch 07.12.2026): Name, Deck-Idee und alle aktiven Sonderfähigkeiten in Ruhe nachlesen
-    function foeTraits(enemy) { return ((enemy && (enemy.traits || (enemy.trait ? [enemy.trait] : []))) || []).map(id => R.ELITE_TRAITS.find(t => t.id === id)).filter(Boolean); }
+    function foeTraits(enemy) {
+        const lead = ((enemy && enemy.leaders) || []).map(R.leader).filter(Boolean).map(l => ({ name: tr(l.ab) + (enemy.isBoss ? ' (' + tr(l.name) + ')' : ''), text: tr(l.text) }));
+        return ((enemy && (enemy.traits || (enemy.trait ? [enemy.trait] : []))) || []).map(id => R.ELITE_TRAITS.find(t => t.id === id)).filter(Boolean).concat(lead);
+    }
     function openFoeView(enemy) {
         if (!enemy) return;
         const label = enemy.isBoss ? 'Boss' : enemy.kind === 'elite' ? 'Elite' : tr('Gegner');
@@ -660,8 +876,20 @@
                 battleCtx.deckWarned = true;
                 try { showToast(tr`⚠ Nur noch ${left} Karten in deinem Deck! Musst du aus dem leeren Deck ziehen, verlierst du.`, false, 7000); } catch (e) { }
             }
+            // Gahz'rilla (S02-Boss): der Gegner beschwört sie, sobald er in seinem Zug zahlen kann (R.gahzTry prüft Phase, Kette, Kosten)
+            if (R.gahzTry(G)) {
+                try { process(G); } catch (e) { }
+                try { render(); } catch (e) { }
+                try { if (typeof playEventAnimations === 'function') playEventAnimations(); } catch (e) { }
+                try { showToast(tr("Ukorz beschwört Gahz'rilla!"), false, 6000); } catch (e) { }
+            }
+            // Ritual-Vorwarnung einen Zug vor dem Stör-Zug (Spielerzug 4/7/10 …): Held bereit lassen und Ressourcen sparen
+            if (R.ritualOn(G) && G.activePlayer === 1 && battleCtx.ritualWarn !== R.ritualTn(G, 1)) {
+                const k = battleCtx.ritualWarn = R.ritualTn(G, 1);
+                if (R.ritualTurn(G, k + 1)) { try { showToast(tr`Nächster Zug: Du kannst das Ritual stören – Held bereit lassen und (${k}) zahlen.`, false, 8000); } catch (e) { } }
+            }
             if (battleHud) {
-                const sig = (run.gold + (G.rl.goldEarned || 0)) + '|' + (R.preventOf ? R.preventOf(G) : 0) + '|' + (run.potions || []).join(',') + '|' + battleArtSig();
+                const sig = (run.gold + (G.rl.goldEarned || 0)) + '|' + (R.preventOf ? R.preventOf(G) : 0) + '|' + (run.potions || []).join(',') + '|' + battleArtSig() + '|' + ritualSig();
                 if (battleHud.dataset.sig !== sig) renderBattleHud();
             }
             return;
@@ -673,21 +901,37 @@
         const hpLeft = Math.max(0, hpOf(G, G.p1.hero) - (G.p1.hero.damage || 0));
         const goldEarned = (G.rl.goldEarned || 0);
         // Werte, die den Kampf überdauern (Soulwell, Aufwertung "Blutdurst", Tome of Valor)
-        ctx.rl = { souls: G.rl.souls || 0, cardAtk: G.rl.cardAtk || {}, ctr: G.rl.ctr || {}, master: G.rl.master || {}, plays: G.rl.plays || 0, activePl: G.activePlayer };
+        ctx.rl = { souls: G.rl.souls || 0, cardAtk: G.rl.cardAtk || {}, ctr: G.rl.ctr || {}, master: G.rl.master || {}, plays: G.rl.plays || 0, activePl: G.activePlayer, ritual: G.rl.ritual };
         setTimeout(() => finishBattle(won, hpLeft, goldEarned, ctx), 700);
     }
     function finishBattle(won, hpLeft, goldEarned, ctx) {
         hideBattleHud();
         G = null;                                                // Timer/CPU stoppen
         if (!run) return;
+        if (ctx.rl && ctx.rl.ritual != null) run.ritual = ctx.rl.ritual;                 // Opfer aus dem Kampf bleiben im Run
+        const stNode = isSt() && !ctx.fromEvent && ctx.node.station != null;
+        if (!won && ctx.surrendered && stNode) {
+            // Station aufgegeben (Nutzer 14.12.2026): keine Flüche, +1 Ritualzähler, die Station bleibt gesperrt, der Weg ist beendet
+            const st = stState();
+            if (!st.blocked.includes(ctx.node.station)) st.blocked.push(ctx.node.station);
+            st.at = null; st.lastLost = true;
+            run.ritual = (run.ritual || 0) + 1;
+            run.hp = run.maxHp;
+            run.pending = null;
+            saveRun();
+            openMap();
+            toast(tr`Kampf aufgegeben: Die Station bleibt dir verwehrt, der Ritualzähler steigt auf ${run.ritual}.`);
+            return;
+        }
         if (!won && ctx.surrendered) {
-            // Aufgeben: kein Fortschritt (Knoten bleibt offen, Position unverändert), keine Belohnung, -20 % maximale Leben (aufgerundet)
-            run.maxHp = Math.max(1, run.maxHp - R.surrenderCost(run.maxHp)); run.hp = run.maxHp;
+            // Aufgeben: kein Fortschritt (Knoten bleibt offen, Position unverändert), keine Belohnung, 2 zufällige Flüche ins Deck (Nutzer 09.12.2026)
+            const got = addCurses(R.SURRENDER_CURSES);
+            run.hp = run.maxHp;                                   // Vollheilung am Ende des Kampfes
             run.surrenders = (run.surrenders || 0) + 1;
             run.pending = null;
             saveRun();
             openMap();
-            try { toast(tr`Kampf aufgegeben: maximale Leben jetzt ${run.maxHp}.`); } catch (e) { }
+            try { toast(tr`Kampf aufgegeben: ${got.join(', ')} ins Deck gemischt.`); } catch (e) { }
             return;
         }
         if (!won) {
@@ -708,7 +952,8 @@
             for (const k of Object.keys(ctx.rl.master || {})) run.cardAtk[k] = Math.min(6, (run.cardAtk[k] || 0) + 1);
         }
         for (const id of (run.artifacts || [])) { const a = R.art(id); if (a && a.runWin) { try { a.runWin(run, ctx.rl || null); } catch (e) { } } }
-        run.node = ctx.node.id; run.row = ctx.node.row; run.visited[ctx.node.id] = true;
+        markNode(ctx.node);
+        if (stNode) { const st = stState(); if (!st.wins.includes(ctx.node.station)) st.wins.push(ctx.node.station); st.at = null; st.lastLost = false; }
         run.pending = null;
         saveRun();
         if (ctx.node.type === 'boss') {
@@ -726,11 +971,9 @@
         // Feste Seltenheitsverteilung je Kampfart; Elite: mindestens 1 Rare. Collector's Eye: Extra-Karte mind. Uncommon
         const isElite = ctx.node.type === 'elite';
         const cards = R.rewardCards(run, R.REWARD_OFFER, { dist: R.REWARD_DIST[isElite ? 'elite' : 'normal'], minRare: isElite, extra: { n: R.rewardExtraOf(run), rarities: R.EXTRA_RARITIES } });
-        // Artefakte: Elites immer; nach dem ersten Sieg des Runs eine Wahl aus drei (darunter das Klassen-Artefakt)
-        const first = !run.firstArt && ctx.node.type !== 'elite';
-        if (!run.firstArt) { run.firstArt = true; saveRun(); }
-        const arts = ctx.node.type === 'elite' ? R.availableArtifacts(run, 3) : first ? R.firstArtifacts(run) : null;
-        openReward({ node: ctx.node, cards, gold, arts, first, elite: ctx.node.type === 'elite', potion });
+        // Artefakte: Elites immer (das erste Artefakt gibt es seit 09.12.2026 schon vor dem Draft, siehe startRun)
+        const arts = ctx.node.type === 'elite' ? R.availableArtifacts(run, 3) : null;
+        openReward({ node: ctx.node, cards, gold, arts, first: false, elite: ctx.node.type === 'elite', potion });
     }
 
     // ---------------------------------------------------------------- Aktwechsel
@@ -756,8 +999,8 @@
         if (!run) return;
         const prevBlock = R.block(run.act || 1, run);
         run.act = Math.min(R.actCount(run), (run.act || 1) + 1);
-        run.row = -1; run.node = null; run.visited = {}; run.pending = null;
-        run.map = genMap(run.act);
+        run.row = -1; run.node = null; run.visited = {}; run.pending = null; delete run.st;
+        run.map = genMap(run.act, R.scenId(run));
         // Kein Extraleben und keine Heilung beim Aktwechsel (Nutzer 06.12.2026; geheilt wird ohnehin vor jedem Kampf)
         if (R.bossArtifacts) run.bossPick = R.bossArtifacts(run);
         saveRun();
@@ -932,13 +1175,8 @@
     // ---------------------------------------------------------------- Shop
     function ensureShop(node) {
         if (node.stock) return node.stock;
-        node.stock = {
-            cards: R.rewardCards(run, 3, { dist: R.REWARD_DIST.shop }),
-            arts: R.availableArtifacts(run, 2),
-            pots: [R.randomPotion(), R.randomPotion()],
-            removal: true,
-            rerolls: 0
-        };
+        // Nutzer 12.12.2026: 10 Karten, 5 Artefakte, 5 Tränke (R.shopStock; Goblin Ledger: kostenloser Trank, seltene Angebote)
+        node.stock = { ...R.shopStock(run), removal: true, rerolls: 0 };
         saveRun();
         return node.stock;
     }
@@ -950,21 +1188,22 @@
             const price = R.priceOfCard(id, run);
             return { id, price, sold: false, can: run.gold >= price && !(countBase(id) >= 2) };
         });
+        const remCost = R.removeCost(run, 'shop');
         setMain(`
             <div class="rl-modal-screen">
                 ${hudHtml()}
-                <div class="rl-panel wide">
+                <div class="rl-panel wide rl-shop-panel">
                     <div class="rl-panel-head">
                         <div><div class="rl-kicker">Shop</div><h2>Der fahrende Händler</h2></div>
                         <div class="rl-gold-big">🪙 ${run.gold}</div>
                     </div>
-                    <div class="rl-shop-section"><h3>Karten</h3><div class="rl-shop-cards" id="rl-shop-cards"></div></div>
-                    <div class="rl-shop-section"><h3>Artefakte</h3><div class="rl-artifact-row small" id="rl-shop-arts"></div></div>
-                    <div class="rl-shop-section"><h3>Tränke <small>${tr`(${(run.potions || []).length}/${R.POTION_SLOTS} Plätze)`}</small></h3><div class="rl-shop-pots" id="rl-shop-pots"></div></div>
+                    <div class="rl-shop-section"><h3>Tränke <small>${tr`(${(run.potions || []).length}/${R.POTION_SLOTS} Plätze)`}</small></h3><div class="rl-shop-pots rl-shop-wide" id="rl-shop-pots"></div></div>
+                    <div class="rl-shop-section"><h3>Artefakte</h3><div class="rl-artifact-row small rl-shop-wide" id="rl-shop-arts"></div></div>
+                    <div class="rl-shop-section"><h3>Karten</h3><div class="rl-shop-cards rl-shop-wide" id="rl-shop-cards"></div></div>
                     <div class="rl-shop-section rl-shop-services">
                         <h3>Dienste</h3>
-                        <button class="rl-service" id="rl-remove" ${!stock.removal || run.gold < 45 ? 'disabled' : ''}>
-                            <span>🪓 Karte entfernen</span><small>45 🪙 · ${stock.removal ? tr('verfügbar') : tr('verkauft')}</small>
+                        <button class="rl-service" id="rl-remove" ${!stock.removal || run.gold < remCost ? 'disabled' : ''}>
+                            <span>🪓 Karte entfernen</span><small>${remCost} 🪙 · ${stock.removal ? tr('verfügbar') : tr('verkauft')}</small>
                         </button>
                         <button class="rl-service" id="rl-reroll" ${R.rerollCost(stock) === undefined || run.gold < R.rerollCost(stock) ? 'disabled' : ''}><span>🔄 Sortiment neu</span><small>${R.rerollCost(stock) === undefined ? tr('verbraucht') : R.rerollCost(stock) + ' 🪙'}</small></button>
                     </div>
@@ -1006,26 +1245,29 @@
         });
         const pwrap = mainEl.querySelector('#rl-shop-pots');
         if (!stock.pots) stock.pots = [R.randomPotion(), R.randomPotion()];
+        if (stock.freePot === undefined) stock.freePot = -1;
         stock.pots.forEach((id, i) => {
             const p = R.potById(id); if (!p || !pwrap) return;
-            const price = Math.round(p.price * (run.priceMod || 1));
+            const free = i === stock.freePot;                                                // Goblin Ledger
+            const price = free ? 0 : Math.round(p.price * (run.priceMod || 1));
             const full = (run.potions || []).length >= R.POTION_SLOTS;
             const b = document.createElement('button');
-            b.className = 'rl-shop-pot' + (run.gold < price || full ? ' cant' : '');
-            b.innerHTML = `<img src="${ICON(p.icon)}" alt=""><div><b>${esc(p.name)}</b><span>${esc(p.text)}</span></div><em>${price} 🪙</em>`;
+            b.className = 'rl-shop-pot' + (free ? ' free' : '') + (run.gold < price || full ? ' cant' : '');
+            b.innerHTML = `<img src="${ICON(p.icon)}" alt=""><div><b>${esc(p.name)}</b><span>${esc(p.text)}</span></div><em>${free ? esc(tr('Kostenlos')) : price + ' 🪙'}</em>`;
             b.onclick = () => {
                 if (full) return toast('Alle Trankplätze sind belegt.');
                 if (run.gold < price) return toast('Nicht genug Gold.');
                 run.gold -= price; run.potions.push(id); stock.pots.splice(i, 1);
+                if (i === stock.freePot) stock.freePot = -1; else if (i < stock.freePot) stock.freePot--;
                 saveRun(); toast(tr`${tr(p.name)} gekauft.`); openShop(node);
             };
             pwrap.appendChild(b);
         });
         on('#rl-remove', 'click', () => {
             if (!stock.removal) return;
-            if (run.gold < 45) return toast('Nicht genug Gold.');
-            openDeckPicker('remove', 'Karte entfernen (45 🪙)', e => {
-                run.gold -= 45; stock.removal = false; removeDeckEntry(e.uid); saveRun();
+            if (run.gold < remCost) return toast('Nicht genug Gold.');
+            openDeckPicker('remove', tr('Karte entfernen') + ' (' + remCost + ' 🪙)', e => {
+                run.gold -= remCost; stock.removal = false; removeDeckEntry(e.uid); saveRun();
                 toast('Karte entfernt.'); openShop(node);
             }, () => openShop(node));
         });
@@ -1034,9 +1276,7 @@
             if (cost === undefined) return;
             if (run.gold < cost) return toast('Nicht genug Gold.');
             run.gold -= cost; stock.rerolls = (stock.rerolls || 0) + 1;
-            stock.cards = R.rewardCards(run, 3, { dist: R.REWARD_DIST.shop });
-            stock.arts = R.availableArtifacts(run, 2);
-            stock.pots = [R.randomPotion(), R.randomPotion()];
+            Object.assign(stock, R.shopStock(run));
             saveRun(); openShop(node);
         });
         on('#rl-leave-shop', 'click', () => finishNode(node));
@@ -1070,10 +1310,10 @@
             </div>`);
         wireHud();
         on('#rl-rest', 'click', () => {
-            run.maxHp += 5; run.hp = run.maxHp; saveRun(); toast('+5 maximales Leben.'); finishNode(node);
+            addMaxHp(5); saveRun(); toast('+5 maximales Leben.'); finishNode(node);
         });
         on('#rl-smith', 'click', () => {
-            openUpgradeChoice(node, e => { upgradeEntry(e); finishNode(node); }, () => openCampfire(node));
+            openUpgradeChoice(node, (e, eff) => { upgradeEntry(e, eff); finishNode(node); }, () => openCampfire(node));
         });
         on('#rl-remove2', 'click', () => {
             openDeckPicker('remove', 'Karte entfernen', e => {
@@ -1090,51 +1330,176 @@
         if (ev && ev.scen && !ev.scen.includes(R.scenId(run))) ev = null;
         if (!ev) {
             const all = R.eventsFor(R.scenId(run));
+            if (!all.length) { toast('Hier ist nichts geschehen.'); return finishNode(node); }   // Szenario ohne Ereignisse (S02 im Aufbau)
             const pool = all.filter(e => !run.seenEvents.includes(e.id));
             ev = pool.length ? pick(pool) : pick(all);
             node.eventId = ev.id;
-            if (!run.seenEvents.includes(ev.id)) run.seenEvents.push(ev.id);
             saveRun();
         }
+        // Vorab zugeteilte Ereignisse (Ereignis-Arten) zählen erst beim Betreten als gesehen
+        if (!run.seenEvents.includes(ev.id)) { run.seenEvents.push(ev.id); saveRun(); }
+        const cat = ev.cat && R.EVENT_CATS[ev.cat];
+        showEventScreen(ev.icon, ev.title, ev.text, ev.choices, ch => applyEventChoice(ch, node, null, ev), cat ? cat.label : null);
+    }
+    // Ereignis-Bildschirm: Titel, Text und Wahlmöglichkeiten (auch für Folgestufen und Ergebnisse)
+    function showEventScreen(icon, title, text, choices, onPick, kicker) {
         setMain(`
             <div class="rl-modal-screen">
                 ${hudHtml()}
                 <div class="rl-panel event">
-                    <div class="rl-event-icon">${ev.icon}</div>
-                    <div class="rl-panel-head"><div><div class="rl-kicker">Ereignis</div><h2>${esc(ev.title)}</h2></div></div>
-                    <p class="rl-lead">${esc(ev.text)}</p>
+                    <div class="rl-event-icon">${icon || '❔'}</div>
+                    <div class="rl-panel-head"><div><div class="rl-kicker">${esc(tr(kicker || 'Ereignis'))}</div><h2>${esc(title)}</h2></div></div>
+                    <p class="rl-lead">${esc(text)}</p>
                     <div class="rl-choices" id="rl-choices"></div>
                 </div>
             </div>`);
         wireHud();
         const wrap = mainEl.querySelector('#rl-choices');
-        ev.choices.forEach(ch => {
+        choices.forEach(ch => {
             const b = document.createElement('button');
-            b.className = 'rl-choice';
-            b.innerHTML = `<b>${esc(ch.label)}</b><small>${esc(ch.hint || '')}</small>`;
-            b.onclick = () => applyEventChoice(ch, node);
+            const miss = evMissing(ch);
+            b.className = 'rl-choice' + (miss ? ' cant' : '');
+            const hint = ch.removeCost ? tr(ch.hint || '').replace('{0}', R.removeCost(run, 'event')) : (ch.hint || '');   // Preis je Akt
+            b.innerHTML = `<b>${esc(ch.label)}</b><small>${esc(hint)}</small>`;
+            b.onclick = () => { if (miss) return toast(miss); onPick(ch); };
             wrap.appendChild(b);
         });
     }
-    function applyEventChoice(ch, node) {
-        const done = () => finishNode(node);
-        const continuePrompt = () => done();
-        if (ch.kind === 'none') return done();
+    // Voraussetzungen einer Wahl (need): Gold, Trank, Fluch im Deck, Leben, aufwertbare Karte
+    function evMissing(ch) {
+        const n = ch.need; if (!n) return '';
+        if (n.gold && run.gold < (n.gold === 'removeCost' ? R.removeCost(run, 'event') : n.gold)) return 'Nicht genug Gold.';
+        if (n.potion && !(run.potions || []).length) return 'Du hast keinen Trank.';
+        if (n.curse && !run.deck.some(e => R.isCurse(e.id))) return 'Du hast keinen Fluch im Deck.';
+        if (n.maxHp && run.maxHp - n.maxHp < 12) return 'Dein maximales Leben ist zu niedrig für dieses Opfer.';
+        if (n.upgrade && !run.deck.some(canUpgradeEntry)) return 'Keine aufwertbare Karte im Deck.';
+        if (n.remove && run.deck.length <= 10) return 'Dein Deck darf nicht kleiner als 10 Karten werden.';
+        return '';
+    }
+    // ---- Ereignis-Schritte (Nutzer 09.12.2026): ch.do = Liste von Schritten, nacheinander; Auswahl-Schritte warten auf den Spieler.
+    // t: gold v · hp v (Leben jetzt; Schaden lässt mindestens 1) · maxhp v · curse n|id · cleanse n · potion n (goldPerMissed) ·
+    // losePotion · cardPick n (rare: mind. selten) · cardRand n · remove · upgrade · transform · duplicate · artifact n/minRarity ·
+    // gamble p/win/lose/winText/loseText · delay in/title/text/do (verzögerte Folge, spätestens beim Boss) · stage text/choices
+    // Abbrechen einer Auswahl (Deck-Fenster schließen): solange noch nichts geschehen ist, zurück zur Wahl (back), sonst Rest auslassen.
+    // Darum stehen abbrechbare Auswahl-Schritte (remove, upgrade, transform, duplicate) in den Daten vor Kosten und Schaden.
+    function runEvSteps(steps, node, done, ev, back) {
+        const list = (steps || []).slice();
+        let applied = false;
+        const cancel = () => { if (!applied && back) return back(); saveRun(); done(); };
+        const next = () => {
+            if (!run) return;
+            const st = list.shift();
+            if (!st) { saveRun(); return done(); }
+            evStep(st, node, () => { applied = true; next(); }, ev, cancel);
+        };
+        next();
+    }
+    function evStep(st, node, next, ev, cancel) {
+        switch (st.t) {
+            case 'gold': { const v = st.v === 'removeCost' ? -R.removeCost(run, 'event') : st.v;   // Karte entfernen im Ereignis (Preis je Akt)
+                run.gold = Math.max(0, run.gold + v); toast(v >= 0 ? `+${v} Gold.` : `${v} Gold.`); return next(); }
+            case 'hp':
+                if (st.v < 0) { loseHp(-st.v); toast(tr`${-st.v} Schaden – Leben ${run.hp}/${run.maxHp}.`); }
+                else { healHp(st.v); toast(tr`Geheilt – Leben ${run.hp}/${run.maxHp}.`); }
+                return next();
+            case 'maxhp':
+                if (st.v >= 0) addMaxHp(st.v); else loseMaxHp(-st.v);
+                toast(tr`Maximales Leben: ${run.maxHp}.`); return next();
+            case 'curse': {
+                const n = st.n || 1, got = [];
+                for (let i = 0; i < n; i++) { const id = st.id || R.randomCurse(); run.deck.push({ uid: uid(), id }); got.push(CARDS[id].name); }
+                toast(tr`Fluch erhalten: ${got.join(', ')}.`); return next();
+            }
+            case 'cleanse': {
+                let n = st.n || 1; const gone = [];
+                while (n-- > 0) { const cs = run.deck.filter(e => R.isCurse(e.id)); if (!cs.length) break; const e = pick(cs); gone.push(CARDS[e.id].name); removeDeckEntry(e.uid); }
+                toast(gone.length ? tr`Fluch entfernt: ${gone.join(', ')}.` : tr('Du hast keinen Fluch im Deck.')); return next();
+            }
+            case 'potion': {
+                let got = 0, gold = 0;
+                for (let i = 0; i < (st.n || 1); i++) {
+                    if ((run.potions || []).length < R.POTION_SLOTS) { (run.potions || (run.potions = [])).push(R.randomPotion()); got++; }
+                    else gold += st.goldPerMissed || 20;
+                }
+                run.gold += gold;
+                toast([got ? tr`${got} Trank/Tränke gefunden.` : '', gold ? `+${gold} Gold.` : ''].filter(Boolean).join(' ')); return next();
+            }
+            case 'losePotion': { const ps = run.potions || []; if (ps.length) { const i = Math.floor(Math.random() * ps.length); const p = R.potById(ps[i]); ps.splice(i, 1); if (p) toast(tr`${p.name} abgegeben.`); } return next(); }
+            case 'cardPick': {
+                const ids = R.rewardCards(run, st.n || 3, st.rare ? { quota: { Rare: st.n || 3 } } : {});
+                if (!ids.length) { toast('Keine Karten verfügbar.'); return next(); }
+                return openEventCardPick(ids, node, next);
+            }
+            case 'cardRand': { const ids = R.rewardCards(run, st.n || 1); ids.forEach(id => addCardToRun(id)); toast(tr`${ids.length} Karte(n) erhalten.`); return next(); }
+            case 'remove':
+                if (run.deck.length <= 10) { toast('Dein Deck darf nicht kleiner als 10 Karten werden.'); return next(); }
+                return openDeckPicker('remove', 'Karte entfernen', e => { removeDeckEntry(e.uid); saveRun(); toast('Karte entfernt.'); next(); }, cancel);
+            case 'upgrade':
+                if (!run.deck.some(canUpgradeEntry)) { toast('Keine aufwertbare Karte im Deck.'); return next(); }
+                return openUpgradeChoice(node, (e, eff) => { upgradeEntry(e, eff); next(); }, cancel);
+            case 'transform':
+                return openDeckPicker('transform', 'Karte verwandeln', e => {
+                    const id = R.rewardCards(run, 1)[0];
+                    if (id) { const old = (CARDS[e.id] || {}).name; removeDeckEntry(e.uid); addCardToRun(id); toast(tr`${old} wird zu ${CARDS[id].name}.`); }
+                    next();
+                }, cancel);
+            case 'duplicate':
+                return openDeckPicker('duplicate', 'Karte verdoppeln', e => {
+                    run.deck.push({ ...e, uid: uid() }); toast(tr`${(CARDS[e.id] || {}).name} wurde verdoppelt.`); next();
+                }, cancel);
+            case 'artifact': {
+                const ids = R.availableArtifacts(run, st.n || 3, st.minRarity ? { minRarity: st.minRarity, legendaryChance: st.legendaryChance } : null);
+                if (!ids.length) { toast('Keine weiteren Artefakte verfügbar.'); return next(); }
+                return openEventArtifactPick(ids, node, next);
+            }
+            case 'gamble': {
+                const win = Math.random() < (st.p === undefined ? 0.5 : st.p);
+                return showEventScreen(win ? '✨' : '💀', ev ? ev.title : '', win ? st.winText : st.loseText,
+                    [{ label: 'Weiter', hint: '' }], () => runEvSteps(win ? st.win : st.lose, node, next, ev), win ? 'Glück gehabt' : 'Pech gehabt');
+            }
+            case 'delay': {
+                // Verzögerte Folge: löst beim Betreten eines Knotens ab Zeile (jetzt + in) aus, spätestens vor dem Boss (Nutzer 09.12.2026)
+                // Stationskarte: run.row zählt die betretenen Knoten, der Boss löst alle übrigen aus (keine Obergrenze nötig)
+                const due = isSt() ? Math.max(0, run.row) + (st.in || 2) : Math.min(R.BOSS_ROW, (run.row || 0) + (st.in || 2));
+                (run.delayed || (run.delayed = [])).push({ due, icon: st.icon || (ev && ev.icon) || '⏳', title: st.title, text: st.text, hint: st.hint || '', do: st.do });
+                toast(tr`Offene Folge: ${tr(st.title)}.`); return next();
+            }
+            case 'stage':
+                { const show = () => showEventScreen(st.icon || (ev && ev.icon), st.title || (ev ? ev.title : ''), st.text, st.choices, ch => applyEventChoice(ch, node, next, ev, show)); return show(); }
+        }
+        next();
+    }
+    // Fällige verzögerte Folgen vor dem Betreten eines Knotens (Boss: alle übrigen)
+    function runDelayed(n, cont) {
+        const list = run.delayed || [];
+        const i = list.findIndex(d => n.type === 'boss' || rowAt(n) >= d.due);
+        if (i < 0) return cont();
+        const d = list[i];
+        const show = () => showEventScreen(d.icon, d.title, d.text, [{ label: 'Weiter', hint: d.hint }], () => {
+            const k = list.indexOf(d); if (k >= 0) { list.splice(k, 1); saveRun(); }
+            runEvSteps(d.do, n, () => runDelayed(n, cont), d, show);
+        }, 'Folge');
+        show();
+    }
+    function applyEventChoice(ch, node, after, ev, back) {
+        const done = after || (() => finishNode(node));
+        if (ch.do) return runEvSteps(ch.do, node, done, ev || R.eventById(node.eventId), back || (() => openEvent(node)));
+        if (!ch.kind || ch.kind === 'none') return done();
         if (ch.kind === 'heal') {
-            run.maxHp += 3; run.hp = run.maxHp; saveRun(); toast('+3 maximales Leben.'); return done();   // alte Spielstände: Heilen gibt es zwischen Kämpfen nicht mehr
+            addMaxHp(3); saveRun(); toast('+3 maximales Leben.'); return done();   // alte Spielstände: Heilen gibt es zwischen Kämpfen nicht mehr
         }
         if (ch.kind === 'gold') {
             if (ch.value < 0) {
                 if (run.gold < -ch.value) toast('Du hast nicht genug Gold – der Preis wird trotzdem gefordert.');
                 run.gold = Math.max(0, run.gold + ch.value);
             } else run.gold += ch.value;
-            if (ch.hp) { run.maxHp = Math.max(12, run.maxHp - ch.hp); run.hp = run.maxHp; }
+            if (ch.hp) loseMaxHp(ch.hp);
             saveRun();
             toast(ch.value >= 0 ? `+${ch.value} Gold.` : `${ch.value} Gold.`);
             return done();
         }
         if (ch.kind === 'maxhp') {
-            run.maxHp += ch.value || 0; run.hp = run.maxHp;
+            addMaxHp(ch.value || 0);
             saveRun(); toast(tr`Maximales Leben: ${run.maxHp}.`); return done();
         }
         if (ch.kind === 'loot') {
@@ -1155,13 +1520,13 @@
             const ids = R.availableArtifacts(run, 3, ch.minRarity ? { minRarity: ch.minRarity, legendaryChance: ch.legendaryChance } : null);
             if (!ids.length) { toast('Keine weiteren Artefakte verfügbar.'); return done(); }
             if (hpCost) {
-                run.maxHp -= hpCost; run.hp = run.maxHp;
+                loseMaxHp(hpCost);
             }
             if (ch.value) run.gold -= ch.value;
-            return openEventArtifactPick(ids, node);
+            return openEventArtifactPick(ids, node, after);
         }
         if (ch.kind === 'remove') {
-            const cost = (ch.value === undefined || ch.value === null) ? 35 : ch.value;
+            const cost = (ch.value === undefined || ch.value === null) ? R.removeCost(run, 'event') : ch.value;
             if (run.gold < cost) return toast('Nicht genug Gold.');
             openDeckPicker('remove', tr('Karte entfernen') + (cost ? ' (' + cost + ' 🪙)' : ' ' + tr('(kostenlos)')), e => {
                 run.gold -= cost; removeDeckEntry(e.uid); saveRun(); toast('Karte entfernt.'); done();
@@ -1169,7 +1534,7 @@
             return;
         }
         if (ch.kind === 'upgrade') {
-            openUpgradeChoice(node, e => { upgradeEntry(e); done(); }, () => openEvent(node));
+            openUpgradeChoice(node, (e, eff) => { upgradeEntry(e, eff); done(); }, () => openEvent(node));
             return;
         }
         if (ch.kind === 'pickCard') {
@@ -1178,24 +1543,24 @@
             const ids = R.rewardCards(run, ch.value || 3);
             if (!ids.length) { toast('Keine Karten verfügbar.'); return done(); }
             if (ch.goldCost) run.gold -= ch.goldCost;
-            if (ch.maxhp) { run.maxHp += ch.maxhp; run.hp = run.maxHp; }
-            if (ch.hp) { run.maxHp = Math.max(12, run.maxHp - ch.hp); run.hp = run.maxHp; }
+            if (ch.maxhp) addMaxHp(ch.maxhp);
+            if (ch.hp) loseMaxHp(ch.hp);
             saveRun();
-            return openEventCardPick(ids, node);
+            return openEventCardPick(ids, node, after);
         }
         if (ch.kind === 'randomCard') {
             const n = ch.value || 1;
             if (ch.goldCost && run.gold < ch.goldCost) return toast('Nicht genug Gold.');
             if (ch.goldCost) run.gold -= ch.goldCost;
-            if (ch.maxhp) { run.maxHp += ch.maxhp; run.hp = run.maxHp; }
+            if (ch.maxhp) addMaxHp(ch.maxhp);
             const ids = R.rewardCards(run, n);
             ids.forEach(id => addCardToRun(id));
-            if (ch.hp) { run.maxHp = Math.max(12, run.maxHp - ch.hp); run.hp = run.maxHp; }
+            if (ch.hp) loseMaxHp(ch.hp);
             saveRun(); toast(tr`${ids.length} Karte(n) erhalten.`); return done();
         }
         if (ch.kind === 'chest') {
             if (Math.random() < 0.5) { run.gold += 70; saveRun(); toast('Die Truhe enthält 70 Gold!'); }
-            else { run.maxHp = Math.max(12, run.maxHp - 4); run.hp = run.maxHp; saveRun(); toast('Eine Falle! −4 maximales Leben.'); }
+            else { loseMaxHp(4); saveRun(); toast('Eine Falle! −4 maximales Leben.'); }
             return done();
         }
         if (ch.kind === 'fightElite') {
@@ -1208,7 +1573,7 @@
         }
         done();
     }
-    function openEventCardPick(ids, node) {
+    function openEventCardPick(ids, node, cont) {
         ensureRoot(); showRoot();
         setMain(`
             <div class="rl-modal-screen">
@@ -1229,7 +1594,7 @@
             row.appendChild(slot);
         });
     }
-    function openEventArtifactPick(ids, node) {
+    function openEventArtifactPick(ids, node, cont) {
         ensureRoot(); showRoot();
         // gleiche Darstellung wie Elite-Beute, danach zurück zum Ereignis
         setMain(`
@@ -1336,13 +1701,13 @@
         const i = run.deck.findIndex(e => e.uid === uid);
         if (i >= 0) run.deck.splice(i, 1);
     }
-    function upgradeEntry(e) {
+    function upgradeEntry(e, effId) {
         if (!e) return false;
         const base = R.baseIdOf(e.id);
         if (e.upgradedFrom || R.archOfCard(e.id)) { toast('Diese Karte ist bereits aufgewertet.'); return false; }
         const cd = CARDS[base] || {};
         if (!['Ally', 'Ability', 'Weapon', 'Armor', 'Item'].includes(cd.type)) { toast('Quests und Locations können nicht aufgewertet werden.'); return false; }
-        const up = R.upgraded(base);
+        const up = R.upgraded(base, effId);
         if (up === base) return false;
         e.id = up; e.upgradedFrom = base;
         saveRun();
@@ -1353,25 +1718,23 @@
     function canUpgradeEntry(e) {
         if (!e || e.upgradedFrom) return false;
         const cd = CARDS[e.id] || {};
-        return !R.archOfCard(e.id) && ['Ally', 'Ability', 'Weapon', 'Armor', 'Item'].includes(cd.type);
+        return !cd.rlCurse && !R.archOfCard(e.id) && ['Ally', 'Ability', 'Weapon', 'Armor', 'Item'].includes(cd.type);
     }
-    // Drei zufällige, noch nicht aufgewertete Karten. Die Auswahl bleibt stabil,
-    // solange derselbe Knoten geöffnet ist (kein Scrollen durch das ganze Deck).
-    function upgradeChoices(node) {
-        const entries = () => ((node && node.rlUpgradePicks) || [])
-            .map(u => run.deck.find(e => e.uid === u)).filter(Boolean).filter(canUpgradeEntry);
-        if (!entries().length) {
-            const picks = R.shuffle(run.deck.filter(canUpgradeEntry).map(e => e.uid)).slice(0, 3);
-            if (node) node.rlUpgradePicks = picks;
-            saveRun();
-            return picks.map(u => run.deck.find(e => e.uid === u)).filter(Boolean);
-        }
-        return entries();
+    // Freie Aufwertung (Nutzer 09.12.2026): erst eine Karte aus dem Deck wählen, dann eine von drei zufälligen, passenden
+    // Aufwertungen. Die drei Angebote je Karte bleiben stabil, solange derselbe Knoten geöffnet ist (node.rlUpOpts).
+    function upgradeOptionsFor(node, e) {
+        const store = node ? (node.rlUpOpts = node.rlUpOpts || {}) : {};
+        if (!store[e.uid]) { store[e.uid] = R.upgradeOptions(CARDS[R.baseIdOf(e.id)] || {}, 3); saveRun(); }
+        return store[e.uid];
     }
     function openUpgradeChoice(node, cb, cancelCb) {
         ensureRoot(); showRoot();
-        const picks = upgradeChoices(node);
-        if (!picks.length) { toast('Keine aufwertbare Karte im Deck.'); cancelCb && cancelCb(); return; }
+        if (!run.deck.some(canUpgradeEntry)) { toast('Keine aufwertbare Karte im Deck.'); cancelCb && cancelCb(); return; }
+        openDeckPicker('upgrade', 'Karte aufwerten', e => openUpgradeEffects(node, e, cb, () => openUpgradeChoice(node, cb, cancelCb)), cancelCb);
+    }
+    function openUpgradeEffects(node, entry, cb, backCb) {
+        const base = R.baseIdOf(entry.id), cd = CARDS[base] || {};
+        const picks = upgradeOptionsFor(node, entry).filter(id => R.EFFECTS[id]);
         // Wie der Draft: drei Spalten; je Spalte die Karte vorher → nachher und darunter groß die Aufwertung
         const render = () => {
             if (!mainEl) return;
@@ -1381,7 +1744,7 @@
             const small = Math.round(big * 0.8);
             mainEl.innerHTML = `
                 <div class="rl-draft-screen upgrade">
-                    <header class="rl-draft-head"><h1>${tr('Karte aufwerten')}</h1></header>
+                    <header class="rl-draft-head"><h1>${tr('Wähle eine Aufwertung')}</h1></header>
                     <div class="rl-draft-options" id="rl-up-options"></div>
                     <footer class="rl-draft-foot">
                         <button class="rl-btn ghost" id="rl-up-back">${tr('← Zurück')}</button>
@@ -1390,19 +1753,18 @@
                     </footer>
                 </div>`;
             const wrap = mainEl.querySelector('#rl-up-options');
-            picks.forEach(e => {
-                const base = R.baseIdOf(e.id), cd = CARDS[base] || {};
-                const upId = R.upgraded(base), eff = R.effectForCard(cd);
+            picks.forEach(effId => {
+                const upId = R.upgraded(base, effId), eff = R.EFFECTS[effId];
                 const b = document.createElement('button'); b.className = 'rl-draft-opt upgrade';
                 b.innerHTML = `<div class="rl-draft-label">${esc(cd.name || '?')}</div>
                     <div class="rl-up-pair"><div class="rl-up-before"></div><span class="rl-up-arrow">➜</span><div class="rl-up-after"></div></div>
                     <div class="rl-up-effect"><span>✦</span>${esc(eff ? tr(eff.text) : '')}</div>`;
                 b.querySelector('.rl-up-before').appendChild(cardNode(base, small));
                 b.querySelector('.rl-up-after').appendChild(cardNode(upId, big));
-                b.onclick = () => { window.removeEventListener('resize', onResize); cb(e); };
+                b.onclick = () => { window.removeEventListener('resize', onResize); cb(entry, effId); };
                 wrap.appendChild(b);
             });
-            on('#rl-up-back', 'click', () => { window.removeEventListener('resize', onResize); cancelCb && cancelCb(); });
+            on('#rl-up-back', 'click', () => { window.removeEventListener('resize', onResize); backCb && backCb(); });
         };
         let rt = 0;
         const onResize = () => { clearTimeout(rt); rt = setTimeout(() => { if (mainEl && mainEl.querySelector('.rl-draft-screen.upgrade')) render(); else window.removeEventListener('resize', onResize); }, 150); };
@@ -1416,7 +1778,7 @@
         overlay.className = 'rl-overlay picker';
         overlay.innerHTML = `<div class="rl-overlay-box">
             <div class="rl-overlay-head"><h2>${esc(tr(title))}</h2><button class="rl-btn small danger" data-close>×</button></div>
-            <p class="rl-lead" id="rl-pick-info">${mode === 'upgrade' ? 'Wähle eine nicht aufgewertete Karte. Aufwertungen sind dauerhaft und verändern die Karte grundlegend.' : 'Wähle eine Karte, die du aus dem Deck entfernen möchtest.'}</p>
+            <p class="rl-lead" id="rl-pick-info">${mode === 'upgrade' ? 'Wähle eine nicht aufgewertete Karte. Aufwertungen sind dauerhaft und verändern die Karte grundlegend.' : mode === 'transform' ? 'Wähle eine Karte: Sie wird zu einer zufälligen anderen Karte.' : mode === 'duplicate' ? 'Wähle eine Karte: Eine Kopie kommt in dein Deck.' : 'Wähle eine Karte, die du aus dem Deck entfernen möchtest.'}</p>
             <div class="rl-deck-grid" id="rl-pick-grid"></div>
         </div>`;
         document.body.appendChild(overlay);
@@ -1424,7 +1786,7 @@
         const info = overlay.querySelector('#rl-pick-info');
         const upgradable = id => {
             const cd = CARDS[id] || {};
-            return !R.archOfCard(id) && ['Ally', 'Ability', 'Weapon', 'Armor', 'Item'].includes(cd.type);
+            return !cd.rlCurse && !R.archOfCard(id) && ['Ally', 'Ability', 'Weapon', 'Armor', 'Item'].includes(cd.type);
         };
         deckSorted().forEach(e => {
             const cd = CARDS[e.id] || {};
@@ -1434,20 +1796,22 @@
             const label = document.createElement('div'); label.className = 'rl-deck-cell-name';
             label.innerHTML = `<b>${esc(cd.name || '?')}</b>${up ? `<small>✦ ${esc(tr(up.text))}</small>` : ''}`;
             cell.appendChild(label);
-            if (mode === 'upgrade' && (up || !upgradable(e.id))) { cell.classList.add('cant'); }
+            if ((mode === 'upgrade' && (up || !upgradable(e.id))) || (mode === 'duplicate' && cd.rlCurse)) { cell.classList.add('cant'); }
             cell.onmouseenter = () => {
                 if (mode === 'upgrade') {
                     const base = R.baseIdOf(e.id);
                     const arch = R.archOfCard(e.id);
                     info.innerHTML = arch ? `<b>${tr("Bereits aufgewertet:")}</b> ${esc(tr(arch.text))}`
-                        : upgradable(e.id) ? `<b>${tr("Vorschau:")}</b> [${esc(tr(R.effectForCard(CARDS[base]).text))}]`
+                        : upgradable(e.id) ? tr('Aufwertbar: Danach wählst du eine von drei Aufwertungen.')
+                            : cd.rlCurse ? `<b>${tr('Nicht aufwertbar:')}</b> ${tr('Flüche können nicht aufgewertet werden.')}`
                             : `<b>${tr("Nicht aufwertbar:")}</b> ${tr("Quests und Locations sind Ressourcen-Karten.")}`;
                 }
             };
             cell.onclick = () => {
                 if (mode === 'upgrade' && up) return toast('Diese Karte ist bereits aufgewertet.');
-                if (mode === 'upgrade' && !upgradable(e.id)) return toast('Quests und Locations können nicht aufgewertet werden.');
+                if (mode === 'upgrade' && !upgradable(e.id)) return toast(cd.rlCurse ? 'Flüche können nicht aufgewertet werden.' : 'Quests und Locations können nicht aufgewertet werden.');
                 if (mode === 'remove' && run.deck.length <= 10) return toast('Dein Deck darf nicht kleiner als 10 Karten werden.');
+                if (mode === 'duplicate' && cd.rlCurse) return toast('Flüche können nicht verdoppelt werden.');
                 overlay.remove();
                 cb(e);
             };
@@ -1498,7 +1862,8 @@
                     <div><b>${run.battles}</b><span>Kämpfe</span></div>
                     <div><b>${run.elites}</b><span>Elites</span></div>
                     <div><b>${run.act}/${R.actCount(run)}</b><span>Akt</span></div>
-                    <div><b>${Math.max(1, run.row + 1)}/${(run.map && run.map.length) || 9}</b><span>Ebene</span></div>
+                    ${isSt() ? `<div><b>${stState().wins.length}/${R.ST_WINS}</b><span>${tr('Siege')}</span></div>`
+                        : `<div><b>${Math.max(1, run.row + 1)}/${(run.map && run.map.length) || 9}</b><span>Ebene</span></div>`}
                     <div><b>${run.deck.length}</b><span>Karten</span></div>
                     <div><b>${run.artifacts.length}</b><span>Artefakte</span></div>
                     <div><b>${run.gold}</b><span>Gold</span></div>

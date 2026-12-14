@@ -54,10 +54,10 @@
             // Boss S01 (Story "Der Verrat am Regiment"): fester Deck-Plan (deck), keine Archetypen; Eigenschaft siehe R.ELITE_TRAITS (el_closedranks).
             boss: {
                 hero: 5031, name: 'Der verräterische Hauptmann', cls: 'Warrior', faction: 'Horde', talent: undefined,
-                startRes: 4, gold: 130, trait: 'el_closedranks',
-                // Liegt von Spielbeginn an aus (Nutzer 05.12.2026): Defensive Stance kann nicht zerstört oder aus dem Spiel entfernt werden,
-                // Terokk's Quill und Slayer's Waistguard sind untargetable. Siehe R.battleStart.
-                startPlay: [{ id: 139, tm: ['indestructible', 'rlNoRemove'] }, { id: 4291, tm: ['untargetable'] }, { id: 8166, tm: ['untargetable'] }],
+                gold: 130, trait: 'el_closedranks',
+                // Liegt von Spielbeginn an aus (Nutzer 05.12.2026): Stalwart Protector (statt Defensive Stance, Nutzer 11.12.2026) kann nicht
+                // zerstört oder aus dem Spiel entfernt werden, Terokk's Quill ist untargetable. Siehe R.battleStart.
+                startPlay: [{ id: 148, tm: ['indestructible', 'rlNoRemove', 'untargetable'] }, { id: 4291, tm: ['untargetable'] }],   // untargetable: nicht stehlbar (Spellsteal …), Nutzer 12.12.2026
                 blurb: 'Orkische Veteranen, Leibwachen, Kriegsschamanen und Hexenmeister: gegenseitige Verstärkung, Beschützer und Überlegenheit durch zahlreiche Verbündete.',
                 quote: 'Die Toten sollten begraben bleiben. Du hättest niemals nach ihnen suchen dürfen.',
                 deck: [ // Scout Omerrta, Grunt Baranka, Aknot Whetstone, Munkin Blackfist, Orkahn of Orgrimmar, 2x Drusenna the Vigilant, 2x Garrosh Hellscream, 2x Thrall, Warchief of the Horde, 2x Saurfang the Younger, 2x Varok Saurfang, High Overlord, 2x High Overlord Saurfang, Hota the Bloodsoaked, Warlord Goretooth, Zorm Stonefury, Huzrula, Rula Blackfist, Warchief Thrall, Fortifying Shout, Commanding Shout, Battle Shout, Finishing Shout, Intervene, Execute, Intercept, Ring of Binding, Ornate Adamantium Breastplate, Golem Skull Helm, Merciless Gladiator's Greatsword, Arcanite Reaper, 2x Kor'kron Vanguard, Behead, Withering Shout, Challenging Shout, Taunting Blows, Revenge, Shield Wall, Thunder Clap, Demoralizing Shout, Boots of the Resilient, Stronghold Gauntlets, Berserker Bracers, 4x Hidden Enemies, 2x Torek's Assault, 2x Leader of the Darkcrest, 2x Bolstering Our Defenses, 2x Leader of the Bloodscale
@@ -72,17 +72,220 @@
             names: ['Orc-Grunt', 'Dunkelport-Wache', 'Outland-Raider', 'Blutfaust-Legionär', 'Schattenmond-Akolyth', 'Wüstenräuber', 'Portal-Schmuggler'],
             eliteNames: ['Kriegshäuptling der Blutfaust', 'Hüter des Dunklen Portals', 'Outland-Kommandant'],
             banter: ['Der Boden bebt. Etwas Altes wacht hier.', 'Für Azeroth! Für den nächsten Schritt.', 'Das Portal flüstert deinen Namen.']
+        },
+        // S02 Zul'Farrak (Nutzer 13./14.12.2026): eigene Kartenform "stations" (roguelike.js genStationMap): Boss in der Mitte, 5 Stationen
+        // (Anführer), je 2 Wege aus 2 Knoten; nach 3 Siegen folgt zwingend der Boss. wip: noch nicht im Szenariopool (R.planScenarios),
+        // bis Ritualzähler, Anführer, Gegnerdecks und Ereignisse stehen.
+        {
+            id: 'S02', name: "Zul'Farrak", short: 'Tanaris', color: '#d9a441', layout: 'stations', wip: true,
+            bg: "Zy'lah Manslayer.webp", battleBg: ["Zy'lah Manslayer.webp"],
+            sets: [], setNames: [],
+            blurb: 'Das Opfer auf der Pyramide',
+            story: "Tief in der Wüste von Tanaris liegt die Trollstadt Zul'Farrak. Auf den Stufen ihrer großen Pyramide hält der Sandwüter-Stamm Gefangene in Käfigen. Ihr Anführer Ukorz Sandwüter will mit ihrem Blut Gahz'rilla erwecken, die gewaltige Hydra aus dem heiligen Teich der Stadt. Jedes Opfer bringt das Ritual näher an sein Ziel. Fünf Anführer des Stammes bewachen die Wege zur Pyramide, und jeder von ihnen leiht Ukorz seine Macht, solange er lebt. Für alle fünf fehlt dir die Zeit. Besiege drei von ihnen, dann musst du dich Ukorz stellen, bevor das Ritual vollendet ist.",
+            outro: "Ukorz fällt auf den Stufen der Pyramide, und mit ihm erlischt das Ritual. Das Wasser im heiligen Teich kommt zur Ruhe. Du öffnest die Käfige, und die Gefangenen fliehen hinaus in die Wüste. Hinter euch verstummen die Trommeln von Zul'Farrak.",
+            boss: {
+                hero: 19020, name: 'Ukorz Sandwüter', cls: 'Death Knight', faction: 'Horde', talent: undefined,
+                gold: 130, gahz: true,                                                          // Bossfähigkeit Gahz'rilla (R.gahzTry)
+                blurb: 'Trolle des Sandwüter-Stammes: Opferrituale und die Macht der überlebenden Anführer.',
+                quote: 'Euer Blut weckt Gahz\'rilla!'
+            },
+            enemies: [{ cls: 'Warrior', hero: 2013 }]
         }
     ];
+    R.isStations = sid => R.scen(sid).layout === 'stations';
+    // Stationskarte (S02): Siege bis zum Boss, Aufgeben höchstens so oft, dass noch genug Stationen bleiben
+    R.ST_COUNT = 5;
+    R.ST_WINS = 3;
+    R.ST_SURRENDER_MAX = R.ST_COUNT - R.ST_WINS;
+    // Ritualzähler (S02, Nutzer 14.12.2026): Wert im Run (run.ritual), im Kampf s.rl.ritual (null = kein Ritual-Szenario).
+    // Zu Beginn des 5./8./11. Gegnerzugs +1 (Boss weiter 14, 17 …). In seinem Zug mit derselben Nummer kann der Spieler das Ritual
+    // stören: Held erschöpfen und (Zug − 1) zahlen, dann bleibt das +1 aus. s.rl.tn zählt die Züge je Spieler (der Spieler beginnt mit Zug 1).
+    R.ritualTurn = (s, n) => (n === 3 && R.leaderOn(s, 'sezz')) || (n >= 5 && (n - 5) % 3 === 0 && (n <= 11 || !!(s && s.rl && s.rl.boss)));
+    // Anführer der Stationen (S02, Nutzer 14.12.2026): jede Station hat einen; seine Fähigkeit gilt in ihrem Kampf und im Bosskampf,
+    // solange er lebt (Station nicht besiegt – gesperrte zählen als lebend). Im Kampf: s.rl.leaders = [id …].
+    R.LEADERS = [
+        { id: 'henker', name: 'Sandwüter-Henker', ab: 'Berserking', text: 'Trolle des Gegners haben Berserking (+1 ANG für jeden Schaden auf ihnen).' },
+        { id: 'antusul', name: "Antu'sul", ab: 'Schlangenruf', text: 'Zu Beginn seines Zuges kommt eine Schlange 1/1 in seine Gruppe.' },
+        { id: 'velratha', name: 'Hydromantin Velratha', ab: 'Heilende Wasser', text: 'Trolle des Gegners haben Mend 1.' },
+        { id: 'duene', name: 'Dünenräuber', ab: 'Sturmlauf', text: 'Der erste Troll, der in einem Zug in seine Gruppe kommt, hat Ferocity.' },
+        { id: 'nekrum', name: 'Nekrum', ab: 'Leichenfresser', text: 'Wird ein Verbündeter des Spielers zerstört, erhält ein Troll des Gegners dauerhaft +1/+1.' },
+        { id: 'sezz', name: "Schattenpriester Sezz'ziz", ab: 'Früheres Ritual', text: "Das erste Opfer kommt schon im 3. Gegnerzug. Psychischer Schrei: Stört der Spieler ein Ritual, muss er eine eigene Fähigkeit, Ausrüstung oder einen Verbündeten im Spiel auf die Hand nehmen (Sezz'ziz wählt)." },
+        { id: 'zumrah', name: "Hexendoktor Zum'rah", ab: 'Untotenträger', elite: true, text: 'Wird ein Troll des Gegners zerstört, kommt er einmal als Untoter zurück ins Spiel, mit Schaden in Höhe seines aufgedruckten Lebens − 1 (nicht bei Tokens).' },
+        { id: 'theka', name: 'Theka die Märtyrerin', ab: 'Hardiness', elite: true, text: 'Trolle des Gegners haben Hardiness (verhindere 1 von jedem Schaden, der ihnen zugefügt würde).' },
+        { id: 'ruuzlu', name: 'Ruuzlu', ab: 'Unantastbar', elite: true, text: 'Trolle des Gegners haben +1 ANG und können nicht von Fähigkeiten des Spielers als Ziel gewählt werden.' },
+    ];
+    R.leader = id => R.LEADERS.find(l => l.id === id) || null;
+    R.leaderOn = (s, id) => !!(s && s.rl && s.rl.leaders && s.rl.leaders.includes(id));
+    // Anführer auf die Stationen verteilen: normale Stationen aus den normalen, Elite-Stationen aus den Elite-Anführern (ohne Wiederholung)
+    R.assignLeaders = function (stations) {
+        const pool = { fight: R.shuffle(R.LEADERS.filter(l => !l.elite).map(l => l.id)), elite: R.shuffle(R.LEADERS.filter(l => l.elite).map(l => l.id)) };
+        for (const n of stations) n.leader = (pool[n.type === 'elite' ? 'elite' : 'fight']).shift() || null;
+    };
+    const foeTroll = (s, c) => !!c && isAllyLike(c) && ctrlOf(s, c) === 2 && hasType(c, 'Troll');
+    R.installLeaderHooks = function () {
+        const on = (s, id) => R.leaderOn(s, id);
+        // Henker: Berserking; Ruuzlu: +1 ANG; Nekrum: +1/+1 je Leichenfresser-Marke
+        STAT_MODS.push((s, c, st) => {
+            if (!s || !s.rl || !s.rl.leaders || !c) return 0;
+            let n = 0;
+            if (st === 'atk' && foeTroll(s, c)) { if (on(s, 'henker')) n += c.damage || 0; if (on(s, 'ruuzlu')) n += 1; }
+            if ((st === 'atk' || st === 'hp') && c.tm && c.tm.length) n += c.tm.filter(m => m.k === 'rlNek').length;
+            return n;
+        });
+        // Velratha: Mend 1
+        MEND_EXTRA.push((s, c) => on(s, 'velratha') && foeTroll(s, c) ? 1 : 0);
+        // Theka: Hardiness
+        DMG_PREVENT_N.push((s, t, tpid, src, o, amt) => on(s, 'theka') && foeTroll(s, t) ? Math.min(1, amt) : 0);
+        // Ruuzlu: nicht Ziel von Fähigkeiten des Spielers
+        UNTARGET_BY.push((s, c, byPid, card) => on(s, 'ruuzlu') && byPid === 1 && !!card && card.type === 'Ability' && foeTroll(s, c));
+        // Dünenräuber: der erste Troll, der in einem Zug in die Gruppe kommt, hat Ferocity
+        KW_GAIN.push((s, c, k) => k === 'ferocity' && !!c && on(s, 'duene') && s.rl.dueU === c.uid && s.rl.dueT === s.turn);
+        onEvt('allyEnters', (s, d) => {
+            if (!on(s, 'duene') || !d || d.pid !== 2 || s.rl.dueT === s.turn) return;
+            const c = findCharacter(s, d.uid); if (!foeTroll(s, c)) return;
+            s.rl.dueT = s.turn; s.rl.dueU = c.uid;
+        });
+        // Antu'sul: Schlange zu Beginn seines Zuges
+        onEvt('startOfTurn', (s, d) => { if (on(s, 'antusul') && d && d.pid === 2 && !s.gameOver) pushTrig(s, 2, 9601, [{ op: 'call', k: 'E:rlSnake', a: {} }]); });
+        EK.rlSnake = s => { if (!s.gameOver) { L(s, tr`✦ Schlangenruf: Eine Schlange schlängelt sich in die Gruppe.`, '', 2); makeToken(s, 9601, 2); } };
+        onEvt('died', (s, d) => {
+            if (!s || !s.rl || !s.rl.leaders || !d || !d.snap || s.gameOver) return;
+            const sn = d.snap, ally = sn.type === 'Ally' || !!CARDS[sn.id] && isAllyLike(CARDS[sn.id]);
+            // Nekrum: Verbündeter des Spielers zerstört → ein Troll des Gegners +1/+1 (der stärkste)
+            if (on(s, 'nekrum') && ally && sn.wasCtrl === 1) {
+                const t = getPlayer(s, 2).allies.filter(c => foeTroll(s, c)).sort((a, b) => (atkOf(s, b, {}) + hpOf(s, b)) - (atkOf(s, a, {}) + hpOf(s, a)))[0];
+                if (t) { addTM(t, { k: 'rlNek' }); L(s, tr`✦ Leichenfresser: ${t.name} erhält +1/+1.`, '', 2); }
+            }
+            // Zum'rah: zerstörter Troll kommt einmal zurück (nicht Tokens, nicht schon zurückgekehrte)
+            if (on(s, 'zumrah') && ally && sn.wasCtrl === 2 && sn.owner === 2 && !sn.isToken && sn.dest === 'graveyard'
+                && hasType(CARDS[sn.id] || {}, 'Troll') && !(sn.tm || []).some(m => m.k === 'rlZum'))
+                pushTrig(s, 2, sn.id, [{ op: 'call', k: 'E:rlZum', a: { uid: sn.uid } }]);
+        });
+        EK.rlZum = (s, a) => {
+            const p = getPlayer(s, 2), i = p.graveyard.findIndex(c => c.uid === a.uid); if (i < 0 || s.gameOver) return;
+            const c = p.graveyard.splice(i, 1)[0];
+            addTM(c, { k: 'rlZum' }); addTM(c, { k: 'addType', t: 'Undead' });
+            L(s, tr`✦ Untotenträger: ${c.name} erhebt sich als Untoter.`, 'log-hit', 2);
+            putIntoPlay(s, c, 2, { damage: Math.max(0, ((CARDS[c.id] || {}).hp || 1) - 1) });
+        };
+    };
+    // Sezz'ziz – Psychischer Schrei: nach dem Stören nimmt der Spieler eine eigene Karte im Spiel auf die Hand; Sezz'ziz wählt die teuerste,
+    // ein Token nur, wenn sonst nichts da ist (Tokens hören auf der Hand auf zu existieren)
+    R.psychicScream = function (s) {
+        const p = getPlayer(s, 1);
+        const all = [...p.allies, ...p.hero.weapons, ...p.hero.armors, ...p.ongoing].filter(c => c && findCharacter(s, c.uid));
+        if (!all.length) return null;
+        const pick = all.slice().sort((a, b) => (!!a.isToken - !!b.isToken) || ((b.cost || 0) - (a.cost || 0)))[0];
+        L(s, tr`✦ Psychischer Schrei: ${pick.name} muss zurück auf die Hand.`, 'log-hit', 2);
+        bounce(s, pick);
+        return pick;
+    };
+    R.ritualOn = s => !!(s && s.rl && s.rl.ritual != null);
+    R.ritualTn = (s, pid) => ((s.rl.tn || {})[pid]) || 0;
+    // Nächster Gegnerzug mit Opfer (null: in diesem Kampf keines mehr)
+    R.ritualNext = s => { for (let n = R.ritualTn(s, 2) + 1; n <= 60; n++) { if (R.ritualTurn(s, n)) return n; if (n > 11 && !s.rl.boss) return null; } return null; };
+    R.ritualPrice = s => R.ritualTn(s, 1) - 1;
+    // true oder Grund, warum der Spieler das Ritual jetzt nicht stören kann; null: in diesem Zug gar nicht möglich
+    R.ritualCanStop = function (s) {
+        if (!R.ritualOn(s) || s.activePlayer !== 1) return null;
+        const n = R.ritualTn(s, 1);
+        if (!R.ritualTurn(s, n)) return null;
+        if ((s.rl.ritualStop || {})[n]) return tr('Das Ritual ist in diesem Zug schon gestört.');
+        if (!R.canUsePotion(s)) return tr('Nur in deinem Zug, wenn nichts auf der Kette liegt.');
+        const p = getPlayer(s, 1);
+        if (p.hero.exhausted) return tr('Dein Held ist erschöpft.');
+        if (getReadyRes(p) < n - 1) return tr`Du brauchst ${n - 1} bereite Ressourcen.`;
+        return true;
+    };
+    R.ritualStop = function (s) {
+        if (R.ritualCanStop(s) !== true) return false;
+        const n = R.ritualTn(s, 1), p = getPlayer(s, 1);
+        if (!payRes(p, n - 1)) return false;
+        exhaust(s, p.hero);
+        (s.rl.ritualStop || (s.rl.ritualStop = {}))[n] = true;
+        L(s, tr`⛧ Du störst das Ritual: Im nächsten Gegnerzug bleibt das Opfer aus.`, '', 1);
+        if (R.leaderOn(s, 'sezz')) s.rl.scream = R.psychicScream(s) ? s.turn : null;
+        return true;
+    };
+    // Gahz'rilla (S02-Boss, Nutzer 14.12.2026): nur der Boss des Akts (boss.gahz) kann die echte Karte 25015 beschwören, einmal pro Kampf,
+    // in seinem Zug, sobald er die Kosten nach dem aktuellen Ritualzähler zahlen kann: 0–2 gar nicht, 3–5 (9), 6–8 (7), ab 9 (5).
+    // Sie hat zusätzlich Will of the Forsaken (dauerhaft, nur sie selbst – die Hydren nicht).
+    R.GAHZ_ID = 25015;
+    R.gahzOn = s => R.ritualOn(s) && !!s.rl.boss && !!(R.scen(s.rl.scen).boss || {}).gahz;
+    R.gahzCost = s => { const r = s.rl.ritual || 0; return r < 3 ? null : r < 6 ? 9 : r < 9 ? 7 : 5; };
+    R.gahzTry = function (s) {
+        if (!R.gahzOn(s) || s.rl.gahzDone || s.gameOver || s.activePlayer !== 2 || s.phase !== 'main') return false;
+        if (s.pending || (s.chain && s.chain.length) || s.battle || (s.waitTrig && s.waitTrig.length)) return false;
+        const cost = R.gahzCost(s), p = getPlayer(s, 2);
+        if (cost == null || !CARDS[R.GAHZ_ID] || getReadyRes(p) < cost || !payRes(p, cost)) return false;
+        s.rl.gahzDone = true;
+        const c = makeCardInst(R.GAHZ_ID, false, 2);
+        addTM(c, { k: 'forsaken' });
+        L(s, tr`🐉 Ukorz zahlt (${cost}) und beschwört Gahz'rilla aus dem heiligen Teich!`, 'log-hit', 2);
+        putIntoPlay(s, c, 2);
+        return true;
+    };
+    R.installRitualHooks = function () {
+        onEvt('startOfTurn', (s, d) => {
+            if (!R.ritualOn(s) || !d) return;
+            const tn = s.rl.tn || (s.rl.tn = { 1: 1, 2: 0 });
+            tn[d.pid] = (tn[d.pid] || 0) + 1;
+            if (d.pid !== 2 || !R.ritualTurn(s, tn[2])) return;
+            if ((s.rl.ritualStop || {})[tn[2]]) { L(s, tr('⛧ Das Ritual ist gestört: kein Opfer in diesem Zug.'), '', 2); return; }
+            s.rl.ritual++;
+            L(s, tr`⛧ Opferritual: Der Ritualzähler steigt auf ${s.rl.ritual}.`, 'log-hit', 2);
+        });
+    };
     R.FINALES = [];
-    // Aufgeben (Nutzer 07.12.2026): zurück zum Knoten, von dem man kam (kein Fortschritt, keine Belohnung), kostet 20 % der
-    // maximalen Leben (aufgerundet), höchstens 3x pro Run (über alle Akte), beim Boss nicht möglich.
+    // Aufgeben (Nutzer 07.12.2026): zurück zum Knoten, von dem man kam (kein Fortschritt, keine Belohnung), höchstens 3x pro Run
+    // (über alle Akte), beim Boss nicht möglich. Kosten seit 09.12.2026: 2 zufällige Flüche ins Deck (statt −20 % maximales Leben).
     R.SURRENDER_MAX = 3;
-    R.surrenderCost = maxHp => Math.ceil((maxHp || 0) / 5);
-    R.canSurrender = (run, enemy) => !!run && !(enemy && enemy.isBoss) && (run.surrenders || 0) < R.SURRENDER_MAX;
+    R.SURRENDER_CURSES = 2;
+    R.canSurrender = (run, enemy, station) => !!run && !(enemy && enemy.isBoss) && (station
+        // Station (S02, Nutzer 14.12.2026): statt Flüchen +1 Ritualzähler, die Station bleibt gesperrt; eigenes Limit je Akt, nicht das Run-Limit
+        ? ((run.st && run.st.blocked) || []).length < R.ST_SURRENDER_MAX
+        : (run.surrenders || 0) < R.SURRENDER_MAX);
+
+    // ---------------------------------------------------------------- Flüche (Nutzer 09.12.2026)
+    // Eigene Karten nur fürs Spielerdeck im Roguelike (kommen über Ereignisse und Aufgeben). Für alle gilt: nicht als Ressource
+    // legbar (noResource, engine.js) und beim Abwerfen auf die maximale Handgröße (CR 415.4b) nicht abwerfbar (noHandDiscard).
+    // Ausspielkosten nur bei Flüchen, die auf der Hand schaden; ausgespielt sind sie nur für diesen Kampf weg (Friedhof) –
+    // dauerhaft loswerden nur beim Händler, am Lagerfeuer oder über Ereignisse. isToken: außerhalb des Roguelike unsichtbar
+    // (Deckbau, Booster, Pools, Kartentests).
+    const CURSE_RULE = "Curse. Can't be placed as a resource. Can't be discarded due to maximum hand size.";
+    R.CURSES = [
+        { id: 'RLCURSE_burden', name: 'Burden', cost: 0, unplayable: true, text: CURSE_RULE + " This card can't be played." },
+        { id: 'RLCURSE_guilt', name: "Survivor's Guilt", cost: 2, text: CURSE_RULE + ' At the start of your turn, if this card is in your hand, your hero takes 2 damage.' },
+        { id: 'RLCURSE_whispers', name: 'Whispering Voices', cost: 1, text: CURSE_RULE + ' At the end of your turn, if this card is in your hand, discard another random card.' },
+        { id: 'RLCURSE_betrayal', name: 'Betrayal', cost: 2, text: CURSE_RULE + " While this card is in your hand, your hero doesn't ready." },
+        { id: 'RLCURSE_fever', name: 'Swamp Fever', cost: 2, text: CURSE_RULE + ' While this card is in your hand, the first card you play each turn costs (1) more.' }
+    ];
+    for (const c of R.CURSES) {
+        CARDS[c.id] = { id: c.id, name: c.name, type: 'Ability', cost: c.cost, text: c.text, typeLine: 'Ability—Curse', subtypes: ['Curse'],
+            rlCurse: true, isToken: true, noResource: true, noHandDiscard: true, allowedClasses: [], allowedFactions: [], rarity: 'Common' };
+        FX[c.id] = c.unplayable ? { canPlay: () => tr('Dieser Fluch kann nicht gespielt werden.'), resolve: () => { } } : { resolve: () => { } };
+    }
+    R.isCurse = id => !!(CARDS[id] && CARDS[id].rlCurse);
+    R.randomCurse = () => R.pick(R.CURSES).id;
+    const curseIn = (p, id) => p.hand.filter(c => c.id === id);
+    FX.RLCURSE_guilt.k = { go: (s, a) => { const p = getPlayer(s, a.pid); for (const c of curseIn(p, 'RLCURSE_guilt')) { L(s, tr`☠ ${c.name}: 2 Schaden an deinem Helden.`, '', p.id); dealDamage(s, { src: p.hero.uid, tgt: p.hero.uid, amt: 2, sp: p.id }); } } };
+    FX.RLCURSE_whispers.k = { go: (s, a) => { const p = getPlayer(s, a.pid);
+        for (const w of curseIn(p, 'RLCURSE_whispers')) { if (!p.hand.includes(w)) continue; const other = p.hand.filter(c => c !== w); if (!other.length) continue;
+            const c = R.pick(other); L(s, tr`☠ ${w.name}: ${c.name} wird abgeworfen.`, '', p.id); EK.discardDo(s, {}, c.uid); } } };
+    // Hooks (einmalig, R.installHooks): Zugbeginn/Zugende, Bereitmachen des Helden, Kosten der ersten Karte
+    R.installCurseHooks = function () {
+        onEvt('startOfTurn', (s, d) => { if (s.rl && d && curseIn(getPlayer(s, d.pid), 'RLCURSE_guilt').length) trig(s, { id: 'RLCURSE_guilt', k: 'go', a: { pid: d.pid } }); });
+        onEvt('endOfTurn', (s, d) => { if (s.rl && d && curseIn(getPlayer(s, d.pid), 'RLCURSE_whispers').length) trig(s, { id: 'RLCURSE_whispers', k: 'go', a: { pid: d.pid } }); });
+        onEvt('cardPlayed', (s, d) => { if (s.rl && d) (s.rl.played1 || (s.rl.played1 = {}))[d.pid] = s.turn; });
+        READY_BLOCK.push((s, c) => !!(s.rl && c && c.type === 'Hero' && curseIn(getPlayer(s, ctrlOf(s, c)), 'RLCURSE_betrayal').length));
+        COST_MODS.push((s, pid, card) => {
+            if (!s.rl || (s.rl.played1 || {})[pid] === s.turn) return 0;
+            return curseIn(getPlayer(s, pid), 'RLCURSE_fever').length;
+        });
+    };
     // Szenarien eines Runs: bis zu 3 verschiedene aus dem Szenariopool (Akt 1–3), dahinter 1 aus dem Finale-Pool (Akt 4)
     R.planScenarios = function () {
-        const list = R.shuffle(R.SCENARIOS.map(x => x.id)).slice(0, 3);
+        const list = R.shuffle(R.SCENARIOS.filter(x => !x.wip).map(x => x.id)).slice(0, 3);
         if (R.FINALES.length) list.push(R.pick(R.FINALES).id);
         return list;
     };
@@ -125,6 +328,10 @@
 
     // ---------------------------------------------------------------- Kartenpool
     R.CARD_CACHE = {};
+    // Karten, die es im Roguelike gar nicht gibt – weder für den Spieler noch für Gegner
+    // (Barak the Shamed war hier seit 08.12.2026; Nutzer 10.12.2026: wieder im Spieler- und Gegnerpool)
+    R.RL_EXCLUDE = new Set([]);
+    R.ENEMY_EXCLUDE = new Set([]);                                                             // nur für Gegner gesperrte Karten
     R.isPoolCard = function (cd) {
         if (!cd || !cd.id || typeof cd.id !== 'number') return false;
         if (!['Ally', 'Ability', 'Weapon', 'Armor', 'Item', 'Quest', 'Location', 'Master Hero'].includes(cd.type)) return false;   // Master-Helden: Deckkarten (CR 301.4)
@@ -138,6 +345,7 @@
         if (cd.rarity === 'Hero') return false;
         if (cd.text && /Deckbuilding:/i.test(cd.text)) return false;
         if (cd.noRoguelike) return false;
+        if (R.RL_EXCLUDE.has(cd.id)) return false;
         return true;
     };
     // cls = englischer Klassenname (z. B. "Warrior"). act = 1..4; ohne act = alle Akte.
@@ -182,11 +390,14 @@
     // Spielerpool (Nutzer 02.12.2026): Block 1 (1–3), Block 2 (6–8), Drums (9), Death Knight Starter Set (20) und die für Spieler
     // offiziellen Karten des Black Temple Raid (33: Fel Geyser, Charming Courtesan …). Dazu R.RAID_SETS (Schatzkarten).
     // Master-Helden sind spielbare Deckkarten (CR 301.4) und gehören zum Pool – nur Illidan Stormrage nicht für den Spieler.
-    R.PLAYER_SETS = [1, 2, 3, 6, 7, 8, 9, 20, 33];
+    // Nutzer 10.12.2026: dazu Drums of War Crafted (21) und Burning Crusade Crafted (22)
+    R.PLAYER_SETS = [1, 2, 3, 6, 7, 8, 9, 20, 21, 22, 33];
     R.PLAYER_EXCLUDE = new Set([3301]);
     // Raid-Sets (Treasure): Onyxia's Lair 4, Molten Core 5, Magtheridon's Lair 16, Black Temple 17, Naxxramas 18, Icecrown Citadel 19 –
     // gehören zum Kartenpool von Spieler und Gegnern (Nutzer 02.12.2026)
     R.RAID_SETS = [4, 5, 16, 17, 18, 19];
+    // Für den Spieler ohne Icecrown Citadel (19, schon vom neuen Hersteller Cryptozoic – Nutzer 09.12.2026); Gegner behalten alle Raid-Sets
+    R.PLAYER_RAID_SETS = R.RAID_SETS.filter(st => st !== 19);
     // Nutzer 02.12.2026: Todesritter-Verbündete aus dem Death Knight Starter Set (20) und Block 4 (Scourgewar 12, Wrathgate 13,
     // Icecrown 14) gehören zur allgemeinen Verbündeten-Auswahl des Spielers (jede Klasse, Fraktionsregeln wie sonst).
     R.DK_ALLY_SETS = [12, 13, 14, 20];
@@ -195,13 +406,15 @@
     const isDkAlly = cd => cd.type === 'Ally' && (cd.allyClass === 'Death Knight' || (cd.allyTypes || []).includes('Death Knight'));
     R.poolFor = function (cls, faction, act, opts = {}) {
         // Spieler: PLAYER_SETS + Raid-Schatzkarten. Gegner dürfen ALLE Karten haben (Nutzer 02.12.2026) – kein Set-Filter.
-        const sets = opts.enemy ? null : new Set(R.PLAYER_SETS.concat(R.RAID_SETS));
+        const sets = opts.enemy ? null : new Set(R.PLAYER_SETS.concat(R.PLAYER_RAID_SETS));
         const talent = opts.talent !== undefined ? opts.talent : null;
         const key = (opts.enemy ? 'E|' : 'P|') + cls + '|' + faction + '|' + (act || 0) + '|' + (talent || '') + '|' +
             (opts.scourge ? 's' : '') + (opts.traitorCards ? 't' : '') + '|' + (opts.heroId || 0);
         if (R.CARD_CACHE[key]) return R.CARD_CACHE[key];
+        // Berufe des Helden (typeLine) für "<Beruf> Hero Required" (Crafted-Karten, engine.js cardMatchesPlayer/profsOf)
+        const realHero = opts.heroId && CARDS[opts.heroId];
         const hero = {
-            id: opts.heroId || -1, class: cls, faction, talent,
+            id: opts.heroId || -1, class: cls, faction, talent, type: 'Hero', typeLine: realHero ? realHero.typeLine || '' : '',
             scourge: !!opts.scourge, traitorCards: !!opts.traitorCards, race: opts.race || null
         };
         const fake = { hero, faction, className: cls };
@@ -221,6 +434,7 @@
             const dkAlly = !opts.enemy && R.DK_ALLY_SETS.includes(st) && isDkAlly(cd);
             if (sets && !sets.has(st) && !dkClassCard && !dkAlly) continue;
             if (!opts.enemy && R.PLAYER_EXCLUDE.has(id)) continue;                       // Nutzer 02.12.2026: Illidan (Master-Held) nicht für den Spieler
+            if (opts.enemy && R.ENEMY_EXCLUDE.has(id)) continue;
             let ok = false;
             try { ok = cardMatchesPlayer(cd, fake) && talentReqOk(cd, hero) && R.weaponFitsStyle(cd, cls, talent); } catch (e) { ok = false; }
             if (ok) out.push(cd);
@@ -412,7 +626,8 @@
     // → Paket → Quest-Runde → Paket → seltene Einzelkarte → Paket = 26 Karten, davon genau 6 Quests. Jedes Paket höchstens zweimal angeboten.
     // Held 3 + 7 Pakete à 3 + 2 Quest-Runden à 3 (6 Quests) + 4 seltene Einzelkarten = 34 Karten. Vorher 26: langsame Decks
     // zogen ihr Deck nach ~15 Zügen leer und verloren in Führung (CR 410.6b), die Gegner-Decks haben 28–38 Karten.
-    R.DRAFT_STEPS = ['hero', 'pack', 'quest', 'pack', 'rare', 'pack', 'pack', 'quest', 'rare', 'pack', 'rare', 'pack', 'pack', 'rare'];
+    // Nutzer 09.12.2026: erst der Held (ohne Karten), dann das erste Artefakt (roguelike.js), dann die 3 Startkarten des Helden ('start')
+    R.DRAFT_STEPS = ['hero', 'start', 'pack', 'quest', 'pack', 'rare', 'pack', 'pack', 'quest', 'rare', 'pack', 'rare', 'pack', 'pack', 'rare'];
     R.DRAFT_SIZE = 34;
     R.REWARD_OFFER = 5; R.REWARD_PICKS = 2;          // Beute nach Kampf/Elite: 2 aus 5 (vorher 1 aus 3)
     R.REWARD_SKIP_GOLD = 8;                          // Gold je nicht genommener Beute-Karte
@@ -422,6 +637,41 @@
     R.BOSS_SKIP_GOLD = 50;                           // Boss-Beute überspringen (Nutzer 05.12.2026)
     // Feste Seltenheitsverteilung (Nutzer 05.12.2026, ausgelegt auf ~6 Kämpfe pro Akt); Elite: mindestens 1 Rare,
     // wer keine Rare nimmt, erhält 20 Gold
+    // Karte entfernen (Nutzer 12.12.2026): Händler 25 Gold in Akt 1, je weiterem Akt +10; Ereignis 10 Gold günstiger als der Händler.
+    // Lagerfeuer bleibt kostenlos. act = Stelle des Akts im Run.
+    R.removeCost = function (run, kind) {
+        const shop = 25 + 10 * Math.max(0, ((run && run.act) || 1) - 1);
+        return kind === 'event' ? shop - 10 : Math.round(shop * ((run && run.priceMod) || 1));
+    };
+    // Händler-Sortiment (Nutzer 12.12.2026): 10 Karten, 5 Artefakte, 5 Tränke. Goblin Ledger: ein zufälliger Trank kostenlos,
+    // mindestens 2 seltene oder legendäre Artefakte (Stufe 3–4) und mindestens 3 Rare/Epic-Karten.
+    R.SHOP_N = { cards: 10, arts: 5, pots: 5 };
+    R.shopStock = function (run) {
+        const ledger = (run.artifacts || []).includes('goldgier');
+        let cards = R.rewardCards(run, R.SHOP_N.cards, { dist: R.REWARD_DIST.shop });
+        let arts = R.availableArtifacts(run, R.SHOP_N.arts);
+        const pots = Array.from({ length: R.SHOP_N.pots }, () => R.randomPotion());
+        let freePot = -1;
+        if (ledger) {
+            const hiCard = id => ['Rare', 'Epic'].includes(R.rarityOf(id));
+            const needC = 3 - cards.filter(hiCard).length;
+            if (needC > 0) {
+                const base = new Set(cards.map(id => R.baseIdOf(id)));
+                const more = R.rewardCards(run, needC + 6, { quota: { Rare: needC + 4, Epic: 2 } }).filter(id => hiCard(id) && !base.has(R.baseIdOf(id)));
+                for (let i = cards.length - 1, k = 0; i >= 0 && k < needC && k < more.length; i--) if (!hiCard(cards[i])) cards[i] = more[k++];
+            }
+            const hiArt = id => { const a = R.art(id); return !!a && (a.tier || 0) >= 3; };
+            const needA = 2 - arts.filter(hiArt).length;
+            if (needA > 0) {
+                const more = R.availableArtifacts(run, 20, { minRarity: 'rare', legendaryChance: 0.3 }).filter(id => hiArt(id) && !arts.includes(id));
+                let k = 0;
+                for (let i = arts.length - 1; i >= 0 && k < needA && k < more.length; i--) if (!hiArt(arts[i])) arts[i] = more[k++];
+                while (k < needA && k < more.length && arts.length < R.SHOP_N.arts) arts.push(more[k++]);
+            }
+            freePot = Math.floor(Math.random() * pots.length);
+        }
+        return { cards, arts, pots, freePot };
+    };
     R.REWARD_DIST = {
         normal: { Common: 56, Uncommon: 37, Rare: 5, Epic: 2 },
         elite: { Common: 38, Uncommon: 38, Rare: 17, Epic: 7 },
@@ -530,10 +780,94 @@
         const trees = {};
         for (const h of Object.values(CARDS)) if (h.type === 'Hero' && h.class && h.talent && h.talent !== 'Traitor') (trees[h.class] = trees[h.class] || new Set()).add(h.talent);
         for (const cls of Object.keys(trees)) for (const t of trees[cls])
-            R.DRAFT_THEMES.push({ id: 'tree_' + cls + '_' + t, name: t, desc: 'Karten aus diesem Talentbaum.', cls: [cls], core: cd => cd.school === t && (cd.allowedClasses || []).includes(cls) });
+            R.DRAFT_THEMES.push({ id: 'tree_' + cls + '_' + t, name: t, desc: 'Fähigkeiten dieser Spezialisierung und passende Ausrüstung.', cls: [cls], core: cd => cd.school === t && (cd.allowedClasses || []).includes(cls) });
     }
-    const DRAFT_GENERIC = new Set(['draw', 'heal', 'cc', 'removal', 'burn', 'aoe', 'tricks', 'weapons', 'armor', 'items', 'cheap', 'big', 'ongoing', 'discard', 'tokens']);
-    const DRAFT_GEAR = new Set(['weapons', 'armor', 'items']);
+    // Duo-Themen (Nutzer 09.12.2026): je Völker-/Klassen-Duo-Artefakt ein Paket aus 3 passenden Verbündeten. Wer das Artefakt hat,
+    // bekommt das Thema garantiert 2-mal angeboten, danach häufiger (R.draftPackOffers, draft.arts).
+    R.DUO_THEMES = [
+        ['race_ne_dr', 'Nachtelfen & Draenei', 'Alliance'], ['race_hu_dr', 'Menschen & Draenei', 'Alliance'], ['race_dw_gn', 'Zwerge & Gnome', 'Alliance'],
+        ['race_or_ta', 'Orcs & Tauren', 'Horde'], ['race_or_tr', 'Orcs & Trolle', 'Horde'], ['race_ud_be', 'Untote & Blutelfen', 'Horde'],
+        ['cls_pa_pr', 'Paladine & Priester'], ['cls_ma_wl', 'Magier & Hexenmeister'], ['cls_sh_dr', 'Schamanen & Druiden'],
+        ['cls_wa_dk', 'Krieger & Todesritter'], ['cls_hu_ro', 'Jäger & Schurken']
+    ];
+    R.DUO_FACTION = {};
+    R.DUO_CLASSES = { cls_pa_pr: ['Paladin', 'Priest'], cls_ma_wl: ['Mage', 'Warlock'], cls_sh_dr: ['Shaman', 'Druid'], cls_wa_dk: ['Warrior', 'Death Knight'], cls_hu_ro: ['Hunter', 'Rogue'] };
+    for (const [art, name, fac] of R.DUO_THEMES) {
+        if (fac) R.DUO_FACTION[art] = fac;
+        R.DRAFT_THEMES.push({ id: 'duo_' + art, duo: art, name, desc: art.indexOf('race_') === 0 ? 'Verbündete beider Völker.' : 'Verbündete beider Klassen.', fac,
+            core: cd => dAlly(cd) && !!(R.ART_NEED && R.ART_NEED[art] && R.ART_NEED[art](cd)) });
+    }
+    // Ausrüstungs-Themen (Nutzer 10.12.2026): neben Waffen/Rüstung/Items ein gemischtes Paket und zwei Pakete „Ausrüstung + Karten, die sie nutzen“
+    R.DRAFT_THEMES.push(
+        { id: 'gear_kit', name: 'Kriegsausrüstung', desc: 'Eine Waffe, eine Rüstung und ein Item.', core: cd => cd.type === 'Weapon' || cd.type === 'Armor' || cd.type === 'Item', kit: true },
+        { id: 'weapon_tech', name: 'Waffe und Technik', desc: 'Karten, die mit Waffen arbeiten, und eine Waffe dazu.', core: cd => cd.type !== 'Weapon' && cd.type !== 'Quest' && dHas(cd, /\bweapons?\b|\bstrike\b/i), support: cd => cd.type === 'Weapon' },
+        { id: 'armored', name: 'Gut gerüstet', desc: 'Karten, die mit Rüstung arbeiten, und eine Rüstung dazu.', core: cd => cd.type !== 'Armor' && cd.type !== 'Quest' && dHas(cd, /\barmor\b|\[DEF\]|\bDEF\b/i), support: cd => cd.type === 'Armor' }
+    );
+    const DRAFT_GENERIC = new Set(['draw', 'heal', 'cc', 'removal', 'burn', 'aoe', 'tricks', 'cheap', 'big', 'ongoing', 'discard', 'tokens']);
+    const DRAFT_GEAR = new Set(['weapons', 'armor', 'items', 'gear_kit', 'weapon_tech', 'armored']);
+    const dGear = cd => !!cd && (cd.type === 'Weapon' || cd.type === 'Armor' || cd.type === 'Item');
+    // ---- Welche Ausrüstung passt zu welchem Helden (Nutzer 10.12.2026). Liefert einen Faktor (0 = kein Bonus, 1 = passt, 1.5 = passt besonders).
+    //  - Nahkampfwaffen mit Angriff (ATK ≥ 2 oder Text, der den Angriff erhöht): Krieger, Schurke, Todesritter (alle Specs), Paladin
+    //    Retribution, Schamane Enhancement; Jäger (alle) dazu Nahkampf, Survival besonders.
+    //  - Fernkampfwaffen: alle Jäger, Marksmanship besonders.
+    //  - Protection (Krieger, Paladin): Einhandwaffen mit Angriff oder Effekt; Zweihänder nur Greatsword of Forlorn Visions und
+    //    Plasma Rat's Hyper-Scythe, bei einem Helden mit Protector auch Hellreaver und Terokk's Quill.
+    //  - Alle anderen Specs: Waffen mit Effekt (Unterstützung), Zauberstäbe für alle, die sie tragen dürfen.
+    //  - Effekt verlangt einen Beruf des Helden ("If your hero has Enchanting"): passt besonders.
+    //  - Rüstung/Items: wenn der Text die Spielweise des Specs unterstützt (SPEC_STYLE); Protection: alle Rüstungen, Schilde besonders.
+    // Keine Karte wird nach Einschätzung ausgeschlossen – ohne Bonus bleibt sie im Pool (Nutzer 10.12.2026).
+    const dPlain = cd => dTxt(cd).replace(/\([^)]*\)/g, ' ').replace(/<p>/gi, ' ').trim();
+    const dAtkWeapon = cd => (cd.atk || 0) >= 2 || /\+\d+ ATK|\+\[?Infinity\]? ATK|ATK for each|ATK counter/i.test(dTxt(cd));
+    const dSupportWeapon = cd => !!dPlain(cd);
+    const PROT_2H = new Set(["Greatsword of Forlorn Visions", "Plasma Rat's Hyper-Scythe"]);
+    const PROT_2H_PROTECTOR = new Set(['Hellreaver', "Terokk's Quill"]);
+    const ATTACK_SPECS = { Warrior: null, Rogue: null, 'Death Knight': null, Paladin: ['Retribution'], Shaman: ['Enhancement'] };   // null = alle Specs
+    const dDmgAny = (...ss) => cd => ss.some(x => dDmg(x)(cd));
+    const dWeaponPlay = cd => dHas(cd, /\bweapons?\b|\bstrike\b|\+\d+ ATK/i);
+    const dDefense = cd => dHas(cd, /prevent|\bDEF\b|\[DEF\]|Protector/i) || cd.slot === 'Off-Hand';
+    const SPEC_STYLE = {
+        Holy: cd => dHeal(cd) || dDmg('holy')(cd), Discipline: cd => dHeal(cd) || dHas(cd, /prevent/i), Restoration: dHeal,
+        Shadow: cd => dDmg('shadow')(cd) || dHas(cd, /discards?\b/i),
+        Protection: dDefense, Retribution: cd => dWeaponPlay(cd) || dDmg('holy')(cd),
+        Arms: dWeaponPlay, Fury: dWeaponPlay, Combat: dWeaponPlay,
+        Assassination: cd => dWeaponPlay(cd) || dSub('Poison')(cd) || dHas(cd, /Poison|Stealth/), Subtlety: cd => dWeaponPlay(cd) || dKw(cd, 'Stealth'),
+        Enhancement: cd => dWeaponPlay(cd) || dDmg('nature')(cd), Elemental: dDmgAny('nature', 'fire', 'frost'),
+        Fire: dDmg('fire'), Frost: dDmg('frost'), Arcane: dDmg('arcane'),
+        Balance: dDmgAny('arcane', 'nature'), Feral: cd => dHas(cd, /\bForm\b/) || dWeaponPlay(cd),
+        Affliction: cd => dDmg('shadow')(cd) || dSub('Curse')(cd), Destruction: dDmgAny('fire', 'shadow'), Demonology: cd => dDemon(cd) || dHas(cd, /\bDemons?\b/),
+        'Beast Mastery': cd => dPet(cd) || dHas(cd, /\bPets?\b/), Marksmanship: cd => dHas(cd, /Ranged/), Survival: cd => dHas(cd, /\bTraps?\b|Ranged/),
+        Blood: cd => dHeal(cd) || dWeaponPlay(cd), Unholy: cd => dSub('Disease')(cd) || dDmg('shadow')(cd)
+    };
+    const heroProfs = hero => (typeof profsOf === 'function' ? profsOf(hero) : []);
+    const heroProtector = hero => /\bProtector\b/.test((hero && hero.text) || '') || !!(hero && hero.protector);
+    R.gearFit = function (hero) {
+        if (!hero) return () => 0;
+        const cls = hero.class, t = hero.talent, profs = heroProfs(hero);
+        const attackSpec = cls in ATTACK_SPECS && (!ATTACK_SPECS[cls] || ATTACK_SPECS[cls].includes(t));
+        const prot = t === 'Protection' && (cls === 'Warrior' || cls === 'Paladin');
+        const style = SPEC_STYLE[t] || (() => false);
+        return cd => {
+            if (!dGear(cd)) return 0;
+            if (profs.some(p => new RegExp('\\b' + p + '\\b').test(dTxt(cd)))) return 1.5;            // Effekt verlangt einen Beruf des Helden
+            if (cd.type === 'Weapon') {
+                if (cls === 'Druid' && /\bForm\b/.test(dTxt(cd))) return 1.5;                            // Braxxis: alle Druiden-Specs
+                if (prot) {
+                    if (cd.slot === 'Ranged') return 0;                                          // Nahkampf-Specs: Bonus nur für Nahkampfwaffen
+                    if (!cd.twoHanded) return (dAtkWeapon(cd) || dSupportWeapon(cd)) ? 1 : 0;
+                    return PROT_2H.has(cd.name) || (PROT_2H_PROTECTOR.has(cd.name) && heroProtector(hero)) ? 1 : 0;
+                }
+                if (cls === 'Hunter') {
+                    if (cd.slot === 'Ranged') return t === 'Marksmanship' ? 1.5 : 1;
+                    return dAtkWeapon(cd) || /Ranged weapons?/i.test(dTxt(cd)) ? (t === 'Survival' ? 1.5 : 1) : 0;
+                }
+                if (attackSpec) return cd.slot !== 'Ranged' && dAtkWeapon(cd) ? 1 : 0;
+                if (cd.wsub === 'Wand') return 1;
+                return dSupportWeapon(cd) ? 1 : 0;
+            }
+            if (prot && cd.type === 'Armor') return cd.slot === 'Off-Hand' ? 1.5 : 1;
+            return style(cd) ? 1 : 0;
+        };
+    };
     R.draftThemeById = id => R.DRAFT_THEMES.find(t => t.id === id) || null;
     // Pool des Draft-Helden (Akt 1; Todesritter mit ihren Klassenkarten, siehe poolFor)
     R.draftPool = function (heroId) {
@@ -555,9 +889,12 @@
         const cds = deck.map(id => CARDS[id]).filter(cd => cd && cd.type !== 'Quest' && cd.type !== 'Location');
         const have = [0, 0, 0, 0, 0, 0]; cds.forEach(cd => have[dBucket(cd)]++);
         const total = DRAFT_CURVE.reduce((a, b) => a + b, 0), prog = Math.min(1, (cds.length + 3) / total);
-        const allies = cds.filter(dAlly).length;
-        return { have, prog, n: cds.length, allies, allyShort: (cds.length + 3) * 0.45 - allies, allyOver: allies - (cds.length + 3) * 0.62 };
+        const allies = cds.filter(dAlly).length, gear = cds.filter(dGear).length;
+        // Ausrüstung (Nutzer 10.12.2026): Ziel 6–8 von 34 Karten, d. h. gut ein Viertel der 28 Nicht-Quest-Karten
+        return { have, prog, n: cds.length, allies, allyShort: (cds.length + 3) * 0.45 - allies, allyOver: allies - (cds.length + 3) * 0.62,
+            gear, gearShort: (cds.length + 3) * R.GEAR_SHARE[0] - gear, gearOver: gear - (cds.length + 3) * R.GEAR_SHARE[1] };
     };
+    R.GEAR_SHARE = [0.22, 0.3];
     R.draftCardWeight = function (cd, need) {
         if (!need || cd.type === 'Quest' || cd.type === 'Location') return 1;
         const b = dBucket(cd), want = DRAFT_CURVE[b] * need.prog - need.have[b];
@@ -565,6 +902,10 @@
         if (b === 5 && need.have[5] >= 3) w *= need.have[5] >= 4 ? 0.03 : 0.12;          // mehr als drei 6+-Karten nur noch selten, mehr als vier kaum (Raid-Sets bringen viele teure Karten)
         if (need.allyShort > 0.5) w *= dAlly(cd) ? 1 + Math.min(2, need.allyShort * 0.5) : 0.6;
         else if (need.allyOver > 0) w *= dAlly(cd) ? 0.6 : 1.3;
+        if (dGear(cd) && need.gearShort !== undefined) {                                   // Ausrüstungsanteil (Nutzer 10.12.2026)
+            if (need.gearShort > 0.5) w *= 1 + Math.min(2.5, need.gearShort * 0.7);
+            else if (need.gearOver > 0) w *= 0.4;
+        }
         return w;
     };
     // n verschiedene Karten aus list, gewichtet (Klassenkarten und Seltenheit), höchstens 2 Kopien im Deck.
@@ -584,31 +925,21 @@
             if (nd && cd.type !== 'Quest' && cd.type !== 'Location') {
                 nd.have[dBucket(cd)]++;
                 if (dAlly(cd)) { nd.allyShort -= 1; nd.allyOver += 1; } else { nd.allyShort += 0.45; nd.allyOver -= 0.62; }
+                if (nd.gearShort !== undefined) { const g = dGear(cd) ? 1 : 0; nd.gearShort += R.GEAR_SHARE[0] - g; nd.gearOver += g - R.GEAR_SHARE[1]; }
             }
         }
         return out;
     }
-    // Was passt zu einem Helden: Karten seines Talentbaums und Karten, die seine Flip-Kraft nutzen
-    const HERO_SYN = [
-        [/Ranged weapon/i, cd => cd.type === 'Weapon' && cd.slot === 'Ranged'],
-        [/Melee weapon|weapons? you control|with a weapon/i, cd => cd.type === 'Weapon' && cd.slot !== 'Ranged'],
-        [/\bheals?\b/i, dHeal], [/exhaust/i, cd => dHas(cd, /exhaust/i)], [/Protector/, cd => dKw(cd, 'Protector')],
-        [/can['’]t attack|can['’]t ready/i, dCC], [/\bdestroy\b/i, dRemoval], [/\bdraws?\b/i, dDraw],
-        [/fire damage/i, dDmg('fire')], [/frost damage/i, dDmg('frost')], [/shadow damage/i, dDmg('shadow')],
-        [/arcane damage/i, dDmg('arcane')], [/nature damage/i, dDmg('nature')], [/holy damage/i, dDmg('holy')],
-        [/\bPets?\b/, dPet], [/\bDemons?\b/, dDemon], [/\bTotems?\b/, cd => !!cd.totem], [/\bForm\b/, dTag('Form')],
-        [/\bSeal/, dTag('Seal')], [/\bAura\b/, dTag('Aura')], [/Combo|Finishing Move/, dSub('Combo')],
-        [/\barmor\b/i, cd => cd.type === 'Armor'], [/\bquests?\b/i, cd => cd.type === 'Quest'], [/Stealth/, cd => dKw(cd, 'Stealth')],
-        [/Elusive/, cd => dKw(cd, 'Elusive')], [/Ferocity/, cd => dKw(cd, 'Ferocity')], [/\bdamage\b/i, dBurn]
-    ];
+    // Was passt zu einem Helden: Karten seines Talentbaums. Die Flip-Kraft zählt nicht (Nutzer 10.12.2026: einmalig je Partie,
+    // fast keine Karte dreht den Helden wieder um – vorher brachte sie z. B. Waffen-/Heil-/Schadensthemen nach vorn)
+    // Dazu Ausrüstung, die zum Spec passt (R.gearFit)
     R.heroFits = function (hero) {
-        const t = hero.talent, txt = hero.text || '';
-        const syn = HERO_SYN.filter(([re]) => re.test(txt)).map(([, f]) => f);
-        return cd => (t && (cd.school === t || cardTalentSpec(cd) === t)) || syn.some(f => { try { return f(cd); } catch (e) { return false; } });
+        const t = hero.talent, gear = R.gearFit(hero);
+        return cd => (!!t && (cd.school === t || cardTalentSpec(cd) === t)) || gear(cd) > 0;
     };
     // Schritt 1: je Talentbaum ein Held (Allianz oder Horde zufällig), dazu 1 seltene + 2 passende Karten
     // Draft-Helden nur aus dem Spielerpool (wie R.poolFor): Spieler- und Raid-Sets, Todesritter bis vor Worldbreaker (R.DK_LATE_SET)
-    const heroInPool = h => { const st = R.setOf(h); return R.PLAYER_SETS.includes(st) || R.RAID_SETS.includes(st) || (h.class === 'Death Knight' && st < R.DK_LATE_SET); };
+    const heroInPool = h => { const st = R.setOf(h); return R.PLAYER_SETS.includes(st) || R.PLAYER_RAID_SETS.includes(st) || (h.class === 'Death Knight' && st < R.DK_LATE_SET); };
     R.draftHeroOffers = function (clsKey) {
         const cls = R.classByKey(clsKey); if (!cls) return [];
         // Verräter-Helden (Set 7) sind wählbar (Nutzer 02.12.2026): je Talentbaum ein Held, dazu der Verräter-Held der Klasse als 4. Wahl.
@@ -617,36 +948,73 @@
         const byTalent = {};
         for (const h of heroes) (byTalent[h.talent] = byTalent[h.talent] || []).push(h);
         const talents = Object.keys(byTalent).filter(t => t !== 'Traitor').sort().slice(0, 3).concat(byTalent.Traitor ? ['Traitor'] : []);
-        return talents.map(t => {
-            const hero = R.pick(byTalent[t]);                                                    // keine Set-Bevorzugung (Nutzer 05.12.2026)
-            const pool = R.draftPool(hero.id).filter(cd => cd.type !== 'Quest'), fit = R.heroFits(hero), taken = new Set();   // Quests nur in den Quest-Runden
-            const fitting = pool.filter(cd => cd.type !== 'Quest' && fit(cd));               // Quests nur in den Quest-Runden
-            let rare = dPick(fitting.filter(cd => ['Rare', 'Epic', 'Legendary'].includes(cd.rarity)), 1, [], cls.en, taken);
-            if (!rare.length) rare = dPick(R.classCards(pool, cls.en).filter(cd => ['Rare', 'Epic'].includes(cd.rarity)), 1, [], cls.en, taken);
-            const ids = () => rare.concat(more || []).map(cd => cd.id);                     // Reputation innerhalb des Angebots einheitlich
-            let more = null;
-            more = dPick(fitting, 2, ids(), cls.en, taken);
-            if (more.length < 2) more = more.concat(dPick(R.classCards(pool, cls.en), 2 - more.length, ids(), cls.en, taken));
-            return { kind: 'hero', hero: hero.id, cards: rare.concat(more).map(cd => cd.id) };
-        });
+        // keine Set-Bevorzugung (Nutzer 05.12.2026); der Held kommt ohne Karten (Nutzer 09.12.2026)
+        return talents.map(t => ({ kind: 'hero', hero: R.pick(byTalent[t]).id, cards: [] }));
+    };
+    // Startkarten (Nutzer 09.12.2026: nach dem ersten Artefakt, als echte Wahl): 3 Pakete zum gewählten Helden,
+    // je 1 seltene + 2 passende Karten, keine Karte in zwei Paketen
+    // Nutzer 10.12.2026: nur Fähigkeiten der Spezialisierung des Helden – Talentkarten ("… Talent", Spezialisierung benötigt) und
+    // die übrigen Fähigkeiten des Talentbaums (school). Fehlen seltene, nimmt das Paket eine ungewöhnliche, dann eine gewöhnliche.
+    // Verräter-Helden (Nutzer 10.12.2026): nur Verräter-Karten ("Traitor Hero Required" / Typzeile Traitor), alle Kartentypen
+    R.isTraitorCard = cd => !!cd && (/Traitor Hero Required/.test(cd.text || '') || /\bTraitor\b/.test(cd.typeLine || '') || cd.school === 'Traitor');
+    R.startFits = hero => cd => !!hero && !!hero.talent && (hero.talent === 'Traitor' ? R.isTraitorCard(cd)
+        : cd.type === 'Ability' && (cd.school === hero.talent || cardTalentSpec(cd) === hero.talent));
+    R.draftStartOffers = function (heroId) {
+        const hero = CARDS[heroId]; if (!hero) return [];
+        const cls = hero.class, pool = R.draftPool(heroId).filter(cd => cd.type !== 'Quest'), fit = R.startFits(hero), taken = new Set();   // Quests nur in den Quest-Runden
+        let fitting = pool.filter(cd => fit(cd)), out = [];
+        // Zu wenige passende Karten: mit Fähigkeiten der Klasse auffüllen
+        if (fitting.length < 9) fitting = fitting.concat(R.classCards(pool, cls).filter(cd => cd.type === 'Ability' && !fitting.includes(cd)));
+        for (let k = 0; k < 3; k++) {
+            let rare = [];
+            for (const tier of [['Rare', 'Epic', 'Legendary'], ['Uncommon'], ['Common']]) {
+                rare = dPick(fitting.filter(cd => tier.includes(cd.rarity || R.rarityOf(cd.id))), 1, [], cls, taken);
+                if (rare.length) break;
+            }
+            const ids = more => rare.concat(more).map(cd => cd.id);                          // Reputation innerhalb des Pakets einheitlich
+            // Seltene Karten für die übrigen Pakete aufheben: zuerst aus den nicht seltenen auffüllen
+            const isRare = cd => ['Rare', 'Epic', 'Legendary'].includes(cd.rarity || R.rarityOf(cd.id));
+            let more = dPick(fitting.filter(cd => !isRare(cd)), 2, ids([]), cls, taken);
+            if (more.length < 2) more = more.concat(dPick(fitting, 2 - more.length, ids(more), cls, taken));
+            if (more.length < 2) more = more.concat(dPick(R.classCards(pool, cls).filter(cd => cd.type === 'Ability'), 2 - more.length, ids(more), cls, taken));
+            if (rare.length + more.length === 3) out.push({ kind: 'start', cards: ids(more) });
+        }
+        return out;
     };
     // Paket aus einem Thema: 2 Hauptkarten + 1 Verstärker (sonst 3 Hauptkarten)
     const dQuestSupport = cd => cd.type !== 'Quest' && /\bquests?\b/i.test(dTxt(cd));
     R.DRAFT_THEMES.forEach(t => { if (t.quest) t.support = cd => dQuestSupport(cd) || (cd.type === 'Ally' && (cd.cost || 0) <= 3); });
-    // Synergie-Faktor einer Karte: passt sie zum Helden (Talentbaum, Flip-Kraft) oder zu schon gewählten Themen, kommt sie häufiger
+    // Synergie-Faktor einer Karte: passt sie zum Helden (Talentbaum) oder zu schon gewählten Themen, kommt sie häufiger
     const dSafe = (f, cd) => { try { return !!f(cd); } catch (e) { return false; } };
     const dInTheme = (t, cd) => dSafe(t.core, cd) || (!!t.support && dSafe(t.support, cd));
     function dSynergy(draft) {
-        const hero = CARDS[draft.hero], fit = hero ? R.heroFits(hero) : null;
+        const hero = CARDS[draft.hero], fit = hero ? R.heroFits(hero) : null, gfit = hero ? R.gearFit(hero) : () => 0;
         const themes = Object.keys(draft.picked || {}).map(R.draftThemeById).filter(t => t && !t.quest && !DRAFT_GENERIC.has(t.id));
+        const forms = (draft.deck || []).some(id => dTag('Form')(CARDS[id] || {}));             // Braxxis u. a.: stärker, wenn das Deck Gestalten hat
         return cd => {
-            let m = (fit && dSafe(fit, cd)) ? 1.5 : 1;
+            const g = dGear(cd) ? gfit(cd) : 0;
+            let m = g > 0 ? 1.5 * g : (fit && dSafe(fit, cd)) ? 1.5 : 1;
+            if (g > 0 && forms && /\bForm\b/.test(dTxt(cd))) m *= 1.5;
             let k = 0; for (const t of themes) if (dInTheme(t, cd)) k++;
             return m * (1 + 0.4 * Math.min(2, k));
         };
     }
-    function dPack(theme, pool, deck, cls, need, bonus) {
+    // gfit (R.gearFit des Helden): Spezialisierungs-Pakete bekommen passende Ausrüstung als dritte Karte, Ausrüstungs-Themen
+    // nehmen bevorzugt passende Ausrüstung, andere Themen bei Ausrüstungsmangel ein passendes Ausrüstungsteil (Nutzer 10.12.2026)
+    function dPack(theme, pool, deck, cls, need, bonus, gfit) {
         const taken = new Set();
+        const fitGear = list => { if (!gfit) return list; const f = list.filter(cd => !dGear(cd) || gfit(cd) > 0); return f.filter(dGear).length >= 4 || !list.some(dGear) ? f : list; };
+        if (theme.kit) {                                                                     // Kriegsausrüstung: 1 Waffe, 1 Rüstung, 1 Item
+            const gear = fitGear(pool.filter(dGear)), cards = [];
+            for (const ty of R.shuffle(['Weapon', 'Armor', 'Item'])) cards.push(...dPick(gear.filter(cd => cd.type === ty), 1, deck.concat(cards.map(cd => cd.id)), cls, taken, need, bonus));
+            if (cards.length < 3) cards.push(...dPick(gear, 3 - cards.length, deck.concat(cards.map(cd => cd.id)), cls, taken, need, bonus));
+            return cards.length === 3 ? { kind: 'pack', theme: theme.id, cards: cards.map(cd => cd.id) } : null;
+        }
+        if (theme.id.indexOf('tree_') === 0 && gfit && !theme.support) {                    // Spezialisierung: 2 Fähigkeiten + 1 passende Ausrüstung
+            const gp = pool.filter(cd => dGear(cd) && gfit(cd) > 0);
+            if (gp.length) theme = { ...theme, support: cd => dGear(cd) && gfit(cd) > 0 };
+        }
+        if (DRAFT_GEAR.has(theme.id)) pool = fitGear(pool);
         if (theme.quest) {                                                                   // 2 Quests + 1 Quest-Verstärker (sonst ein billiger Ally)
             const q = dPick(pool.filter(theme.core), 2, deck, cls, taken);
             if (q.length < 2) return null;
@@ -667,6 +1035,15 @@
             const al = dPick(pool.filter(cd => dAlly(cd) && dInTheme(theme, cd)), 1, dc(cards.slice(0, -1)), cls, taken, need, bonus);
             if (al.length) cards[cards.length - 1] = al[0];
         }
+        // Fehlt dem Deck Ausrüstung, enthält ein Thema-Paket ein passendes Ausrüstungsteil des Themas (z. B. Feuer → Waffe mit Feuerschaden)
+        if (cards.length === 3 && need && need.gearShort > 0.5 && !cards.some(dGear) && !theme.quest) {
+            const slot = [2, 1, 0].find(i => !dAlly(cards[i]) || cards.filter(dAlly).length > 1);
+            const cand = pool.filter(cd => dGear(cd) && dInTheme(theme, cd) && (!gfit || gfit(cd) > 0));
+            if (slot !== undefined && cand.length) {
+                const g = dPick(cand, 1, dc(cards.filter((_, i) => i !== slot)), cls, taken, need, bonus);
+                if (g.length) cards[slot] = g[0];
+            }
+        }
         return cards.length === 3 ? { kind: 'pack', theme: theme.id, cards: cards.map(cd => cd.id) } : null;
     }
     // 3 verschiedene Pakete; ein Thema wird im ganzen Draft höchstens zweimal angeboten (draft.offered).
@@ -676,8 +1053,11 @@
         const hero = CARDS[draft.hero], pool = R.draftPool(draft.hero), cls = hero.class;
         const offered = draft.offered || {}, picked = draft.picked || {};
         const deckCds = draft.deck.map(id => CARDS[id]).filter(Boolean);
-        const need = R.draftNeeds(draft.deck), bonus = dSynergy(draft), fit = R.heroFits(hero);
-        const cands = R.shuffle(R.DRAFT_THEMES.filter(t => !t.quest && (!t.fac || t.fac === hero.faction) && (!t.cls || t.cls.includes(cls)) && (offered[t.id] || 0) < 2));
+        const need = R.draftNeeds(draft.deck), bonus = dSynergy(draft), fit = R.heroFits(hero), gfit = R.gearFit(hero);
+        // Duo-Themen zum gewählten Duo-Artefakt: garantiert 2-mal, danach höher gewichtet und bis zu 4-mal (Nutzer 09.12.2026)
+        const duo = new Set((draft.arts || []).map(a => 'duo_' + a).filter(id => R.draftThemeById(id)));
+        const maxOff = t => duo.has(t.id) ? 4 : 2;
+        const cands = R.shuffle(R.DRAFT_THEMES.filter(t => !t.quest && (!t.fac || t.fac === hero.faction) && (!t.cls || t.cls.includes(cls)) && (offered[t.id] || 0) < maxOff(t)));
         // Thematische Pakete (Fraktion, Rasse, Keyword, Klassenmechanik) häufiger als allgemeine; Themen mit vielen Klassenkarten bevorzugt
         const info = t => {
             const core = pool.filter(t.core); if (core.length < 4) return null;
@@ -686,18 +1066,22 @@
             const overlap = deckCds.filter(cd => dInTheme(t, cd)).length;                   // Karten des Themas schon im Deck
             const heroFit = core.filter(cd => dSafe(fit, cd)).length / core.length;           // Anteil passend zum Helden
             const allyRich = core.filter(dAlly).length / core.length;
-            const syn = (picked[t.id] || 0) * 1.0 + Math.min(1, overlap / 4) * 0.9 + heroFit * 0.8;
-            return { t, base, syn, allyRich, s: base + syn + (need.allyShort > 1 ? allyRich * 1.2 : 0) };
+            const syn = (picked[t.id] || 0) * 1.0 + Math.min(1, overlap / 4) * 0.9 + heroFit * 0.8 + (duo.has(t.id) ? 1.5 : 0);
+            // Fehlt Ausrüstung, kommen Ausrüstungs- und Spezialisierungs-Pakete (mit Ausrüstung) nach vorn
+            const gearUp = need.gearShort > 1 && (DRAFT_GEAR.has(t.id) || t.id.indexOf('tree_') === 0) ? Math.min(1.5, need.gearShort * 0.4) : 0;
+            return { t, base, syn, allyRich, s: base + syn + gearUp + (need.allyShort > 1 ? allyRich * 1.2 : 0) };
         };
         const all = cands.map(info).filter(Boolean);
         const out = [];
+        const mustDuo = all.filter(x => duo.has(x.t.id) && (offered[x.t.id] || 0) < 2);
         const take = x => {
             if (out.length >= 3 || out.some(p => p.theme === x.t.id)) return;
             if (DRAFT_GEAR.has(x.t.id) && out.some(p => DRAFT_GEAR.has(p.theme))) return;   // höchstens ein Ausrüstungspaket je Angebot
-            const p = dPack(x.t, pool, draft.deck, cls, need, bonus);
+            const p = dPack(x.t, pool, draft.deck, cls, need, bonus, gfit);
             if (p) out.push(p);
         };
         const synRank = all.slice().sort((a, b) => b.s - a.s);
+        for (const x of mustDuo) take(x);                                                    // garantierte Duo-Angebote zuerst
         for (const x of synRank) { if (out.length >= 2) break; take(x); }
         const wild = all.filter(x => !picked[x.t.id] && x.syn < 0.6).sort((a, b) => b.base - a.base);
         for (const x of wild) { if (out.length >= 3) break; take(x); }
@@ -706,9 +1090,25 @@
         const allyPack = p => p.cards.filter(id => dAlly(CARDS[id])).length >= 2;
         if (need.allyShort > 1.5 && !out.some(allyPack)) {
             for (const x of all.filter(x => x.allyRich >= 0.6 && !out.some(p => p.theme === x.t.id)).sort((a, b) => b.s - a.s)) {
-                const p = dPack(x.t, pool, draft.deck, cls, need, bonus);
+                const p = dPack(x.t, pool, draft.deck, cls, need, bonus, gfit);
                 if (!p || !allyPack(p)) continue;
                 if (out.length >= 3) out.splice(out.findIndex(o => !picked[o.theme]) >= 0 ? out.findIndex(o => !picked[o.theme]) : 2, 1);
+                out.push(p); break;
+            }
+        }
+        // Fehlt dem Deck deutlich Ausrüstung, ist immer ein Ausrüstungs-Paket dabei (Nutzer 10.12.2026); ersetzt kein Ally-Paket
+        const gearPack = p => p.cards.filter(id => dGear(CARDS[id])).length >= 2;
+        if (need.gearShort > 1.5 && !out.some(gearPack)) {
+            for (const x of all.filter(x => DRAFT_GEAR.has(x.t.id) && !out.some(p => p.theme === x.t.id)).sort((a, b) => b.s - a.s)) {
+                const p = dPack(x.t, pool, draft.deck, cls, need, bonus, gfit);
+                if (!p || !gearPack(p)) continue;
+                const gi = out.findIndex(o => DRAFT_GEAR.has(o.theme));                       // höchstens ein Ausrüstungspaket je Angebot
+                if (gi >= 0) out.splice(gi, 1);
+                else if (out.length >= 3) {
+                    const i = out.findIndex(o => !picked[o.theme] && !allyPack(o) && !duo.has(o.theme));
+                    if (i < 0) break;
+                    out.splice(i, 1);
+                }
                 out.push(p); break;
             }
         }
@@ -749,12 +1149,13 @@
     // Wahl übernehmen und das nächste Angebot erzeugen; liefert true, wenn das Deck fertig ist
     R.draftChoose = function (draft, i) {
         const o = draft.offers[i]; if (!o) return false;
-        if (o.kind === 'hero') draft.hero = o.hero;
+        if (o.kind === 'hero') draft.hero = o.hero;                                             // Startkarten erst im nächsten Schritt ('start')
+        else draft.deck.push(...o.cards);
         if (o.kind === 'pack' && o.theme) (draft.picked || (draft.picked = {}))[o.theme] = ((draft.picked || {})[o.theme] || 0) + 1;
-        draft.deck.push(...o.cards);
         draft.step++;
         const next = R.DRAFT_STEPS[draft.step];
-        draft.offers = !next ? [] : next === 'pack' ? R.draftPackOffers(draft) : next === 'quest' ? R.draftQuestOffers(draft) : R.draftRareOffers(draft);
+        draft.offers = !next ? [] : next === 'start' ? R.draftStartOffers(draft.hero)
+            : next === 'pack' ? R.draftPackOffers(draft) : next === 'quest' ? R.draftQuestOffers(draft) : R.draftRareOffers(draft);
         if (next && !draft.offers.length) draft.offers = R.draftRareOffers(draft);                 // Rückfall, falls kein Paket passt
         return !next;
     };
@@ -1615,6 +2016,21 @@
         if (!pool.length) return R.CARD_EFFECTS[0];
         return cand.length ? pickUp(cd, cand, null) : pool[hashStr(String(cd.id)) % pool.length];
     };
+    // Freie Aufwertung (Nutzer 09.12.2026): n zufällige, zur Karte und ihren Kosten passende Aufwertungen zur Wahl
+    // (gleiche Auswahl wie die feste Zuteilung: Stufe nach Kosten, Mindestkosten, Passung; Wendungen etwas häufiger)
+    R.upgradeOptions = function (cd, n) {
+        n = n || 3;
+        const { pool, cand } = upScores(cd);
+        const list = (cand.length ? cand : pool.map(e => ({ e, v: 1 }))).slice(), out = [];
+        while (out.length < n && list.length) {
+            const w = list.map(x => Math.max(0.2, x.v));
+            let r = Math.random() * w.reduce((a, b) => a + b, 0), i = 0;
+            for (; i < list.length - 1; i++) { r -= w[i]; if (r <= 0) break; }
+            out.push(list.splice(i, 1)[0].e.id);
+        }
+        for (const e of R.shuffle(pool.slice())) { if (out.length >= n) break; if (out.indexOf(e.id) < 0) out.push(e.id); }
+        return out;
+    };
     R.archFor = function (cd) { return R.effectForCard(cd).id; };
     R.upgradeText = function (baseId) {
         const cd = CARDS[baseId]; if (!cd) return '';
@@ -1859,6 +2275,19 @@
         const re = KW_RES[k];
         return !!(re && re.test(cd.text || ''));
     }
+    // Hätte dieser Verbündete (Hand o. Ä.) JETZT Ferocity, wenn er im Spiel wäre? (Rallying Cry, Nutzer 12.12.2026) Aufgedruckt immer;
+    // bedingt nur bei erfüllter Bedingung (Grogmar Deathgore: Waffe; Snig: Form …); von anderen Karten verliehen (Tarn Darkwalker: Dämonen,
+    // Warlord Goretooth: Orcs …). "Gibt anderen Ferocity" (Tarn selbst) zählt nicht. Geprüft mit einer Probekopie in der eigenen Party.
+    function handFerocity(s, pid, card) {
+        if (!card || !pid) return false;
+        if (card.ferocity || (CARDS[card.id] && CARDS[card.id].ferocity) || printedKw(card, 'ferocity')) return true;
+        const p = getPlayer(s, pid); if (!p) return false;
+        const tmp = { ...card, uid: 'rlfero_' + card.uid, joinedTurn: s.turn, damage: 0, exhausted: false, tms: [] };
+        p.allies.push(tmp);
+        try { return !!hasFerocity(s, tmp); } catch (e) { return false; }
+        finally { const i = p.allies.indexOf(tmp); if (i >= 0) p.allies.splice(i, 1); }
+    }
+    R.handFerocity = handFerocity;
     function inPlayKw(s, c, k) {
         if (!c) return false;
         if (k === 'ferocity') return hasFerocity(s, c);
@@ -2241,7 +2670,7 @@
         {
             id: 'warpath', name: 'Pfad des Krieges', cat: 'Ferocity', rarity: 'rare', price: 120,
             text: 'Allies mit Ferocity kosten (1) weniger und haben +1 Angriff.',
-            cost: (s, p, card) => (card.type === 'Ally' && cardKw(card, 'ferocity')) ? -1 : 0,
+            cost: (s, p, card) => (card.type === 'Ally' && handFerocity(s, p, card)) ? -1 : 0,
             stat: (s, c, kind) => (kind === 'atk' && c && c.type === 'Ally' && ctrlOf(s, c) === 1 && inPlayKw(s, c, 'ferocity')) ? 1 : 0
         },
         {
@@ -2717,14 +3146,14 @@
         beastbond: ['Animal Handler', 'Abilities/AnimalHandler.png', 'Der erste Ally pro Zug kommt mit +1/+1 ins Spiel.'],
         sanctuary: ['Guardian Spirit', 'Spells/GuardianSpirit.png', 'Ende deines Zuges: heile 2 und füge dem gegnerischen Helden 1 Heiligschaden zu. Einmal pro Kampf: Überlebe tödlichen Schaden mit 1 Leben.'],
         echo_sigil: ['Honor Among Thieves', 'Abilities/Readiness.png', 'Die erste Fähigkeit pro Zug kostet (1) weniger und kommt als Kopie auf die Hand.'],
-        emberheart: ['Fiery Weapon', 'Spells/EnchantWeapon.png', 'Die erste Fähigkeit pro Zug fügt einem zufälligen Gegner 1 Feuerschaden zu.'],
+        emberheart: ['Fiery Weapon', 'Spells/EnchantWeapon.png', 'Immer wenn du eine Waffe spielst oder eine deiner Waffen erschöpft wird, fügt dein Held einem zufälligen Feind 1 Feuerschaden zu.'],
         wardrum: ['Warsong Banner', 'Spells/WarsongBrutal.png'],
         gravecaller: ['Animate Dead', 'Spells/AnimateDead.png'],
         vampiric: ['Vampiric Embrace', 'Spells/ImprovedVampiricEmbrace.png', 'Schaden deines Helden heilt dich in gleicher Höhe.'],
         archive: ['Tome of Antonidas', 'Miscellaneous/Book_07.png'],
         ritual_circle: ['Dark Ritual', 'Spells/DarkRitual.png', 'Die dritte Karte pro Zug lässt dich 2 Karten ziehen.'],
         thorns: ['Eye for an Eye', 'Spells/EyeforanEye.png', 'Wenn dein Held Kampfschaden erleidet, füge dem Angreifer 2 Schaden zu.'],
-        goldgier: ['Goblin Ledger', 'Trade/Certificate.png', 'Sofort 20 Gold. Shop-Preise sind 20 % günstiger.'],
+        goldgier: ['Goblin Ledger', 'Trade/Certificate.png', 'Alle Preise beim Händler sind um 15 % niedriger. Ein zufälliger Trank beim Händler ist kostenlos. Der Händler bietet mindestens 2 seltene oder legendäre Artefakte und mindestens 3 seltene oder epische Karten an.'],
         phoenix: ['Phoenix Hatchling', 'Spells/Reincarnation.png', 'Einmal pro Kampf: Ein sterbender Ally kehrt auf die Hand zurück; die nächste Karte kostet (2) weniger.'],
         spellweaver: ['Clearcasting', 'Spells/FocusedMind.png', 'Die erste Fähigkeit pro Zug kostet (0).'],
         bloodmagic: ['Blood Tap', 'Spells/BloodTap.png'],
@@ -2762,7 +3191,7 @@
         nightveil: ['Shadow Dance', 'Abilities/ShadowDance.png'],
         assassin: ['Opportunity', 'Abilities/Assassinate.png'],
         smoke: ['Smoke Bomb', 'Miscellaneous/Bomb_03.png'],
-        aegis: ['Spell Warding', 'Spells/SpellWarding.png', 'Allies mit Untargetable haben +2 Gesundheit. Dein Held erleidet 1 Schaden weniger.'],
+        aegis: ['Spell Warding', 'Spells/SpellWarding.png'],
         ghostwalk: ['Spectral Sight', 'Spells/SpectralSight.png'],
         sniper: ['Sniper Training', 'Abilities/SniperTraining.png'],
         quiver: ['Ancient Sinew Wrapped Lamina', 'Miscellaneous/Quiver_03.png'],
@@ -3882,7 +4311,8 @@
         toxic: { cat: '30 Natur', tier: 2, text: 'Dein Naturschaden ist um 1 erhöht. Einmal pro Zug: Wenn du Naturschaden zufügst, heilt dein Held 1 Schaden.' },
         // ---- 31 Ökonomie
         gold_start: { cat: '31 Ökonomie', tier: 1, text: 'Nach jedem gewonnenen Kampf erhältst du 25 Gold.', runAcquire: undefined, runWin: run => { run.gold += 25; } },
-        goldgier: { cat: '31 Ökonomie', tier: 1, text: 'Alle Preise beim Händler sind um 20 % niedriger.', runAcquire: run => { run.priceMod = Math.round((run.priceMod || 1) * 0.8 * 100) / 100; } },
+        // Nutzer 12.12.2026: 15 % statt 20 %, dazu kostenloser Trank und mehr seltene Angebote (R.shopStock)
+        goldgier: { cat: '31 Ökonomie', tier: 1, text: 'Alle Preise beim Händler sind um 15 % niedriger. Ein zufälliger Trank beim Händler ist kostenlos. Der Händler bietet mindestens 2 seltene oder legendäre Artefakte und mindestens 3 seltene oder epische Karten an.', runAcquire: run => { run.priceMod = Math.round((run.priceMod || 1) * 0.85 * 100) / 100; } },
         gold_resource: { cat: '31 Ökonomie', tier: 1, text: 'Wenn du eine Ressource legst, erhältst du 3 Gold.',
             resEnters: (s, d) => { if (d && d.pid === 1 && d.placed) addRunGold(s, 3); } },
         // ---- 32 Pets
@@ -3968,11 +4398,13 @@
                 if (p !== 1) return;
                 rlChooseChar(s, tr('Cataclysm: Welcher Charakter erleidet 1 Feuerschaden?'), 'Cataclysm', allChars(s), 'E:rlCataDo', {}, c => ctrlOf(s, c) === 2 ? (c.type === 'Hero' ? 2 : (hpOf(s, c) - (c.damage || 0) <= 1 ? 5 : 1)) : -5, false);
             } },
-        emberheart: { cat: '38 Schaden', tier: 1, text: 'Wenn dein Held mit einer Waffe angreift, erleidet das Ziel zusätzlich 1 Feuerschaden.',
-            cardPlayed: undefined,
-            strike: (s, d) => {
-                const b = s.battle; if (!d || d.pid !== 1 || !b || b.att !== myHero(s).uid || s.rl.fieryB === b.id) return;
-                s.rl.fieryB = b.id; q(s, { op: 'call', k: 'E:rlpingUid', a: { uid: b.def, amt: 1, dt: 'Fire' } });
+        // Nutzer 12.12.2026: neuer Effekt (vorher +1 Feuerschaden beim Waffenangriff)
+        emberheart: { cat: '38 Schaden', tier: 1, text: 'Immer wenn du eine Waffe spielst oder eine deiner Waffen erschöpft wird, fügt dein Held einem zufälligen Feind 1 Feuerschaden zu.',
+            cardPlayed: (s, pid, card) => { if (pid === 1 && card && card.type === 'Weapon') q(s, { op: 'call', k: 'E:rlpingEnemy', a: { pid: 1, amt: 1, dt: 'Fire' } }); },
+            strike: undefined,
+            exhausted: (s, d) => {
+                if (!d || d.pid !== 1) return; const c = findCharacter(s, d.uid);
+                if (c && c.type === 'Weapon') q(s, { op: 'call', k: 'E:rlpingEnemy', a: { pid: 1, amt: 1, dt: 'Fire' } });
             } },
         // ---- 39 Schaden über Zeit
         eternalflame: { cat: '39 Schaden über Zeit', tier: 2, text: 'Dein Feuerschaden ist um 1 erhöht. Einmal pro Zug: Wenn du Feuerschaden zufügst, erleidet das Ziel 1 weiteren Feuerschaden.' },
@@ -4111,7 +4543,21 @@
                 const foes = s.rl.specT[o.abilityUid]; if (!foes || foes.indexOf(o.tgt) < 0) return;
                 setFlag(s, 't:specsight'); o.amt += 1;
             } },
-        aegis: { cat: '49 Untargetable', tier: 2, faction: 'Alliance', text: 'Deine Verbündeten mit Untargetable haben +2 Gesundheit.', dmgPre: undefined },
+        // Spell Warding (Nutzer 10.12.2026): erster Verbündeter je Zug (auch im gegnerischen Zug) erhält Untargetable bis zum Beginn deines
+        // nächsten Zuges (tm rlAegis); deine Verbündeten mit Untargetable (egal woher) haben +1/+1
+        aegis: { cat: '49 Untargetable', tier: 2, faction: 'Alliance', dmgPre: undefined,
+            text: 'Der erste Verbündete, den du in jedem Zug ins Spiel bringst, hat Untargetable bis zum Beginn deines nächsten Zuges. Deine Verbündeten mit Untargetable haben +1/+1.',
+            allyEnters: (s, p, uid) => {
+                if (p !== 1 || flag(s, 't:aegis')) return;
+                const c = findCharacter(s, uid); if (!c || c.type !== 'Ally' || ctrlOf(s, c) !== 1) return;
+                setFlag(s, 't:aegis'); addTM(c, { k: 'untargetable', rlAegis: true });
+                L(s, tr`✦ Spell Warding: ${c.name} hat Untargetable bis zum Beginn deines nächsten Zuges.`, '', 1);
+            },
+            startTurn: (s, pid) => {
+                if (pid !== 1) return;
+                for (const c of getPlayer(s, 1).allies) if ((c.tm || []).some(m => m.rlAegis)) c.tm = c.tm.filter(m => !m.rlAegis);
+            },
+            stat: (s, c, kind) => ((kind === 'atk' || kind === 'hp') && c && c.type === 'Ally' && ctrlOf(s, c) === 1 && inPlayKw(s, c, 'untargetable')) ? 1 : 0 },
         // ---- 50 Waffen
         // Nutzer 04.12.2026: Held hat Dual Wield (jede Klasse), selten
         art_potency: { cat: '50 Waffen', tier: 3, text: 'Dein Held hat Dual Wield. Wenn du in einem Zug mit einer zweiten, anderen Waffe zuschlägst, hat diese Waffe in diesem Zug +2 Angriff.',
@@ -4367,11 +4813,29 @@
     };
     R.ART_NEED = ART_NEED;
     R.starterArt = clsKey => { const c = R.classByKey(clsKey); return c ? c.art : null; };
-    // Erste Artefaktwahl im Run (nach dem ersten Sieg): das Klassen-Artefakt und zwei weitere
+    // Erste Artefaktwahl im Run (Nutzer 09.12.2026: nach der Heldenwahl, vor den Startkarten): 5 zur Wahl – das Klassen-Artefakt,
+    // ein zum Helden passendes Völker- oder Klassen-Duo-Artefakt (Völker-Duos nur der eigenen Fraktion) und 3 zufällige.
+    // Nur Gewöhnliche und Ungewöhnliche (Stufe 1–2). Das Deck ist noch leer: Artefakte, die bestimmte Karten
+    // brauchen (ART_NEED), gibt es hier nur als Duo – deren Verbündete bringen die Duo-Themen im Draft.
+    R.FIRST_ART_N = 5;
     R.firstArtifacts = function (run) {
-        const own = R.starterArt(run.clsKey);
-        const rest = R.availableArtifacts(run, 4).filter(id => id !== own).slice(0, own && !(run.artifacts || []).includes(own) ? 2 : 3);
-        return R.shuffle((own && !(run.artifacts || []).includes(own) ? [own] : []).concat(rest));
+        const owned = new Set(run.artifacts || []);
+        const ok = a => (a.tier === 1 || a.tier === 2) && R.artAllowed(a, run) && !owned.has(a.id);
+        const fac = (CARDS[run.hero] && CARDS[run.hero].faction) || run.faction;
+        const own = R.starterArt(run.clsKey), out = [];
+        if (own && !owned.has(own) && R.art(own)) out.push(own);
+        const hc = R.heroClassOf(run);
+        const fitsHero = id => R.DUO_FACTION[id] ? R.DUO_FACTION[id] === fac : (R.DUO_CLASSES[id] || []).includes(hc);   // Völker-Duo: eigene Fraktion; Klassen-Duo: eigene Klasse
+        const duos = R.ARTIFACTS.filter(a => ok(a) && R.DUO_THEMES.some(d => d[0] === a.id) && fitsHero(a.id));
+        if (duos.length) out.push(R.pick(duos).id);
+        const wOf = a => R.TIER_WEIGHT[a.tier] || 1;
+        const pool = R.ARTIFACTS.filter(a => ok(a) && !ART_NEED[a.id] && !out.includes(a.id));
+        while (out.length < R.FIRST_ART_N && pool.length) {
+            let r = Math.random() * pool.reduce((x, a) => x + wOf(a), 0), i = 0;
+            for (; i < pool.length - 1; i++) { r -= wOf(pool[i]); if (r <= 0) break; }
+            out.push(pool.splice(i, 1)[0].id);
+        }
+        return R.shuffle(out);
     };
     R.maxHpBonus = () => 0;
 
@@ -4456,7 +4920,8 @@
         s.rl.rsTurn = s.turn;                                                                // Zug 1 hat keinen Ready-Step (Horn of Winter, Flurry)
         for (const a of artList(s)) if (a.battleStart) { try { a.battleStart(s); } catch (e) { } }
         for (const et of R.eliteTraits(s)) {   // Elite "Blood Pact": zusätzliche verdeckte Ressource für den Gegner
-            if (et.startRes) { const p2 = getPlayer(s, 2); for (let i = 0; i < et.startRes && p2.deck.length; i++) p2.resources.push({ card: makeCardInst(p2.deck.pop(), false, 2), faceUp: false, exhausted: false }); }
+            // verdeckte Start-Ressourcen sind immer "Legend of Mount Hyjal" und kommen nicht aus dem Deck (Nutzer 09.12.2026)
+            if (et.startRes) { const p2 = getPlayer(s, 2); for (let i = 0; i < et.startRes; i++) p2.resources.push({ card: makeCardInst(R.START_RES_CARD, false, 2), faceUp: false, exhausted: false }); }
             if (et.battleStart) { try { et.battleStart(s); } catch (e) { } }
         }
         R.bossStartPlay(s);
@@ -4478,6 +4943,8 @@
     R.installHooks = function () {
         if (R._hooksInstalled) return;
         R._hooksInstalled = true;
+        R.installRitualHooks();
+        R.installLeaderHooks();
         // Libram of Hope: dein umgedrehter Held hat "Einmal pro Kampf: (4) … decke deinen Helden wieder auf" – echte Kraft (nutzbar, wann immer du Priorität hast)
         if (typeof HERO_GRANTS !== 'undefined' && typeof FX_GRANT !== 'undefined') {
             FX_GRANT.rlLibram = { key: 'rlLibram', label: tr('(4): 2 Schaden heilen, Held wieder aufdecken (Libram of Hope)'), cost: 4,
@@ -4505,6 +4972,7 @@
             HERO_GRANTS.push((s, h) => (s && s.rl && h && ctrlOf(s, h) === 1 && s.activePlayer === 1 && hasArt(s, 'smoke') && !flag(s, 't:smoke')) ? ['rlSmoke'] : []);
         }
         COST_MODS.push((s, pid, card) => artCost(s, pid, card));
+        R.installCurseHooks();
         NO_POWERS.push((s, c) => !!(s && s.rl && c && c.tm && c.tm.length && hasTM(s, c, 'rlSilenced')));   // Silvermoon Silence: Kartentext verloren
         STAT_MODS.push((s, c, kind) => artStat(s, c, kind));
         DMG_PRE.push((s, o) => artDmgPre(s, o));
@@ -4797,12 +5265,13 @@
             },
             {
                 id: 'schamane', name: 'Dunkler Schamane', hero: 7014, style: 'midrange', posTrait: 'el_elemwrath',
-                blurb: 'Orkische Schamanen und Krieger: Verstärkung der eigenen Verbündeten.',
+                blurb: 'Orkische Schamanen: Blitze, Erdschocks und Naturschaden, bis der Held fällt.',
                 // Nutzer 07.12.2026: Held Shalu Stormshatter (Elemental); 21 Verbündete, 25 Fähigkeiten (17 mit Naturschaden), 3 Support-Waffen, 3 verschiedene Rüstungen (kein Schild: Zweihandwaffen), 8 Quests
-                deck: [ // 3x Kino the Cold, 3x Zorm Stonefury, 3x Jurpak, 3x Furious Kalla, 3x Zugna, Windseer Apprentice, 3x Gurzuk, 3x Cromarius Blackfist,
+                // Nutzer 12.12.2026: 3x Furious Kalla (braucht Totems, nur 3 im Deck) → je +1 Gurzuk, Cromarius Blackfist, Zugna
+                deck: [ // 3x Kino the Cold, 3x Zorm Stonefury, 3x Jurpak, 4x Zugna, Windseer Apprentice, 4x Gurzuk, 4x Cromarius Blackfist,
                         // 4x Chain Lightning, 3x Healing Wave, 2x Flame Shock, 4x Earth Shock, 3x Strength of Earth Totem, 3x Lightning Bolt, 2x Tremor Shock, 2x Elemental Focus, Thunderstorm, Rolling Thunder,
                         // 2x Chilly Slobberknocker, Merciless Gladiator's Gavel, Chromatic Cloak, Ar'tor's Mainstay, Helmet of Ten Storms, 2x Counterattack!, 2x Torek's Assault, 2x Forces of Jaedenar, 2x Corrosion Prevention
-                    8138, 8138, 8138, 274, 274, 274, 4193, 4193, 4193, 8123, 8123, 8123, 12155, 12155, 12155, 4187, 4187, 4187, 7162, 7162, 7162,
+                    8138, 8138, 8138, 274, 274, 274, 4193, 4193, 4193, 4187, 7162, 12155, 12155, 12155, 12155, 4187, 4187, 4187, 7162, 7162, 7162,
                     106, 106, 106, 106, 112, 112, 112, 1094, 1094, 2076, 2076, 2076, 2076, 8065, 8065, 8065, 113, 113, 113, 8067, 8067, 108, 108, 13073, 14100,
                     13191, 13191, 10178, 282, 6205, 3014, 343, 343, 345, 345, 4301, 4301, 14255, 14255]
             },
@@ -4849,12 +5318,16 @@
     // Gilt für alle Gegner einschließlich Boss.
     // Ab Akt 2 (Nutzer 06.12.2026; act = Stelle des Akts im Run): je Position zusätzlich +10 % Leben (Position 1 = +10 % … Position 6 = +60 %),
     // immer 2 Start-Ressourcen, und je Position ab Position 2 drei aufgewertete Gegnerkarten (ups: 0/3/6/9/12/15).
-    R.BOSS_ROW = 5;
+    // Nutzer 09.12.2026: 7 Stufen, Boss auf Stufe 7 (+90 % Leben). Start-Ressourcen für BEIDE Spieler: Stufe 1–2 eine, Stufe 3–4 zwei,
+    // ab Stufe 5 drei – sie liegen verdeckt bereit (immer "Legend of Mount Hyjal", R.START_RES_CARD), nicht aus dem Deck.
+    // Nutzer 11.12.2026: Start-Ressourcen entfernt – kein Spieler beginnt einen Kampf mit Ressourcen (res = 0).
+    R.BOSS_ROW = 6;
+    R.START_RES_CARD = 1145;
     R.stepScale = function (row, act) {
         const r = Math.max(0, row || 0), late = (act || 1) >= 2;
         return {
             hp: 1 + 0.15 * r + (late ? 0.10 * (r + 1) : 0),
-            res: late ? 2 : r >= 4 ? 2 : r >= 2 ? 1 : 0,
+            res: 0,
             ups: late ? 3 * r : 0
         };
     };
@@ -4950,72 +5423,212 @@
     // kind wird in roguelike.js ausgewertet. scen legt fest, in welchen Szenarien ein
     // Ereignis vorkommen kann; Ereignisse ohne scen sind überall möglich.
     R.EVENTS = [
-        // ---- S01: Sümpfe des Elends – "Der Verrat am Regiment" (Story des Nutzers; ersetzt die alten Akt-1-Ereignisse)
+        // ---- S01: Sümpfe des Elends – "Der Verrat am Regiment" (20 Ereignisse, Nutzer 09.12.2026). Schritte (do) siehe roguelike.js runEvSteps.
+        // Verzögerte Folgen (t: 'delay') sind die Ausnahme und lösen spätestens vor dem Boss aus.
         {
-            id: 'battlefield', scen: ['S01'], title: 'Das versunkene Schlachtfeld', icon: '⚔️',
-            text: 'Zwischen Schlamm und Wurzeln ragen alte Waffen und Rüstungen hervor. Durchsuchst du das Schlachtfeld oder setzt du deine Reise fort?',
+            id: 'battlefield', scen: ['S01'], cat: 'treasure', title: 'Das versunkene Schlachtfeld', icon: '⚔️',
+            text: 'Zwischen Schlamm und Wurzeln ragen alte Waffen und Rüstungen hervor. Im trüben Wasser bewegt sich etwas.',
             choices: [
-                { kind: 'loot', potions: 1, gold: 25, goldPerMissed: 20, label: 'Das Schlachtfeld durchsuchen', hint: 'Erhalte einen zufälligen Trank und 25 Gold.' },
-                { kind: 'pickCard', value: 3, label: 'Waffen bergen', hint: 'Wähle eine von drei Karten.' },
-                { kind: 'none', label: 'Die Reise fortsetzen', hint: 'Nichts geschieht.' }
+                { do: [{ t: 'hp', v: -5 }, { t: 'potion', n: 1 }, { t: 'gold', v: 30 }], label: 'Gründlich durchsuchen', hint: 'Erleide 5 Schaden. Erhalte einen zufälligen Trank und 30 Gold.' },
+                { do: [{ t: 'gold', v: 15 }], label: 'Nur das Offensichtliche nehmen', hint: 'Erhalte 15 Gold.' },
+                { do: [{ t: 'remove' }], need: { remove: 1 }, label: 'Die Gefallenen bestatten', hint: 'Entferne eine Karte aus deinem Deck.' }
             ]
         },
         {
-            id: 'deserter', scen: ['S01'], title: 'Der verwundete Deserteur', icon: '🩹',
+            id: 'deserter', scen: ['S01'], cat: 'encounter', title: 'Der verwundete Deserteur', icon: '🩹',
             text: 'Ein schwer verletzter Ork bittet dich um Hilfe. Er behauptet, gegen seinen Willen für den Hauptmann zu arbeiten.',
             choices: [
-                { kind: 'pickCard', value: 3, goldCost: 20, maxhp: 4, label: 'Ihm helfen', hint: 'Zahle 20 Gold: Wähle eine von drei Karten und erhalte +4 maximales Leben.' },
-                { kind: 'gold', value: 35, label: 'Ihn ausrauben', hint: 'Erhalte 35 Gold.' },
-                { kind: 'none', label: 'Ihn ignorieren', hint: 'Nichts geschieht.' }
+                { do: [{ t: 'gold', v: -20 }, { t: 'cardPick', n: 3 }], need: { gold: 20 }, label: 'Seine Wunden versorgen', hint: 'Zahle 20 Gold: Wähle eine von drei Karten.' },
+                { do: [{ t: 'gold', v: 40 }, { t: 'curse', id: 'RLCURSE_guilt' }], label: 'Ihn ausrauben', hint: 'Erhalte 40 Gold und den Fluch Survivor\'s Guilt.' },
+                { do: [{ t: 'delay', in: 2, title: 'Der Deserteur kehrt zurück', text: 'Der Ork, den du hast ziehen lassen, tritt aus dem Nebel. Er hat nicht vergessen, dass du ihn verschont hast.', hint: 'Erhalte 30 Gold und einen zufälligen Trank.', do: [{ t: 'gold', v: 30 }, { t: 'potion', n: 1 }] }],
+                    label: 'Ihn ziehen lassen', hint: 'Zwei Schritte später (spätestens vor dem Boss): Erhalte 30 Gold und einen zufälligen Trank.' }
             ]
         },
         {
-            id: 'banner', scen: ['S01'], title: 'Das vergessene Kriegsbanner', icon: '🚩',
-            text: 'Du entdeckst das Banner des gefallenen Regiments. Eine seltsame Kraft geht von ihm aus.',
+            id: 'banner', scen: ['S01'], cat: 'pact', title: 'Das vergessene Kriegsbanner', icon: '🚩',
+            text: 'Du entdeckst das Banner des gefallenen Regiments. Eine seltsame Kraft geht von ihm aus – und ein schweres Gewicht.',
             choices: [
-                { kind: 'upgrade', label: 'Das Banner mitnehmen', hint: 'Werte eine Karte dauerhaft auf.' },
-                { kind: 'gold', value: 45, label: 'Das Banner verkaufen', hint: 'Erhalte 45 Gold.' },
-                { kind: 'none', label: 'Das Banner zurücklassen', hint: 'Nichts geschieht.' }
+                { do: [{ t: 'upgrade' }, { t: 'curse', id: 'RLCURSE_burden' }], need: { upgrade: 1 }, label: 'Das Banner tragen', hint: 'Werte eine Karte dauerhaft auf. Erhalte den Fluch Burden.' },
+                { do: [{ t: 'gold', v: 45 }], label: 'Das Banner verkaufen', hint: 'Erhalte 45 Gold.' },
+                { do: [], label: 'Das Banner zurücklassen', hint: 'Nichts geschieht.' }
             ]
         },
         {
-            id: 'souls', scen: ['S01'], title: 'Die flüsternden Seelen', icon: '👻',
-            text: 'Stimmen aus dem Nebel versprechen dir Macht, verlangen dafür jedoch ein Opfer.',
+            id: 'souls', scen: ['S01'], cat: 'pact', title: 'Die flüsternden Seelen', icon: '👻',
+            text: 'Stimmen aus dem Nebel versprechen dir Macht. Sie kennen deinen Namen.',
             choices: [
-                { kind: 'artifact', hp: 6, label: 'Das Opfer bringen', hint: 'Verliere 6 maximales Leben für ein Artefakt.' },
-                { kind: 'maxhp', value: 6, label: 'Den Stimmen widerstehen', hint: 'Erhalte +6 maximales Leben.' },
-                { kind: 'none', label: 'Zurückweichen', hint: 'Die Stimmen verstummen.' }
+                { do: [{ t: 'maxhp', v: -6 }, { t: 'artifact', n: 3 }], need: { maxHp: 6 }, label: 'Das Opfer bringen', hint: 'Verliere 6 maximales Leben. Wähle eines von drei Artefakten.' },
+                { do: [{ t: 'cardPick', n: 3, rare: true }, { t: 'curse', id: 'RLCURSE_whispers' }], label: 'Den Stimmen lauschen', hint: 'Wähle eine von drei seltenen Karten. Erhalte den Fluch Whispering Voices.' },
+                { do: [], label: 'Zurückweichen', hint: 'Die Stimmen verstummen.' }
             ]
         },
         {
-            id: 'supplies', scen: ['S01'], title: 'Der verlassene Versorgungsposten', icon: '📦',
-            text: 'Zurückgelassene Vorräte könnten dir nützlich sein. Allerdings wurde das Lager offensichtlich überstürzt verlassen.',
+            id: 'supplies', scen: ['S01'], cat: 'treasure', title: 'Der verlassene Versorgungsposten', icon: '📦',
+            text: 'Zurückgelassene Vorräte könnten dir nützlich sein. Das Lager wurde überstürzt verlassen – über den Kisten summen Mücken.',
             choices: [
-                { kind: 'maxhp', value: 6, label: 'Vorräte nehmen', hint: 'Erhalte +6 maximales Leben.' },
-                { kind: 'loot', potions: 2, goldPerMissed: 20, label: 'Gründlich durchsuchen', hint: 'Erhalte zwei zufällige Tränke (20 Gold für jeden, für den kein Platz ist).' },
-                { kind: 'none', label: 'Weitergehen', hint: 'Nichts geschieht.' }
+                { do: [{ t: 'maxhp', v: 5 }], label: 'Proviant mitnehmen', hint: 'Erhalte +5 maximales Leben.' },
+                { do: [{ t: 'potion', n: 2 }, { t: 'gamble', p: 0.5, winText: 'Du verlässt das Lager unbehelligt.', loseText: 'Die Mücken haben dich erwischt. Fieber kriecht dir in die Knochen.', win: [], lose: [{ t: 'curse', id: 'RLCURSE_fever' }] }],
+                    label: 'Die Kisten aufbrechen', hint: 'Erhalte zwei zufällige Tränke. 50 %: Erhalte den Fluch Swamp Fever.' },
+                { do: [], label: 'Weitergehen', hint: 'Nichts geschieht.' }
             ]
         },
         {
-            id: 'ritual', scen: ['S01'], title: 'Das verbotene Ritual', icon: '🔮',
+            id: 'ritual', scen: ['S01'], cat: 'pact', title: 'Das verbotene Ritual', icon: '🔮',
             text: 'Du stößt auf einen verlassenen Ritualplatz. In seiner Mitte liegt ein von dämonischer Energie durchdrungenes Artefakt.',
             choices: [
-                { kind: 'artifact', hpFrac: 0.25, hpMin: 6, minRarity: 'rare', legendaryChance: 0.35, label: 'Das Artefakt berühren', hint: 'Verliere ein Viertel deines maximalen Lebens (mindestens 6) für ein Artefakt: Wahl aus drei, alle mindestens selten, vielleicht sogar legendär.' },
-                { kind: 'remove', value: 0, label: 'Das Ritual zerstören', hint: 'Entferne eine Karte aus deinem Deck (kostenlos).' },
-                { kind: 'none', label: 'Das Ritual meiden', hint: 'Nichts geschieht.' }
+                { do: [{ t: 'maxhp', v: -8 }, { t: 'artifact', n: 3, minRarity: 'rare', legendaryChance: 0.35 }], need: { maxHp: 8 }, label: 'Das Artefakt berühren', hint: 'Verliere 8 maximales Leben. Wähle eines von drei Artefakten, alle mindestens selten, vielleicht sogar legendär.' },
+                { do: [{ t: 'remove' }], need: { remove: 1 }, label: 'Das Ritual zerstören', hint: 'Entferne eine Karte aus deinem Deck.' },
+                { do: [], label: 'Das Ritual meiden', hint: 'Nichts geschieht.' }
             ]
         },
-        // ---- Überall: fahrender Händler
         {
-            id: 'merchant', title: 'Der fahrende Händler', icon: '🧳',
+            id: 'leeches', scen: ['S01'], cat: 'danger', title: 'Der Blutegelteich', icon: '🩸',
+            text: 'Ein Kräutersammler schwört, die Egel dieses Teichs saugen nicht nur Blut, sondern auch das Übel aus einem Menschen.',
+            choices: [
+                { do: [{ t: 'remove' }, { t: 'hp', v: -6 }], need: { remove: 1 }, label: 'Die Egel ansetzen lassen', hint: 'Entferne eine Karte aus deinem Deck. Erleide 6 Schaden.' },
+                { do: [{ t: 'hp', v: -4 }, { t: 'gold', v: 35 }], label: 'Egel für den Händler sammeln', hint: 'Erleide 4 Schaden. Erhalte 35 Gold.' },
+                { do: [], label: 'Den Teich umgehen', hint: 'Nichts geschieht.' }
+            ]
+        },
+        {
+            id: 'witch', scen: ['S01'], cat: 'lore', title: 'Die Sumpfhexe', icon: '🧙',
+            text: 'In einer Hütte auf Stelzen brodelt ein Kessel. Die alte Frau davor lächelt, als hätte sie dich erwartet.',
+            choices: [
+                { do: [{ t: 'upgrade' }, { t: 'losePotion' }], need: { potion: 1, upgrade: 1 }, label: 'Einen Trank eintauschen', hint: 'Werte eine Karte dauerhaft auf. Gib einen zufälligen Trank ab.' },
+                { do: [{ t: 'gold', v: -40 }, { t: 'cleanse', n: 1 }], need: { gold: 40, curse: 1 }, label: 'Einen Fluch lösen lassen', hint: 'Zahle 40 Gold: Entferne einen zufälligen Fluch aus deinem Deck.' },
+                { do: [{ t: 'gamble', p: 0.5, winText: 'Das Gebräu brennt in der Kehle – und stärkt dich.', loseText: 'Dir wird schwindelig. Die Hexe kichert.', win: [{ t: 'maxhp', v: 8 }], lose: [{ t: 'curse', id: 'RLCURSE_fever' }] }],
+                    label: 'Ihr Gebräu trinken', hint: '50 %: +8 maximales Leben. Sonst: Erhalte den Fluch Swamp Fever.' }
+            ]
+        },
+        {
+            id: 'dice', scen: ['S01'], cat: 'danger', title: 'Der Goblin-Würfler', icon: '🎲',
+            text: 'Ein Goblin hockt auf einer umgedrehten Kiste und schüttelt einen Becher. „Eine Runde? Nur eine. Ehrenwort."',
+            choices: [
+                { do: [{ t: 'gold', v: -30 }, { t: 'gamble', p: 0.5, winText: 'Doppelte Sechs! Der Goblin flucht und zahlt.', loseText: 'Der Goblin streicht dein Gold ein und grinst.', win: [{ t: 'gold', v: 75 }], lose: [] }],
+                    need: { gold: 30 }, label: 'Um Gold würfeln', hint: 'Zahle 30 Gold. 50 %: Erhalte 75 Gold.' },
+                { do: [{ t: 'gamble', p: 0.5, winText: 'Du gewinnst. Der Goblin rückt widerwillig seine Ware heraus.', loseText: 'Du verlierst. Der Goblin drückt dir etwas Verfluchtes in die Hand.', win: [{ t: 'cardPick', n: 3, rare: true }], lose: [{ t: 'curse', n: 1 }] }],
+                    label: 'Um seine Ware würfeln', hint: '50 %: Wähle eine von drei seltenen Karten. Sonst: Erhalte einen zufälligen Fluch.' },
+                { do: [], label: 'Ablehnen', hint: 'Nichts geschieht.' }
+            ]
+        },
+        {
+            id: 'shrine', scen: ['S01'], cat: 'lore', title: 'Der versunkene Schrein', icon: '⛩️',
+            text: 'Halb im Morast versunken steht ein Schrein aus grünem Stein. Wer hier betet, kehrt verändert zurück.',
+            choices: [
+                { do: [{ t: 'transform' }], label: 'Beten', hint: 'Wähle eine Karte aus deinem Deck: Sie wird zu einer zufälligen anderen Karte.' },
+                { do: [{ t: 'gold', v: -25 }, { t: 'maxhp', v: 7 }], need: { gold: 25 }, label: 'Eine Opfergabe bringen', hint: 'Zahle 25 Gold: Erhalte +7 maximales Leben.' },
+                { do: [], label: 'Weitergehen', hint: 'Nichts geschieht.' }
+            ]
+        },
+        {
+            id: 'merchant', scen: ['S01'], cat: 'encounter', title: 'Der fahrende Händler', icon: '🧳',
             text: 'Ein Händler mit zu vielen Zähnen und noch mehr Taschen breitet seine Schätze vor dir aus. Er fragt nicht, wohin du gehst. Er weiß es bereits.',
             choices: [
-                { kind: 'artifact', value: 55, label: 'Artefakt kaufen', hint: 'Zahle 55 Gold für ein zufälliges Artefakt.' },
-                { kind: 'remove', value: 35, label: 'Karte entfernen', hint: 'Zahle 35 Gold, um eine Karte aus deinem Deck zu entfernen.' },
-                { kind: 'none', label: 'Weitergehen', hint: 'Der Händler zuckt mit den Schultern.' }
+                { do: [{ t: 'gold', v: -55 }, { t: 'artifact', n: 1 }], need: { gold: 55 }, label: 'Artefakt kaufen', hint: 'Zahle 55 Gold für ein zufälliges Artefakt.' },
+                { do: [{ t: 'remove' }, { t: 'gold', v: 'removeCost' }], need: { gold: 'removeCost', remove: 1 }, removeCost: true, label: 'Karte entfernen', hint: 'Zahle {0} Gold, um eine Karte aus deinem Deck zu entfernen.' },
+                { do: [], label: 'Weitergehen', hint: 'Der Händler zuckt mit den Schultern.' }
+            ]
+        },
+        {
+            id: 'trapper', scen: ['S01'], cat: 'encounter', title: 'Die Fallenstellerin', icon: '🪤',
+            text: 'Eine Trollin prüft ihre Fallen am Flussufer. In einer hängt ein prall gefüllter Beutel – offenbar ihr Lohn.',
+            choices: [
+                { do: [{ t: 'hp', v: -5 }, { t: 'cardPick', n: 3 }], label: 'Ihr beim Ausheben helfen', hint: 'Erleide 5 Schaden. Wähle eine von drei Karten.' },
+                { do: [{ t: 'gold', v: 40 }, { t: 'delay', in: 2, icon: '🗡️', title: 'Die Rache der Fallenstellerin', text: 'Ein Pfeil zischt aus dem Schilf. Die Trollin hat deine Spur nie verloren.', hint: 'Erleide 10 Schaden.', do: [{ t: 'hp', v: -10 }] }],
+                    label: 'Den Beutel stehlen', hint: 'Erhalte 40 Gold. Zwei Schritte später (spätestens vor dem Boss): Erleide 10 Schaden.' },
+                { do: [], label: 'Weitergehen', hint: 'Nichts geschieht.' }
+            ]
+        },
+        {
+            id: 'courier', scen: ['S01'], cat: 'treasure', title: 'Der tote Kurier', icon: '✉️',
+            text: 'Ein Bote des Regiments liegt mit dem Gesicht im Schlamm. In seiner Tasche: ein versiegelter Brief mit dem Zeichen des Hauptmanns.',
+            choices: [
+                { do: [{ t: 'gold', v: 30 }], label: 'Die Botentasche nehmen', hint: 'Erhalte 30 Gold.' },
+                { do: [{ t: 'gold', v: 65 }, { t: 'curse', id: 'RLCURSE_betrayal' }], label: 'Den Brief an Spitzel verkaufen', hint: 'Erhalte 65 Gold und den Fluch Betrayal.' },
+                { do: [{ t: 'maxhp', v: 4 }], label: 'Den Kurier begraben', hint: 'Erhalte +4 maximales Leben.' }
+            ]
+        },
+        {
+            id: 'hydra', scen: ['S01'], cat: 'danger', title: 'Das Nest der Sumpfhydra', icon: '🐍',
+            text: 'Zwischen umgestürzten Bäumen liegt ein Nest voller schillernder Eier. Die Mutter ist nicht weit.',
+            choices: [
+                { do: [{ t: 'hp', v: -10 }, { t: 'artifact', n: 3 }], label: 'Die Eier stehlen', hint: 'Erleide 10 Schaden. Wähle eines von drei Artefakten.' },
+                { do: [{ t: 'gamble', p: 0.5, winText: 'Lautlos gleitest du vorbei und findest am Rand des Nests verstreute Münzen.', loseText: 'Ein Kopf der Hydra schnellt aus dem Wasser.', win: [{ t: 'gold', v: 45 }], lose: [{ t: 'hp', v: -7 }] }],
+                    label: 'Am Nest vorbeischleichen', hint: '50 %: Erhalte 45 Gold. Sonst: Erleide 7 Schaden.' },
+                { do: [], label: 'Einen Umweg nehmen', hint: 'Nichts geschieht.' }
+            ]
+        },
+        {
+            id: 'prisoner', scen: ['S01'], cat: 'encounter', title: 'Der gefesselte Gefangene', icon: '⛓️',
+            text: 'Ein Soldat des Regiments ist an einen Pfahl gebunden. Die Wachen des Hauptmanns haben ihn hier zum Sterben zurückgelassen.',
+            choices: [
+                { do: [{ t: 'delay', in: 3, icon: '🛡️', title: 'Der Gefangene hält sein Wort', text: 'Der Soldat, den du befreit hast, wartet am Wegesrand. Er hat die Waffenkammer der Verräter geplündert.', hint: 'Werte eine Karte dauerhaft auf.', do: [{ t: 'upgrade' }] }],
+                    label: 'Ihn befreien', hint: 'Drei Schritte später (spätestens vor dem Boss): Werte eine Karte dauerhaft auf.' },
+                { do: [{ t: 'gold', v: 50 }, { t: 'curse', id: 'RLCURSE_guilt' }], label: 'Ihn dem Hauptmann ausliefern', hint: 'Erhalte 50 Gold und den Fluch Survivor\'s Guilt.' },
+                { do: [], label: 'Weitergehen', hint: 'Nichts geschieht.' }
+            ]
+        },
+        {
+            id: 'forge', scen: ['S01'], cat: 'lore', title: 'Die verlassene Feldschmiede', icon: '⚒️',
+            text: 'Die Esse der Regimentsschmiede glüht noch. Wer auch immer hier gearbeitet hat, ist überstürzt geflohen.',
+            choices: [
+                { do: [{ t: 'upgrade' }, { t: 'hp', v: -6 }], need: { upgrade: 1 }, label: 'Selbst schmieden', hint: 'Werte eine Karte dauerhaft auf. Erleide 6 Schaden.' },
+                { do: [{ t: 'remove' }, { t: 'gold', v: 20 }], need: { remove: 1 }, label: 'Eine Waffe einschmelzen', hint: 'Entferne eine Karte aus deinem Deck. Erhalte 20 Gold.' },
+                { do: [], label: 'Weitergehen', hint: 'Nichts geschieht.' }
+            ]
+        },
+        {
+            id: 'fog', scen: ['S01'], cat: 'danger', title: 'Der Nebel der Verlorenen', icon: '🌫️',
+            text: 'Ein fahles Licht tanzt im Nebel und lockt dich vom Pfad. Hinter dir ist der Weg kaum noch zu erkennen.',
+            choices: [
+                { do: [{ t: 'gamble', p: 0.5, winText: 'Das Licht führt dich zu einem vergessenen Schatz.', loseText: 'Das Licht erlischt. Du irrst stundenlang durch den Morast.', win: [{ t: 'artifact', n: 3 }], lose: [{ t: 'hp', v: -8 }, { t: 'curse', id: 'RLCURSE_burden' }] }],
+                    label: 'Dem Licht folgen', hint: '50 %: Wähle eines von drei Artefakten. Sonst: Erleide 8 Schaden und erhalte den Fluch Burden.' },
+                { do: [{ t: 'hp', v: 12 }], label: 'Rasten, bis sich der Nebel lichtet', hint: 'Heile 12 Leben.' },
+                { do: [], label: 'Am Pfad bleiben', hint: 'Nichts geschieht.' }
+            ]
+        },
+        {
+            id: 'standard', scen: ['S01'], cat: 'lore', title: 'Der Geist des Fahnenträgers', icon: '🕯️',
+            text: 'Der Geist eines Fahnenträgers steht reglos im Sumpf. Er sucht noch immer sein Regiment.',
+            choices: [
+                { do: [{ t: 'cleanse', n: 1 }, { t: 'maxhp', v: 4 }], label: 'Ihm Frieden schenken', hint: 'Entferne einen zufälligen Fluch aus deinem Deck. Erhalte +4 maximales Leben.' },
+                { do: [{ t: 'duplicate' }, { t: 'maxhp', v: -4 }], need: { maxHp: 4 }, label: 'Seine Kraft annehmen', hint: 'Verdopple eine Karte aus deinem Deck. Verliere 4 maximales Leben.' },
+                { do: [], label: 'Weitergehen', hint: 'Nichts geschieht.' }
+            ]
+        },
+        {
+            id: 'caravan', scen: ['S01'], cat: 'treasure', title: 'Die überfallene Karawane', icon: '🐂',
+            text: 'Umgestürzte Wagen, verstreute Ware. Zwei Händler haben überlebt und verstecken sich unter einer Plane.',
+            choices: [
+                { do: [{ t: 'cardPick', n: 3 }, { t: 'gold', v: 15 }], label: 'Die Ware bergen', hint: 'Wähle eine von drei Karten. Erhalte 15 Gold.' },
+                { do: [{ t: 'delay', in: 2, icon: '💰', title: 'Der Dank der Händler', text: 'Die Händler, die du in Sicherheit gebracht hast, schicken dir einen Boten mit ihrem Dank.', hint: 'Erhalte 70 Gold.', do: [{ t: 'gold', v: 70 }] }],
+                    label: 'Die Händler in Sicherheit bringen', hint: 'Zwei Schritte später (spätestens vor dem Boss): Erhalte 70 Gold.' },
+                { do: [], label: 'Weiterziehen', hint: 'Nichts geschieht.' }
+            ]
+        },
+        {
+            id: 'altar', scen: ['S01'], cat: 'pact', title: 'Der Blutaltar', icon: '🩸',
+            text: 'Ein Altar aus schwarzem Stein, die Rinnen noch feucht. Hier hat der Hauptmann seinen Pakt besiegelt.',
+            choices: [
+                { do: [{ t: 'hp', v: -10 }, { t: 'cardPick', n: 3, rare: true }], label: 'Blut opfern', hint: 'Erleide 10 Schaden. Wähle eine von drei seltenen Karten.' },
+                { do: [{ t: 'gold', v: 60 }, { t: 'curse', id: 'RLCURSE_whispers' }], label: 'Die Opfergaben stehlen', hint: 'Erhalte 60 Gold und den Fluch Whispering Voices.' },
+                { do: [{ t: 'stage', icon: '🪓', title: 'Der Blutaltar', text: 'Du hebst die Axt. Der Stein beginnt zu flüstern: Er bietet dir einen Handel, wenn du ihn verschonst.',
+                    choices: [
+                        { do: [{ t: 'remove' }, { t: 'curse', n: 1 }], need: { remove: 1 }, label: 'Den Handel annehmen', hint: 'Entferne eine Karte aus deinem Deck. Erhalte einen zufälligen Fluch.' },
+                        { do: [{ t: 'cleanse', n: 2 }, { t: 'hp', v: -6 }], label: 'Zuschlagen', hint: 'Entferne bis zu zwei zufällige Flüche aus deinem Deck. Erleide 6 Schaden.' }
+                    ] }], label: 'Den Altar zerschlagen', hint: 'Der Altar wehrt sich …' }
             ]
         }
     ];
+    // Ereignis-Arten (Nutzer 13.12.2026): Die Karte zeigt statt „?“ die Art des Ereignisses, der Inhalt bleibt bis zum Betreten verdeckt.
+    // Gilt für Szenarien, deren Ereignisse alle ein `cat` haben (bisher S01).
+    R.EVENT_CATS = {
+        treasure:  { img: 'Miscellaneous/Coin_05.png',      label: 'Schatz',    hint: 'Vor allem Gold, Tränke und Gegenstände.' },
+        lore:      { img: 'Miscellaneous/Book_07.png',      label: 'Wissen',    hint: 'Das Deck formen: Karten aufwerten, entfernen, verwandeln oder verdoppeln.' },
+        pact:      { img: 'Spells/DemonicPact.png',         label: 'Pakt',      hint: 'Starke Belohnung gegen Fluch, maximales Leben oder Schaden.' },
+        encounter: { img: 'Abilities/StudentOfTheMind.png', label: 'Begegnung', hint: 'Figuren, Handel und Folgen, die erst später eintreten.' },
+        danger:    { img: 'Abilities/CheatDeath.png',       label: 'Gefahr',    hint: 'Erst Schaden oder Glücksspiel, dann eine Belohnung.' }
+    };
     R.eventById = id => R.EVENTS.find(e => e.id === id);
     R.eventsFor = sid => R.EVENTS.filter(e => !e.scen || e.scen.includes(sid));
 

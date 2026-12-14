@@ -53,6 +53,14 @@
 .cfx-cost-now.down { background: radial-gradient(circle at 40% 35%, #34d36b, #0f6b2e); box-shadow: 0 0 3.5cqw 1.2cqw rgba(74,222,128,.75); }
 .cfx-cost-now.up { background: radial-gradient(circle at 40% 35%, #f05252, #7f1d1d); }
 .card-visual.img-ea .cfx-cost-now { left: 10.6%; top: 74%; }
+/* DEF-Plakette für EA-Bilder ohne gedruckten DEF (renderer.js EA_NO_DEF): Schild unten rechts wie auf der normalen Karte */
+.cfx-def-print { display: none; position: absolute; z-index: 5; left: 90%; top: 93%; width: 10.5cqw; height: 12cqw; transform: translate(-50%, -50%);
+    clip-path: polygon(0 0, 100% 0, 100% 55%, 50% 100%, 0 55%); background: linear-gradient(180deg, #f3ead2, #b9a776); align-items: flex-start; justify-content: center; }
+.cfx-def-print::before { content: ''; position: absolute; inset: 0.7cqw; clip-path: inherit; background: linear-gradient(180deg, #4a4a4a, #1c1c1c); }
+.cfx-def-print span { position: relative; margin-top: 1.6cqw; font: 900 7cqw/1 Impact, 'Arial Black', Georgia, sans-serif; color: #fff; text-shadow: 0 0.4cqw 0.8cqw #000; }
+.cfx-def-print.up span { color: #4ade80; }
+.cfx-def-print.down span { color: #f87171; }
+.card-visual.def-ea .cfx-def-print { display: flex; }
 .card-wrapper.cost-down.cost-down .card-visual { --bd: #4ade80; box-shadow: 0 0 0 0.9cqw #4ade80, 0 0 5cqw 1.4cqw rgba(74,222,128,.7); }
 .card-wrapper.cost-down.cost-down .card-visual.has-img::after { box-shadow: inset 0 0 0 0.9cqw #4ade80; }
 .cfx-stat-badge.def-badge { margin-left: auto; }

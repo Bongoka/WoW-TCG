@@ -496,10 +496,12 @@ function hasStealth(s, c) {
 function hasLongRange(s, c) { return kwHas(s, c, 'longRange'); }
 // "can't be targeted by opponents" (Spellshield) bzw. "can't be targeted" (Untargetable) – nur im Spiel
 const UNTARGET_OK = [];   // (s, c, byPid, Karte, deren Ziele bestimmt werden) => true: darf trotz Untargetable gewählt werden
+const UNTARGET_BY = [];   // (s, c, byPid, Karte, deren Ziele bestimmt werden) => true: darf nicht gewählt werden (Roguelike S02: Ruuzlu)
 function untargetableBy(s, c, byPid) {
     const pid = ctrlOf(s, c); if (!pid) return false;
     const l = locate(s, c.uid); if (!l || !isInPlayZone(l.zone)) return false;
     if (UNTARGET_OK.length && UNTARGET_OK.some(f => f(s, c, byPid, typeof _tgtCard !== 'undefined' ? _tgtCard : null))) return false;
+    if (UNTARGET_BY.length && UNTARGET_BY.some(f => f(s, c, byPid, typeof _tgtCard !== 'undefined' ? _tgtCard : null))) return true;
     if (kwHas(s, c, 'untargetable')) return true;                                         // Untargetable (alle Spieler)
     if (isInvincible(s, c)) return true;                                                  // Invincible (CR Glossar): "can't … be targeted"
     if (pid === byPid || (s.pids && byPid && !isFoePid(s, pid, byPid))) return false;     // die folgenden gelten nur gegen Gegner (Mitspieler im Raid nicht)
@@ -1251,7 +1253,9 @@ function respondDecide(s, pid, opts, stopAll) {
     if (isHuman(s, pid)) {
         // Sinnvolle Antworten (beste zuerst) merken: die Oberfläche zeigt sie vorn und hebt sie hervor
         const good = (stopAll ? respondOptions(s, pid) : opts).map(o => respondKey(s, pid, o.a));
-        s.pending = { kind: 'priority', pid, prompt: priorityPrompt(s, pid), reason: w.reason, good: [...new Set(good)], ctx }; return false;
+        // Aktionen, die absolut nichts bewirken (respondNoEffect), zeigt die Oberfläche gar nicht erst an (Nutzer 10.12.2026)
+        const hide = stopAll ? [] : respondUselessKeys(s, pid, good);
+        s.pending = { kind: 'priority', pid, prompt: priorityPrompt(s, pid), reason: w.reason, good: [...new Set(good)], hide, ctx }; return false;
     }
     if (isReal(s)) { s._oppDecided = true; D(s, 'ai', `CPU P${pid} responds (best of ${opts.length}${typeof opts[0].gain === 'number' ? ', gain ' + Math.round(opts[0].gain * 100) / 100 : ''})`, { pid }); }
     doAction(s, opts[0].a, pid);
@@ -1284,9 +1288,12 @@ function aiLookDefend(s, pid) {
 //  - 'start': Ready- und Draw-Fenster des gegnerischen Zugs (CR 501.1a/501.2a) – vor allem, was der Gegner in diesem Zug
 //    tut (Pin, Burgle); im Ready-Fenster nur, was vor dem Ziehen mehr bringt (Brain Freeze: "Players can't draw cards this turn").
 //  - sonst nichts: eigenes Zugende, Passen in der Aktionsphase (CR 502.2: das End-Fenster folgt).
+const AI_RESPOND_OWN_TRIG = new Set([127, 143]);
 function respondMoment(s, pid) {
     const top = s.chain[s.chain.length - 1];
     // Auch auf einen gegnerischen Angriffsvorschlag: "can't attack" oder Ausschalten des Angreifers bricht ihn ab (CR 601.3)
+    // Eigener Auslöser, der Handkarten verlangt (Infernal, Last Stand): vorher noch ziehen (Quest, Instant) – Nutzer 10.12.2026
+    if (top && top.pl === pid && top.kind === 'trigger' && AI_RESPOND_OWN_TRIG.has(top.srcId)) return 'react';
     if (top) return top.pl !== pid && top.kind !== 'resource' ? 'react' : null;   // auf eine Ressource reagiert man nicht sinnvoll
     if (s.battle) return s.battle.step === 'damage' ? 'react' : null;
     // Zugbeginn/-ende nur im Zug eines Gegners (Mehrspieler/Raid: nicht bei Mitspielern – ihr Zug ist kein Anlass, und das eigene Bereitmachen folgt nicht direkt)
@@ -1375,10 +1382,16 @@ function respondOptions(s, pid) {
     const doomed = human && moment === 'react' ? doomedSources(s, pid, acts) : null;
     const out = [];
     for (const a of acts) {
-        let vNow = respondValue(s, pid, a, false);
+        let vNow = respondValue(s, pid, a, false, moment === 'end');
         if (doomed && a.type === 'ACTIVATE' && doomed.has(a.srcUid)) { out.push({ a, gain: vNow === null ? 0 : vNow - vPass }); continue; }
         if (vNow === null) { if (human && moment === 'react' && taxVsLink(a)) out.push({ a, gain: 0 }); continue; }
-        if (moment === 'end' && human) vNow += RESPOND_TEMPO * respondSpent(s, pid, a);
+        if (moment === 'end' && human) {
+            // Der Tempo-Ausgleich gleicht nur die Kosten aus – eine Kraft ohne Wirkung (Jil'ti: Long-Range "this turn" am Zugende)
+            // wird dadurch nicht zum Gewinn: Wirkung ohne Kosten muss besser sein als derselbe Stand ohne die Aktion
+            const vFree = respondValue(s, pid, a, false, 'free'), vStay = respondStayValue(s, pid);
+            if (vFree === null || vStay === null || vFree <= vStay + 0.05) continue;
+            vNow += RESPOND_TEMPO * respondSpent(s, pid, a);
+        }
         if (human && moment === 'react' && (onLink(a) || taxVsLink(a))) { out.push({ a, gain: vNow - vPass }); continue; }
         // Mensch: Haltewert der Handkarte zählt nicht; sonst kleine Toleranz (Schätzung) – aber keine Kraft ohne Wirkung
         // (Staff of the Ruins im Gegnerzug: "next ability this turn costs less" war 1,4 schlechter als Passen und wurde angeboten)
@@ -1634,12 +1647,89 @@ function respondCandidates(s, pid, acts) {
 }
 // Wert für pid, nachdem alles bis zur nächsten eigenen Entscheidung durchgelaufen ist (in einer Kopie):
 // act = null → passen; later → erst passen, dann dieselbe Aktion (gleiche Karte/Quelle/Ziele), falls noch möglich
-function respondValue(s, pid, act, later) {
+// Zugende-Fenster: "this turn"-Wirkungen enden gleich (CR 702.10/Aufräumen bei Zugwechsel) – für die Bewertung schon entfernen,
+// sonst galt z. B. Jil'ti "(1) >>> Long-Range this turn" am Ende des gegnerischen Zuges als Gewinn und wurde angeboten
+function respondExpireTurn(c) {
+    const t = c.turn;
+    for (const pl of allPl(c)) for (const x of [pl.hero, ...pl.allies, ...pl.hero.weapons, ...pl.hero.armors, ...pl.ongoing]) if (x.tm && x.tm.length) x.tm = x.tm.filter(m => m.turn !== t);
+    c.pe = (c.pe || []).filter(m => m.until === 'game' || m.turn !== t || (m.untilTurn && m.untilTurn > t));
+}
+// Bewirkt die Aktion absolut nichts? (Nutzer 10.12.2026: Finkle Einhorn ohne Ally mit Kosten ≤ 2 im Friedhof, Jil'ti am Zugende –
+// regelkonform, aber nur Kosten.) Die Aktion wird bezahlt und auf die Kette gelegt, dann nur IHR Link aufgelöst: ändert das am
+// Spielstand nichts (Karten, Werte, Modifikatoren, Wirkungen, ausgelöste Effekte), ist sie wirkungslos. "This turn"-Wirkungen
+// zählen am Zugende nicht (endWin). Unklare Fälle (Aktion lässt sich nicht nachspielen) gelten als wirksam.
+function respondNoEffect(s, pid, a, endWin, dbg) {
+    const c = cloneState(s), n0 = c.chain.length;
+    c.humans = [pid];                                                                        // eigene Wahlen ("may") selbst treffen (pickAny), nicht die KI
+    let own = null;                                                                          // die gespielte Karte selbst (geht nach dem Auflösen in den Friedhof)
+    const ids = list => list.map(x => x.uid).filter(u => u !== own);
+    const sig = () => { if (endWin) respondExpireTurn(c);
+        return JSON.stringify([allPl(c).map(p => [p.hero, p.allies, ids(p.hand), p.deck.length, ids(p.graveyard), ids(p.removed || []), p.ongoing.filter(x => x.uid !== own), p.resources.map(r => r.card.uid)]), c.pe, c.waitTrig, c.chain.slice(0, n0).map(l => [l.id, l.interrupted, l.targets])]); };
+    // Eigene Wahlen ("may"): die erste echte Möglichkeit statt "Nein" – gefragt ist, ob die Aktion überhaupt etwas bewirken KANN
+    const pickAny = d => { const o = (d.opts || []).find(x => x.v !== 0 && x.v !== null && x.v !== undefined && x.v !== false && x.v !== '__cancel'); return o ? o.v : aiPick(c, d); };
+    const trace = [];
+    const run = stop => { for (let g = 0; g < 300 && !stop(); g++) {
+        if (c.pending) { if (c.pending.kind !== 'choose') return; const d = c.pending; c.pending = null; c.queue.unshift({ op: 'call', k: d.k, a: d.a, v: d.pid === pid ? pickAny(d) : aiPick(c, d) }); }
+        if (!c.queue.length) return;
+        if (dbg) trace.push(c.queue[0].op + ':' + (c.queue[0].k || '')); execStep(c, c.queue.shift()); } };
+    const isQuest = a.type === 'COMPLETE_QUEST' || a.type === 'COMPLETE_QUEST_ZONE';
+    // Ausnahme (Nutzer 10.12.2026): das Abschließen selbst kann sich lohnen, auch wenn die Belohnung nichts bringt –
+    // "you completed a quest this turn" (Raene's Cleansing, Scent of Nature, Cursed Vision of Sargeras): erster Abschluss des Zuges
+    // und eine solche Karte auf der Hand, im Spiel oder als Ressource
+    if (isQuest && !pes(s, pid, 'questDone').length) {
+        const p = getPlayer(s, pid), wants = cd => cd && /you(?:'ve)? completed a quest this turn/i.test(cd.text || '');
+        if (p.hand.some(x => wants(x)) || p.resources.some(r => r.faceUp && wants(r.card)) || inPlay(s).some(e => e.pid === pid && wants(e.c))) return false;
+    }
+    const trig0 = (s.waitTrig || []).filter(t => t.pid === pid).length;
+    const sigQ = () => JSON.stringify(allPl(c).map(p => [p.hero, p.allies, p.hand.map(x => x.uid), p.deck.length, p.graveyard.map(x => x.uid), (p.removed || []).map(x => x.uid), p.ongoing]));
+    try {
+        const q0 = isQuest ? sigQ() : null;
+        doAction(c, a, pid);
+        run(() => c.chain.length > n0);
+        // Ausnahme: "When you complete a quest" (Penelope's Rose zieht sofort; Natural Reclamation, Loremaster Pooth, Maw of the Dragonlord,
+        // The Last Relic of Argus, Karaborian Talisman lösen aus) – was beim Abschließen selbst geschieht, ist eine Wirkung
+        if (isQuest && ((c.waitTrig || []).filter(t => t.pid === pid).length > trig0 || sigQ() !== q0)) return dbg ? 'Wirkung beim Abschließen' : false;
+        if (c.chain.length !== n0 + 1 || c.chain[c.chain.length - 1].pl !== pid) return dbg ? 'chain ' + n0 + '→' + c.chain.length + ' q' + c.queue.length + ' p' + (c.pending && c.pending.kind) : false;
+        const link = c.chain[c.chain.length - 1];
+        if (link.kind === 'card') { if (link.card.type !== 'Ability' || link.card.ongoing || /Ongoing:|Attach/i.test(link.card.text || '')) return false; own = link.card.uid; }
+        const before = sig();
+        c._batch = []; resolveTop(c); flushBatch(c); run(() => false);
+        if (c.pending) return dbg ? 'pending ' + c.pending.kind : false;
+        const after = sig();
+        if (dbg && after === before) return 'gleich, Schritte: ' + trace.join(' ');
+        if (dbg && after !== before) { let i = 0; while (before[i] === after[i]) i++; return 'diff @' + i + ': ' + before.slice(Math.max(0, i - 80), i + 60) + ' ||| ' + after.slice(Math.max(0, i - 80), i + 60); }
+        return after === before;
+    } catch (e) { return dbg ? 'err ' + e.message : false; }
+}
+// Schlüssel (respondKey) der Aktionen im Prioritätsfenster, bei denen JEDE Variante wirkungslos ist – ausgenommen Vorschläge (good)
+// und Karten, deren Wirkung erst bei Aktionen des Gegners greift (OFFER_OPP_TURN, offerOppTurn/offerAtDraw)
+function respondUselessKeys(s, pid, good) {
+    const endWin = respondMoment(s, pid) === 'end', by = new Map();
+    for (const a of getPriorityActions(s, pid)) {
+        const k = respondKey(s, pid, a); if ((good || []).includes(k)) continue;
+        if (a.type === 'ACTIVATE') { const src = findCharacter(s, a.srcUid), pw = src && getPower(s, src, a.key); if (!pw || pw.offerOppTurn || pw.offerAtDraw || OFFER_OPP_TURN.has(src.id)) { by.set(k, false); continue; } }
+        if (a.type === 'PLAY_CARD' && !a.gyUid) { const c = getPlayer(s, pid).hand[a.handIdx]; if (!c || OFFER_OPP_TURN.has(c.id) || c.type !== 'Ability') { by.set(k, false); continue; } }   // Karten ins Spiel bringen wirkt immer
+        if (by.get(k) === false) continue;
+        by.set(k, respondNoEffect(s, pid, a, endWin));
+    }
+    return [...by].filter(([, v]) => v).map(([k]) => k);
+}
+// Derselbe Stand ohne Aktion und ohne Passen (Vergleich für respondValue(…, 'free'))
+function respondStayValue(s, pid) {
+    const c = cloneState(s); c.noHold = !aiOld(pid, 'noHold');
+    try { process(c); autoResolve(c); respondExpireTurn(c); return evaluateState(c, pid); } catch (e) { return null; }
+}
+function respondValue(s, pid, act, later, endWin) {
     const c = cloneState(s); c.noHold = !aiOld(pid, 'noHold');   // Endpunkt = eigener Zugbeginn: kein Haltewert fürs eigene Zugende (aiHoldValue)
     const settle = () => { process(c); autoResolve(c); };
     try {
         if (!act || later) passPriority(c); else doAction(c, act, pid);
         settle();
+        if (endWin && c.turn === s.turn) respondExpireTurn(c);
+        if (endWin === 'free') {                                                             // Wirkung ohne die Kosten: bezahlte Ressourcen wieder bereit
+            const p0 = getPlayer(s, pid), p = getPlayer(c, pid);
+            p.resources.forEach((r, i) => { const o = p0.resources.find(x => x.card.uid === r.card.uid); if (o && !o.exhausted) r.exhausted = false; });
+        }
         if (later && !c.gameOver) {
             const a = respondRelocate(s, c, pid, act); if (!a) return null;
             if (!canActInstant(c, pid)) { if (c.win || c.pending) return null; c.win = { prio: pid, passes: 0 }; }
@@ -1785,8 +1875,8 @@ function strikeCost(s, p, w) {
 // Pummel, Death Wish & Co. danach unspielbar. "[Trait] Hero: …"-Kräfte (CR 206.1c) prüfen dagegen den aktuellen Helden.
 // Helden mit zwei Klassen (Tomb: Augh „Pygmy Mage Warrior“ u. a., Daten: card.classes): CR 206.1a – ein Held hat jede Klasse
 // seiner Typzeile; CR 100.2a – Klassenkarten sind erlaubt, wenn sie eine Klasse mit dem Helden teilen.
-function heroClasses(h) { return !h ? [] : h.classes || (h.class ? [h.class] : []); }
-function hasHeroClass(h, k) { return !!h && !!k && (h.class === k || (h.classes || []).includes(k)); }
+function heroClasses(h) { if (!h) return []; const d = CARDS[h.id]; return h.classes || (d && d.classes) || (h.class ? [h.class] : []); }   // Instanz oder Kartendaten (cardfx24.js)
+function hasHeroClass(h, k) { return !!h && !!k && (h.class === k || heroClasses(h).includes(k)); }
 function deckHeroOf(p) { const h = p && p.hero; if (!h || !h.masterHero) return h; return (p.removed || []).find(c => c.uid === p.startHeroUid) || h; }
 function cardMatchesPlayer(card, player) {
     if (!card || !player) return false;
@@ -1818,6 +1908,8 @@ function talentSpecOk(card, hero) { const sp = cardTalentSpec(card); return !sp 
 function deckFactionOf(ids) { const f = new Set(); for (const id of ids || []) { const c = CARDS[id]; if (!c) continue; for (const x of [...(c.allowedFactions || []), c.factionReq].filter(Boolean)) if (x === 'Alliance' || x === 'Horde') f.add(x); } return [...f]; }
 function factionMixErr(hero, ids) { return hero && hero.factionChoice && deckFactionOf(ids).length > 1; }
 function talentMixErr(hero, ids) { if (!hero || hero.talent) return null; const sp = [...new Set(ids.map(id => CARDS[id] && cardTalentSpec(CARDS[id])).filter(Boolean))]; return sp.length > 1 ? sp : null; }
+// Klassen eines Helden (CR 206.1a: jede Klasse seiner Typzeile). Die Monster-Helden aus Tomb haben zwei ("Pygmy Mage Warrior"),
+// alle anderen ihre eine; c.classes setzt cards.js applyOCR, Spielobjekte fallen auf die Kartendaten zurück.
 // "<Race> Hero Required" / "<Faction> Hero Required" (Set 2/3)
 function heroReqOk(hero, card) {
     if (!card || !hero) return true;
@@ -1940,7 +2032,8 @@ function applyAction(s, action, isSim = false, actorId = null) {
     const pid = action.actorId || actorId || s.activePlayer;
     const err = validateAction(s, action, pid);
     if (err) { if (s.real) D(s, 'rej', `REJECTED ${action.type} by P${pid}: ${DL_EN(String(err))}`, { pid }); return false; }                                                               // Grund zeigt die Oberfläche (Meldung im Spielfeld)
-    const undoSnap = (isReal(s) && pid === 1 && typeof takeUndoSnapshot === 'function') ? takeUndoSnapshot() : null;   // auch Entscheidungen: Rückgängig Schritt für Schritt
+    // Nur für die laufende Partie (G): takeUndoSnapshot kopiert G – andere echte Zustände (Regeltests im Browser) haben keinen Undo
+    const undoSnap = (isReal(s) && pid === 1 && typeof takeUndoSnapshot === 'function' && typeof G !== 'undefined' && s === G) ? takeUndoSnapshot() : null;   // auch Entscheidungen: Rückgängig Schritt für Schritt
     s._hidden = false; s._oppDecided = false;
     doAction(s, action, pid);
     process(s);
@@ -1987,6 +2080,7 @@ function validateAction(s, a, pid) {
             if (RES_BLOCK.some(f => f(s, pid))) return tr('Du darfst keine Ressourcen legen');   // Raid-Boss (Raid Rules R100.3)
             if (a.fromDeckTop) return gladMaulOk(s, pid) && !a.faceUp ? null : tr('Die oberste Deckkarte kannst du nicht als Ressource legen');   // Gladiator's Maul (Set honor)
             const c = p.hand[a.handIdx]; if (!c) return tr('Karte nicht auf der Hand');
+            if (c.noResource) return tr('Diese Karte kann nicht als Ressource gelegt werden');   // Roguelike-Flüche
             if (a.faceUp && c.type !== 'Quest' && c.type !== 'Location') return tr('Nur Quests und Locations werden offen gelegt');   // CR 412.1b
             if (a.faceUp && c.type === 'Quest' && questFaceUpBlocked(s, pid)) return tr('Gegner verbietet offene Quests');          // Kam'pah (Set illidan)
             if (!a.faceUp && auraAny(s, 'noFaceDownRes', pid)) return tr('Ressourcen dürfen nicht verdeckt gelegt werden');   // Bangle of Endless Blessings (Set honor)
@@ -2839,7 +2933,9 @@ function dmgStep(s, o) {
     let unprev = !!o.unprev;
     if (heroSrc && countCtrl(s, sp, 297) > 0) unprev = true;                              // Lionheart Helm
     if (src && hasTM(s, src, 'unprevOut')) unprev = true;                                 // Dousing the Flames of Protection (Set 6)
-    if (o.weapon && o.combat) { const w = findCharacter(s, o.weapon); if (w && (w.id === 312 || w.id === 6226)) unprev = true; } // Annihilator, Hammer of the Naaru (Set illidan)
+    // Annihilator, Hammer of the Naaru (Set illidan): der Kampfschaden gehört zu ALLEN geschlagenen Waffen (CR 408.3d) – ist eine davon
+    // unverhinderbar, ist das ganze Paket unverhinderbar (CR 408.3c)
+    if (o.combat && (o.weapons && o.weapons.length ? o.weapons : o.weapon ? [o.weapon] : []).some(u => { const w = findCharacter(s, u); return w && (w.id === 312 || w.id === 6226); })) unprev = true;
     if (!unprev && auraAny(s, 'unprev', src, t, o)) unprev = true;                         // Surprise Attacks, Kelvor Valorshine … (Set 2/3)
     if (amt > 0 && isInvincible(s, t)) amt = 0;                                   // Invincible: kann keinen Schaden erhalten (auch unverhinderbaren nicht)
     if (!unprev && amt > 0) {
@@ -2851,6 +2947,7 @@ function dmgStep(s, o) {
         if (src && hasTM(s, src, 'noDmgOut')) all();                                      // Judgement Legplates: "prevent all damage … dealt by"
         if (o.dt && tms(s, t, 'noDtIn').some(m => dtHas(o, m.dt))) all();                   // Phoenix-fire Band: "Prevent all fire damage that would be dealt to target … this turn"
         if (amt > 0) { const pv = auraSum(s, 'prevent', t, src, o, amt); if (pv > 0) amt = Math.max(0, amt - pv); }
+        for (const f of DMG_PREVENT_N) if (amt > 0) amt = Math.max(0, amt - (f(s, t, tp.id, src, o, amt) || 0));   // "prevent N" ohne Karte (Roguelike S02: Theka – Trolle haben Hardiness)
         if (amt > 0 && FX[t.id] && FX[t.id].selfPrevent && active(s, t)) amt = Math.max(0, amt - (FX[t.id].selfPrevent(s, t, tp.id, src, o, amt) || 0)); // Miandra, Shelly
         if (src && attachedTo(s, src.uid, 63).length) all();                              // Blessing of Protection (verursacht von)
         if (attachedTo(s, t.uid, 63).length) all();                                       // Blessing of Protection (an)
@@ -2871,6 +2968,7 @@ function dmgStep(s, o) {
 // wird der Mensch nur, wenn es einen Unterschied macht: verschiedene Schilde (z. B. Holy Shield wirft zurück) und
 // der Schaden verbraucht nicht alle.
 const DMG_PREVENT_ALL = [];   // (s, Ziel, Ziel-Spieler, Quelle, o) => true: allen Schaden verhindern
+const DMG_PREVENT_N = [];     // (s, Ziel, Ziel-Spieler, Quelle, o, Betrag) => N: N davon verhindern
 const DMG_PREVENT_ONE = [];   // wie DMG_PREVENT_ALL, darf aber Zähler verbrauchen (einmal je Schaden aufgerufen)
 function dmgShields(s, c) {
     const t = findCharacter(s, c.tgt), tp = getPlayer(s, c.tp), src = c.src ? findCharacter(s, c.src) : null, o = c.o;
@@ -3090,7 +3188,9 @@ EK.discardOne = (s, a) => {
     const p = getPlayer(s, a.pid); if (!p.hand.length || auraAny(s, 'noDiscard', a.pid) || DISCARD_BLOCK.some(f => f(s, a.pid))) return;   // Magistrix Fyalenn (Set 6); Raid: Ragnaros (untergetaucht)
     // Scepter of the Unholy (Set 6): eine Abwurf-Wirkung des Scepter-Controllers trifft eine zufällige Karte
     const by = a.by || s._logPid; if (a.src !== 'Handlimit' && by && by !== a.pid && auraAny(s, 'randomDiscard', by)) { EK.discardDo(s, {}, p.hand[Math.floor(Math.random() * p.hand.length)].uid); return; }
-    ask(s, { pid: p.id, prompt: tr`${a.src ? a.src + ': ' : ''}Wirf eine Karte ab`, src: a.src || 'Abwerfen', opts: p.hand.map(c => ({ label: c.name, v: c.uid, ai: -cardHandValue(s, p, c) })), k: 'E:discardDo', a: {} });
+    // Roguelike-Flüche: beim Abwerfen auf die maximale Handgröße (CR 415.4b) nicht wählbar
+    const pool = a.src === 'Handlimit' ? p.hand.filter(c => !c.noHandDiscard) : p.hand; if (!pool.length) return;
+    ask(s, { pid: p.id, prompt: tr`${a.src ? a.src + ': ' : ''}Wirf eine Karte ab`, src: a.src || 'Abwerfen', opts: pool.map(c => ({ label: c.name, v: c.uid, ai: -cardHandValue(s, p, c) })), k: 'E:discardDo', a: {} });
 };
 EK.discardDo = (s, a, uid) => { const l = locate(s, uid); if (!l || l.zone !== 'hand' || auraAny(s, 'noDiscard', l.pid)) return; const p = getPlayer(s, l.pid); p.hand.splice(p.hand.indexOf(l.c), 1); p.graveyard.push(l.c); L(s, tr`🗑 ${l.c.name} abgeworfen`, '', p.id); evt(s, 'discarded', { pid: p.id, uid }); evt(s, 'cardDiscarded', { pid: p.id, uid, id: l.c.id }); evt(s, 'handLeft', { pid: p.id, uid }); };
 // Ganze Hand abwerfen (Darkness, Retainer Athan, Babagahnoosh …): jede Karte einzeln mit denselben Ereignissen wie
@@ -4223,6 +4323,7 @@ function getLegalActions(s, pid) {
         const seen = new Set();
         if (gladMaulOk(s, pid) && !auraAny(s, 'noFaceDownRes', pid)) acts.push({ type: 'PLACE_RESOURCE', handIdx: -1, fromDeckTop: true, faceUp: false, actorId: pid, desc: tr('Oberste Deckkarte verdeckt als Ressource') });
         p.hand.forEach((c, i) => {
+            if (c.noResource) return;                                                      // Roguelike-Flüche
             const fuc = FX[c.id] && FX[c.id].faceUpCost, fuOk = !fuc || (e => e === true || !e)(fuc.can(s, pid, c));
             const vs = ((c.type === 'Quest' && !questFaceUpBlocked(s, pid)) || c.type === 'Location') && fuOk ? [true, false] : [false];
             if (auraAny(s, 'noFaceDownRes', pid)) { const i0 = vs.indexOf(false); if (i0 >= 0) vs.splice(i0, 1); }
