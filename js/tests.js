@@ -6374,10 +6374,20 @@ function runRuleTests() {
         const low = setup(0, 3); const vl = aiBarakBid(low.s, low.b.uid, 1, 1);
         assert(vl <= 2, 'zu hohes Gebot bei 3 Leben: ' + vl);
         // ganzer Ablauf CPU gegen CPU: Sieger hat Barak und genau sein Gebot als Schaden
+        // Zufall: in gleicher Lage nicht immer dasselbe Gebot (nie über dem eigenen Leben)
+        const vs = Array.from({ length: 80 }, () => aiBarakBid(s, b.uid, 1, 2));
+        assert(new Set(vs).size >= 3 && Math.max(...vs) < hpOf(s, P(s, 2).hero) - P(s, 2).hero.damage, 'Gebote kaum zufällig: ' + [...new Set(vs)]);
+        // Todesgefahr: tötet der Gegner ohnehin im nächsten Zug, setzt die CPU viel Leben (60–100 % des Restlebens) auf Barak
+        const dz = setup(0, 10); for (let i = 0; i < 3; i++) put(dz.s, 2, ctVanilla(4).id);
+        const vd = Array.from({ length: 40 }, () => aiBarakBid(dz.s, dz.b.uid, 1, 1));
+        assert(Math.min(...vd) >= 5 && Math.max(...vd) <= 9, 'Gebote in Todesgefahr (10 Leben): ' + [...new Set(vd)]);
+        const rnd = Math.random; Math.random = () => 0.5;                                  // Ablauf: Gebote wie e1/e2
+        try {
         const r = setup(0); const d1 = P(r.s, 1).hero.damage, d2 = P(r.s, 2).hero.damage, e1 = aiBarakBid(r.s, r.b.uid, 1, 1), e2 = aiBarakBid(r.s, r.b.uid, 1, 2);
         q(r.s, { op: 'call', k: '227:bid', a: { uid: r.b.uid, owner: 1, bids: {} } }); process(r.s); autoResolve(r.s);
         const w = ctrlOf(r.s, findCharacter(r.s, r.b.uid)), dmg = P(r.s, w).hero.damage - (w === 1 ? d1 : d2), other = P(r.s, w === 1 ? 2 : 1).hero.damage - (w === 1 ? d2 : d1);
-        assert(e1 < 15 && e2 < 15 && dmg === Math.max(e1, e2) && w === (e1 >= e2 ? 1 : 2) && other === 0, 'Ablauf: ' + JSON.stringify({ w, dmg, other, e1, e2 }));
+        assert(dmg === Math.max(e1, e2) && w === (e1 >= e2 ? 1 : 2) && other === 0, 'Ablauf: ' + JSON.stringify({ w, dmg, other, e1, e2 }));
+        } finally { Math.random = rnd; }
     });
     test(373, 'Strand of the Ancients: Die KI verwirft die Schutt-Kraft von Helden/Allies nicht mehr als wirkungslos – aiStateSig muss die Bonus-Zone (p.strand) mit Schutt-Zählern/Erschöpft sehen', () => {
         const s = sotaNew(1); s.real = false; s.humans = [];

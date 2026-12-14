@@ -24,9 +24,17 @@ function aiBarakBid(s, uid, owner, pid) {
     // Nur der halbe Wechsel zählt (AI_BARAK_SWING, Nutzerwunsch): sonst bot die CPU bei vollem Leben immer das Maximum (5/5 ≈ 23 Punkte je Seite)
     const limit = (x, y) => { const free = val(x, 0, x), lose = free - AI_BARAK_SWING * (free - val(y, 0, x)); let r = -1; for (let b = 0; b <= cap(x); b++) { if (val(x, b, x) - lifeCost(x, b) >= lose) r = b; else break; } return r; };
     const rMe = limit(pid, foeId), rFoe = limit(foeId, pid);
-    const bid = Math.max(0, Math.min(rMe, rFoe + (owner === pid ? 0 : 1)));
-    // Hohe Gebote nicht immer gleich (Nutzerwunsch): ab 15 zufällig bis zu 5 darunter, nie über dem eigenen Limit
-    return bid >= 15 ? bid - Math.floor(Math.random() * 6) : bid;
+    let bid = Math.max(0, Math.min(rMe, rFoe + (owner === pid ? 0 : 1)));
+    // Zufall (aus mekfels' Barak-KI): Gebot × 0,7 … 1,4 – sonst bietet die CPU in gleicher Lage immer gleich und ist mit +1 zu schlagen;
+    // nie über dem eigenen Limit
+    bid = Math.min(Math.round(bid * (0.7 + Math.random() * 0.7)), Math.max(0, rMe));
+    // Todesgefahr (aus mekfels' Barak-KI): tötet der Gegner pid im nächsten Zug ohnehin (auch, wenn er Barak bekommt), kostet Leben
+    // nichts mehr – Barak ist die Chance, das Spiel zu drehen: 60–100 % des restlichen Lebens
+    const b = findCharacter(s, uid);
+    if (typeof aiLethalNext === 'function' && aiLethalNext(s, foeId, b ? Math.max(0, atkOf(s, b)) : 0)) bid = Math.max(bid, Math.round(cap(pid) * (0.6 + Math.random() * 0.4)));
+    // Mehr als der Gegner überhaupt bieten kann, ist verschenkt (Gleichstand: der Besitzer wählt)
+    bid = Math.min(bid, cap(foeId) + (owner === pid ? 0 : 1));
+    return Math.max(0, Math.min(bid, cap(pid)));
 }
 // Wird diese erschöpfte Karte im nächsten Ready-Schritt ihres Controllers bereit? (CR 501.1a; dieselben Sperren wie engine.js turn 'ready':
 // "can't ready during … next ready step", Entangling Roots, Earthbind Totem, Hamstring & Co., READY_BLOCK)

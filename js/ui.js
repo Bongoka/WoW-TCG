@@ -3525,7 +3525,9 @@ function liarFx(e) {
 // Barak the Shamed: geheime Gebote aufdecken – beide Regler steigen gemeinsam Raste für Raste, der kleinere bleibt stehen,
 // der größere läuft weiter; dann leuchtet der Gewinner (bekommt Barak und so viel Schaden). Für beide Spieler (online: fxq).
 function barakFx(e) {
-    const ids = [1, 2], bid = pid => e.bids[pid] || 0, top = Math.max(bid(1), bid(2)), max = Math.max(10, top);
+    // Skala und Tempo hängen nur vom höchsten möglichen Gebot ab (e.scale), nicht von den Geboten – sonst verrieten Balkenlänge,
+    // Raste-Tempo und Tonhöhe das Ergebnis schon vor dem Ende
+    const ids = [1, 2], bid = pid => e.bids[pid] || 0, top = Math.max(bid(1), bid(2)), max = Math.max(10, top, e.scale || 0);
     const el = document.createElement('div'); el.className = 'barak-fx';
     const name = pid => (getPlayer(G, pid) || {}).hero ? getPlayer(G, pid).hero.name : tr`Spieler ${pid}`;
     el.innerHTML = `<div class="bk-title">Barak the Shamed</div><div class="bk-sub">${esc(tr('Geheime Gebote'))}</div>` + ids.map(pid => `<div class="bk-row" data-pid="${pid}"><span class="bk-name">${esc(name(pid))}</span>
@@ -3534,7 +3536,7 @@ function barakFx(e) {
     const rows = Object.fromEntries(ids.map(pid => [pid, el.querySelector(`.bk-row[data-pid="${pid}"]`)]));
     const set = (pid, v) => { rows[pid].style.setProperty('--f', v / max); rows[pid].querySelector('.bk-val').textContent = v; };
     ids.forEach(pid => set(pid, 0));
-    const step = Math.max(90, Math.min(240, 2600 / Math.max(1, top))), t0 = 600;
+    const step = Math.max(90, Math.min(240, 2600 / Math.min(max, 15))), t0 = 600;
     for (let v = 1; v <= top; v++) setTimeout(() => {
         let moved = false;
         ids.forEach(pid => { if (bid(pid) >= v) { set(pid, v); moved = true; if (bid(pid) === v && v < top) { rows[pid].classList.add('stop'); } } });

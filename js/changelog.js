@@ -99,6 +99,10 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-14', [
+            ["CPU bei Barak the Shamed: bietet weniger vorhersehbar (ihr Gebot schwankt) und setzt viel Leben auf Barak, wenn sie im nächsten Zug ohnehin verlieren würde.",
+              "CPU with Barak the Shamed: bids less predictably (its bid varies) and stakes a lot of health on Barak when it would lose next turn anyway."],
+            ["Barak the Shamed: Beim Aufdecken verraten Balkenlänge, Tempo und Ton das Ergebnis nicht mehr vorab – die Skala richtet sich nach dem höchsten möglichen Gebot.",
+              "Barak the Shamed: during the reveal, bar length, speed and sound no longer give away the result – the scale follows the highest possible bid."],
             ["Barak the Shamed: Kein Höchstgebot von 15 mehr – wie auf der Karte darf jeder bis knapp unter sein restliches Leben bieten (auch die CPU).",
               "Barak the Shamed: no more maximum bid of 15 – as on the card, everyone may bid up to just below their remaining health (the CPU too)."],
             ["Helden ab Elements (und Meister-, Monster-, Dämonen- und Geißel-Helden) haben wieder ihr Volk – z. B. erfüllt Zin'sul jetzt „Troll Hero Required“.",
