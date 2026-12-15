@@ -79,7 +79,7 @@ for (const [d] of Object.values(ctx.SET_IMG)) {
         const folder = `cards/${d}${sz}`; if (!fs.existsSync(folder)) continue;
         const k = { n: [], ea: [], b: [] };
         for (const f of fs.readdirSync(folder)) {
-            const m = f.match(/^.+?-(\d+) .*?( \(EA\)| \(Back\))?\.webp$/); if (!m) continue;
+            const m = f.match(/^.+?-(\d+) .*?( \(EA\)| \(Back\))?\.webp$/); if (!m || f.includes('..')) continue;   // "..": nicht in R2 (bin/hrupload.js)
             nHr++;
             k[m[2] === ' (EA)' ? 'ea' : m[2] === ' (Back)' ? 'b' : 'n'].push(+m[1]);
         }

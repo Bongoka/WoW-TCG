@@ -15,7 +15,7 @@ const todo = [];
 // Dazu "<set> small" und "<set>" (bearbeitet, ohne Scans) für Hand/Spielfeld im Stil des HD-Zooms (main.js hrStyleCandidates)
 for (const d of fs.readdirSync('cards').filter(d => !/ scans( small)?$/.test(d) && fs.statSync(`cards/${d}`).isDirectory()).sort())
     for (const f of fs.readdirSync(`cards/${d}`)) {
-        if (!f.endsWith('.webp')) continue;
+        if (!f.endsWith('.webp') || f.includes('..')) continue;              // ".." im Namen lehnt die R2-API ab (403), z. B. "Life... and Death"
         const key = `${d}/${f}`, st = fs.statSync(`cards/${key}`), sig = `${st.size}:${Math.round(st.mtimeMs)}`;
         if (done[key] !== sig) todo.push({ key, sig, file: path.resolve('cards', key) });
     }
@@ -26,14 +26,15 @@ for (let i = 0; i < todo.length; i += CHUNK) {
     const part = todo.slice(i, i + CHUNK);
     fs.writeFileSync(list, JSON.stringify(part.map(({ key, file }) => ({ key, file }))));
     // Cloudflare bremst zu viele Anfragen (429): wenige parallel, bei Fehler bis zu 6× mit wachsender Pause wiederholen
-    let ok = false;
+    let ok = false, err = '';
     for (let t = 0; t < 6 && !ok; t++) {
         if (t) { console.log(`  Pause ${30 * t} s, neuer Versuch …`); sleep(30000 * t); }
-        ok = !spawnSync('npx', ['-y', 'wrangler', 'r2', 'bulk', 'put', BUCKET, '--remote', '-f', `"${list}"`, '--ct', 'image/webp',
+        const r = spawnSync('npx', ['-y', 'wrangler', 'r2', 'bulk', 'put', BUCKET, '--remote', '-f', `"${list}"`, '--ct', 'image/webp',
             '--cc', '"public, max-age=31536000"', '--concurrency', '4'], { stdio: ['ignore', 'ignore', 'pipe'], shell: true,
-            env: { ...process.env, WRANGLER_HIDE_BANNER: 'true' } }).status;
+            env: { ...process.env, WRANGLER_HIDE_BANNER: 'true' } });
+        ok = !r.status; if (!ok) err = String(r.stderr || '').trim().split('\n').slice(-6).join('\n');
     }
-    if (!ok) { console.error(`Upload abgebrochen (Teil ab ${i}) – erneut starten, Hochgeladenes bleibt gemerkt.`); process.exit(1); }
+    if (!ok) { console.error(err); console.error(`Upload abgebrochen (Teil ab ${i}) – erneut starten, Hochgeladenes bleibt gemerkt.`); process.exit(1); }
     for (const t of part) done[t.key] = t.sig;
     fs.writeFileSync(STATE, JSON.stringify(done));
     console.log(`  ${Math.min(i + CHUNK, todo.length)}/${todo.length}`);
