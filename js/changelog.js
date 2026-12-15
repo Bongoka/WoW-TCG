@@ -101,6 +101,8 @@ const CHANGELOG = {
         ['2026-12-15', [
             ["Neu: Bildstil für Hand und Spielfeld (Optionen → Darstellung → Hand & Spielfeld): Scan, Normal oder Extended Art, unabhängig vom HD-Zoom – jetzt auch online",
               "New: image style for hand and board (Options → Display → Hand & board): scan, normal or extended art, separate from the HD zoom – now online too"],
+            ["Deck-Rangliste: Filter für eigene Decks und Turnier-Decks; die Top-Deck-Sterne gibt es nur noch für eigene Decks",
+              "Deck ranking: filter for own decks and tournament decks; top deck stars now go to own decks only"],
         ]],
         ['2026-12-14', [
             ["CPU bei Barak the Shamed: bietet weniger vorhersehbar (ihr Gebot schwankt) und setzt viel Leben auf Barak, wenn sie im nächsten Zug ohnehin verlieren würde.",

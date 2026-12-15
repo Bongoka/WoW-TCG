@@ -2374,11 +2374,11 @@ function drEntry(d, data = drLoad()) {
     if (!e.h) { e.h = drHash(ref); DR.rev++; }
     return e.h === drHash(d) ? e : null;
 }
-// Die besten Decks (oberste DR_TOP der Rangliste): Schlüssel → Platz
+// Die besten eigenen Decks (oberste DR_TOP der eigenen Decks in der Rangliste; Turnier-Decks 'T:' bekommen keine Sterne): Schlüssel → Platz
 function drBest() {
     const data = drLoad();
     if (DR.bestRev !== DR.rev || !DR.best) {
-        const short = drShortKeys(), list = Object.entries(data.decks).filter(([k]) => !short.has(k)).sort((a, b) => b[1].wr - a[1].wr);
+        const short = drShortKeys(), list = Object.entries(data.decks).filter(([k]) => !short.has(k) && !k.startsWith('T:')).sort((a, b) => b[1].wr - a[1].wr);
         const tierOf = i => DR_TIERS.find(t => i < Math.ceil(list.length * t[1]));
         DR.best = new Map(list.slice(0, Math.ceil(list.length * DR_TOP)).map(([k], i) => [k, { rank: i + 1, tier: tierOf(i) }])); DR.bestRev = DR.rev;
     }
@@ -2466,12 +2466,21 @@ function drReport(ui, res) {
     if (!res) { ui.content.insertAdjacentHTML('afterbegin', tr`<div style="color:#fbbf24;margin-bottom:8px;">Deck-Rangliste nicht geändert (Lauf abgebrochen).</div>`); return; }
     const short = drShortKeys(), data = drLoad(), list = Object.entries(data.decks).filter(([k]) => !short.has(k)).sort((a, b) => b[1].wr - a[1].wr), best = drBest(), hi = new Set(res.full ? [] : res.keys);
     let h = simPersonaNote(data.persona) + tr`<h3 style="color:var(--gold);">Deck-Rangliste (gegen alle ${list.length} Decks)</h3><div style="font-size:11px;color:var(--text-dim);margin-bottom:6px;">Winrate = Mittel der Winrates gegen jedes Deck. ★ Gold = Top ${Math.round(DR_TIERS[0][1] * 100)} %, Silber bis ${Math.round(DR_TIERS[1][1] * 100)} %, Bronze bis ${Math.round(DR_TIERS[2][1] * 100)} % – in den Deck-Boxen markiert. Gespeichert in reports/sim/deckstats.json.</div>`;
+    // Filter nur für die Anzeige: Zeilen ein-/ausblenden, Plätze und Daten bleiben wie sie sind
+    const nT = list.filter(([k]) => k.startsWith('T:')).length, fb = (f, l) => `<button type="button" data-f="${f}" style="padding:2px 10px;margin-right:4px;border-radius:4px;border:1px solid var(--gold);background:${f === 'all' ? 'var(--gold)' : 'transparent'};color:${f === 'all' ? '#000' : 'var(--gold)'};cursor:pointer;font-size:12px;">${esc(l)}</button>`;
+    h += `<div class="dr-filter" style="margin-bottom:6px;font-size:12px;">${fb('all', tr`Alle (${list.length})`)}${fb('own', tr`Eigene Decks (${list.length - nT})`)}${fb('t', tr`Turnier-Decks (${nT})`)}<span style="color:var(--text-dim);margin-left:6px;">${esc(tr('★ nur für eigene Decks'))}</span></div>`;
     h += tr`<table><tr><th>#</th><th>Deck</th><th>Spiele</th><th>Siege</th><th>Winrate</th></tr>`;
     list.forEach(([k, e], i) => {
         const col = e.wr >= .5 ? '#4ade80' : '#f87171';
-        h += `<tr${hi.has(k) ? ' style="background:rgba(250,204,21,.13)"' : ''}><td>${i + 1}</td><td>${best.has(k) ? `<span style="color:${{ gold: '#facc15', silver: '#d4d8de', bronze: '#d08a4a' }[best.get(k).tier[0]]}">★</span> ` : ''}${esc(e.name)}${hi.has(k) ? tr` <b style="color:#facc15">neu</b>` : ''}</td><td>${e.g}</td><td>${e.w}</td><td style="color:${col};font-weight:bold;">${(e.wr * 100).toFixed(1)}%</td></tr>`;
+        h += `<tr data-kind="${k.startsWith('T:') ? 't' : 'own'}"${hi.has(k) ? ' style="background:rgba(250,204,21,.13)"' : ''}><td>${i + 1}</td><td>${best.has(k) ? `<span style="color:${{ gold: '#facc15', silver: '#d4d8de', bronze: '#d08a4a' }[best.get(k).tier[0]]}">★</span> ` : ''}${esc(e.name)}${hi.has(k) ? tr` <b style="color:#facc15">neu</b>` : ''}</td><td>${e.g}</td><td>${e.w}</td><td style="color:${col};font-weight:bold;">${(e.wr * 100).toFixed(1)}%</td></tr>`;
     });
-    ui.content.insertAdjacentHTML('afterbegin', h + '</table>');
+    ui.content.insertAdjacentHTML('afterbegin', '<div class="dr-rank">' + h + '</table></div>');
+    const box = ui.content.querySelector('.dr-rank');
+    if (box) box.querySelectorAll('.dr-filter button').forEach(b => b.onclick = () => {
+        const f = b.dataset.f;
+        box.querySelectorAll('.dr-filter button').forEach(x => { const on = x === b; x.style.background = on ? 'var(--gold)' : 'transparent'; x.style.color = on ? '#000' : 'var(--gold)'; });
+        box.querySelectorAll('tr[data-kind]').forEach(r => r.style.display = f === 'all' || r.dataset.kind === f ? '' : 'none');
+    });
 }
 // Debug-Menü „Deck-Rangliste ansehen“: aktuellen Stand im Simulationsfenster zeigen (vorher neuere Datei übernehmen)
 function showDeckRanking() {
