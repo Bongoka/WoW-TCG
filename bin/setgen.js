@@ -56,7 +56,7 @@ const SETS = {
     // Caverns of Time Treasure (Raid-Loot): fehlt in beiden Card References → Texte von den Scans abgeschrieben (docs/wow_ocr_cot.txt)
     'Caverns Treasure':   { set: 95, base: 34000, file: 35, folder: 'caverns treasure', prefix: 'CAVERNS TREASURE', tokens: 34501 },
     // Into the Mists (Fan-Set von wowtcgreborn.com, MISTS 1–330): Regeltext von den Kartenbildern der Galerie abgelesen (docs/wow_ocr_mists.txt)
-    'Mists':              { set: 96, base: 37000, file: 36, folder: 'mists', prefix: 'MISTS', tokens: 37501 },   // 35000–36999 belegt (strand.js, warsong.js)
+    'Mists':              { set: 98, base: 37000, file: 36, folder: 'mists', prefix: 'MISTS', tokens: 37501 },   // 35000–36999 belegt (strand.js, warsong.js)
 };
 const CODE_NAMES = ['Azeroth', 'Dark Portal', 'Outland', 'Legion', 'Betrayer', 'Illidan', 'Drums', 'Gladiators', 'Honor', 'Scourgewar', 'Wrathgate', 'Icecrown', 'Worldbreaker',
     'Class', 'Citadel Raid', 'Citadel', 'Black Temple Raid', 'Black Temple', 'Onyxia', 'Molten Core', 'Magtheridon', 'Naxxramas', 'Knight', 'Crafted', 'Winter Veil', 'Grand Melee',
@@ -147,8 +147,8 @@ function splitHead(c) {
 }
 
 // ---------------------------------------------------------------- Engine laden (Kartendaten bzw. alles)
-const CARD_FILES = ['i18n_en', 'i18n', 'utils', 'gamelog', 'cards', 'cards2', 'cards3', 'cards4', 'cards5', 'cards6', 'cards7', 'cards8', 'cards9', 'cards10', 'cards11', 'cards12', 'cards13', 'cards14', 'cards15', 'cards16', 'cards17', 'cards18', 'cards19', 'cards20', 'cards21', 'cards22', 'cards23', 'cards24', 'cards25', 'cards26', 'cards27', 'cards28', 'cards29', 'cards30', 'cards31', 'cards32', 'cards33', 'cards34', 'cards35'];
-const FX_FILES = ['decks', 'state', 'engine', 'cardfx', 'cardfx2', 'cardfx3', 'cardfx4', 'cardfx5', 'cardfx6', 'cardfx7', 'cardfx8', 'cardfx9', 'cardfx10', 'cardfx11', 'cardfx12', 'cardfx13', 'cardfx14', 'cardfx15', 'cardfx16', 'cardfx17', 'cardfx19', 'cardfx20', 'cardfx21', 'cardfx22', 'cardfx23', 'cardfx24', 'cardfx25', 'cardfx26', 'cardfx27', 'cardfx28', 'cardfx29', 'cardfx30', 'cardfx31', 'cardfx32', 'cardfx33', 'cardfx34', 'cardfx35', 'raid', 'raid_mc', 'dungeon', 'dungeon_sfk', 'dungeon_sm', 'dungeon_wc', 'dungeon_scholo', 'strand', 'warsong', 'ai', 'matchresult', 'simcore', 'coach', 'online', 'tests'];   // wie bin/ruletests.js (Strand/Warsong/2-gegen-2-Tests)
+const CARD_FILES = ['i18n_en', 'i18n', 'utils', 'gamelog', 'cards', 'cards2', 'cards3', 'cards4', 'cards5', 'cards6', 'cards7', 'cards8', 'cards9', 'cards10', 'cards11', 'cards12', 'cards13', 'cards14', 'cards15', 'cards16', 'cards17', 'cards18', 'cards19', 'cards20', 'cards21', 'cards22', 'cards23', 'cards24', 'cards25', 'cards26', 'cards27', 'cards28', 'cards29', 'cards30', 'cards31', 'cards32', 'cards33', 'cards34', 'cards35', 'cards36'];
+const FX_FILES = ['decks', 'state', 'engine', 'cardfx', 'cardfx2', 'cardfx3', 'cardfx4', 'cardfx5', 'cardfx6', 'cardfx7', 'cardfx8', 'cardfx9', 'cardfx10', 'cardfx11', 'cardfx12', 'cardfx13', 'cardfx14', 'cardfx15', 'cardfx16', 'cardfx17', 'cardfx19', 'cardfx20', 'cardfx21', 'cardfx22', 'cardfx23', 'cardfx24', 'cardfx25', 'cardfx26', 'cardfx27', 'cardfx28', 'cardfx29', 'cardfx30', 'cardfx31', 'cardfx32', 'cardfx33', 'cardfx34', 'cardfx35', 'cardfx36', 'raid', 'raid_mc', 'dungeon', 'dungeon_sfk', 'dungeon_sm', 'dungeon_wc', 'dungeon_scholo', 'strand', 'warsong', 'ai', 'matchresult', 'simcore', 'coach', 'online', 'tests'];   // wie bin/ruletests.js (Strand/Warsong/2-gegen-2-Tests)
 function loadEngine(full, extraCards = [], extraFx = []) {
     globalThis.window = globalThis; globalThis.alert = () => {};
     globalThis.localStorage = { getItem: () => null, setItem: () => {} };

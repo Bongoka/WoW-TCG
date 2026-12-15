@@ -1,0 +1,988 @@
+WoW TCG OCR – Mists (Fan-Set „Into the Mists“, wowtcgreborn.com, MISTS 1–330; Regeltext von den Kartenbildern abgelesen)
+Brom Snowbrow, Alliance (Mists-1C)
+Hero—Dwarf Death Knight, 29 Health
+(4), Flip Brom >>> Target weapon has Assault 4 this turn.
+Durin Battleheim, Alliance (Mists-2C)
+Hero—Dwarf Paladin, 29 Health
+(5), Flip Durin >>> Destroy target attacking ally. Durin heals damage from himself equal to that ally's cost.
+Kasbo Squiggleblast, Alliance (Mists-3C)
+Hero—Gnome Warlock, 28 Health
+[Basic] (5), Flip Kasbo >>> Kasbo deals 3 shadow damage to target hero or ally. When that character is destroyed this turn, its controller discards a card.
+Olivia Fletcher, Alliance (Mists-4C)
+Hero—Worgen Druid, 27 Health
+[Basic] (4), Flip Olivia >>> Reveal the top card of your deck. You may place it into your resource row exhausted as an additional resource.
+Brikta, Horde (Mists-5C)
+Hero—Troll Druid, 27 Health
+(4), Flip Brikta >>> Choose one: Brikta deals 4 nature damage to target ally, or Brikta heals 4 damage from herself.
+Hannibal Flabberghast, Horde (Mists-6C)
+Hero—Undead Warlock, 28 Health
+[Basic] (4), Flip Hannibal >>> Remove target ally from the game. Hannibal deals shadow damage to himself equal to that ally's cost.
+Kelethen Suntreader, Horde (Mists-7C)
+Hero—Blood Elf Paladin, 29 Health
+(5), Flip Kelethen >>> Kelethen has Invincible this turn.
+Tokala Gloomwhisper, Horde (Mists-8C)
+Hero—Tauren Death Knight, 30 Health
+[Basic] (3), Flip Tokala >>> Opposing allies have -3 ATK this turn.
+Ju Mei Sweetdreamer (Mists-9C)
+Hero—Pandaren Priest, 26 Health
+(4), Flip Ju Mei >>> Target player removes the top four cards of their deck from the game. <p> Deckbuilding: You can include either Alliance or Horde cards, Priest cards, and neutral cards, following all text restrictions on cards in your deck.
+Li Ting Farsky (Mists-10C)
+Hero—Pandaren Shaman, 27 Health
+[Basic] (5), Flip Li Ting >>> Li Ting deals 3 nature damage to target hero and 3 nature damage to target ally. <p> Deckbuilding: You can include either Alliance or Horde cards, Shaman cards, and neutral cards, following all text restrictions on cards in your deck.
+Shikari Purepath (Mists-11C)
+Hero—Pandaren Hunter, 28 Health
+(2), Flip Shikari >>> Rediscover. (Turn a face-down quest or location you control face up.) <p> Deckbuilding: You can include either Alliance or Horde cards, Hunter cards, and neutral cards, following all text restrictions on cards in your deck.
+Xiang Su Faintfoot (Mists-12C)
+Hero—Pandaren Rogue, 27 Health
+[Basic] (4), Flip Xiang Su >>> Destroy target ally with cost 4 or less. <p> Deckbuilding: You can include either Alliance or Horde cards, Rogue cards, and neutral cards, following all text restrictions on cards in your deck.
+Yeon Woo Barrelbreeze (Mists-13C)
+Hero—Pandaren Monk, 28 Health
+(2), Flip Yeon Woo >>> Exhaust target hero or ally. <p> Deckbuilding: You can include either Alliance or Horde cards, Monk cards, and neutral cards, following all text restrictions on cards in your deck.
+Zhung Stonestream (Mists-15C)
+Hero—Pandaren Warrior, 30 Health
+On your turn: (3), Flip Zhung >>> Weapons you control have Assault 3 this turn. <p> Deckbuilding: You can include either Alliance or Horde cards, Warrior cards, and neutral cards, following all text restrictions on cards in your deck.
+Cunning Leshang (Mists-16C)
+Monster Hero—Jinyu Sha Rogue, 27 Health
+[Basic] (3), Flip Leshang >>> Ready target opposing equipment and gain control of it until your next turn.
+Gimlok (Mists-17C)
+Monster Hero—Saurok Hunter, 28 Health
+(3), Flip Gimlok >>> Ready target friendly Pet.
+Girammess (Mists-18C)
+Monster Hero—Saurok Warlock, 28 Health
+[Basic] (3), Destroy an ally you control, flip Girammess >>> Girammess deals shadow damage to target hero equal to the destroyed ally's cost, then heals that much damage from herself.
+Hash'assar (Mists-19C)
+Monster Hero—Mantid Priest, 26 Health
+[Basic] (6), Flip Hash'assar >>> Put target ally card from your graveyard into play if its cost is less than or equal to the number of resources you control.
+Royal Guardian Ganyang (Mists-21C)
+Monster Hero—Mogu Warrior, 32 Health
+[Basic] (5), Flip Ganyang >>> Put three 1 [shield icon] Wall armor tokens into play.
+Soulsapper Akano (Mists-22C)
+Monster Hero—Zandalari Troll Death Knight, 29 Health
+[Basic] (5), Flip Akano >>> Target ally has -2 / -2 this turn.
+Waterspeaker Menshu (Mists-24C)
+Monster Hero—Jinyu Shaman, 28 Health
+[Basic] (5), Flip Menshu >>> Look at the top three cards of your deck. Put one into your hand and the rest in your graveyard.
+Yuki Keenstone (Mists-14C)
+Hero—Pandaren Mage, 25 Health
+[Basic] (3), Flip Yuki >>> Target card in play loses and can't have powers this turn. <p> Deckbuilding: You can include either Alliance or Horde cards, Mage cards, and neutral cards, following all text restrictions on cards in your deck.
+Yoona (Mists-25C)
+Monster Hero—Yaungol Mage, 25 Health
+[Basic] (4), Flip Yoona >>> Destroy target weapon.
+Zen-Zen (Mists-26C)
+Monster Hero—Hozen Monk, 28 Health
+(3), Flip Zen-Zen >>> Zen-Zen has +3 ATK this combat.
+Mudseer Mumbo (Mists-20C)
+Monster Hero—Hozen Druid, 27 Health
+(2), Flip Mumbo >>> Mumbo heals 2 damage from target hero or ally, or 6 if you completed a quest this turn.
+Xuen, the White Tiger, 10 (Mists-27E)
+Master Hero—Tiger Beast Demigod, 0 [Nature] / 35 Health
+Assault 3 <p> At the end of your turn, Xuen deals 6 nature damage divided as you choose to any number of target heroes and/or allies.
+Bloodsucking Bloodroses, 3, Death Knight (Mists-28U)
+Basic Ability—Blood Disease Attachment
+Attach to target hero. <p> Ongoing: At the start of your turn, put the top two cards of attached hero's controller's deck into their graveyard. <p> For each ally that entered a graveyard this way, put a 1 [Melee] / 1 [Health] Bloodworm Monster ally token into play. <p> For each ability or equipment that entered a graveyard this way, your hero heals 2 damage from itself.
+Control Undead, 3, Death Knight (Mists-29C)
+Basic Ability—Unholy
+Choose one: Put a 3 [Melee] / 3 [Health] Ghoul ally token into play; or put target ally from an opposing graveyard into play under your control. It has Ferocity and "At next end of turn, destroy this ally."
+Desecrated Ground, 1, Death Knight (Mists-30C)
+Basic Ability—Unholy Attachment
+Attach to target opposing resource and turn it face down. <p> Ongoing: Attached resource can't be turned face up by cards or effects.
+Remorseless Winter, 3, Death Knight (Mists-31R)
+Basic Ability—Frost
+Frost Talent (You can't put Blood Talents or Unholy Talents in your deck.) <p> Ongoing: Allies and opposing heroes can't attack unless their controller pays (2) for each attacker. <p> [Basic] (4), [Destroy this] >>> Destroy target ready ally.
+The Blood Mist, 2, Death Knight (Mists-32U)
+Basic Ability—Blood
+Allies have -1 [Health] this turn. <p> Rediscover (Turn a face-down quest or location you control face up.)
+Awaken Nature, 5, Druid (Mists-33R)
+Basic Ability—Balance
+Balance Talent (You can't put Feral Talents or Restoration Talent cards in your deck.) <p> Ongoing: Unattached abilities you control are also Treant allies with ATK and health equal to their cost. <p> Attachments you control have Spellshield.
+Dreadbark Grove, 3, Druid (Mists-34U)
+Basic Ability—Balance
+Put three 1 [Melee] / 1 [Health] Treant ally tokens into play. <p> Ongoing: When your third ally deals combat damage to an opposing hero on each of your turns, that hero's controller discards a card.
+Ironbark Cat Form, 3, Druid (Mists-35C)
+Instant Ability—Feral Cat Form, Form (1)
+The next time damage would be dealt to target hero or ally this turn, prevent it. <p> Ongoing: Your hero has Assault 2.
+Moon Strike, 2, Druid (Mists-36U)
+Instant Ability—Balance
+Your hero deals X arcane damage to target hero or ally, where X is 1 plus the number of abilities you control.
+Mulching Mists, 3, Druid (Mists-37U)
+Basic Ability—Balance
+Destroy target ability or equipment. <p> Rediscover (Turn a face-down quest or location you control face up.)
+Yu'lon's Gift, 4, Druid (Mists-38R)
+Basic Ability—Restoration Attachment
+Attach to target ally you control. <p> Ongoing: Attached ally has +3 / +3. When attached ally leaves play, you may destroy target ability or equipment. If you destroyed a card you control this way, draw two cards.
+Crouching Tiger, Hidden Chimera, 4, Hunter (Mists-39R)
+Basic Ability—Survival Attachment
+Attach to your hero. <p> Ongoing: Prevent the first 4 damage that would be dealt to your hero each turn. <p> Destroy this ability >>> Remove your defending hero from combat or interrupt an ability targeting your hero.
+Glaive Toss, 3, Hunter (Mists-40C)
+Instant Ability—Marksmanship
+Target up to two heroes and/or allies. Your hero deals 3 ranged damage to the first and 2 ranged damage to the second.
+Ichabod, 2, Hunter (Mists-41U)
+Ally—Crane Beast, Pet (1), 1 [Melee] / 3 Health
+Elusive <p> Journey (When you place a resource face up into your resource row.): Each player reveals the top card of their deck. You may have each player put those cards into its owner's graveyard.
+Track Into the Mists, 2, Hunter (Mists-42U)
+Basic Ability—Survival
+Name a card type, then reveal the top three cards of your deck. Put up to one card of that type into your hand and the rest on the bottom of your deck in any order. <p> Rediscover (Turn a face-down quest or location you control face up.)
+Transmorph Trap, 2, Hunter (Mists-43C)
+Instant Ability—Survival
+Trap (You may exhaust your defending hero rather than pay this card's cost.) <p> Target attacking ally becomes 1 / 1, loses and can't have powers, and is also a Beast until end of turn.
+Trap Mastery, 3, Hunter (Mists-44R)
+Basic Ability—Survival
+Survival Talent (You can't include Beastmastery Talents or Marksmanship Talent cards in your deck.) <p> Ongoing: You can play Trap cards from your graveyard. <p> When you play a Trap card from your graveyard, if it would enter your graveyard this turn, remove it from the game instead.
+Alter Time, 2, Mage (Mists-45C)
+Basic Ability—Arcane
+Ongoing: Journey (When you place a resource face up into your resource row.): You may remove target non-token ally you control from the game. Return that ally to play at end of turn.
+Encase in Ice, 5, Mage (Mists-46R)
+Instant Ability—Frost Attachment
+Attach to target opposing ally. This ability enters play with three thaw counters on it. <p> Ongoing: Attached ally can't attack or exhaust. At the start of your turn, draw cards equal to the number of thaw counters on this ability, then discard a card and remove a thaw counter. If none remain, destroy this ability.
+Enhanced Pyrotechnics, 3, Mage (Mists-47R)
+Basic Ability—Fire
+Fire Talent (You can't put Arcane Talents or Frost Talent cards in your deck.) <p> Choose up to two: Your hero deals 5 fire damage to each hero; double the ATK of target [Fire] ally you control this turn; or return target fire ability from your graveyard to your hand. <p> Remove this card from the game.
+Misty Dismissal, 3, Mage (Mists-48U)
+Instant Ability—Arcane
+Interrupt target ability, ally, or equipment card. Its controller may Rediscover. (Turn a face-down quest or location you control face up.)
+Nether Attunement, 3, Mage (Mists-49C)
+Basic Ability—Arcane
+Reveal the top five cards of your deck. <p> You may play a revealed ability, ally, or equipment with cost 3 or less immediately without paying its cost. Put the rest on the bottom of your deck.
+Overcook!, 3, Mage (Mists-50C)
+Basic Ability—Fire
+Your hero deals 10 fire damage to target ally.
+Cyclone Strikes, 3, Monk (Mists-51R)
+Basic Ability—Windwalker
+Windwalker Talent (You can't put Brewmaster Talents or Mistweaver Talent cards in your deck) <p> Your hero has Assault 4 and can attack any number of opposing heroes and/or allies at the same time this turn.
+Diffusing Mists, 2, Monk (Mists-52U)
+Instant Ability—Mistweaver
+Choose one or both: Destroy target ability; or Rediscover. (Turn a face-down quest or location you control face up.)
+Enveloping Mists, 2, Monk (Mists-53C)
+Instant Ability—Mistweaver Attachment
+Attach to target friendly hero or ally. Your hero heals damage from it equal to the number of face-up resources you control. <p> Ongoing: Attached character has Mend 1 for each face-up resource you control.
+Imposing Black Ox Statue, 2 (Mists-54U)
+Equipment Ally—Brewmaster, Ox Statue (1), 0 [Melee] / 2 Health
+Opposing heroes and allies can only attack this Statue if able. <p> Ready allies you control have +2 / +2. <p> (Statues can't attack.)
+Special Delivery!, 5, Monk (Mists-55C)
+Basic Ability—Brewmaster
+This ability enters play with three keg counters. <p> Ongoing: [Activate], Remove a keg counter >>> Draw a card. <p> [Activate], Remove a keg counter >>> Exhaust target hero. <p> [Activate], Remove a keg counter >>> Your hero deals 3 fire damage to target ally. <p> When the last keg counter is removed from this ability, destroy it.
+Storm, Earth, and Fire, 6, Monk (Mists-56R)
+Basic Ability—Windwalker
+Put a 3 [Nature] / 3 [Health] Air Elemental Spirit ally token into play with Sentinel. <p> Put a 3 [Melee] / 3 [Health] Earth Elemental Spirit ally token into play with Protector. <p> Put a 3 [Fire] / 3 [Health] Fire Elemental Spirit ally token into play with Ferocity. <p> Ongoing: Your hero can't attack and has Elusive. <p> When an ally you control leaves play, if you control no Elemental Spirit allies, destroy this ability.
+Tiger Palm, 1, Monk (Mists-57C)
+Instant Ability—Windwalker, Unlimited
+Your hero has +3 ATK this combat.
+Zen Pilgrimage, 2, Monk (Mists-58C)
+Basic Ability—Mistweaver
+Ongoing: You pay (1) less to complete quests. <p> Journey (When you place a resource face up into your resource row.): Draw a card, then choose and discard a card.
+Boundless Conviction, 4, Paladin (Mists-59R)
+Basic Ability—Retribution
+Ongoing: When an ally you control is destroyed, it deals holy damage equal to its cost to target opposing hero.
+Greater Judgement, 5, Paladin (Mists-60R)
+Basic Ability—Retribution
+Retribution Talent (You can't put Holy Talents or Protection Talents in your deck.) <p> Choose ability, ally, or equipment. <p> Each opponent who controls more cards of that type than you chooses and destroys cards they control of that type until you each control the same number.
+Holy Prism, 3, Paladin (Mists-61C)
+Basic Ability—Holy Blessing Attachment
+Attach to target ally you control. <p> Ongoing: Attached ally has +2 / +2, Spellshield, and if it would deal damage, it deals that much unpreventable holy damage instead.
+Light in the Mist, 2, Paladin (Mists-62U)
+Instant Ability—Holy
+Heroes and allies you control have Protector this turn. Opposing heroes and allies lose and can't have Stealth this turn. <p> Rediscover (Turn a face-down quest or location you control face up.)
+Righteous Shield, 3, Paladin (Mists-63U)
+Instant Ability—Protection
+Choose one: Your hero deals 3 unpreventable holy damage to target ally; or add three +1 DEF counters to target armor you control. <p> If you control a shield, you may choose both.
+Speed of Light, 1, Paladin (Mists-64C)
+Instant Ability—Holy
+You pay (2) less to play your next card this turn. That card can't be interrupted.
+Confession, 4, Priest (Mists-65U)
+Basic Ability—Shadow
+Ongoing: When an opposing player plays a card, they reveal their hand and discard a card that shares a type with that card.
+Echo of Light, 3, Priest (Mists-66C)
+Basic Ability—Holy
+Your hero heals damage from each friendly hero and ally equal to the number of face-up resources you control. Draw a card for each undamaged non-token character you control.
+Halo, 2, Priest (Mists-67R)
+Basic Ability—Discipline Attachment
+Discipline Talent <p> Attach to target ally you control. <p> Ongoing: Attached ally has +2/+2. <p> While you control two or more attachments, attached ally has Elusive. <p> While you control three or more attachments, attached ally has Absorb. <p> While you control four or more attachments, if attached ally would deal damage, it deals that much unpreventable holy damage instead.
+Mists of Compulsion, 5, Priest (Mists-68U)
+Basic Ability—Shadow
+Ready target opposing ally and gain control of it this turn. It has Ferocity this turn. <p> Rediscover (Turn a face-down quest or location you control face up.)
+Spirit Shell, 1, Priest (Mists-69C)
+Instant Ability—Holy
+Your hero heals 2 damage from target hero or ally. <p> Ongoing: Journey (When you place a resource face up into your resource row.): The next time target hero or ally would be dealt damage this turn, prevent it.
+Void Shift, 4, Priest (Mists-70R)
+Instant Ability—Shadow
+Your hero deals shadow damage equal to the amount of damage on your hero to target ally. <p> If an ally is dealt fatal damage this way, your hero heals damage from itself equal to that ally's cost.
+Blindside Tackle, 1, Rogue (Mists-71C)
+Instant Ability—Combat
+Exhaust target hero or ally. <p> If an opponent went first this game, your hero deals 3 melee damage to that character.
+Coat and Slash, 3, Rogue (Mists-72R)
+Basic Ability—Assassination
+Your hero has Assault 2 this turn. <p> When your hero deals combat damage to an opposing hero for the first time this turn, you may search your deck for a Poison with cost less than or equal to the number of resources you control that could target that hero. Play it immediately, targeting that hero, without paying its cost.
+Combat Potency, 1, Rogue (Mists-73C)
+Basic Ability—Combat Attachment
+Attach to target ally you control. <p> Ongoing: Attached ally has Assault 2. <p> When attached ally is destroyed, you may search your deck for another card named Combat Potency and put it into your hand.
+Crimson Tempest, 7, Rogue (Mists-74R)
+Basic Ability—Assassination Finishing Move
+Assassination Talent (You can't put Combat Talents or Subtlety Talent cards in your deck.) <p> As an additional cost to play, remove up to five [Rogue] abilities in your graveyard from the game. You pay (1) less to play this card for each ability removed this way. <p> Your hero deals 4 melee damage to each opposing hero and ally. <p> Ongoing: Opposing heroes and allies can't be healed.
+Immobilizing Poison, 2, Rogue (Mists-75U)
+Instant Ability—Assassination Poison Attachment
+Attach to target hero or ally that was dealt combat damage by your hero this turn. <p> Ongoing: If attached character is an ally, it can't ready during its controller's ready step. If attached character is a hero, its controller can't complete quests.
+Thief in the Mist, 2, Rogue (Mists-76U)
+Basic Ability—Subtlety
+Look at target player's hand and choose a card. That player discards that card. <p> That player may Rediscover. (Turn a face-down quest or location you control face up.)
+Elemental Blast, 1, Shaman (Mists-77U)
+Basic Ability—Elemental
+Choose "fire," "frost," "melee," or "nature." <p> Your hero deals 3 damage of the chosen type to target hero or ally.
+Energizing Chain, 2, Shaman (Mists-78C)
+Basic Ability—Enhancement
+Target up to three friendly heroes and/or allies. <p> The first has +3 ATK this turn. <p> The second has Smash this turn. <p> The third has Sentinel this turn.
+Mass Hex, 4, Shaman (Mists-79R)
+Basic Ability—Elemental
+Elemental Talent (You can't put Enhancement Talents or Restoration Talents in your deck.) <p> This ability enters play with two hex counters. <p> Ongoing: Each opposing ally is 1 / 1, can't gain or lose ATK or health, and is also a Toad. <p> At the start of your turn, remove a hex counter. If none remain, destroy this ability.
+Mistspring Totem, 3, Shaman (Mists-80U)
+Instant Ability Ally—Restoration, Water Totem (1), 0 [Frost] / 3 Health
+Ongoing: When this Totem enters play, Rediscover. <p> [Activate] >>> Draw a card. <p> (Totems can't attack.)
+Primal Wisdom, 1, Shaman (Mists-81C)
+Basic Ability—Enhancement
+Ongoing: Journey (When you place a resource face-up into your resource row.): Ready target ally or weapon you control.
+Dark Soul: Misery, 3, Warlock (Mists-82R)
+Basic Ability—Affliction
+Affliction Talent (You can't put Demonology Talent or Destruction Talent cards in your deck.) <p> Ongoing: When an ally you control is destroyed, your hero deals 1 shadow damage to each opposing hero and heals 1 damage from itself for each damage dealt this way.
+Profane Gateway, 3, Warlock (Mists-83U)
+Basic Ability—Demonology
+Reveal the top six cards of your deck. You may put a revealed Demon or Sha ally with cost less than or equal to the number of resources you control into play, and the rest on bottom of your deck.
+Krobaash, 3, Warlock (Mists-84R)
+Monster Ally—Felguard Demon, Pet (1), 3 [Melee] / 1 Health
+Ferocity <p> Destroy another ally you control >>> Krobaash has Invincible this turn.
+Shakuum, 1, Warlock (Mists-85C)
+Monster Ally—Felhunter Sha Demon, Pet (1), 2 [Shadow] / 2 Health
+When this ally enters play and when it is revealed from your deck, it deals 1 shadow damage to target opposing damaged hero or ally.
+Soul Fire, 2, Warlock (Mists-86C)
+Basic Ability—Destruction
+Choose one: Remove target ability, ally, or equipment with one or more counters on it from the game; or your hero deals 3 fire damage to target opposing hero.
+Spreading Shadowmist, 4, Warlock (Mists-87U)
+Basic Ability—Affliction
+Your hero deals 1 shadow damage to each ally. If an ally was dealt fatal damage this way, repeat this process. <p> Rediscover (Turn a face-down quest or location you control face up.)
+Avatar, 6, Warrior (Mists-88R)
+Instant Ability—Protection, Stance (1)
+Protection Talent (You can't include Arms Talents or Fury Talent cards in your deck.) <p> This ability enters play with two colossus counters on it. <p> Ongoing: Your hero has Assault 2, Protector, Sentinel, and Spellshield. <p> At the start of your turn, destroy up to one target opposing attachment, and remove a colossus counter from this ability. Then, if none remain, destroy this ability.
+Draconic Roar, 4, Warrior (Mists-89C)
+Instant Ability—Fury Shout
+Put target opposing ally on top of its owner's deck. If you do, your hero deals 4 melee damage to its controller's hero.
+Finality, 3, Warrior (Mists-90R)
+Basic Ability—Arms
+Double the ATK of each Two-Handed weapon you control this turn.
+Manifested Anger, 3, Warrior (Mists-91C)
+Basic Ability—Fury
+Put a token copy of target ally you control into play with Ferocity and "This ally can attack only heroes." At next end of turn, destroy it.
+Spreading Violence, 2, Warrior (Mists-92U)
+Basic Ability—Fury
+Ongoing: When a non-token ally enters play, your hero deals 1 melee damage to it.
+Echoing Flames, 3, ShLo (Mists-93C)
+Basic Ability—Elemental Destruction
+Your hero deals fire damage equal to the number of face-up resources you control to each of up to two target allies.
+Freeze in Place, 4, DkMa (Mists-94C)
+Instant Ability—Frost Arcane
+Interrupt target ability or ally unless its controller pays (1) for each face-up resource you control.
+Gear Smash, 1, HuWa (Mists-95C)
+Basic Ability—Beast Mastery Arms
+Destroy target equipment if its cost is less than or equal to the cost of a weapon or Pet you control.
+Growth Spurt, 5, DrHu (Mists-96C)
+Basic Ability—Feral Beast Mastery Attachment
+Attach to target Beast or Pet ally you control. <p> Ongoing: Attached ally has +5 / +5, Conspicuous, and Smash.
+Hot Streak, 3, MaSh (Mists-97C)
+Basic Ability—Fire Elemental
+Ongoing: [Fire] allies you control have Ferocity. <p> When a [Fire] ally enters play under your control, your hero deals 1 fire damage to each opposing hero.
+Mind Trauma, 3, DkPr (Mists-98C)
+Instant Ability—Unholy Shadow
+Exhaust each opposing hero and ally. <p> For each character exhausted this way, its controller puts the top two cards of their deck into their graveyard.
+Mogu Mentality, 2, PrRo (Mists-99C)
+Basic Ability—Shadow Subtlety Attachment
+Attach to target ally you control. <p> Ongoing: When attached ally deals combat damage to an opposing hero, that hero's controller discards a card. <p> When attached ally is destroyed, draw a card.
+Ruin or Recall, 2, DrPa (Mists-100C)
+Basic Ability—Balance Holy
+Choose one: Destroy target ability; or put target ability from your graveyard into your hand. <p> Remove this card from the game.
+Sever Soul and Steel, 3, RoLo (Mists-101C)
+Basic Ability—Assassination Destruction
+Choose one: Remove target equipment from the game; or remove target damaged ally from the game.
+Shield Counter, 4, PaWa (Mists-102C)
+Instant Ability—Retribution Protection
+You may exhaust a shield you control rather than pay this ability's cost. <p> The next time damage would be dealt to your hero this turn by an opposing hero or ally, prevent it. Your hero deals that much melee damage to that character.
+Ancestral Gift, 2, MoSh (Mists-103U)
+Basic Ability—Mistweaver Restoration
+Put up to one target Statue or Totem with cost less than or equal to the number of resources you control from your graveyard into play. <p> Rediscover (Turn a face-down quest or location you control face up.)
+Claw and Fist Style, 3, DrMo (Mists-104U)
+Basic Ability—Feral Windwalker
+Ongoing: Your hero has Assault 1. <p> For each two abilities you control, your hero has an additional Assault 1.
+Detox, 4, MoPr (Mists-105U)
+Basic Ability—Mistweaver Holy
+Destroy all abilities. <p> Your hero heals 2 damage from itself for each ability destroyed this way.
+Effigy of Xuen, 5, HuMo (Mists-106U)
+Basic Ability—Windwalker
+Your hero deals 4 nature damage to up to one target ally. <p> Put a 4 [Nature] / 4 [Health] Tiger Beast Monster ally token into play.
+Flaming Shadow Bolt, 1, MoLo (Mists-107U)
+Basic Ability—Brewmaster Destruction
+Your hero deals 3 unpreventable shadowfire damage to each opposing hero, plus an additional 3 unpreventable shadowfire damage to each opposing master hero.
+Hammer-Fist Frenzy, 4, MoPa (Mists-108U)
+Instant Ability—Brewmaster Protection
+Exhaust up to four target heroes and/or allies. They can't ready during their controller's next ready step. <p> Ongoing: At the start of your turn, your hero deals 1 melee damage to each opposing exhausted hero and ally.
+Mana Tea, 2, MaMo (Mists-109U)
+Basic Ability—Arcane Brewmaster Brew
+Ongoing: You pay (1) less to play Ongoing abilities, to a minimum of (1).
+Slash from the Shadows, 2, MoRo (Mists-110U)
+Instant Ability—Windwalker Assassination
+Choose one or both: Your hero deals 2 melee damage to target ally; or destroy target weapon.
+Style and Arms, 5, MoWa (Mists-111U)
+Basic Ability—Brewmaster Arms
+Search your deck for up to one equipment and up to one Ongoing ability card, reveal them, then put them into your hand. <p> Put 2 damage on your hero for each card put into your hand this way. <p> Remove this ability from the game.
+Touch of Death, 3, DkMo (Mists-112U)
+Basic Ability—Blood Windwalker
+Target opposing ally has -2 [Health] this turn. <p> Your hero has Assault 2 this turn.
+Call of Y'Shaarj, 7 (Mists-113R)
+Basic Ability—Attachment
+Monster Hero Required <p> Attach to target Monster ally you control. <p> Ongoing: Attached ally has +7 / +7. <p> When attached ally is destroyed, target opponent discards seven cards.
+Pet Battle, 3 (Mists-114C)
+Basic Ability
+Pets have +2 ATK this turn. <p> Each player chooses an ally the control. If you chose the ally with the highest ATK, draw two cards.
+Quaking Palm, 2 (Mists-115U)
+Instant Ability—Attachment
+Pandaren Hero Required <p> Attach to target hero or ally, and put 3 quake counters on this ability. <p> Ongoing: Attached character can't attack or protect. <p> At the start of your turn, your hero deals 1 melee damage to attached character, and remove a quake counter from this ability. Then, if none remain, destroy this ability.
+Aaruna the Watcher, 1, Alliance (Mists-116C)
+Ally—Draenei Warrior, 3 [Melee] / 2 Health
+As an additional cost to play, choose and turn a face-up resource you control face down.
+Admiral Taylor, 3, Alliance (Mists-117R)
+Ally—Human Warrior, Taylor (1), 3 [Melee] / 4 Health
+Protector <p> When Admiral Taylor defends against a non-[Alliance] hero or ally, you may complete target quest you control without paying its cost.
+Alchemist Zori, 4, Alliance (Mists-118U)
+Ally—Dwarf Priest, 4 [Holy] / 4 Health
+(2) >>> Target friendly hero or ally has Shadow Resistance this turn.
+Anduin, Lost Prince, 5, Alliance (Mists-119E)
+Ally—Human Priest, Anduin (1), 3 [Holy] / 5 Health
+Absorb, Elusive <p> Anduin has Mend 1 for each card type you control. <p> Undamaged heroes and allies you control have Assault 1.
+Apprentice Pip, 1, Alliance (Mists-120C)
+Ally—Gnome Mage, 2 [Arcane] / 1 Health
+While your hero is undamaged, this ally has Elusive and Spellshield.
+Aysa Cloudsinger, 4, Alliance (Mists-121E)
+Ally—Pandaren Monk, Aysa (1), 4 [Melee] / 3 Health
+Inner Peace, Protector <p> Other [Alliance] allies you control have Inner Peace.
+Blaise Ragefang, 7, Alliance (Mists-122R)
+Ally—Worgen Warrior, 7 [Melee] / 7 Health
+Blaise can attack only allies if able. <p> When Blaise deals fatal damage to an ally, you may ready him.
+Brann, Bronzebeard Explorer, 3, Alliance (Mists-123R)
+Ally—Dwarf Hunter, Brann (1), 1 [Ranged] / 4 Health
+Long-Range <p> Play with the top card of your deck revealed. <p> You can place quests and locations revealed this way face-up into your resource row. (As your one resource per turn.)
+Buck Ehn, 2, Alliance (Mists-124U)
+Ally—Dwarf Hunter, 0 [Ranged] / 3 Health
+Assault 2, Long-Range <p> When this ally enters play, target Dwarf hero or ally has Assault 2 and Long-Range this turn.
+Bumi Stillspark, 3, Alliance (Mists-125C)
+Ally—Gnome Monk, 2 [Melee] / 3 Health
+Mend 2 <p> When this ally is destroyed, if you control another Monk, you may draw a card.
+Defender Wesley, 1, Alliance (Mists-126C)
+Ally—Worgen Warrior, 1 [Melee] / 3 Health
+Protector <p> At the start of your turn, this ally deals 1 melee damage to target opposing damaged hero or ally.
+Dreadbringer Karvus, 4, Alliance (Mists-127C)
+Ally—Draenei Death Knight, 3 [Frost] / 3 Health
+Protector <p> Heroes and allies have -1 / -1 while in combat with this ally.
+Edrick Felmane, 5, Alliance (Mists-128U)
+Ally—Worgen Warlock, 5 [Fire] / 4 Health
+When this ally enters play, you may choose and destroy another ally you control. If you do, Rediscover. (Turn a face-down quest or location you control face up.)
+Explorer Rohar, 2, Alliance (Mists-129C)
+Ally—Draenei Paladin, 3 [Holy] / 2 Health
+Journey (When you place a resource face up into your resource row.): Target ally you control has Absorb this turn.
+Gladekeeper Lisbeth, 4, Alliance (Mists-130U)
+Ally—Worgen Druid, 3 [Nature] / 4 Health
+Mend 1 <p> When damage is healed from a friendly hero or ally, put a 1 [Melee] / 1 [Health] Treant ally token into play.
+Glohen Stoneskin, 2, Alliance (Mists-131R)
+Ally—Dwarf Paladin, 1 [Holy] / 3 Health
+Protector <p> If this ally would be dealt damage, prevent all but 1 of it.
+Ignar Firebrand, 1, Alliance (Mists-132C)
+Ally—Dwarf Monk, 2 [Fire] / 1 Health
+This ally has Assault 1 while you control another [Fire] ally.
+Jermaine Remington, 3, Alliance (Mists-133U)
+Ally—Worgen Rogue, 3 [Melee] / 3 Health
+Stealth <p> Allies you control with Stealth have Assault 1.
+Jolee Felpath, 4, Alliance (Mists-134C)
+Ally—Gnome Warlock, 4 [Fire] / 3 Health
+Journey (When you place a resource face up into your resource row.): This ally deals 1 fire damage to each hero and ally.
+Kirin Tor Arcanist, 3, Alliance (Mists-135U)
+Ally—Draenei Mage, 2 [Arcane] / 2 Health
+Elusive <p> When an ability enters play under your control, you may draw a card.
+Kirin Tor Librarian Quazi, 2, Alliance (Mists-136U)
+Ally—Gnome Mage, 2 [Arcane] / 1 Health
+When this ally enters play, you may choose and turn a face-up resource you control face down. If you do, this ally deals 1 arcane damage to each opposing hero and ally.
+Kyrgon the Rimeblade, 4, Alliance (Mists-137R)
+Ally—Dwarf Death Knight, 5 [Frost] / 1 Health
+As Kyrgon enters play, choose another ally. <p> While that ally is in play, Kyrgon can't be destroyed.
+Laedris Moonshadow, 3, Alliance (Mists-138C)
+Ally—Night Elf Monk, 3 [Melee] / 2 Health
+Protector <p> This ally has Elusive and Spellshield while ready.
+Ludvika Lightstone, 3, Alliance (Mists-139C)
+Ally—Dwarf Paladin, 2 [Holy] / 3 Health
+Spellshield <p> [Basic] Destroy this ally >>> Destroy target ability and all other abilities with the same cost.
+Maluun, 5, Alliance (Mists-140C)
+Ally—Draenei Monk, 2 [Melee] / 6 Health
+Exhaust a weapon you control >>> This ally has +ATK this turn equal to the ATK of a weapon exhausted this way.
+Plunderer Zillo, 2, Alliance (Mists-141C)
+Ally—Gnome Death Knight, 3 [Frost] / 1 Health
+When this ally enters play, you may destroy target item with cost 2 or less. If you do, this ally deals 3 frost damage to its controller's hero.
+Portal Master Arion, 4, Alliance (Mists-142U)
+Ally—Human Mage, 2 [Arcane] / 4 Health
+Once per turn: [Basic] Exhaust a non-token Human ally you control >>> Put a 1 [Melee] / 1 [Health] [Alliance] Human Warrior ally token into play with Protector.
+Priscilla Voidstare, 6, Alliance (Mists-143C)
+Ally—Human Priest, 3 [Shadow] / 7 Health
+When an opposing ability, ally, or equipment is destroyed, its controller removes the top card of their deck from the game.
+Reuel, Disciple of Xuen, 2, Alliance (Mists-144C)
+Ally—Human Monk, 2 [Melee] / 3 Health
+Protector <p> When this ally enters play, you may exhaust target opposing equipment. If you do, that equipment can't ready during it's controller's next ready step.
+Shieldwall Engineer Wizworth, 2, Alliance (Mists-145C)
+Ally—Gnome Warrior, 3 [Melee] / 2 Health
+While you control a weapon, this ally has Ferocity.
+Shieldwall Medic Rowan, 6, Alliance (Mists-146C)
+Ally—Worgen Priest, 6 [Holy] / 6 Health
+When this ally enters play, it may heal all damage from target ally you control. If an [Alliance] ally was healed this way, this ally also heals that much damage from your hero.
+SI:7 Assassin Telrendil, 3, Alliance (Mists-147U)
+Ally—Night Elf Rogue, 3 [Melee] / 1 Health
+Elusive <p> When this ally is destroyed, you may destroy target exhausted ally.
+SI:7 Operative Lynhilde, 4, Alliance (Mists-148C)
+Ally—Dwarf Rogue, 5 [Melee] / 3 Health
+Stealth <p> When this ally deals combat damage to an opposing hero, you may destroy target equipment.
+Thagrim Stormspeaker, 5, Alliance (Mists-149R)
+Ally—Dwarf Shaman, 2 [Nature] / 6 Health
+While you control a [Fire] card, Thagrim has Assault 3. <p> While you control a [Frost] card, Thagrim has Mend 3. <p> While you control a [Melee] card, Thagrim has Protector.
+Thera Heartchill, 1, Alliance (Mists-150C)
+Ally—Night Elf Death Knight, 1 [Frost] / 2 Health
+Protector <p> This ally has +2 ATK while damaged.
+Tony Spark, 5, Alliance (Mists-151R)
+Ally—Gnome Mage, 5 [Arcane] / 5 Health
+When an equipment enters play under your control, you may ready Tony Spark. <p> Once per turn: [Basic] (X) >>> Put target equipment with cost X from your graveyard into play.
+Tracker Greyson, 2, Alliance (Mists-152C)
+Ally—Worgen Hunter, 4 [Ranged] / 1 Health
+Friendly Beasts and Pets can protect this ally.
+Trickster Momo, 1, Alliance (Mists-153U)
+Ally—Gnome Rogue, 2 [Nature] / 1 Health
+Stealth <p> Combat damage dealt by this ally counts as combat damage dealt by your hero.
+Windwalker Kayana, 6, Alliance (Mists-154C)
+Ally—Draenei Monk, 3 [Nature] / 6 Health
+Absorb <p> Monks you control have Assault 1.
+Ydriel Flamesinger, 6, Alliance (Mists-155R)
+Ally—Night Elf Mage, 7 [Fire] / 4 Health
+While you control one or more abilities, Ydriel has Spellshield. <p> While you control two or more abilities, Ydriel has Ferocity. <p> While you control three or more abilities, Ydriel has Smash.
+Yorin the Shield, 5, Alliance (Mists-156U)
+Ally—Draenei Paladin, 5 [Holy] / 4 Health
+Protector <p> Other allies you control have Shadow Resistance.
+Alchemist Alessa, 3, Horde (Mists-157C)
+Ally—Blood Elf Mage, 1 [Arcane] / 4 Health
+[Activate] >>> Target [Arcane], [Fire], or [Frost] ally you control has Assault 3 and Long-Range this turn.
+Blademaster Ishi, 3, Horde (Mists-158U)
+Ally—Orc Monk, 5 [Melee] / 2 Health
+Protector <p> When this ally is destroyed, you may destroy target armor.
+Contal Titanbane, 6, Horde (Mists-159C)
+Ally—Tauren Warrior, 5 [Melee] / 6 Health
+Protector <p> Opposing allies with cost 4 or more have -2 ATK.
+Darkspear Pathfinder, 3, Horde (Mists-160C)
+Ally—Troll Hunter, 3 [Ranged] / 2 Health
+When you play a card with cost 6 or more from your hand, you may ready up to three face-up resources you control.
+"Deady" Freddy, 2, Horde (Mists-161C)
+Ally—Undead Death Knight, 3 [Melee] / 2 Health
+Protector <p> When this ally enters play, you may destroy it. If you do, destroy target weapon.
+Dominance Archer Daedelia, 2, Horde (Mists-162U)
+Ally—Blood Elf Hunter, 2 [Ranged] / 2 Health
+This ally has +2 ATK and Long-Range while attacking Hozen, Jinyu, Mantid, and Mogu.
+Dominance Mooncaller, 4, Horde (Mists-163U)
+Ally—Troll Druid, 4 [Arcane] / 4 Health
+Spellshield <p> When this ally enters play, if you control an ability, draw a card.
+Dythanus the Soulstealer, 6, Horde (Mists-164U)
+Ally—Undead Warlock, 3 [Shadow] / 6 Health
+When this ally enters play, it deals 4 shadow damage to target opposing ally. If an ally is dealt fatal damage this way, Rediscover. (Turn a face-down quest or location you control face up.)
+Fezzy "Four Fingers", 2, Horde (Mists-165R)
+Ally—Goblin Rogue, 1 [Melee] / 1 Health
+Elusive <p> This ally has Assault 1 for each opposing face-up resource.
+General Nazgrim, 4, Horde (Mists-166R)
+Ally—Orc Warrior, Nazgrim (1), 4 [Melee] / 3 Health
+Ferocity <p> When Nazgrim attacks a non-[Horde] hero or ally, you may turn target opposing resource face down.
+Gozzie Blitzbolt, 4, Horde (Mists-167R)
+Ally—Goblin Mage, 2 [Fire] / 4 Health
+This and other undamaged friendly allies have Time is Money. <p> [Activate] >>> This ally deals 3 fire damage to target hero or ally that was dealt damage this turn.
+Jade-Eyed Jelial, 2, Horde (Mists-168U)
+Instant Ally—Blood Elf Rogue, 3 [Melee] / 1 Health
+When this ally enters play, target opposing hero or ally can't be healed this turn. <p> (1) >>> Return this ally to its owner's hand.
+Ji Firepaw, 6, Horde (Mists-169E)
+Instant Ally—Pandaren Monk, Ji (1), 3 [Fire] / 6 Health
+Protector, Sentinel <p> When Ji Firepaw enters play, you may ready target [Horde] hero or ally you control.
+Kor'kron Blademaster, 2, Horde (Mists-170C)
+Ally—Orc Monk, 3 [Melee] / 1 Health
+Protector <p> Prevent all damage that would be dealt to this ally by opposing allies with lower ATK.
+Kor'kron Chainhealer, 3, Horde (Mists-171C)
+Ally—Orc Shaman, 3 [Nature] / 3 Health
+Protector <p> When this ally attacks or protects, it heals 3 damage from each friendly hero and ally.
+Loremaster Jimo, 2, Horde (Mists-172C)
+Ally—Troll Shaman, 2 [Nature] / 3 Health
+Mend 2 <p> When you complete a quest for the first time on each of your turns, you may ready this ally.
+Mikasi Drunken Brawler, 2, Horde (Mists-173C)
+Ally—Tauren Monk, 2 [Melee] / 3 Health
+Exhaust an ability you control >>> This ally has Absorb this turn.
+Nomad Tinker Azlo, 4, Horde (Mists-174R)
+Ally—Goblin Warrior, 2 [Melee] / 5 Health
+Protector <p> Journey: Add a +1 ATK counter to each weapon you control, or a +1 DEF counter to each armor you control.
+Nothriel Netheryn, 7, Horde (Mists-175U)
+Ally—Undead Mage, 6 [Frost] / 4 Health
+Fire Resistance, Frost Resistance <p> (1), Discard an ability >>> Nothriel deals 2 unpreventable frostfire damage to target opposing hero or ally. A character dealt damage this way can't attack this turn. (Frostfire damage counts as both frost and fire.)
+Plaguespreader Nivaya, 5, Horde (Mists-176R)
+Ally—Blood Elf Death Knight, 5 [Shadow] / 5 Health
+Protector <p> Once per turn: [Basic] Turn a resource you control face down >>> Put target equipment on the bottom of its owner's deck.
+Pukomi the Bloodletter, 3, Horde (Mists-177C)
+Ally—Tauren Druid, 2 [Melee] / 4 Health
+This ally has +2 ATK while attacking damaged heroes and allies.
+Purifying Witch Doctor, 5, Horde (Mists-178C)
+Ally—Troll Priest, 4 [Holy] / 6 Health
+When another ally in your party is destroyed, you may destroy target ability.
+Ranger Kathel, 3, Horde (Mists-179C)
+Ally—Blood Elf Hunter, 2 [Ranged] / 4 Health
+When a Beast or Pet ally enters play under your control, draw a card, then choose and discard a card.
+Rat Trapper Ratrapa, 3, Horde (Mists-180U)
+Ally—Undead Hunter, 3 [Melee] / 3 Health
+(1), Discard an ability card >>> Destroy target Beast, Pet, or Virmen with cost 4 or less.
+Samope Squirrelkin, 3, Horde (Mists-181R)
+Ally—Troll Druid, 2 [Nature] / 2 Health
+When this ally enters play, put two 0 [Melee] / 1 [Health] Monster Squirrel Beast ally tokens into play. <p> Friendly Beast allies have Elusive and Protector.
+Sansyrus Coldbones, 1, Horde (Mists-182C)
+Ally—Undead Mage, 2 [Frost] / 2 Health
+You pay (1) more to complete quests.
+Skullhelm Smedes, 4, Horde (Mists-183R)
+Ally—Undead Death Knight, 4 [Shadow] / 5 Health
+Opposing allies must attack if able. <p> Skullhelm has Assault 1 for each opposing exhausted ally.
+Staffmaster Kaliya, 3, Horde (Mists-184U)
+Ally—Blood Elf Monk, 3 [Melee] / 3 Health
+Opposing allies have -1 ATK while in combat with this ally for each counter on them.
+Sunreaver Arcanist, 4, Horde (Mists-185C)
+Ally—Blood Elf Mage, 5 [Arcane] / 3 Health
+Arcane Resistance <p> When you play an ability, this ally deals 1 arcane damage to each opposing hero.
+Sunwalker Dezco, 5, Horde (Mists-186E)
+Ally—Tauren Paladin, Dezco (1), 6 [Holy] / 5 Health
+Protector <p> When a friendly hero or ally becomes targeted by an opposing card or effect, Dezco deals 3 unpreventable holy damage to that opponent's hero.
+Sweepster Goza, 2, Horde (Mists-187C)
+Ally—Goblin Warrior, 2 [Melee] / 2 Health
+[Activate] >>> This ally deals 2 melee damage to each opposing token ally.
+Temb W. Bam, 1, Horde (Mists-188C)
+Ally—Goblin Mage, 0 [Fire] / 1 Health
+When this ally is destroyed, it deals 4 fire damage to each opposing hero.
+Toxicologist Rilwizz, 3, Horde (Mists-189C)
+Ally—Goblin Rogue, 3 [Nature] / 3 Health
+At the end of your turn, this ally deals 1 nature damage to target opposing hero or ally for each attachment you control.
+Tresven the Unyielding, 7, Horde (Mists-190R)
+Ally—Blood Elf Paladin, 5 [Holy] / 6 Health
+Protector <p> If this ally would be dealt non-fatal damage, prevent it.
+Troll Patrol, 1, Horde (Mists-191C)
+Ally—Troll Monk, 1 [Melee] / 1 Health
+Assault 1 <p> When this ally attacks, reveal the top card of your deck. You may put that card into your graveyard.
+Tur'gan, Darkspear Gearhead, 6, Horde (Mists-192U)
+Ally—Troll Warrior, 5 [Melee] / 5 Health
+Protector <p> You pay (1) less to play this ally for each equipment you control.
+Vaellana Sunshadow, 1, Horde (Mists-193U)
+Ally—Blood Elf Priest, 0 [Holy] / 1 Health
+Assault 2 <p> Prevent all damage this ally would be dealt while defending.
+Valdemar, 3, Horde (Mists-194U)
+Instant Ally—Undead Rogue, 3 [Melee] / 2 Health
+Stealth <p> When this ally enters play, destroy target exhausted ally with one or more counters on it.
+Void Channeler Risha, 2, Horde (Mists-195C)
+Ally—Undead Warlock, 1 [Shadow] / 3 Health
+[Activate] >>> Remove target ability, ally, or equipment in an opposing graveyard from the game. This ally deals shadow damage to target opposing hero equal to the removed card's cost.
+Winddancer Dal'kir, 4, Horde (Mists-196C)
+Ally—Troll Monk, 3 [Melee] / 5 Health
+Damaged allies you control have +1 ATK.
+Witherknight Janos, 1, Horde (Mists-197C)
+Ally—Undead Death Knight, 0 [Melee] / 2 Health
+Journey (When you place a resource face up into your resource row.): This ally has Assault 3 this turn.
+Beric Sweetbarrow, 3 (Mists-198U)
+Ally—Pandaren Shaman, 2 [Nature] / 2 Health
+Inner Peace (At the end of your turn, if this ally did not attack this turn, you may put a +1 / +1 counter on it.) <p> This ally has Assault 1 and Mend 1 for each +1 / +1 counter on it.
+Jiang Ironfur, 5 (Mists-199U)
+Ally—Pandaren Monk, 3 [Melee] / 3 Health
+Inner Peace (At the end of your turn, if this ally did not attack this turn, put a +1 / +1 counter on it.) <p> Heroes and allies in combat with this ally have -1 ATK for each +1 / +1 counter on him.
+Peakrunner Sung-Yun, 1 (Mists-200C)
+Ally—Pandaren Warrior, 0 [Melee] / 1 Health
+Inner Peace, Protector <p> (At the end of your turn, if this ally did not attack this turn, you may put a +1 / +1 counter on it.)
+Sno-Jon, 1 (Mists-201R)
+Ally—Pandaren Warrior, 1 [Melee] / 1 Health
+When Sno-Jon is destroyed, you may pay (1). If you do, its owner puts it from their graveyard into play.
+Stormstriker Euna, 4 (Mists-202U)
+Ally—Pandaren Shaman, 4 [Fire] / 3 Health
+When this ally enters play, you may exhaust another Pandaren ally you control. If you do, this ally deals fire damage to target hero or ally equal to the exhausted ally's ATK.
+Xuan Shadowstep, 2 (Mists-203C)
+Ally—Pandaren Rogue, 1 [Melee] / 1 Health
+Elusive, Inner Peace (At the end of your turn, if this ally did not attack this turn, put a +1 / +1 counter on it.) <p> When this ally deals combat damage, he loses and can't have Elusive until he leaves play.
+Zhu-Li Moonpaw, 2 (Mists-204C)
+Ally—Pandaren Hunter, 1 [Ranged] / 2 Health
+Inner Peace (At the end of your turn, if this ally did not attack this turn, you may put a +1 / +1 counter on it.) <p> (1) >>> This ally has Long-Range this turn.
+Alpine Foxling, 1 (Mists-205U)
+Monster Ally—Fox Beast, Pet (1), 1 [Nature] / 2 Health
+[Hunter] Hero: Assault 1, Ferocity <p> [Druid] Hero: Mend 1, +1 [Health]
+Ancient of the Vale, 4 (Mists-206C)
+Monster Ally—Ancient Druid, 3 [Nature] / 3 Health
+Treant allies you control have Protector. <p> At the end of your turn, put a 1 [Melee] / 1 [Health] Treant ally token into play.
+Bronzeshell Terrapin, 4 (Mists-207U)
+Monster Ally—Turtle Beast, Pet (1), 3 [Melee] / 5 Health
+[Hunter] Hero: Protector, Spellshield, Prevent all damage this ally would be dealt while protecting. <p> [Warrior] Hero: Protector, When this ally is destroyed, put a Shell armor token into play with 5 DEF.
+Chi-Ji the Red Crane, 6 (Mists-208R)
+Monster Ally—Crane Beast Demigod, Chi-Ji (1), 4 [Fire] / 5 Health
+Ferocity, Long-Range <p> When Chi-Ji deals damage while attacking, he heals that much damage from each friendly hero and ally.
+Crimson Cloud Serpent, 2 (Mists-209R)
+Monster Ally—Cloud Serpent Beast, Mount (1), 0 [Fire] / 3 Health
+You pay (1) less to complete your first quest on each of your turns. <p> Journey: Your hero can be exhausted to pay costs as though it were a resource this turn. <p> (Mounts can't attack or be attacked.)
+Dafeng, Spirit of Air, 3 (Mists-210C)
+Monster Ally—Air Elemental, 3 [Nature] / 3 Health
+Spellshield <p> When this ally exhausts, exhaust target opposing hero or ally.
+Darkwoods Trickster, 2 (Mists-211C)
+Monster Ally—Sprite Druid, 2 [Nature] / 2 Health
+If a friendly hero or ally would deal Arcane ([Arcane]) or Nature ([Nature]) damage, it deals that much +1 instead.
+Dook Ookem, 4 (Mists-212U)
+Monster Ally—Hozen Warrior, 3 [Melee] / 4 Health
+When this ally enters play, choose one of the following: <p> Bananarang: This ally deals 1 nature damage to each ally. <p> Barrel: This ally deals 4 ranged damage to target hero.
+Fetid Bloodworm, 1 (Mists-213C)
+Monster Ally—Bloodworm Beast, Pet (1), 2 [Nature] / 1 Health
+[Death Knight] Hero: Absorb, Protector <p> [Rogue] Hero: When this ally deals combat damage to an opposing hero, trigger target poison you control.
+Furious Troll Berserker, 1 (Mists-214C)
+Monster Ally—Troll Sha Warrior, 1 [Shadow] / 1 Health
+This ally has +2 ATK while attacking damaged heroes and allies.
+Garden Thief Hopalong, 3 (Mists-215C)
+Monster Ally—Virmen Rogue, 1 [Nature] / 1 Health
+Monster Hero Required <p> When this ally enters play, target player discards a card and you draw a card.
+Gooey Sha-ling, 3 (Mists-216C)
+Monster Ally—Sha Beast, Pet (1), 3 [Shadow] / 3 Health
+[Priest] Hero: Ferocity, When this ally attacks, each player discards a card. <p> [Warlock] Hero: When this ally is destroyed, remove each opponent's graveyard from the game.
+Grand Empress Shek'zeer, 6 (Mists-217E)
+Monster Ally—Mantid Sha, Shek'zeer (1), 3 [Shadow] / 6 Health
+Monster Hero Required <p> Other Mantid allies you control have +1 / +1 for each Sha you control. <p> At the end of your turn, put three 1 [Nature] / 1 [Health] Mantid Monster ally tokens into play.
+Grooken Dooker, 4 (Mists-219C)
+Monster Ally—Hozen Warrior, 3 [Melee] / 3 Health
+[Activate] >>> This ally deals 1 nature damage to target hero or ally. If the target is an [Alliance] character, this ally deals 3 nature damage instead.
+Grummle Caravan, 2 (Mists-220C)
+Monster Ally—Grummle Merchant Yak Beast, 1 [Melee] / 3 Health
+Journey (When you place a resource face up into your resource row.): Draw a card.
+Hozen Scoundrel, 2 (Mists-221C)
+Monster Ally—Hozen Rogue, 3 [Melee] / 2 Health
+When this ally deals combat damage to an opposing hero, exhaust each opposing face-down resource.
+Huo, Spirit of Fire, 7 (Mists-222U)
+Monster Ally—Fire Elemental, 3 [Fire] / 3 Health
+Ferocity <p> This ally costs (1) less for each [Fire] and Fire card in play and in your graveyard.
+Pearlfin Scout, 3 (Mists-223C)
+Monster Ally—Jinyu Rogue, 3 [Melee] / 2 Health
+Stealth <p> When this ally deals combat damage to a [Horde] hero, that hero's controller reveals their hand.
+Jinyu Sha-Warder, 3 (Mists-224C)
+Monster Ally—Jinyu Shaman, 3 [Frost] / 3 Health
+Shadow Resistance (Prevent all shadow ([Shadow]) damage that would be dealt to this ally.) <p> [Activate] >>> Target friendly hero or ally has Shadow Resistance and Spellshield this turn.
+Kil'ruk the Windreaver, 2 (Mists-225R)
+Monster Ally—Mantid Paragon, Kil'ruk (1), 3 [Melee] / 1 Health
+If Kil'ruk would be destroyed while he is an ally, remove all damage from him, exhaust him, and add five amber counters to him, instead. Kil'ruk is an item while he has amber counters. (He is no longer an ally. Items can't normally attack, protect, or be attacked.) <p> At the start of your turn, and when an opponent plays a card, remove an amber counter from Kil'ruk.
+Great Dragon Turtle, 1 (Mists-226U)
+Monster Ally—Dragon Turtle Beast, Mount (1), 0 [Melee] / 3 Health
+You pay (1) less to complete your first quest on each of your turns. <p> Journey: Target ally's ATK becomes equal to its health this turn. <p> (Mounts can't attack or be attacked.)
+Klaxxi Hive Guardian, 4 (Mists-226C)
+Monster Ally—Mantid Warrior, 5 [Melee] / 3 Health
+Protector <p> When a friendly mantid ally is destroyed, you may destroy target equipment.
+Mantid Assassin, 1 (Mists-227C)
+Monster Ally—Mantid Rogue, 1 [Nature] / 2 Health
+When this ally deals combat damage to an ally with one or more counters on it, destroy that ally.
+Mistlurker, 3 (Mists-228U)
+Monster Ally—Elemental, 1 [Frost] / 6 Health
+This ally has +4 ATK while attacking an ally with 5 or more remaining health.
+Dojani Taskmaster, 5 (Mists-229U)
+Monster Ally—Mogu Hunter Warrior, 8 [Melee] / 8 Health
+At the start of your turn, any player may exhaust three heroes and/or allies they control. If they do, exhaust this ally.
+Primal Direhorn, 5 (Mists-231C)
+Monster Ally—Direhorn Beast, 2 [Melee] / 5 Health
+Assault 3, Ferocity <p> When this ally enters play, choose "hero" or "ally." <p> This ally can attack only characters of the chosen type until it leaves play.
+Prophet Khar'zul, 4 (Mists-232E)
+Monster Ally—Zandalari Troll Priest, Khar'zul (1), 1 [Shadow] / 4 Health
+Monster Hero Required <p> [Basic] (X), [Activate] >>> Target ally has -X [Health] this turn. When that ally is destroyed this turn, reveal the top three cards of your deck. Put a revealed card in your hand and the rest on the bottom of your deck.
+Ravasaur Rider, 4 (Mists-233C)
+Monster Ally—Zandalari Troll Shaman, 4 [Nature] / 3 Health
+Journey (When you place a resource face up into your resource row.): This ally deals 3 melee damage to target hero.
+Razorclaw Youngling, 1 (Mists-234C)
+Monster Ally—Ravasaur Beast, 2 [Melee] / 1 Health
+This ally has +1 / +1 while you control another Beast ally.
+Sha of Despair, 5 (Mists-235R)
+Monster Ally—Sha Prime, Despair (1), 5 [Shadow] / 4 Health
+Monster Hero Required <p> At the end of your turn, name a card. Cards in play with that name lose and can't have powers until this ally leaves play.
+Sha of Doubt, 5 (Mists-236R)
+Monster Ally—Sha Prime, Doubt (1), 3 [Shadow] / 5 Health
+Monster Hero Required <p> Opposing players skip their draw step. <p> At the start of each opponent's turn, that player names a card type, then reveals the top card of their deck. If the card revealed has that type, they may put the revealed card into their hand.
+Sha of Fear, 4 (Mists-237E)
+Monster Ally—Sha Prime, Fear (1), 4 [Shadow] / 5 Health
+Monster Hero Required <p> Damaged heroes and allies can't attack Sha of Fear. <p> When Sha of Fear attacks, each opponent puts an ally they control into its owner's hand.
+Niuzao, the Black Ox, 7 (Mists-238R)
+Monster Ally—Ox Beast Demigod, Niuzao (1), 4 [Melee] / 10 Health
+Protector <p> When an opposing hero or ally attacks, ready up to two cards you control.
+Shu, Spirit of Water, 5 (Mists-238C)
+Monster Ally—Water Elemental, 3 [Frost] / 4 Health
+Elusive <p> When a friendly hero or ally deals Frost ([Frost]) damage for the first time on each of your turns, it heals that much damage from itself.
+Skumblade Saur-Priest, 4 (Mists-239U)
+Monster Ally—Saurok Priest, 3 [Holy] / 4 Health
+When this ally enters play, you may target a card for each Monster hero and ally you control. Remove all counters from each target.
+Slitherscale Ripper, 6 (Mists-240C)
+Monster Ally—Saurok Rogue, 6 [Melee] / 4 Health
+Elusive, Stealth
+Spellsmasher Gi'Yarr, 2 (Mists-241C)
+Monster Ally—Mogu Mage Shaman, 3 [Nature] / 2 Health
+Smash <p> If this ally would deal smash damage to a hero, it deals double that much damage instead.
+Stone Guardian, 3 (Mists-242R)
+Monster Ally—Quilen Beast, 3 [Melee] / 3 Health
+Monster Hero Required <p> At the end of your turn, choose one of the following: Elusive, Protector, Sentinel, or Spellshield. This ally has the chosen keyword until it leaves play.
+The Monkey King, 3 (Mists-243R)
+Monster Ally—Hozen Monk, Monkey King (1), 2 [Melee] / 4 Health
+When this ally enters play, choose one of the following: <p> Barrel: This ally has +3 ATK and Conspicuous until he leaves play. <p> Land: This ally heals 4 damage from target hero or ally. <p> Purity: Destroy target attachment.
+Thrall of Vanity, 3 (Mists-244U)
+Monster Ally—Tauren Sha Death Knight, 2 [Shadow] / 4 Health
+Protector <p> When this ally defends, each player reveals the top card of their deck. If your card has the highest cost, remove this ally from combat.
+Tiny Hatespark, 3 (Mists-245C)
+Monster Ally—Fire Elemental, Pet (1), 4 [Fire] / 1 Health
+[Mage] Hero: Ferocity, Spellshield, When this ally deals damage, destroy it. <p> [Shaman] Hero: Elusive, Journey: This ally deals 1 fire damage to target opposing ally.
+Treeherder In-ok, 3 (Mists-246U)
+Monster Ally—Yaungol Druid, 2 [Nature] / 4 Health
+[Basic] (1), Exhaust a Treant ally you control >>> Allies you control have +1 ATK this turn. <p> [Basic] (3), Destroy a Treant ally you control >>> Destroy target ability or equipment.
+Vordraka, Deep Sea Nightmare, 2 (Mists-247R)
+Monster Ally—Saurok Warrior, Vordraka (1), 2 [Frost] / 2 Health
+Monster Hero Required <p> When Vordraka deals combat damage to an opposing hero, put that many 1 [Melee] / 1 [Health] Saurok Warrior Monster ally tokens with Protector into play.
+Warp Stalker, 3 (Mists-248U)
+Monster Ally—Warp Stalker Beast, 3 [Melee] / 3 Health
+When this ally enters play, if you did not play it from your hand, it has Ferocity this turn. <p> When this ally deals combat damage to an opposing hero, remove it from the game. If you do, put it into play at the start of your next turn.
+Worgen Ragemonger, 2 (Mists-249C)
+Monster Ally—Worgen Sha Rogue, 3 [Shadow] / 2 Health
+When this ally deals combat damage to an opposing hero, target ally you control has Ferocity this turn.
+Wugou, Spirit of Earth, 4 (Mists-250C)
+Monster Ally—Earth Elemental, 3 [Melee] / 4 Health
+Protector <p> While this ally is in your graveyard, your hero has Protector.
+Xod, Mogu Warlord, 4 (Mists-253R)
+Monster Ally—Mogu Warrior Warlord, 4 [Melee] / 4 Health
+Your hero has Two-Handed Dual Wield. <p> When this ally enters play, put target Two-Handed weapon from your graveyard into play if its cost is less than or equal to the number of resources you control.
+Yaungol Mist-Shaman, 5 (Mists-254C)
+Monster Ally—Yaungol Shaman, 5 [Frost] / 6 Health
+Protector <p> When an opposing hero or ally is dealt Frost ([Frost]) damage, it can't ready at the start of its controller's next turn.
+Yu'lon, the Jade Serpent, 7 (Mists-255E)
+Monster Ally—Cloud Serpent Beast Demigod, Yu'lon (1), 7 [Fire] / 7 Health
+When Yu'lon enters or leaves play, you may destroy target ability or equipment. If you destroyed a card you control this way, draw two cards.
+Zandalari Demoniac, 6 (Mists-256C)
+Monster Ally—Zandalari Troll Warlock, 5 [Shadow] / 5 Health
+Absorb <p> As this ally enters play, you may choose a Demon ally. If you do, this ally has all powers of the chosen ally until it leaves play.
+Zandalari Predator, 3 (Mists-257U)
+Monster Ally—Zandalari Troll Hunter, 2 [Melee] / 2 Health
+Elusive <p> This ally has Long-Range and +2 ATK while attacking Beasts, Pets, and Virmen.
+Zandalari Ravasaur, 5 (Mists-258C)
+Monster Ally—Ravasaur Beast, 3 [Melee] / 3 Health
+Beast allies you control have +2 / +2.
+Agent Connelly, 2, Neutral (Mists-259R)
+Ally—Dwarf Rogue, 2 [Melee] / 2 Health
+Stealth <p> This ally has all races in all zones. <p> As this ally enters play, you may choose another ally. If you do, this ally has the chosen ally's printed powers this turn.
+Xaril, the Poisoned Mind, 3 (Mists-259R)
+Monster Ally—Mantid Paragon, Xaril (1), 3 [Nature] / 3 Health
+Nature Resistance <p> At the end of your turn, this ally deals 1 nature damage to target hero or ally, and heals 1 damage from target hero or ally you control.
+Brewmaster Chen Stormstout, 5, Neutral (Mists-260E)
+Ally—Pandaren Monk, Chen (1), 5 [Melee] / 6 Health
+Protector <p> As Chen enters play, you may say "I bring PANDA-MONIUM!" If you do, Chen enters play with three brew counters. <p> Say "Why do we fight?" and remove a brew counter from Chen >>> Remove Chen from combat. If you do, you may ready him. <p> At the end of your turn, if you control a Li Li ally, add a brew counter to Chen. He heals 2 damage from himself.
+Kang, Fist of the First Dawn, 5, Neutral (Mists-261R)
+Ally—Pandaren Monk, Kang (1), 0 [Melee] / 5 Health
+Inner Peace, Protector <p> When Kang is dealt non-fatal damage, put a +1 / +1 counter on him. <p> While Kang has 6 or more ATK, prevent all damage that would be dealt to other allies you control.
+Li Li Stormstout, 3, Neutral (Mists-262R)
+Ally—Pandaren Monk, Li Li (1), 4 [Melee] / 3 Health
+Journey: Put a 1 [Nature] / 1 [Health] Cloud Serpent Beast Monster ally token into play with "This ally may protect allies with Stormstout in their name." <p> While you control a Chen ally, allies you control have +1 / +1.
+Xin the Weaponmaster, 6 (Mists-262E)
+Monster Ally—Mogu Warrior King, Xin (1), 6 [Melee] / 6 Health
+Monster Hero Required <p> Protector <p> When Xin enters combat with an opposing hero or ally, he deals melee damage equal to his ATK to that character.
+Lorewalker Cho, 4, Neutral (Mists-263E)
+Ally—Pandaren Monk, Cho (1), 1 [Melee] / 5 Health
+Inner Peace <p> Allies you control can be exhausted to pay the cost of quests as if they were resources.
+Master Shang Xi, 3, Neutral (Mists-264R)
+Ally—Pandaren Monk, Shang Xi (1), 0 [Melee] / 3 Health
+Inner Peace <p> [Activate] >>> Ready another target ally. If it did not attack this turn, put a +1 / +1 counter on it. <p> When Shang Xi is destroyed, for each +1 / +1 counter that was on him, he may heal 3 damage from target hero or ally.
+Pet Collector Kashum, 2, Neutral (Mists-265U)
+Ally—Pandaren Hunter, 1 [Nature] / 2 Health
+Elusive <p> You can control any number of Pets. <p> When this ally enters play, search your deck for a Pet ally, reveal it, and put it into your hand.
+Taran Zhu, Lord of the Shado-Pan, 4, Neutral (Mists-266E)
+Ally—Pandaren Monk Lord, Taran Zhu (1), 3 [Melee] / 3 Health
+Inner Peace <p> Exhaust another Monk you control >>> Ready Taran Zhu. <p> Taran Zhu can protect other Pandaren you control and has +2 ATK while protecting.
+Bracers of Dark Thoughts, 3, DrRo (Mists-267U)
+Equipment—Armor—Leather, Wrist (1), 1 DEF
+As this equipment enters play, you may target an opposing Ongoing ability. That ability loses and can't have powers, and this armor has those powers until it leaves play.
+Bracers of Defiled Earth, 2, DkPaWa (Mists-268C)
+Equipment—Armor—Plate, Wrist (1), 1 DEF
+Sentinel (When this armor exhausts for the first time each turn, ready it.)
+Breastplate of the All-Consuming Maw, 5, Death Knight (Mists-269R)
+Equipment—Armor—Plate, Chest (1), 0 DEF
+When this armor enters play, you may destroy target ally. If you do, put a number of +1 DEF counters on this armor equal to that ally's remaining health. <p> At the start of your turn, remove a +1 DEF armor counter. Then, if none remain, destroy this armor.
+Chestguard of Total Annihilation, 3, DrRo (Mists-270C)
+Equipment—Armor—Leather, Chest (1), 2 DEF
+When your hero deals damage to a damaged ally, destroy that ally.
+Fen-Yu, Fury of Xuen, 5, DrRo (Mists-271E)
+Equipment—Armor—Cloth, Back (1), 3 DEF
+[Activate] >>> The next time your hero deals damage to an opposing hero this turn, it also deals 1 nature damage to each other opposing hero and ally. <p> [Activate] >>> Target weapon you control has +X ATK this turn, where X is its cost.
+Grips of the Leviathan, 3, HuSh (Mists-272C)
+Equipment—Armor—Mail, Hands (1), 2 DEF
+Once per turn: (2) >>> The next time target hero or ally you control deals fatal damage while attacking this turn, draw a card.
+Jina-Kang, Kindness of Chi-ji, 4, DrPaPr (Mists-273E)
+Equipment—Armor—Cloth, Back (1), 2 DEF
+If a hero or ally you control would heal 1 or more damage, it may heal that much divided as you choose between any number of friendly heroes and allies, instead. <p> On your turn: Exhaust your hero >>> Your hero heals X damage from target friendly ally with X damage. Then, if your hero and that ally are undamaged, you may ready that ally.
+Klaxxi Lash of the Orator, 3, MaPrLo (Mists-274U)
+Equipment—Armor—Cloth, Waist (1), 1 DEF
+When this armor prevents damage, your hero may heal that much damage from itself. <p> If your hero is undamaged: (2), [Activate] >>> Draw a card.
+Replica Shado-Pan Helmet, 2, DkDrMaPaPrRoLoWa (Mists-275C)
+Equipment—Armor—Cloth, Head (1), 1 DEF
+Journey: Target ally you control has Inner Peace this turn. (At the end of your turn, if this ally did not attack this turn, add a +1 / +1 counter to it.) <p> (When you place a resource face up.)
+Spaulders of the Divided Mind, 2, DrRo (Mists-276U)
+Instant Equipment—Armor—Leather, Shoulder (1), 1 DEF
+When this armor prevents damage that would be dealt by an attacking hero or ally, exhaust that character. It can't ready during its controller's next ready step.
+Steelskin, the Impervious, 4, PaWa (Mists-277U)
+Instant Equipment—Armor—Shield, Offhand (1), 4 DEF
+Weapons you control have Spellshield. <p> Your hero has Two-Handed Dual Wield. (Your hero has Dual Wield. One or both weapons you control can be Two-Handed. You can control a Two-Handed weapon and an Off-Hand equipment.)
+Vestements of the Thundering Skies, 2, MaPrLo (Mists-278U)
+Equipment—Armor—Cloth, Chest (1), 3 DEF
+This armor can prevent only magical damage. (Arcane ([Arcane]), Fire ([Fire]), Frost ([Frost]), Holy ([Holy]), Nature ([Nature]), and Shadow ([Shadow]) are the magical damage types.)
+Visage of Mistborn Malady, 3, Warrior (Mists-279U)
+Equipment—Armor—Plate, Head (1), 3 DEF
+When this equipment enters play, Rediscover. (Turn a face-down quest or location you control face up.)
+Wildfire Worldwalkers, 2, HuSh (Mists-280U)
+Equipment—Armor—Mail, Feet (1), 2 DEF
+(1), [Activate] >>> This turn, target ally you control has Assault 1 for each damage on it.
+Yu'lon Guardian Greatboots, 3, DkPaWa (Mists-281R)
+Equipment—Armor—Plate, Feet (1), 3 DEF
+[Activate] >>> The next time damage would be dealt to your hero this turn, it is dealt that much -X instead, where X is this armor's DEF.
+Eye of the Black Prince, 1, DkDrMaPaPrRoLoWa (Mists-282U)
+Equipment—Item—Attachment
+Attach this item to target equipment you control. <p> When you complete a quest or play an ability from your hand, you may pay (1). If you do, ready attached equipment.
+Lao Chen's Liquid Courage, 1, DkDrMaPaPrRoLoWa (Mists-283C)
+Equipment—Item, Trinket (2)
+This item enters play with three brew counters on it. <p> [Basic] [Activate], Exhaust a hero or ally you control >>> Your hero heals 1 damage from the exhausted character for each counter on this item, then remove a brew counter. Then, if none remain, destroy this item.
+Lorewalker's Tabard, 2, DkDrMaPaPrRoLoWa (Mists-284U)
+Equipment—Item, Tabard (1)
+When you complete a quest, add a lore counter to this equipment. <p> [Activate] >>> You pay (1) less to complete your next quest this turn. <p> [Activate], Remove 4 lore counters >>> Rediscover. (Turn a face-down quest or location you control face up.)
+Luckydo, 1, DkDrMaPaPrRoLoWa (Mists-285U)
+Equipment—Item, Trinket (2)
+[Basic] [Activate] >>> Name a card type, then reveal the top card of your deck. If the revealed card is the named type, you pay (1) less to play your next card this turn.
+The Pearl of Pandaria, 4, DkDrMaPaPrRoLoWa (Mists-286R)
+Equipment—Item, Pearl of Pandaria (1)
+[Basic] [Activate] >>> Reveal the top card of your deck. If it is a quest or location, place it into your resource row exhausted as an additional resource. Otherwise, remove it from the game.
+Claw of the First Shaman, 1, Sh (Mists-287R)
+Equipment—1H Weapon—Fist, Melee (1), 3 [Nature], 4 Strike
+Dual-Wield <p> You pay (1) less to strike with this weapon for each ally you control.
+Fang Kung, Spark of the Titans, 5, Hu (Mists-288R)
+Equipment—Weapon—Bow, Ranged (1), 3 [Ranged], 1 Strike
+Long-Range <p> While your hero is in combat with an ally with cost 4 or more, this weapon has +2 ATK.
+Jinya, Orb of the Waterspeaker, 5, DrMaPrLo (Mists-289R)
+Equipment—2H Weapon—Staff, Melee (1), 1 [Frost], 3 Strike
+[Basic] [Activate], Discard an ability, ally, or equipment card >>> Destroy target card that shares a type with a card discarded this way.
+Ka'eng, Breath of the Shadow, 4, Rogue (Mists-290C)
+Equipment—1H Weapon—Fist, Melee (1), 3 [Shadow], 2 Strike
+Dual Wield <p> When your hero deals fatal damage with this weapon while attacking, you may turn target resource face down.
+Kil'rak, Jaws of Terror, 4, DkPaWa (Mists-291C)
+Equipment—1H Weapon—Sword, Melee (1), 3 [Melee], 1 Strike
+[Basic] Put this equipment on the bottom of your deck >>> Put target opposing equipment on the bottom of its owner's deck.
+Screaming Tiger, the Unbreakable, 5, DkPaWa (Mists-292U)
+Equipment—2H Weapon—Polearm, Melee (1), 5 [Fire], 2 Strike
+Absorb <p> While your hero is undamaged, this weapon has Invincible.
+Shado-Pan Shuriken, 3, RoWa (Mists-293U)
+Equipment—Weapon—Shuriken, Ranged (1), 1 [Ranged], 1 Strike
+Thrown <p> As this weapon enters play, you may remove all counters of a single type from another card you control. This weapon enters play with a +1 ATK counter on it for each counter removed this way.
+Shin'ka, Execution of Dominion, 4, DkPaWa (Mists-294R)
+Equipment—2H Weapon—Axe, Melee (1), 2 [Shadow], 0 Strike
+Once per turn: Destroy an ally you control >>> This weapon has +X ATK this turn, where X is the remaining health of an ally destroyed this way.
+Spiritsever, 1, RoWa (Mists-295C)
+Equipment—1H Weapon—Dagger, Melee (1), 0 [Melee], 0 Strike
+Assault 1 <p> At the end of your turn, if no damage was dealt with Spiritsever this turn, destroy it.
+Staff of the Hidden Master, 1, Druid (Mists-296C)
+Equipment—2H Weapon—Staff, Melee (1), 3 [Melee], 3 Strike
+When your hero strikes with this weapon, add a mastery counter to it. <p> You pay (1) less to strike with this weapon for each mastery counter on it.
+Taoren, the Soul Burner, 3, RoWa (Mists-297R)
+Equipment—Weapon—Gun, Ranged (1), 1 [Shadow], 1 Strike
+Long-Range <p> When combat damage is dealt with this weapon, put a 1 [Shadow] / 1 [Health] Sha Monster ally token into play. <p> While you control three or more [Shadow] cards, this weapon has Assault 2.
+Tihan, Scepter of the Sleeping Emperor, 2, DrPaPr (Mists-298R)
+Equipment—1H Weapon—Mace, Melee (1), 1 [Arcane], 3 Strike
+Journey: Your hero deals 1 arcane damage to target hero or ally. If an opposing hero was dealt damage this way for the first time this turn, you pay (1) less to play your next card this turn for each damage dealt. <p> (When you place a resource face up.)
+Torch of the Celestial Spark, 2, MaPrLo (Mists-299C)
+Equipment—Weapon—Wand, Ranged (1), 1 [Fire], 1 Strike
+When your hero deals combat damage with this weapon, it may deal 1 fire damage to another target hero or ally.
+Un'sok's Amber Scalpel, 3, DrMaPrLo (Mists-300C)
+Equipment—1H Weapon—Dagger, Melee (1), 1 [Nature], 2 Strike
+Once per turn: [Basic] [Activate], Turn a face-up resource you control face down >>> Your hero deals 3 nature damage to each opposing hero.
+Zandalari Skullcleaver, 2, DkPaRoWa (Mists-301R)
+Equipment—1H Weapon—Axe, Melee (1), 1 [Melee], 1 Strike
+Journey: Add a +1 ATK counter to this weapon. <p> When your hero strikes with this weapon, if it has 6 or more ATK, Rediscover.
+A King Among Men, Alliance (Mists-302U)
+Quest
+You pay (1) less to complete this quest for each different card type you control. <p> Pay (8) to complete this quest. <p> Reward: Draw two cards.
+Tides of War, Alliance (Mists-303U)
+Quest
+Pay (6) to complete this quest. <p> Reward: Choose an [Alliance] race. Draw a card for each hero and ally of that race you control.
+Get My Results!, Horde (Mists-304U)
+Quest
+Pay (6) to complete this quest. <p> Reward: Choose a [Horde] race. Draw a card for each hero and ally of that race you control.
+The Might of the Warchief (Mists-305C)
+Quest
+On your turn: Pay 4 to complete this quest. <p> Reward: Choose an ally in your party. The next time it deals fatal damage to an ally while attacking this turn, draw two cards.
+A Legend in the Making (Mists-306C)
+Quest
+Pay 4 to complete this quest. <p>  <p> Reward: Name a rarity, then reveal the top three cards of your deck. Put each revealed card of that rarity into your hand, and the rest on bottom of your deck.
+Between a Saurok and a Hard Place (Mists-307C)
+Quest
+Pay (3) to complete this quest <p> Reward: Choose "Ability," "Ally," or "Equipment." Reveal cards from the top of your deck until you reveal a card of that type and put it into your hand. Put 1 damage on your hero for each other card revealed this way, then shuffle those cards and put them on the bottom of your deck.
+Dagger in the Dark (Mists-308C)
+Quest
+[Basic] Pay (4) to complete this quest. <p> Reward: Turn target resource face down. If you turned a quest face down this way, copy its reward effect.
+Fear Itself (Mists-309C)
+Quest
+Pay (3) to complete this quest. <p> Reward: Reveal the top card of your deck, plus an additional card for each 5 damage on your hero. Put a card revealed this way into your hand, and the rest on the bottom of your deck.
+Great Minds Drink Alike! (Mists-310C)
+Quest
+If an opponent completed or turned a quest face up this turn, pay (1) to complete this quest. <p> Reward: Draw a card.
+Healing Waters (Mists-311C)
+Quest
+Pay (2) to complete this quest. <p> Reward: Choose "ability," "ally," or "equipment," then reveal the top card of your deck. If the revealed card is the chosen type, put it into your hand.
+In Sprite of Everything (Mists-312C)
+Quest
+Pay (2) to complete this quest. <p> Reward: Draw two cards, then put two cards from your hand on the bottom of your deck.
+Much to Learn (Mists-313R)
+Quest
+Pandaren Hero Required <p> Pay (3) to complete this quest. <p> Reward: Draw a card. Then, if you have fewer cards in hand than an opponent, draw another card.
+Paint It Red! (Mists-314C)
+Quest
+You pay (2) less to complete this quest if an [Alliance] card was destroyed this turn. <p> Pay (4) to complete this quest. <p> Reward: Draw a card.
+The Ballad of Liu Lang (Mists-315C)
+Quest
+Pay (2) to complete this quest. <p> Reward: Rediscover a card with a different name. (Turn a face-down quest or location you control face up.)
+The Endless Swarm (Mists-316C)
+Quest
+Pay (2) to complete this quest. <p> Reward: Reveal the top four cards of your deck. Put a revealed Monster ally into your hand and the rest on the bottom of your deck.
+The Fall of Theramore (Mists-317C)
+Quest
+You pay (2) less to complete this quest if a [Horde] card was destroyed this turn. <p> Pay (4) to complete this quest. <p> Reward: Draw a card.
+The Last Piece of the Puzzle (Mists-318C)
+Quest
+Pay (1) to complete this quest. <p> Reward: Look at the top three cards of your deck, then put them on top of your deck in any order.
+The Healing of Shen-zin Su (Mists-319C)
+Quest
+Pay (3) to complete this quest. <p> Reward: Shuffle your graveyard into your deck, then draw a card.
+The Order of the Cloud Serpent (Mists-320C)
+Quest
+When you place or turn this quest face up, you pay (2) less to complete it this turn. <p> Pay (4) to complete this quest. <p> Reward: Draw a card.
+The Path of the Last Emperor (Mists-321C)
+Quest
+If your hero has 15 or more damage: Pay (1) to complete this quest. <p> Reward: Draw a card.
+The Zandalari Prophecy (Mists-322C)
+Quest
+Pay (5) to complete this quest. <p> Reward: If you have no cards in hand, draw three cards.
+Trouble Brewing (Mists-323C)
+Quest
+Pay (3) to complete this quest. <p> Reward: Put the bottom card of your deck into your hand.
+What is Worth Fighting For (Mists-324C)
+Quest
+You pay (2) less to complete this quest if an opponent went first this game. <p> Pay (5) to complete this quest. <p> Reward: Draw two cards.
+Worthy of Passing (Mists-325C)
+Quest
+[Basic] Pay (1) and exhaust each ready card you control to complete this quest. <p> Reward: Draw a card for each three cards exhausted this way.
+Domination Keep, Horde (Mists-326U)
+Location
+When you play a [Horde] card, add a dominance counter to this location. <p> [Basic] Remove three dominance counters, [Activate] >>> You pay (2) less to play your next [Horde] card this turn.
+Lion's Landing, Alliance (Mists-327U)
+Location
+When you play an [Alliance] card, add a shieldwall counter to this location. <p> [Basic] Remove three shieldwall counters, [Activate] >>> Put target [Alliance] card from your graveyard into your hand.
+Shado-Pan Monastery (Mists-328R)
+Location
+When Shado-Pan Monastery is turned face down, your hero deals 1 melee damage to target hero or ally. <p> [Basic] [Activate] >>> Turn this location face down.
+Temple of the Jade Serpent (Mists-329R)
+Location
+[Basic] (1), [Activate] >>> Choose a counter on target card you control and add another of those counters to it.
+The Wandering Isle (Mists-330R)
+Location
+If you control a [Fire], [Frost], [Melee], or [Nature] card: [Activate] >>> Draw a card, then choose and discard a card. <p> If you control each of the following: [Fire] card, [Frost] card, [Melee] card, and [Nature] card: [Basic] (3), [Activate], remove The Wandering Isle from the game >>> Put a 10 [Frost] / 10 [Health] Sea Turtle Beast Monster ally token into play named Shen-zin Su with Elusive, Protector, Spellshield, and Shen-zin Su (1).

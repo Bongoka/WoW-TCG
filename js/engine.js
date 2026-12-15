@@ -192,6 +192,7 @@ function auraSrcsNow(s) {
         for (const c of p.allies) if (c.cookie19 && active(s, c)) for (const id of c.cookie19) if (AURA_IDS.has(id)) out.push({ c, pid: p.id, fx: id });   // "Captain" Cookie (Set dungeon treasure)
         for (const c of p.hero.weapons) if (AURA_IDS.has(c.id) && active(s, c)) out.push({ c, pid: p.id });
         for (const c of p.hero.armors) if (AURA_IDS.has(c.id) && active(s, c)) out.push({ c, pid: p.id });
+        for (const c of p.hero.armors) if (c.cookie19 && active(s, c)) for (const id of c.cookie19) if (AURA_IDS.has(id)) out.push({ c, pid: p.id, fx: id });   // Bracers of Dark Thoughts (Set mists)
         for (const c of p.ongoing) if (AURA_IDS.has(c.id) && !c.isTotem && active(s, c)) out.push({ c, pid: p.id });
         for (const r of p.resources) if (r.faceUp && r.card && r.card.type === 'Location' && AURA_IDS.has(r.card.id) && active(s, r.card)) out.push({ c: r.card, pid: p.id });   // offene Locations
     }
@@ -1818,6 +1819,7 @@ function getPlayCost(s, p, card, x = 0, targets = null) {
 // einer Fähigkeitskarte geprüft oder bezahlt werden (PAY_FOR = 'Ability': canPlayCard, canPlayImmediately, playVariants, Vorbereitung/Bezahlung)
 let PAY_FOR = null;
 function withPayFor(card, fn) { const o = PAY_FOR; PAY_FOR = card && card.type === 'Ability' ? 'Ability' : null; try { return fn(); } finally { PAY_FOR = o; } }
+function withQuestPay(fn) { const o = PAY_FOR; PAY_FOR = 'Quest'; try { return fn(); } finally { PAY_FOR = o; } }   // Lorewalker Cho (Set mists): Allies bezahlen Quests wie Ressourcen
 function extraPayers(p) {
     const runes = (p.runes || []).filter(r => !r.exhausted);                              // Raid (Molten Core): Runen bezahlen wie Ressourcen, sind aber keine (R303.3a)
     if (runes.length) return [...extraPayersBase(p), ...runes];
@@ -1826,7 +1828,8 @@ function extraPayers(p) {
 function extraPayersBase(p) {
     const ong = id => (p.ongoing || []).some(o => o.id === id && !o.attachedTo), al = id => p.allies.some(a => a.id === id);
     const r7030 = ong(7030), r10100 = al(10100), r13167 = al(13167), r13026 = (p.ongoing || []).some(o => o.id === 13026), r21124 = al(21124), r24022 = PAY_FOR === 'Ability' && ong(24022);
-    if (!r7030 && !r10100 && !r13167 && !r13026 && !r21124 && !r24022) return [];
+    const r37209 = !!p.heroPay36, r37263 = PAY_FOR === 'Quest' && p.allies.some(a => a.id === 37263 && !a.dormant);   // Crimson Cloud Serpent (Journey), Lorewalker Cho (Set mists)
+    if (!r7030 && !r10100 && !r13167 && !r13026 && !r21124 && !r24022 && !r37209 && !r37263) return [];
     const out = new Set();
     if (r24022) p.ongoing.filter(o => o.id === 24022 && !o.attachedTo).forEach(c => out.add(c));   // Arcane Potency
     if (r7030) { out.add(p.hero); p.allies.filter(a => !a.isToken && !a.isTotem).forEach(a => out.add(a)); }
@@ -1834,6 +1837,8 @@ function extraPayersBase(p) {
     if (r13167) [p.hero, ...p.allies].filter(c => (c.type === 'Hero' ? hasHeroClass(c, 'Hunter') : (c.allyClass === 'Hunter' || (c.allyTypes || []).includes('Hunter')))).forEach(c => out.add(c));
     if (r13026) [...(p.ongoing || []), ...p.allies.filter(a => a.isTotem)].forEach(c => out.add(c));
     if (r21124) p.allies.filter(a => hasType(a, 'Peasant')).forEach(c => out.add(c));   // Militia Commander Balor (Throne)
+    if (r37209) out.add(p.hero);
+    if (r37263) p.allies.forEach(c => out.add(c));
     return [...out].filter(c => !c.exhausted);
 }
 function getReadyRes(p) { return p.resources.filter(r => !r.exhausted).length + extraPayers(p).length; }
@@ -2078,6 +2083,7 @@ function validateAction(s, a, pid) {
             if (!canActMain(s, pid)) return tr('Ressourcen nur in deiner Aktionsphase');
             if (s.placedResource || (s.resPlaced || 0) >= resAllowance(s)) return tr('Du hast in diesem Zug schon eine Ressource gelegt');
             if (RES_BLOCK.some(f => f(s, pid))) return tr('Du darfst keine Ressourcen legen');   // Raid-Boss (Raid Rules R100.3)
+            if (a.fromDeckTop && a.faceUp) return resTopFaceUpOk(s, pid) && !questFaceUpBlocked(s, pid) ? null : tr('Die oberste Deckkarte kannst du nicht offen als Ressource legen');   // Brann, Bronzebeard Explorer (Set mists)
             if (a.fromDeckTop) return gladMaulOk(s, pid) && !a.faceUp ? null : tr('Die oberste Deckkarte kannst du nicht als Ressource legen');   // Gladiator's Maul (Set honor)
             const c = p.hand[a.handIdx]; if (!c) return tr('Karte nicht auf der Hand');
             if (c.noResource) return tr('Diese Karte kann nicht als Ressource gelegt werden');   // Roguelike-Flüche
@@ -2464,7 +2470,7 @@ function finishPrep0(s) {
         if (isReal(s) && typeof sfx !== 'undefined') sfx.play('play');
         fxEvent(s, { t: 'play', uid: it.card.uid, pid: p.id, cost: it.card.cost || 0 });
         statPlayed(s, p.id, it.card.id);
-        evt(s, 'cardPlayed', { pid: p.id, card: it.card, fromHand: !it.fromGy && !it.fromRfg && !it.fromDeck && !it.fromRes && !it.fromHandOf });   // fromHand: Darkspear Pathfinder (Set mists)
+        evt(s, 'cardPlayed', { pid: p.id, card: it.card, fromHand: !it.fromGy && !it.fromRfg && !it.fromDeck && !it.fromRes && !it.fromHandOf, fromGy: !!it.fromGy });   // fromHand: Darkspear Pathfinder (Set mists)
     } else {
         s.chain.push(it);
         L(s, `▶ ${nameOf(s, it.src)}: ${it.label || tr('Kraft')}${it.targets && it.targets.flat().length ? ' → ' + it.targets.flat().map(u => nameOf(s, u)).join(', ') : ''}`);
@@ -3447,7 +3453,7 @@ function checkQuestCondition(s, p, r) {
     if (f.questCond) { const e = f.questCond(s, p.id, r); if (e) return e; }
     if (r.faceUp && p.resources.includes(r) && QUEST_TAX.some(g => g(s, p.id)) && !p.resources.some(x => x !== r && x.faceUp && x.card.type === 'Quest')) return tr('Fel Geyser: Du musst eine weitere Quest verdeckt umdrehen');
     const cost = f.questNoPay ? 0 : questCostOf(s, p, r.card);
-    if (getReadyRes(p) < cost) return tr`Braucht (${cost})`;
+    if (withQuestPay(() => getReadyRes(p)) < cost) return tr`Braucht (${cost})`;
     return null;
 }
 // Anzeige (ui.js): Würde die Belohnung gerade gar nichts bewirken? (Finkle Einhorn ohne Ally mit Kosten ≤ 2 im Friedhof.)
@@ -3518,7 +3524,7 @@ EK.questPay = (s) => {
     const f = FX[r.card.id] || {};
     const was = p.resources.map(x => x.exhausted);
     const noPay = f.questNoPay || qp.free;                                                // "complete target quest … without paying its cost" (Mark of Cenarius, Set Aspects)
-    if (!noPay && !payRes(p, questCostOf(s, p, r.card))) { L(s, tr('Nicht genug Ressourcen'), 'log-hit'); return; }
+    if (!noPay && !withQuestPay(() => payRes(p, questCostOf(s, p, r.card)))) { L(s, tr('Nicht genug Ressourcen'), 'log-hit'); return; }
     s.questPaid = p.resources.filter((x, i) => x.exhausted && !was[i]).map(x => x.card.uid);   // Chief Researcher Kartos (Set drums)
     if (!noPay) pes(s, p.id, 'questLess').forEach(m => m.used = true);
     r.faceUp = false; evt(s, 'resTurnedDown', { pid: qo.id, uid: r.card.uid });   // Crimson Cranium Crusher (Set scourgewar)
@@ -3556,6 +3562,9 @@ function canAttackNow(s, c, p) {
     if (pes(s, null, 'cantAttackAll').some(m => m.pid !== pid)) return false;             // Frost Trap: "opposing heroes and allies can't attack this turn"
     return attackTargets(s, c).length > 0 || sabotageTargets(s, c).length > 0;
 }
+// RES_TOP_FACEUP: (s, pid) => true: die oberste Deckkarte (Quest/Location) darf offen als Ressource gelegt werden (Brann, Bronzebeard Explorer, Set mists)
+const RES_TOP_FACEUP = [];
+function resTopFaceUpOk(s, pid) { const p = getPlayer(s, pid), id = p.deck[p.deck.length - 1], c = id && CARDS[id]; return !!c && (c.type === 'Quest' || c.type === 'Location') && RES_TOP_FACEUP.some(f => f(s, pid)); }
 const ATTACK_FILTER = [];   // (s, Angreifer, Liste) => Liste
 const ATTACK_EXTRA = [];    // (s, Angreifer, pid) => weitere Ziele, die "wie gegnerische Allies" angegriffen werden (Warsong Gulch: Flaggen) – vor den Angriffsbeschränkungen
 function attackTargets(s, att) {
@@ -4322,6 +4331,7 @@ function getLegalActions(s, pid) {
     if (!s.placedResource && !RES_BLOCK.some(f => f(s, pid))) {
         const seen = new Set();
         if (gladMaulOk(s, pid) && !auraAny(s, 'noFaceDownRes', pid)) acts.push({ type: 'PLACE_RESOURCE', handIdx: -1, fromDeckTop: true, faceUp: false, actorId: pid, desc: tr('Oberste Deckkarte verdeckt als Ressource') });
+        if (resTopFaceUpOk(s, pid) && !questFaceUpBlocked(s, pid)) acts.push({ type: 'PLACE_RESOURCE', handIdx: -1, fromDeckTop: true, faceUp: true, actorId: pid, desc: tr`Oberste Deckkarte offen als Ressource: ${CARDS[p.deck[p.deck.length - 1]].name}` });
         p.hand.forEach((c, i) => {
             if (c.noResource) return;                                                      // Roguelike-Flüche
             const fuc = FX[c.id] && FX[c.id].faceUpCost, fuOk = !fuc || (e => e === true || !e)(fuc.can(s, pid, c));

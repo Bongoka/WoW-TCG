@@ -6637,6 +6637,18 @@ function runRuleTests() {
         const shakkoNext = (s.chain[2] && /Shakko/.test(s.chain[2].srcName)) || (s.pending && /Shakko/.test(s.pending.prompt || ''));
         assert(/Ven'dango/.test((s.chain[1] || {}).srcName) && shakkoNext, 'Reihenfolge auf der Kette: ' + s.chain.map(x => x.srcName || x.kind).join(' > '));
     });
+    test(405, 'Set mists: Brann legt eine Quest von oben offen als Ressource, Lorewalker Cho bezahlt Quests mit Allies, Crimson Cloud Serpent macht die erste Quest billiger und den Helden zum Zahler', () => {
+        const q = Object.values(CARDS).find(c => c.type === 'Quest' && !CARD_ISSUES[c.id] && (c.questCost || 0) >= 2 && !(FX[c.id] || {}).questSelfLess && !(FX[c.id] || {}).questCond).id;
+        const s = fresh(); s.real = false; P(s, 1).deck.push(q); s.placedResource = false; s.resPlaced = 0; put(s, 1, 37123);
+        const a = getLegalActions(s, 1).find(x => x.type === 'PLACE_RESOURCE' && x.fromDeckTop && x.faceUp); assert(!!a, 'Brann: keine Aktion für die oberste Quest');
+        applyAction(s, a, true, 1); autoResolve(s); assert(P(s, 1).resources.some(r => r.card.id === q && r.faceUp), 'Brann: Quest nicht offen in der Ressourcenreihe');
+        const c = fresh(); c.real = false; P(c, 1).resources.forEach(r => { r.exhausted = true; }); put(c, 1, 37263); put(c, 1, Object.values(CARDS).find(x => x.type === 'Ally' && !x.text && !x.unique && !x.isToken && !CARD_ISSUES[x.id]).id); const p = P(c, 1);
+        assert(getReadyRes(p) === 0 && withQuestPay(() => getReadyRes(p)) === 2, 'Cho: Allies zahlen nicht für Quests (oder auch für andere Karten)');
+        const k = fresh(); k.real = false; k.activePlayer = 1; put(k, 1, 37209); const qc = CARDS[q].questCost || 0;
+        assert(questCostOf(k, P(k, 1), makeCardInst(q, false, 1)) === qc - 1, 'Serpent: erste Quest nicht (1) billiger');
+        addPE(k, 1, { k: 'questDone', id: q }); assert(questCostOf(k, P(k, 1), makeCardInst(q, false, 1)) === qc, 'Serpent: zweite Quest auch billiger');
+        const r0 = getReadyRes(P(k, 1)); FX[37209].k.journey(k, { pid: 1 }); assert(getReadyRes(P(k, 1)) === r0 + 1, 'Serpent (Journey): Held zahlt nicht wie eine Ressource');
+    });
     test(401, 'Gurok the Usurper übernimmt einen anderen Gurok: keine Quest-Kräfte (der hat weder Bedingung noch Belohnung), kein Stack-Überlauf in questCond/Legalen Aktionen', () => {
         const s = fresh(); res(s, 1, 3);
         const a = makeCardInst(4304, false, 1), b = makeCardInst(4304, false, 1);
@@ -6863,6 +6875,7 @@ function runCardTests(ids) {
         }
         if (c.type !== 'Weapon') s.p1.hero.weapons.push(mk(1, plain('Weapon').id));             // für Gifte, Waffenverzauberungen
         if (c.type !== 'Armor' && /target armor/i.test(c.text || '')) s.p1.hero.armors.push(mk(1, plain('Armor').id));   // Set Aspects: Crusader's Armament
+        if (/face-up resource/i.test(c.text || '')) s.p1.resources.push({ card: mk(1, Object.values(CARDS).find(x => x.type === 'Quest' && !CARD_ISSUES[x.id]).id), faceUp: true, exhausted: false });   // Aaruna the Watcher (Set mists): offene Ressource als Zusatzkosten
         const o = s.p2; o.hero.weapons.push(mk(2, plain('Weapon').id)); o.hero.armors.push(mk(2, plain('Armor').id)); o.ongoing.push(mk(2, ongoing.id));
         s.p1.hero.damage = 5; o.hero.damage = 5;
         return s;

@@ -8,6 +8,8 @@
 // ============================================================================
 const CHANGELOG = {
     top: [
+        ['2026-12-15', "Neues Set: Mists of Pandaria (327 Karten) – Monk-Helden, Pandaren, die wählen, ob sie für Allianz oder Horde spielen, Monster-Helden mit Sha und Mogu, Inner Peace, Journey, Rediscover und +1/+1-Zähler; im Deck-Builder unter dem neuen Set",
+                       "New set: Mists of Pandaria (327 cards) – Monk heroes, Pandaren who choose to play for the Alliance or the Horde, Monster heroes with Sha and Mogu, Inner Peace, Journey, Rediscover and +1/+1 counters; in the deck builder under the new set"],
         ['2026-12-11', "Neu: HD-Zoom – die große Zoom-Karte in HD (1432 Pixel), als normale Karte oder Extended Art. Einschalten in den Optionen unter Darstellung, mit Vorschau zum Vergleichen",
                        "New: HD zoom – the large zoom card in HD (1432 pixels), as the normal card or extended art. Turn it on in the options under Display, with a preview to compare"],
         ['2026-12-09', "Neuer Spielmodus: Warsong Gulch – erobere die gegnerische Flagge mit einem Ally und halte sie bis zu deinem nächsten Zug. Wer zuerst 3 Siegpunkte hat, gewinnt; fällt dein Held, ist er wieder geheilt, aber deine Siegpunkte sind weg. Beide Battlegrounds stehen jetzt unter Spielen → Bonus",
@@ -99,6 +101,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-15', [
+            ["Neues Set: Mists of Pandaria – 327 Karten. Fünf Karten sind nur teilweise umgesetzt und mit ⚠ markiert (Awaken Nature, Trickster Momo, Fetid Bloodworm, Kil'ruk the Windreaver, Jina-Kang)",
+              "New set: Mists of Pandaria – 327 cards. Five cards are only partly implemented and marked with ⚠ (Awaken Nature, Trickster Momo, Fetid Bloodworm, Kil'ruk the Windreaver, Jina-Kang)"],
             ["Neu: Bildstil für Hand und Spielfeld (Optionen → Darstellung → Hand & Spielfeld): Scan, Normal oder Extended Art, unabhängig vom HD-Zoom – jetzt auch online",
               "New: image style for hand and board (Options → Display → Hand & board): scan, normal or extended art, separate from the HD zoom – now online too"],
             ["Deck-Rangliste: Filter für eigene Decks und Turnier-Decks; die Top-Deck-Sterne gibt es nur noch für eigene Decks",
