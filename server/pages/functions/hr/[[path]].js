@@ -5,7 +5,7 @@ export async function onRequest({ request, env, waitUntil }) {
     if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('nur GET', { status: 405 });
     const url = new URL(request.url);
     let key; try { key = decodeURIComponent(url.pathname.replace(/^\/hr\//, '')); } catch (e) { return new Response('ungültig', { status: 400 }); }
-    if (!/^[^/]+\/[^/]+\.webp$/.test(key))   // "<set> big/…", "<set> small/…", "<set>/…" return new Response('nicht gefunden', { status: 404 });
+    if (!/^[^/]+\/[^/]+\.webp$/.test(key)) return new Response('nicht gefunden', { status: 404 });   // "<set> big/…", "<set> small/…", "<set>/…"
     const cache = caches.default, hit = await cache.match(request);
     if (hit) return hit;
     const obj = await env.HR.get(key);
