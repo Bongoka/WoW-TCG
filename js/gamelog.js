@@ -272,7 +272,9 @@ function dlCheck(s, g) {
         if (c.unique || (c.limitTags && c.limitTags.Unique)) (uniq[e.pid + '|' + c.name] = uniq[e.pid + '|' + c.name] || []).push(c);
     }
     for (const k in uniq) if (uniq[k].length > 1) dlFlag(s, g, 'uq' + k, `RULE uniqueness: P${k.split('|')[0]} controls ${uniq[k].length}x ${uniq[k][0].name} (CR 414.3a)`);
-    if ((s.resPlaced || 0) > resAllowance(s)) dlFlag(s, g, 'res', `RULE P${s.activePlayer} placed ${s.resPlaced} resources this turn, allowed ${resAllowance(s)} (CR 412.1)`);
+    // Höchste Erlaubnis dieses Zuges merken: verlässt z. B. Emerald Lifewarden nach der zweiten Ressource das Spiel, war das Legen trotzdem regelkonform
+    const ra = resAllowance(s); if (g.resTurn !== s.turn) { g.resTurn = s.turn; g.resMax = ra; } else g.resMax = Math.max(g.resMax, ra);
+    if ((s.resPlaced || 0) > g.resMax) dlFlag(s, g, 'res', `RULE P${s.activePlayer} placed ${s.resPlaced} resources this turn, allowed ${g.resMax} (CR 412.1)`);
     for (const p of allPl(s)) if (p.resources.filter(r => !r.exhausted).length > p.resources.length) dlFlag(s, g, 'rr' + p.id, `RULE P${p.id} ready resources exceed total`);
 }
 // Zugwechsel: der Spieler, dessen Zug endete, darf nicht über dem Handlimit sein (CR 415.4b, Wrap-up 503.2); die Kette ist leer

@@ -100,6 +100,10 @@ const CHANGELOG = {
                        'First version: Heroes of Azeroth against the CPU'],
     ],
     days: [
+        ['2026-12-18', [
+            ["Fix: Magni, the Mountain King zusammen mit Helm of Blazing Glory ließ das Spiel abstürzen (Zwergen-Held). Der Held erhält das Leben von Magni jetzt aus der unverdoppelten [DEF] (Verdoppeln wirkt zuletzt, CR 719.4)",
+              "Fix: Magni, the Mountain King together with Helm of Blazing Glory crashed the game (Dwarf hero). The hero now gets Magni's health from the undoubled [DEF] (doubling applies last, CR 719.4)"],
+        ]],
         ['2026-12-15', [
             ["Neues Set: Mists of Pandaria – 327 Karten. Fünf Karten sind nur teilweise umgesetzt und mit ⚠ markiert (Awaken Nature, Trickster Momo, Fetid Bloodworm, Kil'ruk the Windreaver, Jina-Kang)",
               "New set: Mists of Pandaria – 327 cards. Five cards are only partly implemented and marked with ⚠ (Awaken Nature, Trickster Momo, Fetid Bloodworm, Kil'ruk the Windreaver, Jina-Kang)"],

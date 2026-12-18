@@ -643,7 +643,7 @@ FX[14145] = { aura: { prevent: ABERR16.aura.prevent, atk: (s, src, sp, c) => c.u
 FX[14147] = { enter: (s, c, pid) => { if (me(s, pid).ongoing.some(o => ctrlOf(s, o) === pid) || totemsOf(me(s, pid)).length) trig(s, { id: 14147, k: 'go', a: { pid, uid: c.uid } }); },
     k: { go: (s, a) => mayPick(s, a.pid, tr('Koeus: Ziel-Fähigkeit zerstören?'), 'Koeus', targetCands(s, a.pid, { ability: true }), 'E:optDestroy', a, u => ctrlOf(s, findCharacter(s, u)) === a.pid ? -5 : 3) } };
 // Magni, the Mountain King: "Protector <p> Dwarves you control have +[Health] equal to the combined [DEF] of armor you control. <p> Stash: Put a 1/1 [Alliance] Dwarf Warrior ally token into play."
-FX[14150] = fxMix({ aura: { hp: (s, src, sp, c) => isChar(c) && ctrlOf(s, c) === sp && isDwarf16(c) ? armorDef(s, sp) : 0 } }, stash16(tr('Dwarf-Warrior-Token'), (s, a) => makeToken(s, 14503, a.pid)));
+FX[14150] = fxMix({ aura: { hp: (s, src, sp, c) => isChar(c) && ctrlOf(s, c) === sp && isDwarf16(c) ? (c.uid === heroOf(s, sp).uid && typeof blazingRaw24 === 'function' ? blazingRaw24(() => armorDef(s, sp)) : armorDef(s, sp)) : 0 } }, stash16(tr('Dwarf-Warrior-Token'), (s, a) => makeToken(s, 14503, a.pid)));
 // Marius Jator: "Long-Range <p> Once on each of your turns: (1) >>> This ally has Assault 3 and loses and can't have Long-Range this turn."
 FX[14152] = { powers: [{ key: 'mar', label: tr('Assault 3, verliert Long-Range'), cost: 1, myTurn: true, once: 'turn', aiSkip: (s, pid, src) => !!s.battle && s.battle.att === src.uid, resolve: (s, it) => { const c = findCharacter(s, it.src); if (c) { addTM(c, { k: 'assault', v: 3, turn: s.turn }); addTM(c, { k: 'noLR16', turn: s.turn }); } } }] };
 KW_LOSE.push((s, c, k) => k === 'longRange' && !!c.tm && hasTM(s, c, 'noLR16'));

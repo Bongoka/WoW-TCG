@@ -5951,6 +5951,10 @@ function runRuleTests() {
         const s3 = fresh(); const helm = put(s3, 1, 23169), w = put(s3, 1, 23187), h = P(s3, 1).hero;
         assert(weaponAtk(s3, w) === 2 && defOf(s3, helm) === 4, `Blazing Glory zu früh: ${weaponAtk(s3, w)}/${defOf(s3, helm)}`);
         h.damage = hpOf(s3, h) - 5; assert(weaponAtk(s3, w) === 4 && defOf(s3, helm) === 8, `Blazing Glory: ${weaponAtk(s3, w)}/${defOf(s3, helm)} statt 4/8`);
+        // Magni, the Mountain King + Helm bei einem Zwergen-Helden: keine Endlosrekursion; Held erhält +[Health] aus der unverdoppelten [DEF] (CR 719.3/719.4)
+        const s3b = fresh(), hb = P(s3b, 1).hero; hb.race = 'Dwarf'; const helmB = put(s3b, 1, 23169), base = hpOf(s3b, hb); put(s3b, 1, 14150);
+        const hp0 = hpOf(s3b, hb); assert(hp0 === base + 4, `Magni+Helm: Held ${hp0} statt +4`); hb.damage = hp0 - 5;
+        assert(hpOf(s3b, hb) === hp0 && defOf(s3b, helmB) === 8, `Magni+Helm bei ≤ 5: ${hpOf(s3b, hb)}/${defOf(s3b, helmB)}`);
         // Deathguard Ashleigh: Ausrüstung (2) billiger, mindestens (1)
         const s4 = fresh(); put(s4, 1, 23101);
         assert(getPlayCost(s4, P(s4, 1), makeCardInst(23187, false, 1)) === 2, 'Ashleigh: Kosten 4 nicht auf 2');

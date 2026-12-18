@@ -783,7 +783,10 @@ FX[23167] = { powers: [actPow('shoulders', tr('Ziel-Ally erhält Smash'), { myTu
 FX[23168] = { on: { attacks: (s, c, d, pid) => { const a = findCharacter(s, d.att); if (a && isAllyLike(a) && ctrlOf(s, a) === pid) trig(s, { id: 23168, k: 'go', a: { pid } }); } },
     k: { go: (s, a) => addTM(heroOf(s, a.pid), { k: 'atk', v: 1, turn: s.turn }) } };
 // Helm of Blazing Glory: bei 5 oder weniger verbleibender Gesundheit ATK eigener Waffen und [DEF] eigener Rüstungen verdoppeln (CR 716.1e)
-const blazing24 = (s, pid) => { if (!pid) return 0; const h = heroOf(s, pid); if (hpOf(s, h) - (h.damage || 0) > 5) return 0; return h.armors.filter(x => x.id === 23169 && active(s, x)).length; };
+// Magni, the Mountain King (Zwergen-Held) und der Helm hängen voneinander ab (CR 719.3); „double“ wirkt zuletzt (CR 719.4): Gesundheit des Helden ohne Verdopplung
+let blazingOff24 = 0;
+const blazingRaw24 = f => { blazingOff24++; try { return f(); } finally { blazingOff24--; } };
+const blazing24 = (s, pid) => { if (!pid || blazingOff24) return 0; const h = heroOf(s, pid); if (!h.armors.some(x => x.id === 23169 && active(s, x))) return 0; if (blazingRaw24(() => hpOf(s, h)) - (h.damage || 0) > 5) return 0; return h.armors.filter(x => x.id === 23169 && active(s, x)).length; };
 WATK_MULT.push((s, w) => { const n = blazing24(s, ctrlOf(s, w)); return n ? 2 ** n : 1; });
 DEF_MULT.push((s, a) => { if (a.type !== 'Armor') return 1; const n = blazing24(s, ctrlOf(s, a)); return n ? 2 ** n : 1; });
 // Helm of Setesh: in deinem Zug (4), [Activate] >>> 2/2-Void-Seeker; eigene Token-Allies haben Assault 1

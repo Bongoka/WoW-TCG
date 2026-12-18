@@ -1654,7 +1654,7 @@
         up_vamp: cd => (cd.atkType === 'Shadow' || anyCls(cd, ['Death Knight', 'Warlock']) || raceIs(cd, 'Undead') || cd.school === 'Shadow') ? 4 : 1,
         up_dmg1: cd => (dmgText(cd) || cd.type === 'Weapon') ? 2 : 1,
         up_gold_dmg: () => 1,
-        up_swarm: cd => (cd.unlimited || has(cd, /Unlimited/)) ? 5 : has(cd, /other all(y|ies) named/i) ? 4 : (cd.cost || 0) <= 2 ? 2 : 0,
+        up_swarm: cd => (cd.unlimited || has(cd, /\bUnlimited\b/)) ? 5 : has(cd, /other all(y|ies) named/i) ? 4 : (cd.cost || 0) <= 2 ? 2 : 0,
         up_master: cd => cd.type === 'Weapon' ? 2 : ((cd.hp || 0) >= 4 ? 2 : 1),
         up_cond_undead: cd => raceIs(cd, 'Undead') ? 3 : cd.faction === 'Horde' ? 1 : 0,
         up_cond_draenei: cd => raceIs(cd, 'Draenei') ? 3 : cd.faction === 'Alliance' ? 1 : 0,
