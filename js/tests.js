@@ -6641,6 +6641,24 @@ function runRuleTests() {
         const shakkoNext = (s.chain[2] && /Shakko/.test(s.chain[2].srcName)) || (s.pending && /Shakko/.test(s.pending.prompt || ''));
         assert(/Ven'dango/.test((s.chain[1] || {}).srcName) && shakkoNext, 'Reihenfolge auf der Kette: ' + s.chain.map(x => x.srcName || x.kind).join(' > '));
     });
+    test(433, 'PX-238 Winter Wondervolt gibt allen Allies den gewählten Typ (CPU wählt Murloc neben Crabbyfin); PX-238 + Crabbyfin = Endlos-Schleife: nach 100 Auslösungen ein ∞-Crab-Token statt der Crabs, Crabbyfin löst nicht mehr aus; CPU wiederholt dieselbe Aktion höchstens 100-mal', () => {
+        const s = fresh(); s.real = false; s.humans = []; res(s, 1, 3); P(s, 1).allies = []; P(s, 2).allies = []; put(s, 1, 21186);
+        const foe = put(s, 2, Object.values(CARDS).find(x => x.type === 'Ally' && !x.text && !x.isToken && !hasType(x, 'Murloc')).id);
+        assert(applyAction(s, { type: 'PLAY_CARD', handIdx: hand(s, 1, 3982), actorId: 1 }, true, 1), 'PX-238 nicht spielbar');
+        for (let i = 0; i < 20 && s.pending; i++) autoResolve(s);
+        const px = P(s, 1).ongoing.find(c => c.id === 3982);
+        assert(px && px.pxType === 'Murloc', 'PX-238: CPU wählt nicht Murloc: ' + (px && px.pxType));
+        assert(hasType(foe, 'Murloc'), 'PX-238: gegnerischer Ally hat den Typ nicht');
+        s._batch = []; putIntoPlay(s, makeCardInst(foe.id, false, 1), 1); flushBatch(s); process(s);   // ein Nicht-Murloc kommt ins Spiel: ist jetzt Murloc → Crabbyfin → Crab (Murloc) → …
+        for (let i = 0; i < 200 && s.pending; i++) autoResolve(s);
+        const crabs = P(s, 1).allies.filter(c => c.id === 21507);
+        assert(crabs.length === 1 && crabs[0].inf && atkOf(s, crabs[0]) >= 1e6 && hpOf(s, crabs[0]) >= 1e6, 'kein einzelnes ∞-Crab-Token: ' + crabs.length + ' Crabs');
+        assert(s.loopBan && s.loopBan[21186] && !s.pending && !(s.waitTrig || []).length, 'Schleife nicht gestoppt');
+        const c = fresh(); c.real = false; c.humans = []; let n = 0; const att = put(c, 1, Object.values(CARDS).find(x => x.type === 'Ally' && !x.text && !x.isToken).id);
+        const act = { type: 'ATTACK', attackerUid: att.uid, defenderUid: P(c, 2).hero.uid, actorId: 1 };
+        while (n < 150 && !aiLoopGuard(c, act, 1)) n++;
+        assert(n === 100 && !getLegalActions(c, 1).some(x => x.type === 'ATTACK' && x.attackerUid === att.uid && x.defenderUid === P(c, 2).hero.uid), 'CPU-Sperre: ' + n);
+    });
     test(405, 'Set mists: Brann legt eine Quest von oben offen als Ressource, Lorewalker Cho bezahlt Quests mit Allies, Crimson Cloud Serpent macht die erste Quest billiger und den Helden zum Zahler', () => {
         const q = Object.values(CARDS).find(c => c.type === 'Quest' && !CARD_ISSUES[c.id] && (c.questCost || 0) >= 2 && !(FX[c.id] || {}).questSelfLess && !(FX[c.id] || {}).questCond).id;
         const s = fresh(); s.real = false; P(s, 1).deck.push(q); s.placedResource = false; s.resPlaced = 0; put(s, 1, 37123);

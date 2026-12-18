@@ -163,7 +163,7 @@ function catForms(s, pid) { const p = getPlayer(s, pid); return (p.ongoing || []
 function hasCatForm(s, pid) { return catForms(s, pid).length > 0; }
 function hasForm(s, pid) { return (getPlayer(s, pid).ongoing || []).some(o => o.limitTags && o.limitTags.Form !== undefined); }
 // Typ-Wörter eines Allies ("Demon", "Wisp", "Totem" …) und Waffen-/Rüstungsarten
-function hasType(c, t) { return !!c && ((c.allyTypes && c.allyTypes.includes(t)) || (!!c.xTypes && c.xTypes.includes(t)) || c.race === t || c.petType === t || c.wsub === t || c.asub === t || (c.subtypes && c.subtypes.includes(t)) || (t === 'Totem' && !!c.totem) || (t === 'Pet' && !!c.isPet) || (!!c.tm && c.tm.some(m => m.k === 'addType' && m.t === t))); }   // addType: "becomes a Worgen this turn" (Rufus Claybourne, cardfx20.js; TMs verfallen zu Zugbeginn)
+function hasType(c, t) { return !!c && ((c.allyTypes && c.allyTypes.includes(t)) || (!!c.xTypes && c.xTypes.includes(t)) || (!!c.pxT && c.pxT.includes(t)) || c.race === t || c.petType === t || c.wsub === t || c.asub === t || (c.subtypes && c.subtypes.includes(t)) || (t === 'Totem' && !!c.totem) || (t === 'Pet' && !!c.isPet) || (!!c.tm && c.tm.some(m => m.k === 'addType' && m.t === t))); }   // addType: "becomes a Worgen this turn" (Rufus Claybourne, cardfx20.js; TMs verfallen zu Zugbeginn)
 
 // ---------------------------------------------------------------- Dauereffekte (Set 2/3)
 // FX[id].aura = { atk, hp, def, watk, kw, cost, strike, dmgOut, dmgIn, dmgDbl, prevent, heal, noPlay, atkBlock, atkTax }
@@ -913,10 +913,48 @@ function asTrigger(s, c, pid, fn) {
         if (steps.length) {
             // Bei Engine-Auslösern gehört jeder Schritt dem Spieler, dessen Karte ihn erzeugt hat
             const owner = st => (st.a && (st.a.pid || st.a.owner)) || pid;
-            if (c.uid === null) steps.forEach(st => (s.waitTrig || (s.waitTrig = [])).push({ pid: owner(st), src: null, srcId: st.id || null, srcName: (st.id && CARDS[st.id]) ? CARDS[st.id].name : c.name, steps: [st] }));
-            else (s.waitTrig || (s.waitTrig = [])).push({ pid, src: c.uid, srcId: c.id, srcName: c.name, steps });
+            if (c.uid === null) steps.forEach(st => { if (!loopGuard(s, st.id, owner(st))) (s.waitTrig || (s.waitTrig = [])).push({ pid: owner(st), src: null, srcId: st.id || null, srcName: (st.id && CARDS[st.id]) ? CARDS[st.id].name : c.name, steps: [st] }); });
+            else if (!loopGuard(s, c.id, pid)) (s.waitTrig || (s.waitTrig = [])).push({ pid, src: c.uid, srcId: c.id, srcName: c.name, steps });
         }
     }
+}
+// ---- Endlos-Schleifen (CR 803): Löst dieselbe Karte in einem Zug mehr als LOOP_MAX-mal aus, wird die Schleife abgekürzt (CR 803.2/803.3:
+// eine Zahl über 1 Million, danach triggert der Effekt nicht mehr): diese Karte löst für den Rest der Partie nicht mehr aus. Hat die
+// Schleife Tokens gemacht, ersetzt ein ∞-Token (LOOP_INF Angriff und Leben, CR 104.1 "greater than 1 million") die Schleifen-Tokens.
+// Die Lage kommt automatisch als Bug-Meldung mit Log (gamelog.js dlAutoBug).
+const LOOP_MAX = 100, LOOP_INF = 2000000;
+function loopTurn(s) { return s.loopG && s.loopG.turn === s.turn ? s.loopG : (s.loopG = { turn: s.turn, n: {}, tok: {} }); }
+function loopGuard(s, key, pid) {
+    if (key === null || key === undefined) return false;
+    if (s.loopBan && s.loopBan[key]) return true;
+    const g = loopTurn(s), n = g.n[key] = (g.n[key] || 0) + 1;
+    if (n <= (s._aiSim ? 10 : LOOP_MAX)) return false;                                    // KI-Probe (aiPickSim): früh abkürzen, sonst rechnet jede Ja/Nein-Wahl die ganze Schleife
+    loopStop(s, key, pid);
+    return true;
+}
+function loopStop(s, key, pid) {
+    (s.loopBan || (s.loopBan = {}))[key] = 1;
+    const nm = CARDS[key] ? CARDS[key].name : String(key);
+    if (s.waitTrig) s.waitTrig = s.waitTrig.filter(t => t.srcId !== key);
+    // Tokens dieses Zuges von der Schleife (die häufigste Token-Art, mindestens 10): ein ∞-Token statt aller
+    const g = loopTurn(s), tk = Object.entries(g.tok).sort((a, b) => b[1].length - a[1].length)[0];
+    let tokTxt = '';
+    if (tk && tk[1].length >= (s._aiSim ? 3 : 10)) {
+        const left = tk[1].map(u => locate(s, u)).filter(l => l && l.zone === 'party'), tp = left.length ? left[0].pid : pid;
+        for (const l of left) { const pl = getPlayer(s, l.pid), i = pl.allies.indexOf(l.c); if (i >= 0) pl.allies.splice(i, 1); }   // gehen im ∞-Token auf
+        delete g.tok[tk[0]];
+        const t = makeToken(s, +tk[0], tp, { inf: 1, b: { atk: LOOP_INF, hp: LOOP_INF, def: 0, strike: 0 } });
+        tokTxt = ` -> infinity token ${t.name}`;
+        L(s, tr`♾ Endlos-Schleife: ${nm} hat ${tk[1].length} ${t.name}-Tokens gemacht – stattdessen liegt jetzt ein ∞-Token im Spiel (unendlich Angriff und Leben).`, '', tp);
+    } else L(s, tr`♾ Endlos-Schleife: ${nm} hat in diesem Zug über ${LOOP_MAX}-mal ausgelöst und löst in dieser Partie nicht mehr aus.`, '', pid);
+    if (s.real && typeof dlAutoBug === 'function') dlAutoBug(s, 'loop:' + key, `AUTO: endless trigger loop – ${nm} (id ${key}) triggered over ${LOOP_MAX} times in turn ${s.turn}, stopped for the rest of the game${tokTxt}`);
+}
+// PX-238 Winter Wondervolt: "All allies also have that type" – gewählte Typen offener PX-238 (o.pxType) auf jedem Ally im Spiel (c.pxT, hasType)
+function pxTypesNow(s) { const t = []; for (const p of allPl(s)) for (const o of p.ongoing || []) if (o.pxType && active(s, o) && !t.includes(o.pxType)) t.push(o.pxType); return t; }
+function pxSync(s, c, t = pxTypesNow(s)) {
+    if (!c || !isAllyLike(c) || (!t.length && !c.pxT)) return;
+    if (!t.length) { delete c.pxT; return; }
+    if (!c.pxT || c.pxT.length !== t.length || !c.pxT.every(x => t.includes(x))) c.pxT = t.slice();
 }
 // PPP: wartende ausgelöste Effekte auf die Kette legen – die des Zugspielers zuerst (CR 410.5b)
 // Jeder Spieler wählt die Reihenfolge seiner eigenen wartenden Effekte (CR 708.1a): der zuerst gewählte kommt zuerst
@@ -1072,6 +1110,7 @@ function isIdle(s) { return !s.gameOver && !s.pending && !s.queue.length && !s.w
 
 // Zustandsbasierte Aktionen: tödlicher Schaden, Einzigartigkeit
 const STATE_FIX = [];
+STATE_FIX.push(s => { const t = pxTypesNow(s); for (const p of allPl(s)) for (const c of p.allies) pxSync(s, c, t); return false; });   // PX-238 (pxSync)
 const RES_NO_FACEUP = [];   // Desecrated Ground (Set mists): "Attached resource can't be turned face up by cards or effects."
 function resFaceUpOk(s, uid) { return !RES_NO_FACEUP.some(f => f(s, uid)); }
 const SNAP_EXTRA = [];   // (s, Karte, Schnappschuss) => void: letzte bekannte Werte beim Verlassen des Spiels ergänzen
@@ -2035,6 +2074,7 @@ function canPlayCard0(s, pid, card, opts = {}) {
 function applyAction(s, action, isSim = false, actorId = null) {
     if (!action || !s || s.gameOver) return false;
     const pid = action.actorId || actorId || s.activePlayer;
+    if (aiLoopGuard(s, action, pid)) return false;
     const err = validateAction(s, action, pid);
     if (err) { if (s.real) D(s, 'rej', `REJECTED ${action.type} by P${pid}: ${DL_EN(String(err))}`, { pid }); return false; }                                                               // Grund zeigt die Oberfläche (Meldung im Spielfeld)
     // Nur für die laufende Partie (G): takeUndoSnapshot kopiert G – andere echte Zustände (Regeltests im Browser) haben keinen Undo
@@ -3327,6 +3367,7 @@ function putIntoPlay(s, c, pid, o = {}) {
     c.joinedTurn = s.turn; c.exhausted = !!o.exhausted; c.damage = o.damage || pf.enterDamage || 0;   // "enters play with N damage" (Set 3)
     if (pf.enterCounters) c.counters = { ...(c.counters || {}), ...pf.enterCounters };
     p.allies.push(c);
+    pxSync(s, c);                                                                          // PX-238: Typ schon beim Ins-Spiel-Kommen (Crabbyfin sieht den Murloc)
     L(s, tr`✨ ${c.name}`, '', p.id);
     const f = fx(c);
     if (f.entered) f.entered(s, c, pid, null);
@@ -3392,6 +3433,7 @@ function makeToken(s, tokenId, pid, extra = {}) {
         return c;
     }
     if (c.type === 'Ally' && !WA_ADDING) waNote(s, c, pid, extra);
+    if (c.type === 'Ally' && !extra.inf) { const g = loopTurn(s); (g.tok[tokenId] || (g.tok[tokenId] = [])).push(c.uid); }   // Endlos-Schleifen (loopStop)
     putIntoPlay(s, c, pid, extra);
     return c;
 }
@@ -4318,7 +4360,36 @@ function powerVariants(s, pid, instantOnly) {
     }
     return out;
 }
+// CPU-Schleifen (Nutzer 18.12.2026): Dieselbe Aktion (aiActSig: gleiche Karte, Kraft, Ziele) höchstens 100-mal je Zug bzw. ab der 10.
+// Wiederholung nicht länger als 10 s: danach ignoriert die CPU sie für den Rest der Partie (getLegalActions), mit automatischer Bug-Meldung.
+const AI_LOOP_TYPES = { PLAY_CARD: 1, COMPLETE_QUEST: 1, COMPLETE_QUEST_ZONE: 1, ACTIVATE: 1, ATTACK: 1 }, AI_LOOP_MAX = 100, AI_LOOP_MS = 10000;
+// Kennung: dieselbe Karte (uid), Kraft, X, Modus, Ziele, Verteidiger, Quest
+function aiLoopSig(s, pid, a) {
+    const p = getPlayer(s, pid), hc = a.type === 'PLAY_CARD' && a.handIdx >= 0 && p.hand[a.handIdx];
+    return [pid, a.type, hc ? hc.uid : '', a.gyUid || '', a.srcUid || '', a.key || '', a.attackerUid || '', a.defenderUid || '', a.uid || '', a.resIdx === undefined ? '' : a.resIdx, a.qpid || '',
+        a.x === undefined || a.x === null ? '' : a.x, a.mode === undefined ? '' : a.mode, JSON.stringify(a.targets || [])].join('|');
+}
+function aiLoopGuard(s, action, pid) {
+    if (!AI_LOOP_TYPES[action.type] || isHuman(s, pid)) return false;
+    let sig; try { sig = aiLoopSig(s, pid, action); } catch (e) { return false; }
+    if (s.aiBan && s.aiBan[sig]) return true;
+    const g = s.aiRep && s.aiRep.turn === s.turn ? s.aiRep : (s.aiRep = { turn: s.turn, m: {} });
+    const now = s.real ? Date.now() : 0, r = g.m[sig] || (g.m[sig] = { n: 0, t0: now });   // keine Uhrzeit im Zustand von Simulationen (gleicher Seed = gleiches Spiel, Test #87)
+    r.n++;
+    if (r.n <= AI_LOOP_MAX && !(s.real && r.n >= 10 && now - r.t0 > AI_LOOP_MS)) return false;   // Zeitgrenze nur in echten Partien: Simulationen bleiben reproduzierbar (Test #87)
+    (s.aiBan || (s.aiBan = {}))[sig] = 1;
+    const u = action.srcUid || action.attackerUid || action.uid || action.gyUid, l = u && locate(s, u), hc = action.type === 'PLAY_CARD' && getPlayer(s, pid).hand[action.handIdx];
+    const qr = action.type === 'COMPLETE_QUEST' && getPlayer(s, action.qpid || pid).resources[action.resIdx], c = (l && l.c) || hc || (qr && qr.card), nm = c ? c.name : action.type;
+    L(s, tr`♾ CPU-Schleife: ${nm} – die CPU wiederholt das in dieser Partie nicht mehr.`, '', pid);
+    if (s.real && typeof dlAutoBug === 'function') dlAutoBug(s, 'ailoop:' + sig, `AUTO: CPU loop – P${pid} repeated ${action.type} ${nm} ${r.n} times in ${Math.round((now - r.t0) / 1000)} s (turn ${s.turn}), ignored for the rest of the game [${sig}]`);
+    return true;
+}
 function getLegalActions(s, pid) {
+    const acts = legalActionsAll(s, pid);
+    if (!s || !s.aiBan || isHuman(s, pid)) return acts;
+    return acts.filter(a => !AI_LOOP_TYPES[a.type] || !s.aiBan[aiLoopSig(s, pid, a)]);
+}
+function legalActionsAll(s, pid) {
     if (!s || s.gameOver) return [];
     if (s.pending) {
         if (s.pending.pid !== pid) return [];

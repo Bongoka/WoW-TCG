@@ -8673,4 +8673,9 @@ var I18N_EN = {
     'Schlag mit {0} ({1} erschöpfen statt bezahlen)': 'Strike with {0} (exhaust {1} instead of paying)',
     'Zweiter Schlag mit {0} (+{1} ATK, Kosten {2})': 'Second strike with {0} (+{1} ATK, cost {2})',
     'Oberste Deckkarte offen als Ressource: {0}': 'Top card of your deck face up as a resource: {0}',
+    "♾ Endlos-Schleife: {0} hat {1} {2}-Tokens gemacht – stattdessen liegt jetzt ein ∞-Token im Spiel (unendlich Angriff und Leben).": "♾ Endless loop: {0} made {1} {2} tokens – an ∞ token is now in play instead (infinite attack and health).",
+    "♾ Endlos-Schleife: {0} hat in diesem Zug über {1}-mal ausgelöst und löst in dieser Partie nicht mehr aus.": "♾ Endless loop: {0} triggered more than {1} times this turn and won't trigger again this game.",
+    "♾ CPU-Schleife: {0} – die CPU wiederholt das in dieser Partie nicht mehr.": "♾ CPU loop: {0} – the CPU won't repeat this again this game.",
+    "PX-238: Welchen Typ bekommen alle Allies zusätzlich?": "PX-238: Which type do all allies also get?",
+    "PX-238 Winter Wondervolt: Alle Allies sind zusätzlich {0}.": "PX-238 Winter Wondervolt: All allies are also {0}.",
 };

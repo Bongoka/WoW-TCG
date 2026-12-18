@@ -101,6 +101,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-18', [
+            ["PX-238 Winter Wondervolt funktioniert: Beim Ausspielen wählst du einen Ally-Typ, alle Allies haben ihn zusätzlich. Endlos-Kombos (z. B. mit Crabbyfin) werden nach 100 Auslösungen abgekürzt: Statt weiterer Tokens kommt ein ∞-Token mit unendlich Angriff und Leben ins Spiel. Wiederholt die CPU dieselbe Aktion endlos (z. B. immer dieselbe Quest), lässt sie sie für den Rest der Partie weg. Solche Schleifen werden automatisch als Bug gemeldet",
+              "PX-238 Winter Wondervolt works: when you play it, you choose an ally type and all allies also have it. Endless combos (e.g. with Crabbyfin) are cut short after 100 triggers: instead of more tokens, an ∞ token with infinite attack and health enters play. If the CPU repeats the same action endlessly (e.g. the same quest over and over), it skips it for the rest of the game. Such loops are reported as bugs automatically"],
             ["Fix: Magni, the Mountain King zusammen mit Helm of Blazing Glory ließ das Spiel abstürzen (Zwergen-Held). Der Held erhält das Leben von Magni jetzt aus der unverdoppelten [DEF] (Verdoppeln wirkt zuletzt, CR 719.4)",
               "Fix: Magni, the Mountain King together with Helm of Blazing Glory crashed the game (Dwarf hero). The hero now gets Magni's health from the undoubled [DEF] (doubling applies last, CR 719.4)"],
         ]],

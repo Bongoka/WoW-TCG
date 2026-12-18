@@ -42,7 +42,7 @@
                 const atkEl = el('div', 'cfx-stat-badge lean');
                 // NEU: 0 ATK -> opacity 0
                 if (finalAtk <= 0) atkEl.style.opacity = '0';
-                atkEl.innerHTML = `<img src="Bottom Icons/${atkIcon}" alt="ATK"><span>${finalAtk}</span>`;
+                atkEl.innerHTML = `<img src="Bottom Icons/${atkIcon}" alt="ATK"><span>${card.inf ? '∞' : finalAtk}</span>`;   // ∞-Token einer Endlos-Schleife (engine.js loopStop)
                 if (card.type !== 'Hero' && card.b) {                                         // erhöhter Wert grün, verringerter rot
                     if (finalAtk > (card.b.atk || 0)) atkEl.classList.add('buffed');
                     else if (finalAtk < (card.b.atk || 0)) atkEl.classList.add('debuffed');
@@ -54,7 +54,8 @@
                 // Schaden über dem Tod hinaus (Gift of Nature u. a.) als negativer Wert, damit Heilung sichtbar bleibt
                 const maxHp = card.hp || 0, dmg = card.damage || 0, hpLeft = maxHp - dmg;
                 const baseHp = card.b && card.b.hp !== undefined ? card.b.hp : maxHp;
-                if (dmg > 0 && maxHp > baseHp) {                                               // Schaden + Extra-Leben: aktuell (rot) / Maximum (grün)
+                if (card.inf) hpEl.innerHTML = `<img src="Bottom Icons/Health.png" alt="HP"><span>∞</span>`;
+                else if (dmg > 0 && maxHp > baseHp) {                                          // Schaden + Extra-Leben: aktuell (rot) / Maximum (grün)
                     hpEl.classList.add('split');
                     hpEl.innerHTML = `<img src="Bottom Icons/Health.png" alt="HP"><span><b class="hp-cur">${hpLeft}</b><b class="hp-max">/${maxHp}</b></span>`;
                 } else {

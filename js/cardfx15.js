@@ -861,7 +861,28 @@ FX[3989] = { questCond: (s, pid) => s.activePlayer === pid ? null : tr('Nur in d
 FX[3990] = { reward: (s, pid) => { drawCards(s, me(s, pid), 1); q(s, { op: 'call', k: '3990:ask', a: { pid } }); },
     k: { ask: (s, a) => { const l = me(s, a.pid).hand.filter(c => c.name === 'Gingerbread Cookie').map(c => c.uid); if (l.length) mayPick(s, a.pid, tr('Treats for Great-father Winter: Gingerbread Cookie abwerfen, um eine [Winter Veil]-Karte zu suchen?'), 'Treats for Great-father Winter', l, '3990:go', a, () => 1); },
         go: (s, a, u) => { if (!u) return; const p = me(s, a.pid); const c = p.hand.find(x => x.uid === u); if (!c) return; EK.discardDo(s, {}, u); if (p.hand.includes(c)) return; searchDeck(s, a.pid, 'Treats for Great-father Winter', 'winterVeil'); } } };
-CARD_ISSUES[3982] = '"All allies also have that type": Ein zusätzlicher Typ für alle Allies müsste in jede Typ-Prüfung der Engine (Rasse, Ally-Typ, Pet, Totem …) eingreifen – nicht umgesetzt.';
+// PX-238 Winter Wondervolt: "As this ability enters play, choose an ally type. All allies also have that type." – der Typ steht auf der
+// Karte (pxType), engine.js pxSync gibt ihn jedem Ally im Spiel (c.pxT, hasType). Angeboten werden alle Ally-Typen, die eine Karte dieser
+// Partie im Text nennt (nur die können etwas bewirken), sonst die Typen der Allies im Spiel. Endlos-Kombos (Crabbyfin): engine.js loopGuard.
+let PX_TYPES15 = null;
+const pxAllTypes15 = () => PX_TYPES15 || (PX_TYPES15 = [...new Set(Object.values(CARDS).filter(isAllyCard).flatMap(d => [...(d.allyTypes || []), d.race].filter(x => typeof x === 'string' && /^[A-Z][A-Za-z'-]+$/.test(x))))].sort());
+const pxIds15 = p => { const ids = new Set(); const walk = v => { if (Array.isArray(v)) v.forEach(walk); else if (typeof v === 'number') ids.add(v); else if (v && typeof v === 'object') { if (typeof v.id === 'number') ids.add(v.id); if (v.card) walk(v.card); } };
+    walk(p.deck); for (const z of [p.hand, p.graveyard, p.removed || [], p.allies, p.ongoing, p.resources, p.hero.weapons, p.hero.armors, [p.hero]]) walk(z); return ids; };
+const pxTypeRe15 = t => new RegExp('\\b' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(s|es)?\\b');
+function pxTypeOpts15(s, pid) {
+    // Texte ohne PX-238 selbst (nennt Beispiel-Typen) und ohne Token-Beschreibungen ("1 [Melee] / 1 [Health] Crab Monster ally token" nutzt den Typ nicht)
+    const all = pxAllTypes15(), texts = p => [...pxIds15(p)].filter(id => id !== 3982).map(id => CARDS[id] && CARDS[id].text).filter(Boolean)
+        .map(t => t.replace(/\d+\s*\[[^\]]+\]\s*\/\s*\d+\s*\[Health\][^.<]*?token/gi, ''));
+    const mine = [], foe = [];
+    for (const p of allPl(s)) (p.id === pid ? mine : foe).push(...texts(p));
+    const cnt = (l, t) => { const r = pxTypeRe15(t); return l.filter(x => r.test(x)).length; };
+    let ts = all.filter(t => cnt(mine, t) + cnt(foe, t) > 0);
+    if (!ts.length) ts = [...new Set(allPl(s).flatMap(p => p.allies.flatMap(c => [...(c.allyTypes || []), c.race].filter(x => typeof x === 'string' && x))))];
+    if (!ts.length) ts = ['Chicken', 'Demon', 'Druid', 'Gnome', 'Yeti'];
+    return ts.map(t => ({ label: t, v: t, ai: cnt(mine, t) * 2 - cnt(foe, t) })).sort((a, b) => b.ai - a.ai || a.label.localeCompare(b.label));
+}
+FX[3982] = { entered: (s, c, pid) => ask(s, { pid, prompt: tr('PX-238: Welchen Typ bekommen alle Allies zusätzlich?'), src: 'PX-238 Winter Wondervolt', opts: pxTypeOpts15(s, pid), k: '3982:type', a: { uid: c.uid } }),
+    k: { type: (s, a, v) => { const l = locate(s, a.uid); if (!l || !v) return; l.c.pxType = v; L(s, tr`PX-238 Winter Wondervolt: Alle Allies sind zusätzlich ${v}.`, '', l.pid); const t = pxTypesNow(s); for (const p of allPl(s)) for (const x of p.allies) pxSync(s, x, t); } } };
 
 // ============================================================================
 // DARKMOON FAIRE (darkmoon faire, IDs 3991–3995)

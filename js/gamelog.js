@@ -510,6 +510,17 @@ function dlMarkBug() {
     const sent = !dlLocal() && dlUpload(DLOG.cur, true);
     if (typeof showToast === 'function') showToast(dlLocal() ? tr('Bug markiert und Log gespeichert.') : sent ? tr('Bug markiert und an den Entwickler gesendet – danke!') : tr('Bug markiert – bitte den Log exportieren.'));
 }
+// Automatische Bug-Meldung (Endlos-Schleifen, engine.js loopStop/aiLoopGuard): BUG-Zeile mit Spielstand, speichern, wie 🐞 senden – je Grund einmal je Partie
+function dlAutoBug(s, key, msg) {
+    try {
+        const g = dlFor(s); if (!g) return;
+        g.autoBugs = g.autoBugs || {}; if (g.autoBugs[key]) return; g.autoBugs[key] = 1;
+        let board = ''; try { board = '\n' + dlBoard(s); } catch (e) {}
+        dlog(s, 'BUG', msg + board);
+        dlSave(true);
+        if (!dlLocal()) dlUpload(g, true);
+    } catch (e) { /* das Log darf das Spiel nie stören */ }
+}
 function dlInitUi() {
     const area = document.getElementById('log-area'); if (!area || document.getElementById('dlog-area')) return;
     const bar = document.createElement('div'); bar.id = 'dlog-bar';
