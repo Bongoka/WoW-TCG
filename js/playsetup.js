@@ -161,9 +161,37 @@ const PS_BEGIN_CHAMPS = ['champion-jainaproudmoore', 'champion-darkladysylvanasw
 const psBeginnerDecks = () => typeof STARTER_DECKS === 'undefined' ? [] : STARTER_DECKS.filter(m => m.cat === 'class2013' || PS_BEGIN_CHAMPS.includes(m.key))
     .map(m => pickDeck('custom_starter_' + m.key)).filter(d => d && String(d.id).startsWith('custom_starter_'));
 const psShuffle = a => a.map(x => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map(x => x[1]);
-// Erstes Öffnen: beide Deck-Boxen laufen wie eine Walze durch viele Decks – ein Streifen echter Deck-Boxen
-// gleitet waagerecht durchs Fenster und bremst ab – und halten auf zwei Einsteigerdecks verschiedener Klassen (möglichst Allianz gegen Horde).
-// Kurzer Effekt: eine CSS-Transition auf transform je Seite (keine Dauer-Animation); der Name darunter folgt der Walze.
+// Band aus Deck-Boxen an Platz si (1 gegen 1): ersetzt die Box durch einen waagerechten Streifen (Nachbarn halb sichtbar)
+// und schiebt ihn per CSS-Transition (nur transform, kurz) von Box i0 zu Box i1; Name/Held folgen der Box in der Mitte.
+// decks: Decks (null = Zufalls-Box). Rückgabe: false, wenn der Platz fehlt (done wird dann sofort aufgerufen).
+function psReel(si, decks, i0, i1, dur, ease, done) {
+    const seat = PS.el && PS.el.querySelectorAll('.ps-board .ps-seat')[si], old = seat && seat.querySelector('.ps-deck .dbox');
+    if (!psOpen() || !old || PS.mode !== 'duel') { done(); return false; }
+    const cs = getComputedStyle(old), W = old.offsetWidth + parseFloat(cs.marginLeft) + parseFloat(cs.marginRight), P = W * .45;
+    const reel = document.createElement('div'); reel.className = 'ps-reel'; reel.style.width = (W + 2 * P) + 'px'; reel.style.margin = `0 ${-P}px`;
+    const strip = document.createElement('div'); strip.className = 'ps-reel-strip';
+    strip.innerHTML = decks.map(d => `<div class="ps-reel-it" style="width:${W}px">${d ? deckBoxHTML(d, 'big') : PS_RND_BOX}</div>`).join('');
+    reel.appendChild(strip); old.replaceWith(reel); const items = [...strip.children];
+    const crest = seat.querySelector('.ps-crest'); if (crest) crest.style.opacity = '0';
+    const nm = seat.querySelector('.ps-name-d'), sub = seat.querySelector('.ps-sub');
+    let shown = -1, fin = false;
+    const label = () => {
+        if (fin || !reel.isConnected) return;
+        const rc = reel.getBoundingClientRect(), cx = rc.left + rc.width / 2; let k = 0, bd = 1e9;
+        items.forEach((it, n) => { const r = it.getBoundingClientRect(), dd = Math.abs(r.left + r.width / 2 - cx); if (dd < bd) { bd = dd; k = n; } });
+        if (k !== shown) { shown = k; const d = decks[k]; if (nm) nm.textContent = d ? d.name : tr('Zufall'); if (sub) sub.textContent = psHero(d); }
+        setTimeout(label, 50);
+    };
+    const end = () => { if (fin) return; fin = true; done(); };
+    strip.addEventListener('transitionend', end, { once: true }); setTimeout(end, dur + 400);
+    strip.style.transform = `translateX(${P - i0 * W}px)`; void strip.offsetWidth;
+    strip.style.transition = `transform ${dur}ms ${ease}`;
+    strip.style.transform = `translateX(${P - i1 * W}px)`;
+    label();
+    return true;
+}
+// Erstes Öffnen: beide Deck-Boxen laufen als Band durch viele Decks und halten auf zwei Einsteigerdecks verschiedener Klassen
+// (möglichst Allianz gegen Horde)
 function psRoulette() {
     const B = psShuffle(psBeginnerDecks()); if (B.length < 2) return;
     const a = B[0], b = B.find(d => d.class !== a.class && d.faction !== a.faction) || B.find(d => d.class !== a.class) || B[1];
@@ -174,31 +202,16 @@ function psRoulette() {
     let left = 2;
     const finish = () => { if (--left) return; PS.spin = false; if (typeof sfx !== 'undefined') sfx.play('draw'); setPlaySetup({ p: a.id, o: b.id }); };
     PS.spin = true;
-    setTimeout(() => seqs.forEach((seq, si) => {
-        const seat = PS.el && PS.el.querySelectorAll('.ps-board .ps-seat')[si], old = seat && seat.querySelector('.ps-deck .dbox');
-        if (!psOpen() || !old || PS.mode !== 'duel') { finish(); return; }
-        const cs = getComputedStyle(old), W = old.offsetWidth + parseFloat(cs.marginLeft) + parseFloat(cs.marginRight);   // waagerecht, passend zu den Pfeilen
-        const reel = document.createElement('div'); const P = W * .45; reel.className = 'ps-reel'; reel.style.width = (W + 2 * P) + 'px'; reel.style.margin = `0 ${-P}px`;   // Nachbar-Boxen sichtbar
-        const strip = document.createElement('div'); strip.className = 'ps-reel-strip';
-        strip.innerHTML = seq.map(d => `<div class="ps-reel-it" style="width:${W}px">${deckBoxHTML(d, 'big')}</div>`).join('');
-        reel.appendChild(strip); old.replaceWith(reel); const items = [...strip.children];
-        const crest = seat.querySelector('.ps-crest'); if (crest) crest.style.opacity = '0';
-        const nm = seat.querySelector('.ps-name-d'), sub = seat.querySelector('.ps-sub'), dur = 2600 + si * 600;
-        let shown = -1, done = false;
-        const label = () => {                                                           // Name/Held der Box in der Fenstermitte
-            if (done || !reel.isConnected) return;
-            const rc = reel.getBoundingClientRect(), cx = rc.left + rc.width / 2; let k = 0, bd = 1e9;
-            items.forEach((it, n) => { const r = it.getBoundingClientRect(), dd = Math.abs(r.left + r.width / 2 - cx); if (dd < bd) { bd = dd; k = n; } });
-            if (k !== shown) { shown = k; if (nm) nm.textContent = seq[k].name; if (sub) sub.textContent = psHero(seq[k]); }
-            if (!done) setTimeout(label, 50);
-        };
-        const end = () => { if (done) return; done = true; finish(); };
-        strip.addEventListener('transitionend', end, { once: true }); setTimeout(end, dur + 400);
-        strip.style.transform = `translateX(${P}px)`; void strip.offsetWidth;
-        strip.style.transition = `transform ${dur}ms cubic-bezier(.16, .72, .22, 1.02)`;
-        strip.style.transform = `translateX(${P - (seq.length - 1) * W}px)`;
-        label();
-    }), 450);
+    setTimeout(() => seqs.forEach((seq, si) => psReel(si, seq, 0, seq.length - 1, 2600 + si * 600, 'cubic-bezier(.16, .72, .22, 1.02)', finish)), 450);
+}
+// Pfeil an der Box: das nächste/vorige Einsteigerdeck gleitet von rechts/links herein (gleiches Band), dann gespeichert
+function psStep(si, key, cur, target, dir) {
+    if (PS.spin) return;
+    PS.spin = true;
+    if (typeof sfx !== 'undefined') sfx.play('click');
+    const done = () => { PS.spin = false; setPlaySetup({ [key]: target.id }); };
+    if (dir > 0) psReel(si, [cur, target], 0, 1, 420, 'cubic-bezier(.25, .8, .3, 1)', done);
+    else psReel(si, [target, cur], 1, 0, 420, 'cubic-bezier(.25, .8, .3, 1)', done);
 }
 function closePlay() {
     if (!PS.el || PS.el.hidden) return;
@@ -356,7 +369,7 @@ function psRenderLocal(board, h, R) {
         const seat = n => {
             const key = n === 1 ? 'p' : 'o', ck = n === 1 ? 'c1' : 'c2', d = pickDeck(m[key]);
             const B = psBeginnerDecks(), bi = d ? B.findIndex(x => x.id === d.id) : -1, at = k => B[((bi < 0 ? (k > 0 ? -1 : 0) : bi) + k + B.length) % B.length];
-            const nav = B.length > 1 ? { prev: h(() => setPlaySetup({ [key]: at(-1).id })), next: h(() => setPlaySetup({ [key]: at(1).id })), prevT: at(-1).name, nextT: at(1).name } : null;
+            const nav = B.length > 1 ? { prev: h(() => psStep(n - 1, key, d, at(-1), -1)), next: h(() => psStep(n - 1, key, d, at(1), 1)), prevT: at(-1).name, nextT: at(1).name } : null;
             return { key: 't' + (n - 1), boxKey: d ? d.id : 'rnd', cls: 'c-' + m[ck] + ' ps-hovnav', nav, box: psDeckBox(d), crest: psCrest(d), name: d ? d.name : tr('Zufall'), sub: psHero(d),
                 boxH: h(() => openDeckOverview({ title: tr`Deck für Spieler ${n}`, random: true, current: m[key], pick: deck => setPlaySetup({ [key]: deck ? deck.id : '' }) })),
                 seg: [['human', tr('Spieler')], ['cpu', 'CPU']].map(([v, label]) => ({ label, on: m[ck] === v, h: h(() => setPlaySetup({ [ck]: v })) })) };
