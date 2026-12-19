@@ -38,7 +38,8 @@ const dbClassOk = (c, cls) => !c.allowedClasses || !c.allowedClasses.length || c
 function loadCustomDecks() { try { return JSON.parse(localStorage.getItem(DB_KEY) || '[]'); } catch (e) { return []; } }
 function saveCustomDecks(list) { deckDedup(list); try { localStorage.setItem(DB_KEY, JSON.stringify(list)); return true; } catch (e) { alert(tr('Speichern fehlgeschlagen: ') + e.message); return false; } }
 // Deck-Übersicht: „Zuletzt“ (gespielt, erstellt, geändert – Zeitstempel je Deck-ID) und Favoriten (im Deck-Builder mit ☆ markiert)
-const DECK_RECENT_KEY = 'wow_tcg_deck_recent', DECK_FAV_KEY = 'wow_tcg_deck_favs';
+const DECK_RECENT_KEY = 'wow_tcg_deck_recent', DECK_FAV_KEY = 'wow_tcg_deck_favs', DECK_TAB_KEY = 'wow_tcg_deck_tab';
+let DOV_POP_INIT = false;   // Deck-Übersicht: Klick neben das Filter-Pop-up schließt es (einmal angemeldet)
 function deckRecent() { try { return JSON.parse(localStorage.getItem(DECK_RECENT_KEY) || '{}') || {}; } catch (e) { return {}; } }
 function deckRecentTouch(id) {
     if (!id) return; const r = deckRecent(); r[id] = Date.now();
@@ -211,7 +212,7 @@ function openDeckBuilder(deck = null, asCopy = false) {
     dbLayoutApply();
     collSetMode(false, true);
     // Neues Deck: weder Klasse noch Held gewählt – alle Karten sichtbar
-    if (deck) currentDeckBuilder = { id: asCopy ? null : deck.id, heroId: deck.hero, name: asCopy ? tr`${deck.name} (Kopie)` : deck.name, cards: [...deck.cards], side: [...new Set(deck.side || [])] };
+    if (deck) currentDeckBuilder = { id: asCopy ? null : deck.id, heroId: deck.hero, name: asCopy ? tr`${deck.name} (Kopie)` : deck.name, cards: [...deck.cards], side: [...new Set(deck.side || [])], by: asCopy ? null : dbDeckAuthor(deck) };
     else currentDeckBuilder = { id: null, heroId: null, name: '', cards: [], side: [] };
     DBF.cls = dbHero() ? dbHero().class : null;
     if (typeof coachReset === 'function') coachReset();
@@ -258,6 +259,17 @@ function dbSpecSync() {
     const el = document.getElementById('db-spec'); if (!el) return;
     const h = dbHero(), sp = h ? h.talent || dbDeckSpec(h) : null;
     el.textContent = sp || ''; el.style.display = sp ? '' : 'none';
+    // Ersteller eines öffentlichen Decks: „von …“, Klick öffnet die Deck-Übersicht mit allen seinen öffentlichen Decks
+    const by = document.getElementById('db-by'), a = currentDeckBuilder.by;
+    if (by) { by.style.display = a ? '' : 'none'; by.innerHTML = a ? esc(tr`von ${a}`) + ' ›' : '';
+        by.onclick = () => { if (typeof sfx !== 'undefined') sfx.play('click'); dbLeaveDeck(() => { DB_RET = null; dbHide(); openDeckOverview({ by: a }); }); }; }
+}
+// Ersteller eines übernommenen öffentlichen Decks (gemerkt beim Übernehmen, sonst aus der geladenen Liste); Meta-Decks sind von tcgbrowser
+function dbDeckAuthor(d) {
+    if (!d) return null; if (d.by) return d.by;
+    if (isMetaDeck(d) && !isPveDeck(d)) return 'tcgbrowser';
+    const m = String(d.id || '').match(/^custom_pub_(.+)$/), p = m && typeof pubAll === 'function' && pubAll().find(x => x.pid === m[1]);
+    return (p && p.by) || null;
 }
 // Auswahl aller Helden mit Bildern. Filterleiste oben: Klasse (Icons), Talent (nur bei gewählter Klasse), Fraktion (Allianz/Horde)
 // und Suche (Name, Talent, Kartentext) – das Raster passt sich sofort an. Beim Öffnen gilt der Klassenfilter des Deck-Builders.
@@ -2024,6 +2036,7 @@ function deckArchiveImport(decks) {
 function openDeckOverview(opts = {}) {
     const modal = document.getElementById("deck-overview-modal"), grid = document.getElementById("deck-overview-grid");
     const pick = typeof opts.pick === 'function' ? opts.pick : null;
+    if (typeof PUB !== 'undefined') PUB.by = opts.by || null;                       // nur Decks dieses Erstellers (Deck-Builder: Klick auf „von …“)
     const close = () => { modal.style.display = "none"; modal.classList.remove('picking'); };
     let busy = false;
     const choose = (el, go) => { if (busy) return; busy = true; el.classList.add('picked'); if (typeof sfx !== 'undefined') sfx.play('draw'); setTimeout(() => { close(); DO_TO_DB = !pick; go(); DO_TO_DB = false; }, 260); };
@@ -2091,8 +2104,7 @@ function openDeckOverview(opts = {}) {
     // Liste geladen: im Ordner neu zeichnen, sonst nur die Anzahl auf der Ordner-Kachel (Scrollstand bleibt)
     const pubLoaded = () => {
         if (modal.style.display === 'none') return;
-        const f = pubRefresh(); if (folder === 'pub') { render(); return; }
-        pubColRender();
+        const f = pubRefresh(); if (folder === 'pub' || grid.querySelector('.deck-rec-pub')) { render(); return; }
         const s = grid.querySelector('.deck-tile.pubf .deck-tile-sub'); if (s && f.total) s.textContent = tr`${f.total} Decks`;
     };
     const pubRefresh = () => typeof pubFolder === 'function' ? (folders.pub = pubFolder(pubLoaded)) : null;
@@ -2156,14 +2168,14 @@ function openDeckOverview(opts = {}) {
             el.innerHTML = `<div class="wfold"><div class="wfold-back"></div><div class="wfold-papers"><i></i><i></i><i></i></div><div class="wfold-front"><span class="wfold-text">Public<br>Decks</span></div></div>`
                 + `<div class="deck-tile-name">${esc(tr('Öffentliche Decks'))}</div><div class="deck-tile-sub">${f.total ? tr`${f.total} Decks` : esc(tr('von anderen Spielern'))}</div>`;
             el.dataset.q = 'public öffentlich ' + f.decks.map(x => `${x.deck.name} ${x.deck.by}`).join(' ').toLowerCase();
-            el.onclick = () => { if (typeof sfx !== 'undefined') sfx.play('click'); folder = 'pub'; pubRefresh(); render(); };
+            el.onclick = () => { if (typeof sfx !== 'undefined') sfx.play('click'); toPub(); };
             return el;
         }
         if (f.starter) {
             el.innerHTML = `<div class="wfold"><div class="wfold-back"></div><div class="wfold-papers"><i></i><i></i><i></i></div><div class="wfold-front"><span class="wfold-text">Starter<br>Decks</span></div></div>`
                 + `<div class="deck-tile-name">${esc(tr('Starterdecks'))}</div><div class="deck-tile-sub">${tr`${n} Decks`}</div>`;
             el.dataset.q = f.decks.map(x => `${x.deck.name} ${(CARDS[x.deck.hero] || {}).name || ''} ${x.deck.class || ''}`).join(' ').toLowerCase() + ' starter champion';
-            el.onclick = () => { if (typeof sfx !== 'undefined') sfx.play('click'); folder = f.key; render(); };
+            el.onclick = () => { if (typeof sfx !== 'undefined') sfx.play('click'); flt.src = 'starter'; flt.cat = 'all'; folder = f.key; saveTab(); render(); };
             return el;
         }
         if (f.meta) {
@@ -2184,36 +2196,29 @@ function openDeckOverview(opts = {}) {
         el.onclick = () => { if (typeof sfx !== 'undefined') sfx.play('click'); folder = f.key; render(); };
         return el;
     };
-    // Spalte rechts neben dem Deck-Raster: die meistaufgerufenen öffentlichen Decks, „Mehr öffentliche Decks“ öffnet den Public-Ordner
-    const PUB_COL_N = 5, pubCol = document.getElementById('deck-pubcol');
-    function pubColRender() {
-        if (!pubCol) return;
-        const show = !folder && !opts.list && typeof pubAll === 'function';
-        pubCol.style.display = show ? '' : 'none'; if (!show) { pubCol.innerHTML = ''; return; }
-        // möglichst verschiedene Decks: nie zweimal derselbe Held oder Name, höchstens 2 je Klasse, Monster-Helden höchstens einer je Volk (sonst z. B. drei Murloc-Decks)
+    // Die meistaufgerufenen öffentlichen Decks, möglichst verschieden: nie zweimal derselbe Held oder Name, höchstens 2 je Klasse,
+    // Monster-Helden höchstens einer je Volk (sonst z. B. drei Murloc-Decks)
+    const pubTop = (n) => {
         const top = [], heroes = new Set(), names = new Set(), perCls = {}, races = new Set();
+        if (typeof pubAll !== 'function') return top;
         for (const d of pubAll().sort(pubByViews)) {
-            if (top.length >= PUB_COL_N) break;
+            if (top.length >= n) break;
             const nm = String(d.name).toLowerCase().replace(/[^a-z0-9]/g, ''), c = d.class || '';
             const h = CARDS[d.hero] || {}, mr = /^Monster Hero/.test(h.typeLine || '') && h.race;
             if (heroes.has(d.hero) || names.has(nm) || (perCls[c] || 0) >= 2 || (mr && races.has(mr))) continue;
             top.push(d); heroes.add(d.hero); names.add(nm); perCls[c] = (perCls[c] || 0) + 1; if (mr) races.add(mr);
         }
-        pubCol.innerHTML = `<div class="pc-head">${esc(tr('Beliebte öffentliche Decks'))}</div>`;
-        const lst = document.createElement('div'); lst.className = 'pc-list'; pubCol.appendChild(lst);
-        top.forEach((d, i) => { const el = pubTile(d); el.classList.add('pc-item'); el.style.setProperty('--i', i); lst.appendChild(el); });
-        if (!top.length) lst.insertAdjacentHTML('beforeend', `<div class="pc-none">${esc(tr('Lade öffentliche Decks …'))}</div>`);
-        const more = document.createElement('button'); more.className = 'pc-more'; more.textContent = tr('Mehr öffentliche Decks') + ' ›';
-        more.onclick = () => { if (typeof sfx !== 'undefined') sfx.play('click'); flt.src = 'pub'; if (flt.cat === 'recent' || flt.cat === 'fav') flt.cat = 'all'; folder = 'pub'; pubRefresh(); render(); };
-        pubCol.appendChild(more);
-    }
+        return top;
+    };
+    const toPub = () => { flt.src = 'pub'; if (flt.cat === 'recent' || flt.cat === 'fav') flt.cat = 'all'; folder = 'pub'; saveTab(); pubRefresh(); render(); };
     // Öffentliches Deck: Ersteller und Aufrufe; Antippen zählt als Aufruf und übernimmt es in die eigenen Decks (eigene: das Original)
     const pubTile = (deck) => {
         const el = tile(deck), mine = pubIsMine(deck.pid);
         el.classList.add('pub'); if (mine) el.classList.add('mine');
         const sub = el.querySelector('.deck-tile-sub');
-        if (sub) sub.innerHTML = (mine ? `<b class="pub-me">${esc(tr('Dein Deck'))}</b> · ` : deck.by ? esc(tr`von ${deck.by}`) + ' · ' : '')
-            + `<span class="pub-views" title="${esc(tr('Aufrufe (je Spieler einmal)'))}">👁 ${deck.views}</span>`;
+        // Unter dem Namen die Aufrufe (der Ersteller steht im Deck-Builder, Klick dort zeigt alle seine Decks)
+        const v = +deck.views || 0;
+        if (sub) { sub.innerHTML = (mine ? `<b class="pub-me">${esc(tr('Dein Deck'))}</b> · ` : '') + esc(v === 1 ? tr('1 Aufruf') : tr`${v} Aufrufe`); sub.title = tr('Aufrufe (je Spieler einmal)'); }
         let t = 0;
         el.onmouseenter = () => { deckPreview(deck, el); clearTimeout(t); t = setTimeout(() => pubView(deck), 1500); };   // länger angesehen = Aufruf
         el.onmouseleave = () => clearTimeout(t);
@@ -2247,77 +2252,113 @@ function openDeckOverview(opts = {}) {
     const RECENT_N = 12, rec = deckRecent(), favs = deckFavs();
     const recentList = () => decks.map(d => ({ deck: d, kind: 'own', t: deckRecentTime(d.id, rec) })).filter(x => x.t > 0).sort((a, b) => b.t - a.t).slice(0, RECENT_N);
     const favList = () => decks.filter(d => favs.has(d.id)).map(d => ({ deck: d, kind: 'own' }));
-    const flt = { cat: recentList().length ? 'recent' : 'all', spec: null, fac: null, src: null };   // src: own | starter | pub | more (null = alles)
-    // Filter im Meta-Ordner: Klasse, Fraktion, Epoche. Ein Deck gehört zur jüngsten Epoche seiner Karten: nur Upper-Deck-Karten = Upper Deck,
+    // Gemerkter Reiter (Zuletzt, Meine Decks, Starter, Öffentlich, Mehr, Favoriten) und Klassenfilter: beim nächsten Öffnen wieder da; neu = „Zuletzt“
+    // cat: recent | fav | all (Grundliste), cls: Klasse oder 'other' (grenzt jede Liste ein), src: own | starter | pub | more (null = keine Quelle)
+    const tab0 = (() => { try { return JSON.parse(localStorage.getItem(DECK_TAB_KEY) || 'null') || {}; } catch (e) { return {}; } })();
+    const flt = { cat: 'recent', cls: [...DB_CLASSES, 'other'].includes(tab0.cls) ? tab0.cls : null, spec: null,
+        src: ['own', 'starter', 'pub', 'more'].includes(tab0.src) && (tab0.src !== 'starter' || folders.starter) && (tab0.src !== 'pub' || folders.pub) ? tab0.src : null };
+    if (flt.src) flt.cat = 'all'; else if (tab0.cat === 'fav') flt.cat = 'fav';
+    const saveTab = () => { if (!opts.list) try { localStorage.setItem(DECK_TAB_KEY, JSON.stringify({ cat: flt.cat, cls: flt.cls, src: flt.src })); } catch (e) {} };
+    if (opts.by) { flt.src = 'pub'; flt.cat = 'all'; folder = 'pub'; }
+    if (!folder && !opts.list && (flt.src === 'starter' || flt.src === 'pub')) folder = flt.src;
+    // Filter im Meta-Ordner: Klasse, Epoche. Ein Deck gehört zur jüngsten Epoche seiner Karten: nur Upper-Deck-Karten = Upper Deck,
     // sonst ohne Fan-Karten = Cryptozoic, mit Fan-Karten (Custom-Sets nach 2013) = Reborn. Alle an = alles.
-    const mflt = { cls: null, fac: null, era: [true, true, true] };
+    const mflt = { cls: null, era: [true, true, true] };
     const META_ERAS = [['Upper Deck', '2006–2010', tr('Decks nur aus Karten von Upper Deck: Sets bis Icecrown, dazu Raid-Beute, Crafted-Karten, Starter und Promos dieser Jahre')],
         ['Cryptozoic', '2010–2013', tr('Decks mit Karten von Cryptozoic (Worldbreaker bis Reign of Fire, Timewalkers, Raids, Dungeons, Klassen- und Champion-Decks), ohne Fan-Karten')],
         ['Reborn', '2014+', tr('Decks mit Fan-Karten aus Custom-Sets nach dem Ende des Spiels 2013, z. B. Mists of Pandaria')]];
     const ERAS = new Map();
     const metaOk = (x, q) => {
         const d = x.deck; let e = ERAS.get(d.id); if (!e) ERAS.set(d.id, e = deckEras(d));
-        return (!mflt.cls || dCls(d).includes(mflt.cls)) && (!mflt.fac || dFac(d) === mflt.fac) && mflt.era[Math.max(...e)] && (!q || dKey(d).includes(q));
+        return (!mflt.cls || dCls(d).includes(mflt.cls)) && mflt.era[Math.max(...e)] && (!q || dKey(d).includes(q));
     };
-    const catOk = (d, cat) => cat === 'other' ? !dCls(d).some(c => DB_CLASSES.includes(c)) : DB_CLASSES.includes(cat) ? dCls(d).includes(cat) : true;
+    const catOk = (d, cls) => cls === 'other' ? !dCls(d).some(c => DB_CLASSES.includes(c)) : DB_CLASSES.includes(cls) ? dCls(d).includes(cls) : true;
+    const clsOk = d => !flt.cls || catOk(d, flt.cls) && (!flt.spec || flt.cls === 'other' || (dHero(d) || {}).talent === flt.spec);
     // Mit Suche durchsucht „Zuletzt“/„Favoriten“ alle Decks (sonst fände man Karten nur in wenigen); eine Klasse oder „Weitere“ grenzt weiter ein
     const srcOk = x => { const t = x.kind !== 'own' || isTourneyDeck(x.deck);
         return !flt.src || (flt.src === 'own' ? !t : flt.src === 'starter' ? x.kind === 'own' && isStarterDeck(x.deck) : flt.src === 'more' ? t && !isStarterDeck(x.deck) && !(isMetaDeck(x.deck) && !isPveDeck(x.deck)) : false); };
     function ovList(q) {
-        const narrow = DB_CLASSES.includes(flt.cat) || flt.cat === 'other';
         const base = !q && flt.cat === 'recent' ? recentList() : !q && flt.cat === 'fav' ? favList() : pool();
-        return base.filter(x => { const d = x.deck; return (!narrow || catOk(d, flt.cat)) && (!narrow || !flt.spec || (dHero(d) || {}).talent === flt.spec)
-            && (!flt.fac || dFac(d) === flt.fac) && (!q || dKey(d).includes(q)) && srcOk(x); });
+        return base.filter(x => clsOk(x.deck) && (!q || dKey(x.deck).includes(q)) && srcOk(x));
     }
-    const catName = c => c === 'recent' ? tr('Zuletzt') : c === 'fav' ? tr('Favoriten') : c === 'other' ? tr('Weitere Decks') : c === 'all' ? tr('Alle Decks') : DB_CLASS_DE[c] || c;
-    const ovTitle = (q, view) => (q ? tr`Suche „${esc(search.value.trim())}“` + (DB_CLASSES.includes(flt.cat) || flt.cat === 'other' ? ' · ' + esc(catName(flt.cat)) : '') : esc(catName(flt.cat)))
-        + (flt.spec && DB_CLASSES.includes(flt.cat) ? ' · ' + esc(flt.spec) : '') + (flt.fac ? ' · ' + esc(flt.fac === 'Alliance' ? tr('Allianz') : 'Horde') : '') + ` · ${tr`${view.length} Decks`}`;
-    const fbar = document.getElementById('deck-ov-filter');
+    const clsName = c => c === 'other' ? tr('Weitere Decks') : DB_CLASS_DE[c] || c;
+    const catName = c => c === 'recent' ? tr('Zuletzt') : c === 'fav' ? tr('Favoriten') : tr('Alle Decks');
+    const ovTitle = (q, view) => (q ? tr`Suche „${esc(search.value.trim())}“` : flt.cls && flt.cat === 'all' ? '' : esc(catName(flt.cat)))
+        .concat(flt.cls ? (q || flt.cat !== 'all' ? ' · ' : '') + esc(clsName(flt.cls)) + (flt.spec && flt.cls !== 'other' ? ' · ' + esc(flt.spec) : '') : '') + ` · ${tr`${view.length} Decks`}`;
+    // Kopfleiste wie im Deck-Builder: Reiter, Suchfeld mit Trichter (Filter im Pop-up), aktive Filter als Chips zum Entfernen
+    const tabsEl = document.getElementById('deck-ov-tabs'), fbar = document.getElementById('deck-ov-filter'), fpop = document.getElementById('dov-filter-pop'),
+        fbtn = document.getElementById('dov-filter-btn'), sbox = document.getElementById('dov-search-box');
+    const click = fn => () => { if (typeof sfx !== 'undefined') sfx.play('click'); fn(); saveTab(); render(); };
     function ovBar() {
         const inMeta = folder && folders[folder] && folders[folder].meta;
-        const hide = (folder && !inMeta) || opts.list;
-        fbar.innerHTML = ''; fbar.style.display = hide ? 'none' : '';
-        if (hide) return;
-        const grp = () => { const g = document.createElement('div'); g.className = 'db-hp-fgroup'; fbar.appendChild(g); return g; };
-        const btn = (g, cls, html, title, on, fn) => { const b = document.createElement('button'); b.className = 'db-hp-ico ' + cls + (on ? ' on' : ''); b.innerHTML = html; b.title = title; b.onclick = () => { if (typeof sfx !== 'undefined') sfx.play('click'); fn(); render(); }; g.appendChild(b); return b; };
-        // Quelle: Meine Decks, Starter (Ordner), Öffentlich (Ordner), Mehr (Turnier-, Meta-, Raid-/Dungeon-Decks, Archiv); nochmal = alles
-        const gs = grp();
-        const setSrc = k => { const on = flt.src !== k; flt.src = on ? k : null; if (on && (flt.cat === 'recent' || flt.cat === 'fav')) flt.cat = 'all'; folder = on && (k === 'starter' || k === 'pub') ? k : null; if (folder === 'pub') pubRefresh(); };
+        tabsEl.innerHTML = ''; fpop.innerHTML = ''; fbar.innerHTML = '';
+        tabsEl.style.display = opts.list ? 'none' : '';
+        fbtn.style.display = opts.list || (folder && !inMeta) ? 'none' : '';
+        if (fbtn.style.display) { fpop.classList.remove('open'); fbtn.classList.remove('on'); }
+        if (opts.list) { fbar.classList.remove('on'); sbox.classList.toggle('active', !!search.value.trim()); return; }
+        // Reiter: Zuletzt (Standard), Meine Decks, Starter (Ordner), Öffentlich (Ordner), Mehr (Turnier-, Raid-/Dungeon-Decks, Archiv), Favoriten
+        const tab = (k, html, title, on, fn) => { const b = document.createElement('button'); b.className = 'dov-tab' + (on ? ' on' : ''); b.innerHTML = html; b.title = title; b.onclick = click(fn); tabsEl.appendChild(b); };
+        const setSrc = k => { flt.src = k; flt.cat = 'all'; folder = k === 'starter' || k === 'pub' ? k : null; if (folder === 'pub') pubRefresh(); };
+        tab('recent', esc(tr('Zuletzt')), tr`Zuletzt gespielte, erstellte oder geänderte Decks (bis ${RECENT_N})`, flt.cat === 'recent' && !flt.src, () => { flt.src = null; folder = null; flt.cat = 'recent'; });
         [['own', tr('Meine Decks'), tr('Nur deine eigenen Decks')], ['starter', 'Starter', tr('Starterdecks und Champion-Decks')],
          ['pub', tr('Öffentlich'), tr('Von Spielern geteilte Decks')], ['more', tr('Mehr'), tr('Turnier-Decks, Meta-Decks, Raid- & Dungeon-Decks und weitere')]].forEach(([k, l, t]) => {
             if (k === 'starter' && !folders.starter) return;
-            btn(gs, 'db-hp-spec', esc(l), t, flt.src === k, () => setSrc(k));
+            tab(k, esc(l), t, flt.src === k, () => setSrc(k));
         });
-        if (inMeta) {                                                                         // Meta-/PvE-Ordner: Klasse, Fraktion, Epoche
+        tab('fav', '★<span class="dov-tab-l"> ' + esc(tr('Favoriten')) + '</span>', tr`Im Deck-Builder mit ☆ markierte Decks (${favList().length})`, flt.cat === 'fav' && !flt.src, () => { flt.src = null; folder = null; flt.cat = 'fav'; });
+        // Pop-up: Klasse (wie im Deck-Builder), dazu Talent bzw. im Meta-Ordner die Epoche
+        const title = t => fpop.insertAdjacentHTML('beforeend', `<div class="db-fp-title">${esc(t)}</div>`);
+        const bar = () => { const g = document.createElement('div'); g.className = 'dov-class-bar'; fpop.appendChild(g); return g; };
+        const clsBtn = (g, on, html, t, fn, empty) => { const b = document.createElement('button'); b.className = 'db-class' + (on ? ' on' : '') + (empty ? ' empty' : ''); b.innerHTML = html; b.title = t; b.onclick = click(fn); g.appendChild(b); };
+        const chipBar = (items) => { const g = document.createElement('div'); g.className = 'db-chips'; items.forEach(([l, t, on, fn]) => { const b = document.createElement('button'); b.className = on ? 'on' : ''; b.innerHTML = l; b.title = t; b.onclick = click(fn); g.appendChild(b); }); fpop.appendChild(g); };
+        const chips = [];   // aktive Filter: [Text, Entfernen]
+        if (inMeta) {
             const md = folders[folder].decks;
-            const gc = grp();
-            DB_CLASSES.forEach(c => { const k = md.filter(x => dCls(x.deck).includes(c)).length; if (k) btn(gc, '', `<img src="${CLASS_ICONS[c]}" alt="">`, `${DB_CLASS_DE[c] || c} (${k})`, mflt.cls === c, () => { mflt.cls = mflt.cls === c ? null : c; }); });
-            const gf = grp();
-            [['Alliance', tr('Allianz'), 'alliance'], ['Horde', 'Horde', 'horde']].forEach(([f, l, ic]) =>
-                btn(gf, 'db-hp-fac', `<img src="icons/cost/${ic}.png" alt=""><span>${esc(l)}</span>`, l, mflt.fac === f, () => { mflt.fac = mflt.fac === f ? null : f; }));
-            const ge = grp();
-            META_ERAS.forEach(([l, y, t], i) => btn(ge, 'db-hp-spec', `${esc(l)} <small>${y}</small>`, t, mflt.era[i], () => { mflt.era[i] = !mflt.era[i]; }));
-            return;
+            title(tr('Klasse')); const g = bar();
+            clsBtn(g, !mflt.cls, tr('<span class="db-class-all">✦</span><small>Alle</small>'), tr('Alle Klassen'), () => { mflt.cls = null; });
+            DB_CLASSES.forEach(c => { const k = md.filter(x => dCls(x.deck).includes(c)).length; if (k) clsBtn(g, mflt.cls === c, `<img src="${CLASS_ICONS[c]}" alt=""><small>${esc(DB_CLASS_DE[c] || c)}</small>`, `${DB_CLASS_DE[c] || c} (${k})`, () => { mflt.cls = mflt.cls === c ? null : c; }); });
+            title(tr('Epoche'));
+            chipBar(META_ERAS.map(([l, y, t], i) => [`${esc(l)} <small>${y}</small>`, t, mflt.era[i], () => { mflt.era[i] = !mflt.era[i]; if (!mflt.era.some(Boolean)) mflt.era = [true, true, true]; }]));
+            if (mflt.cls) chips.push([DB_CLASS_DE[mflt.cls] || mflt.cls, () => { mflt.cls = null; }]);
+            if (!mflt.era.every(Boolean)) chips.push([META_ERAS.filter((e, i) => mflt.era[i]).map(e => e[0]).join(' + '), () => { mflt.era = [true, true, true]; }]);
+        } else if (!folder) {
+            const all = pool().filter(srcOk), n = c => all.filter(x => catOk(x.deck, c)).length;
+            title(tr('Klasse')); const g = bar();
+            clsBtn(g, !flt.cls, tr('<span class="db-class-all">✦</span><small>Alle</small>'), tr('Alle Klassen'), () => { flt.cls = null; flt.spec = null; });
+            DB_CLASSES.forEach(c => { const k = n(c); clsBtn(g, flt.cls === c, `<img src="${CLASS_ICONS[c]}" alt=""><small>${esc(DB_CLASS_DE[c] || c)}</small>`, `${DB_CLASS_DE[c] || c} (${k})`, () => { flt.cls = flt.cls === c ? null : c; flt.spec = null; }, !k); });
+            clsBtn(g, flt.cls === 'other', `<span class="db-class-all">◇</span><small>${esc(tr('Weitere'))}</small>`, tr`Decks ohne eine der Klassen, z. B. neutrale Helden (${n('other')})`, () => { flt.cls = flt.cls === 'other' ? null : 'other'; flt.spec = null; }, !n('other'));
+            if (DB_CLASSES.includes(flt.cls)) {                                                     // Talente der Klasse (wie bei der Heldenwahl im Deck-Builder)
+                const specs = [...new Set(all.filter(x => catOk(x.deck, flt.cls)).map(x => (dHero(x.deck) || {}).talent).filter(t => t && t !== 'Traitor'))].sort();
+                if (specs.length > 1) { title(tr('Talent')); chipBar([[esc(tr('Alle')), tr('Alle Talente'), !flt.spec, () => { flt.spec = null; }], ...specs.map(sp => [esc(sp), sp, flt.spec === sp, () => { flt.spec = flt.spec === sp ? null : sp; }])]); }
+            }
+            if (flt.cls) chips.push([clsName(flt.cls), () => { flt.cls = null; flt.spec = null; }]);
+            if (flt.spec) chips.push([flt.spec, () => { flt.spec = null; }]);
         }
-        const setCat = c => { flt.cat = c; flt.spec = null; };
-        const all = pool(), n = c => all.filter(x => catOk(x.deck, c)).length;
-        const g1 = grp();
-        btn(g1, 'db-hp-spec', esc(tr('Zuletzt')), tr`Zuletzt gespielte, erstellte oder geänderte Decks (bis ${RECENT_N})`, flt.cat === 'recent', () => setCat('recent'));
-        btn(g1, 'db-hp-spec', '★ ' + esc(tr('Favoriten')), tr`Im Deck-Builder mit ☆ markierte Decks (${favList().length})`, flt.cat === 'fav', () => setCat('fav'));
-        const g2 = grp();
-        DB_CLASSES.forEach(c => { const k = n(c), b = btn(g2, '', `<img src="${CLASS_ICONS[c]}" alt="">`, `${DB_CLASS_DE[c] || c} (${k})`, flt.cat === c, () => setCat(flt.cat === c ? 'all' : c)); if (!k) b.classList.add('empty'); });
-        const g3 = grp();
-        btn(g3, 'db-hp-spec', esc(tr('Weitere')), tr`Decks ohne eine der Klassen, z. B. neutrale Helden (${n('other')})`, flt.cat === 'other', () => setCat('other'));
-        btn(g3, 'db-hp-spec', esc(tr('Alle')), tr`Alle Decks (${all.length})`, flt.cat === 'all', () => setCat('all'));
-        if (DB_CLASSES.includes(flt.cat)) {                                                     // Talente der Klasse (wie bei der Heldenwahl im Deck-Builder)
-            const specs = [...new Set(all.filter(x => catOk(x.deck, flt.cat)).map(x => (dHero(x.deck) || {}).talent).filter(t => t && t !== 'Traitor'))].sort();
-            if (specs.length > 1) { const g = grp(); specs.forEach(sp => btn(g, 'db-hp-spec', esc(sp), sp, flt.spec === sp, () => { flt.spec = flt.spec === sp ? null : sp; })); }
-        }
-        const g4 = grp();
-        [['Alliance', tr('Allianz'), 'alliance'], ['Horde', 'Horde', 'horde']].forEach(([f, l, ic]) =>
-            btn(g4, 'db-hp-fac', `<img src="icons/cost/${ic}.png" alt=""><span>${esc(l)}</span>`, l, flt.fac === f, () => { flt.fac = flt.fac === f ? null : f; }));
+        chips.forEach(([l, off]) => { const c = document.createElement('button'); c.className = 'db-fchip'; c.title = tr('Filter entfernen'); c.innerHTML = `${esc(l)}<i>✕</i>`; c.onclick = click(off); fbar.appendChild(c); });
+        fbar.classList.toggle('on', chips.length > 0);
+        document.getElementById('dov-filter-badge').textContent = chips.length || '';
+        sbox.classList.toggle('active', !!search.value.trim() || chips.length > 0);
     }
+    fbtn.onclick = e => { e.stopPropagation(); fpop.classList.toggle('open'); fbtn.classList.toggle('on', fpop.classList.contains('open')); };
+    fpop.onclick = e => e.stopPropagation();
+    if (!DOV_POP_INIT) { DOV_POP_INIT = true; document.addEventListener('click', e => { if (!e.target.closest('#dov-filter-pop, #dov-filter-btn')) { document.getElementById('dov-filter-pop').classList.remove('open'); document.getElementById('dov-filter-btn').classList.remove('on'); } }); }
+    document.getElementById('dov-search-clear').onclick = () => { search.value = ''; flt.cls = null; flt.spec = null; mflt.cls = null; mflt.era = [true, true, true]; saveTab(); render(); search.focus(); };
     search.placeholder = tr('Deck, Held, Talent oder Karte suchen…');
+    // Waagerechte Zeile im Raster: Überschrift mit „Mehr …“-Knopf, darunter eine Reihe Kacheln (recFit blendet aus, was nicht passt)
+    const recRow = (title, tiles, moreLabel, onMore, cls = '', none = '') => {
+        const w = document.createElement('div'); w.className = 'deck-rec ' + cls;
+        w.innerHTML = `<div class="deck-grid-head deck-rec-head"><span>${esc(title)}</span><button class="deck-rec-more">${esc(moreLabel)} ›</button></div><div class="deck-rec-row"></div>`;
+        w.querySelector('.deck-rec-more').onclick = () => { if (typeof sfx !== 'undefined') sfx.play('click'); onMore(); };
+        const row = w.querySelector('.deck-rec-row'); tiles.forEach(t => row.appendChild(t));
+        if (none) row.insertAdjacentHTML('beforeend', `<div class="deck-ov-none">${esc(none)}</div>`);
+        grid.appendChild(w);
+    };
+    // Zeilen zeigen nur so viele Kacheln, wie in eine Reihe passen (Spaltenzahl des Rasters); bei neuer Fenstergröße neu
+    const recFit = () => grid.querySelectorAll('.deck-rec-row').forEach(row => {
+        const n = Math.max(1, getComputedStyle(row).gridTemplateColumns.split(' ').length);
+        [...row.children].forEach((t, i) => t.classList.toggle('rec-off', i >= n && t.classList.contains('deck-tile')));
+    });
+    if (window.ResizeObserver) { if (grid._recRO) grid._recRO.disconnect(); let rq = 0; (grid._recRO = new ResizeObserver(() => { cancelAnimationFrame(rq); rq = requestAnimationFrame(recFit); })).observe(grid); }
     const render = () => {
         grid.innerHTML = ''; grid.classList.toggle('in-folder', !!folder);
         const f = folder && folders[folder];
@@ -2337,7 +2378,8 @@ function openDeckOverview(opts = {}) {
         } else if (f) {
             // Ordner offen: Kopf mit Zurück, Worlds-Schriftzug, Jahr und Ort – darunter die Decks nach Platz
             const w = f.worlds, hd = document.createElement('div'); hd.className = 'deck-folder-head' + (w ? ' worlds' : '');
-            hd.innerHTML = `<button class="deck-folder-back">‹ ${esc(tr('Zurück'))}</button>` + (f.pub ? `<div class="dfh-info"><span class="dfh-year dfh-name">${esc(tr('Öffentliche Decks'))}</span><span class="dfh-sub">${esc(tr('Von Spielern geteilte Decks. Im Deck-Builder kannst du eigene Decks veröffentlichen.'))}</span></div>`
+            hd.innerHTML = (f.pub || f.starter ? '' : `<button class="deck-folder-back">‹ ${esc(tr('Zurück'))}</button>`) + (f.pub && PUB.by ? `<div class="dfh-info"><span class="dfh-year dfh-name">${esc(tr`Decks von ${PUB.by}`)}</span><span class="dfh-sub">${esc(tr`${f.decks.length} öffentliche Decks`)}</span></div><button class="db-fchip pub-by-clear" title="${esc(tr('Filter entfernen'))}">${esc(PUB.by)}<i>✕</i></button>`
+                : f.pub ? `<div class="dfh-info"><span class="dfh-year dfh-name">${esc(tr('Öffentliche Decks'))}</span><span class="dfh-sub">${esc(tr('Von Spielern geteilte Decks. Im Deck-Builder kannst du eigene Decks veröffentlichen.'))}</span></div>`
                 + `<div class="db-chips pub-sort">${[['top', tr('Beliebt')], ['new', tr('Neu')], ['mine', tr('Meine')]].map(([k, l]) => `<button data-s="${k}" class="${PUB.sort === k ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>`
                 : f.starter ? `<div class="dfh-info"><span class="dfh-year dfh-name">${esc(tr('Starterdecks'))}</span><span class="dfh-sub">${esc(tr('Die fertigen Decks aus den Starter-Produkten. Die Klassen-Starterdecks 2010 sind halbe Decks mit 31 Karten (je Held eines).'))}</span></div>`
                 : f.meta ? `<div class="dfh-info"><span class="dfh-year dfh-name">${esc(f.pve ? tr('Raid- & Dungeon-Decks') : tr('Meta-Decks'))}</span><span class="dfh-sub">${esc(f.pve
@@ -2346,7 +2388,8 @@ function openDeckOverview(opts = {}) {
                 + (w ? `<img class="dfh-text" src="icons/worlds_text.png" alt="World Championship"><div class="dfh-info"><span class="dfh-year">${w.year}</span><span class="dfh-place">${worldsFlag(w.country)}${esc(w.city)}, ${esc(w.country)}</span><span class="dfh-sub">Top 8</span></div>`
                      : f.ev ? `<div class="dfh-info"><span class="dfh-year dfh-name">${esc(f.ev.name)} ${f.ev.year}</span><span class="dfh-place">${worldsFlag(f.ev.country)}${esc(f.ev.city)}, ${esc(f.ev.country)}</span></div>`
                      : f.meta ? '' : `<div class="dfh-info"><span class="dfh-year dfh-name">${f.key === 'dmf' ? 'Darkmoon Faire' : esc(tr('Weitere Turnier-Decks'))}</span><span class="dfh-sub">2006 – 2007</span></div>`);
-            hd.querySelector('button').onclick = () => { if (flt.src === folder) flt.src = null; folder = null; render(); };
+            const back = hd.querySelector('.deck-folder-back'); if (back) back.onclick = () => { if (flt.src === folder) { flt.src = null; flt.cat = 'recent'; } folder = null; saveTab(); render(); };
+            const byX = hd.querySelector('.pub-by-clear'); if (byX) byX.onclick = () => { if (typeof sfx !== 'undefined') sfx.play('click'); PUB.by = null; pubRefresh(); render(); };
             hd.querySelectorAll('.pub-sort button').forEach(b => b.onclick = () => { if (typeof sfx !== 'undefined') sfx.play('click'); PUB.sort = b.dataset.s; pubRefresh(); render(); });
             grid.appendChild(hd);
             if (f.pub && (f.loading || f.err)) grid.insertAdjacentHTML('beforeend', `<div class="deck-ov-none">${esc(f.loading ? tr('Lade öffentliche Decks …') : f.err)}</div>`);
@@ -2372,11 +2415,10 @@ function openDeckOverview(opts = {}) {
             const shown = f.decks.filter(x => !top.includes(x) && (!f.meta || metaOk(x, mq)));
             if (f.meta && !shown.length && !f.loading && !f.err) grid.insertAdjacentHTML('beforeend', `<div class="deck-ov-none">${esc(f.pub && PUB.sort === 'mine' && !f.decks.length
                 ? tr('Du hast noch kein Deck veröffentlicht. Im Deck-Builder: „Veröffentlichen“.') : f.pub && PUB.sort === 'new' && !f.decks.length ? tr('Noch keine neuen öffentlichen Decks. Im Deck-Builder: „Veröffentlichen“.') : f.pub && !f.total ? tr('Noch keine öffentlichen Decks.') : tr('Kein Deck passt zu Suche und Filter.'))}</div>`);
-            const PUB_NEW_N = 8;
-            const fresh = f.pub && PUB.sort === 'top' && !mq ? shown.filter(x => !x.deck.metaKey) : [];   // nur echte Veröffentlichungen, keine Meta-Decks
+            const fresh = f.pub && PUB.sort === 'top' && !PUB.by && !mq ? shown.filter(x => !x.deck.metaKey) : [];   // nur echte Veröffentlichungen, keine Meta-Decks
             if (fresh.length) {
-                head(tr('Neue öffentliche Decks'));
-                [...fresh].sort((a, b) => b.deck.ct - a.deck.ct).slice(0, PUB_NEW_N).forEach(x => grid.appendChild(pubTile(x.deck)));
+                recRow(tr('Neue öffentliche Decks'), [...fresh].sort((a, b) => b.deck.ct - a.deck.ct).map(x => pubTile(x.deck)), tr('Alle neuen Decks'),   // eine Reihe, so viele wie passen
+                    () => { PUB.sort = 'new'; pubRefresh(); render(); });
                 head(tr('Beliebteste öffentliche Decks'));
             }
             shown.forEach(x => {
@@ -2388,23 +2430,35 @@ function openDeckOverview(opts = {}) {
                 opts.list.forEach(g => { if (g.head) head(esc(g.head)); g.decks.forEach(d => grid.appendChild(tile(d))); });
             } else {
             const q = search.value.trim().toLowerCase();
-            // Ohne Suche und Filter in „Alle“: wie bisher eigene Decks, Archiv- und Turnier-Ordner. Sonst eine flache, gefilterte Liste.
-            const flat = q || flt.fac || flt.cat !== 'all';
+            // Ohne Suche und Filter in „Alle“ (Reiter Meine Decks/Mehr): eigene Decks, Archiv- und Turnier-Ordner. Sonst eine flache, gefilterte Liste.
+            const flat = q || flt.cls || flt.cat !== 'all';
             const view = flat ? ovList(q) : null;
             const src = flt.src, showOwn = !src || src === 'own';
-            if (!flat ? showOwn && (own.length || opts.random || !pick) : true) head(flat ? ovTitle(q, view) : tr('Deine Decks'));
+            const recent = flt.cat === 'recent' && !q && !src;
+            const special = [];                                                               // Zufall und „Neues Deck“ (nicht unter „Mehr“)
             if (opts.random && showOwn) {
                 const r = document.createElement('div'); r.className = 'deck-tile rand' + (opts.current === '' ? ' current' : ''); r.dataset.q = '';   // Zufall: violette Deck-Box mit Fragezeichen (nicht wie „Neues Deck“)
                 r.innerHTML = deckBoxHTML({ id: 'random', hero: 0, faction: 'Neutral' }).replace('class="dbox ', 'class="dbox rand ') + tr('<div class="deck-tile-name">Zufall</div><div class="deck-tile-sub">eigene & Turnier-Decks</div>');
                 r.onclick = () => choose(r, () => pick(null));
-                grid.appendChild(r);
+                special.push(r);
             }
-            if (!pick && showOwn) {                                                           // „Neues Deck“ immer, in jeder Kategorie (nicht unter „Mehr“)
+            if (!pick && showOwn) {
                 const nb = document.createElement('div'); nb.className = 'deck-tile special'; nb.dataset.q = '';
                 nb.innerHTML = tr('<div class="dbox-special">+</div><div class="deck-tile-name">Neues Deck</div>');
                 nb.onclick = () => choose(nb, () => openDeckBuilder());
-                grid.appendChild(nb);
+                special.push(nb);
             }
+            if (recent) {
+                // „Zuletzt“: je eine Zeile zuletzt benutzte Decks, empfohlene Starterdecks und beliebte öffentliche Decks – so viele, wie nebeneinander passen
+                recRow(tr('Zuletzt'), [...special, ...view.map(x => tile(x.deck))], tr('Meine Decks'), () => { flt.src = 'own'; flt.cat = 'all'; folder = null; saveTab(); render(); });
+                const B = typeof psBeginnerDecks === 'function' ? psBeginnerDecks().map(b => decks.find(d => d.id === b.id)).filter(d => d && clsOk(d)) : [];
+                if (B.length) recRow(tr('Empfohlene Starterdecks'), B.map(d => tile(d)), tr('Mehr Starterdecks'),
+                    () => { flt.src = 'starter'; flt.cat = 'all'; folder = 'starter'; saveTab(); render(); });
+                if (typeof pubAll === 'function') { const P = flt.cls ? pubAll().filter(clsOk).sort(pubByViews).slice(0, 30) : pubTop(30);   // mit Klassenfilter ohne die Vielfalt-Regel (höchstens 2 je Klasse)
+                    recRow(tr('Beliebte öffentliche Decks'), P.map(d => pubTile(d)), tr('Mehr öffentliche Decks'), toPub, 'deck-rec-pub', P.length ? '' : flt.cls ? tr('Kein Deck passt zu Suche und Filter.') : tr('Lade öffentliche Decks …')); }
+            } else {
+            if (!flat ? showOwn && (own.length || special.length) : true) head(flat ? ovTitle(q, view) : tr('Deine Decks'));
+            special.forEach(t => grid.appendChild(t));
             if (!flat) {
                 if (showOwn) own.forEach(d => grid.appendChild(tile(d)));
                 if (archive.length && archOn() && (!src || src === 'more')) grid.appendChild(archFolderTile());   // „Empfohlene Decks“ nur noch freigeschaltet (Deck-Archiv)
@@ -2417,7 +2471,7 @@ function openDeckOverview(opts = {}) {
                 }
             } else {
                 const mk = x => x.kind === 'arch' ? archTile(x.deck) : x.kind === 'locked' ? lockedTile(x.deck) : tile(x.deck);
-                const groups = flt.cat === 'recent' && !q || flt.cat === 'fav' && !q ? [[null, view]]   // Zuletzt/Favoriten: eine Liste in ihrer Reihenfolge
+                const groups = flt.cat === 'fav' && !q ? [[null, view]]   // Favoriten: eine Liste in ihrer Reihenfolge
                     : [[null, view.filter(x => x.kind === 'own' && !isTourneyDeck(x.deck))],
                        [tr('Starterdecks'), view.filter(x => x.kind === 'own' && isStarterDeck(x.deck))],
                        [tr('Raid- & Dungeon-Decks'), view.filter(x => x.kind === 'own' && isPveDeck(x.deck))],
@@ -2425,12 +2479,12 @@ function openDeckOverview(opts = {}) {
                        [archName(), view.filter(x => x.kind === 'arch')]];
                 groups.forEach(([h, l]) => { if (!l.length) return; if (h) head(esc(h)); l.forEach(x => grid.appendChild(mk(x))); });
                 if (!view.length) grid.insertAdjacentHTML('beforeend', `<div class="deck-ov-none">${esc(
-                    flt.cat === 'fav' && !q ? tr('Noch keine Favoriten. Im Deck-Builder markierst du ein Deck mit ☆ neben dem Namen.')
-                    : flt.cat === 'recent' && !q ? tr('Noch keine zuletzt gespielten oder geänderten Decks.') : tr('Kein Deck passt zu Suche und Filter.'))}</div>`);
+                    flt.cat === 'fav' && !q ? tr('Noch keine Favoriten. Im Deck-Builder markierst du ein Deck mit ☆ neben dem Namen.') : tr('Kein Deck passt zu Suche und Filter.'))}</div>`);
+            }
             }
             }
         }
-        ovBar(); pubColRender();
+        ovBar(); recFit();
         // Gestaffeltes Einblenden
         grid.querySelectorAll('.deck-tile').forEach((t, i) => t.style.setProperty('--i', Math.min(i, 30)));
         grid.scrollTop = 0;

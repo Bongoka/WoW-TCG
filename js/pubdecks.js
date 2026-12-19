@@ -205,7 +205,7 @@ function pubImport(deck) {
     if (own && list.some(d => d.id === own.d)) return { ...list.find(d => d.id === own.d), added: false };   // eigenes Deck: das Original öffnen
     const id = 'custom_pub_' + deck.pid, have = list.find(d => d.id === id);
     if (have) return { ...have, added: false };
-    const d = { id, hero: deck.hero, faction: deck.faction, class: deck.class, name: deck.name, cards: [...deck.cards] };
+    const d = { id, hero: deck.hero, faction: deck.faction, class: deck.class, name: deck.name, cards: [...deck.cards], ...(deck.by ? { by: deck.by } : {}) };   // Ersteller: im Deck-Builder „von …“
     if (!saveCustomDecks([...list, d])) return null;
     const after = loadCustomDecks();
     const got = after.find(x => x.id === id);
@@ -231,7 +231,7 @@ const pubByViews = (a, b) => b.views - a.views || b.ct - a.ct;
 function pubFolder(onLoad) {
     if (!PUB.list || Date.now() - PUB.t > 30000) pubLoad().then(() => onLoad && onLoad());
     const own = pubOwn(), all = pubAll();
-    const list = PUB.sort === 'mine' ? all.filter(d => own[d.pid]) : PUB.sort === 'new' ? all.filter(d => !d.metaKey) : all.slice();   // „Neu“: nur echte Veröffentlichungen
+    const list = (PUB.sort === 'mine' ? all.filter(d => own[d.pid]) : PUB.sort === 'new' ? all.filter(d => !d.metaKey) : all.slice()).filter(d => !PUB.by || d.by === PUB.by);   // PUB.by: nur ein Ersteller   // „Neu“: nur echte Veröffentlichungen
     list.sort(PUB.sort === 'new' ? (a, b) => b.ct - a.ct : pubByViews);
     return { key: 'pub', meta: true, pub: true, loading: !all.length && !PUB.list && !PUB.err, err: !all.length && !PUB.list && PUB.err, total: all.length,
         decks: list.map((d, i) => ({ deck: d, m: { place: i, cls: d.class || '' } })) };

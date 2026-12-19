@@ -164,8 +164,8 @@ function openPlay(o = {}) {
     if (!el.hidden) return;
     el.hidden = false; void el.offsetWidth; el.classList.add('in');
 }
-// ZUM TESTEN (Nutzer 19.12.2026): Roulette bei jedem Öffnen von „Spielen“ (überschreibt dann jedes Mal die gewählten Decks) – danach wieder false
-const PS_ROULETTE_ALWAYS = true;
+// true = Roulette bei jedem Öffnen von „Spielen“ (nur zum Testen; überschreibt dann jedes Mal die gewählten Decks)
+const PS_ROULETTE_ALWAYS = false;
 // Einsteigerdecks (Starterdecks, js/starterdecks.js): Klassen-Starter 2013 und die Champion-Decks ohne Monster-Helden;
 // nur die, die noch in den eigenen Decks sind. Pfeile an der Deck-Box blättern durch sie, das Roulette landet auf zweien davon.
 const PS_BEGIN_CHAMPS = ['champion-jainaproudmoore', 'champion-darkladysylvanaswindrunner'];
