@@ -140,7 +140,7 @@ function psBuild() {
 }
 // o.where: 'online' erstellt eine eigene Lobby (falls man in keiner ist), o.join: Code einer Lobby, der man beitritt
 function openPlay(o = {}) {
-    let first = false; try { first = !localStorage.getItem(PLAY_KEY); } catch (e) {}   // noch nie Decks gewählt: Roulette mit Einsteigerdecks
+    let first = PS_ROULETTE_ALWAYS; try { first = first || !localStorage.getItem(PLAY_KEY); } catch (e) {}   // noch nie Decks gewählt: Roulette mit Einsteigerdecks
     const el = psBuild();
     if (PS_MODES.includes(o.mode)) PS.mode = o.mode;
     if (o.join) netJoin(o.join);
@@ -153,19 +153,21 @@ function openPlay(o = {}) {
     if (!el.hidden) return;
     el.hidden = false; void el.offsetWidth; el.classList.add('in');
 }
+// ZUM TESTEN (Nutzer 19.12.2026): Roulette bei jedem Öffnen von „Spielen“ (überschreibt dann jedes Mal die gewählten Decks) – danach wieder false
+const PS_ROULETTE_ALWAYS = true;
 // Einsteigerdecks (Starterdecks, js/starterdecks.js): Klassen-Starter 2013 und die Champion-Decks ohne Monster-Helden;
 // nur die, die noch in den eigenen Decks sind. Pfeile an der Deck-Box blättern durch sie, das Roulette landet auf zweien davon.
 const PS_BEGIN_CHAMPS = ['champion-jainaproudmoore', 'champion-darkladysylvanaswindrunner'];
 const psBeginnerDecks = () => typeof STARTER_DECKS === 'undefined' ? [] : STARTER_DECKS.filter(m => m.cat === 'class2013' || PS_BEGIN_CHAMPS.includes(m.key))
     .map(m => pickDeck('custom_starter_' + m.key)).filter(d => d && String(d.id).startsWith('custom_starter_'));
 const psShuffle = a => a.map(x => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map(x => x[1]);
-// Erstes Öffnen: beide Deck-Boxen laufen wie eine Walze (Spielautomat) durch viele Decks – ein Streifen echter Deck-Boxen
-// gleitet durchs Fenster und bremst ab – und halten auf zwei Einsteigerdecks verschiedener Klassen (möglichst Allianz gegen Horde).
+// Erstes Öffnen: beide Deck-Boxen laufen wie eine Walze durch viele Decks – ein Streifen echter Deck-Boxen
+// gleitet waagerecht durchs Fenster und bremst ab – und halten auf zwei Einsteigerdecks verschiedener Klassen (möglichst Allianz gegen Horde).
 // Kurzer Effekt: eine CSS-Transition auf transform je Seite (keine Dauer-Animation); der Name darunter folgt der Walze.
 function psRoulette() {
     const B = psShuffle(psBeginnerDecks()); if (B.length < 2) return;
     const a = B[0], b = B.find(d => d.class !== a.class && d.faction !== a.faction) || B.find(d => d.class !== a.class) || B[1];
-    const pool = psShuffle((typeof loadCustomDecks === 'function' ? loadCustomDecks() : []).filter(d => d && CARDS[d.hero] && d.cards && d.cards.length >= 30 && d.id !== a.id && d.id !== b.id));
+    const pool = psShuffle((typeof loadCustomDecks === 'function' ? loadCustomDecks() : []).filter(d => d && CARDS[d.hero] && d.cards && d.cards.length >= 30 && String(d.name).length <= 26 && d.id !== a.id && d.id !== b.id));   // kurze Namen (Turnier-Namen sprengen den Platz)
     const N = 16, seqs = [[...pool.slice(0, N), a], [...pool.slice(N, 2 * N + 4), b]];
     if (seqs.some(q => q.length < 6)) { setPlaySetup({ p: a.id, o: b.id }); return; }
     seqs.flat().forEach(d => deckBoxHTML(d, 'big'));                                   // Heldenbilder schon laden (dboxImg)
@@ -175,26 +177,26 @@ function psRoulette() {
     setTimeout(() => seqs.forEach((seq, si) => {
         const seat = PS.el && PS.el.querySelectorAll('.ps-board .ps-seat')[si], old = seat && seat.querySelector('.ps-deck .dbox');
         if (!psOpen() || !old || PS.mode !== 'duel') { finish(); return; }
-        const cs = getComputedStyle(old), H = old.offsetHeight + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom);
-        const reel = document.createElement('div'); reel.className = 'ps-reel'; reel.style.height = H + 'px';
+        const cs = getComputedStyle(old), W = old.offsetWidth + parseFloat(cs.marginLeft) + parseFloat(cs.marginRight);   // waagerecht, passend zu den Pfeilen
+        const reel = document.createElement('div'); const P = W * .45; reel.className = 'ps-reel'; reel.style.width = (W + 2 * P) + 'px'; reel.style.margin = `0 ${-P}px`;   // Nachbar-Boxen sichtbar
         const strip = document.createElement('div'); strip.className = 'ps-reel-strip';
-        strip.innerHTML = seq.map(d => `<div class="ps-reel-it" style="height:${H}px">${deckBoxHTML(d, 'big')}</div>`).join('');
+        strip.innerHTML = seq.map(d => `<div class="ps-reel-it" style="width:${W}px">${deckBoxHTML(d, 'big')}</div>`).join('');
         reel.appendChild(strip); old.replaceWith(reel); const items = [...strip.children];
         const crest = seat.querySelector('.ps-crest'); if (crest) crest.style.opacity = '0';
         const nm = seat.querySelector('.ps-name-d'), sub = seat.querySelector('.ps-sub'), dur = 2600 + si * 600;
         let shown = -1, done = false;
         const label = () => {                                                           // Name/Held der Box in der Fenstermitte
             if (done || !reel.isConnected) return;
-            const rc = reel.getBoundingClientRect(), cy = rc.top + rc.height / 2; let k = 0, bd = 1e9;
-            items.forEach((it, n) => { const r = it.getBoundingClientRect(), dd = Math.abs(r.top + r.height / 2 - cy); if (dd < bd) { bd = dd; k = n; } });
+            const rc = reel.getBoundingClientRect(), cx = rc.left + rc.width / 2; let k = 0, bd = 1e9;
+            items.forEach((it, n) => { const r = it.getBoundingClientRect(), dd = Math.abs(r.left + r.width / 2 - cx); if (dd < bd) { bd = dd; k = n; } });
             if (k !== shown) { shown = k; if (nm) nm.textContent = seq[k].name; if (sub) sub.textContent = psHero(seq[k]); }
             if (!done) setTimeout(label, 50);
         };
         const end = () => { if (done) return; done = true; finish(); };
         strip.addEventListener('transitionend', end, { once: true }); setTimeout(end, dur + 400);
-        void strip.offsetWidth;
+        strip.style.transform = `translateX(${P}px)`; void strip.offsetWidth;
         strip.style.transition = `transform ${dur}ms cubic-bezier(.16, .72, .22, 1.02)`;
-        strip.style.transform = `translateY(${-(seq.length - 1) * H}px)`;
+        strip.style.transform = `translateX(${P - (seq.length - 1) * W}px)`;
         label();
     }), 450);
 }

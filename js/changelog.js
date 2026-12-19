@@ -103,8 +103,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-19', [
-            ["Spielen: beim ersten Öffnen laufen beide Deck-Boxen wie eine Spielautomaten-Walze durch viele Decks und halten auf zwei Einsteigerdecks (Klassen-Starter 2013, Jaina, Sylvanas); Pfeile an der Box blättern durch die Einsteigerdecks; Zufalls-Deck als eigene violette Box mit Fragezeichen; lange Decknamen unter der Box zweizeilig statt abgeschnitten",
-              "Play: on first opening both deck boxes spin like a slot-machine reel through many decks and stop on two beginner decks (2013 class starters, Jaina, Sylvanas); arrows on the box cycle through the beginner decks; random deck as its own purple box with a question mark; long deck names under the box wrap to two lines instead of being cut off"],
+            ["Spielen: beim ersten Öffnen laufen beide Deck-Boxen wie ein waagerechtes Band durch viele Decks und halten auf zwei Einsteigerdecks (Klassen-Starter 2013, Jaina, Sylvanas); Pfeile an der Box blättern durch die Einsteigerdecks; Zufalls-Deck als eigene violette Box mit Fragezeichen; lange Decknamen unter der Box zweizeilig statt abgeschnitten",
+              "Play: on first opening both deck boxes spin like a horizontal carousel through many decks and stop on two beginner decks (2013 class starters, Jaina, Sylvanas); arrows on the box cycle through the beginner decks; random deck as its own purple box with a question mark; long deck names under the box wrap to two lines instead of being cut off"],
             ["Deck-Builder: eingebaute Decks (Starter-, Turnier-, Meta-, Raid- & Dungeon-Decks) werden beim Speichern nicht mehr überschrieben – Änderungen landen in einem neuen eigenen Deck",
               "Deck builder: built-in decks (starter, tournament, meta, raid & dungeon decks) are no longer overwritten when saving – changes go into a new deck of your own"],
             ["Deck-Übersicht: neben deinen Decks die beliebtesten öffentlichen Decks (nach Aufrufen), „Mehr öffentliche Decks“ führt in den Public-Ordner – dort oben die neuesten öffentlichen Decks; die 100 Meta-Decks stehen jetzt dort als öffentliche Decks von tcgbrowser",
