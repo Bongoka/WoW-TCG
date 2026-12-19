@@ -2,7 +2,7 @@
 param([int]$Port = 8765)
 $root = Split-Path -Parent $PSScriptRoot
 $types = @{ '.html'='text/html; charset=utf-8'; '.js'='text/javascript; charset=utf-8'; '.css'='text/css; charset=utf-8';
-            '.png'='image/png'; '.jpg'='image/jpeg'; '.pdf'='application/pdf'; '.json'='application/json'; '.svg'='image/svg+xml'; '.webp'='image/webp'; '.mp3'='audio/mpeg'; '.ogg'='audio/ogg' }
+            '.png'='image/png'; '.jpg'='image/jpeg'; '.pdf'='application/pdf'; '.json'='application/json'; '.svg'='image/svg+xml'; '.webp'='image/webp'; '.mp3'='audio/mpeg'; '.ogg'='audio/ogg'; '.wasm'='application/wasm'; '.swf'='application/x-shockwave-flash' }
 $l = [System.Net.HttpListener]::new(); $l.Prefixes.Add("http://localhost:$Port/"); $l.Start()
 Write-Host "Serving $root on http://localhost:$Port/"
 while ($l.IsListening) {

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>World of Warcraft TCG – Original Tutorial</title>
+<!--
+  Original-Tutorial des World of Warcraft TCG (Upper Deck, 2006, Flash), lokal gespeichert.
+  Quelle: Flashpoint-Archiv (Spiel-ID 05e81aa5-f866-7440-7aee-a3dd072a0ef3, ursprünglich eugene-q.narod.ru/wow_demo_core),
+  abgespielt mit Ruffle (Flash-Emulator, Apache-2.0/MIT, ruffle/), alles ohne externe Server.
+  Das Hauptmenü (swf/wow_demo_core.swf) lädt die Kapitel (getting_started.swf …) relativ nach.
+-->
+<style>
+    html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+    #stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+    #stage ruffle-player, #stage ruffle-object { display: block; }
+    #msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #cbb68a; font: 15px Georgia, serif; text-align: center; padding: 20px; }
+</style>
+</head>
+<body>
+<div id="stage"><div id="msg">Loading …</div></div>
+<script>
+    window.RufflePlayer = window.RufflePlayer || {};
+    window.RufflePlayer.config = {
+        autoplay: 'on', unmuteOverlay: 'hidden', splashScreen: false, contextMenu: 'rightClickOnly',
+        letterbox: 'on', backgroundColor: '#000000', openUrlMode: 'deny', allowScriptAccess: false,
+        allowNetworking: 'internal', warnOnUnsupportedContent: false, showSwfDownload: false, favorFlash: false,
+        publicPath: 'ruffle/',
+    };
+</script>
+<script src="ruffle/ruffle.js"></script>
+<script>
+    // Bühne 767×600 (SWF-Kopf): so groß wie möglich bei gleichem Seitenverhältnis
+    const W = 767, H = 600, stage = document.getElementById('stage');
+    const ruffle = window.RufflePlayer.newest(), player = ruffle.createPlayer();
+    const fit = () => { const k = Math.min(innerWidth / W, innerHeight / H); player.style.width = Math.floor(W * k) + 'px'; player.style.height = Math.floor(H * k) + 'px'; };
+    addEventListener('resize', fit); fit();
+    document.getElementById('msg').remove(); stage.appendChild(player);
+    // base: Die Kapitel (getting_started.swf …) werden relativ dazu nachgeladen, nicht relativ zur Seite
+    player.ruffle().load({ url: 'swf/wow_demo_core.swf', base: 'swf/' }).catch(e => {
+        stage.innerHTML = '<div id="msg">The tutorial could not be loaded (' + String(e && e.message || e) + ').<br>Start the game via a web server, not as a file.</div>';
+    });
+</script>
+</body>
+</html>

@@ -1,5 +1,5 @@
 // ============================================================================
-// LERNEN: Menü „Lerne die Regeln“ (zwei Videos + Tutorial-Match) und das Tutorial selbst.
+// LERNEN: Menü „Lerne die Regeln“ (zwei Videos, Original-Tutorial, Tutorial-Match) und das Tutorial selbst.
 // Das Tutorial ist eine feste Partie (buildTutorialState in simcore.js) mit Schritten: Rest abdunkeln,
 // Ziel hervorheben, Pfeil für die Zugbewegung, kurzer Text. Erlaubt ist nur die erklärte Aktion (tutAllows).
 // ============================================================================
@@ -23,12 +23,31 @@ function openLearnMenu() {
             <a class="learn-video" href="https://www.youtube.com/watch?v=${v.id}" target="_blank" rel="noopener">
                 <span class="learn-thumb"><img src="https://i.ytimg.com/vi/${v.id}/hqdefault.jpg" alt="" loading="eager" referrerpolicy="no-referrer" onerror="this.remove()"><span class="learn-play"></span></span>
                 <b>${esc(v.title)}</b><small>YouTube · ${v.len}</small></a>`).join('')}</div>
+        <button id="learn-flash" class="learn-flash"><span class="learn-flash-thumb"><img src="flashtutorial/thumb.webp" alt="" onerror="this.remove()"><span class="learn-play"></span></span>
+            <span class="learn-flash-text"><b>${esc(tr('Original-Tutorial von Upper Deck (2006)'))}</b><small>${esc(tr('Das interaktive Flash-Tutorial des echten Spiels: Grundlagen, Helden, Allies, Kampf, Quests … (Englisch)'))}</small></span></button>
         <button id="learn-tut" class="success">${esc(tr('Tutorial-Match starten (ca. 2 Min.)'))}</button>
         <button id="learn-close">${esc(tr('Zurück zum Hauptmenü'))}</button>
     </div>`;
     m.style.display = 'flex';
     document.getElementById('learn-tut').onclick = () => { m.style.display = 'none'; startTutorial(); };
+    document.getElementById('learn-flash').onclick = () => openFlashTutorial();
     document.getElementById('learn-close').onclick = () => { m.style.display = 'none'; openMainMenu(); };
+}
+
+// Original-Tutorial (Flash, lokal in flashtutorial/, abgespielt mit Ruffle) als Fenster über dem Lern-Menü.
+// Schließen leert den Rahmen, damit Ton und Emulator sofort stoppen.
+function openFlashTutorial() {
+    let f = document.getElementById('flashtut-modal');
+    if (!f) { f = document.createElement('div'); f.id = 'flashtut-modal'; document.body.appendChild(f); }
+    f.innerHTML = `<div class="flashtut-bar"><b>${esc(tr('Original-Tutorial von Upper Deck (2006)'))}</b>
+        <button id="flashtut-close">${esc(tr('Zurück'))}</button></div>
+        <iframe src="flashtutorial/index.html" title="World of Warcraft TCG Tutorial" allow="autoplay; fullscreen"></iframe>`;
+    f.style.display = 'flex';
+    const close = () => { f.style.display = 'none'; f.innerHTML = ''; removeEventListener('keydown', onKey); };
+    const onKey = e => { if (e.key === 'Escape') close(); };
+    addEventListener('keydown', onKey);
+    document.getElementById('flashtut-close').onclick = close;
+    setTimeout(() => { const fr = f.querySelector('iframe'); if (fr) fr.focus(); }, 50);   // Tastatur/Maus gleich im Tutorial
 }
 
 // ---------------------------------------------------------------- Tutorial-Schritte

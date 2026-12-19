@@ -100,6 +100,10 @@ const CHANGELOG = {
                        'First version: Heroes of Azeroth against the CPU'],
     ],
     days: [
+        ['2026-12-19', [
+            ["Neu unter „Regeln lernen“: das originale interaktive Tutorial von Upper Deck (2006, Flash) mit allen 12 Lektionen – lokal im Spiel gespeichert und mit dem Flash-Emulator Ruffle abgespielt, kein Flash Player nötig",
+              "New under “Learn the Rules”: the original interactive tutorial by Upper Deck (2006, Flash) with all 12 lessons – stored locally in the game and played with the Flash emulator Ruffle, no Flash Player needed"],
+        ]],
         ['2026-12-18', [
             ["PX-238 Winter Wondervolt funktioniert: Beim Ausspielen wählst du einen Ally-Typ, alle Allies haben ihn zusätzlich. Endlos-Kombos (z. B. mit Crabbyfin) werden nach 100 Auslösungen abgekürzt: Statt weiterer Tokens kommt ein ∞-Token mit unendlich Angriff und Leben ins Spiel. Wiederholt die CPU dieselbe Aktion endlos (z. B. immer dieselbe Quest), lässt sie sie für den Rest der Partie weg. Solche Schleifen werden automatisch als Bug gemeldet",
               "PX-238 Winter Wondervolt works: when you play it, you choose an ally type and all allies also have it. Endless combos (e.g. with Crabbyfin) are cut short after 100 triggers: instead of more tokens, an ∞ token with infinite attack and health enters play. If the CPU repeats the same action endlessly (e.g. the same quest over and over), it skips it for the rest of the game. Such loops are reported as bugs automatically"],
