@@ -199,11 +199,15 @@ function pubView(deck) {
 }
 // Öffentliches Deck in die eigenen Decks übernehmen (ID custom_pub_<id>); vorhandenes bleibt unverändert.
 // Rückgabe: das lokale Deck (added = neu übernommen) oder null
+// Schon vorhandene eigene Fassung eines öffentlichen Decks (übernommenes Meta-Deck, eigenes Original, früher übernommen) oder null
+function pubLocal(deck, list = loadCustomDecks()) {
+    const own = pubOwn()[deck.pid];
+    if (deck.metaKey) { const m = list.find(d => d.id === 'custom_meta_' + deck.metaKey); if (m) return m; }   // Meta-Deck: das schon übernommene öffnen
+    if (own && list.some(d => d.id === own.d)) return list.find(d => d.id === own.d);                       // eigenes Deck: das Original öffnen
+    return list.find(d => d.id === 'custom_pub_' + deck.pid) || null;
+}
 function pubImport(deck) {
-    const own = pubOwn()[deck.pid], list = loadCustomDecks();
-    if (deck.metaKey) { const m = list.find(d => d.id === 'custom_meta_' + deck.metaKey); if (m) return { ...m, added: false }; }   // Meta-Deck: das schon übernommene öffnen
-    if (own && list.some(d => d.id === own.d)) return { ...list.find(d => d.id === own.d), added: false };   // eigenes Deck: das Original öffnen
-    const id = 'custom_pub_' + deck.pid, have = list.find(d => d.id === id);
+    const list = loadCustomDecks(), have = pubLocal(deck, list), id = 'custom_pub_' + deck.pid;
     if (have) return { ...have, added: false };
     const d = { id, hero: deck.hero, faction: deck.faction, class: deck.class, name: deck.name, cards: [...deck.cards], ...(deck.by ? { by: deck.by } : {}) };   // Ersteller: im Deck-Builder „von …“
     if (!saveCustomDecks([...list, d])) return null;

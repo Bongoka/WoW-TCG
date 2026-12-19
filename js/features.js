@@ -212,7 +212,8 @@ function openDeckBuilder(deck = null, asCopy = false) {
     dbLayoutApply();
     collSetMode(false, true);
     // Neues Deck: weder Klasse noch Held gewählt – alle Karten sichtbar
-    if (deck) currentDeckBuilder = { id: asCopy ? null : deck.id, heroId: deck.hero, name: asCopy ? tr`${deck.name} (Kopie)` : deck.name, cards: [...deck.cards], side: [...new Set(deck.side || [])], by: asCopy ? null : dbDeckAuthor(deck) };
+    if (deck) currentDeckBuilder = { id: asCopy ? null : deck.id, heroId: deck.hero, name: asCopy ? tr`${deck.name} (Kopie)` : deck.name, cards: [...deck.cards], side: [...new Set(deck.side || [])], by: asCopy ? null : dbDeckAuthor(deck),
+        pubId: asCopy ? null : deck.pubId || null, view: !asCopy && deck.pubId ? dbViewSig(deck.hero, deck.name, deck.cards) : null };   // view: öffentliches Deck nur angesehen (noch nicht gespeichert)
     else currentDeckBuilder = { id: null, heroId: null, name: '', cards: [], side: [] };
     DBF.cls = dbHero() ? dbHero().class : null;
     if (typeof coachReset === 'function') coachReset();
@@ -952,7 +953,9 @@ function dbSave() {
     if (!hero) { dbFlash(tr('Wähle zuerst rechts oben einen Helden.')); document.getElementById('db-hero-slot').animate([{ boxShadow: '0 0 0 0 #facc15' }, { boxShadow: '0 0 0 3px #facc15' }, { boxShadow: '0 0 0 0 #facc15' }], { duration: 900 }); return null; }
     const name = (currentDeckBuilder.name || '').trim() || `${hero.class || hero.faction} – ${hero.name}`;
     const list = loadCustomDecks();
-    const deck = { id: currentDeckBuilder.id || 'custom_' + Date.now(), hero: hero.id, faction: hero.faction, class: hero.class, name, cards: [...currentDeckBuilder.cards], ...(currentDeckBuilder.side.length ? { side: [...currentDeckBuilder.side] } : {}) };
+    const pubId = !currentDeckBuilder.id && currentDeckBuilder.pubId;                       // angesehenes öffentliches Deck: jetzt übernehmen (mit Ersteller)
+    const deck = { id: currentDeckBuilder.id || (pubId ? 'custom_pub_' + pubId : 'custom_' + Date.now()), hero: hero.id, faction: hero.faction, class: hero.class, name, cards: [...currentDeckBuilder.cards],
+        ...(currentDeckBuilder.side.length ? { side: [...currentDeckBuilder.side] } : {}), ...(currentDeckBuilder.by && !isTourneyDeck({ id: currentDeckBuilder.id || '' }) ? { by: currentDeckBuilder.by } : {}) };
     // Eingebaute Decks (Starter, Turnier, Meta, Raid/Dungeon) nie überschreiben: unverändert = nichts speichern,
     // geändert = als neues eigenes Deck (Name mit „(Kopie)“, solange er nicht selbst geändert wurde)
     const orig = isTourneyDeck(deck) && list.find(d => d.id === deck.id);
@@ -1016,10 +1019,11 @@ document.getElementById("db-new-btn").onclick = () => { if (!currentDeckBuilder.
 // Laden: Deck-Übersicht zur Auswahl; ungespeicherte Änderungen vorher speichern oder verwerfen
 function dbUnsaved() {
     const cur = currentDeckBuilder; if (!cur.cards.length && !cur.heroId) return false;
-    const d = loadCustomDecks().find(x => x.id === cur.id);
-    if (!d) return cur.cards.length > 0;
+    const d = cur.id && loadCustomDecks().find(x => x.id === cur.id);
+    if (!d) return cur.view ? cur.view !== dbViewSig(cur.heroId, (cur.name || '').trim(), cur.cards) : cur.cards.length > 0;   // nur angesehenes öffentliches Deck: erst geändert = ungespeichert
     return d.hero !== cur.heroId || (cur.name || '').trim() !== d.name || [...d.cards].sort().join() !== [...cur.cards].sort().join();
 }
+const dbViewSig = (hero, name, cards) => hero + '|' + name + '|' + [...cards].sort().join();
 // Anderes Deck öffnen: ungespeicherte Änderungen vorher speichern oder verwerfen
 function dbLeaveDeck(go) {
     if (!dbUnsaved()) { go(); return; }
@@ -2185,7 +2189,7 @@ function openDeckOverview(opts = {}) {
             el.onclick = () => { if (typeof sfx !== 'undefined') sfx.play('click'); folder = f.key; render(); };
             return el;
         }
-        const face = ev ? `<span class="wfold-text">${esc(ev.name)}<br>${ev.year}</span>` : w ? `<img class="wfold-logo" src="icons/worlds_logo.png" alt=""><span class="wfold-year">${w.year}</span>`
+        const face = ev ? `<span class="wfold-text">${esc(ev.name)}<br>${ev.year}</span>` : w ? `<img class="wfold-logo" src="icons/worlds_logo.webp" alt=""><span class="wfold-year">${w.year}</span>`
             : `<span class="wfold-text">${f.key === 'dmf' ? 'Darkmoon<br>Faire' : esc(tr('Turnier'))}</span>`;
         el.innerHTML = `<div class="wfold"><div class="wfold-back"></div><div class="wfold-papers"><i></i><i></i><i></i></div><div class="wfold-front">${face}</div></div>`
             + (ev ? `<div class="deck-tile-name">${worldsFlag(ev.country)}${esc(ev.city)}, ${esc(ev.country)}</div><div class="deck-tile-sub">${esc(ev.name)} · ${tr`${n} Decks`}</div>`
@@ -2211,7 +2215,8 @@ function openDeckOverview(opts = {}) {
         return top;
     };
     const toPub = () => { flt.src = 'pub'; if (flt.cat === 'recent' || flt.cat === 'fav') flt.cat = 'all'; folder = 'pub'; saveTab(); pubRefresh(); render(); };
-    // Öffentliches Deck: Ersteller und Aufrufe; Antippen zählt als Aufruf und übernimmt es in die eigenen Decks (eigene: das Original)
+    // Öffentliches Deck: Aufrufe; Antippen zählt als Aufruf und öffnet es im Deck-Builder nur zum Ansehen – in die eigenen Decks kommt es erst
+    // beim Speichern oder als Favorit (Deck-Auswahl zum Spielen übernimmt es sofort; schon vorhandene Fassung: die öffnen)
     const pubTile = (deck) => {
         const el = tile(deck), mine = pubIsMine(deck.pid);
         el.classList.add('pub'); if (mine) el.classList.add('mine');
@@ -2224,6 +2229,8 @@ function openDeckOverview(opts = {}) {
         el.onmouseleave = () => clearTimeout(t);
         el.onclick = () => {
             clearTimeout(t); pubView(deck);
+            if (!pick) { const have = typeof pubLocal === 'function' && pubLocal(deck);
+                choose(el, () => openDeckBuilder(have || { id: null, pubId: deck.pid, hero: deck.hero, name: deck.name, cards: deck.cards, by: deck.by })); return; }
             const r = pubImport(deck); if (!r) return;
             const { added, ...d } = r;
             if (added) showToast(tr('In deine Decks übernommen'), false, 2000);
@@ -2385,7 +2392,7 @@ function openDeckOverview(opts = {}) {
                 : f.meta ? `<div class="dfh-info"><span class="dfh-year dfh-name">${esc(f.pve ? tr('Raid- & Dungeon-Decks') : tr('Meta-Decks'))}</span><span class="dfh-sub">${esc(f.pve
                     ? tr('Diese Decks sind für PvE-Inhalte gebaut – Raids und Dungeons gegen Bosse, nicht für Duelle gegen andere Spieler. Die häufigsten auf wow.tcgbrowser.com, Sideboard mit weiteren typischen Karten.')
                     : tr('Die häufigsten Decks je Klasse auf wow.tcgbrowser.com – Sideboard mit weiteren typischen Karten'))}</span></div>` : '')
-                + (w ? `<img class="dfh-text" src="icons/worlds_text.png" alt="World Championship"><div class="dfh-info"><span class="dfh-year">${w.year}</span><span class="dfh-place">${worldsFlag(w.country)}${esc(w.city)}, ${esc(w.country)}</span><span class="dfh-sub">Top 8</span></div>`
+                + (w ? `<img class="dfh-text" src="icons/worlds_text.webp" alt="World Championship"><div class="dfh-info"><span class="dfh-year">${w.year}</span><span class="dfh-place">${worldsFlag(w.country)}${esc(w.city)}, ${esc(w.country)}</span><span class="dfh-sub">Top 8</span></div>`
                      : f.ev ? `<div class="dfh-info"><span class="dfh-year dfh-name">${esc(f.ev.name)} ${f.ev.year}</span><span class="dfh-place">${worldsFlag(f.ev.country)}${esc(f.ev.city)}, ${esc(f.ev.country)}</span></div>`
                      : f.meta ? '' : `<div class="dfh-info"><span class="dfh-year dfh-name">${f.key === 'dmf' ? 'Darkmoon Faire' : esc(tr('Weitere Turnier-Decks'))}</span><span class="dfh-sub">2006 – 2007</span></div>`);
             const back = hd.querySelector('.deck-folder-back'); if (back) back.onclick = () => { if (flt.src === folder) { flt.src = null; flt.cat = 'recent'; } folder = null; saveTab(); render(); };

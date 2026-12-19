@@ -103,6 +103,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-19', [
+            ["Öffentliche Decks: Ansehen übernimmt sie nicht mehr in deine Decks – erst Speichern, Favorit oder Spielen; Hauptmenü-Logo und Worlds-Logos laden viel schneller (kleine WebP-Bilder)",
+              "Public decks: viewing no longer adds them to your decks – only saving, favoriting or playing does; main menu logo and Worlds logos load much faster (small WebP images)"],
             ["Deck-Übersicht: neuer Standard-Reiter „Zuletzt“ mit je einer Reihe zuletzt benutzter Decks, empfohlener Starterdecks und beliebter öffentlicher Decks; der gewählte Reiter bleibt gemerkt; kompakte Kopfleiste wie im Deck-Builder (Klasse und Talent im Filter-Pop-up); öffentliche Decks zeigen die Aufrufe unter dem Namen, den Ersteller im Deck-Builder – ein Klick zeigt alle seine Decks",
               "Deck overview: new default tab “Recent” with one row each of recently used decks, recommended starter decks and popular public decks; the chosen tab is remembered; compact header like in the deck builder (class and talent in the filter pop-up); public decks show their views under the name and the creator in the deck builder – one click shows all their decks"],
             ["Spielen: beim ersten Öffnen laufen beide Deck-Boxen wie ein waagerechtes Band durch viele Decks und halten auf zwei Einsteigerdecks (Klassen-Starter 2013, Jaina, Sylvanas); Pfeile an der Box blättern durch die Einsteigerdecks; Zufalls-Deck als eigene violette Box mit Fragezeichen; lange Decknamen unter der Box zweizeilig statt abgeschnitten",

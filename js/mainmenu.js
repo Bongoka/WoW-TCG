@@ -14,7 +14,7 @@ function mmBuild() {
         <div class="mm-shade"></div>
         <div class="mm-content">
             <div class="mm-left">
-                <div class="mm-title"><img class="mm-logo" src="icons/logo.png" alt="World of Warcraft Trading Card Game" draggable="false"><i class="mm-logo-shine"></i></div>
+                <div class="mm-title"><img class="mm-logo" src="icons/logo_s.webp" alt="World of Warcraft Trading Card Game" draggable="false"><i class="mm-logo-shine"></i></div>
                 <nav class="mm-nav">
                     <button class="mm-btn mm-continue" data-a="continue"><span>${tr('Spiel fortsetzen')}</span></button>
                     <button class="mm-btn mm-primary" data-a="quick"><span>${tr('Spielen')}</span></button>
@@ -35,6 +35,8 @@ function mmBuild() {
             <div class="mm-news-body"></div><button class="mm-news-close success">${tr('Schließen')}</button></div></div>
         <div class="mm-options mm-opt" hidden><div class="mm-opt-box opt-box"><div class="opt-top"><h2>${tr('Optionen')}</h2><button class="opt-x" title="${tr('Schließen')}" aria-label="${tr('Schließen')}">&times;</button></div><div class="mm-opt-body"></div><button class="mm-opt-close success">${tr('Fertig')}</button></div></div>`;
     document.body.appendChild(el);
+    // Logo: erst die kleine Fassung (31 KB, sofort da), die volle (1000 px) ersetzt sie, sobald geladen
+    const big = new Image(); big.onload = () => { const lg = el.querySelector('.mm-logo'); if (lg) lg.src = big.src; }; big.src = 'icons/logo.webp';
     MM.el = el;
     el.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', e => mmAction(b, b.dataset.a, e)));
     el.addEventListener('pointermove', e => { MM.mx = e.clientX / innerWidth - .5; MM.my = e.clientY / innerHeight - .5; mmWake(0); });

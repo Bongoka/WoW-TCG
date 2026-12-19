@@ -2008,7 +2008,7 @@ body.mm-board-off #arena, body.mm-board-off #match-bg, body.mm-board-off #turn-b
 /* Hauptmenü: Logo statt Text-Titel, mit wanderndem Glanz (nur auf dem Logo: Maske = Logo selbst) */
 .mm-title { position: relative; width: clamp(300px, 36vw, 560px); line-height: 0; }
 .mm-logo { width: 100%; height: auto; display: block; filter: drop-shadow(0 8px 18px rgba(0,0,0,.85)); user-select: none; }
-.mm-logo-shine { position: absolute; inset: 0; pointer-events: none; overflow: hidden; -webkit-mask: url("../icons/logo.png") center / 100% 100% no-repeat; mask: url("../icons/logo.png") center / 100% 100% no-repeat; mix-blend-mode: screen; }
+.mm-logo-shine { position: absolute; inset: 0; pointer-events: none; overflow: hidden; -webkit-mask: url("../icons/logo.webp") center / 100% 100% no-repeat; mask: url("../icons/logo.webp") center / 100% 100% no-repeat; mix-blend-mode: screen; }
 /* Glanz: Verlauf 3-fach breit, wandert per transform (GPU) – entspricht background-size 300 % mit background-position 100 % → 0 % */
 .mm-logo-shine::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 300%;
     background: linear-gradient(105deg, transparent 38%, rgba(255,250,220,.55) 47%, rgba(255,240,190,.15) 52%, transparent 60%);
