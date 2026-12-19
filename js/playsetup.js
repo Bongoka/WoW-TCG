@@ -159,31 +159,44 @@ const PS_BEGIN_CHAMPS = ['champion-jainaproudmoore', 'champion-darkladysylvanasw
 const psBeginnerDecks = () => typeof STARTER_DECKS === 'undefined' ? [] : STARTER_DECKS.filter(m => m.cat === 'class2013' || PS_BEGIN_CHAMPS.includes(m.key))
     .map(m => pickDeck('custom_starter_' + m.key)).filter(d => d && String(d.id).startsWith('custom_starter_'));
 const psShuffle = a => a.map(x => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map(x => x[1]);
-// Erstes Öffnen: beide Deck-Boxen laufen wie ein Roulette durch viele Decks (zeigt, wie viele es gibt) und halten auf zwei
-// Einsteigerdecks verschiedener Klassen (möglichst Allianz gegen Horde). Kurzer Effekt mit setTimeout, keine Dauer-Animation.
+// Erstes Öffnen: beide Deck-Boxen laufen wie eine Walze (Spielautomat) durch viele Decks – ein Streifen echter Deck-Boxen
+// gleitet durchs Fenster und bremst ab – und halten auf zwei Einsteigerdecks verschiedener Klassen (möglichst Allianz gegen Horde).
+// Kurzer Effekt: eine CSS-Transition auf transform je Seite (keine Dauer-Animation); der Name darunter folgt der Walze.
 function psRoulette() {
     const B = psShuffle(psBeginnerDecks()); if (B.length < 2) return;
     const a = B[0], b = B.find(d => d.class !== a.class && d.faction !== a.faction) || B.find(d => d.class !== a.class) || B[1];
     const pool = psShuffle((typeof loadCustomDecks === 'function' ? loadCustomDecks() : []).filter(d => d && CARDS[d.hero] && d.cards && d.cards.length >= 30 && d.id !== a.id && d.id !== b.id));
-    const N = 14, seqs = [[...pool.slice(0, N), a], [...pool.slice(N, 2 * N + 3), b]];
+    const N = 16, seqs = [[...pool.slice(0, N), a], [...pool.slice(N, 2 * N + 4), b]];
     if (seqs.some(q => q.length < 6)) { setPlaySetup({ p: a.id, o: b.id }); return; }
     seqs.flat().forEach(d => deckBoxHTML(d, 'big'));                                   // Heldenbilder schon laden (dboxImg)
     let left = 2;
     const finish = () => { if (--left) return; PS.spin = false; if (typeof sfx !== 'undefined') sfx.play('draw'); setPlaySetup({ p: a.id, o: b.id }); };
     PS.spin = true;
-    seqs.forEach((seq, si) => {
-        let k = 0;
-        const step = () => {
-            const seat = PS.el && PS.el.querySelectorAll('.ps-board .ps-seat')[si];
-            if (!psOpen() || !seat || PS.mode !== 'duel') { finish(); return; }
-            const d = seq[k], box = seat.querySelector('.ps-deck .dbox'), nm = seat.querySelector('.ps-name-d'), sub = seat.querySelector('.ps-sub');
-            if (box) box.outerHTML = deckBoxHTML(d, 'big');
-            if (nm) nm.textContent = d.name; if (sub) sub.textContent = psHero(d);
-            if (++k >= seq.length) { finish(); return; }
-            const t = k / seq.length; setTimeout(step, 55 + 420 * t * t * t);                 // erst schnell, dann langsamer bis zum Halt
+    setTimeout(() => seqs.forEach((seq, si) => {
+        const seat = PS.el && PS.el.querySelectorAll('.ps-board .ps-seat')[si], old = seat && seat.querySelector('.ps-deck .dbox');
+        if (!psOpen() || !old || PS.mode !== 'duel') { finish(); return; }
+        const cs = getComputedStyle(old), H = old.offsetHeight + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom);
+        const reel = document.createElement('div'); reel.className = 'ps-reel'; reel.style.height = H + 'px';
+        const strip = document.createElement('div'); strip.className = 'ps-reel-strip';
+        strip.innerHTML = seq.map(d => `<div class="ps-reel-it" style="height:${H}px">${deckBoxHTML(d, 'big')}</div>`).join('');
+        reel.appendChild(strip); old.replaceWith(reel); const items = [...strip.children];
+        const crest = seat.querySelector('.ps-crest'); if (crest) crest.style.opacity = '0';
+        const nm = seat.querySelector('.ps-name-d'), sub = seat.querySelector('.ps-sub'), dur = 2600 + si * 600;
+        let shown = -1, done = false;
+        const label = () => {                                                           // Name/Held der Box in der Fenstermitte
+            if (done || !reel.isConnected) return;
+            const rc = reel.getBoundingClientRect(), cy = rc.top + rc.height / 2; let k = 0, bd = 1e9;
+            items.forEach((it, n) => { const r = it.getBoundingClientRect(), dd = Math.abs(r.top + r.height / 2 - cy); if (dd < bd) { bd = dd; k = n; } });
+            if (k !== shown) { shown = k; if (nm) nm.textContent = seq[k].name; if (sub) sub.textContent = psHero(seq[k]); }
+            if (!done) setTimeout(label, 50);
         };
-        setTimeout(step, 450);
-    });
+        const end = () => { if (done) return; done = true; finish(); };
+        strip.addEventListener('transitionend', end, { once: true }); setTimeout(end, dur + 400);
+        void strip.offsetWidth;
+        strip.style.transition = `transform ${dur}ms cubic-bezier(.16, .72, .22, 1.02)`;
+        strip.style.transform = `translateY(${-(seq.length - 1) * H}px)`;
+        label();
+    }), 450);
 }
 function closePlay() {
     if (!PS.el || PS.el.hidden) return;

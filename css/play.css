@@ -300,6 +300,11 @@
 .ps-arr.next:hover i { transform: translate(-45%, -50%) rotate(-135deg); }
 .ps-arr:active i { transform: translate(-30%, -50%) rotate(45deg) scale(.8); } .ps-arr.next:active i { transform: translate(-70%, -50%) rotate(-135deg) scale(.8); }
 .ps .ps-board .ps-seat:has(.ps-pick) { width: calc(var(--bh) * 1.02 + 88px); }
+/* Deck-Roulette beim ersten Öffnen (psRoulette): Fenster mit einem Streifen echter Deck-Boxen, oben/unten weich ausgeblendet */
+.ps-reel { position: relative; overflow: hidden; -webkit-mask-image: linear-gradient(transparent 0, #000 16%, #000 84%, transparent 100%); mask-image: linear-gradient(transparent 0, #000 16%, #000 84%, transparent 100%); }
+.ps-reel-strip { will-change: transform; }
+.ps-reel-it { display: flow-root; }   /* Box mit ihren Rändern wie im normalen Platz */
+.ps .ps-seat .ps-deck:hover .ps-reel .dbox-3d { transform: none; }
 /* 1 gegen 1: Pfeile zum Blättern durch die Einsteigerdecks erscheinen erst beim Überfahren (Touch: immer sichtbar) */
 @media (hover: hover) {
     .ps-hovnav .ps-arr { opacity: 0; transition: opacity .2s; }
