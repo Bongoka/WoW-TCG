@@ -103,6 +103,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-19', [
+            ["Fix: Booster öffnen nach einem Roguelike-Lauf in derselben Sitzung brach mit einem Fehler ab",
+              "Fix: opening a booster after a roguelike run in the same session crashed with an error"],
             ["CPU: Decks, die nicht auf Kombos ausgelegt sind (z. B. Bounce-Kontrolle, Quest-Rabatte ohne Payoff), spielen nicht mehr im Combo-Modus; mit einem Combo-Motor im Spiel hält die CPU ihre Fähigkeiten nicht mehr zurück (Feral-Druide spielte zu passiv).",
               "CPU: decks that aren't built around combos (e.g. bounce control, quest discounts without a payoff) no longer play in combo mode; with a combo engine in play the CPU no longer holds back its abilities (feral druid played too passively)."],
             ["Neu unter „Regeln lernen“: das originale interaktive Tutorial von Upper Deck (2006, Flash) mit allen 12 Lektionen – lokal im Spiel gespeichert und mit dem Flash-Emulator Ruffle abgespielt, kein Flash Player nötig",
