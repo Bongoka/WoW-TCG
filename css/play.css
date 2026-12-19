@@ -305,6 +305,7 @@
 .ps-reel-strip { display: flex; will-change: transform; }
 .ps-reel-it { display: flow-root; flex: none; }   /* Box mit ihren Rändern wie im normalen Platz */
 .ps .ps-seat .ps-deck:hover .ps-reel .dbox-3d { transform: none; }
+.ps-hovnav .ps-deck { touch-action: pan-y; }   /* waagerechtes Wischen blättert (playsetup.js), senkrecht bleibt Scrollen */
 /* 1 gegen 1: Pfeile zum Blättern durch die Einsteigerdecks erscheinen erst beim Überfahren (Touch: immer sichtbar) */
 @media (hover: hover) {
     .ps-hovnav .ps-arr { opacity: 0; transition: opacity .2s; }

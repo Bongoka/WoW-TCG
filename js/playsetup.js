@@ -100,6 +100,17 @@ function psBuild() {
     el.addEventListener('click', e => { if (e.target === el) closePlay(); });
     el.querySelector('.ps-x').onclick = () => { psClick(); closePlay(); };
     // Ein Knopf je Aktion (data-h → PS.h): jeder Klick außer „VS“ beendet eine laufende VS-Simulation
+    // Wischen über eine Deck-Box mit Pfeilen (1 gegen 1): nach links = nächstes, nach rechts = voriges Einsteigerdeck; der Klick danach öffnet nicht die Übersicht
+    let sw = null, swT = 0;
+    el.addEventListener('pointerdown', e => { const s0 = e.target.closest && e.target.closest('.ps-hovnav'); sw = s0 && s0.querySelector('.ps-arr') ? { s: s0, x: e.clientX, y: e.clientY } : null; });
+    el.addEventListener('pointerup', e => {
+        if (!sw) return; const dx = e.clientX - sw.x, dy = e.clientY - sw.y, s0 = sw.s; sw = null;
+        if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+        const arr = s0.querySelector(dx < 0 ? '.ps-arr.next' : '.ps-arr.prev'); if (!arr) return;
+        swT = Date.now(); arr.click();
+    });
+    el.addEventListener('pointercancel', () => { sw = null; });
+    el.addEventListener('click', e => { if (Date.now() - swT < 400 && e.target.closest && e.target.closest('.ps-deck')) { e.stopPropagation(); e.preventDefault(); } }, true);
     el.addEventListener('click', e => {
         const b = e.target.closest('button'); if (!b || !el.contains(b)) return;
         if (!b.classList.contains('mp-vs')) { PS_VS.stop(); netVsStop(); }
