@@ -2545,7 +2545,7 @@ var I18N_EN = {
     "Das aktuelle Deck hat ungespeicherte Änderungen. Vorher speichern?": "The current deck has unsaved changes. Save first?",
     "Deck wählen": "Choose deck",
     "Deine Decks": "Your decks",
-    "<div class=\"dbox-special\">?</div><div class=\"deck-tile-name\">Zufall</div><div class=\"deck-tile-sub\">eigene & Turnier-Decks</div>": "<div class=\"dbox-special\">?</div><div class=\"deck-tile-name\">Random</div><div class=\"deck-tile-sub\">own & tournament decks</div>",
+    "<div class=\"deck-tile-name\">Zufall</div><div class=\"deck-tile-sub\">eigene & Turnier-Decks</div>": "<div class=\"deck-tile-name\">Random</div><div class=\"deck-tile-sub\">own & tournament decks</div>",
     "<div class=\"dbox-special\">+</div><div class=\"deck-tile-name\">Neues Deck</div>": "<div class=\"dbox-special\">+</div><div class=\"deck-tile-name\">New deck</div>",
     "Turnier-Decks 2006/2007": "Tournament decks 2006/2007",
     "Zufall": "Random",

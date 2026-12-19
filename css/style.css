@@ -1541,6 +1541,12 @@ body.side-open #side-tab { opacity: 0; pointer-events: none; }
     position: relative; width: var(--w); height: var(--h); margin: calc(var(--d) * .62) calc(var(--d) * .5) 6px 0; perspective: 720px; flex: none; }
 .dbox.alliance { --c1: #1f6ad6; --c2: #071d4d; --tr: #ecc66a; --glow: rgba(70,130,255,.6); }
 .dbox.horde { --c1: #c4262f; --c2: #48060a; --tr: #d9a44c; --glow: rgba(235,55,50,.6); }
+/* Zufalls-Deck: violette Box, im Bildfenster ein leuchtendes Fragezeichen (deutlich anders als „Neues Deck“) */
+.dbox.rand { --c1: #6d3fb0; --c2: #1f0f3d; --tr: #e8c86a; --glow: rgba(160,100,255,.6); }
+.dbox.rand .dbox-art { display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 45%, #4b2c82 0%, #1a0d33 70%); }
+.dbox.rand .dbox-art::after { content: '?'; font: bold calc(var(--w) * .6) Georgia, serif; line-height: 1; color: #f5d77a;
+    text-shadow: 0 0 calc(var(--w) * .14) rgba(245,215,122,.85), 0 2px 3px #000; }
+.deck-tile.rand { --glow: rgba(160,100,255,.5); }
 .dbox-3d { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(-17deg) rotateY(-28deg); transition: transform .55s cubic-bezier(.34,1.56,.64,1); }
 .dbox-f { position: absolute; backface-visibility: hidden; }
 /* Front: schwarzer Korpus, Bildfenster mit Goldrahmen, Klappe oben */

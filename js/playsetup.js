@@ -140,6 +140,7 @@ function psBuild() {
 }
 // o.where: 'online' erstellt eine eigene Lobby (falls man in keiner ist), o.join: Code einer Lobby, der man beitritt
 function openPlay(o = {}) {
+    let first = false; try { first = !localStorage.getItem(PLAY_KEY); } catch (e) {}   // noch nie Decks gewählt: Roulette mit Einsteigerdecks
     const el = psBuild();
     if (PS_MODES.includes(o.mode)) PS.mode = o.mode;
     if (o.join) netJoin(o.join);
@@ -148,8 +149,41 @@ function openPlay(o = {}) {
     el.querySelector('.ps-me-n').textContent = netName();
     psCrestPreload();
     psRender();
+    if (first && PS.mode === 'duel' && !NET.role) psRoulette();
     if (!el.hidden) return;
     el.hidden = false; void el.offsetWidth; el.classList.add('in');
+}
+// Einsteigerdecks (Starterdecks, js/starterdecks.js): Klassen-Starter 2013 und die Champion-Decks ohne Monster-Helden;
+// nur die, die noch in den eigenen Decks sind. Pfeile an der Deck-Box blättern durch sie, das Roulette landet auf zweien davon.
+const PS_BEGIN_CHAMPS = ['champion-jainaproudmoore', 'champion-darkladysylvanaswindrunner'];
+const psBeginnerDecks = () => typeof STARTER_DECKS === 'undefined' ? [] : STARTER_DECKS.filter(m => m.cat === 'class2013' || PS_BEGIN_CHAMPS.includes(m.key))
+    .map(m => pickDeck('custom_starter_' + m.key)).filter(d => d && String(d.id).startsWith('custom_starter_'));
+const psShuffle = a => a.map(x => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map(x => x[1]);
+// Erstes Öffnen: beide Deck-Boxen laufen wie ein Roulette durch viele Decks (zeigt, wie viele es gibt) und halten auf zwei
+// Einsteigerdecks verschiedener Klassen (möglichst Allianz gegen Horde). Kurzer Effekt mit setTimeout, keine Dauer-Animation.
+function psRoulette() {
+    const B = psShuffle(psBeginnerDecks()); if (B.length < 2) return;
+    const a = B[0], b = B.find(d => d.class !== a.class && d.faction !== a.faction) || B.find(d => d.class !== a.class) || B[1];
+    const pool = psShuffle((typeof loadCustomDecks === 'function' ? loadCustomDecks() : []).filter(d => d && CARDS[d.hero] && d.cards && d.cards.length >= 30 && d.id !== a.id && d.id !== b.id));
+    const N = 14, seqs = [[...pool.slice(0, N), a], [...pool.slice(N, 2 * N + 3), b]];
+    if (seqs.some(q => q.length < 6)) { setPlaySetup({ p: a.id, o: b.id }); return; }
+    seqs.flat().forEach(d => deckBoxHTML(d, 'big'));                                   // Heldenbilder schon laden (dboxImg)
+    let left = 2;
+    const finish = () => { if (--left) return; PS.spin = false; if (typeof sfx !== 'undefined') sfx.play('draw'); setPlaySetup({ p: a.id, o: b.id }); };
+    PS.spin = true;
+    seqs.forEach((seq, si) => {
+        let k = 0;
+        const step = () => {
+            const seat = PS.el && PS.el.querySelectorAll('.ps-board .ps-seat')[si];
+            if (!psOpen() || !seat || PS.mode !== 'duel') { finish(); return; }
+            const d = seq[k], box = seat.querySelector('.ps-deck .dbox'), nm = seat.querySelector('.ps-name-d'), sub = seat.querySelector('.ps-sub');
+            if (box) box.outerHTML = deckBoxHTML(d, 'big');
+            if (nm) nm.textContent = d.name; if (sub) sub.textContent = psHero(d);
+            if (++k >= seq.length) { finish(); return; }
+            const t = k / seq.length; setTimeout(step, 55 + 420 * t * t * t);                 // erst schnell, dann langsamer bis zum Halt
+        };
+        setTimeout(step, 450);
+    });
 }
 function closePlay() {
     if (!PS.el || PS.el.hidden) return;
@@ -216,7 +250,7 @@ function psFlip(root, change) {
 
 // ---------------------------------------------------------------- Darstellung
 function psRender() {
-    const el = PS.el; if (!el) return;
+    const el = PS.el; if (!el || PS.spin && PS.mode === 'duel') return;   // Roulette läuft (psRoulette): Boxen nicht zurücksetzen
     const online = !!NET.role;
     PS.h = [];
     const h = fn => PS.h.push(fn) - 1;
@@ -306,7 +340,9 @@ function psRenderLocal(board, h, R) {
         const m = playSetup(), bonus = PS.mode === 'bonus' ? (PS_BONUS[PS.bonus] ? PS.bonus : 'strand') : null;
         const seat = n => {
             const key = n === 1 ? 'p' : 'o', ck = n === 1 ? 'c1' : 'c2', d = pickDeck(m[key]);
-            return { key: 't' + (n - 1), boxKey: d ? d.id : 'rnd', cls: 'c-' + m[ck], box: psDeckBox(d), crest: psCrest(d), name: d ? d.name : tr('Zufall'), sub: psHero(d),
+            const B = psBeginnerDecks(), bi = d ? B.findIndex(x => x.id === d.id) : -1, at = k => B[((bi < 0 ? (k > 0 ? -1 : 0) : bi) + k + B.length) % B.length];
+            const nav = B.length > 1 ? { prev: h(() => setPlaySetup({ [key]: at(-1).id })), next: h(() => setPlaySetup({ [key]: at(1).id })), prevT: at(-1).name, nextT: at(1).name } : null;
+            return { key: 't' + (n - 1), boxKey: d ? d.id : 'rnd', cls: 'c-' + m[ck] + ' ps-hovnav', nav, box: psDeckBox(d), crest: psCrest(d), name: d ? d.name : tr('Zufall'), sub: psHero(d),
                 boxH: h(() => openDeckOverview({ title: tr`Deck für Spieler ${n}`, random: true, current: m[key], pick: deck => setPlaySetup({ [key]: deck ? deck.id : '' }) })),
                 seg: [['human', tr('Spieler')], ['cpu', 'CPU']].map(([v, label]) => ({ label, on: m[ck] === v, h: h(() => setPlaySetup({ [ck]: v })) })) };
         };

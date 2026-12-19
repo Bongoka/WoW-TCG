@@ -2394,8 +2394,8 @@ function openDeckOverview(opts = {}) {
             const src = flt.src, showOwn = !src || src === 'own';
             if (!flat ? showOwn && (own.length || opts.random || !pick) : true) head(flat ? ovTitle(q, view) : tr('Deine Decks'));
             if (opts.random && showOwn) {
-                const r = document.createElement('div'); r.className = 'deck-tile special' + (opts.current === '' ? ' current' : ''); r.dataset.q = '';
-                r.innerHTML = tr('<div class="dbox-special">?</div><div class="deck-tile-name">Zufall</div><div class="deck-tile-sub">eigene & Turnier-Decks</div>');
+                const r = document.createElement('div'); r.className = 'deck-tile rand' + (opts.current === '' ? ' current' : ''); r.dataset.q = '';   // Zufall: violette Deck-Box mit Fragezeichen (nicht wie „Neues Deck“)
+                r.innerHTML = deckBoxHTML({ id: 'random', hero: 0, faction: 'Neutral' }).replace('class="dbox ', 'class="dbox rand ') + tr('<div class="deck-tile-name">Zufall</div><div class="deck-tile-sub">eigene & Turnier-Decks</div>');
                 r.onclick = () => choose(r, () => pick(null));
                 grid.appendChild(r);
             }

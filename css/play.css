@@ -283,7 +283,9 @@
 @media (prefers-reduced-motion: reduce) { .ps-crest { animation: none; transition: none; } }
 .ps[data-mode=duel] .ps-main { overflow: hidden; }                                       /* Wappen ragen über den Rand – nie eine Scrollleiste dafür */
 /* Name, Held und Umschalter unter der Box: lesbar auch über Hintergrund und Wappen */
-.ps-board .ps-name-d { color: #f6ead0; text-shadow: 0 1px 2px #000, 0 0 10px rgba(0, 0, 0, .9); }
+.ps-board .ps-name-d { color: #f6ead0; text-shadow: 0 1px 2px #000, 0 0 10px rgba(0, 0, 0, .9);
+    position: relative; z-index: 2; margin-top: 6px; white-space: normal; text-align: center; line-height: 1.25;   /* über der geneigten Box, lange Namen zweizeilig statt abgeschnitten */
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .ps-board .ps-sub { color: #cdb88d; text-shadow: 0 1px 2px #000, 0 0 8px rgba(0, 0, 0, .9); }
 .ps-board .ps-seg { background: rgba(10, 6, 3, .85); border-radius: 6px; box-shadow: 0 2px 8px rgba(0, 0, 0, .6); }
 /* Pfeile am Boss-Platz: dezenter Winkel, aber große Trefferfläche (44 px breit, so hoch wie die Box) – gut für Finger */
@@ -298,6 +300,11 @@
 .ps-arr.next:hover i { transform: translate(-45%, -50%) rotate(-135deg); }
 .ps-arr:active i { transform: translate(-30%, -50%) rotate(45deg) scale(.8); } .ps-arr.next:active i { transform: translate(-70%, -50%) rotate(-135deg) scale(.8); }
 .ps .ps-board .ps-seat:has(.ps-pick) { width: calc(var(--bh) * 1.02 + 88px); }
+/* 1 gegen 1: Pfeile zum Blättern durch die Einsteigerdecks erscheinen erst beim Überfahren (Touch: immer sichtbar) */
+@media (hover: hover) {
+    .ps-hovnav .ps-arr { opacity: 0; transition: opacity .2s; }
+    .ps-hovnav:hover .ps-arr, .ps-hovnav:focus-within .ps-arr { opacity: 1; }
+}
 /* Dungeon-Schwierigkeit: „‹ Story ›“ – schmal, aber jeder Pfeil 40 × 36 px Trefferfläche (Finger) */
 .ps-step { display: inline-flex; align-items: center; margin-top: 5px; border-radius: 6px; background: rgba(10, 6, 3, .85); box-shadow: 0 2px 8px rgba(0, 0, 0, .6), inset 0 0 0 1px rgba(138, 106, 44, .5); }
 .ps-step b { min-width: 74px; padding: 0 2px; text-align: center; font: bold 13px/36px Georgia, serif; color: #ffe2a0; letter-spacing: .3px; text-shadow: 0 1px 2px #000; cursor: default; }
