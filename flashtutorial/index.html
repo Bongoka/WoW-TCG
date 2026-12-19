@@ -9,16 +9,72 @@
   Quelle: Flashpoint-Archiv (Spiel-ID 05e81aa5-f866-7440-7aee-a3dd072a0ef3, ursprünglich eugene-q.narod.ru/wow_demo_core),
   abgespielt mit Ruffle (Flash-Emulator, Apache-2.0/MIT, ruffle/), alles ohne externe Server.
   Das Hauptmenü (swf/wow_demo_core.swf) lädt die Kapitel (getting_started.swf …) relativ nach.
+  Zurück und Lautstärke liegen außerhalb der SWF (die SWF bleibt unverändert): Zurück links oben, Lautstärke rechts unten
+  im Seitenrand; ist oben/unten mehr Platz, Zurück im oberen und Lautstärke im unteren Rand.
+  Ränder: bg.webp ist das Titelbild, vorab verwischt und abgedunkelt (statisch, kein CSS-Filter, keine Neuzeichnung).
 -->
 <style>
-    html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
-    #stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
-    #stage ruffle-player, #stage ruffle-object { display: block; }
-    #msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #cbb68a; font: 15px Georgia, serif; text-align: center; padding: 20px; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #07090c; font-family: Georgia, 'Times New Roman', serif; }
+    body { background: #07090c url(bg.webp) center / cover no-repeat; }
+    body::after { content: ''; position: fixed; inset: 0; pointer-events: none;
+        background: radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,.6) 100%); }
+    #frame { position: absolute; z-index: 1; background: #000; border: 1px solid #8a6d2b;
+        box-shadow: 0 0 0 1px #000, 0 0 0 4px rgba(20,14,8,.9), 0 0 0 5px rgba(138,109,43,.55), 0 0 40px 10px rgba(0,0,0,.85); }
+    #frame ruffle-player, #frame ruffle-object { display: block; width: 100%; height: 100%; }
+    #msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #cbb68a; font-size: 15px; text-align: center; padding: 20px; }
+
+    /* Bedienleiste: im Seitenrand senkrecht (.side), im oberen Rand waagerecht (.top) */
+    .ctl { position: absolute; z-index: 2; display: flex; align-items: center; box-sizing: border-box; }
+    .ctl.side { flex-direction: column; padding: 18px 0; }
+    .ctl.top { flex-direction: row; padding: 0 14px; }
+    #ctl-a.side { justify-content: flex-start; } #ctl-b.side { justify-content: flex-end; }
+    #ctl-a.top { justify-content: flex-start; } #ctl-b.top { justify-content: flex-end; }
+    .btn { display: flex; flex-direction: column; align-items: center; gap: 5px; background: none; border: 0; padding: 0; cursor: pointer; color: #d9c48f; font: inherit; font-size: 12px; letter-spacing: .04em; text-shadow: 0 1px 2px #000; }
+    .ctl.top .btn { flex-direction: row; gap: 8px; font-size: 13px; }
+    .ring { width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-sizing: border-box;
+        background: radial-gradient(circle at 50% 35%, #3a2c1a, #120d08 70%); border: 2px solid #8a6d2b;
+        box-shadow: inset 0 0 0 1px rgba(0,0,0,.8), 0 0 0 1px #000, 0 3px 10px rgba(0,0,0,.7); transition: border-color .15s, transform .15s; }
+    .ring svg { width: 20px; height: 20px; fill: none; stroke: #e8d39a; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+    .btn:hover .ring, .btn:focus-visible .ring { border-color: #e2bd5c; transform: scale(1.06); }
+    .btn:focus { outline: none; }
+    #vol { display: flex; align-items: center; gap: 10px; }
+    .ctl.side #vol { flex-direction: column-reverse; }
+    .ctl.top #vol { flex-direction: row; }
+    #vol-btn .ring { width: 36px; height: 36px; }
+    #vol-btn .ring svg { width: 18px; height: 18px; }
+    #vol-btn.muted .ring { border-color: #5a4a2a; }
+    #vol-btn.muted .wave { display: none; }
+    #vol-btn:not(.muted) .x { display: none; }
+    input[type=range] { -webkit-appearance: none; appearance: none; background: transparent; margin: 0; cursor: pointer; }
+    .ctl.side input[type=range] { writing-mode: vertical-lr; direction: rtl; width: 22px; height: 130px; }
+    .ctl.top input[type=range] { width: 120px; height: 22px; }
+    input[type=range]::-webkit-slider-runnable-track { background: linear-gradient(var(--fill), var(--fill)) no-repeat; border: 1px solid #6b5426; border-radius: 4px; box-shadow: inset 0 0 0 1px #000; }
+    .ctl.side input[type=range]::-webkit-slider-runnable-track { width: 6px; height: 100%; background-color: #0d0a06; background-size: 100% var(--p); background-position: bottom; }
+    .ctl.top input[type=range]::-webkit-slider-runnable-track { height: 6px; background-color: #0d0a06; background-size: var(--p) 100%; background-position: left; }
+    input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #f3dc9a, #a8812f 70%); border: 1px solid #000; box-shadow: 0 1px 4px rgba(0,0,0,.8); }
+    .ctl.side input[type=range]::-webkit-slider-thumb { margin-left: -6px; }
+    .ctl.top input[type=range]::-webkit-slider-thumb { margin-top: -6px; }
+    input[type=range]::-moz-range-track { background: #0d0a06; border: 1px solid #6b5426; border-radius: 4px; }
+    .ctl.side input[type=range]::-moz-range-track { width: 6px; }
+    .ctl.top input[type=range]::-moz-range-track { height: 6px; }
+    input[type=range]::-moz-range-progress { background: #c9a14a; border-radius: 4px; }
+    .ctl.side input[type=range]::-moz-range-progress { width: 6px; }
+    .ctl.top input[type=range]::-moz-range-progress { height: 6px; }
+    input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #f3dc9a, #a8812f 70%); border: 1px solid #000; }
+    input[type=range] { --fill: #c9a14a; }
 </style>
 </head>
 <body>
-<div id="stage"><div id="msg">Loading …</div></div>
+<div id="frame"><div id="msg">Loading …</div></div>
+<div class="ctl" id="ctl-a">
+    <button class="btn" id="back"><span class="ring"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></span><span id="back-l">Back</span></button>
+</div>
+<div class="ctl" id="ctl-b">
+    <div id="vol">
+        <button class="btn" id="vol-btn"><span class="ring"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#e8d39a" stroke="none"/><path class="wave" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/><path class="x" d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg></span></button>
+        <input type="range" id="vol-r" min="0" max="100" step="1">
+    </div>
+</div>
 <script>
     window.RufflePlayer = window.RufflePlayer || {};
     window.RufflePlayer.config = {
@@ -30,15 +86,52 @@
 </script>
 <script src="ruffle/ruffle.js"></script>
 <script>
-    // Bühne 767×600 (SWF-Kopf): so groß wie möglich bei gleichem Seitenverhältnis
-    const W = 767, H = 600, stage = document.getElementById('stage');
-    const ruffle = window.RufflePlayer.newest(), player = ruffle.createPlayer();
-    const fit = () => { const k = Math.min(innerWidth / W, innerHeight / H); player.style.width = Math.floor(W * k) + 'px'; player.style.height = Math.floor(H * k) + 'px'; };
+    // Texte: im Spiel über dessen tr() (Deutsch/Englisch), allein geöffnet Englisch
+    const EN = { 'Zurück': 'Back', 'Lautstärke': 'Volume' };
+    const T = s => { try { if (parent !== window && typeof parent.tr === 'function') return parent.tr(s); } catch (e) {} return EN[s] || s; };
+    const $ = id => document.getElementById(id);
+    $('back-l').textContent = T('Zurück'); $('back').title = T('Zurück');
+    $('vol-btn').title = $('vol-r').title = T('Lautstärke');
+
+    // Bühne 767×600 (SWF-Kopf). Bedienung braucht 76 px seitlich oder 56 px oben: die Variante mit dem größeren Tutorial gewinnt.
+    const W = 767, H = 600, SIDE = 76, TOP = 56, frame = $('frame'), ca = $('ctl-a'), cb = $('ctl-b');
+    const fit = () => {
+        const iw = innerWidth, ih = innerHeight;
+        const kSide = Math.min((iw - 2 * SIDE) / W, ih / H), kTop = Math.min(iw / W, (ih - 2 * TOP) / H);
+        const side = kSide >= kTop, k = Math.max(kSide, kTop);
+        const pw = Math.floor(W * k), ph = Math.floor(H * k), x = Math.floor((iw - pw) / 2), y = Math.floor((ih - ph) / 2);
+        Object.assign(frame.style, { left: x + 'px', top: y + 'px', width: pw + 'px', height: ph + 'px' });
+        ca.className = cb.className = 'ctl ' + (side ? 'side' : 'top');
+        const mx = Math.max(0, (x - SIDE) / 2), my = Math.max(0, (y - TOP) / 2);
+        Object.assign(ca.style, side ? { left: mx + 'px', top: y + 'px', width: SIDE + 'px', height: ph + 'px' }
+                                     : { left: x + 'px', top: my + 'px', width: pw + 'px', height: TOP + 'px' });
+        Object.assign(cb.style, side ? { left: (x + pw + mx) + 'px', top: y + 'px', width: SIDE + 'px', height: ph + 'px' }
+                                     : { left: x + 'px', top: (y + ph + my) + 'px', width: pw + 'px', height: TOP + 'px' });
+    };
     addEventListener('resize', fit); fit();
-    document.getElementById('msg').remove(); stage.appendChild(player);
+
+    // Schließen: das Spiel (tutorial.js) hört auf die Nachricht; allein geöffnet zurück zum Spiel
+    const close = () => { if (parent !== window) parent.postMessage('flashtut-close', location.origin); else location.href = '../'; };
+    $('back').onclick = close;
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+
+    // Lautstärke (Ruffle player.volume 0…1), gemerkt; Lautsprecher schaltet stumm und zurück
+    const player = window.RufflePlayer.newest().createPlayer();
+    let vol = +(localStorage.getItem('flashtutVol') ?? 80), muted = localStorage.getItem('flashtutMute') === '1';
+    const r = $('vol-r');
+    const applyVol = () => {
+        r.value = muted ? 0 : vol; r.style.setProperty('--p', (muted ? 0 : vol) + '%');
+        $('vol-btn').classList.toggle('muted', muted || vol === 0);
+        try { player.ruffle().volume = muted ? 0 : vol / 100; } catch (e) {}
+    };
+    r.oninput = () => { vol = +r.value; muted = false; localStorage.setItem('flashtutVol', vol); localStorage.setItem('flashtutMute', '0'); applyVol(); };
+    $('vol-btn').onclick = () => { if (vol === 0) { vol = 80; muted = false; } else muted = !muted; localStorage.setItem('flashtutVol', vol); localStorage.setItem('flashtutMute', muted ? '1' : '0'); applyVol(); };
+    applyVol();
+
+    $('msg').remove(); frame.appendChild(player);
     // base: Die Kapitel (getting_started.swf …) werden relativ dazu nachgeladen, nicht relativ zur Seite
-    player.ruffle().load({ url: 'swf/wow_demo_core.swf', base: 'swf/' }).catch(e => {
-        stage.innerHTML = '<div id="msg">The tutorial could not be loaded (' + String(e && e.message || e) + ').<br>Start the game via a web server, not as a file.</div>';
+    player.ruffle().load({ url: 'swf/wow_demo_core.swf', base: 'swf/' }).then(() => { applyVol(); player.focus(); }).catch(e => {
+        frame.innerHTML = '<div id="msg">The tutorial could not be loaded (' + String(e && e.message || e) + ').<br>Start the game via a web server, not as a file.</div>';
     });
 </script>
 </body>

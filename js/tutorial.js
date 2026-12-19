@@ -34,20 +34,20 @@ function openLearnMenu() {
     document.getElementById('learn-close').onclick = () => { m.style.display = 'none'; openMainMenu(); };
 }
 
-// Original-Tutorial (Flash, lokal in flashtutorial/, abgespielt mit Ruffle) als Fenster über dem Lern-Menü.
+// Original-Tutorial (Flash, lokal in flashtutorial/, abgespielt mit Ruffle) als Vollbild-Fenster über dem Lern-Menü.
+// Zurück und Lautstärke liegen in der Tutorial-Seite selbst (Rand neben der Bühne); Zurück/Esc schickt 'flashtut-close'.
 // Schließen leert den Rahmen, damit Ton und Emulator sofort stoppen.
 function openFlashTutorial() {
     let f = document.getElementById('flashtut-modal');
     if (!f) { f = document.createElement('div'); f.id = 'flashtut-modal'; document.body.appendChild(f); }
-    f.innerHTML = `<div class="flashtut-bar"><b>${esc(tr('Original-Tutorial von Upper Deck (2006)'))}</b>
-        <button id="flashtut-close">${esc(tr('Zurück'))}</button></div>
-        <iframe src="flashtutorial/index.html" title="World of Warcraft TCG Tutorial" allow="autoplay; fullscreen"></iframe>`;
-    f.style.display = 'flex';
-    const close = () => { f.style.display = 'none'; f.innerHTML = ''; removeEventListener('keydown', onKey); };
+    f.innerHTML = '<iframe src="flashtutorial/index.html" title="World of Warcraft TCG Tutorial" allow="autoplay; fullscreen"></iframe>';
+    f.style.display = 'block';
+    const fr = f.querySelector('iframe');
+    const close = () => { f.style.display = 'none'; f.innerHTML = ''; removeEventListener('keydown', onKey); removeEventListener('message', onMsg); };
     const onKey = e => { if (e.key === 'Escape') close(); };
-    addEventListener('keydown', onKey);
-    document.getElementById('flashtut-close').onclick = close;
-    setTimeout(() => { const fr = f.querySelector('iframe'); if (fr) fr.focus(); }, 50);   // Tastatur/Maus gleich im Tutorial
+    const onMsg = e => { if (e.data === 'flashtut-close' && e.source === fr.contentWindow) close(); };
+    addEventListener('keydown', onKey); addEventListener('message', onMsg);
+    setTimeout(() => fr.focus(), 50);                                                     // Tastatur/Maus gleich im Tutorial
 }
 
 // ---------------------------------------------------------------- Tutorial-Schritte

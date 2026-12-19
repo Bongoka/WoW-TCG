@@ -142,7 +142,9 @@ function dlAction(s, a, pid) {
             let left = '';
             try { const la = getLegalActions(s, pid), rdy = p.resources.filter(r => !r.exhausted).length;
                 const play = la.filter(x => x.type === 'PLAY_CARD').length, att = la.filter(x => x.type === 'ATTACK' && !x.sabotage && atkOf(s, findCharacter(s, x.attackerUid), {}) > 0).length, act = la.filter(x => x.type === 'ACTIVATE').length;
-                left = ` · unused: ready res ${rdy}, playable ${play}, attacks ${att}, powers ${act}${la.some(x => x.type === 'PLACE_RESOURCE') ? ', resource not placed' : ''}`; } catch (e) {}
+                // Spielbare Karten ohne Instants (die hält die CPU absichtlich für den Gegnerzug zurück): echte Kandidaten für verschenkte Züge
+                const main = [...new Set(la.filter(x => x.type === 'PLAY_CARD' && x.handIdx !== undefined && !x.gyUid).map(x => p.hand[x.handIdx]).filter(c => c && !c.instant).map(c => c.name))];
+                left = ` · unused: ready res ${rdy}, playable ${play}, attacks ${att}, powers ${act}${la.some(x => x.type === 'PLACE_RESOURCE') ? ', resource not placed' : ''}; non-instant ${main.length}${main.length ? ': ' + main.join(', ') : ''}`; } catch (e) {}
             return { m: 'END TURN (pass in action phase)' + left };
         }
     }

@@ -723,7 +723,8 @@ function runRuleTests() {
         const A = deck('alliance_mage'), B = deck('horde_warrior'), orig = Math.random;
         let r1, r2;
         simulateOneGame(A, B);   // Aufwärmen: Caches der KI füllen, sonst sieht der erste Seed-Lauf einen anderen Zustand als der zweite (je nach vorher gelaufenen Tests, z. B. parallel in bin/ruletests.js)
-        try { Math.random = seededRandom(42); r1 = simulateOneGame(A, B); Math.random = seededRandom(42); r2 = simulateOneGame(A, B); } finally { Math.random = orig; }
+        const dl = _aiDeadline;   // Zeitgrenze einer früheren searchBestAction (anderer Test im selben Worker) liefe sonst mitten im ersten Lauf ab
+        try { _aiDeadline = Infinity; Math.random = seededRandom(42); r1 = simulateOneGame(A, B); _aiDeadline = Infinity; Math.random = seededRandom(42); r2 = simulateOneGame(A, B); } finally { Math.random = orig; _aiDeadline = dl; }
         assert(r1.winner === r2.winner && r1.turns === r2.turns && r1.p1Hp === r2.p1Hp && r1.p2Hp === r2.p2Hp, 'gleicher Seed, anderes Spiel');
     });
     test(88, 'Mind Control (2+X): Ziel-Ally mit Kosten X wählbar, Kontrolle wechselt', () => {
@@ -835,7 +836,7 @@ function runRuleTests() {
         for (const d of GAME_DECKS) {
             const R = coachAnalyze(d.hero, d.cards), hero = CARDS[d.hero], f = R.rounds[0];
             assert(R.ok && f.strengths.length + f.smart.length <= 2 && f.issues.length <= 1 && f.recs.length <= 2, d.id + ': erste Runde kurz');
-            assert(f.recs.every(r => f.issues[0] && r.fix === f.issues[0].id), d.id + ': erste Runde zeigt nur Karten zum Tipp');
+            assert(f.recs.every(r => (f.issues[0] && r.fix === f.issues[0].id) || R.basics.some(b => b.lv !== 'green' && b.fix === r.fix)), d.id + ': erste Runde zeigt nur Karten zum Tipp oder zur Ampel');
             const allIss = R.rounds.flatMap(r => r.issues);
             assert(allIss.every((x, i) => !i || allIss[i - 1].prio <= x.prio), d.id + ': „more advice“ setzt die Prioritäten fort');
             const allRecs = R.rounds.flatMap(r => r.recs);
@@ -854,11 +855,13 @@ function runRuleTests() {
         const fill = k => Array.from({ length: k }, (_, i) => allies[i % allies.length]);
         let R = coachAnalyze(rogue.id, [poison, poison, poison, poison, ...Array(4).fill(quest), ...fill(52)]);
         const iss = R.rounds.flatMap(r => r.issues), recs = R.rounds.flatMap(r => r.recs);
-        assert(iss[0].id === 'few-quests' && iss.some(x => x.id === 'dead-poison'), 'erkannt: ' + iss.map(x => x.id).join(','));
-        assert(R.rounds[0].recs.length === 2 && R.rounds[0].recs.every(r => CARDS[r.id].type === 'Quest'), 'zu wenige Quests → Quests vorgeschlagen');
+        assert(R.basics[0].k === 'quests' && R.basics[0].lv === (coachEraMax(rogue.id, [poison, quest, ...fill(52)]) ? 'yellow' : 'red') && R.basics[0].fix === 'few-quests' && iss.some(x => x.id === 'dead-poison') && !iss.some(x => COACH_BASIC_IDS.has(x.id)), 'erkannt: ' + iss.map(x => x.id).join(','));
+        const qRecs = (R.basics[0].lv === 'red' ? R.rounds[0].recs : recs).filter(r => r.fix === 'few-quests');   // rot: gleich in Runde 1, gelb: spätestens Runde 2
+        assert(qRecs.length === 2 && qRecs.every(r => CARDS[r.id].type === 'Quest'), 'zu wenige Quests → Quests vorgeschlagen');
         assert(recs.some(r => r.fix === 'dead-poison' && CARDS[r.id].type === 'Weapon'), 'Gifte ohne Waffen → Waffe vorgeschlagen');
         R = coachAnalyze(rogue.id, [...Array(14).fill(quest), ...fill(46)]);
-        assert(!R.rounds.flatMap(r => r.issues).some(x => /quests/.test(x.id)) && R.rounds.flatMap(r => r.strengths).some(x => /quest count/.test(x.text)), '14 Quests');
+        const qT = coachStats(rogue, [...Array(14).fill(quest), ...fill(46)]).qT, lv = R.basics.find(b => b.k === 'quests').lv;   // Ampel (Nutzer 18.12.2026)
+        assert(!R.rounds.flatMap(r => r.issues).some(x => /quests/.test(x.id)) && lv === (Math.abs(14 - qT) <= 2 ? 'green' : Math.abs(14 - qT) <= 8 ? 'yellow' : 'red'), `14 Quests bei Ziel ${qT}: ${lv}`);
         // Ausrüstung als Einzelkopien ist schlau (ein Teil je Slot), keine Schwäche
         const gear = Object.values(CARDS).filter(c => (c.type === 'Armor' || c.type === 'Weapon') && !c.isToken && coachLegal(c, rogue)).slice(0, 12).map(c => c.id);
         assert(coachStats(rogue, gear).singles === 0, 'Ausrüstung zählt als Einzelkopie');
@@ -1009,10 +1012,13 @@ function runRuleTests() {
             assert(deck.length === 60, `${h.name}: ${deck.length} Karten`);
             assert(cs.every(c => coachLegal(c, h)), `${h.name}: illegale Karte`);
             assert(Object.keys(cnt).every(id => cnt[id] <= (CARDS[id].unlimited ? 60 : 4)), `${h.name}: mehr als 4 Kopien`);
-            const q = cs.filter(c => c.type === 'Quest').length;
-            assert(q >= 13 && q <= 17, `${h.name}: ${q} Quests`);
+            const q = cs.filter(c => coachIsRes(c)).length;   // Quests und Locations (CR 306.1)
+            const nq = cs.filter(c => !coachIsRes(c)), avg = nq.reduce((x, c) => x + (c.cost || 0), 0) / nq.length;
+            assert(q >= 8 && q <= 18 && Math.abs(q - coachQTarget(avg)) <= 2, `${h.name}: ${q} Quests bei Ø ${avg.toFixed(2)}`);   // reports/sim/basics_analyse.md
             const bad = coachAnalyze(h.id, deck).rounds.flatMap(x => x.issues).filter(i => i.prio < 10).map(i => i.id);
             assert(!bad.length, `${h.name}: Schwächen ${bad.join(', ')}`);
+            const redB = coachAnalyze(h.id, deck).basics.filter(b => b.lv === 'red');
+            assert(!redB.length, `${h.name}: rote Grundlage ${redB.map(b => b.text).join(' / ')}`);
         }
         // Vorhandenes bleibt, es wird nur ergänzt; 59 → 1 Karte, 60 → nichts
         const d = GAME_DECKS[0], r59 = autoFillDeck(d.hero, d.cards.slice(0, 59));
@@ -3061,6 +3067,19 @@ function runRuleTests() {
             assert(s.rec.reduce((x, y) => x + y, 0) === 60 && s.rec.every(k => k >= 0 && k <= 4), `${label}: Empfehlung ungültig ${s.rec}`);
             if (label === 'Effekt') assert(s.rec[0] === 4 && s.rec[1] <= 1 && s.gain > 0, `starke/schwache Karte nicht erkannt: ${s.rec} (Gewinn ${s.gain})`);
             else assert(Math.abs(s.gain) < 0.05, `ohne Effekte zu großer Gewinn geschätzt: ${s.gain}`);
+        }
+        // Unlimited-Karte (Höchstzahl 60, features.js optStart): 9 × 4 + 24 Kopien; ist sie stark, empfiehlt er mehr als 24
+        // (früher Höchstzahl = jetzige Anzahl → kein Spielraum, die Empfehlung blieb immer gleich)
+        {
+            const ids = Array.from({ length: 10 }, (_, i) => i), cur = ids.map(i => i === 9 ? 24 : 4), max = ids.map(i => i === 9 ? 60 : 4);
+            const rnd = seededRandom(5), m = optCreate(ids, cur, max, 60, 0), V = c => c[9] * 0.01 - c[0] * 0.01;
+            for (let g = 0; g < 1200; g++) {
+                const a = optVariant(m, rnd), b = optVariant(m, rnd);
+                assert(a.reduce((x, y) => x + y, 0) === 60 && a.every((k, i) => k >= 0 && k <= max[i]), 'Unlimited: Variante ungültig: ' + a);
+                optAddGame(m, a, b, rnd() < 0.5 + V(a) - V(b));
+            }
+            const s = optSummary(m, 16, rnd);
+            assert(s.rec[9] > 24 && s.rec[0] < 4, `Unlimited: starke Unlimited-Karte nicht erkannt: ${s.rec}`);
         }
     });
     test(147, 'Edge of Oblivion / Breastplate of Undeath: Ausrüstung kommt mit ihren Zählern ins Spiel (+5 ATK bzw. +5 DEF), Zugbeginn nimmt einen weg', () => {
@@ -6641,6 +6660,204 @@ function runRuleTests() {
         const shakkoNext = (s.chain[2] && /Shakko/.test(s.chain[2].srcName)) || (s.pending && /Shakko/.test(s.pending.prompt || ''));
         assert(/Ven'dango/.test((s.chain[1] || {}).srcName) && shakkoNext, 'Reihenfolge auf der Kette: ' + s.chain.map(x => x.srcName || x.kind).join(' > '));
     });
+    test(402, 'Faire Sicht: die CPU kennt verdeckte Gegnerkarten (Hand, Deck) nicht, offene Handkarten schon', () => {
+        // Zufallsdecks mit gezogener Starthand: alte Sicht entschied hier anders, sobald die verdeckte Gegnerhand getauscht wurde
+        const r0 = Math.random; Math.random = seededRandom(402);
+        let s; try { const hs = ctHeroes().filter(h => !h.set), A = randomLegalDeck(hs[0].id), B = randomLegalDeck(hs[6].id);
+            s = newGameState(A.hero, A.cards, B.hero, B.cards); dealOpeningHands(s); s.turn = 8; s.activePlayer = 1; s.phase = 'main'; s.placedResource = true;
+            for (const [pid, D] of [[1, A], [2, B]]) for (let i = 0; i < 5; i++) P(s, pid).resources.push({ card: makeCardInst(D.cards[i], false, pid), faceUp: false, exhausted: false });
+        } finally { Math.random = r0; }
+        const hid = id => Object.assign(makeCardInst(id, false, 2), { aiHid: 1 });
+        const s2 = deepCopy(s); s2.p2.hand = s2.p2.hand.map(() => hid(s.p2.deck[0])); s2.p2.deck.reverse();
+        const run = st => { const q = Math.random; Math.random = seededRandom(7); try { const d = searchBestAction(st, 1, 'normal'); return JSON.stringify(d && [d.action && d.action.desc, d.score]); } finally { Math.random = q; } };
+        assert(run(s) === run(s2), 'Entscheidung hängt von verdeckter Gegnerhand/-deck ab');
+        const s3 = deepCopy(s); s3.p1.hand.pop(); s3.p1.allies.push(makeCardInst(262, false, 1));
+        assert(aiViewSeed(s, 1) === aiViewSeed(s3, 1), 'eigene Aktion im selben Zug ändert die geschätzte Gegnerhand');
+        P(s, 2).hand.push(makeCardInst(262, false, 2));
+        AI_VIEW = { pid: 1, seed: 5 };
+        let c; try { c = cloneState(s); } finally { AI_VIEW = null; }
+        const last = c.p2.hand[c.p2.hand.length - 1], orig = s.p2.hand.map(x => x.id).join();
+        assert(last.id === 262 && !last.aiHid, 'offene Handkarte wurde ersetzt');
+        assert(c.p2.hand.map(x => x.id).join() !== orig && c.p2.deck.length === s.p2.deck.length, 'verdeckte Handkarten nicht geschätzt');
+        assert(cloneState(s).p2.hand.map(x => x.id).join() === orig, 'ohne CPU-Entscheidung verändert');
+    });
+    test(403, 'Stufe Meister: sieht verdeckte Karten (keine Schätzung) und nimmt einen Mulligan nach Kurve', () => {
+        const s = fresh(); put(s, 1, 262); res(s, 1, 3); hand(s, 1, 33);
+        P(s, 2).hand = [33, 33, 33].map(id => Object.assign(makeCardInst(id, false, 2), { aiHid: 1 }));
+        s.aiOmni = { 1: true };
+        let seen = null; const orig = globalThis.aiDeterminize; globalThis.aiDeterminize = (...a) => { seen = 1; return orig(...a); };
+        try { searchBestAction(s, 1, 'expert'); } finally { globalThis.aiDeterminize = orig; }
+        assert(!seen, 'Meister schätzt die Gegnerhand, statt sie zu sehen');
+        const m = fresh(); m.aiOmni = { 1: true };
+        const cheap = Object.values(CARDS).filter(c => c.type === 'Ally' && c.cost >= 1 && c.cost <= 3 && !c.isToken).slice(0, 20).map(c => c.id);
+        const dear = Object.values(CARDS).filter(c => c.type === 'Ally' && c.cost >= 8 && !c.isToken).slice(0, 7).map(c => c.id);
+        P(m, 1).deck = Array.from({ length: 50 }, (_, i) => cheap[i % cheap.length]);
+        P(m, 1).hand = dear.map(id => makeCardInst(id, false, 1));
+        assert(aiWantsMulligan(m, 1), 'Meister behält eine Hand nur aus teuren Karten');
+        P(m, 1).hand = cheap.slice(0, 7).map(id => makeCardInst(id, false, 1));
+        assert(!aiWantsMulligan(m, 1), 'Meister wirft eine Hand mit guter Kurve weg');
+    });
+    test(404, 'CPU-Mulligan im Hearthstone-Stil tauscht teure Karten, Meister mehrfach mit nur einem Log-Eintrag; Spannungs-Regelung nur mit aiDda und nie für Meister', () => {
+        const cheap = Object.values(CARDS).filter(c => c.type === 'Ally' && c.cost >= 1 && c.cost <= 3 && !c.isToken).slice(0, 20).map(c => c.id);
+        const dear = Object.values(CARDS).filter(c => c.type === 'Ally' && c.cost >= 8 && !c.isToken).slice(0, 7).map(c => c.id);
+        const mk = () => { const m = fresh(); P(m, 1).deck = Array.from({ length: 50 }, (_, i) => cheap[i % cheap.length]); P(m, 1).hand = dear.map(id => makeCardInst(id, false, 1)); return m; };
+        const ally = k => Object.values(CARDS).find(c => c.type === 'Ally' && c.cost === k && !c.unique && !c.isPet && !c.isToken && !CARD_ISSUES[c.id]).id;
+        const quest = Object.values(CARDS).filter(c => c.type === 'Quest' && (c.questCost || 0) <= 2 && !AI_MULL_LATEQ.test(c.text || '')).slice(0, 3).map(c => c.id);
+        const b = mk(); P(b, 1).hand = [1, 2, 3, 4].map(ally).concat(quest).map(id => makeCardInst(id, false, 1));
+        assert(aiMulligan(b, 1, 'hs') === 0, 'ideale Starthand (1-2-3-4 + 3 frühe Quests) getauscht');
+        const e = mk(); P(e, 1).hand = [3, 3, 8, 1, 2].map(ally).map(id => makeCardInst(id, false, 1)); const sw = aiRuleMulligan(e, 1).map(c => c.cost).sort().join();
+        assert(sw === '3,8', 'zweiter 3er und 8er nicht (oder anderes) getauscht: ' + sw);
+        const a = mk(); assert(aiMulligan(a, 1, 'hs') === 1 && P(a, 1).hand.filter(c => c.cost >= 8).length < 7 && P(a, 1).hand.length === 7, 'HS-Mulligan tauscht keine teuren Karten');
+        const c = mk(); c.aiOmni = { 1: true }; const logs = () => (c.log || []).filter(l => /🔄|getauscht|Mulligan/.test(JSON.stringify(l))).length, l0 = logs();
+        aiMulligan(c, 1, 'standard'); assert(logs() - l0 <= 1 && P(c, 1).mulliganed, 'Meister-Mulligan verrät sich im Log');
+        const res0 = [{ action: { type: 'X', n: 1 }, score: 10 }, { action: { type: 'X', n: 2 }, score: 9 }, { action: null, score: 9.5 }];
+        const d = fresh(); for (let i = 0; i < 6; i++) put(d, 1, 262); P(d, 2).hero.damage = 20;
+        const r0 = Math.random; Math.random = () => 0;
+        try {
+            assert(aiEaseOff(d, 1, 'hard', res0, res0[0]) === res0[0], 'Spannungs-Regelung ohne aiDda aktiv');
+            d.aiDda = true; assert(aiEaseOff(d, 1, 'hard', res0, res0[0]) === res0[1], 'Spannungs-Regelung greift bei großem Vorsprung nicht (oder wählt Zug beenden)');
+            d.aiOmni = { 1: true }; assert(aiEaseOff(d, 1, 'hard', res0, res0[0]) === res0[0], 'Meister spielt absichtlich schwächer');
+        } finally { Math.random = r0; }
+    });
+    // Combo-CPU (ai.js aiComboProfile/aiComboSearch, Nutzer 18.12.2026): Decklisten Kalecgos-Hunter (Meta Hunter-6) und Holy Combo 3
+    const comboDeck = l => { const out = []; for (const [id, n] of l) for (let i = 0; i < n; i++) out.push(id); return out; };
+    const KALEC = comboDeck([[19021, 4], [7091, 4], [14123, 4], [7096, 4], [21042, 4], [34010, 4], [33, 4], [10030, 4], [7032, 4], [8026, 4], [4301, 4], [361, 4], [8193, 4], [11134, 4], [2227, 2], [4042, 2]]);
+    const HOLY3 = comboDeck([[68, 4], [1060, 4], [1316, 2], [2048, 4], [4059, 1], [4202, 2], [4301, 4], [5070, 2], [5159, 4], [6061, 4], [6147, 3], [7044, 3], [7093, 3], [7107, 1], [8193, 4], [10124, 4], [10203, 2], [12053, 4], [12184, 3], [13051, 2]]);
+    const comboState = (hero, cards, nRes, handIds, pid = 1) => {
+        const o = deck('horde_warrior'), s = newGameState(hero, cards, o.hero, o.cards);
+        s.turn = 12; s.activePlayer = pid; s.lastTurnOf = { 1: 12, 2: 11 }; s.placedResource = true; s.phase = 'main';
+        res(s, 1, nRes); res(s, 2, 7); P(s, 1).hand = []; for (const id of handIds) hand(s, 1, id);
+        return s;
+    };
+    test(430, 'Combo-CPU: Combo-Profil aus den Kartentexten (Kalecgos zählt Fähigkeiten, Cerrik/Dannon sind Motoren, Starterdeck ohne Combo); Kalecgos (21) nicht als Ressource und kein Mulligan; die Combo-Suche spielt billige Fähigkeiten, bis Kalecgos bezahlbar ist; alte CPU (aiOld combo) ohne', () => {
+        const pk = aiComboProfile(8003, KALEC), ph = aiComboProfile(8016, HOLY3);
+        assert(pk && pk.main === 'Ability' && pk.roles[19021].payoff === 'Ability' && pk.roles[19021].selfRed === 3, 'Kalecgos nicht als Payoff mit eigener Senkung erkannt');
+        assert(pk.roles[34010].enabler === 'Mana' && pk.roles[7091].fuel === 'Ability' && pk.roles[10030].enabler === 'Ability', 'Hunting Preparations / Arcane Spikes / Planned Assault');
+        assert(ph && ph.main === 'Ability' && ph.roles[5159].engine === 'Ability' && ph.roles[10124].engine === 'Ability' && ph.roles[2048].enabler === 'Ability' && ph.roles[12053].fuel === 'Ability', 'Holy Combo 3: Cerrik/Dannon/Divine Illumination/Lesson of the Divine');
+        const ht = aiComboText({ text: 'Haste 2 (You pay (2) less to play this ally if an ally you control dealt damage to an opposing hero this turn.)<p>Pay (1) less.' });   // verschachtelter Erinnerungstext ganz weg, Kosten bleiben
+        assert(!/less to play|this turn/.test(ht) && /\(1\)/.test(ht), 'Erinnerungstext mit Kosten nicht ganz entfernt: ' + ht);
+        for (const id of ['alliance_hunter', 'horde_warrior', 'alliance_paladin']) assert(!aiComboProfile(deck(id).hero, deck(id).cards), 'Starterdeck gilt als Combo-Deck: ' + id);
+        // Ressource und Mulligan: Kalecgos zählt mit den Kosten nach einem Combo-Zug (21 − 3 × erwartete Fähigkeiten)
+        const s = comboState(8003, KALEC, 3, [19021, 21042, 33, 8026]);
+        assert(aiComboEffCost(aiComboOf(s, 1), CARDS[19021]) <= 8, 'erwartete Kosten Kalecgos ' + aiComboEffCost(aiComboOf(s, 1), CARDS[19021]));
+        const kv = () => resourceKeepValue(s, P(s, 1), P(s, 1).hand[0]), ov = () => Math.min(...P(s, 1).hand.slice(1).map(c => resourceKeepValue(s, P(s, 1), c)));
+        assert(kv() > ov(), 'Kalecgos wäre die Ressource');
+        assert(!aiRuleMulligan(s, 1).some(c => c.id === 19021), 'Kalecgos im Mulligan');
+        const o1 = AI_LEGACY[1]; AI_LEGACY[1] = { combo: true };
+        try { assert(!aiComboOf(s, 1) && kv() < ov(), 'alte CPU: Kalecgos bleibt die schlechteste Handkarte'); } finally { AI_LEGACY[1] = o1; }
+        // Combo-Suche: 8 Ressourcen (2 offene Quests), billige Fähigkeiten und Kalecgos – der Plan endet mit Kalecgos als Held
+        const rk = Math.random; Math.random = seededRandom(4300);   // Mischen und CPU-Stil (Persona) der Testlage fest – sonst wechselt die Bewertung von Lauf zu Lauf
+        let k; try { k = comboState(8003, KALEC, 6, [19021, 7091, 14123, 7096, 21042, 34010, 33, 10030]); res(k, 1, 2, 4301); put(k, 2, 262); } finally { Math.random = rk; }
+        const dk = P(k, 1).aiPlan && P(k, 1).aiPlan.deckKey; if (dk) delete AI_LAB_PROF[dk];   // Textprofil prüfen, kein Labor-Ergebnis aus einem anderen Test im selben Worker
+        const prof = aiComboOf(k, 1); assert(prof && aiComboLive(k, 1, prof), 'Combo nicht erkannt');
+        const r0 = Math.random, ms = AI_COMBO.ms, nd = AI_COMBO.nodes, dl = _aiDeadline, rms = AI_COMBO_REPLAN.ms; Math.random = seededRandom(430); AI_COMBO.ms = 20000; AI_COMBO.nodes = 2000; AI_COMBO_REPLAN.ms = 20000; _aiDeadline = Infinity;   // unabhängig von Zeitgrenzen anderer Tests im selben Worker   // Fähigkeit prüfen, nicht das Zeitbudget
+        let plans; try { plans = aiComboSearch(k, 1, prof); } finally { Math.random = r0; AI_COMBO.ms = ms; AI_COMBO.nodes = nd; AI_COMBO_REPLAN.ms = rms; _aiDeadline = dl; }
+        const kp = plans.find(p => P(p.st, 1).hero.id === 19021);
+        assert(kp, 'kein Plan mit Kalecgos: ' + plans.map(p => p.path.map(x => x.desc).join(' > ')).join(' || '));
+        assert(kp.path.filter(x => /Kalecgos/.test(x.desc)).length && kp.path.length >= 4, 'Kalecgos ohne Fähigkeiten davor: ' + kp.path.map(x => x.desc).join(' > '));
+    });
+    test(436, 'Combo-CPU (Browser-Combo-Test 18.12.2026): kein Combo-Profil ohne Kern – nur dauerhafte Quest-Rabatte (Bunnies) bzw. bedingte Payoffs und „ready a resource“ (bounce) sind kein Combo-Deck, Quest-Kette mit Rabatten „this turn“ (The Rider of Frost) schon; ein Motor im Spiel wird ohne Kopieren nicht mit jeder Handkarte seiner Art mehr wert (sonst hortet die CPU)', () => {
+        const BUNNIES = comboDeck([[5250, 4], [6241, 4], [7081, 4], [7250, 3], [8193, 2], [8200, 4], [10191, 4], [10201, 4], [11096, 4], [11264, 4], [12150, 4], [13169, 2], [13208, 4], [13214, 4], [14021, 1], [14265, 3], [19149, 1], [32405, 4]]);
+        const RIDER = comboDeck([[351, 3], [1027, 2], [1305, 4], [1308, 4], [1314, 4], [2232, 4], [2240, 2], [2245, 4], [4299, 2], [4316, 2], [5258, 4], [7019, 4], [10191, 3], [11177, 4], [12153, 4], [13169, 2], [13216, 4], [13218, 4]]);
+        assert(!aiComboProfile(7017, BUNNIES), 'Bunnies (nur Quest-Rabatte) gilt als Combo-Deck');
+        const pr = aiComboProfile(5036, RIDER); assert(pr && pr.main === 'Quest', 'The Rider of Frost nicht als Quest-Combo erkannt: ' + (pr && pr.main));
+        assert(aiComboProfile(8003, KALEC) && aiComboProfile(8016, HOLY3), 'Kalecgos/Holy Combo 3 verlieren ihr Profil');
+        // Cerrik Blooddawn (Motor Fähigkeit) im Spiel: Wert gleich mit 0 oder 3 Fähigkeiten auf der Hand
+        const s = comboState(8016, HOLY3, 5, []); put(s, 1, 5159); const prof = { roles: { 5159: { engine: 'Ability' } } };
+        const v0 = aiComboBoardValue(s, 1, prof); P(s, 1).hand = [1060, 68, 7093].map(id => makeCardInst(id, false, 1));
+        assert(aiComboBoardValue(s, 1, prof) === v0, 'Motor wird mit Handkarten mehr wert: ' + v0 + ' → ' + aiComboBoardValue(s, 1, prof));
+    });
+    test(431, 'Combo-CPU: Holy Combo 3 mit Dannon Spellsurge und Cerrik Blooddawn im Spiel – Divine Illumination ((1) weniger für Fähigkeiten in diesem Zug) kommt im Plan vor den übrigen Fähigkeiten; der laufende Plan wird nur fortgesetzt, solange der Zustand dem geplanten entspricht', () => {
+        const s = comboState(8016, HOLY3, 5, [2048, 1060, 1060, 68, 7093, 6061]); res(s, 1, 1, 4301);
+        put(s, 1, 10124); put(s, 1, 5159); put(s, 2, 262); P(s, 1).hero.damage = 8;
+        const prof = aiComboOf(s, 1); assert(prof && aiComboLive(s, 1, prof), 'Combo nicht erkannt');
+        const r0 = Math.random, ms = AI_COMBO.ms; Math.random = seededRandom(431); AI_COMBO.ms = 6000;
+        let plans; try { plans = aiComboSearch(s, 1, prof); } finally { Math.random = r0; AI_COMBO.ms = ms; }
+        assert(plans.length, 'kein Plan');
+        const abil = plans[0].path.filter(x => x.sig.startsWith('PLAY_CARD|') && CARDS[+x.sig.split('|')[1]].type === 'Ability');
+        assert(abil.length >= 3 && abil[0].sig.split('|')[1] === '2048', 'Divine Illumination nicht zuerst: ' + plans[0].path.map(x => x.desc).join(' > '));
+        // Fortsetzen: passt der Zustand, kommt der nächste Schritt; nach einer Abweichung (andere Hand) wird neu geplant
+        AI_COMBO_RUN[1] = { turn: s.turn, steps: plans[0].path, i: 0, gain: 1 };
+        const c1 = aiComboContinue(s, 1, getLegalActions(s, 1));
+        assert(c1 && /^Combo 1\//.test(c1.reason) && aiActSig(s, 1, c1.action) === plans[0].path[0].sig, 'erster Schritt nicht fortgesetzt');
+        AI_COMBO_RUN[1] = { turn: s.turn, steps: plans[0].path, i: 0, gain: 1 }; hand(s, 1, 7093);
+        assert(!aiComboContinue(s, 1, getLegalActions(s, 1)) && !AI_COMBO_RUN[1], 'Plan trotz anderer Hand fortgesetzt');
+    });
+    test(410, 'Meta-Deck-Simulation 18.12.2026: Corki\'s Ransom zahlt die gesenkten Questkosten (Great Elekk: (1) weniger) – vorher abschließbar, aber fest (2) bezahlt, Abbruch ohne Wirkung, die CPU wiederholte es endlos', () => {
+        const s = fresh(); const p = P(s, 1); p.resources = [];
+        p.resources.push({ card: makeCardInst(deck('alliance_hunter').cards[0], false, 1), faceUp: false, exhausted: false });
+        p.resources.push({ card: makeCardInst(2227, false, 1), faceUp: true, exhausted: true });
+        put(s, 1, 11134); const h = p.hand.length;
+        const a = getLegalActions(s, 1).find(x => x.type === 'COMPLETE_QUEST'); assert(!!a, 'Corki\'s Ransom mit Great Elekk und 1 bereiten Ressource nicht abschließbar');
+        applyAction(s, a, true, 1); autoResolve(s);
+        assert(!p.resources.some(r => r.card.id === 2227) && p.hand.some(c => c.id === 2227) && p.hand.length === h + 2, 'Corki\'s Ransom nicht auf die Hand oder keine Karte gezogen');
+    });
+    test(409, 'Meta-Deck-Simulation 18.12.2026: Quests nur im eigenen Zug (The Caverns of Time [Basic], The Root of All Evil „On your turn“) schließt die CPU beim Passen mit übrigen Ressourcen ab; The Root of All Evil nur gegen eine offene Quest des Gegners, die dann umgedreht wird', () => {
+        const setup = (qid, oppQuest) => {
+            const s = fresh(); const p = P(s, 1); p.hand = []; p.resources = [];
+            for (let i = 0; i < 3; i++) p.resources.push({ card: makeCardInst(deck('alliance_hunter').cards[0], false, 1), faceUp: false, exhausted: false });
+            p.resources.push({ card: makeCardInst(qid, false, 1), faceUp: true, exhausted: false });
+            if (oppQuest) P(s, 2).resources.push({ card: makeCardInst(21258, false, 2), faceUp: true, exhausted: false });
+            return s;
+        };
+        const quest = (s) => { const d = fastAiAction(s, 1); return d && d.action && d.action.type === 'COMPLETE_QUEST'; };
+        assert(quest(setup(24233)), 'The Caverns of Time: CPU schließt nicht ab');
+        assert(!quest(setup(4313)), 'The Root of All Evil ohne gegnerische Quest abgeschlossen (dreht eigene um)');
+        const s = setup(4313, true); assert(quest(s), 'The Root of All Evil: CPU schließt trotz gegnerischer Quest nicht ab');
+        applyAction(s, fastAiAction(s, 1).action, true, 1); autoResolve(s);
+        assert(!P(s, 2).resources.some(r => r.faceUp && r.card.id === 21258), 'Gegnerische Quest nicht umgedreht');
+    });
+    test(408, 'Meta-Deck-Simulation 18.12.2026: Ring of the Boy Emperor – die CPU benennt eine eigene, kontrollierte Karte (nicht eine bekannte Gegnerkarte), zu Zugbeginn gibt es dann einen destiny counter', () => {
+        const arm = Object.values(CARDS).find(c => c.type === 'Armor' && !c.text && !c.isToken && !c.unique).id;
+        const foeAlly = Object.values(CARDS).find(c => c.type === 'Ally' && !c.text && !c.isToken && !c.unique && c.name !== CARDS[arm].name).id;
+        const s = fresh(); put(s, 1, arm); put(s, 1, 29109); P(s, 2).graveyard.push(makeCardInst(foeAlly, false, 2));
+        const ring = P(s, 1).hero.armors.find(c => c.id === 29109);
+        FX[29109].k.name(s, { pid: 1, uid: ring.uid }); process(s); autoResolve(s);
+        assert(ring.named30 === CARDS[arm].name, 'Benannt: ' + ring.named30 + ' statt ' + CARDS[arm].name);
+        FX[29109].k.sot(s, { pid: 1, uid: ring.uid }); assert(((ring.counters || {}).destiny || 0) === 1, 'Kein destiny counter für die kontrollierte Karte');
+    });
+    test(407, 'Meta- und Raid-/Dungeon-Decks (js/metadecks.js): Held und alle Karten im Spiel, je Deck ≥ 60 Karten, höchstens 4 je Name außer Unlimited (CR 100.4), Klasse/Fraktion/Talent erlaubt (CR 100.2a–c), Sideboard ≤ 15', () => {
+        if (typeof META_DECKS === 'undefined') return;
+        const norm = n => n.toLowerCase().replace(/[^a-z0-9]/g, ''), byName = {};
+        Object.values(CARDS).forEach(c => { if (!c.isToken) (byName[norm(c.name)] = byName[norm(c.name)] || []).push(c); });
+        for (const m of [...META_DECKS, ...(typeof PVE_DECKS !== 'undefined' ? PVE_DECKS : [])]) {
+            const hero = (byName[norm(m.hero)] || []).find(c => c.type === 'Hero'); assert(!!hero, `${m.name}: Held ${m.hero} fehlt`);
+            let n = 0, spec = null;
+            for (const line of m.cards.split('\n')) {
+                const q = parseInt(line, 10), name = line.replace(/^\d+\s+/, ''), c = (byName[norm(name)] || []).find(x => x.type !== 'Hero' && cardMatchesPlayer(x, hero) && talentReqOk(x, hero));
+                assert(!!c, `${m.name}: ${name} fehlt oder ist für ${m.hero} nicht erlaubt`);
+                assert(c.unlimited || q <= 4, `${m.name}: ${q}× ${name}`);
+                const sp = cardTalentSpec(c); if (sp && !hero.talent) { assert(!spec || spec === sp, `${m.name}: zwei Talente (${spec}, ${sp})`); spec = sp; }
+                n += q;
+            }
+            assert(n >= 60, `${m.name}: nur ${n} Karten`);
+            assert(m.side.length <= 15 && m.side.every(nm => (byName[norm(nm)] || []).length), `${m.name}: Sideboard zu groß oder Karte fehlt`);
+        }
+    });
+    test(406, 'Token-IDs überschreiben keine Karten: Worldbreaker Crafted 3971–3973 sind echte Karten, Netherdrake/Frozen Elemental/Pirate liegen auf 3974–3976', () => {
+        assert(CARDS[3971].name === 'Crawling Claw' && CARDS[3972].name === 'Scimitar of the Sirocco' && CARDS[3973].name === 'Staff of Ammunae', 'Worldbreaker Crafted fehlt (Token-ID-Kollision)');
+        assert([3971, 3972, 3973].every(id => !CARDS[id].isToken && FX[id] && FX[id].playFromGySelf), 'Worldbreaker Crafted: als Token markiert oder Artifact-Effekt fehlt');
+        assert(CARDS[3974].name === 'Netherdrake' && CARDS[3975].name === 'Frozen Elemental' && CARDS[3976].name === 'Pirate' && [3974, 3975, 3976].every(id => CARDS[id].isToken), 'Tokens nicht unter 3974–3976');
+        const s = fresh(); makeToken(s, 3975, 1); const fe = P(s, 1).allies.find(x => x.id === 3975);
+        assert(fe && fe.isToken && fe.atk === 10 && FX[3975] && !FX[3975].playFromGySelf, 'Frozen Elemental: Token fehlt oder trägt die Effekte von Scimitar of the Sirocco');
+    });
+    test(432, 'Set mists (Analyse 16.12.2026): CPU-Ressourcenwahl stürzt bei Brann (oberste Quest offen, handIdx -1) nicht ab; Jina-Kang nur im eigenen Zug; Desecrated Ground geht in den Friedhof, wenn seine Ressource auf die Hand geht; Tihan-Rabatt je verursachtem Schaden', () => {
+        const q = Object.values(CARDS).find(c => c.type === 'Quest' && !CARD_ISSUES[c.id] && !(FX[c.id] || {}).questCond).id;
+        const s = fresh(); s.real = false; P(s, 1).deck.push(q); s.placedResource = false; s.resPlaced = 0; put(s, 1, 37123);
+        const legal = getLegalActions(s, 1); assert(legal.some(x => x.type === 'PLACE_RESOURCE' && x.fromDeckTop && x.faceUp), 'Brann: keine Aktion für die oberste Quest');
+        let pick; try { pick = chooseResourceAction(s, 1, legal); } catch (e) { assert(false, 'chooseResourceAction stürzt ab: ' + e.message); }
+        assert(pick && pick.fromDeckTop && pick.faceUp, 'CPU legt die oberste Quest nicht offen');
+        const j = fresh(); j.activePlayer = 2; const pw = FX[37273].powers[0];
+        assert(typeof pw.canUse(j, 1) === 'string', 'Jina-Kang: Kraft im Gegnerzug erlaubt');
+        j.activePlayer = 1; assert(pw.canUse(j, 1) === true, 'Jina-Kang: Kraft im eigenen Zug gesperrt');
+        P(j, 1).hero.exhausted = true; assert(typeof pw.canUse(j, 1) === 'string', 'Jina-Kang: erschöpfter Held nicht gesperrt');
+        const d = fresh(); P(d, 2).resources.push({ card: makeCardInst(37221, false, 2), faceUp: false, exhausted: false }); const r = P(d, 2).resources[P(d, 2).resources.length - 1], dg = makeCardInst(37030, false, 1); dg.attachedTo = r.card.uid; P(d, 1).ongoing.push(dg);
+        stateBased(d); assert(P(d, 1).ongoing.includes(dg), 'Desecrated Ground: fällt ab, obwohl die Ressource noch liegt');
+        P(d, 2).resources.splice(P(d, 2).resources.indexOf(r), 1); P(d, 2).hand.push(r.card); stateBased(d);
+        assert(!P(d, 1).ongoing.includes(dg) && P(d, 1).graveyard.some(c => c.id === 37030), 'Desecrated Ground: bleibt an einer Ressource hängen, die auf die Hand ging');
+        const t = fresh(); EK.tihan36(t, { pid: 1, first: true, dealt: 2 });
+        assert((t.pe || []).some(e => e.pid === 1 && e.k === 'nextCardLess' && e.v === 2), 'Tihan: Rabatt nicht je verursachtem Schaden');
+    });
     test(433, 'PX-238 Winter Wondervolt gibt allen Allies den gewählten Typ (CPU wählt Murloc neben Crabbyfin); PX-238 + Crabbyfin = Endlos-Schleife: nach 100 Auslösungen ein ∞-Crab-Token statt der Crabs, Crabbyfin löst nicht mehr aus; CPU wiederholt dieselbe Aktion höchstens 100-mal', () => {
         const s = fresh(); s.real = false; s.humans = []; res(s, 1, 3); P(s, 1).allies = []; P(s, 2).allies = []; put(s, 1, 21186);
         const foe = put(s, 2, Object.values(CARDS).find(x => x.type === 'Ally' && !x.text && !x.isToken && !hasType(x, 'Murloc')).id);
@@ -6658,6 +6875,64 @@ function runRuleTests() {
         const act = { type: 'ATTACK', attackerUid: att.uid, defenderUid: P(c, 2).hero.uid, actorId: 1 };
         while (n < 150 && !aiLoopGuard(c, act, 1)) n++;
         assert(n === 100 && !getLegalActions(c, 1).some(x => x.type === 'ATTACK' && x.attackerUid === att.uid && x.defenderUid === P(c, 2).hero.uid), 'CPU-Sperre: ' + n);
+    });
+    test(434, 'Deck-Coach (Nutzer 18.12.2026): Vorschläge nur aus den Epochen des Decks (Upper Deck → Upper Deck, mit Cryptozoic-Karte auch Cryptozoic), nie Fan-Sets; Partner-Daten (coach_data.js) bringen passende Karten; keine Quests bei zu vielen Quests, keine dritte Location; Auto-Fill ebenso', () => {
+        const recsOf = (h, ids) => coachAnalyze(h, ids).rounds.flatMap(r => r.recs).map(r => CARDS[r.id]);
+        const legal = h => Object.values(CARDS).filter(c => coachLegal(c, h) && !CARD_ISSUES[c.id]);
+        // Hunter: ein reines Upper-Deck-Deck mit Kill Command
+        const hunter = Object.values(CARDS).find(c => c.type === 'Hero' && c.class === 'Hunter' && !c.isToken && cardEra(c) === 0);
+        const pool0 = legal(hunter).filter(c => cardEra(c) === 0), kc = coachByName('Kill Command');
+        const q0 = pool0.filter(c => c.type === 'Quest').slice(0, 4), fill0 = pool0.filter(c => c.type !== 'Quest' && c.name !== kc.name && c.type !== 'Location').slice(0, 11);
+        const ud = [...Array(4).fill(kc.id), ...q0.flatMap(c => Array(4).fill(c.id)), ...fill0.flatMap(c => Array(4).fill(c.id))].slice(0, 60);
+        assert(ud.length === 60 && coachEraMax(hunter.id, ud) === 0, 'Upper-Deck-Deck: ' + ud.length);
+        let recs = recsOf(hunter.id, ud);
+        assert(recs.length && recs.every(c => cardEra(c) === 0), 'Upper Deck schlägt nur Upper Deck vor: ' + recs.filter(c => cardEra(c)).map(c => c.name).join(', '));
+        const af = autoFillDeck(hunter.id, ud.slice(0, 20)).add.map(id => CARDS[id]);
+        assert(af.length === 40 && af.every(c => cardEra(c) === 0), 'Auto-Fill Upper Deck: ' + af.filter(c => cardEra(c)).map(c => c.name).join(', '));
+        // Partner: Kill Command im Deck → Master of the Hunt gilt als passend
+        if (typeof COACH_DATA !== 'undefined') assert(coachSyn(coachData('Hunter'), 'Master of the Hunt', { 'Kill Command': 4 }).v > 0.3, 'Partner Kill Command → Master of the Hunt');
+        // Eine Cryptozoic-Karte im Deck → auch Cryptozoic, nie Fan-Sets
+        const cz = legal(hunter).find(c => cardEra(c) === 1 && c.type === 'Ally');
+        const mix = [...ud.slice(0, 56), ...Array(4).fill(cz.id)];
+        assert(coachEraMax(hunter.id, mix) === 1, 'Epoche mit Cryptozoic-Karte');
+        recs = recsOf(hunter.id, mix);
+        assert(recs.every(c => cardEra(c) <= 1), 'Fan-Karte vorgeschlagen: ' + recs.filter(c => cardEra(c) > 1).map(c => c.name).join(', '));
+        const fan = Object.values(CARDS).find(c => !c.isToken && c.type !== 'Hero' && cardEra(c) === 2 && coachLegal(c, hunter));
+        if (fan) assert(recsOf(hunter.id, [...mix.slice(0, 56), ...Array(4).fill(fan.id)]).every(c => cardEra(c) <= 1), 'Fan-Karte im Deck → trotzdem keine Fan-Vorschläge');
+        // Grundlagen: 20 Quests → keine Quest-Vorschläge; zwei Locations → keine dritte
+        const qs = pool0.filter(c => c.type === 'Quest').slice(0, 5);
+        const manyQ = [...qs.flatMap(c => Array(4).fill(c.id)), ...ud.filter(id => CARDS[id].type !== 'Quest')].slice(0, 60);
+        assert(!recsOf(hunter.id, manyQ).some(c => c.type === 'Quest'), 'Quest-Vorschlag trotz zu vieler Quests');
+        const locs = legal(hunter).filter(c => c.type === 'Location' && cardEra(c) <= 1).slice(0, 2);
+        // Locations zählen wie Quests als Ressourcen und nicht zur Kurve (CR 306.1; Nutzer 18.12.2026: 10 Quests + 3 Locations)
+        const loc = legal(hunter).find(c => c.type === 'Location' && cardEra(c) <= 1), qd = q0.slice(0, 3).flatMap(c => Array(4).fill(c.id)).slice(0, 10);
+        if (loc) {
+            const ld = [...qd, ...Array(3).fill(loc.id), ...Array.from({ length: 47 }, (_, i) => { const nr = ud.filter(id => !coachIsRes(CARDS[id])); return nr[i % nr.length]; })];
+            const LS = coachStats(hunter, ld);
+            assert(ld.length === 60 && LS.res.length === 13 && LS.nonQ.length === 47, 'Ressourcen: ' + LS.res.length);
+            assert(/10 quests \+ 3 locations/.test(coachAnalyze(hunter.id, ld).basics.find(b => b.k === 'quests').text), 'Ampel nennt Quests + Locations');
+        }
+        // Quest-Ziel ≈ 4 · Ø + 2 (8–18) und Quest-Wert: Karte für 0 > für 3 (reports/sim/basics_analyse.md, Nutzer 18.12.2026)
+        assert(coachQTarget(2) === 10 && coachQTarget(3) === 14 && coachQTarget(0.5) === 8 && coachQTarget(5) === 18, 'Quest-Ziel');
+        assert(coachQuestValue(coachByName('Into the Maw of Madness')) > coachQuestValue(coachByName('Your Fortune Awaits You')), 'Quest-Wert');
+        if (locs.length === 2) assert(!recsOf(hunter.id, [...mix.slice(0, 56), ...locs.flatMap(c => Array(2).fill(c.id))]).some(c => c.type === 'Location'), 'dritte Location vorgeschlagen');
+    });
+    test(435, 'Engine-Schleifen aus dem Kurven-Test (basicsim): Overpower – gegnerische Rüstung kann sich im Zug des Warriors nicht erschöpfen, wird nicht angeboten, armorAsk fragt nicht endlos (CR 103.2); Arcanist Renaan + Netherbreath Spellblade fragen beim selben Ziehen je nur einmal (CR 716.1e)', () => {
+        const ce0 = console.error; let loops = 0; console.error = (...m) => { if (/Engine-Schleife/.test(String(m[0]))) loops++; else ce0(...m); };
+        try {
+            // Overpower (Spieler 1 am Zug): Rüstung von Spieler 2 bleibt bereit, der Schaden geht voll durch
+            const s = fresh(); s.real = false; s.humans = []; put(s, 1, 10079);
+            const arm = put(s, 2, Object.values(CARDS).find(c => c.type === 'Armor' && !c.text && !c.isToken && (c.def || 0) >= 2).id), h = P(s, 2).hero, d0 = h.damage || 0;
+            assert(cantExhaust(s, arm), 'Overpower: gegnerische Rüstung gilt nicht als „can\'t exhaust“');
+            heroDmg(s, 1, h.uid, 3, 'Fire'); process(s); for (let i = 0; i < 20 && s.pending; i++) autoResolve(s);
+            assert(!loops && !arm.exhausted && (h.damage || 0) - d0 === 3, `Overpower: Schleifen ${loops}, Rüstung erschöpft ${!!arm.exhausted}, Schaden ${(h.damage || 0) - d0}`);
+            s.activePlayer = 2; heroDmg(s, 1, h.uid, 3, 'Fire'); process(s); for (let i = 0; i < 20 && s.pending; i++) autoResolve(s);
+            assert(arm.exhausted && (h.damage || 0) - d0 < 6, 'Im eigenen Zug benutzt Spieler 2 die Rüstung nicht');
+            // Renaan + Spellblade (Spieler 2 nicht am Zug, CPU zieht normal): genau eine Karte, keine Schleife
+            const r = fresh(); r.real = false; r.humans = []; put(r, 2, 6185); put(r, 2, 11240); const p = P(r, 2), h0 = p.hand.length, k0 = p.deck.length;
+            drawCards(r, p, 1); process(r); for (let i = 0; i < 20 && r.pending; i++) autoResolve(r);
+            assert(!loops && p.hand.length === h0 + 1 && p.deck.length === k0 - 1, `Renaan + Spellblade: Schleifen ${loops}, Hand +${p.hand.length - h0}, Deck −${k0 - p.deck.length}`);
+        } finally { console.error = ce0; }
     });
     test(405, 'Set mists: Brann legt eine Quest von oben offen als Ressource, Lorewalker Cho bezahlt Quests mit Allies, Crimson Cloud Serpent macht die erste Quest billiger und den Helden zum Zahler', () => {
         const q = Object.values(CARDS).find(c => c.type === 'Quest' && !CARD_ISSUES[c.id] && (c.questCost || 0) >= 2 && !(FX[c.id] || {}).questSelfLess && !(FX[c.id] || {}).questCond).id;

@@ -80,6 +80,8 @@ function deepCopy(v) {
 function cloneState(s) {
     const c = deepCopy({ ...s, _undo: null, fxq: null });
     c.real = false; c.humans = []; c.look = true;   // Vorausschau: in Kopien antwortet niemand in Prioritätsfenstern
+    // Während einer CPU-Entscheidung (AI_VIEW, ai.js aiFairRun): verdeckte Karten der Gegner durch eine Stichprobe ersetzen
+    if (typeof AI_VIEW !== 'undefined' && AI_VIEW && !s._fair && typeof aiDeterminize === 'function') aiDeterminize(c, AI_VIEW.pid, AI_VIEW.seed);
     // Einzige Mehrfach-Referenz: Imp Mistress Noali (Set 6) – verdeckte Ressource und Imp-Ally sind dasselbe Objekt. Die
     // Tiefenkopie macht daraus zwei; ohne Neuverknüpfung entfernte der Zustandsabgleich die Imps in jeder Vorausschau
     for (const p of allPl(c)) for (const a of p.allies) if (a.allyRes6) { const r = p.resources.find(x => x.card.uid === a.uid); if (r) r.card = a; }

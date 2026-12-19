@@ -9,7 +9,7 @@ const optSet = (k, v) => { try { if (v === null) localStorage.removeItem(k); els
 const optGet = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } };
 // CPU-Stärke (früher Auswahlfeld im Menü rechts): Ork (easy) · Normal · Schlau (hard, Standard) – Werte bleiben easy/normal/hard
 const DIFF_KEY = 'wow_tcg_difficulty';
-function cpuDifficulty() { const d = optGet(DIFF_KEY, 'hard'); return ['easy', 'normal', 'hard'].includes(d) ? d : 'hard'; }
+function cpuDifficulty() { const d = optGet(DIFF_KEY, 'hard'); return ['easy', 'normal', 'hard', 'expert'].includes(d) ? d : 'hard'; }
 // Bildschirm während einer Partie anlassen (main.js wakeUpdate); Standard an
 const WAKE_KEY = 'wow_tcg_wake';
 const wakeOn = () => optGet(WAKE_KEY, '1') !== '0';
@@ -56,8 +56,8 @@ function optItems() {
     const imgQ3 = [['small', tr('Klein')], ['norm', tr('Normal')], ...(qBig ? [['big', tr('Hoch')]] : [])].map(([v, t]) => [v, t, !av.q[v] && notInst]);
     return [
         // ---------------------------------------------------------------- Spiel
-        { tab: 'game', label: tr('CPU-Stärke'), desc: tr('Ork: Die CPU haut einfach drauf – sie wählt blind unter den möglichen Zügen. Normal rechnet mehrere Züge voraus. Schlau rechnet weiter voraus, prüft mehr Gegenzüge und denkt länger nach.'),
-          seg: [['easy', tr('Ork')], ['normal', tr('Normal')], ['hard', tr('Schlau')]], get: cpuDifficulty, set: v => optSet(DIFF_KEY, v) },
+        { tab: 'game', label: tr('CPU-Stärke'), desc: tr('Ork: Die CPU haut einfach drauf – sie wählt blind unter den möglichen Zügen. Normal rechnet mehrere Züge voraus. Schlau rechnet weiter voraus, prüft mehr Gegenzüge und denkt länger nach. Meister ist die härteste Stufe: Sie spielt immer den stärksten Zug, den sie findet, und wählt ihre Starthand besonders genau.'),
+          seg: [['easy', tr('Ork')], ['normal', tr('Normal')], ['hard', tr('Schlau')], ['expert', tr('Meister')]], get: cpuDifficulty, set: v => optSet(DIFF_KEY, v) },
         { tab: 'game', label: tr('CPU-Tempo'), desc: tr('Pausen zwischen den Aktionen der CPU. Schnell: etwa ein Drittel so lang. Ein Tipp auf eine freie Stelle des Spielfelds überspringt die Pausen des laufenden CPU-Zugs.'),
           seg: [['normal', tr('Normal')], ['fast', tr('Schnell')]], get: cpuSpeed, set: v => optSet(CPU_SPEED_KEY, v) },
         { tab: 'game', label: tr('Zug automatisch beenden'), desc: tr('Beendet deinen Zug von selbst, sobald du nichts mehr tun kannst.'),

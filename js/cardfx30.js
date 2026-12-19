@@ -139,7 +139,12 @@ FX[29108] = {};
 CARD_ISSUES[29108] = 'Voodoo Figurine: Der Kartentyp „Equipment Ally“ (dauerhaft zugleich Ausrüstung und Ally) steht nicht in den Comprehensive Rules v7.4 und wird von der Engine nicht unterstützt.';
 // Ring of the Boy Emperor: kommt er ins Spiel, eine andere Fähigkeit, einen Ally oder Ausrüstung benennen; zu deinem Zugbeginn mit der benannten Karte destiny counter; [Activate], fünf Zähler entfernen >>> Ziel-Held zerstören
 FX[29109] = { enter: (s, c, pid) => trig(s, { id: 29109, k: 'name', a: { pid, uid: c.uid } }), on: onStart30(29109),
-    k: { name: (s, a) => ask(s, { pid: a.pid, prompt: tr('Ring of the Boy Emperor: Karte benennen'), src: 'Ring of the Boy Emperor', opts: nameOptions(s, a.pid, c => (c.type === 'Ability' || isAllyCard(c) || isEquip(c)) && c.name !== 'Ring of the Boy Emperor'), k: '29109:set', a }),
+    // KI: eine eigene Karte benennen – am besten eine, die sie schon kontrolliert (Ausrüstung bleibt am ehesten liegen), sonst eine
+    // bleibende Karte aus Deck/Hand (Ally, Ausrüstung, Ongoing-Fähigkeit). Die Vorgabe von nameOptions zielt auf bekannte Gegnerkarten.
+    k: { name: (s, a) => { const p = me(s, a.pid), ctrl = new Set([...alliesOf(p), ...p.hero.weapons, ...p.hero.armors, ...(p.ongoing || [])].filter(x => ctrlOf(s, x) === a.pid).map(x => x.name)), own = {};
+            [...p.deck.map(id => CARDS[id]), ...p.hand].forEach(c => { if (c && (isAllyCard(c) || isEquip(c) || c.type === 'Ability' && c.ongoing)) own[c.name] = (own[c.name] || 0) + 1; });
+            return ask(s, { pid: a.pid, prompt: tr('Ring of the Boy Emperor: Karte benennen'), src: 'Ring of the Boy Emperor', opts: nameOptions(s, a.pid, c => (c.type === 'Ability' || isAllyCard(c) || isEquip(c)) && c.name !== 'Ring of the Boy Emperor',
+                c => ctrl.has(c.name) ? 10 + (isEquip(c) ? 3 : 0) : own[c.name] ? 2 + own[c.name] * 0.5 : 0), k: '29109:set', a }); },
         set: (s, a, v) => { const c = findCharacter(s, a.uid); if (c && v) { c.named30 = v; L(s, tr`Ring of the Boy Emperor: ${v} benannt.`, '', a.pid); } },
         sot: (s, a) => { const c = findCharacter(s, a.uid), p = me(s, a.pid); if (!c || !c.named30) return; if ([...alliesOf(p), ...p.hero.weapons, ...p.hero.armors, ...(p.ongoing || [])].some(x => x.name === c.named30 && ctrlOf(s, x) === a.pid)) addCounter(s, c, 'destiny', 1); } },
     powers: [actPow('boy', tr('Fünf Zähler entfernen: Ziel-Held zerstören'), { canUse: (s, pid, src) => ((src.counters || {}).destiny || 0) >= 5 || tr('Weniger als fünf destiny counters'), selfCost: (s, it, src) => removeCounter(s, src, 'destiny', 5),

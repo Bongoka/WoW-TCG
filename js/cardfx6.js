@@ -820,7 +820,9 @@ FX[4310].k = { back: (s, a) => { let n = 0; a.uids.forEach(u => { const c = find
 FX[4311] = { reward: (s, pid) => { if (!me(s, pid).resources.some(r => !r.exhausted)) drawCards(s, me(s, pid), 1); } };
 FX[4312] = { reward: (s) => allPl(s).forEach(p => { if (gyLocked(s, p.id) || !p.graveyard.length) return; p.graveyard.splice(0).forEach(c => p.deck.push(deckId(c))); shuffleInPlace(p); }) };
 FX[4313] = { questCond: myTurnQ, reward: (s, pid) => mustPick(s, pid, tr('The Root of All Evil: Quest verdeckt umdrehen'), 'The Root of All Evil', allPl(s).flatMap(p => p.resources).filter(r => r.faceUp && r.card.type === 'Quest').map(r => r.card.uid), '4313:do', { pid }, u => (locate(s, u) || {}).pid === pid ? -3 : 3),
-    k: { do: (s, a, v) => { const l = locate(s, v); if (l && l.zone === 'resource') l.res.faceUp = false; } } };
+    k: { do: (s, a, v) => { const l = locate(s, v); if (l && l.zone === 'resource') l.res.faceUp = false; } },
+    // KI: nur mit einer offenen Quest beim Gegner – sonst müsste sie eine eigene umdrehen (Meta-Deck-Simulation 18.12.2026: nie abgeschlossen)
+    aiQuestSkip: (s, pid) => !foePids(s, pid).some(o => getPlayer(s, o).resources.some(r => r.faceUp && r.card.type === 'Quest')) };
 FX[4314] = { questExtra: (s, pid) => { putDamage(s, heroOf(s, pid), 3); q(s, { op: 'call', k: 'E:questPay', a: {} }); }, reward: Qd(1) };
 FX[4315] = { reward: (s, pid) => { const p = me(s, pid); const ab = (p.ongoing || []).length > 0, al = p.allies.some(a => a.type === 'Ally'), eq = p.hero.weapons.length + p.hero.armors.length > 0;
     if (ab && al && eq) drawCards(s, p, 2); else if (ab || al || eq) drawCards(s, p, 1); } };

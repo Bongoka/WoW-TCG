@@ -331,8 +331,11 @@ function initGame(seedPlayerDeck = null, seedOppDeck = null, ctl = null, mode = 
     if (watch) G.spectate = true;
     UI.reset(); UI.handOrder = null;                                                     // neue Partie: Hand in Ziehreihenfolge
     dealOpeningHands(G);
-    if (!hot && aiWantsMulligan(G, 2)) doMulligan(G, 2);
-    if (watch && aiWantsMulligan(G, 1)) doMulligan(G, 1);
+    cpuSetOmni(G);
+    if (!hot) aiMulligan(G, 2, mulliganMode());                                        // CPU: dieselbe Mulligan-Art wie der Mensch
+    if (watch) aiMulligan(G, 1, mulliganMode());
+    // Combo-Labor (ai.js aiComboLabApply): die CPU prüft ihre Deckliste im Hintergrund-Thread, während der Mensch über den Mulligan nachdenkt
+    if (!hot && cpuWorkerUsable()) for (const pid of watch ? [1, 2] : [2]) cpuWorkerCall(G, { pid, prep: true }, () => null).catch(() => {});
     refreshDisplay(G);
     resetBanter();
     const startPlay = () => {
@@ -539,11 +542,16 @@ function skipCpuPauses() { if (!_cpuRunning || CPU_SKIP.on) return; CPU_SKIP.on 
 // CPU-Entscheidung: im Hintergrund (js/aiworker.js), damit die Seite nicht einfriert. Geht kein Worker
 // (z. B. index.html direkt von der Festplatte geöffnet) oder antwortet er nicht, rechnet das Spiel wie bisher selbst.
 const CPU_WORKER = { w: null, broken: false, seq: 0, wait: new Map() };
+// Stufe Meister: die CPU-Spieler sehen alles (ai.js aiOmni) – vor jeder Entscheidung neu, falls die Stufe im Spiel geändert wurde
+// aiDda: Spannungs-Regelung (ai.js aiEaseOff) nur in Partien gegen Menschen – nie in Simulationen oder CPU gegen CPU
+function cpuSetOmni(s) { const ex = typeof cpuDifficulty === 'function' && cpuDifficulty() === 'expert'; s.aiOmni = ex ? { 1: !isHuman(s, 1), 2: !isHuman(s, 2) } : null; s.aiDda = !ex && !!(s.humans && s.humans.length) && !s.spectate; }
 function cpuDecide(s, pid, difficulty) {
+    cpuSetOmni(s);
     return cpuWorkerCall(s, { pid, difficulty }, () => searchBestAction(s, pid, difficulty) || (AI_LAST_PASS ? { action: null, alts: AI_LAST_PASS } : null));
 }
 // Antwort-Vorausschau einer CPU (s.pending 'think', engine.js priorityStep) im Worker: [{a, gain}] oder []
 function cpuRespond(s, pid) {
+    cpuSetOmni(s);
     const st = () => { const c = deepCopy({ ...s, _undo: null, fxq: null }); c.pending = null; return c; };   // Zustand vor dem Anhalten, Menschen bleiben (wie im Hauptthread)
     return cpuWorkerCall(s, { pid, respond: true, state: st() }, () => { const c = st(); c.real = false; const o = respondOptions(c, pid)[0]; return o ? [o] : []; });
 }
@@ -569,6 +577,7 @@ function cpuWorkerCall(s, msg, sync) {
 }
 // Offene Antwort-Vorausschauen (s.pending 'think') der Reihe nach im Hintergrund rechnen, dann läuft die Partie dort weiter, wo
 // priorityStep angehalten hat (respondDecide, process). Rückgängig: die eigene Aktion davor wird erst danach eingeordnet (UNDO.deferred).
+const CPU_MIN_THINK = 700;   // ms: kürzeste sichtbare Bedenkzeit je CPU-Aktion (echte Rechenzeit zählt mit)
 const CPU_THINK = { busy: null };
 function cpuThink() { return CPU_THINK.busy || (CPU_THINK.busy = cpuThinkRun()); }
 async function cpuThinkRun() {
@@ -627,13 +636,16 @@ async function driveCpu() {
             if (turnOf !== G.turn) { turnOf = G.turn; steps = 0; announced = false; rush = false; }
             if (!announced) { announced = true; CPU_SKIP.on = false; showTurnBanner(G.raid ? tr`${getPlayer(G, pid).hero.name} ist am Zug!` : G.spectate ? tr`Spieler ${pid} ist am Zug!` : tr("CPU ist am Zug!")); UI.busy = true; render(); await cpuSleep(700); if (pid === 2) cpuSay('turn', 0.35); }
             updateCpuStatus(true, tr("CPU analysiert..."));
-            if (!rush) await cpuSleep(250);
-            // Ab und zu eine Denkpause mit Sprechblase (nicht mitten in einer Angriffswelle)
-            if (!rush && steps > 0 && cpuSpeed() === 'normal' && !CPU_SKIP.on && Math.random() < 0.25 && pid === 2) { cpuSay('think'); await cpuSleep(900 + Math.random() * 900); }
+            // Keine künstliche Denkpause mehr: die echte Rechenzeit zählt. Rechnet die CPU länger (ab 0,9 s), zeigt sie die Denk-Sprechblase;
+            // war sie schneller als CPU_MIN_THINK, wartet sie den Rest (sonst wirken Züge sofort und mechanisch)
+            const tThink = performance.now();
+            const bubble = !rush && steps > 0 && cpuSpeed() === 'normal' && !CPU_SKIP.on && pid === 2 ? setTimeout(() => cpuSay('think'), 900) : null;
             const g0 = G;
             const tutA = typeof TUT !== 'undefined' && TUT.active ? tutCpuAction(G) : undefined;   // Tutorial: festes Drehbuch statt KI
             const dec = tutA !== undefined ? (tutA ? { action: tutA, reason: tutA.type === 'PLACE_RESOURCE' ? tr('Ressource') : G.p2.hand[tutA.handIdx].name } : null)
                 : steps < 25 ? await cpuDecide(G, pid, cpuDifficulty()) : null;
+            clearTimeout(bubble);
+            if (!rush) { const left = (steps > 0 ? CPU_MIN_THINK : 250) - (performance.now() - tThink); if (left > 0) await cpuSleep(left); }
             if (G !== g0 || G.gameOver) break;                                              // inzwischen neues Spiel / Spiel vorbei
             if (!dec || !dec.action) {
                 updateCpuStatus(true, tr("CPU beendet Zug."));
@@ -850,6 +862,7 @@ function bootGame() {
     document.getElementById("btn-zoom-tune").onclick = openZoomTune;
     document.getElementById("btn-fx-test").onclick = () => { if (typeof mmHide === 'function') mmHide(); loadFxTest(); };
     document.getElementById("btn-prompt-test").onclick = () => loadPromptTest(0);
+    document.getElementById("btn-compact-test").onclick = () => loadCompactTest();
     document.getElementById("btn-card-test").onclick = () => loadCardTest();
     document.getElementById("btn-death-test").onclick = () => { if (typeof mmHide === 'function') mmHide(); loadDeathTest(); };
     const spawnInput = document.getElementById("dbg-spawn-name");
@@ -874,6 +887,23 @@ function bootGame() {
     document.getElementById("btn-simulate-tourney").onclick = () => {
         const n0 = tourneySimDecks().filter(simDeckOk).length;
         uiAskNumber(tr('Turnierdeck-Simulation'), tr`Wie viele Spiele pro Deck-Paar? (${n0} Decks = ${n0 * n0} Paarungen; Standard: 1)`, 1, 1, n => simRun(() => runTourneySimulation(n)));
+    };
+    document.getElementById("btn-simulate-meta").onclick = () => {
+        const n0 = metaSimDecks().length;
+        if (n0 < 2) { showToast(tr('Keine spielbaren Meta-Decks gefunden.'), false, 3000); return; }
+        uiAskNumber(tr('Meta-Deck-Simulation'), tr`Wie viele Spiele pro Deck-Paar? (${n0} Decks = ${n0 * n0} Paarungen; Standard: 1)`, 1, 1, n => simRun(() => runMetaSimulation(n)));
+    };
+    const comboBtn = document.getElementById("btn-combo-test");
+    if (comboBtn) comboBtn.onclick = () => {
+        const { combo, ctrl } = comboTestDecks();
+        if (!combo.length) { showToast(tr('Kein Deck mit Combo-Profil gefunden.'), false, 3000); return; }
+        const ask = () => uiAskNumber(tr('Combo-CPU-Test'), tr`Wie viele Partien je Deck? (${combo.length} Combo-Decks + ${ctrl.length} zur Kontrolle; neue gegen alte CPU, Sitz wechselt; Standard: 10)`, 10, 2, n => simRun(() => runComboCpuTest(n)));
+        const last = comboTestLoad();   // letztes Ergebnis (gespeichert in runComboCpuTest)
+        if (!last || SIM_STOP.running) { ask(); return; }
+        openDecisionModal(tr('Combo-CPU-Test'), esc(tr`Letzter Lauf: ${last.done} von ${last.planned} Spielen, ${new Date(last.date).toLocaleString(LANG === 'de' ? 'de-DE' : 'en-GB')}.`), [
+            { label: tr('Letztes Ergebnis ansehen'), cls: 'success', action: () => comboTestShow(last) },
+            { label: tr('Neu starten'), action: ask },
+            { label: tr('Abbrechen'), action: () => {} }]);
     };
     const allBtn = document.getElementById("btn-simulate-alldecks");
     if (allBtn) allBtn.onclick = () => {

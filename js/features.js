@@ -21,11 +21,14 @@ let currentDeckBuilder = { id: null, heroId: null, name: '', cards: [], side: []
 const DBF = { type: 'All', cost: 'all', cls: null, neutralAb: true, neutralKey: undefined, ctx: {} };
 // Sammlung (Abschnitt SAMMLUNG unten): on = Deck-Builder zeigt die Sammlung statt des Decks; own = Besitz-Filter im Pool
 const DBC = { on: false, own: 'all', cards: null, auto: false, deckF: null, collF: null };   // deckF/collF: gemerkte Filter je Modus
-// "Show neutral abilities": automatisch an ohne Klasse/Held, automatisch aus mit Klasse/Held; ein Klick auf den
-// Schalter gilt, bis sich Klasse bzw. Held wieder ändern
+// Tisch-Ansicht (Test, ⋯-Menü): Deck als Kartenstapel unten statt als Liste rechts; src = angetippte Kachel für den Flug zum Stapel
+const DB_TABLE = { on: false, src: null };
+const DB_COARSE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;   // Touch-Gerät: kein Ziehen
+// "Show neutral abilities": standardmäßig an (aus versteckte zu viele brauchbare Karten, Nutzer 19.12.2026); ein Klick auf den
+// Schalter gilt, bis sich Klasse bzw. Held wieder ändern – dann ist er wieder an
 function dbNeutralSync() {
     const hero = DBC.on ? null : dbHero(), key = hero ? 'h' + hero.id : DBF.cls || '';
-    if (DBF.neutralKey !== key) { DBF.neutralKey = key; DBF.neutralAb = !key; }
+    if (DBF.neutralKey !== key) { DBF.neutralKey = key; DBF.neutralAb = true; }
     const t = document.getElementById('db-neutral-ab'); if (t) t.checked = DBF.neutralAb;
 }
 const DB_CLASSES = ['Druid', 'Hunter', 'Mage', 'Paladin', 'Priest', 'Rogue', 'Shaman', 'Warlock', 'Warrior', 'Death Knight'];
@@ -61,7 +64,7 @@ function deckDedup(list) {
     const older = (a, b) => born(a) - born(b) || (String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0);
     const keep = new Map();                                                                 // Signatur → behaltenes Deck
     for (const d of list) {
-        if (!d || !d.id || !Array.isArray(d.cards) || String(d.id).startsWith('custom_tourney_')) continue;
+        if (!d || !d.id || !Array.isArray(d.cards) || /^custom_(tourney|meta)_/.test(String(d.id))) continue;
         const k = deckSig(d), o = keep.get(k);
         if (!o) keep.set(k, d); else if (older(d, o) < 0) { gone.set(o.id, d); keep.set(k, d); } else gone.set(d.id, o);
     }
@@ -197,8 +200,15 @@ function dbCtxSet(k, v) {
 }
 
 // Öffnen: leer, mit einem bestehenden Deck (bearbeiten) oder als Kopie eines Start-Decks
+// DB_RET: wohin „Schließen“ zurückführt – 'ov' = Deck-Übersicht (von dort geöffnet), sonst dorthin, wo man war.
+// DO_TO_DB setzt die Übersicht kurz vor dem Öffnen; ein Wechsel innerhalb des offenen Builders (Neu, Laden) behält das Ziel.
+let DB_RET = null, DO_TO_DB = false;
 function openDeckBuilder(deck = null, asCopy = false) {
-    document.getElementById("deck-builder-modal").style.display = "flex";
+    const modal = document.getElementById("deck-builder-modal");
+    if (modal.style.display !== 'flex') DB_RET = DO_TO_DB ? 'ov' : null;
+    DO_TO_DB = false;
+    modal.style.display = "flex";
+    dbLayoutApply();
     collSetMode(false, true);
     // Neues Deck: weder Klasse noch Held gewählt – alle Karten sichtbar
     if (deck) currentDeckBuilder = { id: asCopy ? null : deck.id, heroId: deck.hero, name: asCopy ? tr`${deck.name} (Kopie)` : deck.name, cards: [...deck.cards], side: [...new Set(deck.side || [])] };
@@ -237,6 +247,17 @@ function renderDBHero() {
         card.appendChild(n); slot.appendChild(card);
     } else slot.innerHTML = tr('<div class="db-hs-card empty">Held</div><div class="db-hs-info"><b>Held wählen</b><span class="db-hs-hint">Klicken: alle Helden mit Bild.<br>Der Held legt Klasse, Fraktion und Talent fest.</span></div>');
     slot.onclick = () => openDBHeroPicker(!!DBF.cls);
+    document.getElementById('db-hero-row').classList.toggle('nohero', !h);
+    // Tisch-Ansicht: großes Heldenbild im Hintergrund (normale Karte, nicht Extended Art – der Ausschnitt zeigt den Helden)
+    const bg = document.getElementById('db-hero-bg');
+    if (bg) bg.style.backgroundImage = h ? getImageCandidates(h.id, 'full').filter(u => !/\(EA\)\./.test(u)).slice(0, 3).map(u => `url("${u}")`).join(', ') : '';
+    dbSpecSync();
+}
+// Talent neben dem Helden: das des Helden oder – bei Helden ohne Talent – die Richtung der Talentkarten im Deck (CR 100.2c)
+function dbSpecSync() {
+    const el = document.getElementById('db-spec'); if (!el) return;
+    const h = dbHero(), sp = h ? h.talent || dbDeckSpec(h) : null;
+    el.textContent = sp || ''; el.style.display = sp ? '' : 'none';
 }
 // Auswahl aller Helden mit Bildern. Filterleiste oben: Klasse (Icons), Talent (nur bei gewählter Klasse), Fraktion (Allianz/Horde)
 // und Suche (Name, Talent, Kartentext) – das Raster passt sich sofort an. Beim Öffnen gilt der Klassenfilter des Deck-Builders.
@@ -315,6 +336,29 @@ function renderDBHeroGrid() {
         t.onclick = () => { currentDeckBuilder.heroId = h.id; DBF.cls = h.class; closeDBHeroPicker(); renderDBAll(); };
         grid.appendChild(t);
     });
+    dbImgQueue(grid, [...grid.querySelectorAll('img.card-image-layer')]);
+}
+// Bilder einer langen Liste (Heldenwahl) nach Nähe zum Sichtbereich laden statt alle auf einmal von oben nach unten:
+// höchstens 8 gleichzeitig, das nächste ist jeweils das gerade nächstgelegene – beim Scrollen sind die Reihen so schon da.
+// Fertige Bilder werden vorab dekodiert. Neues Zeichnen der Liste beendet die alte Schlange.
+function dbImgQueue(box, imgs) {
+    const tok = box._iq = (box._iq || 0) + 1;
+    const pend = imgs.filter(i => !(i.complete && i.naturalWidth) && i.getAttribute('src')).map(i => { const s = i.getAttribute('src'); i.removeAttribute('src'); return { i, s, y: null }; });
+    let active = 0;
+    const run = () => {
+        if (box._iq !== tok || !box.clientHeight) { if (box._iq === tok) setTimeout(run, 100); return; }   // noch unsichtbar: gleich nochmal
+        const c = box.scrollTop + box.clientHeight / 2;
+        while (active < 8 && pend.length) {
+            let bi = 0, bd = Infinity;
+            const top = box.getBoundingClientRect().top - box.scrollTop;
+            pend.forEach((p, k) => { if (p.y === null) p.y = p.i.getBoundingClientRect().top - top; const d = Math.abs(p.y - c); if (d < bd) { bd = d; bi = k; } });
+            const p = pend.splice(bi, 1)[0]; active++;
+            let fin = false; const done = () => { if (fin) return; fin = true; active--; if (p.i.complete && p.i.naturalWidth) p.i.decode().catch(() => {}); run(); };
+            p.i.addEventListener('load', done, { once: true }); p.i.addEventListener('error', done, { once: true });
+            p.i.src = p.s;
+        }
+    };
+    requestAnimationFrame(run);
 }
 function closeDBHeroPicker() { document.getElementById('db-hero-picker').style.display = 'none'; }
 document.getElementById('db-hp-close').onclick = closeDBHeroPicker;
@@ -365,21 +409,76 @@ function renderDBPool() {
         : sort === 'name' ? a.name.localeCompare(b.name) : sort === 'type' ? (typeIdx(a) - typeIdx(b) || (a.cost || 0) - (b.cost || 0) || a.name.localeCompare(b.name))
         : ((a.type === 'Quest' || a.type === 'Location' ? 99 : a.cost || 0) - (b.type === 'Quest' || b.type === 'Location' ? 99 : b.cost || 0) || a.name.localeCompare(b.name)));
     document.getElementById("db-pool-count").textContent = tr`${list.length} Karten`;
-    // Nicht alle Karten auf einmal zeichnen: erst DB_POOL_BATCH, weitere, sobald das Ende der Liste näher als
-    // anderthalb Bildschirmhöhen kommt – das Nachladen passiert vor dem Hinsehen
-    DB_POOL.list = list; DB_POOL.shown = 0; poolBox.scrollTop = 0;
+    // Virtuelle Liste: nur die sichtbaren Reihen (plus eine Bildschirmhöhe davor/danach) liegen im DOM, Platzhalter
+    // oben/unten halten die volle Höhe – der Scrollbalken stimmt von Anfang an, Bilder außerhalb werden freigegeben
+    DB_POOL.tiles.forEach(t => dbTileImg(t, null));   // alte Liste: offene Downloads beenden
+    DB_POOL.list = list; DB_POOL.tiles.clear(); DB_POOL.from = DB_POOL.to = 0; DB_POOL.fast = false; poolBox.scrollTop = DB_POOL.lastSt = 0;   // Rücksprung nach oben ist kein Sprung
     collPoolCount();
-    const sentinel = document.createElement('div'); sentinel.className = 'db-pool-more';
-    poolBox.onscroll = () => { if (DB_POOL.shown < DB_POOL.list.length && poolBox.scrollTop + poolBox.clientHeight > poolBox.scrollHeight - poolBox.clientHeight * 1.5) dbPoolMore(poolBox, sentinel); };
-    dbPoolMore(poolBox, sentinel);
+    DB_POOL.top = document.createElement('div'); DB_POOL.bot = document.createElement('div');
+    DB_POOL.top.className = DB_POOL.bot.className = 'db-pool-pad';
+    poolBox.append(DB_POOL.top, DB_POOL.bot);
     dbPoolFx(poolBox);
+    dbPoolLayout(poolBox);
+    dbChipsRender();
 }
+// Aktive Filter als Chips unter der Suche (× nimmt einen weg). Die Klasse zählt nur ohne Held – mit Held folgt sie ihm.
+// ⊗ in der Suchleiste erscheint, sobald Text oder ein Filter gesetzt ist, und setzt beides zurück.
+function dbActiveFilters() {
+    const out = [], set = document.getElementById('db-set-filter');
+    const lbl = sel => { const b = document.querySelector(sel + ' button.on'); return b ? b.textContent : ''; };
+    if (!DBC.on && DBF.cls && !dbHero()) out.push({ l: DB_CLASS_DE[DBF.cls] || DBF.cls, off: () => { DBF.cls = null; } });
+    if (DBC.on && DBF.cls) out.push({ l: DB_CLASS_DE[DBF.cls] || DBF.cls, off: () => { DBF.cls = null; } });
+    if (DBF.type !== 'All') out.push({ l: lbl('#db-type-chips'), off: () => { DBF.type = 'All'; DBF.ctx = {}; } });
+    dbCtxShown().filter(f => DBF.ctx[f.k]).forEach(f => {
+        const v = DBF.ctx[f.k], ch = f.chips && f.chips.map(x => Array.isArray(x) ? x : [x, x]).find(x => x[0] === v);
+        out.push({ l: `${f.label} ${ch ? ch[1] : f.name ? f.name(v) : v}`, off: () => { delete DBF.ctx[f.k]; if (f.k === 'eq') DB_CTX.forEach(g => { if (g.eq) delete DBF.ctx[g.k]; }); } });
+    });
+    if (DBF.cost !== 'all') out.push({ l: tr`Kosten ${DBF.cost === '7' ? '7+' : DBF.cost}`, off: () => { DBF.cost = 'all'; } });
+    if (set.value !== 'all') out.push({ l: (set.selectedOptions[0] || {}).textContent.replace(/\s*\(\d+\)$/, ''), off: () => { set.value = 'all'; } });
+    return out;
+}
+function dbFilterUiSync() {
+    document.querySelectorAll('#db-type-chips button').forEach(x => x.classList.toggle('on', x.dataset.type === DBF.type));
+    document.querySelectorAll('#db-cost-chips button').forEach(x => x.classList.toggle('on', x.dataset.cost === DBF.cost));
+    if (window.dbFilterBadge) dbFilterBadge();
+}
+function dbChipsRender() {
+    const box = document.getElementById('db-fchips'); if (!box) return;
+    const fs = dbActiveFilters(); box.innerHTML = '';
+    fs.forEach(f => {
+        const c = document.createElement('button'); c.className = 'db-fchip'; c.title = tr('Filter entfernen');
+        c.innerHTML = `${esc(f.l)}<i>✕</i>`;
+        c.onclick = () => { f.off(); dbFilterUiSync(); renderDBAll(); };
+        box.appendChild(c);
+    });
+    box.classList.toggle('on', fs.length > 0);
+    const q = document.getElementById('db-search').value.trim();
+    document.getElementById('db-search-box').classList.toggle('active', !!q || fs.length > 0);
+    if (window.dbFilterBadge) dbFilterBadge();
+}
+document.getElementById('db-search-clear').onclick = () => {
+    document.getElementById('db-search').value = '';
+    dbActiveFilters().forEach(f => f.off());
+    dbFilterUiSync(); renderDBAll();
+    document.getElementById('db-search').focus();
+};
 // Pool-Optik: Hintergrund-Ebenen wandern beim Scrollen langsamer mit (Parallax), Karten neigen sich zur Maus (3D).
 // Beides rechnet nur, solange gescrollt bzw. die Maus bewegt wird – im Ruhezustand kein neues Bild (CLAUDE.md Regel 5).
 function dbPoolFx(poolBox) {
     if (poolBox._fx) return; poolBox._fx = 1;
     const pool = poolBox.closest('.db-pool'), far = pool?.querySelector('.db-bg-far'), near = pool?.querySelector('.db-bg-near');
-    let plxQ = 0;
+    let plxQ = 0, virtQ = 0;
+    // Sprung (Scrollbalken gezogen, mehr als 1,5 Bildschirmhöhen je Bild): nur die sichtbaren Kacheln ohne Bilder zeigen,
+    // alle offenen Bild-Ladevorgänge abbrechen. Steht die Liste 120 ms still, lädt das Ziel – sichtbare Karten zuerst.
+    let settleT = 0; DB_POOL.lastSt = poolBox.scrollTop;
+    poolBox.addEventListener('scroll', () => { if (!virtQ) virtQ = requestAnimationFrame(() => {
+        virtQ = 0; const d = Math.abs(poolBox.scrollTop - DB_POOL.lastSt); DB_POOL.lastSt = poolBox.scrollTop;
+        if (d > poolBox.clientHeight * 1.5 || DB_POOL.fast) {
+            if (d > poolBox.clientHeight * 1.5 || !DB_POOL.fast) { clearTimeout(settleT); settleT = setTimeout(() => { DB_POOL.fast = false; dbPoolScroll(poolBox, true); }, 120); }
+            DB_POOL.fast = true; dbPoolScroll(poolBox, true);
+        } else dbPoolScroll(poolBox);
+    }); }, { passive: true });
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => dbPoolLayout(poolBox)).observe(poolBox);   // Fenstergröße, Modal wird sichtbar
     poolBox.addEventListener('scroll', () => {
         if (plxQ || !far) return; plxQ = requestAnimationFrame(() => {
             plxQ = 0; const st = poolBox.scrollTop;
@@ -406,32 +505,94 @@ function dbPoolFx(poolBox) {
     poolBox.addEventListener('pointerleave', drop);
     poolBox.addEventListener('scroll', drop, { passive: true });
 }
-const DB_POOL = { list: [], shown: 0 };
-const DB_POOL_BATCH = 60;
-function dbPoolMore(poolBox, sentinel) {
-    const next = DB_POOL.list.slice(DB_POOL.shown, DB_POOL.shown + DB_POOL_BATCH); DB_POOL.shown += next.length;
-    const frag = document.createDocumentFragment();
-    next.forEach(card => {
-        const tile = document.createElement('div'); tile.className = 'db-tile'; tile.dataset.id = card.id;
+const DB_POOL = { list: [], tiles: new Map(), from: 0, to: 0, cols: 1, rowH: 0, gap: 0, padT: 0, top: null, bot: null, fast: false, imgT: 0 };
+// Bild einer Kachel steuern: prio 'high'/'low' lädt (falls noch nicht), null bricht einen laufenden Ladevorgang ab
+// (src entfernen beendet den Download; fertige Bilder bleiben, sie kosten nichts mehr)
+function dbTileImg(tile, prio) {
+    const img = tile._img || (tile._img = tile.querySelector('img.card-image-layer')); if (!img) return;
+    const src = img.getAttribute('src');
+    if (prio) { if (!src && tile._src) { img.fetchPriority = prio; img.addEventListener('load', () => img.decode().catch(() => {}), { once: true }); img.src = tile._src; } }   // vorab dekodieren: kein leeres Bild beim Hineinscrollen
+    else if (prio === null && src && !img.complete) { tile._src = src; img.removeAttribute('src'); }   // undefined = so lassen (Vorrat lädt weiter)
+}
+// Bilder im eingehängten Bereich: sichtbare sofort mit hoher Priorität, der Vorrat kurz danach nach Abstand sortiert
+// mit niedriger; beim Sprung (fast) lädt nichts und alles Offene wird abgebrochen
+function dbPoolImgs(poolBox) {
+    const { list, from, to, cols, rowH, gap, padT, tiles, fast } = DB_POOL, tileAt = i => tiles.get(list[i]?.id);
+    if (!rowH) { for (let i = from; i < to; i++) { const t = tileAt(i); if (t) dbTileImg(t, 'high'); } return; }
+    const step = rowH + gap, st = poolBox.scrollTop - padT, vh = poolBox.clientHeight;
+    const v0 = Math.max(from, Math.floor(st / step) * cols), v1 = Math.min(to, Math.ceil((st + vh) / step) * cols);
+    for (let i = from; i < to; i++) { const t = tileAt(i); if (t) dbTileImg(t, fast ? null : i >= v0 && i < v1 ? 'high' : undefined); }
+    if (fast || DB_POOL.imgT) return;
+    DB_POOL.imgT = setTimeout(() => {
+        DB_POOL.imgT = 0; if (DB_POOL.fast) return;
+        const { from, to } = DB_POOL, c = Math.max(0, Math.floor((poolBox.scrollTop - padT + vh / 2) / step) * cols), idx = [];
+        for (let i = from; i < to; i++) idx.push(i);
+        idx.sort((a, b) => Math.abs(a - c) - Math.abs(b - c)).forEach(i => { const t = tileAt(i); if (t) dbTileImg(t, 'low'); });
+    }, 150);
+}
+// Kachel für eine Karte (zwischengespeichert, solange die Liste gleich bleibt); Zähler wird beim Einhängen aufgefrischt
+function dbPoolTile(card) {
+    let tile = DB_POOL.tiles.get(card.id);
+    if (!tile) {
+        tile = document.createElement('div'); tile.className = 'db-tile'; tile.dataset.id = card.id;
         const node = createCardDOM({ ...card, uid: 'db_' + card.id }, false); node.classList.add('db-card');
         tile.appendChild(node);
         const badge = document.createElement('div'); badge.className = 'db-tile-count'; tile.appendChild(badge);
-        if (DBC.on) collTileBadge(tile, card); else {
-            const n = dbCount(card.id);
-            badge.className = 'db-tile-count' + (n ? ' has' : '') + (n >= dbMax(card) ? ' full' : '');
-            badge.textContent = n ? `${n}${card.unlimited ? '' : '/4'}` : '';
-        }
-        tile.onclick = (e) => { if (!DBC.on) dbAdd(card.id); else if (!e.target.closest('.db-coll-minus')) collAdd(card.id, e.shiftKey ? 4 : 1); };
+        tile.onclick = (e) => {
+            if (!DBC.on) { DB_TABLE.src = DB_TABLE.on ? tile : null; dbAdd(card.id); DB_TABLE.src = null; }
+            else if (!e.target.closest('.db-coll-minus')) collAdd(card.id, e.shiftKey ? 4 : 1);
+        };
+        // Maus: Karte aufs Deck ziehen (Tisch-Stapel oder Liste). Touch nicht – dort ist Gedrückthalten die Zoom-Karte
+        if (!DB_COARSE) tile.draggable = true;
+        tile.ondragstart = (e) => { if (DBC.on) { e.preventDefault(); return; } e.dataTransfer.setData('text/x-db-card', card.id); e.dataTransfer.effectAllowed = 'copy'; tile.classList.remove('tilt'); };
         // Rechtsklick entfernt; auf Touch ist Gedrückthalten die Zoom-Karte (renderer.js) – dort nichts entfernen
         tile.onpointerdown = (e) => { tile._touch = e.pointerType === 'touch'; };
         tile.oncontextmenu = (e) => { e.preventDefault(); if (!tile._touch) DBC.on ? collAdd(card.id, -1) : dbRemove(card.id); };
-        frag.appendChild(tile);
-    });
-    poolBox.insertBefore(frag, sentinel.parentNode === poolBox ? sentinel : null);
-    if (sentinel.parentNode !== poolBox) poolBox.appendChild(sentinel);
-    if (DB_POOL.shown >= DB_POOL.list.length) sentinel.remove();
-    // Liste noch kürzer als der sichtbare Bereich (großes Fenster): gleich weiter füllen
-    else if (poolBox.clientHeight && poolBox.scrollHeight <= poolBox.clientHeight * 2.5) setTimeout(() => dbPoolMore(poolBox, sentinel), 0);
+        dbTileImg(tile, null);   // Laden steuert dbPoolImgs (sichtbare zuerst)
+        DB_POOL.tiles.set(card.id, tile);
+        if (DB_POOL.tiles.size > 400) DB_POOL.tiles.delete(DB_POOL.tiles.keys().next().value);   // älteste freigeben (Speicher)
+    }
+    if (DBC.on) collTileBadge(tile, card); else {
+        const n = dbCount(card.id), badge = tile.querySelector('.db-tile-count');
+        badge.className = 'db-tile-count' + (n ? ' has' : '') + (n >= dbMax(card) ? ' full' : '');
+        badge.textContent = n ? `${n}${card.unlimited ? '' : '/4'}` : '';
+    }
+    return tile;
+}
+// Spalten und Reihenhöhe neu messen (neue Liste, Fenstergröße, Zoom), dann sichtbaren Ausschnitt zeichnen
+function dbPoolLayout(poolBox) {
+    poolBox = poolBox || document.getElementById('db-pool-cards'); if (!DB_POOL.top) return;
+    const cs = getComputedStyle(poolBox), cols = cs.gridTemplateColumns.split(' ').filter(x => x && x !== 'none').length;
+    DB_POOL.cols = Math.max(1, cols); DB_POOL.gap = parseFloat(cs.rowGap) || 0; DB_POOL.padT = parseFloat(cs.paddingTop) || 0;
+    if (!poolBox.clientHeight || !cols) { DB_POOL.rowH = 0; dbPoolRange(poolBox, 0, Math.min(DB_POOL.list.length, 60)); dbPoolImgs(poolBox); return; }   // unsichtbar: später neu messen
+    if (DB_POOL.to <= DB_POOL.from) dbPoolRange(poolBox, 0, Math.min(DB_POOL.list.length, DB_POOL.cols));   // eine Reihe zum Messen
+    const t = DB_POOL.top.nextElementSibling;
+    DB_POOL.rowH = t && t !== DB_POOL.bot ? t.offsetHeight : 0;
+    dbPoolScroll(poolBox, true);
+}
+// Mit Abstand: Erst wenn voraus weniger als eine Bildschirmhöhe (zurück eine halbe) eingehängt ist, wird der Ausschnitt neu
+// gesetzt – dann zwei Höhen voraus, eine zurück (mehr Kacheln im DOM machten kleine Kartengrößen ruckelig). Bilder laden so lange vor dem Hinsehen und fliegen erst weit weg wieder raus.
+function dbPoolScroll(poolBox, force) {
+    const { cols, rowH, gap, padT, list } = DB_POOL; if (!rowH) return;
+    const step = rowH + gap, vh = poolBox.clientHeight;
+    const st = Math.min(poolBox.scrollTop, Math.ceil(list.length / cols) * step - vh) - padT;   // nach Zoom kann scrollTop kurz hinter dem Ende liegen
+    const n = list.length, row = y => Math.max(0, Math.floor(y / step)) * cols;
+    if (DB_POOL.fast) dbPoolRange(poolBox, row(st), Math.min(n, row(st + vh) + cols));   // Sprung: nur was zu sehen ist
+    else if (force || DB_POOL.from > row(st - vh / 2) || DB_POOL.to < Math.min(n, row(st + 2 * vh) + cols))   // Vorrat knapp
+        dbPoolRange(poolBox, row(st - vh), Math.min(n, row(st + 3 * vh) + cols));
+    dbPoolImgs(poolBox);
+}
+// Kacheln [from, to) einhängen, alle anderen aushängen; Platzhalter auf die Höhe der fehlenden Reihen setzen
+function dbPoolRange(poolBox, from, to) {
+    const { list, top, bot, cols, rowH, gap } = DB_POOL;
+    if (from === DB_POOL.from && to === DB_POOL.to && top.nextElementSibling !== bot) return;
+    for (let i = DB_POOL.from; i < DB_POOL.to; i++) if (i < from || i >= to) { const t = DB_POOL.tiles.get(list[i]?.id); if (t) { dbTileImg(t, null); t.remove(); } }
+    let ref = top.nextSibling;
+    for (let i = from; i < to; i++) { const t = dbPoolTile(list[i]); if (t === ref) ref = ref.nextSibling; else poolBox.insertBefore(t, ref); }
+    DB_POOL.from = from; DB_POOL.to = to;
+    const step = rowH + gap, above = Math.floor(from / cols), below = Math.ceil(list.length / cols) - Math.ceil(to / cols);
+    top.style.display = rowH && above > 0 ? '' : 'none'; top.style.height = (above * step - gap) + 'px';
+    bot.style.display = rowH && below > 0 ? '' : 'none'; bot.style.height = (below * step - gap) + 'px';
 }
 // Zähler auf einer Kachel aktualisieren, ohne den Pool neu zu zeichnen (Scrollposition bleibt)
 function dbUpdateTile(id) {
@@ -492,6 +653,8 @@ function renderDBDeck(highlightId) {
     fill.className = n < 60 ? 'under' : n === 60 ? 'exact' : 'over';
     const cnt = document.getElementById('db-count'); cnt.textContent = `${n} / 60`; cnt.className = fill.className;
     if (typeof coachUpdateBtn === 'function') coachUpdateBtn(n);
+    dbSpecSync(); dbDirtySync();
+    if (DB_TABLE.on) dbTableRender(highlightId);
     dbRenderStats(cards, document.getElementById('db-curve'), document.getElementById('db-typebar'), document.getElementById('db-typelegend'));
     // Warnungen: Karten, die der gewählte Held nicht spielen kann
     const warn = document.getElementById('db-warnings'); warn.querySelectorAll('.db-warn').forEach(x => x.remove());
@@ -621,23 +784,24 @@ function dbAfterRows(box, n, hero) {
         };
         box.appendChild(b);
     }
-    if (!OPT.on && hero && new Set(cards).size >= OPT_MIN_CARDS) {
-        const b = document.createElement('button'); b.className = 'db-autofill db-opt-start'; b.textContent = tr('⚗ Anzahlen optimieren');
-        b.title = tr('Varianten dieses Decks (nur seine Karten, je 0–4 Kopien, 60 Karten) spielen im Hintergrund gegeneinander und gegen die Turnier-Decks. Die beste Anzahl je Karte erscheint live in der Liste.');
-        b.onclick = optStart;
-        box.appendChild(b);
-    }
+    // Anzahlen optimieren: im ⋯-Menü (db-opt-btn)
 }
 
 // --- ANZAHLEN OPTIMIEREN (Modell und Auswahl der Varianten: optCreate … in simcore.js) ---
-// Ab OPT_MIN_CARDS verschiedenen Karten (15 × 4 = 60). Varianten des Decks – nur seine Karten, je 0–4 Kopien, genau 60 –
+// Sobald mit den Höchstzahlen (4 Kopien, Unlimited-Karten bis 60) 60 Karten möglich sind: 15 verschiedene Karten,
+// mit Unlimited-Karten (Murloc Coastrunner …) auch weniger. Varianten des Decks – nur seine Karten, je 0–4 Kopien, genau 60 –
 // spielen über runSimulation (Web Worker) gegeneinander; nach jeder Partie wird neu geschätzt. Die beste Anzahl je Karte
 // steht live in der Zeile (mit Sicherheit), Übernehmen/Verwerfen beendet den Test. Jede Änderung am Deck verwirft ihn.
 // Ist die Empfehlung stabil, folgt eine Bestätigungsrunde: die empfohlene Liste (ab da fest) gegen das Ausgangsdeck in frischen
 // Partien. Das prüft, was das Modell nicht abbildet (Synergien zwischen Karten) und ob die Empfehlung nur Zufall war (Winner's Curse).
-const OPT_MIN_CARDS = 15, OPT_MAX_GAMES = 10000, OPT_VAL_GAMES = 1000;
+const OPT_MAX_GAMES = 10000, OPT_VAL_GAMES = 1000;
 const OPT = { on: false, m: null, sum: null, sig: '', token: 0, t0: 0, hist: [], timer: null, finished: false, val: null };
 const optRec = () => OPT.val ? OPT.val.rec : OPT.sum.rec;          // angezeigte Empfehlung (in der Bestätigungsrunde fest)
+function optCanRun(cards) {
+    const counts = {}; cards.forEach(id => counts[id] = (counts[id] || 0) + 1);
+    const ids = Object.keys(counts);
+    return ids.length >= 2 && ids.reduce((t, id) => t + (CARDS[id] && CARDS[id].unlimited ? 60 : 4), 0) >= 60;
+}
 const optSig = () => currentDeckBuilder.heroId + '|' + [...currentDeckBuilder.cards].sort((a, b) => a - b).join();
 async function optStart() {
     const hero = dbHero(); if (!hero || OPT.on) return;
@@ -646,7 +810,9 @@ async function optStart() {
     if (SIM_STOP.running) { showToast(tr('Es läuft schon eine Simulation.'), false, 3000); return; }
     const counts = {}; currentDeckBuilder.cards.forEach(id => counts[id] = (counts[id] || 0) + 1);
     const ids = Object.keys(counts).map(Number);
-    const max = ids.map(id => CARDS[id].unlimited ? Math.max(4, counts[id]) : 4);    // höchstens 4 Kopien, Unlimited wie bisher oder 4
+    // höchstens 4 Kopien, Unlimited-Karten beliebig viele (bis 60) – sonst bleibt bei Decks wie „25× Murloc Coastrunner + 9 × 4“
+    // kein Spielraum (25 + 36 = 61 Kopien für 60 Plätze: nur eine Kopie weniger wäre möglich)
+    const max = ids.map(id => CARDS[id].unlimited ? 60 : 4);
     // Gegner: Varianten untereinander und – jede zweite Partie – die Turnier-Decks (nicht nur auf Spiegelmatches optimieren)
     const opps = (typeof TOURNEY_DECKS !== 'undefined' ? tourneySimDecks().filter(simDeckOk) : []).map((d, j) => ({ ...d, _o: j }));
     const m = optCreate(ids, ids.map(id => counts[id]), max, 60, opps.length);
@@ -703,6 +869,7 @@ function optState() {
 function optPanel() {
     const p = document.createElement('div'); p.id = 'db-opt-panel';
     p.innerHTML = `<div class="dop-head"><b>${tr('⚗ Anzahlen optimieren')}</b><span class="dop-status"></span></div>
+        <div class="dop-help">${tr('Die CPU spielt im Hintergrund Partien mit verschiedenen Kopienzahlen. Die Zahl mit ↑ / ↓ an jeder Karte ist die bisher beste. Übernehmen macht daraus ein neues Deck, dein Deck bleibt.')}</div>
         <div class="dop-info"></div>
         <div class="dop-btns"><button class="dop-apply success">${tr('Übernehmen')}</button><button class="dop-discard">${tr('Verwerfen')}</button></div>`;
     p.querySelector('.dop-apply').onclick = optApply;
@@ -790,14 +957,26 @@ function dbSave() {
     deckRecentTouch(deck.id);
     currentDeckBuilder.id = deck.id; currentDeckBuilder.name = name; document.getElementById('db-name').value = name;
     dbFlash(tr`„${name}“ gespeichert (${deck.cards.length} Karten)` + (list.length < n0 ? tr` – gleiches Deck entfernt (doppelt).` : ''));
+    dbSavedFx();
     return deck;
 }
+// Speichern-Icon: Punkt = ungespeicherte Änderungen; nach dem Speichern wird es kurz zum Haken
+function dbDirtySync() { const b = document.getElementById('db-save-only-btn'); if (b) b.classList.toggle('dirty', dbUnsaved()); }
+function dbSavedFx() {
+    const b = document.getElementById('db-save-only-btn'); if (!b) return;
+    dbDirtySync(); b.classList.remove('saved'); void b.offsetWidth; b.classList.add('saved');
+    clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove('saved'), 1400);
+}
 document.getElementById("db-save-only-btn").onclick = () => dbSave();
+document.getElementById("db-name").addEventListener('input', dbDirtySync);
+document.getElementById("db-name").addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
 // Favorit (Stern neben dem Namen): ungespeichertes Deck wird dafür zuerst gespeichert
 function dbFavSync() {
     const b = document.getElementById('db-fav-btn'); if (!b) return;
     const on = !!currentDeckBuilder.id && deckFavs().has(currentDeckBuilder.id);
-    b.textContent = on ? '★' : '☆'; b.classList.toggle('on', on);
+    // Stern rechts oben im Heldenkasten: aktiv gold gefüllt, sonst Umriss mit leisem „Favorit“
+    b.innerHTML = (on ? '' : `<span>${esc(tr('Favorit'))}</span>`) + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.6.8-4.9 4.6 1.3 6.6L12 17.4l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg>';
+    b.classList.toggle('on', on);
     b.title = on ? tr('Favorit – nochmal tippen zum Entfernen') : tr('Als Favorit markieren (Deck-Übersicht → Favoriten)');
 }
 document.getElementById('db-fav-btn').onclick = () => {
@@ -809,7 +988,7 @@ document.getElementById("db-save-btn").onclick = () => {
     if (!currentDeckBuilder.cards.length) { dbFlash(tr('Das Deck ist leer.')); return; }
     const d = dbSave(); if (!d) return;
     // Ins Hauptmenü „Spielen“ mit diesem Deck für Spieler 1 – Gegner und Spieler/CPU wählt man dort
-    document.getElementById("deck-builder-modal").style.display = "none";
+    DB_RET = null; dbHide();
     document.getElementById("deck-overview-modal").style.display = "none";
     openMainMenu(); openPlaySetup({ p: d.id });
 };
@@ -830,7 +1009,30 @@ function dbLeaveDeck(go) {
         { label: tr('Abbrechen'), action: () => {} }]);
 }
 document.getElementById("db-load-btn").onclick = () => dbLeaveDeck(() => openDeckOverview({ title: tr('Deck laden'), current: currentDeckBuilder.id, pick: d => openDeckBuilder(d) }));
-document.getElementById("db-close-btn").onclick = () => { document.getElementById("deck-builder-modal").style.display = "none"; dbHoverHide(); closeDBHeroPicker(); };
+// Ausblenden ohne Rückfrage (Spielen, Löschen); Schließen fragt bei ungespeicherten Änderungen und führt dorthin zurück, woher man kam
+function dbHide() { document.getElementById("deck-builder-modal").style.display = "none"; dbHoverHide(); closeDBHeroPicker(); dbMenuClose(); }
+function dbClose() {
+    const go = () => { const ret = DB_RET; DB_RET = null; dbHide(); if (ret === 'ov') openDeckOverview(); };
+    if (DBC.on || !dbUnsaved()) { go(); return; }
+    openDecisionModal(tr('Ungespeicherte Änderungen'), esc(tr('Das Deck hat ungespeicherte Änderungen. Speichern?')), [
+        { label: tr('Speichern'), cls: 'success', action: () => { if (dbSave()) go(); } },
+        { label: tr('Verwerfen'), cls: 'danger', action: go },
+        { label: tr('Abbrechen'), action: () => {} }]);
+}
+document.getElementById("db-close-btn").onclick = dbClose;
+// ⋯-Menü: seltene Deck-Aktionen; ein Klick auf einen Eintrag oder daneben schließt es
+function dbMenuClose() { const m = document.getElementById('db-menu'); if (m) m.classList.remove('open'); const b = document.getElementById('db-menu-btn'); if (b) b.classList.remove('on'); }
+document.getElementById('db-menu-btn').onclick = (e) => {
+    e.stopPropagation(); const m = document.getElementById('db-menu'), on = !m.classList.contains('open');
+    m.classList.toggle('open', on); e.currentTarget.classList.toggle('on', on);
+    // Anzahlen-Optimierer (sonst nur unten in der Deckliste): nur zeigen, wenn er starten kann
+    const ob = document.getElementById('db-opt-btn'), hero = dbHero();
+    if (ob) ob.style.display = !OPT.on && !DBC.on && hero && optCanRun(currentDeckBuilder.cards) ? '' : 'none';
+};
+document.getElementById('db-menu').addEventListener('click', () => setTimeout(dbMenuClose, 0));
+// Die Ergebnisse stehen je Zeile in der Deckliste: aus der Tisch-Ansicht erst zur Liste wechseln
+document.getElementById('db-opt-btn').onclick = () => { if (DB_TABLE.on) document.getElementById('db-layout-btn').click(); optStart(); };
+document.addEventListener('click', (e) => { if (!e.target.closest('.db-menu-wrap')) dbMenuClose(); });
 
 // --- SAMMLUNG ---
 // Eigene Kartensammlung (z. B. die echten Karten im Schrank). Im Deck-Builder über „Sammlung“ umschalten: gleicher Pool, gleiche
@@ -892,7 +1094,7 @@ function collSetMode(on, quiet) {
     if (on) { DBC.deckF = mine; dbSetOptions(true); dbFilterSet(DBC.collF || DB_FILTER_NEW); }
     else { DBC.collF = mine; dbSetOptions(false); dbFilterSet(DBC.deckF || DB_FILTER_NEW); }
     document.getElementById('deck-builder-modal').classList.toggle('db-coll', on);
-    document.getElementById('db-coll-btn').textContent = on ? tr('Deck') : tr('Sammlung');
+    dbLayoutPlace();
     dbHoverHide();
     if (typeof closeDeckCoach === 'function') closeDeckCoach();
     if (!quiet) renderDBAll();
@@ -1118,7 +1320,6 @@ function collBoosterAdd(ids) {
     ids.forEach(id => DBC.cards[id] = (DBC.cards[id] || 0) + 1); collSave();
     showToast(tr`${ids.length} Karten zur Sammlung hinzugefügt`, false, 2000);
 }
-document.getElementById('db-coll-btn').onclick = () => collSetMode(!DBC.on);
 document.getElementById('db-coll-back').onclick = () => collSetMode(false);
 document.getElementById('db-coll-close').onclick = () => document.getElementById('db-close-btn').click();
 document.getElementById('db-own-chips').addEventListener('click', (e) => {
@@ -1135,8 +1336,6 @@ function dbExportText() {
         if (!ids.length) return; lines.push(`# ${t.label}`); ids.forEach(id => lines.push(`${counts[id]} ${CARDS[id].name}`)); lines.push(''); });
     return lines.join('\n').trim() + '\n';
 }
-// Namen vergleichbar machen: Groß/klein, Apostrophe, Anführungszeichen ("Chipper" Ironbane), Punkte („Junk . . .“), Satzzeichen und Leerzeichen egal
-const dbNorm = s => s.toLowerCase().replace(/[’‘`´]/g, "'").replace(/["“”„.…]/g, ' ').replace(/[^a-z0-9äöüß'!?,:-]+/g, ' ').replace(/\s+/g, ' ').trim();
 const DB_SET_CODES = { 'darkmoon faire': 29, 'winter veil': 28, 'feast of winter veil': 28, 'bc crafted': 22, 'burning crusade crafted': 22, crafted: 22, 'gladiator crafted': 23, 'gladiators crafted': 23, 'blood of gladiators crafted': 23, 'honor crafted': 24, 'fields of honor crafted': 24, 'scourgewar crafted': 25, 'wrathgate crafted': 26, 'icecrown crafted': 27, 'death knight starter': 20, 'death knight starter set': 20, knight: 20, 'drums crafted': 21, 'drums of war crafted': 21, 'grand melee': 15, 'arena grand melee': 15, melee: 15, magtheridon: 16, "magtheridon's lair": 16, 'black temple': 17, naxxramas: 18, naxx: 18, citadel: 19, 'icecrown citadel': 19, icecrown: 14, ic: 14, wrathgate: 13, wg: 13, scourgewar: 12, sw: 12, honor: 11, 'fields of honor': 11, foh: 11, gladiator: 10, gladiators: 10, 'blood of gladiators': 10, bog: 10, drums: 9, 'drums of war': 9, dow: 9, illidan: 8, 'hunt for illidan': 8, 'the hunt for illidan': 8, thfi: 8, betrayer: 7, 'servants of the betrayer': 7, sotb: 7, legion: 6, 'march of the legion': 6, motl: 6, azeroth: 1, 'heroes of azeroth': 1, hoa: 1, 'dark portal': 2, darkportal: 2, 'through the dark portal': 2, tdp: 2, outland: 3, 'fires of outland': 3, foo: 3, onyxia: 4, "onyxia's lair": 4, 'molten core': 5, moltencore: 5 };
 // Kartenliste lesen (sehr nachsichtig): ergibt { heroId, name, cards, report[] }
 //  "4 Name", "4x Name", "4 x Name", "4Name", "Name" (= 1×) · Klammern wie "(AZEROTH 32/361)" werden ignoriert
@@ -1411,7 +1610,7 @@ document.getElementById("booster-pack-container").onclick = () => {
     }, 850);
 };
 function generateBoosterCards() {
-    const pool = Object.keys(CARDS).map(Number).filter(id => !CARDS[id].isToken && (CARDS[id].set || 1) === BOOSTER.set);   // nur das gewählte Set
+    const pool = Object.keys(CARDS).map(Number).filter(id => CARDS[id] && !CARDS[id].isToken && (CARDS[id].set || 1) === BOOSTER.set);   // nur das gewählte Set; Roguelike-Karten (RLUP_/RLTOK_) ergeben NaN
     const heroes = pool.filter(id => CARDS[id].type === 'Hero');
     const rar = id => RARITIES[id] || CARDS[id].rarity;                                   // Set 2/3: Seltenheit steht in den Kartendaten
     const commons = pool.filter(id => rar(id) === 'Common' && CARDS[id].type !== 'Hero');
@@ -1603,6 +1802,35 @@ function importTourneyDecks() {
 }
 importTourneyDecks();
 
+// Meta-Decks (js/metadecks.js, erzeugt von bin/tcgbanalyze.js --metadecks): die häufigsten Archetypen je Klasse aus den
+// geteilten Decks von wow.tcgbrowser.com, Hauptdeck + Sideboard. Einmal in die eigenen Decks übernommen (ID custom_meta_<key>);
+// eine neue Fassung ersetzt ein Meta-Deck nur, solange es nicht selbst geändert wurde (metaSig = Stand beim Übernehmen).
+// Ein gelöschtes Meta-Deck kommt nicht wieder (META_KEY merkt die übernommenen).
+const META_KEY = 'wow_tcg_meta_imported';
+function metaDeckBuild(m, pre = 'meta') {
+    const r = dbParseList(`Hero: ${m.hero}\n${m.cards}`, null), hero = CARDS[r.heroId];
+    if (!hero || !r.cards.length) return null;
+    const side = dbParseList(`Hero: ${m.hero}\n` + (m.side || []).map(n => '1 ' + n).join('\n'), null).cards.filter(id => !r.cards.includes(id));
+    return { id: `custom_${pre}_${m.key}`, hero: hero.id, faction: hero.faction, class: hero.class, name: m.name, cards: r.cards, side: [...new Set(side)] };
+}
+function importMetaDecks() {
+    if (typeof META_DECKS === 'undefined') return;
+    const all = [...META_DECKS.map(m => [m, 'meta']), ...(typeof PVE_DECKS !== 'undefined' ? PVE_DECKS : []).map(m => [m, 'pve'])];
+    let seen = {};
+    try { seen = JSON.parse(localStorage.getItem(META_KEY) || '{}') || {}; } catch (e) { return; }
+    const list = loadCustomDecks(); let changed = false;
+    all.forEach(([m, pre]) => {
+        const d = metaDeckBuild(m, pre); if (!d) return;
+        const sig = deckSig(d), have = list.find(x => x.id === d.id);
+        if (!have) { if (seen[m.key]) return; list.push({ ...d, metaSig: sig }); }
+        else if (have.metaSig && have.metaSig !== sig && deckSig(have) === have.metaSig) Object.assign(have, d, { metaSig: sig });
+        else return;
+        seen[m.key] = 1; changed = true;
+    });
+    if (changed && saveCustomDecks(list)) try { localStorage.setItem(META_KEY, JSON.stringify(seen)); } catch (e) {}
+}
+importMetaDecks();
+
 // --- DECK OVERVIEW ---
 // Jedes Deck als Deck-Box: vorne das Heldenbild, oben das Klassen-Icon, Farbe nach Fraktion des Helden.
 // Dieselbe Übersicht dient überall als Deck-Auswahl (openDeckOverview({ pick })): Test-Match, Online-Lobby, Deck-Builder „Laden“.
@@ -1657,7 +1885,14 @@ function deckBoxHTML(deck, size = '') {                                      // 
         + `<div class="dbox-f dbox-side"></div><div class="dbox-f dbox-top">${mini || !icon ? '' : `<img src="${icon}" alt="">`}</div>`
         + `</div><div class="dbox-shadow"></div></div>`;
 }
-const isTourneyDeck = d => String(d.id).startsWith('custom_tourney_');
+// Eingebaute Decks: Turnier-Decks (custom_tourney_*) und Meta-Decks (custom_meta_*, js/metadecks.js) – nicht „eigene“ Decks
+// (kein Abgleich zwischen Geräten, keine eigene Rangliste, eigener Ordner in der Übersicht)
+const isMetaDeck = d => /^custom_(meta|pve)_/.test(String(d.id));   // Meta-Decks (Duelle) und Raid-/Dungeon-Decks (PvE)
+const isPveDeck = d => String(d.id).startsWith('custom_pve_');
+
+// Epochen, aus denen ein Deck Karten braucht (Held + Hauptdeck; das Sideboard zählt nicht)
+const deckEras = d => new Set([d.hero, ...(d.cards || [])].filter(id => CARDS[id]).map(id => cardEra(CARDS[id])));
+const isTourneyDeck = d => String(d.id).startsWith('custom_tourney_') || isMetaDeck(d);
 // Kleine Landesflagge (SVG) für die Worlds-Ordner; unbekannte Länder ohne Flagge
 const WORLDS_FLAGS = {
     Italy: '<rect width="19" height="10" fill="#fff"/><rect width="6.33" height="10" fill="#009246"/><rect x="12.67" width="6.33" height="10" fill="#ce2b37"/>',
@@ -1745,7 +1980,10 @@ function openDeckOverview(opts = {}) {
     const pick = typeof opts.pick === 'function' ? opts.pick : null;
     const close = () => { modal.style.display = "none"; modal.classList.remove('picking'); };
     let busy = false;
-    const choose = (el, go) => { if (busy) return; busy = true; el.classList.add('picked'); if (typeof sfx !== 'undefined') sfx.play('draw'); setTimeout(() => { close(); go(); }, 260); };
+    const choose = (el, go) => { if (busy) return; busy = true; el.classList.add('picked'); if (typeof sfx !== 'undefined') sfx.play('draw'); setTimeout(() => { close(); DO_TO_DB = !pick; go(); DO_TO_DB = false; }, 260); };
+    // Sammlung: eigener Knopf in der Übersicht – öffnet den Builder im Sammlungs-Modus, Schließen führt hierher zurück
+    const collBtn = document.getElementById('deck-ov-coll');
+    if (collBtn) { collBtn.style.display = pick ? 'none' : ''; collBtn.onclick = () => choose(collBtn, () => { openDeckBuilder(); collSetMode(true); }); }
     document.getElementById('deck-overview-title').textContent = opts.title || (pick ? tr('Deck wählen') : tr('Deck Übersicht'));
     modal.classList.toggle('picking', !!pick);
     const search = document.getElementById('deck-overview-search'); search.value = '';
@@ -1774,7 +2012,7 @@ function openDeckOverview(opts = {}) {
     // dazu gesperrt die Listen, deren Karten es im Spiel noch nicht gibt
     const folders = {};
     const addTo = (m, deck) => (folders[m.folder] = folders[m.folder] || { key: m.folder, worlds: m.worlds, ev: m.ev, decks: [] }).decks.push({ deck, m });
-    decks.filter(isTourneyDeck).forEach(d => { const i = +String(d.id).replace('custom_tourney_', '') - 1; addTo(tourneyMeta(i), d); });
+    decks.filter(d => isTourneyDeck(d) && !isMetaDeck(d)).forEach(d => { const i = +String(d.id).replace('custom_tourney_', '') - 1; addTo(tourneyMeta(i), d); });
     if (typeof TOURNEY_DECKS !== 'undefined') TOURNEY_DECKS.forEach((text, i) => {
         const m = tourneyMeta(i), miss = tourneyMissing(text);
         if (!miss.length || decks.some(d => d.id === `custom_tourney_${i + 1}`)) return;   // gesperrt: Karten fehlen noch (schon übernommene Decks bleiben)
@@ -1784,7 +2022,25 @@ function openDeckOverview(opts = {}) {
     const rank = f => f.worlds ? -f.worlds.year : f.key === 'dmf' ? 0 : f.ev ? 2 + f.ev.year / 1e4 : 1;   // Worlds (neueste zuerst), Darkmoon Faire, weitere Turniere ganz am Ende
     const order = Object.values(folders).sort((a, b) => rank(a) - rank(b));
     order.forEach(f => f.decks.sort((a, b) => a.m.place - b.m.place));
-    const cur = opts.current && order.find(f => f.decks.some(x => x.deck.id === opts.current));
+    // Meta-Decks: ein Ordner, darin nach Klasse und Rang (Reihenfolge wie in META_DECKS)
+    // Raid-/Dungeon-Decks (PvE) ebenso, in eigenem Ordner mit Hinweis
+    const metaFolder = (key, list, pre, pve) => {
+        const idx = d => typeof list === 'undefined' ? -1 : list.findIndex(m => `custom_${pre}_${m.key}` === d.id);
+        const ds = decks.filter(d => isMetaDeck(d) && !!isPveDeck(d) === pve).map(d => ({ deck: d, m: { place: idx(d), cls: (CARDS[d.hero] || {}).class || '' } })).sort((a, b) => a.m.place - b.m.place);
+        return ds.length ? (folders[key] = { key, meta: true, pve, decks: ds }) : null;
+    };
+    const metaF = metaFolder('meta', typeof META_DECKS !== 'undefined' ? META_DECKS : undefined, 'meta', false);
+    const pveF = metaFolder('pve', typeof PVE_DECKS !== 'undefined' ? PVE_DECKS : undefined, 'pve', true);
+    // Öffentliche Decks anderer Spieler (js/pubdecks.js, vom Server): Ordner mit Filtern wie im Meta-Ordner; lädt beim ersten Öffnen
+    // Liste geladen: im Ordner neu zeichnen, sonst nur die Anzahl auf der Ordner-Kachel (Scrollstand bleibt)
+    const pubLoaded = () => {
+        if (modal.style.display === 'none') return;
+        const f = pubRefresh(); if (folder === 'pub') { render(); return; }
+        const s = grid.querySelector('.deck-tile.pubf .deck-tile-sub'); if (s && f.total) s.textContent = tr`${f.total} Decks`;
+    };
+    const pubRefresh = () => typeof pubFolder === 'function' ? (folders.pub = pubFolder(pubLoaded)) : null;
+    const pubF = pubRefresh();
+    const cur = opts.current && [metaF, pveF, ...order].find(f => f && f.decks.some(x => x.deck.id === opts.current));
     let folder = cur ? cur.key : null;
     // Deck-Archiv (js/deckarchive.js, erzeugt von bin/deckexport.js): die eigenen Decks zum Mitnehmen auf andere Adressen
     // (Cloudflare Pages: leerer localStorage). Versteckter Ordner – erst nach 5× Antippen des Titels sichtbar (je Gerät
@@ -1838,6 +2094,21 @@ function openDeckOverview(opts = {}) {
     const folderTile = (f) => {
         const el = document.createElement('div'); el.className = 'deck-tile folder' + (f.worlds ? ' worlds' : '');
         const w = f.worlds, ev = f.ev, n = f.decks.length;
+        if (f.pub) {
+            el.classList.add('pubf');
+            el.innerHTML = `<div class="wfold"><div class="wfold-back"></div><div class="wfold-papers"><i></i><i></i><i></i></div><div class="wfold-front"><span class="wfold-text">Public<br>Decks</span></div></div>`
+                + `<div class="deck-tile-name">${esc(tr('Öffentliche Decks'))}</div><div class="deck-tile-sub">${f.total ? tr`${f.total} Decks` : esc(tr('von anderen Spielern'))}</div>`;
+            el.dataset.q = 'public öffentlich ' + f.decks.map(x => `${x.deck.name} ${x.deck.by}`).join(' ').toLowerCase();
+            el.onclick = () => { if (typeof sfx !== 'undefined') sfx.play('click'); folder = 'pub'; pubRefresh(); render(); };
+            return el;
+        }
+        if (f.meta) {
+            el.innerHTML = `<div class="wfold"><div class="wfold-back"></div><div class="wfold-papers"><i></i><i></i><i></i></div><div class="wfold-front"><span class="wfold-text">${f.pve ? 'Raid &amp;<br>Dungeon' : 'Meta<br>Decks'}</span></div></div>`
+                + `<div class="deck-tile-name">${esc(f.pve ? tr('Raid- & Dungeon-Decks') : tr('Meta-Decks'))}</div><div class="deck-tile-sub">${tr`${n} Decks`}</div>`;
+            el.dataset.q = f.decks.map(x => `${x.deck.name} ${(CARDS[x.deck.hero] || {}).name || ''} ${x.deck.class || ''}`).join(' ').toLowerCase() + (f.pve ? ' raid dungeon pve tcgbrowser' : ' meta tcgbrowser');
+            el.onclick = () => { if (typeof sfx !== 'undefined') sfx.play('click'); folder = f.key; render(); };
+            return el;
+        }
         const face = ev ? `<span class="wfold-text">${esc(ev.name)}<br>${ev.year}</span>` : w ? `<img class="wfold-logo" src="icons/worlds_logo.png" alt=""><span class="wfold-year">${w.year}</span>`
             : `<span class="wfold-text">${f.key === 'dmf' ? 'Darkmoon<br>Faire' : esc(tr('Turnier'))}</span>`;
         el.innerHTML = `<div class="wfold"><div class="wfold-back"></div><div class="wfold-papers"><i></i><i></i><i></i></div><div class="wfold-front">${face}</div></div>`
@@ -1847,6 +2118,25 @@ function openDeckOverview(opts = {}) {
         el.dataset.q = f.decks.map(x => `${x.deck.name} ${x.deck.heroName || (CARDS[x.deck.hero] || {}).name || ''} ${x.deck.class || ''}`).join(' ').toLowerCase()
             + (ev ? ` ${ev.name} ${ev.year} ${ev.city} ${ev.country}` : w ? ` worlds world championship ${w.year} ${w.city} ${w.country}` : ' darkmoon faire dmf').toLowerCase();
         el.onclick = () => { if (typeof sfx !== 'undefined') sfx.play('click'); folder = f.key; render(); };
+        return el;
+    };
+    // Öffentliches Deck: Ersteller und Aufrufe; Antippen zählt als Aufruf und übernimmt es in die eigenen Decks (eigene: das Original)
+    const pubTile = (deck) => {
+        const el = tile(deck), mine = pubIsMine(deck.pid);
+        el.classList.add('pub'); if (mine) el.classList.add('mine');
+        const sub = el.querySelector('.deck-tile-sub');
+        if (sub) sub.innerHTML = (mine ? `<b class="pub-me">${esc(tr('Dein Deck'))}</b> · ` : deck.by ? esc(tr`von ${deck.by}`) + ' · ' : '')
+            + `<span class="pub-views" title="${esc(tr('Aufrufe (je Spieler einmal)'))}">👁 ${deck.views}</span>`;
+        let t = 0;
+        el.onmouseenter = () => { deckPreview(deck, el); clearTimeout(t); t = setTimeout(() => pubView(deck), 1500); };   // länger angesehen = Aufruf
+        el.onmouseleave = () => clearTimeout(t);
+        el.onclick = () => {
+            clearTimeout(t); pubView(deck);
+            const r = pubImport(deck); if (!r) return;
+            const { added, ...d } = r;
+            if (added) showToast(tr('In deine Decks übernommen'), false, 2000);
+            choose(el, () => { if (pick) pick(d); else openDeckBuilder(d); });
+        };
         return el;
     };
     // --- Filter: Kategorie (Zuletzt, Favoriten, eine Klasse, Weitere, Alle), Talent (bei Klasse), Fraktion, Suche ---
@@ -1863,7 +2153,7 @@ function openDeckOverview(opts = {}) {
     const dKey = d => {
         let k = KEYS.get(d.id); if (k !== undefined) return k;
         const h = dHero(d), cls = dCls(d);
-        k = [d.name, h ? h.name : d.heroName, h && h.talent, ...cls, ...cls.map(c => DB_CLASS_DE[c]),
+        k = [d.name, d.by, h ? h.name : d.heroName, h && h.talent, ...cls, ...cls.map(c => DB_CLASS_DE[c]),
             ...(d.locked ? [d.text] : [...new Set(d.cards || [])].map(id => CARDS[id] && CARDS[id].name))].filter(Boolean).join('\n').toLowerCase();
         KEYS.set(d.id, k); return k;
     };
@@ -1871,6 +2161,17 @@ function openDeckOverview(opts = {}) {
     const recentList = () => decks.map(d => ({ deck: d, kind: 'own', t: deckRecentTime(d.id, rec) })).filter(x => x.t > 0).sort((a, b) => b.t - a.t).slice(0, RECENT_N);
     const favList = () => decks.filter(d => favs.has(d.id)).map(d => ({ deck: d, kind: 'own' }));
     const flt = { cat: recentList().length ? 'recent' : 'all', spec: null, fac: null };
+    // Filter im Meta-Ordner: Klasse, Fraktion, Epoche. Ein Deck gehört zur jüngsten Epoche seiner Karten: nur Upper-Deck-Karten = Upper Deck,
+    // sonst ohne Fan-Karten = Cryptozoic, mit Fan-Karten (Custom-Sets nach 2013) = Reborn. Alle an = alles.
+    const mflt = { cls: null, fac: null, era: [true, true, true] };
+    const META_ERAS = [['Upper Deck', '2006–2010', tr('Decks nur aus Karten von Upper Deck: Sets bis Icecrown, dazu Raid-Beute, Crafted-Karten, Starter und Promos dieser Jahre')],
+        ['Cryptozoic', '2010–2013', tr('Decks mit Karten von Cryptozoic (Worldbreaker bis Reign of Fire, Timewalkers, Raids, Dungeons, Klassen- und Champion-Decks), ohne Fan-Karten')],
+        ['Reborn', '2014+', tr('Decks mit Fan-Karten aus Custom-Sets nach dem Ende des Spiels 2013, z. B. Mists of Pandaria')]];
+    const ERAS = new Map();
+    const metaOk = (x, q) => {
+        const d = x.deck; let e = ERAS.get(d.id); if (!e) ERAS.set(d.id, e = deckEras(d));
+        return (!mflt.cls || dCls(d).includes(mflt.cls)) && (!mflt.fac || dFac(d) === mflt.fac) && mflt.era[Math.max(...e)] && (!q || dKey(d).includes(q));
+    };
     const catOk = (d, cat) => cat === 'other' ? !dCls(d).some(c => DB_CLASSES.includes(c)) : DB_CLASSES.includes(cat) ? dCls(d).includes(cat) : true;
     // Mit Suche durchsucht „Zuletzt“/„Favoriten“ alle Decks (sonst fände man Karten nur in wenigen); eine Klasse oder „Weitere“ grenzt weiter ein
     function ovList(q) {
@@ -1884,10 +2185,23 @@ function openDeckOverview(opts = {}) {
         + (flt.spec && DB_CLASSES.includes(flt.cat) ? ' · ' + esc(flt.spec) : '') + (flt.fac ? ' · ' + esc(flt.fac === 'Alliance' ? tr('Allianz') : 'Horde') : '') + ` · ${tr`${view.length} Decks`}`;
     const fbar = document.getElementById('deck-ov-filter');
     function ovBar() {
-        fbar.innerHTML = ''; fbar.style.display = folder || opts.list ? 'none' : '';
-        if (folder || opts.list) return;
+        const inMeta = folder && folders[folder] && folders[folder].meta;
+        const hide = (folder && !inMeta) || opts.list;
+        fbar.innerHTML = ''; fbar.style.display = hide ? 'none' : '';
+        if (hide) return;
         const grp = () => { const g = document.createElement('div'); g.className = 'db-hp-fgroup'; fbar.appendChild(g); return g; };
         const btn = (g, cls, html, title, on, fn) => { const b = document.createElement('button'); b.className = 'db-hp-ico ' + cls + (on ? ' on' : ''); b.innerHTML = html; b.title = title; b.onclick = () => { if (typeof sfx !== 'undefined') sfx.play('click'); fn(); render(); }; g.appendChild(b); return b; };
+        if (inMeta) {                                                                         // Meta-/PvE-Ordner: Klasse, Fraktion, Epoche
+            const md = folders[folder].decks;
+            const gc = grp();
+            DB_CLASSES.forEach(c => { const k = md.filter(x => dCls(x.deck).includes(c)).length; if (k) btn(gc, '', `<img src="${CLASS_ICONS[c]}" alt="">`, `${DB_CLASS_DE[c] || c} (${k})`, mflt.cls === c, () => { mflt.cls = mflt.cls === c ? null : c; }); });
+            const gf = grp();
+            [['Alliance', tr('Allianz'), 'alliance'], ['Horde', 'Horde', 'horde']].forEach(([f, l, ic]) =>
+                btn(gf, 'db-hp-fac', `<img src="icons/cost/${ic}.png" alt=""><span>${esc(l)}</span>`, l, mflt.fac === f, () => { mflt.fac = mflt.fac === f ? null : f; }));
+            const ge = grp();
+            META_ERAS.forEach(([l, y, t], i) => btn(ge, 'db-hp-spec', `${esc(l)} <small>${y}</small>`, t, mflt.era[i], () => { mflt.era[i] = !mflt.era[i]; }));
+            return;
+        }
         const setCat = c => { flt.cat = c; flt.spec = null; };
         const all = pool(), n = c => all.filter(x => catOk(x.deck, c)).length;
         const g1 = grp();
@@ -1926,12 +2240,18 @@ function openDeckOverview(opts = {}) {
         } else if (f) {
             // Ordner offen: Kopf mit Zurück, Worlds-Schriftzug, Jahr und Ort – darunter die Decks nach Platz
             const w = f.worlds, hd = document.createElement('div'); hd.className = 'deck-folder-head' + (w ? ' worlds' : '');
-            hd.innerHTML = `<button class="deck-folder-back">‹ ${esc(tr('Zurück'))}</button>`
+            hd.innerHTML = `<button class="deck-folder-back">‹ ${esc(tr('Zurück'))}</button>` + (f.pub ? `<div class="dfh-info"><span class="dfh-year dfh-name">${esc(tr('Öffentliche Decks'))}</span><span class="dfh-sub">${esc(tr('Von Spielern geteilte Decks. Im Deck-Builder kannst du eigene Decks veröffentlichen.'))}</span></div>`
+                + `<div class="db-chips pub-sort">${[['top', tr('Beliebt')], ['new', tr('Neu')], ['mine', tr('Meine')]].map(([k, l]) => `<button data-s="${k}" class="${PUB.sort === k ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>`
+                : f.meta ? `<div class="dfh-info"><span class="dfh-year dfh-name">${esc(f.pve ? tr('Raid- & Dungeon-Decks') : tr('Meta-Decks'))}</span><span class="dfh-sub">${esc(f.pve
+                    ? tr('Diese Decks sind für PvE-Inhalte gebaut – Raids und Dungeons gegen Bosse, nicht für Duelle gegen andere Spieler. Die häufigsten auf wow.tcgbrowser.com, Sideboard mit weiteren typischen Karten.')
+                    : tr('Die häufigsten Decks je Klasse auf wow.tcgbrowser.com – Sideboard mit weiteren typischen Karten'))}</span></div>` : '')
                 + (w ? `<img class="dfh-text" src="icons/worlds_text.png" alt="World Championship"><div class="dfh-info"><span class="dfh-year">${w.year}</span><span class="dfh-place">${worldsFlag(w.country)}${esc(w.city)}, ${esc(w.country)}</span><span class="dfh-sub">Top 8</span></div>`
                      : f.ev ? `<div class="dfh-info"><span class="dfh-year dfh-name">${esc(f.ev.name)} ${f.ev.year}</span><span class="dfh-place">${worldsFlag(f.ev.country)}${esc(f.ev.city)}, ${esc(f.ev.country)}</span></div>`
-                     : `<div class="dfh-info"><span class="dfh-year dfh-name">${f.key === 'dmf' ? 'Darkmoon Faire' : esc(tr('Weitere Turnier-Decks'))}</span><span class="dfh-sub">2006 – 2007</span></div>`);
+                     : f.meta ? '' : `<div class="dfh-info"><span class="dfh-year dfh-name">${f.key === 'dmf' ? 'Darkmoon Faire' : esc(tr('Weitere Turnier-Decks'))}</span><span class="dfh-sub">2006 – 2007</span></div>`);
             hd.querySelector('button').onclick = () => { folder = null; render(); };
+            hd.querySelectorAll('.pub-sort button').forEach(b => b.onclick = () => { if (typeof sfx !== 'undefined') sfx.play('click'); PUB.sort = b.dataset.s; pubRefresh(); render(); });
             grid.appendChild(hd);
+            if (f.pub && (f.loading || f.err)) grid.insertAdjacentHTML('beforeend', `<div class="deck-ov-none">${esc(f.loading ? tr('Lade öffentliche Decks …') : f.err)}</div>`);
             // World Championship: Platz 1–3 groß auf einer Siegertreppe (2 · 1 · 3) mit Pokal und Medaillen, darunter die übrigen Plätze
             const top = w ? f.decks.filter(x => x.m.place <= 3 && !x.m.to) : [];
             if (top.length) {
@@ -1949,7 +2269,15 @@ function openDeckOverview(opts = {}) {
                 grid.appendChild(pod);
                 if (f.decks.length > top.length) head(tr('Weitere Plätze'));
             }
-            f.decks.filter(x => !top.includes(x)).forEach(x => grid.appendChild(x.deck.locked ? lockedTile(x.deck) : tile(x.deck)));
+            let lastCls = null;
+            const mq = f.meta ? search.value.trim().toLowerCase() : '';
+            const shown = f.decks.filter(x => !top.includes(x) && (!f.meta || metaOk(x, mq)));
+            if (f.meta && !shown.length && !f.loading && !f.err) grid.insertAdjacentHTML('beforeend', `<div class="deck-ov-none">${esc(f.pub && PUB.sort === 'mine' && !f.decks.length
+                ? tr('Du hast noch kein Deck veröffentlicht. Im Deck-Builder: „Veröffentlichen“.') : f.pub && !f.total ? tr('Noch keine öffentlichen Decks.') : tr('Kein Deck passt zu Suche und Filter.'))}</div>`);
+            shown.forEach(x => {
+                if (f.meta && !f.pub && x.m.cls !== lastCls) { lastCls = x.m.cls; head(esc(DB_CLASS_DE[lastCls] || lastCls || tr('Weitere Decks'))); }   // Meta-Decks: Überschrift je Klasse
+                grid.appendChild(x.deck.locked ? lockedTile(x.deck) : f.pub ? pubTile(x.deck) : tile(x.deck));
+            });
         } else {
             if (opts.list) {                                                                  // feste Deck-Listen (z. B. Roguelike-Gegner-Decks im Debug): [{ head, decks }]
                 opts.list.forEach(g => { if (g.head) head(esc(g.head)); g.decks.forEach(d => grid.appendChild(tile(d))); });
@@ -1974,12 +2302,16 @@ function openDeckOverview(opts = {}) {
             if (!flat) {
                 own.forEach(d => grid.appendChild(tile(d)));
                 if (archive.length) grid.appendChild(archFolderTile());
+                if (pubF) grid.appendChild(folderTile(folders.pub || pubF));
+                if (metaF || pveF) { head(tr('Meta-Decks')); [metaF, pveF].forEach(x => { if (x) grid.appendChild(folderTile(x)); }); }
                 if (order.length) { head(tr('Turnier-Decks')); order.forEach(f => grid.appendChild(folderTile(f))); }
             } else {
                 const mk = x => x.kind === 'arch' ? archTile(x.deck) : x.kind === 'locked' ? lockedTile(x.deck) : tile(x.deck);
                 const groups = flt.cat === 'recent' && !q || flt.cat === 'fav' && !q ? [[null, view]]   // Zuletzt/Favoriten: eine Liste in ihrer Reihenfolge
                     : [[null, view.filter(x => x.kind === 'own' && !isTourneyDeck(x.deck))],
-                       [tr('Turnier-Decks'), view.filter(x => x.kind === 'locked' || x.kind === 'own' && isTourneyDeck(x.deck))],
+                       [tr('Meta-Decks'), view.filter(x => x.kind === 'own' && isMetaDeck(x.deck) && !isPveDeck(x.deck))],
+                       [tr('Raid- & Dungeon-Decks'), view.filter(x => x.kind === 'own' && isPveDeck(x.deck))],
+                       [tr('Turnier-Decks'), view.filter(x => x.kind === 'locked' || x.kind === 'own' && isTourneyDeck(x.deck) && !isMetaDeck(x.deck))],
                        [archName(), view.filter(x => x.kind === 'arch')]];
                 groups.forEach(([h, l]) => { if (!l.length) return; if (h) head(esc(h)); l.forEach(x => grid.appendChild(mk(x))); });
                 if (!view.length) grid.insertAdjacentHTML('beforeend', `<div class="deck-ov-none">${esc(
@@ -1997,7 +2329,7 @@ function openDeckOverview(opts = {}) {
     // Suche: in Deck-Listen (opts.list) wie bisher über die Kacheln, sonst schlau über alle Decks (ovList) – kurz entprellt
     const listFilter = () => { const q = search.value.trim().toLowerCase(); grid.querySelectorAll('.deck-tile').forEach(t => t.style.display = !q || !t.dataset.q || t.dataset.q.includes(q) ? '' : 'none'); };
     let sTimer = 0;
-    search.oninput = () => { if (opts.list) { listFilter(); return; } clearTimeout(sTimer); sTimer = setTimeout(() => { folder = null; render(); }, 120); };
+    search.oninput = () => { if (opts.list) { listFilter(); return; } clearTimeout(sTimer); sTimer = setTimeout(() => { if (!(folder && folders[folder] && folders[folder].meta)) folder = null; render(); }, 120); };
     render();
     // Die Box unter der Maus neigt sich ihr zu (--tx/--ty), angeklickt ploppt sie kurz auf
     grid.onpointermove = e => { const t = e.target.closest('.deck-tile'); if (!t) return; const r = t.getBoundingClientRect();
@@ -2083,13 +2415,13 @@ function simPoolBroken() {
     list.forEach(w => { w.terminate(); if (w._rej) w._rej({ fatal: true, msg: 'beendet' }); });   // wartende Partien freigeben (kommen auf "retry")
 }
 // Eine Partie in einem Worker. Fehler in der Partie: { game: true } (Spiel überspringen), Ladefehler des Workers: { fatal: true }
-function simInWorker(w, a, b, legacy, persona) {
+function simInWorker(w, a, b, legacy, persona, extra) {
     return new Promise((res0, rej0) => {
         const resolve = v => { w._rej = null; res0(v); }, reject = v => { w._rej = null; rej0(v); };
         w._rej = reject;
         w.onmessage = e => e.data.error ? reject({ game: true, msg: e.data.error }) : resolve(e.data.res);
         w.onerror = ev => { ev.preventDefault(); reject({ fatal: true, msg: ev.message || 'Worker-Fehler' }); };
-        w.postMessage({ a, b, lang: LANG, legacy, persona: persona || null });
+        w.postMessage({ a, b, lang: LANG, legacy, persona: persona || null, ...(extra || {}) });
     });
 }
 
@@ -2345,6 +2677,23 @@ function drSyncFromFile() {
         if (typeof MM !== 'undefined' && MM.el && typeof mmFillProps === 'function') try { mmFillProps(); } catch (e) {}
     }).catch(() => {});
 }
+// Meta-Rangliste: eigenes Feld (nur Meta-Decks gegeneinander: runMetaSimulation oder bin/metasim.js), Format wie
+// deckstats.json mit Schlüsseln M:<key>. localStorage und reports/sim/metastats.json (die neuere Fassung gewinnt).
+const META_RATING_KEY = 'wow_tcg_meta_ratings', MDR = { data: null };
+const metaDrKey = d => 'M:' + String(d.id).replace(/^custom_meta_/, '');
+function mdrLoad() {
+    if (!MDR.data) try { MDR.data = JSON.parse(localStorage.getItem(META_RATING_KEY) || 'null'); } catch (e) {}
+    return MDR.data && MDR.data.decks ? MDR.data : null;
+}
+function mdrStore(data) { MDR.data = data; try { localStorage.setItem(META_RATING_KEY, JSON.stringify(data)); } catch (e) { console.warn('Meta-Rangliste nicht gespeichert:', e); } }
+function mdrSyncFromFile() {
+    if (!/^https?:$/.test(location.protocol)) return Promise.resolve();
+    return fetch('reports/sim/metastats.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(f => {
+        if (!f || !f.decks) return;
+        const cur = mdrLoad(); if (cur && (cur.updated || '') >= (f.updated || '')) return;
+        mdrStore(f);
+    }).catch(() => {});
+}
 // Fingerabdruck einer Liste: Held + sortierte Karten
 function drHash(d) {
     const s = d.hero + ':' + d.cards.map(String).sort().join(',');
@@ -2397,20 +2746,25 @@ function drAllDecks() {
 }
 const drPairKey = (a, b) => a < b ? a + '|' + b : b + '|' + a;
 function drPairGet(pairs, a, b) { const p = pairs[drPairKey(a, b)]; return p && (a < b ? p : { g: p.g, w: p.g - p.w }); }
-function drPairAdd(pr, deckA, deckB, res) {
-    const a = drKey(deckA), b = drKey(deckB); if (!a || !b || a === b) return;   // Spiegel zählt fest 50 %
+function drPairAdd(pr, deckA, deckB, res, keyOf = drKey) {
+    const a = keyOf(deckA), b = keyOf(deckB); if (!a || !b || a === b) return;   // Spiegel zählt fest 50 %
     const p = pr[drPairKey(a, b)] || (pr[drPairKey(a, b)] = { g: 0, w: 0 });
     p.g++; if ((res.winner === 1) === (a < b)) p.w++;
 }
 // Voller Lauf: Rangliste neu
-function drFromFullRun(decks, pr, persona) {
-    const keys = [...new Set(decks.map(drKey).filter(Boolean))], out = {};
+// Rangliste aus den Paarungen eines vollen Laufs: wr = Mittel der Winrates gegen jedes Deck (Spiegel 50 %)
+function drRanked(decks, pr, keyOf = drKey) {
+    const keys = [...new Set(decks.map(keyOf).filter(Boolean))], out = {};
     for (const k of keys) {
         let s = 0, n = 0, g = 0, w = 0;
         for (const o of keys) { if (o === k) continue; const p = drPairGet(pr, k, o); if (!p || !p.g) continue; s += p.w / p.g; n++; g += p.g; w += p.w; }
-        const d = decks.find(x => drKey(x) === k);
+        const d = decks.find(x => keyOf(x) === k);
         if (n) out[k] = { name: d.name, g, w, wr: +((s + .5) / (n + 1)).toFixed(5), n: n + 1, h: drHash(d) };
     }
+    return out;
+}
+function drFromFullRun(decks, pr, persona) {
+    const keys = [...new Set(decks.map(drKey).filter(Boolean))], out = drRanked(decks, pr);
     DR.data = { v: 1, field: keys.length, updated: new Date().toISOString(), source: tr('Alle Decks'), ...(persona ? { persona } : {}), decks: out, pairs: pr };
     drStore(true);
     return { full: true, keys };
@@ -2465,28 +2819,42 @@ async function runNewDecksSimulation(gamesPerOpp) {
 function drReport(ui, res) {
     if (!res) { ui.content.insertAdjacentHTML('afterbegin', tr`<div style="color:#fbbf24;margin-bottom:8px;">Deck-Rangliste nicht geändert (Lauf abgebrochen).</div>`); return; }
     const short = drShortKeys(), data = drLoad(), list = Object.entries(data.decks).filter(([k]) => !short.has(k)).sort((a, b) => b[1].wr - a[1].wr), best = drBest(), hi = new Set(res.full ? [] : res.keys);
-    let h = simPersonaNote(data.persona) + tr`<h3 style="color:var(--gold);">Deck-Rangliste (gegen alle ${list.length} Decks)</h3><div style="font-size:11px;color:var(--text-dim);margin-bottom:6px;">Winrate = Mittel der Winrates gegen jedes Deck. ★ Gold = Top ${Math.round(DR_TIERS[0][1] * 100)} %, Silber bis ${Math.round(DR_TIERS[1][1] * 100)} %, Bronze bis ${Math.round(DR_TIERS[2][1] * 100)} % – in den Deck-Boxen markiert. Gespeichert in reports/sim/deckstats.json.</div>`;
+    const meta = mdrLoad(), mlist = meta ? Object.entries(meta.decks).sort((a, b) => b[1].wr - a[1].wr) : [];
+    let h = '<div class="dr-main-head">' + simPersonaNote(data.persona) + tr`<h3 style="color:var(--gold);">Deck-Rangliste (gegen alle ${list.length} Decks)</h3><div style="font-size:11px;color:var(--text-dim);margin-bottom:6px;">Winrate = Mittel der Winrates gegen jedes Deck. ★ Gold = Top ${Math.round(DR_TIERS[0][1] * 100)} %, Silber bis ${Math.round(DR_TIERS[1][1] * 100)} %, Bronze bis ${Math.round(DR_TIERS[2][1] * 100)} % – in den Deck-Boxen markiert. Gespeichert in reports/sim/deckstats.json.</div></div>`;
     // Filter nur für die Anzeige: Zeilen ein-/ausblenden, Plätze und Daten bleiben wie sie sind
     const nT = list.filter(([k]) => k.startsWith('T:')).length, fb = (f, l) => `<button type="button" data-f="${f}" style="padding:2px 10px;margin-right:4px;border-radius:4px;border:1px solid var(--gold);background:${f === 'all' ? 'var(--gold)' : 'transparent'};color:${f === 'all' ? '#000' : 'var(--gold)'};cursor:pointer;font-size:12px;">${esc(l)}</button>`;
-    h += `<div class="dr-filter" style="margin-bottom:6px;font-size:12px;">${fb('all', tr`Alle (${list.length})`)}${fb('own', tr`Eigene Decks (${list.length - nT})`)}${fb('t', tr`Turnier-Decks (${nT})`)}<span style="color:var(--text-dim);margin-left:6px;">${esc(tr('★ nur für eigene Decks'))}</span></div>`;
-    h += tr`<table><tr><th>#</th><th>Deck</th><th>Spiele</th><th>Siege</th><th>Winrate</th></tr>`;
+    h += `<div class="dr-filter" style="margin-bottom:6px;font-size:12px;">${fb('all', tr`Alle (${list.length})`)}${fb('own', tr`Eigene Decks (${list.length - nT})`)}${fb('t', tr`Turnier-Decks (${nT})`)}${mlist.length ? fb('meta', tr`Meta-Decks (${mlist.length})`) : ''}<span style="color:var(--text-dim);margin-left:6px;">${esc(tr('★ nur für eigene Decks'))}</span></div>`;
+    h += tr`<table class="dr-main"><tr><th>#</th><th>Deck</th><th>Spiele</th><th>Siege</th><th>Winrate</th></tr>`;
     list.forEach(([k, e], i) => {
         const col = e.wr >= .5 ? '#4ade80' : '#f87171';
         h += `<tr data-kind="${k.startsWith('T:') ? 't' : 'own'}"${hi.has(k) ? ' style="background:rgba(250,204,21,.13)"' : ''}><td>${i + 1}</td><td>${best.has(k) ? `<span style="color:${{ gold: '#facc15', silver: '#d4d8de', bronze: '#d08a4a' }[best.get(k).tier[0]]}">★</span> ` : ''}${esc(e.name)}${hi.has(k) ? tr` <b style="color:#facc15">neu</b>` : ''}</td><td>${e.g}</td><td>${e.w}</td><td style="color:${col};font-weight:bold;">${(e.wr * 100).toFixed(1)}%</td></tr>`;
     });
-    ui.content.insertAdjacentHTML('afterbegin', '<div class="dr-rank">' + h + '</table></div>');
-    const box = ui.content.querySelector('.dr-rank');
-    if (box) box.querySelectorAll('.dr-filter button').forEach(b => b.onclick = () => {
+    h += '</table>';
+    // Meta-Decks: eigenes Feld (spielen nur gegeneinander) – eigene Tabelle statt Zeilen in der Rangliste oben
+    if (mlist.length) {
+        const md = meta.updated ? new Date(meta.updated).toLocaleString() : '?';
+        h += `<div class="dr-meta" style="display:none">` + simPersonaNote(meta.persona) + tr`<h3 style="color:var(--gold);">Meta-Decks (gegeneinander, ${mlist.length} Decks)</h3><div style="font-size:11px;color:var(--text-dim);margin-bottom:6px;">Eigenes Feld: die Meta-Decks spielen nur gegeneinander, Winrate = Mittel der Winrates gegen jedes Meta-Deck. Stand: ${md}${meta.games ? ' · ' + tr`${meta.games} Spiele` : ''}. Gespeichert in reports/sim/metastats.json.</div>`;
+        h += tr`<table><tr><th>#</th><th>Deck</th><th>Spiele</th><th>Siege</th><th>Winrate</th></tr>`;
+        mlist.forEach(([k, e], i) => h += `<tr><td>${i + 1}</td><td>${esc(e.name)}</td><td>${e.g}</td><td>${e.w}</td><td style="color:${e.wr >= .5 ? '#4ade80' : '#f87171'};font-weight:bold;">${(e.wr * 100).toFixed(1)}%</td></tr>`);
+        h += '</table></div>';
+    }
+    ui.content.insertAdjacentHTML('afterbegin', '<div class="dr-rank">' + h + '</div>');
+    const box = ui.content.querySelector('.dr-rank'); if (!box) return;
+    const show = (el, on) => { if (el) el.style.display = on ? '' : 'none'; };
+    const pick = b => {
         const f = b.dataset.f;
         box.querySelectorAll('.dr-filter button').forEach(x => { const on = x === b; x.style.background = on ? 'var(--gold)' : 'transparent'; x.style.color = on ? '#000' : 'var(--gold)'; });
+        show(box.querySelector('.dr-main-head'), f !== 'meta'); show(box.querySelector('table.dr-main'), f !== 'meta'); show(box.querySelector('.dr-meta'), f === 'meta');
         box.querySelectorAll('tr[data-kind]').forEach(r => r.style.display = f === 'all' || r.dataset.kind === f ? '' : 'none');
-    });
+    };
+    box.querySelectorAll('.dr-filter button').forEach(b => b.onclick = () => pick(b));
+    const mb = (res.meta || !list.length) && box.querySelector('.dr-filter button[data-f="meta"]'); if (mb) pick(mb);   // nach einem Meta-Lauf / ohne Rangliste: gleich die Meta-Decks
 }
 // Debug-Menü „Deck-Rangliste ansehen“: aktuellen Stand im Simulationsfenster zeigen (vorher neuere Datei übernehmen)
 function showDeckRanking() {
     if (SIM_STOP.running) { openDecisionModal(tr('Deck-Rangliste'), esc(tr('Gerade läuft eine Simulation – die Rangliste steht danach in ihrem Fenster.')), [{ label: tr('OK'), action: () => {} }]); return; }
-    drSyncFromFile().then(() => {
-        const data = drLoad(), n = Object.keys(data.decks).length;
+    Promise.all([drSyncFromFile(), mdrSyncFromFile()]).then(() => {
+        const data = drLoad(), n = Object.keys(data.decks).length + (mdrLoad() ? 1 : 0);
         document.getElementById('sim-title').textContent = tr('Deck-Rangliste');
         document.getElementById('sim-modal').style.display = 'flex';
         for (const id of ['sim-stop-btn', 'sim-bg-btn']) { const b = document.getElementById(id); if (b) b.style.display = 'none'; }
@@ -2509,6 +2877,95 @@ if (typeof window !== 'undefined' && typeof fetch === 'function') setTimeout(drS
 async function runTourneySimulation(gamesPerMatchup) {
     const decks = tourneySimDecks().filter(simDeckOk);
     await runSimulation(gamesPerMatchup, decks, tr`Turnierdeck-Simulation (${decks.length} Decks)`);
+}
+
+// Meta-Deck-Simulation: alle Meta-Decks (META_DECKS, ohne Raid-/Dungeon-Decks) gegeneinander, wie die Turnierdeck-Simulation.
+// Name mit Klasse („Death Knight: Mill“ – Archetyp-Namen wiederholen sich je Klasse). Dasselbe in Node mit Detail-Log je
+// Partie: bin/metasim.js. Ergebnis: eigene Rangliste (mdr…, „Deck-Rangliste ansehen“ → Meta-Decks), nur bei vollem Lauf.
+function metaSimDecks() { return typeof META_DECKS === 'undefined' ? [] : META_DECKS.map(m => { const d = metaDeckBuild(m); return d && { ...d, name: `${d.class}: ${d.name}` }; }).filter(d => d && simDeckOk(d)); }
+async function runMetaSimulation(gamesPerMatchup) {
+    const decks = metaSimDecks(), pr = {}, title = tr`Meta-Deck-Simulation (${decks.length} Decks)`;
+    const r = await runSimulation(gamesPerMatchup, decks, title, null, { onGame: (a, b, res) => drPairAdd(pr, a, b, res, metaDrKey) });
+    if (!r || !r.ui) return;
+    if (r.stopped) { r.ui.content.insertAdjacentHTML('afterbegin', tr`<div style="color:#fbbf24;margin-bottom:8px;">Meta-Rangliste nicht geändert (Lauf abgebrochen).</div>`); return; }
+    const data = { v: 1, field: decks.length, updated: new Date().toISOString(), source: title, ...(r.persona ? { persona: r.persona } : {}), games: r.games, decks: drRanked(decks, pr, metaDrKey), pairs: pr };
+    mdrStore(data); simSaveFile('metastats.json', data);
+    drReport(r.ui, { keys: [], meta: true });
+}
+
+// Combo-CPU-Test (Debug-Menü): neue gegen alte CPU (aiOld 'combo') im selben Deck, beide als starke CPU (searchBestAction) wie im Spiel.
+// Testdecks: alle eigenen, Turnier- und Meta-Decks mit Combo-Profil (aiComboProfile), dazu bis zu 6 andere Decks als Kontrolle (dürfen
+// nicht schlechter werden). Je Deck n Partien, der Sitz der neuen CPU wechselt. Wie bin/metasim.js --search --ab mirror (docs/testen.md).
+function comboTestDecks() {
+    const all = [], seen = new Set();
+    for (const d of [...drAllDecks(), ...metaSimDecks()]) { const k = d.hero + ':' + d.cards.slice().sort((a, b) => a - b).join(','); if (!seen.has(k)) { seen.add(k); all.push(d); } }
+    const combo = all.filter(d => aiComboProfile(d.hero, d.cards));
+    const ctrl = all.filter(d => !combo.includes(d)).sort(() => Math.random() - 0.5).slice(0, 6);
+    return { combo, ctrl };
+}
+// Ergebnis (auch Zwischenstand alle COMBO_TEST_SAVE Partien, damit ein geschlossenes Fenster nichts verliert): localStorage und über den
+// lokalen Server reports/sim/combotest.json. Ein erneuter Klick auf den Knopf bietet "Letztes Ergebnis ansehen" an (comboTestShow).
+const COMBO_TEST_KEY = 'wowtcg_combotest', COMBO_TEST_SAVE = 5;
+function comboTestLoad() { try { return JSON.parse(localStorage.getItem(COMBO_TEST_KEY) || 'null'); } catch (e) { return null; } }
+function comboTestSave(data) { try { localStorage.setItem(COMBO_TEST_KEY, JSON.stringify(data)); } catch (e) { /* voll: Datei reicht */ } simSaveFile('combotest.json', data); }
+// Tabelle aus gespeicherten Zeilen [{ name, ctl, g, w }]
+function comboTestHtml(data) {
+    const pct = (w, g) => g ? Math.round(100 * w / g) + ' %' : '–', pm = (w, g) => g ? ' ± ' + Math.round(196 * Math.sqrt(Math.max(w * (g - w), g / 4) / g) / g) : '';
+    const rows = list => list.map(e => { const c = e.g && e.w / e.g > 0.5 ? '#4ade80' : e.g && e.w / e.g < 0.5 ? '#f87171' : ''; return `<tr><td>${esc(e.name)}</td><td>${e.g}</td><td>${e.w}</td><td style="color:${c};font-weight:bold;">${pct(e.w, e.g)}${pm(e.w, e.g)}</td></tr>`; }).join('');
+    const head = t => `<h3 style="color:var(--gold);">${t}</h3><table><tr><th>${tr('Deck')}</th><th>${tr('Partien')}</th><th>${tr('Siege neue CPU')}</th><th>${tr('Quote')}</th></tr>`;
+    const total = list => { const s = list.reduce((o, e) => ({ g: o.g + e.g, w: o.w + e.w }), { g: 0, w: 0 }); return `<tr style="border-top:2px solid var(--border);"><td><b>${tr('Gesamt')}</b></td><td>${s.g}</td><td>${s.w}</td><td><b>${pct(s.w, s.g)}${pm(s.w, s.g)}</b></td></tr></table>`; };
+    const combo = data.rows.filter(e => !e.ctl), ctrl = data.rows.filter(e => e.ctl);
+    return `<div style="font-size:12px;color:var(--text-dim);margin-bottom:8px;">${tr('Gleiches Deck auf beiden Seiten: eine Seite neue CPU (mit Combo-Erkennung), die andere die alte. Über 50 % = die neue CPU gewinnt öfter. Beide spielen als starke CPU wie im Spiel (eine Partie dauert etwa eine Minute je Kern).')}</div>`
+        + head(tr('Combo-Decks')) + rows(combo) + total(combo)
+        + (ctrl.length ? head(tr('Kontrolle: normale Decks (sollen nicht schlechter werden)')) + rows(ctrl) + total(ctrl) : '');
+}
+// Gespeichertes Ergebnis im Simulationsfenster zeigen (ohne Abbrechen-/Hintergrund-Knöpfe)
+function comboTestShow(data) {
+    const modal = document.getElementById('sim-modal');
+    document.getElementById('sim-title').textContent = tr('Combo-CPU-Test: neue gegen alte CPU');
+    document.getElementById('sim-progress-bar').style.width = `${Math.round(100 * data.done / Math.max(1, data.planned))}%`;
+    document.getElementById('sim-progress-eta').textContent = '';
+    const when = new Date(data.date).toLocaleString(LANG === 'de' ? 'de-DE' : 'en-GB');
+    document.getElementById('sim-progress-text').textContent = data.done < data.planned ? tr`Stand ${when}: ${data.done} von ${data.planned} Spielen (nicht fertig gespielt).` : tr`Stand ${when}: ${data.done} Spiele.`;
+    document.getElementById('sim-content').innerHTML = comboTestHtml(data);
+    ['sim-stop-btn', 'sim-bg-btn'].forEach(id => { const b = document.getElementById(id); if (b) b.style.display = 'none'; });
+    modal.style.display = 'flex';
+}
+async function runComboCpuTest(n) {
+    if (SIM_STOP.running) { simBadge().onclick(); showToast(tr('Es läuft schon eine Simulation.'), false, 3000); return; }
+    const { combo, ctrl } = comboTestDecks();
+    if (!combo.length) { showToast(tr('Kein Deck mit Combo-Profil gefunden.'), false, 3000); return; }
+    SIM_STOP.running = true;
+    try {
+        const ui = simProgressUI(tr('Combo-CPU-Test: neue gegen alte CPU'));
+        const jobs = []; for (let i = 0; i < n; i++) for (const d of [...combo, ...ctrl]) jobs.push({ d, seat: i % 2 ? 2 : 1 });
+        const st = new Map([...combo, ...ctrl].map(d => [d, { name: d.name, ctl: ctrl.includes(d), g: 0, w: 0 }]));
+        let done = 0, k = 0, stop = null;
+        const take = () => { if (stop) return null; if (SIM_STOP.req) { stop = tr('vom Nutzer abgebrochen'); return null; } return k < jobs.length ? jobs[k++] : null; };
+        const seats = j => ({ [j.seat === 1 ? 2 : 1]: { combo: true } });   // der andere Sitz spielt mit der alten CPU
+        const data = () => ({ v: 1, date: new Date().toISOString(), perDeck: n, done, planned: jobs.length, stopped: stop || null, rows: [...st.values()] });
+        const render = () => { ui.content.innerHTML = (ui.warn || '') + comboTestHtml(data()); };
+        const record = (j, res) => { const e = st.get(j.d); e.g++; if (res.winner === j.seat) e.w++; done++; ui.step(done, jobs.length); render(); if (done % COMBO_TEST_SAVE === 0) comboTestSave(data()); };
+        render();
+        const pool = simPool();
+        if (pool) ui.mode = tr`${pool.length} Kerne`;
+        if (pool) await Promise.all(pool.map(async w => {
+            let j;
+            while (!SIM_POOL.failed && (j = take())) {
+                try { record(j, await simInWorker(w, j.d, j.d, null, null, { seats: seats(j), search: true })); }
+                catch (e) { if (e && e.fatal) { if (!SIM_POOL.failed) simPoolBroken(); k--; return; } console.error('Combo-CPU-Test:', e && e.msg || e); }
+            }
+        }));
+        let j;
+        while ((j = take())) {
+            try { record(j, simulateOneGameSeats(j.d, j.d, seats(j), true)); } catch (e) { console.error('Combo-CPU-Test:', e); }
+            await simYield();
+        }
+        if (done) comboTestSave(data());
+        ui.done(stop ? tr('abgebrochen') : tr('fertig'));
+        ui.progress.textContent = stop ? tr`Abgebrochen (${stop}) – ${done} von ${jobs.length} Spielen.` : tr`Fertig – ${done} Spiele in ${((performance.now() - ui.t0) / 1000).toFixed(1)}s.`;
+        ui.eta.textContent = '';
+    } finally { SIM_STOP.running = false; }
 }
 
 // All-Cards-Test: jedes Spiel zwei zufällige Helden mit Zufallsdecks aus allen für sie legalen Karten
@@ -2664,7 +3121,7 @@ function loadPromptTest(step) {
 }
 function ptPanel() {
     let box = document.getElementById('pt-panel');
-    if (box && box.dataset.kind === 'ct') { box.remove(); box = null; }
+    if (box && box.dataset.kind) { box.remove(); box = null; }
     if (!box) {
         box = document.createElement('div'); box.id = 'pt-panel';
         box.innerHTML = '<div class="pt-head"><b></b><button type="button" class="pt-x" aria-label="Close">✕</button></div><div class="pt-title"></div><div class="pt-hint"></div>'
@@ -2683,6 +3140,97 @@ function ptPanel() {
     box.querySelector('.pt-next').textContent = tr('Weiter ▶');
     box.querySelector('.pt-prev').disabled = PT.step === 0;
     box.querySelector('.pt-next').disabled = PT.step === PT_STEPS.length - 1;
+}
+
+// Kompakt-Test (Debug): Wie sähe das Spiel mit kompakten Feldkarten aus (wie MTG Arena)? Normales Spiel, nur Karten auf dem
+// Feld zeigen nur das Artwork (Namensleiste oben und Textfeld unten ausgeblendet). Schalter im Panel links, Body-Klasse compact-field.
+function loadCompactTest() {
+    if (typeof mmHide === 'function') mmHide();
+    const a = GAME_DECKS.find(d => d.id === 'alliance_paladin'), b = GAME_DECKS.find(d => d.id === 'horde_shaman');
+    UNDO.stack = []; hideGameOver();
+    G = newGameState(a.hero, a.cards, b.hero, b.cards);
+    G.real = true; G.humans = [1];
+    G.turn = 6; G.activePlayer = 1; G.phase = 'main'; G.placedResource = true; G.lastTurnOf = { 1: 6, 2: 5 };
+    const plain = ptPlain(14);
+    for (const p of [G.p1, G.p2]) {
+        p.hand = p.deck.splice(0, 5).map(id => makeCardInst(id, false, p.id)); p.allies = []; p.hero.damage = 3;
+        p.resources = Array.from({ length: 8 }, () => ({ card: makeCardInst(plain[0], false, p.id), faceUp: false, exhausted: false }));
+        p.graveyard = plain.slice(10, 13).map(id => makeCardInst(id, false, p.id));
+    }
+    const ally = (id, pid) => Object.assign(ptFree(makeCardInst(id, false, pid)), { joinedTurn: 0, exhausted: false });
+    plain.slice(1, 5).forEach(id => G.p1.allies.push(ally(id, 1)));
+    plain.slice(5, 9).forEach(id => G.p2.allies.push(ally(id, 2)));
+    G.p1.allies[0].damage = 1; G.p2.allies[1].exhausted = true;
+    document.body.classList.add('compact-field');
+    UI.reset(); UI.handOrder = null;
+    addLog(tr('🧪 Kompakt-Test: Feldkarten zeigen nur das Artwork'), 'log-turn');
+    refreshDisplay(G); render();
+    let box = document.getElementById('pt-panel');
+    if (box) box.remove();
+    box = document.createElement('div'); box.id = 'pt-panel'; box.dataset.kind = 'kt';
+    box.innerHTML = '<div class="pt-head"><b></b><button type="button" class="pt-x" aria-label="Close">✕</button></div><div class="pt-hint"></div>'
+        + '<div class="pt-btns"><button type="button" class="pt-tog success"></button><button type="button" class="pt-3d"></button><button type="button" class="pt-again"></button></div>';
+    document.body.appendChild(box);
+    const upd = () => { box.querySelector('.pt-tog').textContent = document.body.classList.contains('compact-field') ? tr('Kompakt: an') : tr('Kompakt: aus');
+        box.querySelector('.pt-3d').textContent = document.body.classList.contains('persp-field') ? tr('3D: an') : tr('3D: aus'); };
+    // 3D-Perspektive (gefälscht) mit Test-Hintergrund (backgrounds/bonus, nicht in der Zufallsauswahl)
+    // Einstellungen (Bild, Kamerawinkel, Bildwerte) bleiben in localStorage; Werte gehen als CSS-Variablen an body (style.css)
+    const BGS = ['test_fort.webp', 'test_valley1.jpg', 'test_valley2.jpg'];
+    // Tageszeiten: je ein Bild + Licht auf den Karten (b/sat/sep) + Schatten (Richtung folgt dem Sonnenstand, abends lang und schwach)
+    const TOD_NONE = { b: 1, sat: 1, sep: 0, tint: 'rgba(0,0,0,0)', bgt: 'rgba(0,0,0,0)' };   // tint: Farbschleier (soft-light) auf Karten, bgt auf dem Bild; Karten nie unter 0,85 Helligkeit
+    const TOD = [
+        { n: 'Morgen', f: 'tod_morgen.jpg', b: 0.97, sat: 0.9, sep: 0, tint: 'rgba(255,140,175,.45)', bgt: 'rgba(240,120,170,.25)', shx: 16, shy: 9, shb: 10, sho: 0.5 },
+        { n: 'Mittag', f: 'tod_mittag.jpg', b: 1.05, sat: 1.12, sep: 0, tint: 'rgba(255,250,215,.2)', bgt: 'rgba(255,245,200,.08)', shx: 2, shy: 7, shb: 5, sho: 0.7 },
+        { n: 'Nachmittag', f: 'tod_nachmittag.jpg', b: 1, sat: 1.15, sep: 0.12, tint: 'rgba(255,160,30,.5)', bgt: 'rgba(255,140,20,.22)', shx: -13, shy: 11, shb: 8, sho: 0.6 },
+        { n: 'Nacht', f: 'tod_abend.jpg', b: 0.88, sat: 0.85, sep: 0, tint: 'rgba(110,60,230,.6)', bgt: 'rgba(80,40,220,.38)', shx: -20, shy: 14, shb: 16, sho: 0.38 },
+    ];
+    // Wechsel: neues Bild als zweite Ebene einblenden, Licht- und Schattenwerte gleiten mit (@property in style.css, nur während .tod-anim)
+    const setTod = i => {
+        const t = TOD[i]; P.tod = i; P.bg = -1;
+        for (const k of ['shx', 'shy', 'shb', 'sho']) P[k] = t[k];
+        const url = 'backgrounds/bonus/' + t.f, img = new Image();
+        img.onload = () => {
+            const base = MATCH_BG.layer; if (!base) { setMatchBackgroundFixed(url); return; }
+            const top = document.createElement('div'); top.className = 'mbg-layer tod-fade'; top.style.backgroundImage = `url("${url}")`;
+            base.after(top); base.parentNode.classList.add('on');
+            requestAnimationFrame(() => requestAnimationFrame(() => top.classList.add('in')));
+            setTimeout(() => { base.style.backgroundImage = `url("${url}")`; top.remove(); }, 1700);
+        };
+        img.src = url;
+        document.body.classList.add('tod-anim'); clearTimeout(setTod.t); setTod.t = setTimeout(() => document.body.classList.remove('tod-anim'), 1700);
+        apply(); showVals();
+    };
+    const P = Object.assign({ bg: 0, tod: -1, tilt: 28, tilt2: 16, blur: 0, sat: 1, gray: 0, light: 0.8, shx: 4, shy: 12, shb: 8, sho: 0.6 }, JSON.parse(localStorage.getItem('perspTest') || '{}'));
+    const SL = [['tilt', 'Kamerawinkel', 0, 55, 1, '°'], ['tilt2', 'Winkel Held/Ressourcen/Deck', 0, 45, 1, '°'], ['blur', 'Unschärfe', 0, 8, 0.5, 'px'], ['sat', 'Farbe', 0, 2, 0.05, ''], ['gray', 'Schwarz/Weiß', 0, 1, 0.05, ''], ['light', 'Helligkeit', 0.1, 1.3, 0.05, ''],
+        ['shx', 'Schatten X', -30, 30, 1, 'px'], ['shy', 'Schatten Y', -10, 40, 1, 'px'], ['shb', 'Schatten weich', 0, 30, 1, 'px'], ['sho', 'Schatten Stärke', 0, 1, 0.05, '']];
+    const apply = () => { const s = document.body.style; s.setProperty('--p-tilt', P.tilt + 'deg'); s.setProperty('--p-tilt2', P.tilt2 + 'deg'); s.setProperty('--p-blur', P.blur + 'px');
+        s.setProperty('--p-shx', P.shx + 'px'); s.setProperty('--p-shy', P.shy + 'px'); s.setProperty('--p-shb', P.shb + 'px'); s.setProperty('--p-sho', P.sho);
+        const L = TOD[P.tod] || TOD_NONE; s.setProperty('--tod-b', L.b); s.setProperty('--tod-sat', L.sat); s.setProperty('--tod-sep', L.sep); s.setProperty('--tod-tint', L.tint); s.setProperty('--tod-bgt', L.bgt);
+        s.setProperty('--p-sat', P.sat); s.setProperty('--p-gray', P.gray); s.setProperty('--p-light', P.light); localStorage.setItem('perspTest', JSON.stringify(P)); };
+    const ctl = document.createElement('div'); ctl.className = 'pt-3dctl';
+    ctl.innerHTML = '<div class="pt-btns pt-bgs">' + BGS.map((f, i) => `<button type="button" data-i="${i}">${tr`Bild ${i + 1}`}</button>`).join('') + '</div>'
+        + '<div class="pt-btns pt-tods">' + TOD.map((t, i) => `<button type="button" data-i="${i}">${tr(t.n)}</button>`).join('') + '</div>'
+        + SL.map(([k, l, a, b, st]) => `<label><span>${tr(l)} <b data-v="${k}"></b></span><input type="range" data-k="${k}" min="${a}" max="${b}" step="${st}"></label>`).join('');
+    box.appendChild(ctl);
+    const showVals = () => { SL.forEach(([k, , , , , u]) => { ctl.querySelector(`[data-v="${k}"]`).textContent = P[k] + u; ctl.querySelector(`[data-k="${k}"]`).value = P[k]; });
+        ctl.querySelectorAll('.pt-bgs button').forEach(b => b.classList.toggle('success', +b.dataset.i === P.bg));
+        ctl.querySelectorAll('.pt-tods button').forEach(b => b.classList.toggle('success', +b.dataset.i === P.tod)); };
+    ctl.querySelectorAll('input').forEach(inp => inp.oninput = () => { P[inp.dataset.k] = +inp.value; apply(); showVals(); });
+    ctl.querySelectorAll('.pt-bgs button').forEach(b => b.onclick = () => { P.bg = +b.dataset.i; P.tod = -1; apply(); showVals(); setMatchBackgroundFixed('backgrounds/bonus/' + BGS[P.bg]); });
+    apply(); showVals();
+    ctl.querySelectorAll('.pt-tods button').forEach(b => b.onclick = () => setTod(+b.dataset.i));
+    const set3d = on => { document.body.classList.toggle('persp-field', on); ctl.style.display = on ? '' : 'none';
+        if (on) { if (TOD[P.tod]) { setMatchBackgroundFixed('backgrounds/bonus/' + TOD[P.tod].f); apply(); } else setMatchBackgroundFixed('backgrounds/bonus/' + BGS[Math.max(0, P.bg)]); } else if (typeof pickMatchBackground === 'function') pickMatchBackground(); };
+    ctl.style.display = 'none';
+    box.querySelector('.pt-3d').onclick = () => { set3d(!document.body.classList.contains('persp-field')); upd(); };
+    if (document.body.classList.contains('persp-field')) set3d(true);
+    box.querySelector('.pt-head b').textContent = tr('🧪 Kompakt-Test');
+    box.querySelector('.pt-hint').textContent = tr('Normales Spiel, nur die Karten auf dem Feld zeigen bloß das Artwork. Mit dem Schalter vergleichen.');
+    box.querySelector('.pt-again').textContent = tr('↻ Nochmal');
+    box.querySelector('.pt-tog').onclick = () => { document.body.classList.toggle('compact-field'); upd(); render(); };
+    box.querySelector('.pt-again').onclick = () => loadCompactTest();
+    box.querySelector('.pt-x').onclick = () => { box.remove(); document.body.classList.remove('compact-field'); if (document.body.classList.contains('persp-field')) set3d(false); render(); };
+    upd();
 }
 
 // Karten-Test (Debug): jede Karte nacheinander auf die Hand, Set für Set (Heroes of Azeroth zuerst).
@@ -2823,24 +3371,209 @@ function loadMaskTest() {
         const deck = saved(); if (!deck) return;
         uiConfirm(tr('Löschen'), tr`„${deck.name}“ löschen?`, tr('Löschen'), () => {
             saveCustomDecks(loadCustomDecks().filter(d => d.id !== deck.id));
-            document.getElementById('db-close-btn').click(); openDeckOverview();
+            DB_RET = null; dbHide(); openDeckOverview();
         });
     };
 })();
 // Zoom −/+: Kartengröße im Pool links (Mindestbreite je Kachel), gemerkt in localStorage
 (function () {
-    const STEPS = [100, 125, 150, 180, 220, 270];
-    let i = 2;
-    try { const v = +localStorage.getItem('db-zoom'); if (STEPS.includes(v)) i = STEPS.indexOf(v); } catch (e) {}
+    // Kleinste Stufe 125: bei 100 sind so viele Karten gleichzeitig zu sehen, dass das Scrollen ruckelt (gemessen 19.12.2026)
+    const STEPS = [125, 150, 180, 220, 270];
+    let i = 1;
+    try { const v = +localStorage.getItem('db-zoom'); if (STEPS.includes(v)) i = STEPS.indexOf(v); else if (v && v < STEPS[0]) i = 0; } catch (e) {}
     const out = document.getElementById('db-zoom-out'), inn = document.getElementById('db-zoom-in');
     const apply = () => {
         document.getElementById('db-pool-cards').style.setProperty('--db-tile', STEPS[i] + 'px');
-        out.disabled = i === 0; inn.disabled = i === STEPS.length - 1;
+        out.disabled = i === 0; inn.disabled = i === STEPS.length - 1; dbPoolLayout();
         try { localStorage.setItem('db-zoom', STEPS[i]); } catch (e) {}
     };
     out.onclick = () => { if (i > 0) { i--; apply(); } };
     inn.onclick = () => { if (i < STEPS.length - 1) { i++; apply(); } };
     apply();
+})();
+
+// --- TISCH-ANSICHT (Test): das Deck liegt unten als echte Kartenstapel, nach Kosten gruppiert (Quests/Locations zuletzt).
+// Jede Kopie ist eine Karte im Stapel, leicht nach oben versetzt; helle Kante und Schatten trennen die Karten, auch wo die
+// Kartenränder schwarz sind. Antippen einer Pool-Karte lässt sie zum Stapel fliegen (kurze Animation, CLAUDE.md Regel 5),
+// mit der Maus geht auch Ziehen. Ein Stapel angetippt nimmt eine Kopie weg, aus dem Tisch in den Pool gezogen ebenso.
+// Sideboard, Warnungen, Auto-Fill bleiben in der Spalte links. Umschalter im ⋯-Menü, gemerkt in localStorage.
+const DB_LAYOUT_KEY = 'wow_tcg_db_layout';
+function dbLayoutApply() {
+    let on = false; try { on = localStorage.getItem(DB_LAYOUT_KEY) === 'table'; } catch (e) {}
+    DB_TABLE.on = on;
+    document.getElementById('deck-builder-modal').classList.toggle('db-table', on);
+    dbLayoutPlace();
+    const b = document.getElementById('db-layout-btn');
+    if (b) { b.textContent = on ? tr('Listen-Ansicht') : tr('Tisch-Ansicht (Test)'); b.title = on ? tr('Deck wieder als Liste rechts zeigen') : tr('Deck als Kartenstapel auf dem Tisch statt als Liste (Test)'); }
+}
+document.getElementById('db-layout-btn').onclick = () => {
+    try { localStorage.setItem(DB_LAYOUT_KEY, DB_TABLE.on ? 'list' : 'table'); } catch (e) {}
+    dbLayoutApply(); renderDBDeck(); dbPoolLayout();
+};
+// Tisch-Ansicht ohne Deck-Spalte: Name/Speichern/⋯/× kommen in die Suchzeile, Held, Fortschritt und Spielen links ins Dock,
+// Meldungen über den Pool. Zurück (Liste oder Sammlung): alles an den alten Platz. Gleiche Elemente – keine doppelten Knöpfe.
+// Der Held liegt als Karte auf dem Tisch (dbTableRender); Stern und Spielen stehen neben dem Namen, der Fortschritt als Leiste oben im Dock.
+const DB_PLACE = { orig: null };
+function dbLayoutPlace() {
+    const els = { head: document.querySelector('.db-dh-row.db-deck-only'), prog: document.querySelector('.db-progress-row'),
+        fav: document.getElementById('db-fav-btn'), play: document.getElementById('db-save-btn'), warn: document.getElementById('db-warnings') };
+    if (!DB_PLACE.orig) DB_PLACE.orig = Object.fromEntries(Object.entries(els).map(([k, e]) => [k, { p: e.parentNode, n: e.nextSibling }]));
+    if (DB_TABLE.on && !DBC.on) {
+        document.querySelector('.db-toolbar').appendChild(els.head);
+        const save = document.getElementById('db-save-only-btn');
+        els.head.insertBefore(els.fav, save); els.head.insertBefore(els.play, save);
+        // Fortschritt als „Level-Leiste“ 0–60 an der Heldenkarte (dbTableRender hängt ihn dort ein); bis dahin im verborgenen Halter
+        (document.querySelector('#db-tbl-area .db-tbl-hero') || document.getElementById('db-tbl-info')).append(els.prog);
+        document.querySelector('.db-pool').appendChild(els.warn);
+    } else for (const k of ['warn', 'prog', 'play', 'fav', 'head']) {   // in umgekehrter Reihenfolge, damit die gemerkten Nachbarn schon stehen
+        const o = DB_PLACE.orig[k]; if (els[k].parentNode !== o.p) o.p.insertBefore(els[k], o.n && o.n.parentNode === o.p ? o.n : null);
+    }
+}
+function dbTableRender(highlightId) {
+    const dock = document.getElementById('db-tbl-area'); if (!dock) return;
+    document.getElementById('db-table-dock').classList.toggle('full', currentDeckBuilder.cards.length >= 60);   // Heldenbild erst bei vollem Deck
+    const counts = {}; currentDeckBuilder.cards.forEach(id => counts[id] = (counts[id] || 0) + 1);
+    const hero = dbHero(), key = c => c.type === 'Quest' || c.type === 'Location' ? 'Q' : Math.min(7, c.cost || 0);
+    const groups = new Map([0, 1, 2, 3, 4, 5, 6, 7, 'Q'].map(k => [k, []]));
+    Object.keys(counts).map(Number).filter(id => CARDS[id])
+        .sort((a, b) => DB_TYPES.indexOf(dbTypeOf(CARDS[a])) - DB_TYPES.indexOf(dbTypeOf(CARDS[b])) || CARDS[a].name.localeCompare(CARDS[b].name))
+        .forEach(id => groups.get(key(CARDS[id])).push(id));
+    const prog = document.querySelector('.db-progress-row');
+    if (prog && dock.contains(prog)) document.getElementById('db-tbl-info').appendChild(prog);   // nicht mit wegwerfen
+    dock.innerHTML = '';
+    // Der Held liegt als erste Karte auf dem Tisch (Gold-Kante); antippen öffnet die Heldenwahl
+    const hc = document.createElement('div'); hc.className = 'db-stack db-tbl-hero' + (hero ? '' : ' empty');
+    hc.title = hero ? tr`${hero.name} – antippen zum Wechseln` : tr('Held wählen');
+    if (hero) { const k2 = document.createElement('div'); k2.className = 'db-stk'; k2.style.setProperty('--i', 0); dbRowArt(k2, hero.id); hc.appendChild(k2); hc.onmouseenter = () => dbHoverShow(hero.id, hc); hc.onmouseleave = dbHoverHide; }
+    else hc.innerHTML = `<span>${esc(tr('Held'))}</span>`;
+    hc.onclick = () => { dbHoverHide(); openDBHeroPicker(!!DBF.cls); };
+    if (prog) hc.appendChild(prog);   // Deck-Fortschritt wie eine Level-Leiste des Helden (0–60)
+    dock.appendChild(hc);
+    if (!currentDeckBuilder.cards.length) { dock.insertAdjacentHTML('beforeend', `<div class="db-tbl-empty">${esc(tr('Tippe Karten an oder ziehe sie hierher – sie landen als Stapel auf dem Tisch.'))}</div>`); dbTableFit(); return; }
+    let target = null;
+    // Gruppen je Kosten: die Stapel brechen einzeln um (keine Lücke am Zeilenende); eine Gruppe beginnt mit etwas Abstand
+    groups.forEach((ids, k) => {
+        if (!ids.length) return;
+        const g = document.createElement('div'); g.className = 'db-tbl-grp';
+        const row = document.createElement('div'); row.className = 'db-tbl-stacks';
+        ids.forEach((id, j) => {
+            const c = CARDS[id], cnt = counts[id], st = document.createElement('div');
+            st.className = 'db-stack' + (j === 0 ? ' grp-start' : '') + (hero && !dbLegal(c, hero) ? ' illegal' : '') + (id === highlightId ? ' land' : '');
+            st.dataset.id = id; st.style.setProperty('--n', Math.min(cnt, 4)); st.title = `${c.name} ×${cnt}`;
+            for (let i = Math.min(cnt, 4) - 1; i >= 0; i--) {   // hinterste Kopie zuerst, die vorderste liegt obenauf
+                const k2 = document.createElement('div'); k2.className = 'db-stk'; k2.style.setProperty('--i', i);
+                dbRowArt(k2, id); st.appendChild(k2);
+            }
+            if (cnt > 4) st.insertAdjacentHTML('beforeend', `<span class="db-stk-n">×${cnt}</span>`);   // „Unlimited“-Karten
+            // − / + auf dem Stapel (Maus: beim Überfahren, Touch: immer sichtbar); + folgt den Deck-Regeln von dbAdd und ist bei der
+            // Höchstzahl grau, − bei der letzten Kopie nimmt den Stapel vom Tisch
+            const ctl = document.createElement('div'); ctl.className = 'db-stk-ctl';
+            ctl.innerHTML = `<button data-a="-" title="${esc(tr('Eine Kopie weniger'))}">−</button><button data-a="+" title="${esc(tr('Eine Kopie mehr'))}">+</button>`;
+            ctl.querySelector('[data-a="-"]').onclick = (e) => { e.stopPropagation(); dbHoverHide(); dbRemove(id); };
+            const plus = ctl.querySelector('[data-a="+"]'); plus.disabled = cnt >= dbMax(c);
+            plus.onclick = (e) => { e.stopPropagation(); dbHoverHide(); DB_TABLE.src = null; dbAdd(id); };
+            ctl.onpointerdown = (e) => e.stopPropagation(); ctl.ondragstart = (e) => e.preventDefault();
+            st.appendChild(ctl);
+            st.onclick = () => dbRemove(id);
+            st.onmouseenter = () => dbHoverShow(id, st); st.onmouseleave = dbHoverHide;
+            st.oncontextmenu = (e) => e.preventDefault();
+            if (!DB_COARSE) { st.draggable = true; st.ondragstart = (e) => { dbHoverHide(); e.dataTransfer.setData('text/x-db-stack', id); e.dataTransfer.effectAllowed = 'move'; }; }
+            if (id === highlightId) target = st;
+            row.appendChild(st);
+        });
+        g.appendChild(row); dock.appendChild(g);
+    });
+    dbTableFit();
+    if (typeof coachTableHero === 'function') coachTableHero();   // Held als Deck-Coach (Gesicht), ab 60 Karten
+    if (target && DB_TABLE.src) dbFly(DB_TABLE.src, target);
+}
+// Eine oder mehr Reihen: Kartengröße aus der Dock-Höhe; wenige Karten liegen mit Luft nebeneinander, viele rücken zusammen
+// nur leicht. Wäre in einer Reihe mehr als ein Viertel jeder Karte verdeckt, kommt eine weitere Reihe (kleinere Karten, dafür
+// mehr von jeder sichtbar); erst wenn auch das nicht reicht, überlappen die Karten stärker (Nutzer 19.12.2026).
+// Ab starker Überlappung werden die Karten kleiner (bis zu einer Mindestgröße). Der Held (erstes Element) überlappt nie.
+function dbTableFit() {
+    const area = document.getElementById('db-tbl-area'); if (!area || !area.clientWidth) return;
+    const items = [...area.querySelectorAll('.db-stack')], n = items.length; if (!n) return;
+    const cs = getComputedStyle(area), W = area.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const H = area.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    const isG = items.map(e => e.classList.contains('grp-start')), GAP = 6, MIN_STEP = .34, OFF = .035, ONE_ROW = .75;
+    // Reihe = Liste von Indizes; Held-Reihe: Held + erster Stapel voll, dann Schritte; sonst erster Stapel voll, dann Schritte
+    const rowStep = (row, w, gg) => { const hero = row[0] === 0, k = row.length - (hero ? 1 : 0), g = row.filter(i => isG[i]).length;
+        return k > 1 ? (W - (hero ? 2 : 1) * w - g * gg) / (k - 1) : w; };
+    const lay = rows => {
+        // Höhe je Reihe: Karte (1,4 × Breite) plus drei versetzte Kopien darüber (je OFF × Breite)
+        let w = Math.max(40, (H - (rows.length - 1) * GAP) / rows.length / (1.4 + 3 * OFF + .01));
+        const steps = gg => Math.min(...rows.map(r => rowStep(r, w, gg)));
+        let gg = Math.min(26, w * .18), step = steps(gg);
+        if (step < w * .55) { gg = Math.min(gg, 8); step = steps(gg); }
+        if (step < w * MIN_STEP) {   // stärker überlappen als ~1/3 Kartenbreite? Dann lieber kleiner
+            w = Math.max(Math.min(w, 70), Math.min(...rows.map(r => { const hero = r[0] === 0, k = r.length - (hero ? 1 : 0), g = r.filter(i => isG[i]).length;
+                return (W - g * gg) / ((hero ? 2 : 1) + MIN_STEP * Math.max(0, k - 1)); })));
+            step = steps(gg);
+        }
+        step = Math.min(step, w + 18);   // wenige Karten: höchstens etwas Luft dazwischen
+        return { rows, w, step, gg, seen: Math.min(step, w) };   // sichtbare Breite je Karte
+    };
+    const all = items.map((_, i) => i);
+    // r Reihen, so gleich lang wie möglich; die Held-Reihe bekommt bei ungleicher Teilung die kürzere (der Held überlappt nicht)
+    const split = r => { const out = [], base = Math.floor(n / r), extra = n % r; let p = 0;
+        for (let k = 0; k < r; k++) { const len = base + (k >= r - extra ? 1 : 0); out.push(all.slice(p, p + len)); p += len; } return out; };
+    let best = lay([all]);
+    // Eine Reihe mehr, solange mehr als ein Viertel jeder Karte verdeckt ist und man je Karte in der neuen Aufteilung kaum
+    // weniger sieht (kleinere, aber freiere Karten). Die Höhe zieht der Spieler selbst – hoher Kasten = mehr Reihen, größere Karten.
+    for (let r = 2; r <= 8 && n >= r * 3 && best.step < best.w * ONE_ROW; r++) {
+        const next = lay(split(r)); if (next.seen < best.seen * .8) break; best = next;
+    }
+    // Feste Reihen (eigene Behälter ohne Umbruch): kein ungewolltes Umbrechen, auch wenn ein Pixel Rundung fehlt
+    const old = [...area.children];
+    best.rows.forEach(r => { const row = document.createElement('div'); row.className = 'db-tbl-row'; r.forEach(i => row.appendChild(items[i])); area.appendChild(row); });
+    old.forEach(e => { if (e.classList.contains('db-tbl-empty')) area.querySelector('.db-tbl-row')?.appendChild(e); else if (e.parentNode === area && !e.classList.contains('db-stack') && !e.querySelector('.db-stack')) e.remove(); });   // nur leere alte Behälter (Held/Stapel stecken schon in den Reihen)
+    area.classList.toggle('two', best.rows.length > 1);
+    area.style.setProperty('--cw', best.w.toFixed(1) + 'px');
+    area.style.setProperty('--mr', (best.step - best.w).toFixed(1) + 'px');
+    area.style.setProperty('--gg', best.gg.toFixed(1) + 'px');
+    if (typeof coachOpen === 'function' && coachOpen()) coachPlace();   // Sprechblase folgt dem Helden (Dock-Höhe, Fenster)
+    area.style.setProperty('--off', (-Math.max(3, best.w * OFF)).toFixed(1) + 'px');   // mind. 3 px: Kopien noch zählbar
+}
+// Dock-Höhe selbst ziehen: Griff oben am Dock (Lasche mit Linien, Zeiger ↕), Grenzen: mind. 140 px, darüber bleiben
+// mind. 220 px für die Kartenliste. Gemerkt als Anteil der Pool-Höhe (passt so zu jeder Fenstergröße); Doppelklick = Standard.
+(function () {
+    const KEY = 'wow_tcg_db_dock_h', dock = document.getElementById('db-table-dock'), grip = document.getElementById('db-dock-grip');
+    try { const v = +localStorage.getItem(KEY); if (v > 0) dock.style.setProperty('--dock-h', v + '%'); } catch (e) {}
+    grip.addEventListener('pointerdown', (e) => {
+        if (e.button > 0) return; e.preventDefault(); grip.setPointerCapture(e.pointerId);
+        const pool = dock.parentElement, y0 = e.clientY, h0 = dock.offsetHeight; dock.classList.add('resizing');
+        const move = (ev) => { const ph = pool.clientHeight, hh = Math.max(140, Math.min(ph - 220, h0 - (ev.clientY - y0)));
+            dock.style.setProperty('--dock-h', (hh / ph * 100).toFixed(2) + '%'); };
+        const up = () => { grip.removeEventListener('pointermove', move); dock.classList.remove('resizing');
+            try { localStorage.setItem(KEY, parseFloat(dock.style.getPropertyValue('--dock-h')) || ''); } catch (e) {} dbPoolLayout(); };
+        grip.addEventListener('pointermove', move);
+        grip.addEventListener('pointerup', up, { once: true }); grip.addEventListener('pointercancel', up, { once: true });
+    });
+    grip.ondblclick = () => { dock.style.removeProperty('--dock-h'); try { localStorage.removeItem(KEY); } catch (e) {} dbPoolLayout(); };
+})();
+if (window.ResizeObserver) new ResizeObserver(() => { if (DB_TABLE.on) dbTableFit(); }).observe(document.getElementById('db-tbl-area'));
+// Flug von der Pool-Karte zum Stapel: ein Bild fliegt (transform), der Stapel federt beim Landen
+function dbFly(tile, target) {
+    const img = tile.querySelector('img.card-image-layer'), a = tile.getBoundingClientRect(), b = target.getBoundingClientRect();
+    if (!img || !a.width || !b.width) return;
+    const f = document.createElement('div'); f.className = 'db-fly';
+    f.style.cssText = `left:${a.left}px;top:${a.top}px;width:${a.width}px;height:${a.height}px;background-image:url("${img.currentSrc || img.src}")`;
+    document.getElementById('deck-builder-modal').appendChild(f);   // im Builder-Fenster, sonst liegt sie unter ihm (z-index)
+    const dx = b.left - a.left, dy = b.top - a.top, s = b.width / a.width;
+    f.animate([{ transform: 'translate(0,0) scale(1) rotate(0)' }, { transform: `translate(${dx * .5}px,${dy * .5 - 60}px) scale(${(1 + s) / 2}) rotate(-6deg)`, offset: .55 },
+        { transform: `translate(${dx}px,${dy}px) scale(${s}) rotate(0)` }], { duration: 380, easing: 'cubic-bezier(.45,0,.3,1)' }).onfinish = () => f.remove();
+}
+// Ziehen: Pool-Karte auf den Tisch bzw. die Liste = hinzufügen; Stapel in den Pool = eine Kopie weg
+(function () {
+    const drop = (el, type, act) => {
+        el.addEventListener('dragover', e => { if (e.dataTransfer.types.includes(type)) { e.preventDefault(); el.classList.add('drop'); } });
+        el.addEventListener('dragleave', e => { if (!el.contains(e.relatedTarget)) el.classList.remove('drop'); });
+        el.addEventListener('drop', e => { el.classList.remove('drop'); const id = +e.dataTransfer.getData(type); if (id && CARDS[id]) { e.preventDefault(); act(id); } });
+    };
+    drop(document.getElementById('db-table-dock'), 'text/x-db-card', dbAdd);
+    drop(document.getElementById('db-deck-cards'), 'text/x-db-card', dbAdd);
+    drop(document.getElementById('db-pool-cards'), 'text/x-db-stack', dbRemove);
 })();
 
 // --- TESTMATCH: eigenes Deck und Gegner-Deck wählen (Menü „Tests“), gemerkt in localStorage.

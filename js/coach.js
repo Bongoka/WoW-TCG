@@ -9,7 +9,12 @@ const COACH_MIN = 60;
 // Text ohne Erinnerungstexte in Klammern (z. B. „(Has Protector. Destroy this card when you strike with a weapon …)“)
 const coachTxt = c => (c.text || '').replace(/\([^)]*\)/g, ' ');
 const coachLegal = (card, hero) => !!card && !!hero && card.type !== 'Hero' && !card.isToken && cardMatchesPlayer(card, hero) && talentReqOk(card, hero);
-const coachByName = name => Object.values(CARDS).find(c => c.name === name && !c.isToken);
+// Name → erste Karte (Index, einmal aufgebaut – coachStats fragt oft); unbekannte Namen weiter über die Suche
+let COACH_BYNAME = null;
+const coachByName = name => {
+    if (!COACH_BYNAME) { COACH_BYNAME = new Map(); Object.values(CARDS).forEach(c => { if (!c.isToken && !COACH_BYNAME.has(c.name)) COACH_BYNAME.set(c.name, c); }); }
+    return COACH_BYNAME.get(name) || Object.values(CARDS).find(c => c.name === name && !c.isToken);
+};
 const coachNames = list => [...new Set(list.map(c => c.name))];
 const coachList = (list, max = 3) => { const n = coachNames(list); return n.slice(0, max).join(', ') + (n.length > max ? ' …' : ''); };
 // „need“ / „needs“ je nach Anzahl verschiedener Namen
@@ -25,13 +30,34 @@ const COACH_RE = {
     draw: /draws? (a|two|three|\d) cards?|Search your deck|Put a revealed/,
     discard: /(its controller|target player|target opponent|that player) discards/,
 };
+// Reine Ressourcenkarten: Quests und Locations (CR 306.1)
+const coachIsRes = c => c.type === 'Quest' || c.type === 'Location';
+// Ideale Quest-Zahl zur Kurve (Ø-Kosten der Nicht-Quests): ≈ 4 · Ø + 2, 8–18 (bin/basicsim.js, reports/sim/basics_analyse.md)
+const coachQTarget = avg => Math.max(8, Math.min(18, Math.round(4 * avg + 2)));
+// Was eine Quest kostet: Pay (N) → N, „Destroy this quest to complete it“ → 0, sonst unbekannt (null)
+function coachQuestCost(c) {
+    const t = c.text || '';
+    if (/Destroy this quest to complete it/.test(t)) return 0;
+    const m = t.match(/[Pp]ay \((\d+)\)/); return m ? +m[1] : null;
+}
+// Wert einer Quest (Nutzer 18.12.2026): eine Karte für 0–1 ist super, für 2 ok, ab 3 teuer; Belohnung mit Karte auf die Hand
+// zählt mehr, eine nur bedingte ("If it's a … ally") weniger
+function coachQuestValue(c) {
+    const k = coachQuestCost(c), t = coachTxt(c);
+    let v = k === null ? 1 : k <= 0 ? 10 : k === 1 ? 8 : k === 2 ? 4 : k === 3 ? 1 : -2 * (k - 3);
+    if (/[Dd]raw (a|two|three|\d+) cards?|into your hand/.test(t)) v += 2;
+    if (/If it's an? |Otherwise, leave it/.test(t) && v > 0) v /= 2;
+    return v;
+}
 // Kennzahlen des Decks
 function coachStats(hero, ids) {
     const cards = ids.map(id => CARDS[id]).filter(Boolean);
     const S = { hero, cards, n: cards.length };
     const is = (c, ...t) => t.includes(c.type);
     S.quests = cards.filter(c => is(c, 'Quest'));
-    S.nonQ = cards.filter(c => !is(c, 'Quest'));
+    // Quests und Locations sind reine Ressourcen (CR 306.1: nur als Ressource legbar) – sie zählen zusammen und nicht zur Kurve
+    S.res = cards.filter(c => coachIsRes(c));
+    S.nonQ = cards.filter(c => !coachIsRes(c));
     S.allies = cards.filter(c => is(c, 'Ally'));
     S.abilities = cards.filter(c => is(c, 'Ability'));
     S.weapons = cards.filter(c => is(c, 'Weapon'));
@@ -46,6 +72,8 @@ function coachStats(hero, ids) {
     S.c6 = S.nonQ.filter(c => cost(c) >= 6).length;
     S.c8 = S.nonQ.filter(c => cost(c) >= 8).length;
     S.lo = S.c01 + S.c2;
+    S.c5p = S.nonQ.filter(c => cost(c) >= 5).length;
+    S.qT = coachQTarget(S.avg);   // ideale Quest-Zahl zur Kurve
     S.xCost = S.nonQ.filter(c => c.xCost);
     // Kopien je Name
     S.copies = {}; cards.forEach(c => S.copies[c.name] = (S.copies[c.name] || 0) + 1);
@@ -139,9 +167,7 @@ const COACH_CLASS = { Druid: 'Druid', Hunter: 'Hunter', Mage: 'Mage', Paladin: '
 
 // Stärken: [Bedingung, Text] – Reihenfolge = Priorität (die ersten erscheinen zuerst)
 const COACH_STRENGTHS = [
-    [S => S.quests.length >= 12 && S.quests.length <= 17, S => `Great quest count (${S.quests.length}) – you'll draw plenty of extra cards.`],
     [S => S.raceMatch.length >= 3, S => `Your quests match your hero's race – double rewards from ${coachList(S.raceMatch, 2)}!`],
-    [S => S.avg >= 1.8 && S.avg <= 3.6 && S.lo >= 14 && S.c6 <= 8, S => `Smooth mana curve (average ${S.avg.toFixed(1)}) – you'll have plays every turn.`],
     [S => S.alone.length >= 3 && S.allies.length <= 10, () => 'Built to win without a big army – your cards love having few allies.'],
     [S => S.needAllies.length >= 3 && S.allies.length >= 20, S => `Your allies work great together (${coachList(S.needAllies, 2)}).`],
     [S => S.needWeapon.length >= 4 && S.weapons.length >= 6, () => 'Strong weapon synergy – your abilities hit harder with a weapon.'],
@@ -182,7 +208,10 @@ const COACH_SMART = [
 // Schwächen: [Priorität (klein = schlimmer), Kennung, Bedingung, Text]
 const COACH_ISSUES = [
     [0, 'illegal', S => S.illegal.length, S => `${S.illegal.length} card(s) can't be played by ${S.hero.name}: ${coachList(S.illegal)}.`],
-    [1, 'few-quests', S => S.quests.length < 8, S => `Very few quests (${S.quests.length}) – you'll run out of cards. Aim for 12–17.`],
+    // Quests und Kurve: Werte aus bin/basicsim.js (reports/sim/basics_analyse.md, 18.12.2026): 1–6 Quests und 25+ klar schlecht,
+    // Optimum ≈ 4 · Ø + 2 (coachQTarget), ±4 fast egal; Ø unter 1.25 schlecht; 0–2-Kosten mind. 12, höchstens 35; 5+-Kosten 3 bis 15
+    [1, 'few-quests', S => (S.res.length >= 1 && S.res.length <= 6) || (!S.res.length && S.avg >= 2.25), S => `Very few quests (${S.res.length}) – you'll run out of cards. Aim for about ${S.qT}.`],
+    [1, 'way-many-quests', S => S.res.length >= 25, S => `${S.res.length} quests – far too few cards left that affect the board. Aim for about ${S.qT}.`],
     [2, 'dead-poison', S => S.poisons.length && S.weapons.length < 3, S => `Poisons need your hero to hit something – add weapons or cut ${coachList(S.poisons, 2)}.`],
     [2, 'dead-weapon', S => S.needWeapon.length >= 2 && S.weapons.length < 3, S => `${coachList(S.needWeapon)} ${coachVerb(S.needWeapon, 'needs', 'need')} a weapon, but you play only ${S.weapons.length}.`],
     [2, 'dead-pet', S => S.needPet.length && S.pets.length < 3, S => `${coachList(S.needPet)} ${coachVerb(S.needPet, 'needs', 'need')} Pets, but you play only ${S.pets.length}.`],
@@ -191,8 +220,9 @@ const COACH_ISSUES = [
     [2, 'dead-stealth', S => S.stealthNeed.length && S.stealthSrc.length < 3, S => `${coachList(S.stealthNeed)} only ${coachVerb(S.stealthNeed, 'works', 'work')} with Stealth – add Stealth cards.`],
     [2, 'dead-finisher', S => S.finishers.length && S.combos.length < 6, S => `Finishing Moves like ${S.finishers[0].name} need Combos in your graveyard – add more Combos.`],
     [2, 'dead-discard', S => S.needDiscard.length && S.discardSrc.length < 4, S => `${coachList(S.needDiscard, 1)} needs cards that make your opponent discard.`],
+    [3, 'curve-low', S => S.nonQ.length >= 10 && S.avg < 1.25, S => `Your cards are very cheap (average ${S.avg.toFixed(1)}) – you'll run out of cards and resources go unused.`],
     [3, 'curve-high', S => S.avg > 4.3, S => `Your cards are very expensive (average ${S.avg.toFixed(1)}) – the early turns will be empty.`],
-    [3, 'curve-early', S => S.lo < 10 && S.avg <= 4.3, S => `Only ${S.lo} cards cost 2 or less – you'll often do nothing early.`],
+    [3, 'curve-early', S => S.lo < 12 && S.avg <= 4.3, S => `Only ${S.lo} cards cost 2 or less – you'll often do nothing early.`],
     [4, 'form-clash', S => S.feralForms.length >= 3 && (S.weapons.length >= 4 || S.nonFeral.length >= 10), S => `Weapons and non-Feral abilities destroy your Forms (${S.weapons.length} weapons, ${S.nonFeral.length} non-Feral abilities).`],
     [4, 'school-clash', S => S.schoolLocks.some(l => l.bad.length >= 6), S => { const l = S.schoolLocks.find(l => l.bad.length >= 6); return `${l.card.name} gets destroyed by ${l.bad.length} of your other abilities.`; }],
     [5, 'swarm-alone', S => S.aloneAllies.length >= 2 && S.allies.length >= 16, S => `${coachList(S.aloneAllies, 2)} ${coachVerb(S.aloneAllies, 'wants', 'want')} few allies, but you play ${S.allies.length}.`],
@@ -213,12 +243,14 @@ const COACH_ISSUES = [
     [12, 'many-anti-equip', S => S.antiEquip.length > 6, S => `${S.antiEquip.length} cards only destroy equipment – useless if your opponent plays little of it.`],
     [12, 'many-anti-abil', S => S.antiAbil.length > 8, S => `${S.antiAbil.length} cards only answer abilities – useless if your opponent plays few of them.`],
     [14, 'pump-noattack', S => S.pump.length >= 7 && S.allies.length + S.weapons.length < 14, S => `${S.pump.length} combat tricks (+ATK this turn), but only ${S.allies.length + S.weapons.length} allies and weapons to use them with.`],
-    [13, 'weapon-draw', S => S.weapons.length >= 10 && S.draw.length < 2 && S.quests.length < 12, S => `${S.weapons.length} weapons but little card draw – they'll replace each other.`],
+    [13, 'weapon-draw', S => S.weapons.length >= 10 && S.draw.length < 2 && S.res.length < 12, S => `${S.weapons.length} weapons but little card draw – they'll replace each other.`],
     [15, 'over-60', S => S.n > COACH_MIN, S => `${S.n} cards – every card over 60 makes it harder to draw your best ones.`],
-    [20, 'some-quests', S => S.quests.length >= 8 && S.quests.length < 12, S => `${S.quests.length} quests – a few more would help. Aim for 12–17.`],
-    [25, 'many-quests', S => S.quests.length > 18, S => `${S.quests.length} quests – too few cards left that affect the board.`],
-    [30, 'many-1', S => S.c01 > 24, S => `${S.c01} cards cost 0–1 – they get weak in the late game.`],
-    [31, 'few-2', S => S.c2 < 7, S => `Only ${S.c2} cards cost 2 – turn 2 is often wasted.`],
+    [20, 'some-quests', S => S.res.length >= 7 && S.res.length < S.qT - 4, S => `${S.res.length} quests – a few more would help. Aim for about ${S.qT}.`],
+    [25, 'many-quests', S => S.res.length < 25 && S.res.length > S.qT + 5, S => `${S.res.length} quests – too few cards left that affect the board. About ${S.qT} fit your curve.`],
+    [30, 'many-1', S => S.lo > 35, S => `${S.lo} cards cost 0–2 – they get weak in the late game.`],
+    [30, 'few-big', S => S.c5p < 3 && S.avg >= 2, S => `Only ${S.c5p} cards cost 5 or more – you lack strong late-game plays.`],
+    [34, 'many-big', S => S.c5p > 15, S => `${S.c5p} cards cost 5 or more – too many will get stuck in your hand.`],
+    [31, 'few-2', S => S.c2 < 7 && S.lo < 24, S => `Only ${S.c2} cards cost 2 – turn 2 is often wasted.`],
     [32, 'few-3', S => S.c3 < 4 && S.avg >= 2.2, S => `Only ${S.c3} cards cost 3 – a gap in your curve.`],
     [33, 'many-45', S => S.c45 > 18, S => `${S.c45} cards cost 4–5 – your mid-game is crowded.`],
     [34, 'many-6', S => S.c6 > 10, S => `${S.c6} cards cost 6 or more – too many will get stuck in your hand.`],
@@ -241,9 +273,9 @@ const COACH_ISSUES = [
     [75, 'few-weapons', S => ['Warrior', 'Rogue', 'Hunter', 'Shaman', 'Paladin'].includes(S.hero.class) && S.weapons.length > 0 && S.weapons.length < 3 && S.plan.k !== 'swarm', S => `Only ${S.weapons.length} weapon(s) – your hero will rarely get to attack.`],
     [76, 'loose-core', S => S.core < S.nMulti * 0.5 && S.singles < 5, () => 'Less than half of your deck are 3–4 copies – it will play differently every game.'],
     [77, 'big-nodraw', S => S.c6 >= 6 && S.draw.length < 3, S => `${S.c6} expensive cards but little card draw – you may run out of cheap plays first.`],
-    [78, 'few-2-soft', S => S.c2 >= 7 && S.c2 < 10, S => `${S.c2} cards cost 2 – a few more would make turn 2 smoother.`],
+    [78, 'few-2-soft', S => S.c2 >= 7 && S.c2 < 10 && S.lo < 24, S => `${S.c2} cards cost 2 – a few more would make turn 2 smoother.`],
     [79, 'few-3-soft', S => S.c3 >= 4 && S.c3 < 7, S => `${S.c3} cards cost 3 – your turn 3 could be stronger.`],
-    [80, 'quests-low-soft', S => S.quests.length >= 12 && S.quests.length < 14, S => `${S.quests.length} quests – 14 to 16 give a bit more card draw.`],
+    [80, 'quests-low-soft', S => S.res.length >= 7 && S.res.length >= S.qT - 4 && S.res.length < S.qT - 2, S => `${S.res.length} quests – about ${S.qT} give a bit more card draw.`],
     [81, 'few-removal-soft', S => S.removal.length >= 3 && S.removal.length < 5, S => `Only ${S.removal.length} removal cards – big allies may cause trouble.`],
     [82, 'singles-soft', S => S.singles >= 5 && S.singles < 10, S => `${S.singles} single copies – consider 3–4 of your favorites instead.`],
 ];
@@ -251,12 +283,12 @@ const COACH_ISSUES = [
 // Empfehlungen: [Kartenname, Begründung, Bedingung, Gewicht]  (Gewicht: 4 = behebt Schwäche, 3 = Synergie, 2 = passt zum Plan, 1 = Klassen-Stapel)
 const COACH_RECS = [
     // Wenige Quests
-    ['Your Fortune Awaits You', 'Simple and reliable: pay (3), draw a card.', S => S.quests.length < 12, 4],
-    ["One Draenei's Junk . . .", 'Finds one of your cheap cards.', S => S.quests.length < 12 && S.lo >= 18, 4],
-    ["To Serve Kum'isha", 'Finds one of your big cards.', S => S.quests.length < 12 && S.lo < 18, 4],
+    ['Your Fortune Awaits You', 'Simple and reliable: pay (3), draw a card.', S => S.res.length < 12, 4],
+    ["One Draenei's Junk . . .", 'Finds one of your cheap cards.', S => S.res.length < 12 && S.lo >= 18, 4],
+    ["To Serve Kum'isha", 'Finds one of your big cards.', S => S.res.length < 12 && S.lo < 18, 4],
     ...[['Crown of the Earth', 'Night Elf'], ['Inoculation', 'Draenei'], ['Manhunt', 'Human'], ['The Perfect Stout', 'Dwarf'], ["A Refugee's Quandary", 'Gnome'],
         ['Hidden Enemies', 'Orc'], ['A New Plague', 'Undead'], ['Poison Water', 'Tauren'], ["Solanian's Belongings", 'Blood Elf'], ['Thwarting Kolkar Aggression', 'Troll']]
-        .map(([n, race]) => [n, `${race} heroes get both rewards from this quest.`, S => S.hero.race === race && S.quests.length < 17, 3]),
+        .map(([n, race]) => [n, `${race} heroes get both rewards from this quest.`, S => S.hero.race === race && S.res.length < 17, 3]),
     // Synergien
     ['Master of the Hunt', 'Your Pets get +2 / +2.', S => S.pets.length >= 3, 3],
     ['Protect the Master', 'Your Pets gain Protector.', S => S.pets.length >= 3, 3],
@@ -321,18 +353,19 @@ const COACH_RECS = [
 ];
 
 // Karten, die einen Tipp beheben: { Bedingung an die Karte, Begründung }
-const coachCost = c => c.type === 'Quest' ? -1 : (c.cost || 0);
+const coachCost = c => coachIsRes(c) ? -1 : (c.cost || 0);
 const coachIs = (c, re) => re.test(coachTxt(c));
 const COACH_FIX = {};
 const coachFix = (ids, match, why) => ids.forEach(id => COACH_FIX[id] = { match, why });
 coachFix(['few-quests', 'some-quests', 'quests-low-soft'], c => c.type === 'Quest', 'Another quest – more cards over the game.');
-coachFix(['curve-early', 'hunter-slow', 'many-6', 'many-8', 'curve-high'], c => c.type !== 'Quest' && coachCost(c) <= 2, 'A cheap card for your early turns.');
-coachFix(['few-1'], c => c.type !== 'Quest' && coachCost(c) <= 1, 'A 1-drop to start fast.');
-coachFix(['few-2', 'few-2-soft'], c => c.type !== 'Quest' && coachCost(c) === 2, 'A solid play for turn 2.');
-coachFix(['few-3', 'few-3-soft', 'many-45'], c => c.type !== 'Quest' && coachCost(c) === 3, 'Fills the gap at 3 cost.');
-coachFix(['many-1'], c => c.type !== 'Quest' && coachCost(c) >= 3 && coachCost(c) <= 5, 'A stronger mid-game card.');
-coachFix(['few-removal', 'few-removal-soft'], c => c.type !== 'Quest' && coachIs(c, /Destroy target|Destroy all|Remove target ally|Attach to target (hero or )?ally[^.]*\. Ongoing: Attached (character|ally) can't|deals? ([3-9]|X|\d\+X)[^.]*damage to (target|each)|Interrupt target/), 'Answers a dangerous ally.');
-coachFix(['no-sustain', 'squishy', 'lock-hurt'], c => c.type !== 'Quest' && (coachIs(c, COACH_RE.heal) || coachIs(c, /Prevent all damage|prevent \d|Protector/)), 'Keeps your hero alive.');
+coachFix(['curve-early', 'hunter-slow', 'many-6', 'many-8', 'many-big', 'curve-high'], c => !coachIsRes(c) && coachCost(c) <= 2, 'A cheap card for your early turns.');
+coachFix(['few-1'], c => !coachIsRes(c) && coachCost(c) <= 1, 'A 1-drop to start fast.');
+coachFix(['few-2', 'few-2-soft'], c => !coachIsRes(c) && coachCost(c) === 2, 'A solid play for turn 2.');
+coachFix(['few-3', 'few-3-soft', 'many-45'], c => !coachIsRes(c) && coachCost(c) === 3, 'Fills the gap at 3 cost.');
+coachFix(['few-big', 'curve-low'], c => !coachIsRes(c) && coachCost(c) >= 5, 'A strong card for the late game.');
+coachFix(['many-1'], c => !coachIsRes(c) && coachCost(c) >= 3 && coachCost(c) <= 5, 'A stronger mid-game card.');
+coachFix(['few-removal', 'few-removal-soft'], c => !coachIsRes(c) && coachIs(c, /Destroy target|Destroy all|Remove target ally|Attach to target (hero or )?ally[^.]*\. Ongoing: Attached (character|ally) can't|deals? ([3-9]|X|\d\+X)[^.]*damage to (target|each)|Interrupt target/), 'Answers a dangerous ally.');
+coachFix(['no-sustain', 'squishy', 'lock-hurt'], c => !coachIsRes(c) && (coachIs(c, COACH_RE.heal) || coachIs(c, /Prevent all damage|prevent \d|Protector/)), 'Keeps your hero alive.');
 coachFix(['few-draw', 'weapon-draw', 'big-nodraw'], c => coachIs(c, COACH_RE.draw), 'Draws you extra cards.');
 coachFix(['few-instants'], c => c.type === 'Ability' && c.instant, "A trick for your opponent's turn.");
 coachFix(['dead-weapon', 'dead-poison', 'few-weapons'], c => c.type === 'Weapon', 'A weapon for your hero.');
@@ -342,7 +375,7 @@ coachFix(['dead-totem'], c => !!c.totem, 'A totem for Totemic Call.');
 coachFix(['dead-stealth'], c => coachIs(c, COACH_RE.stealth), 'Gives your hero Stealth.');
 coachFix(['dead-finisher'], c => (c.subtypes || []).includes('Combo'), 'A Combo to power your finishers.');
 coachFix(['dead-discard'], c => coachIs(c, COACH_RE.discard), 'Makes your opponent discard.');
-coachFix(['many-anti-ally'], c => c.type !== 'Quest' && /target hero or ally|each opposing hero and ally/.test(coachTxt(c)) && coachIs(c, COACH_RE.dmg), 'Hits heroes too – never stuck in your hand.');
+coachFix(['many-anti-ally'], c => !coachIsRes(c) && /target hero or ally|each opposing hero and ally/.test(coachTxt(c)) && coachIs(c, COACH_RE.dmg), 'Hits heroes too – never stuck in your hand.');
 coachFix(['no-damage', 'pala-nodmg', 'draw-nowin'], c => c.type === 'Ability' && coachIs(c, COACH_RE.dmg), 'Deals direct damage.');
 coachFix(['alone-swarm', 'quest-allies', 'quest-grave', 'pump-noattack'], c => c.type === 'Ally' && coachCost(c) <= 3, 'A cheap ally to fill your board.');
 coachFix(['quest-big'], c => c.type === 'Ally' && coachCost(c) >= 5, 'A big ally for your quest.');
@@ -359,11 +392,126 @@ function coachPop(name) {
     }
     return COACH_POP[name] || 0;
 }
+// Epoche des Decks: Vorschläge nur aus Epochen, die das Deck (mit Held) schon nutzt – nur Upper-Deck-Karten → nur Upper Deck,
+// eine Cryptozoic-Karte → beide. Fan-Sets (Epoche 2, setEra in utils.js) schlägt der Coach nie vor.
+const coachEraMax = (heroId, ids) => Math.min(1, Math.max(0, ...[heroId, ...ids].filter(id => CARDS[id]).map(id => cardEra(CARDS[id]))));
+// Partner-Daten (js/coach_data.js, bin/coachdata.js): je Klasse Verbreitung und Karten, die auffällig oft zusammen gespielt werden
+const COACH_DX = {}, COACH_NOPART = new Map();
+function coachData(cls) {
+    if (COACH_DX[cls] !== undefined) return COACH_DX[cls];
+    const src = typeof COACH_DATA !== 'undefined' && COACH_DATA.cls[cls];
+    if (!src) return COACH_DX[cls] = null;
+    const N = COACH_DATA.names, pop = new Map(), part = new Map();
+    for (const i in src.pop) pop.set(N[i], src.pop[i][0] / 100);
+    for (const i in src.part) { const a = src.part[i], m = new Map(); for (let k = 0; k < a.length; k += 2) m.set(N[a[k]], a[k + 1] / 100); part.set(N[i], m); }
+    // umgekehrt: Karte → Karten, die sie als Partner führen (für coachSynMap)
+    const rev = new Map();
+    for (const [a, m] of part) for (const [b, v] of m) { if (!rev.has(b)) rev.set(b, new Map()); rev.get(b).set(a, v); }
+    return COACH_DX[cls] = { pop, part, rev };
+}
+// Wie gut passt eine Karte zu den Karten im Deck? Partner-Werte in beide Richtungen, gewichtet nach Exemplaren (bis 4);
+// best = die Deckkarte, mit der sie am stärksten zusammengehört (für die Begründung)
+function coachSyn(D, name, copies) {
+    let v = 0, best = null, bv = 0;
+    if (!D) return { v, best };
+    const mine = D.part.get(name) || COACH_NOPART;
+    for (const n in copies) {
+        const s = ((D.part.get(n) || COACH_NOPART).get(name) || 0) + (mine.get(n) || 0);
+        if (!s) continue;
+        const w = s * Math.min(4, copies[n]) / 4; v += w;
+        if (w > bv) { bv = w; best = n; }
+    }
+    return { v, best };
+}
+// Dasselbe für alle Karten auf einmal (Name → { v, best }): nur die Partnerlisten der Deckkarten werden durchlaufen
+function coachSynMap(D, copies) {
+    const out = new Map(); if (!D) return out;
+    for (const n in copies) {
+        const w = Math.min(4, copies[n]) / 4, own = D.part.get(n) || COACH_NOPART, back = D.rev.get(n) || COACH_NOPART;
+        for (const m of [own, back]) for (const [c, s] of m) {
+            let o = out.get(c); if (!o) out.set(c, o = { v: 0, best: null, bv: 0 });
+            o.v += s * w;
+            const x = ((own.get(c) || 0) + (back.get(c) || 0)) * w; if (x > o.bv) { o.bv = x; o.best = n; }   // best: Deckkarte mit dem größten Beitrag
+        }
+    }
+    return out;
+}
+const COACH_SYN0 = { v: 0, best: null };
+// Gesamtwert eines Kandidaten: Zusammenspiel mit dem Deck zählt am meisten, Verbreitung in der Klasse wenig (bricht vor allem
+// Gleichstände), handverlesene Empfehlungen und Klassenkarten bekommen einen kleinen Bonus
+function coachCandValue(D, c, synMap, hero, curatedW = 0) {
+    const syn = synMap.get(c.name) || COACH_SYN0;
+    const pop = D ? D.pop.get(c.name) || 0 : Math.min(1, coachPop(c.name) / 40);
+    return { v: syn.v * 10 + pop * 4 + curatedW + ((c.allowedClasses || []).includes(hero.class) ? 0.5 : 0), syn };
+}
+
+// Grundlagen mit Ampel (Nutzer 18.12.2026): Quest-Zahl und Kurve zuerst, rot = so funktioniert das Deck nicht gut, gelb = in
+// Ordnung, aber mit konkreter Verbesserung, grün = sehr gut, trotzdem ein kleiner Tipp. Werte aus reports/sim/basics_analyse.md:
+// Quests ≈ 4 · Ø + 2 (±2 grün, ±8 rot, 1–6 und 25+ rot), Ziel-Ø je Plan Aggro 1.9 / Midrange 2.7 / Control 3.4,
+// Ø unter 1.25 oder über 4.3 rot, Kosten 0–2 mindestens 12 und höchstens 35, Kosten 5+ zwischen 3 und 15.
+// Diese Tipps ersetzen die gleichnamigen Einträge aus COACH_ISSUES (COACH_BASIC_IDS); fix = Kartenvorschläge dazu (COACH_FIX).
+const COACH_BASIC_IDS = new Set(['few-quests', 'way-many-quests', 'some-quests', 'many-quests', 'quests-low-soft', 'curve-low', 'curve-high', 'curve-early', 'many-1', 'few-big', 'many-big']);
+const coachPl = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+function coachBasics(S, era = 0) {
+    const q = S.res.length, T = S.qT, d = q - T, avg = S.avg, a = avg.toFixed(1), n = S.nonQ.length || 1, out = [];
+    // Decks, die auf Quests bauen (Karten, die Quests belohnen), und Cryptozoic-Decks (Meta mit wenig Quests, in der Simulation
+    // ohne klares Quest-Optimum) bekommen bei der Quest-Zahl höchstens Gelb
+    const questPay = S.nonQ.filter(c => /complete (a|an|your|that) quest|complete quests|quests? (you control|in your graveyard)|for each quest|completed quest/i.test(c.text || '')).length;
+    // Quests (mit Locations: beide sind Ressourcen, CR 306.1)
+    const L = q - S.quests.length, have = L ? `${coachPl(S.quests.length, 'quest', 'quests')} + ${coachPl(L, 'location', 'locations')}` : coachPl(q, 'quest', 'quests');
+    const qMore = k => `about ${coachPl(k, 'more quest', 'more quests')}`, qLess = k => `about ${coachPl(k, 'quest', 'quests')} fewer`;
+    if (!q && avg < 2.25) out.push({ k: 'quests', lv: 'yellow', fix: 'few-quests',
+        text: `No quests – fast aggro decks without quests can work, but be careful: in longer games you'll run out of cards. If that's not on purpose, about ${T} quests fit your curve.` });
+    else if (d < 0 && q <= 6 && era >= 1) out.push({ k: 'quests', lv: 'yellow', fix: 'few-quests',
+        text: `Only ${have} – many Cryptozoic-era decks played few quests and got their cards from allies and hero powers, so this can work. Still, ${qMore(Math.min(-d, 8))} would give you steadier card draw (about ${T} fit your curve).` });
+    else if (d >= 6 && questPay >= 4) out.push({ k: 'quests', lv: 'yellow', text: `${have} – a lot, but ${questPay} of your cards reward quests, so that's your plan. Just keep enough cards that affect the board.` });
+    else if ((q >= 1 && q <= 6) || q >= 25 || Math.abs(d) >= 12) out.push(d < 0
+        ? { k: 'quests', lv: 'red', fix: 'few-quests', text: `Only ${have} – you'll run out of cards and the deck won't work well. Your curve (average ${a}) wants about ${T}.` }
+        : { k: 'quests', lv: 'red', text: `${have} ${q === 1 ? 'is' : 'are'} far too many – too few cards left that affect the board. Your curve (average ${a}) wants about ${T}, so cut ${qLess(d).replace(' fewer', '')}.` });
+    else if (Math.abs(d) >= 3) out.push(d < 0
+        ? { k: 'quests', lv: 'yellow', fix: 'few-quests', text: `${have} are okay, but ${qMore(-d)} would draw you more cards – about ${T} fit your curve (average ${a}).` }
+        : { k: 'quests', lv: 'yellow', text: `${have} are okay, but ${qLess(d)} would leave room for cards that affect the board – about ${T} fit your curve (average ${a}).` });
+    else {
+        const tip = d < 0 ? ` One more quest would fit your curve perfectly.` : d > 0 ? ` One quest fewer would fit your curve perfectly.` : '';
+        const dear = S.quests.filter(c => (coachQuestCost(c) ?? 3) >= 3).length;
+        const tip2 = !tip && dear * 2 > S.quests.length ? ` Tip: quests that draw for 0–1, like Into the Maw of Madness, give the most value.` : '';
+        out.push({ k: 'quests', lv: 'green', text: `Great quest count (${have}) for your curve (average ${a}) – you'll draw plenty of extra cards.${tip || tip2}` });
+    }
+    // Kurve
+    const plan = avg < 2.25 ? ['aggro', 1.9, 1.6, 2.2] : avg <= 2.85 ? ['midrange', 2.7, 2.5, 3.1] : ['control', 3.4, 3.0, 4.0];
+    const swap = x => Math.min(15, Math.max(2, Math.round(x * n / 3)));                                     // Tausch billig ↔ teuer ändert eine Karte um ≈ 3
+    if (n >= 10 && avg < 1.25) out.push({ k: 'curve', lv: 'red', fix: 'curve-low', text: `Your cards are far too cheap (average ${a}) – your hand runs empty and resources go unused. Swap about ${swap(1.6 - avg)} of your 0–1 cost cards for cards costing 4 or more.` });
+    else if (avg > 4.3) out.push({ k: 'curve', lv: 'red', fix: 'curve-high', text: `Your cards are far too expensive (average ${a}) – the early turns will be empty. Swap about ${swap(avg - 3.8)} cards of cost 5+ for cards costing 2 or less.` });
+    else if (S.lo < 8) out.push({ k: 'curve', lv: 'red', fix: 'curve-early', text: `Only ${S.lo} cards cost 2 or less – you'll often do nothing for the first turns. Aim for at least 12.` });
+    else if (S.c5p > 24) out.push({ k: 'curve', lv: 'red', fix: 'many-big', text: `${S.c5p} cards cost 5 or more – too many will get stuck in your hand. Cut about ${S.c5p - 12} of them for cheaper cards.` });
+    else if (S.lo < 12) out.push({ k: 'curve', lv: 'yellow', fix: 'curve-early', text: `Your curve is okay, but only ${S.lo} cards cost 2 or less – add about ${12 - S.lo} more so your first turns aren't empty.` });
+    else if (S.lo > 35 && avg >= 2.25) out.push({ k: 'curve', lv: 'yellow', fix: 'many-1', text: `Your curve is okay, but ${S.lo} cards cost 2 or less – swap about ${Math.min(15, S.lo - 32)} of them for stronger cards costing 3–5.` });
+    else if (S.lo > 44) out.push({ k: 'curve', lv: 'yellow', fix: 'many-1', text: `Very low curve (${S.lo} cards cost 2 or less) – fine for a fast deck, but a few more cards costing 3–4 help a lot when the game goes long.` });
+    else if (S.c5p > 15) out.push({ k: 'curve', lv: 'yellow', fix: 'many-big', text: `Your curve is okay, but ${S.c5p} cards cost 5 or more – cut about ${S.c5p - 12} of them for cheaper cards.` });
+    else if (S.c5p < 3 && avg >= 2) out.push({ k: 'curve', lv: 'yellow', fix: 'few-big', text: `Your curve is okay, but only ${S.c5p} ${S.c5p === 1 ? 'card costs' : 'cards cost'} 5 or more – add ${3 - S.c5p}–${5 - S.c5p} strong cards for the late game.` });
+    // der Plan folgt aus dem Ø selbst – darum nur die Ränder: sehr billig (unter 1.4) oder sehr teuer (über 4.0)
+    else if (avg < 1.4 || avg > 4.0) out.push(avg < 1.4
+        ? { k: 'curve', lv: 'yellow', fix: 'few-big', text: `Your curve is okay, but quite cheap for ${plan[0] === 'aggro' ? 'an' : 'a'} ${plan[0]} deck (average ${a}) – swap about ${swap(plan[2] - avg)} of your cheapest cards for stronger ones.` }
+        : { k: 'curve', lv: 'yellow', fix: 'curve-early', text: `Your curve is okay, but quite expensive (average ${a}) – swap about ${swap(avg - plan[3])} of your priciest cards for cheaper ones.` });
+    else {
+        // grün: kleiner Tipp nur, wo wirklich etwas dünn ist (Stufe 2 und 3 tragen die frühen Züge, 5+ das Spätspiel)
+        const tip = S.c2 < 8 && plan[0] !== 'control' ? ` Small tip: one or two more cards costing 2 would make turn 2 even smoother.`
+            : S.c3 < 6 && plan[0] !== 'aggro' ? ` Small tip: one or two more cards costing 3 would close the gap on turn 3.`
+            : S.c5p < 5 && plan[0] === 'control' ? ` Small tip: one or two more strong cards costing 5+ would give you more late-game power.`
+            : S.c5p > 10 && plan[0] !== 'control' ? ` Small tip: with ${S.c5p} cards costing 5+, one or two cheaper cards would make your early turns safer.`
+            : Math.abs(avg - plan[1]) >= 0.15 ? ` Small tip: one or two slightly ${avg > plan[1] ? 'cheaper' : 'stronger, pricier'} cards would put you right at the sweet spot (about ${plan[1]}).`
+            : ' Small tip: when you swap cards, swap them for cards of the same cost to keep it this smooth.';
+        // covers: Tipps aus COACH_ISSUES, die dasselbe sagen und darum wegfallen
+        const covers = /costing 2 would/.test(tip) ? ['few-2', 'few-2-soft'] : /costing 3 would/.test(tip) ? ['few-3', 'few-3-soft'] : [];
+        out.push({ k: 'curve', lv: 'green', covers, text: `Very good curve for ${plan[0] === 'aggro' ? 'an' : 'a'} ${plan[0]} deck (average ${a}) – you'll have something to play every turn.${tip}` });
+    }
+    return out;
+}
 
 // Runden: die erste ist kurz (2 positive Punkte, der wichtigste Tipp und Karten genau dafür); „I want more advice!“ zeigt
 // jeweils die nächste Runde. Kartenvorschläge gehören zu den Tipps der Runde, danach kommen allgemeine Empfehlungen.
 const COACH_MAX_POSITIVE = 2, COACH_MAX_SMART = 1;   // „Smart“ soll selten und besonders bleiben
-const COACH_MORE = { strengths: 1, smart: 1, issues: 3, recs: 3 };
+const COACH_MORE = { strengths: 1, smart: 1, issues: 3, recs: 3 }, COACH_MAX_GENERAL = 9;   // allgemeine Empfehlungen insgesamt
 function coachAnalyze(heroId, cardIds) {
     const hero = CARDS[heroId];
     const n = (cardIds || []).length;
@@ -373,39 +521,82 @@ function coachAnalyze(heroId, cardIds) {
     S.plan = COACH_PLANS.find(p => p.when(S));
     const strengths = COACH_STRENGTHS.filter(([w]) => w(S)).map(([, t]) => ({ text: t(S) }));
     const smart = COACH_SMART.filter(([w]) => w(S)).map(([, t]) => ({ text: t(S) }));
-    const issues = COACH_ISSUES.filter(([, , w]) => w(S)).map(([prio, id, , t]) => ({ prio, id, text: t(S) })).sort((a, b) => a.prio - b.prio);
+    const issues = COACH_ISSUES.filter(([, id, w]) => w(S)).map(([prio, id, , t]) => ({ prio, id, text: t(S).replace(/^Only 0 /, 'No ').replace(/^Only 1 cards cost /, 'Only 1 card costs ').replace(/^Only 1 (\w+)s\b/, 'Only 1 $1') })).sort((a, b) => a.prio - b.prio);
+    const basics = coachBasics(S, coachEraMax(heroId, cardIds));   // Ampel für Quests und Kurve; die gleichnamigen Tipps fallen unten weg (COACH_BASIC_IDS)
     const used = new Set(S.cards.map(c => c.name));
-    const ok = c => !!c && !used.has(c.name) && coachLegal(c, hero) && !CARD_ISSUES[c.id];
-    // Kuratierte Empfehlungen (mit eigener Begründung), sortiert nach Gewicht
-    const curated = COACH_RECS.filter(([, , w]) => w(S)).map(([name, why, , weight], i) => ({ card: coachByName(name), why, weight, i }))
-        .filter(r => r.card).sort((a, b) => b.weight - a.weight || a.i - b.i);
+    const eraMax = coachEraMax(heroId, cardIds);
+    const ok = c => !!c && !used.has(c.name) && coachLegal(c, hero) && !CARD_ISSUES[c.id] && cardEra(c) <= eraMax;
+    // Kuratierte Empfehlungen (mit eigener Begründung): nur noch ein kleiner Bonus, Name → { why, weight }
+    const curated = new Map();
+    COACH_RECS.forEach(([name, why, w, weight]) => { if (!curated.has(name) && w(S)) curated.set(name, { why, weight }); });
+    const D = coachData(hero.class), synMap = coachSynMap(D, S.copies);
     const take = (card, why, fix = null) => { used.add(card.name); return { id: card.id, why, fix }; };
-    // Karten für einen Tipp: zuerst kuratierte, sonst aus dem ganzen Pool (Turnier-Favoriten und Klassenkarten zuerst)
-    const pool = Object.values(CARDS).filter(c => c.type !== 'Hero' && !c.isToken);
+    // Grundlagen zuerst: keine Vorschläge, die eine Schwäche bei Kurve, Quests oder Locations verstärken
+    const act = new Set(issues.map(i => i.id)), locs = S.cards.filter(c => c.type === 'Location').length;
+    const covered = new Set(basics.flatMap(b => b.covers || []));
+    for (let i = issues.length - 1; i >= 0; i--) if (COACH_BASIC_IDS.has(issues[i].id) || covered.has(issues[i].id)) issues.splice(i, 1);   // stehen in der Ampel
+    const basicsOk = c => !(coachIsRes(c) && S.res.length >= S.qT + 2)
+        && !(c.type === 'Location' && locs >= 2)
+        && (coachIsRes(c) || !((act.has('curve-high') || act.has('many-6')) && coachCost(c) >= 6) && !(act.has('many-8') && coachCost(c) >= 8)
+            && !(act.has('many-45') && coachCost(c) >= 4 && coachCost(c) <= 5) && !(act.has('many-1') && coachCost(c) <= 1));
+    // Kandidaten einmal bewerten (ein Druck je Name)
+    const seen = new Set(), cands = [];
+    for (const c of Object.values(CARDS)) {
+        if (c.type === 'Hero' || c.isToken || seen.has(c.name) || !ok(c)) continue;
+        seen.add(c.name);
+        const cu = curated.get(c.name), r = coachCandValue(D, c, synMap, hero, cu ? 0.5 + cu.weight * 0.5 : 0);
+        // Quests: Preis fürs Kartenziehen und Passung zum Deck zählen viel (eine Karte für 0–1 schlägt fast jede Synergie)
+        const qv = c.type === 'Quest' ? coachQuestValue(c) * 0.6 + afQuestFit(c, S, hero) * 0.15 : 0;
+        cands.push({ c, v: r.v + qv, syn: r.syn, cu });
+    }
+    cands.sort((a, b) => b.v - a.v || a.c.name.localeCompare(b.c.name));
+    // Begründung aus den Partner-Daten, in wechselnden Worten (sonst steht viermal derselbe Satz untereinander)
+    const PAIR = [n => `Often played together with ${n}.`, n => `Pairs well with your ${n}.`, n => `Players who run ${n} often add this.`, n => `A common partner for ${n}.`];
+    let nPair = 0;
+    const why = (x, base) => x.syn.best && x.syn.v >= 0.25 ? `${base ? base + ' ' : ''}${PAIR[nPair++ % PAIR.length](x.syn.best)}` : (x.cu ? x.cu.why : base || '');
+    // Karten für einen Tipp: passen zum Tipp, dann nach Zusammenspiel mit dem Deck
     const fixFor = (issue, k) => {
         const f = COACH_FIX[issue.id], out = []; if (!f) return out;
         const cond = c => /Play only if/.test(c.text || '') && issue.id !== 'dead-stealth';   // Karten mit Bedingung nicht als Lösung
-        for (const r of curated) if (out.length < k && ok(r.card) && !cond(r.card) && f.match(r.card)) out.push(take(r.card, r.why, issue.id));
-        if (out.length < k) {
-            const own = c => (c.allowedClasses || []).includes(hero.class) ? 1 : 0;
-            const cand = pool.filter(c => ok(c) && !cond(c) && f.match(c)).sort((a, b) => coachPop(b.name) - coachPop(a.name) || own(b) - own(a) || a.name.localeCompare(b.name));
-            for (const c of cand) { if (out.length >= k) break; out.push(take(c, f.why, issue.id)); }
+        for (const x of cands) {
+            if (out.length >= k) break;
+            if (used.has(x.c.name) || cond(x.c) || !f.match(x.c) || !basicsOk(x.c)) continue;
+            out.push(take(x.c, x.cu && !(x.syn.v >= 0.25) ? x.cu.why : why(x, f.why), issue.id));
         }
         return out;
     };
-    const general = k => { const out = []; for (const r of curated) if (out.length < k && ok(r.card)) out.push(take(r.card, r.why)); return out; };
+    // Allgemeine Empfehlungen: nur Karten mit echtem Zusammenspiel oder handverlesene, die die Grundlagen nicht stören
+    let nGeneral = 0;
+    const general = k => {
+        const out = []; k = Math.min(k, COACH_MAX_GENERAL - nGeneral);
+        for (const x of cands) {
+            if (out.length >= k) break;
+            if (used.has(x.c.name) || !basicsOk(x.c) || !(x.syn.v >= 0.5 || x.cu)) continue;
+            out.push(take(x.c, why(x))); nGeneral++;
+        }
+        return out;
+    };
     const nSmart = Math.min(smart.length, COACH_MAX_SMART);
     const first = { smart: smart.splice(0, nSmart), strengths: strengths.splice(0, COACH_MAX_POSITIVE - nSmart), issues: issues.splice(0, 1) };
-    first.recs = first.issues.length ? fixFor(first.issues[0], 2) : [];
+    // Karten der ersten Runde: zuerst für eine rote Grundlage, sonst für den wichtigsten Tipp, sonst für eine gelbe Grundlage
+    const bFix = lv => basics.find(b => b.lv === lv && b.fix && COACH_FIX[b.fix]);
+    const red = bFix('red'), yellow = bFix('yellow');
+    first.recs = red ? fixFor({ id: red.fix }, 2) : first.issues.length ? fixFor(first.issues[0], 2) : yellow ? fixFor({ id: yellow.fix }, 2) : [];
+    if (!first.recs.length && first.issues.length) first.recs = fixFor(first.issues[0], 2);
+    // Was in Runde 1 keine Karten bekam (der wichtigste Tipp bzw. eine gelbe/rote Grundlage), bekommt sie in Runde 2
+    const carry = [];
+    if (first.issues.length && !first.recs.some(r => r.fix === first.issues[0].id)) carry.push([first.issues[0], 1]);
+    for (const b of basics) if (b.lv !== 'green' && b.fix && COACH_FIX[b.fix] && !first.recs.some(r => r.fix === b.fix)) carry.push([{ id: b.fix }, 2]);
     const rounds = [first];
     for (;;) {
         const r = { strengths: strengths.splice(0, COACH_MORE.strengths), smart: smart.splice(0, COACH_MORE.smart), issues: issues.splice(0, COACH_MORE.issues), recs: [] };
+        for (const [x, k] of carry.splice(0)) r.recs.push(...fixFor(x, k));
         for (const x of r.issues) r.recs.push(...fixFor(x, 1));
         r.recs.push(...general(COACH_MORE.recs - r.recs.length));
         if (!r.strengths.length && !r.smart.length && !r.issues.length && !r.recs.length) break;
         rounds.push(r);
     }
-    return { ok: true, n, plan: { k: S.plan.k, label: S.plan.label, desc: S.plan.desc }, cls: COACH_CLASS[hero.class] || hero.class, rounds };
+    return { ok: true, n, plan: { k: S.plan.k, label: S.plan.label, desc: S.plan.desc }, cls: COACH_CLASS[hero.class] || hero.class, basics, rounds };
 }
 
 // --- Oberfläche (Deck-Builder) ---
@@ -512,6 +703,7 @@ const coachImgs = hero => getImageCandidates(hero.id, 'full').filter(u => !/\(EA
 function coachReset() { closeDeckCoach(); COACH.heroId = null; COACH.lastN = null; COACH.greeted = false; }
 // Nach jedem Neuzeichnen der Deckliste: Avatar zeigen / entfernen, beim Erreichen von 60 Karten mit Animation
 function coachUpdateBtn(n) {
+    if (typeof DB_TABLE !== 'undefined' && DB_TABLE.on && !DBC.on) { coachTableState(n); return; }   // Tisch-Ansicht: Held als Karte auf dem Tisch
     const hero = dbHero(), slot = document.getElementById('db-hero-slot'); if (!slot) return;
     const prev = COACH.lastN; COACH.lastN = n;
     const ava = slot.querySelector('.coach-hero-ava'), card = slot.querySelector('.db-hs-card');
@@ -525,8 +717,8 @@ function coachUpdateBtn(n) {
     coachAwaken(slot, hero, prev !== null && prev < COACH_MIN);
 }
 // Die Heldenkarte wird zum Avatar. grand = gerade 60 erreicht: Balken leuchtet golden, Klang, Karte zoomt aufs Gesicht.
-function coachAwaken(slot, hero, grand) {
-    const card = slot.querySelector('.db-hs-card'); if (!card) return;
+function coachAwaken(slot, hero, grand, card = slot.querySelector('.db-hs-card')) {   // card: Tisch-Ansicht gibt ihre Heldenkarte mit
+    if (!card) return;
     // Gerade 60 erreicht (auch per Auto-Fill): Deckliste schnell nach oben, damit die Helden-Animation sichtbar ist
     if (grand) { const sc = slot.closest('.db-deck-scroll') || document.querySelector('.db-deck-scroll'); if (sc) coachScrollTop(sc); }
     const ava = document.createElement('div'); ava.className = 'coach-hero-ava'; ava.title = `${hero.name} – your Deck Coach`;
@@ -556,6 +748,38 @@ function coachAwaken(slot, hero, grand) {
     setTimeout(() => { ava.classList.remove('waking'); greet(); }, 1900);
 }
 
+// --- Tisch-Ansicht: der Held liegt als Karte auf dem Tisch (features.js dbTableRender, die Karte wird bei jeder Änderung neu
+// gebaut). coachUpdateBtn merkt sich nur den Stand; dbTableRender ruft danach coachTableHero, das die Karte zum Coach macht:
+// wie in der Listen-Ansicht zum runden Avatar (coachAwaken), beim Erreichen von 60 Karten mit Glanz und Klang, dann die Sprechblase.
+function coachTableState(n) {
+    const hero = dbHero(), prev = COACH.lastN; COACH.lastN = n;
+    if (!hero || n < COACH_MIN) { if (COACH.heroId) closeDeckCoach(); COACH.heroId = null; COACH.greeted = false; COACH.grand = false; return; }
+    if (COACH.heroId !== hero.id) { closeDeckCoach(); COACH.greeted = false; }
+    COACH.heroId = hero.id;
+    if (prev !== null && prev < COACH_MIN) COACH.grand = true;
+}
+function coachTableHero() {
+    const hero = dbHero(), hc = document.querySelector('#db-tbl-area .db-tbl-hero');
+    if (!hc || !hero || COACH.heroId !== hero.id || currentDeckBuilder.cards.length < COACH_MIN || hc.querySelector('.coach-hero-ava')) return;
+    const grand = COACH.grand; COACH.grand = false;
+    coachAwaken(hc, hero, grand, hc.querySelector('.db-stk'));   // dieselbe Verwandlung wie im Heldenkasten der Listen-Ansicht
+    const sw = document.createElement('button'); sw.className = 'coach-swap'; sw.textContent = '⇄'; sw.title = tr('Held wechseln');
+    sw.onclick = e => { e.stopPropagation(); closeDeckCoach(); openDBHeroPicker(!!DBF.cls); };
+    hc.appendChild(sw);
+}
+// Sprechblase in der Tisch-Ansicht: über der Heldenkarte, Spitze nach unten zum Kopf; sonst wie gehabt rechts oben
+function coachPlace() {
+    const box = document.getElementById('db-coach'); if (!box) return;
+    const hc = typeof DB_TABLE !== 'undefined' && DB_TABLE.on && !DBC.on && document.querySelector('#db-tbl-area .db-tbl-hero');
+    box.classList.toggle('at-hero', !!hc);
+    if (!hc) { for (const k of ['left', 'top', 'bottom', 'maxHeight']) box.style[k] = ''; return; }
+    const pool = box.parentElement.getBoundingClientRect(), r = hc.getBoundingClientRect(), tb = document.querySelector('#deck-builder-modal .db-toolbar').getBoundingClientRect();
+    box.style.left = Math.max(12, r.left - pool.left) + 'px'; box.style.top = 'auto';
+    box.style.bottom = (pool.bottom - r.top + 16) + 'px';
+    box.style.maxHeight = Math.max(160, r.top - tb.bottom - 28) + 'px';
+    box.style.setProperty('--tail-x', Math.max(20, Math.min(r.width / 2, 140)) + 'px');
+}
+
 // Chat-Fenster links über den Karten (zeigt mit einer Spitze nach rechts zum Helden)
 const coachOpen = () => { const b = document.getElementById('db-coach'); return !!b && b.style.display !== 'none'; };
 function coachBox() {
@@ -567,7 +791,7 @@ function coachBox() {
         box.querySelector('.coach-close').onclick = closeDeckCoach;
         box.querySelector('.coach-body').onclick = () => { COACH.skip = true; };
     }
-    box.style.display = 'flex';
+    box.style.display = 'flex'; coachPlace();
     return box;
 }
 function closeDeckCoach() { COACH.run++; const b = document.getElementById('db-coach'); if (b) b.style.display = 'none'; if (typeof dbHoverHide === 'function') dbHoverHide(); }
@@ -640,13 +864,15 @@ async function coachPlay(C, R) {
     const round = async (st, sm, iss, recs, first) => {
         for (const s of st) if (!await say('coach-good', s.text + ' ✓')) return false;
         for (const s of sm) if (!await say('coach-smart', '✦ ' + s.text)) return false;
-        if (first && !iss.length && !await say('coach-good', 'No real problems found – nice work! ✓')) return false;
+        const basicsOk = !(R.basics || []).some(b => b.lv !== 'green');
+        if (first && !iss.length && basicsOk && !await say('coach-good', 'No other problems found – nice work! ✓')) return false;
         if (iss.length && !await say('coach-plain', first ? (iss.length === 1 ? 'One thing you could improve:' : 'A few things you could improve:') : 'Here are some more things to look at:')) return false;
         for (const s of iss) if (!await say('coach-bad', s.text)) return false;
         // Erst die Karten zu den Tipps dieser Runde, dann allgemeine Empfehlungen
         const fixes = recs.filter(r => r.fix), other = recs.filter(r => !r.fix);
         if (fixes.length) {
-            if (!await say('coach-plain', fixes.length === 1 ? 'This card could help with that:' : 'These cards could help with that:')) return false;
+            const b = COACH_BASIC_IDS.has(fixes[0].fix) && (R.basics || []).find(x => x.fix === fixes[0].fix), what = b ? (b.k === 'quests' ? ' with your quests' : ' with your curve') : ' with that';
+            if (!await say('coach-plain', (fixes.length === 1 ? 'This card could help' : 'These cards could help') + what + ':')) return false;
             cards(fixes);
         }
         if (other.length) {
@@ -666,6 +892,8 @@ async function coachPlay(C, R) {
     };
     const planName = `${R.plan.label} ${R.cls}`, r0 = R.rounds[0], an = /^[AEIOU]/.test(planName) ? 'an' : 'a';
     if (!await say('coach-intro', `Looks like ${an} ${planName} deck! ${R.plan.desc}`, `Looks like ${an} <b>${esc(planName)}</b> deck! ${esc(R.plan.desc)}`)) return;
+    // Grundlagen-Ampel: Quests und Kurve
+    for (const b of R.basics || []) if (!await say('coach-lv-' + b.lv, (b.lv === 'green' ? '✓ ' : b.lv === 'red' ? '✖ ' : '! ') + b.text)) return;
     if (await round(r0.strengths, r0.smart, r0.issues, r0.recs, true)) offerMore();
 }
 
@@ -749,25 +977,45 @@ function openFaceEditor() {
         + `<button class="fe-export success">${tr('Code exportieren')}</button><button class="fe-reset">${tr('Alles zurücksetzen')}</button><button class="fe-close danger">${tr('Schließen')}</button></div><div class="fe-grid"></div>`;
     document.body.appendChild(box);
     const grid = box.querySelector('.fe-grid');
-    const paint = (el, id) => { el.setAttribute('style', `background-image:${coachImgs(CARDS[id])};` + coachFaceStyle(id)); el.nextElementSibling.querySelector('i').textContent = COACH_FACE[id].join(' · '); };
+    // Bild nur für Köpfe im sichtbaren Bereich laden – sonst laden hunderte Kartenbilder auf einmal und das Scrollen
+    // ruckelt. Laden ab 1500 px vor dem Rand, Freigeben erst ab 4000 px Abstand (kein Aufpoppen beim Zurückscrollen)
+    const paint = (el, id) => { el.setAttribute('style', (el._vis ? `background-image:${coachImgs(CARDS[id])};` : '') + coachFaceStyle(id)); el.nextElementSibling.querySelector('i').textContent = COACH_FACE[id].join(' · '); };
+    // Beim Springen (Scrollbalken gezogen) lädt nichts; steht die Liste 120 ms still, kommen die Köpfe am Ziel dran,
+    // die der Bildmitte nächsten zuerst. Überflogene Köpfe verlieren ihr Bild sofort (Download bricht ab).
+    const want = new Set(); let fast = false, lastSt = 0, settleT = 0;
+    const flush = () => {
+        const mid = grid.getBoundingClientRect().top + grid.clientHeight / 2, d = a => Math.abs(a.getBoundingClientRect().top - mid);
+        [...want].sort((a, b) => d(a) - d(b)).forEach(a => { a._vis = true; paint(a, a._id); }); want.clear();
+    };
+    grid.addEventListener('scroll', () => {
+        const dy = Math.abs(grid.scrollTop - lastSt); lastSt = grid.scrollTop;
+        if (dy > grid.clientHeight * 1.5) { fast = true; clearTimeout(settleT); settleT = setTimeout(() => { fast = false; flush(); }, 120); }
+    }, { passive: true });
+    const io = typeof IntersectionObserver !== 'undefined' && new IntersectionObserver(es => {
+        es.forEach(e => { const a = e.target; if (e.isIntersecting) { if (!a._vis) want.add(a); } else { want.delete(a); if (fast && a._vis) { a._vis = false; paint(a, a._id); } } });
+        if (!fast) flush();
+    }, { root: grid, rootMargin: '1500px 0px' });
+    const ioOut = io && new IntersectionObserver(es => es.forEach(e => { const a = e.target; if (!e.isIntersecting && a._vis) { a._vis = false; paint(a, a._id); } }), { root: grid, rootMargin: '4000px 0px' });
+    let drag = null;   // { ava, id, x, y } – ein gemeinsamer Maus-Listener statt einem je Held
+    const onMove = e => {
+        if (!drag) return;
+        const f = COACH_FACE[drag.id], D = drag.ava.clientWidth, slow = 0.25;   // Kopf folgt der Maus mit einem Viertel der Strecke
+        f[0] = +(f[0] - (e.clientX - drag.x) * slow / (D * f[2])).toFixed(4);
+        f[1] = +(f[1] - (e.clientY - drag.y) * slow / (D * f[2] * COACH_CARD_AR)).toFixed(4);
+        drag.x = e.clientX; drag.y = e.clientY; paint(drag.ava, drag.id);
+    };
+    const onUp = () => { if (drag) { drag = null; save(); } };
+    window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp);
     heroes.forEach(h => {
         const cell = document.createElement('div'); cell.className = 'fe-cell';
         cell.innerHTML = `<div class="fe-ava"></div><div class="fe-name">${esc(h.name.split(',')[0])}<i></i></div>`;
-        const ava = cell.querySelector('.fe-ava'); grid.appendChild(cell); paint(ava, h.id);
-        let drag = null;
-        ava.onmousedown = e => { if (e.button !== 0) return; e.preventDefault(); drag = { x: e.clientX, y: e.clientY }; };
-        window.addEventListener('mousemove', e => {
-            if (!drag) return;
-            const f = COACH_FACE[h.id], D = ava.clientWidth, slow = 0.25;             // Kopf folgt der Maus mit einem Viertel der Strecke
-            f[0] = +(f[0] - (e.clientX - drag.x) * slow / (D * f[2])).toFixed(4);
-            f[1] = +(f[1] - (e.clientY - drag.y) * slow / (D * f[2] * COACH_CARD_AR)).toFixed(4);
-            drag = { x: e.clientX, y: e.clientY }; paint(ava, h.id);
-        });
-        window.addEventListener('mouseup', () => { if (drag) { drag = null; save(); } });
+        const ava = cell.querySelector('.fe-ava'); ava._id = h.id; ava._vis = !io; grid.appendChild(cell); paint(ava, h.id);
+        if (io) { io.observe(ava); ioOut.observe(ava); }
+        ava.onmousedown = e => { if (e.button !== 0) return; e.preventDefault(); drag = { ava, id: h.id, x: e.clientX, y: e.clientY }; };
         ava.onwheel = e => { e.preventDefault(); const f = COACH_FACE[h.id]; f[2] = +(f[2] * (e.deltaY < 0 ? 1.02 : 1 / 1.02)).toFixed(3); paint(ava, h.id); save(); };
         ava.oncontextmenu = e => { e.preventDefault(); COACH_FACE[h.id] = [...orig[h.id]]; paint(ava, h.id); save(); };
     });
-    box.querySelector('.fe-close').onclick = () => { box.remove(); tmp.forEach(id => delete CARDS[id]); };
+    box.querySelector('.fe-close').onclick = () => { box.remove(); tmp.forEach(id => delete CARDS[id]); if (io) { io.disconnect(); ioOut.disconnect(); clearTimeout(settleT); } window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); };
     box.querySelector('.fe-reset').onclick = () => uiConfirm(tr('Alles zurücksetzen'), tr('Alle Änderungen verwerfen?'), tr('Alles zurücksetzen'), () => {
         try { localStorage.removeItem(FACE_EDIT_KEY); } catch (e) {}
         heroes.forEach(h => COACH_FACE[h.id] = [...orig[h.id]]); grid.querySelectorAll('.fe-ava').forEach((a, i) => paint(a, heroes[i].id));
@@ -797,8 +1045,10 @@ if (typeof document !== 'undefined' && document.getElementById('btn-face-edit'))
 // 3. Quests zuletzt – ihre Zahl hängt von den Kosten der übrigen Karten ab (teure Decks brauchen mehr Kartenzug).
 // Ergebnis: { add: [Karten-IDs], style, plan } (DOM-frei, testbar)
 // ============================================================================
-const AF_CURVE = {                                   // Anteile der Nicht-Quests je Kostenstufe 0–1, 2, 3, 4, 5, 6+
-    aggro: [.18, .28, .24, .14, .09, .07], midrange: [.12, .22, .22, .18, .13, .13], control: [.08, .18, .20, .20, .16, .18] };
+// Anteile der Nicht-Quests je Kostenstufe 0–1, 2, 3, 4, 5, 6+: Mittel der Meta- und Turnierdecks je Spielplan
+// (reports/sim/basics_analyse.md: Aggro 25/14/7/3/2/1, Midrange 14/12/10/8/3/2, Control 7/12/11/9/5/4)
+const AF_CURVE = {
+    aggro: [.48, .27, .135, .058, .038, .019], midrange: [.286, .245, .204, .163, .061, .041], control: [.146, .25, .229, .188, .104, .083] };
 const afBucket = c => { const k = c.cost || 0; return k <= 1 ? 0 : Math.min(5, k - 1); };
 // Klassen-Staples: die kuratierten aus den Coach-Empfehlungen (Gewicht 1) plus ein paar Klassiker
 const AF_STAPLES = { Hunter: ['Fury'], Mage: ['Fire Blast'] };
@@ -819,6 +1069,7 @@ const AF_NEEDS = {
     combo: c => /Finishing Move/.test(coachTxt(c)),
     totem: c => /If you control an? \w+ Totem/.test(coachTxt(c)),
     form: c => /While you control a (Bear|Cat) Form|for a Form/.test(coachTxt(c)),
+    abil: c => /three or more abilities|three abilities in your graveyard/.test(c.text || ''),   // wie der Tipp quest-abil
 };
 // Wie gut passt eine Quest zu den Karten des Decks? Such- und Graveyard-Quests nach dem Anteil der Kartenart, die sie
 // brauchen (Kibler's Exotic Pets → Allies, Zapped Giants → Fähigkeiten …), Kosten-Quests nach den passenden Karten
@@ -847,12 +1098,13 @@ function autoFillDeck(heroId, cardIds, size = 60) {
     const hero = CARDS[heroId]; if (!hero) return { error: 'hero', add: [] };
     const deck = cardIds.slice(), add = [];
     const count = id => deck.filter(x => x === id).length;
-    const isQ = id => CARDS[id] && CARDS[id].type === 'Quest';
+    const isQ = id => CARDS[id] && coachIsRes(CARDS[id]);   // Quests und Locations zählen zusammen (CR 306.1)
     const maxCopies = c => c.unlimited ? 4 : c.unique ? 2 : ['Weapon', 'Armor', 'Item'].includes(c.type) ? 2 : 4;
     const rep0 = (cardIds.map(id => CARDS[id] && CARDS[id].reputation).find(Boolean)) || null;   // Reputation (CR 100.2d): nur die schon gewählte, sonst keine
     // "either [Alliance] or [Horde] cards" (Set icecrown): die schon gewählte Fraktion, sonst die des Helden-Volks
     const fac0 = hero.factionEither ? ((cardIds.map(id => CARDS[id] && (CARDS[id].allowedFactions || []).length === 1 && CARDS[id].allowedFactions[0]).find(Boolean)) || (['Human', 'Dwarf', 'Gnome', 'Night Elf', 'Draenei', 'Worgen'].includes(hero.race) ? 'Alliance' : 'Horde')) : null;
-    const pool00 = Object.values(CARDS).filter(c => coachLegal(c, hero) && !CARD_ISSUES[c.id] && !c.isToken && (!c.reputation || c.reputation === rep0) && (!fac0 || !(c.allowedFactions || []).length || c.allowedFactions.includes(fac0)));
+    const eraMax = coachEraMax(heroId, cardIds), D = coachData(hero.class);   // Epochen des Decks, Partner-Daten der Klasse
+    const pool00 = Object.values(CARDS).filter(c => coachLegal(c, hero) && !CARD_ISSUES[c.id] && !c.isToken && cardEra(c) <= eraMax && (!c.reputation || c.reputation === rep0) && (!fac0 || !(c.allowedFactions || []).length || c.allowedFactions.includes(fac0)));
     // CR 100.2c: Held ohne Talent – nur eine Talent-Richtung: die im Deck häufigste, sonst die mit den meisten legalen Karten
     const specN = (ids, n = {}) => { ids.forEach(c => { const sp = c && cardTalentSpec(c); if (sp) n[sp] = (n[sp] || 0) + 1; }); return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || null; };
     const spec0 = hero.talent ? null : specN(cardIds.map(id => CARDS[id])) || specN(pool00);
@@ -862,24 +1114,27 @@ function autoFillDeck(heroId, cardIds, size = 60) {
     // Allies, die "few allies" wollen (Emelia Darkhand …), passen nicht in ein ally-lastiges Auto-Fill (Schwäche swarm-alone)
     const alone0 = /only ally you control|controls more allies than (in )?you/;
     const pool = (noW0 ? pool0.filter(c => !needW0.test(coachTxt(c))) : pool0).filter(c => c.type !== 'Ally' || !alone0.test(coachTxt(c)) || cardIds.includes(c.id));
-    const known = deck.map(id => CARDS[id]).filter(Boolean), nonQ0 = known.filter(c => c.type !== 'Quest');
+    const known = deck.map(id => CARDS[id]).filter(Boolean), nonQ0 = known.filter(c => !coachIsRes(c));
     // Stil und Plan aus dem Vorhandenen (wenige Karten: neutral)
     const avgOf = list => list.length ? list.reduce((a, c) => a + (c.cost || 0), 0) / list.length : 3;
     const avg0 = avgOf(nonQ0);
-    const style = nonQ0.length < 6 ? 'midrange' : avg0 <= 2.5 ? 'aggro' : avg0 >= 3.4 ? 'control' : 'midrange';
+    const style = nonQ0.length < 6 ? 'midrange' : avg0 < 2.25 ? 'aggro' : avg0 > 2.85 ? 'control' : 'midrange';   // Grenzen aus reports/sim/basics_analyse.md
     const S0 = coachStats(hero, deck);
     const plan = nonQ0.length >= 6 ? ((COACH_PLANS.find(p => p.when(S0)) || {}).k || '') : '';
     const allyShare = nonQ0.length >= 6 ? nonQ0.filter(c => c.type === 'Ally').length / nonQ0.length : (['Hunter', 'Warrior'].includes(hero.class) ? .5 : .42);
-    const qTarget = a => a <= 2.4 ? 13 : a <= 3.0 ? 14 : a <= 3.5 ? 15 : 16;
-    const nonQTarget = size - Math.max(known.length - nonQ0.length, qTarget(nonQ0.length < 6 ? 3.3 : avg0));   // wenige Karten: neutraler Durchschnitt
+    const qTarget = coachQTarget;
+    const nonQTarget = size - Math.max(known.length - nonQ0.length, qTarget(nonQ0.length < 6 ? 2.8 : avg0));   // wenige Karten: neutraler Durchschnitt
     // Fester Wert je Karte (Beliebtheit, Staple, Klassenkarte) – einmal berechnet
     // Beliebtheit gedeckelt, sonst bekäme jede Klasse dieselben neutralen Turnier-Allies; Klassenkarten bevorzugt
-    const base = {}; pool.forEach(c => base[c.id] = Math.min(15, coachPop(c.name) * 1.2) + afStarterCount(c.id) * 1.5 + (afIsStaple(c, hero) ? 14 : 0) + ((c.allowedClasses || []).includes(hero.class) ? 6 : 0)
+    // Verbreitung: Anteil der Klassen-Decks mit der Karte (coach_data.js), sonst Turnier-Exemplare
+    const popV = c => D ? Math.min(15, (D.pop.get(c.name) || 0) * 40) : Math.min(15, coachPop(c.name) * 1.2);
+    const base = {}; pool.forEach(c => base[c.id] = popV(c) + afStarterCount(c.id) * 1.5 + (afIsStaple(c, hero) ? 14 : 0) + ((c.allowedClasses || []).includes(hero.class) ? 6 : 0)
         - Math.max(0, (c.cost || 0) - 6) * 4);                                               // in der Stufe 6+ lieber 6er als 8er
     const fixOf = S => (S.plan = COACH_PLANS.find(p => p.when(S)), COACH_ISSUES).filter(([, id, w]) => COACH_FIX[id] && !/curve|few-[123]|many-|quests|singles|core|over-60|hunter-slow/.test(id) && w(S)).map(([, id]) => COACH_FIX[id].match);
     const score = (c, S, fixes) => {
         let v = base[c.id];
         const have = count(c.id); if (have) v += 15 + have * 2;                              // Absicht des Spielers: vorhandene Karten vervollständigen
+        v += Math.min(30, ((S.syn || (S.syn = coachSynMap(D, S.copies))).get(c.name) || COACH_SYN0).v * 12);                         // passt zu den Karten, die schon im Deck sind
         const allies = S.nonQ.length ? S.allies.length / S.nonQ.length : allyShare;
         if (c.type === 'Ally') v += (allyShare - allies) * 35; else if (c.type === 'Ability') v += (allies - allyShare) * 35;
         if ((plan === 'beast' || plan === 'demon') && c.isPet) v += 8;
@@ -897,6 +1152,7 @@ function autoFillDeck(heroId, cardIds, size = 60) {
         if (AF_NEEDS.combo(c) && S.combos.length < 6) v -= 25;
         if (AF_NEEDS.totem(c) && S.totems.length < 4) v -= 25;
         if (AF_NEEDS.form(c) && S.forms.length < 3) v -= 25;
+        if (AF_NEEDS.abil(c) && S.abilities.length < 20) v -= 25;
         // Formen (Bear/Cat Form …) werden von Waffen und Nicht-Feral-Fähigkeiten zerstört: dann diese meiden
         if (S.feralForms.length >= 2 && (c.type === 'Weapon' || (c.type === 'Ability' && c.school !== 'Feral'))) v -= 18;
         // Grenzen: nur ein Pet / eine Form im Spiel, Ausrüstung je Slot
@@ -911,13 +1167,13 @@ function autoFillDeck(heroId, cardIds, size = 60) {
     const nonQNow = () => deck.filter(id => !isQ(id)).length;
     // Eine Nicht-Quest-Karte wählen: Kostenstufe mit der größten Lücke zur Zielkurve
     const fillOne = (target) => {
-        const nonQ = deck.map(id => CARDS[id]).filter(c => c && c.type !== 'Quest');
+        const nonQ = deck.map(id => CARDS[id]).filter(c => c && !coachIsRes(c));
         const have = [0, 0, 0, 0, 0, 0]; nonQ.forEach(c => have[afBucket(c)]++);
         const want = AF_CURVE[style].map(f => f * target);
         const order = [0, 1, 2, 3, 4, 5].sort((a, b) => (want[b] - have[b]) - (want[a] - have[a]));
         const S = coachStats(hero, deck), fixes = fixOf(S);
         for (const b of order) {
-            const pick = best(pool.filter(c => c.type !== 'Quest' && afBucket(c) === b && count(c.id) < maxCopies(c)), c => score(c, S, fixes));
+            const pick = best(pool.filter(c => !coachIsRes(c) && afBucket(c) === b && count(c.id) < maxCopies(c)), c => score(c, S, fixes));
             if (!pick) continue;
             const room = Math.max(1, Math.round(want[b] - have[b]));
             put(pick.c, Math.max(1, Math.min(maxCopies(pick.c) - count(pick.c.id), ['Ally', 'Ability'].includes(pick.c.type) ? 3 : 2, room, Math.max(1, target - nonQ.length), size - deck.length)));
@@ -928,11 +1184,15 @@ function autoFillDeck(heroId, cardIds, size = 60) {
     // 2) Nicht-Quests nach Zielkurve
     for (let g = 0; g < 80 && nonQNow() < nonQTarget && deck.length < size; g++) if (!fillOne(nonQTarget)) break;
     // 3) Quests zuletzt: Anzahl nach den Kosten des fertigen Decks, Rest bis 60
-    const S = coachStats(hero, deck), qWant = qTarget(avgOf(deck.map(id => CARDS[id]).filter(c => c && c.type !== 'Quest')));
+    const S = coachStats(hero, deck), qWant = qTarget(avgOf(deck.map(id => CARDS[id]).filter(c => c && !coachIsRes(c))));
     const qScore = c => {
         // Beliebtheit zählt hier wenig – entscheidend ist, wie gut die Quest zu den Karten des Decks passt (afQuestFit)
-        let v = Math.min(5, coachPop(c.name) * 0.3) + Math.min(4, afStarterCount(c.id) * 0.3) + (count(c.id) ? 15 : 0) + afQuestFit(c, S, hero);
-        const pay = (c.text || '').match(/[Pp]ay \((\d+)\)/); if (pay) v -= Math.max(0, +pay[1] - 3) * 2;   // teure Quests seltener
+        let v = Math.min(5, D ? (D.pop.get(c.name) || 0) * 20 : coachPop(c.name) * 0.3) + Math.min(10, ((S.syn || (S.syn = coachSynMap(D, S.copies))).get(c.name) || COACH_SYN0).v * 8) + Math.min(4, afStarterCount(c.id) * 0.3) + (count(c.id) ? 15 : 0) + afQuestFit(c, S, hero);
+        v += coachQuestValue(c) * 2;
+        // Bedingung, die das Deck nicht erfüllt (wie die Tipps quest-abil/-equip/-grave/-big) → meiden
+        const qt = c.text || '';
+        if ((/three or more abilities|three abilities in your graveyard/.test(qt) && S.abilities.length < 20) || (/Exhaust an equipment you control/.test(qt) && S.equip.length < 8)
+            || (/three allies in your graveyard/.test(qt) && S.allies.length < 15) || (/ally with cost 5 or more: Pay/.test(qt) && S.bigAllies.length < 6)) v -= 40;                                                         // Karten für 0–1 sind super, für 2 ok, ab 3 teuer
         return v;
     };
     const qs = pool.filter(c => c.type === 'Quest');

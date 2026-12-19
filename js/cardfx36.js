@@ -924,7 +924,7 @@ FX[37297] = { on: { dmg: (s, c, d, pid) => { if (myW36(d, c) && d.combat && d.am
 // Tihan: Journey: 1 Arkanschaden; erstmals diesen Zug an gegnerischen Helden → nächste Karte (1) billiger
 FX[37298] = journey(37298, (s, a) => mustPick(s, a.pid, tr('Wer bekommt 1 Arkanschaden?'), 'Tihan', targetCands(s, a.pid, { char: true }), '37298:d', a, u => ctrlOf(s, findCharacter(s, u)) === a.pid ? -5 : 5),
     { k: { d: (s, a, u) => { const t = u && findCharacter(s, u); if (!t) return; const first = t.type === 'Hero' && isFoePid(s, a.pid, ctrlOf(s, t)) && t.dmgTurn36 !== s.turn; heroDmg(s, a.pid, u, 1, 'Arcane', { after: { k: 'E:tihan36', a: { pid: a.pid, first } } }); } } });
-EK.tihan36 = (s, a) => { if (a.first && a.dealt > 0) addPE(s, a.pid, { k: 'nextCardLess', v: 1 }); };
+EK.tihan36 = (s, a) => { if (a.first && a.dealt > 0) addPE(s, a.pid, { k: 'nextCardLess', v: a.dealt }); };   // "(1) less ... for each damage dealt"
 // Torch of the Celestial Spark: Kampfschaden mit dieser Waffe → darf 1 Feuerschaden an ein anderes Ziel
 FX[37299] = { on: { dmg: (s, c, d, pid) => { if (myW36(d, c) && d.combat && d.amt > 0 && d.src === heroOf(s, pid).uid) trig(s, { id: 37299, k: 'go', a: { pid, not: d.tgt } }); } },
     k: { go: opt36('37299:do', tr('Wer bekommt 1 Feuerschaden?'), 'Torch of the Celestial Spark', (s, a) => targetCands(s, a.pid, { char: true, filter: c => c.uid !== a.not }), (s, a, u) => ctrlOf(s, findCharacter(s, u)) === a.pid ? -3 : 3),
@@ -1353,7 +1353,7 @@ FX[37293] = { asEnters: (s, it) => { const l = counterCards(s).filter(c => c.uid
 
 // ---- Paket 16: Teilumsetzungen (Rest steht in CARD_ISSUES)
 // Jina-Kang: Kraft umgesetzt; das Aufteilen von Heilungen (Ersatzeffekt) fehlt
-FX[37273] = { powers: [{ key: 'jina', label: tr('Held erschöpfen: Ally heilen'), canUse: (s, pid) => (s.activePlayer === pid || tr('Nur in deinem Zug')) === true && (!isExhausted(s, heroOf(s, pid)) || tr('Dein Held ist erschöpft')),
+FX[37273] = { powers: [{ key: 'jina', label: tr('Held erschöpfen: Ally heilen'), canUse: (s, pid) => s.activePlayer !== pid ? tr('Nur in deinem Zug') : isExhausted(s, heroOf(s, pid)) ? tr('Dein Held ist erschöpft') : true,   // "On your turn"; false hätte canUsePower als erlaubt gewertet
     slots: (s, pid) => [{ label: tr('Welcher eigene Ally wird vollständig geheilt?'), cands: targetCands(s, pid, { ally: true, side: 'friendly', filter: c => (c.damage || 0) > 0 }), harm: false, ai: u => findCharacter(s, u).damage || 0 }],
     payExtra: (s, it) => { exhaust(s, heroOf(s, it.pl)); finishPrep(s); },
     resolve: (s, it) => { const t = T(it)[0] && findCharacter(s, T(it)[0]); if (!t) return; const x = t.damage || 0; if (x > 0) heroHeal(s, it.pl, t.uid, x); q(s, { op: 'call', k: '37273:rd', a: { pid: it.pl, u: t.uid } }); } }],

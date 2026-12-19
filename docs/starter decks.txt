@@ -1,0 +1,1368 @@
+World of Warcraft TCG - Starter Deck Lists
+Source: https://www.wowcards.info/starter-deck-lists/
+Compiled from all subpages on 2026-12-17
+
+================================================================================
+CATEGORY: CLASS STARTER 2013
+================================================================================
+
+Deck: Alliance Hunter (61 cards)
+Source: https://www.wowcards.info/starter-deck-list/alliance-hunter-7/en
+--------------------------------------------------------------------------------
+1x "Six-Shot" Salli Wolfstone | Hero | Uncommon
+3x Bloodclaw | Ally | Common
+1x Deuce | Ally | Rare
+2x Eyes of the Beast | Ability | Uncommon
+3x Kill Command | Ability | Uncommon
+1x Master of the Hunt | Ability | Rare
+2x Mothra | Ally | Common
+1x Nightfire | Ally | Rare
+2x Old Bones | Ally | Uncommon
+3x Ravenous Bite | Ability | Common
+2x Stable Master | Ability | Uncommon
+3x Turn the Blade | Ability | Common
+2x Hunter's Focus | Ability | Common
+2x Zip | Ally | Uncommon
+3x Apprentice Teep | Ally | Common
+3x Bizzazz | Ally | Common
+3x Dagin Bootzap | Ally | Common
+3x Laenthor Shademoon | Ally | Common
+2x Nightstalker Austen | Ally | Common
+2x Rodrigo | Ally | Common
+2x Shadowmistress Jezebel Hawke | Ally | Uncommon
+3x A Bird in Hand | Quest | Common
+3x Archival Purposes | Quest | Common
+3x Entrenched | Quest | Common
+3x Escape from Durnholde | Quest | Common
+3x The Essence of Enmity | Quest | Common
+
+--------------------------------------------------------------------------------
+Deck: Alliance Priest (61 cards)
+Source: https://www.wowcards.info/starter-deck-list/alliance-priest-7/en
+--------------------------------------------------------------------------------
+1x Skyler Faye, Daughter of the Light | Hero | Uncommon
+3x Dark Deliverance | Ability | Common
+2x Holy Word: Hope | Ability | Uncommon
+1x Power Word: Tenacity | Ability | Rare
+3x Power Word: Vitality | Ability | Uncommon
+3x Redeeming Dispel | Ability | Common
+2x Spirit Shield | Ability | Uncommon
+3x Andrews the Just | Ally | Common
+3x Apprentice Teep | Ally | Common
+3x Darkshire Deathsworn | Ally | Common
+3x Darktwister Kern | Ally | Common
+1x Faithseer Jasmina | Ally | Rare
+2x Father Charles | Ally | Common
+3x Kalek Deepearth | Ally | Common
+3x Lady Bancroft | Ally | Common
+3x Northshire Crusader | Ally | Common
+3x Petreus Roffe | Ally | Common
+1x Seva Shadowdancer | Ally | Rare
+3x SI:7 Assassin | Ally | Common
+3x Archival Purposes | Quest | Common
+3x Entrenched | Quest | Common
+3x Escape from Durnholde | Quest | Common
+3x The Essence of Enmity | Quest | Common
+3x Lightning in a Bottle | Quest | Common
+
+--------------------------------------------------------------------------------
+Deck: Alliance Rogue (61 cards)
+Source: https://www.wowcards.info/starter-deck-list/alliance-rogue-7/en
+--------------------------------------------------------------------------------
+1x Taerinar, Fang of Goldrinn | Hero | Uncommon
+3x Annihilate | Ability | Common
+1x Boundless Agony | Equipment | Rare
+2x Devious Dismantle | Ability | Uncommon
+3x Sinister Strike | Ability | Common
+1x Fan of Knives | Ability | Rare
+3x Gouge | Ability | Common
+3x Infiltrate | Ability | Common
+3x Prey on the Weak | Ability | Common
+2x Andiss Butcherson | Ally | Uncommon
+3x Bizzazz | Ally | Common
+1x Bromor the Shadowblade | Ally | Rare
+3x Bubula del Kissel | Ally | Common
+2x Wastewalker Shoulderpads | Equipment | Uncommon
+2x Kaelyn Vineminder | Ally | Common
+3x Tommi Spazzratchet | Ally | Common
+3x Wuzlo Grindergear | Ally | Common
+2x Barman Shanker | Equipment | Uncommon
+2x Scarlet Kris | Equipment | Uncommon
+3x Throat Slasher | Equipment | Common
+3x Archival Purposes | Quest | Common
+3x Entrenched | Quest | Common
+3x Escape from Durnholde | Quest | Common
+3x The Essence of Enmity | Quest | Common
+3x The Path to the Dragon Soul | Quest | Common
+
+--------------------------------------------------------------------------------
+Deck: Alliance Shaman (61 cards)
+Source: https://www.wowcards.info/starter-deck-list/alliance-shaman-7/en
+--------------------------------------------------------------------------------
+1x Vaaros the Venerable | Hero | Uncommon
+3x Ancestral Recovery | Ability | Common
+3x Earthen Embrace | Ability | Common
+3x Elemental Purge | Ability | Uncommon
+3x Energized | Ability | Common
+3x Gale Force | Ability | Common
+3x Primal Strike | Ability | Common
+1x Unleash Inferno | Ability | Rare
+2x Adrienne the Inspiring | Ally | Uncommon
+3x Alaria the Huntress | Ally | Common
+1x Arcanomage Misti | Ally | Rare
+3x Bizzazz | Ally | Common
+2x Emree | Ally | Uncommon
+3x Haratha Hammerflame | Ally | Common
+3x Kelsa Wildfire | Ally | Common
+3x SI:7 Assassin | Ally | Common
+3x Targus Roughblade | Ally | Common
+3x Vaakia | Ally | Common
+1x Crimson Cranium Crusher | Equipment | Rare
+3x Archival Purposes | Quest | Common
+3x Entrenched | Quest | Common
+2x Escape from Durnholde | Quest | Common
+3x The Essence of Enmity | Quest | Common
+3x Mystery Goo | Quest | Common
+
+--------------------------------------------------------------------------------
+Deck: Alliance Warlock (61 cards)
+Source: https://www.wowcards.info/starter-deck-list/alliance-warlock-7/en
+--------------------------------------------------------------------------------
+1x Pierson Vale, Keeper of Secrets | Hero | Uncommon
+3x Drain Essence | Ability | Common
+2x Dread Touch | Ability | Common
+2x Life Tap | Ability | Uncommon
+1x Siphon Life | Ability | Rare
+2x Soul Trap | Ability | Uncommon
+3x Steal Essence | Ability | Uncommon
+2x Cerwyn | Ally | Common
+2x Corvus Promaethon | Ally | Common
+3x Dagin Bootzap | Ally | Common
+1x Gerrunge the Sadist | Ally | Rare
+3x Gully Rustinax | Ally | Common
+3x Warden Tonarin | Ally | Common
+3x Jeniva Prescott | Ally | Common
+2x Kallipssa | Ally | Uncommon
+3x Liba Wobblebonk | Ally | Common
+3x Maazhum | Ally | Common
+1x Marundal the Kindred | Ally | Rare
+3x Parvink | Ally | Common
+3x Tomadae the Magnificent | Ally | Uncommon
+3x Archival Purposes | Quest | Common
+3x Entrenched | Quest | Common
+3x Escape from Durnholde | Quest | Common
+3x The Essence of Enmity | Quest | Common
+3x The Vainglorious | Quest | Common
+
+--------------------------------------------------------------------------------
+Deck: Horde Death Knight (61 cards)
+Source: https://www.wowcards.info/starter-deck-list/horde-dk-7/en
+--------------------------------------------------------------------------------
+1x Arathyen, the Sun's Shadow | Hero | Uncommon
+3x Blight Bringers | Ability | Common
+1x Dark Transformation | Ability | Rare
+2x Death Coil | Ability | Uncommon
+3x Death's Duo | Ability | Common
+3x Festering Disease | Ability | Uncommon
+3x Horn of Winter | Ability | Common
+3x Raise the Dead | Ability | Common
+2x Siphon of Undeath | Ability | Uncommon
+2x Baru Gravehorn | Ally | Uncommon
+3x Claemora Amberglare | Ally | Common
+1x Deathlord Jones | Ally | Rare
+3x Drandus the Deathcaller | Ally | Uncommon
+3x Emelia Darkhand | Ally | Common
+3x "Fungus Face" McGillicutty | Ally | Common
+1x Gravelord Adams | Ally | Rare
+3x Karrok Scarrend | Ally | Common
+3x Vaerik Proudhoof | Ally | Common
+3x Vuza'jin | Ally | Common
+3x Archival Purposes | Quest | Common
+3x Entrenched | Quest | Common
+3x Escape from Durnholde | Quest | Common
+3x The Essence of Enmity | Quest | Common
+3x The Path to the Dragon Soul | Quest | Common
+
+--------------------------------------------------------------------------------
+Deck: Horde Druid (61 cards)
+Source: https://www.wowcards.info/starter-deck-list/horde-druid-7/en
+--------------------------------------------------------------------------------
+1x Mahona, Hand of the Earthmother | Hero | Uncommon
+3x Blessing of Cenarius | Ability | Common
+3x Entangling Growth | Ability | Common
+1x Innervate | Ability | Rare
+3x Mark of Goldrinn | Ability | Common
+2x Mark of Life | Ability | Common
+3x Mark of Malorne | Ability | Common
+1x Starfire | Ability | Rare
+3x Wrath | Ability | Common
+2x Abasha Windstorm | Ally | Uncommon
+3x Alyna Sunshower | Ally | Common
+2x Dark Cleric Jocasta | Ally | Uncommon
+3x Izzy Quizfiz | Ally | Common
+3x Jumahko Thundersky | Ally | Common
+3x Moro Wildmesa | Ally | Common
+1x Seraxa Brightmix | Ally | Rare
+3x Vazu'jin | Ally | Common
+3x Wrex | Ally | Common
+3x Yana'mi | Ally | Common
+3x Archival Purposes | Quest | Common
+3x Entrenched | Quest | Common
+3x Escape from Durnholde | Quest | Common
+3x The Essence of Enmity | Quest | Common
+3x Lightning in a Bottle | Quest | Common
+
+--------------------------------------------------------------------------------
+Deck: Horde Mage (61 cards)
+Source: https://www.wowcards.info/starter-deck-list/horde-mage-7/en
+--------------------------------------------------------------------------------
+1x Baron Blackwood | Hero | Uncommon
+3x Blaze | Ability | Common
+3x Blazing Debris | Ability | Common
+3x Blistering Fire | Ability | Common
+3x Fire Blast | Ability | Common
+2x Fireball | Ability | Uncommon
+1x Flamestrike | Ability | Rare
+3x Magma Spike | Ability | Common
+1x Pyroclastic Consumption | Ability | Rare
+2x Scorch | Ability | Uncommon
+2x Abysswalker Rakax | Ally | Uncommon
+3x Benethor Draigo | Ally | Common
+3x Firewarden Wyland Kaslinth | Ally | Common
+2x Garell Strout | Ally | Uncommon
+3x Gerwixicks | Ally | Common
+3x Gorz Blazefist | Ally | Common
+1x Kallas Sunflame | Ally | Rare
+2x Razo'jun | Ally | Uncommon
+3x Thespius Bloodblaze | Ally | Common
+3x Waz'luk | Ally | Common
+3x Archival Purposes | Quest | Common
+3x The Black Morass | Quest | Common
+3x Entrenched | Quest | Common
+3x The Essence of Enmity | Quest | Common
+2x Mystery Goo | Quest | Common
+
+--------------------------------------------------------------------------------
+Deck: Horde Paladin (61 cards)
+Source: https://www.wowcards.info/starter-deck-list/horde-paladin-7/en
+--------------------------------------------------------------------------------
+1x Haku, Son of Morning | Hero | Uncommon
+2x Blessing of Might | Ability | Uncommon
+1x Blessing of Wisdom | Ability | Rare
+3x Hammer of Justice | Ability | Common
+3x Holy Light | Ability | Common
+2x Light of the Naaru | Ability | Uncommon
+2x Sacred Purification | Ability | Common
+3x Shield of Light | Ability | Common
+1x Unyielding Faith | Ability | Rare
+2x "Acid Hands" McGillicutty | Ally | Common
+2x Bhenn Checks-the-Sky | Ally | Common
+3x Dhoros Ravestrike | Ally | Common
+2x Elderguard Brennan | Ally | Uncommon
+3x Forager Cloudbloom | Ally | Uncommon
+3x Jex'ali | Ally | Common
+3x Jumahko Thundersky | Ally | Common
+3x Kaelzin | Ally | Common
+3x Ka'tali Stonetusk | Ally | Common
+1x Tempest, Son-of-Storms | Ally | Rare
+3x Wrex | Ally | Common
+3x Archival Purposes | Quest | Common
+3x The Black Morass | Quest | Common
+3x Entrenched | Quest | Common
+3x Escape from Durnholde | Quest | Common
+3x The Essence of Enmity | Quest | Common
+
+--------------------------------------------------------------------------------
+Deck: Horde Warrior (61 cards)
+Source: https://www.wowcards.info/starter-deck-list/horde-warrior-7/en
+--------------------------------------------------------------------------------
+1x Raja'sul the Relentless | Hero | Uncommon
+3x Bloodthirsty Shout | Ability | Common
+1x Champion's Shout | Ability | Rare
+2x Helm of Setesh | Equipment | Uncommon
+2x Infectious Brutality | Ability | Uncommon
+3x Ruination | Ability | Common
+2x Ruthless Execution | Ability | Uncommon
+3x Defender's Vigil | Ability | Common
+2x Abasha Windstorm | Ally | Uncommon
+1x Grandma Deadsie | Ally | Rare
+3x Grok Goreblade | Ally | Common
+3x Izzy Quizfiz | Ally | Common
+3x Kazbaz | Ally | Common
+2x Raso'jin | Ally | Uncommon
+3x Voss Treebender | Ally | Common
+3x Zaza'jun | Ally | Uncommon
+1x Edge of Oblivion | Equipment | Rare
+2x Belt of Absolute Zero | Equipment | Common
+2x Edgemaster's Handguards | Equipment | Uncommon
+2x Mandible of Beth'tilac | Equipment | Common
+2x Reanimator's Hacker | Equipment | Uncommon
+3x Archival Purposes | Quest | Common
+3x Entrenched | Quest | Common
+3x The Essence of Enmity | Quest | Common
+3x Forged of Shadow and Flame | Quest | Common
+3x The Grimtotem Weapon | Quest | Common
+
+================================================================================
+CATEGORY: CHAMPION DECKS
+================================================================================
+
+Deck: Dark Lady Sylvanas Windrunner (61 cards)
+Source: https://www.wowcards.info/starter-deck-list/sylvanas/en
+--------------------------------------------------------------------------------
+1x Dark Lady Sylvanas Windrunner | Hero | Uncommon
+2x Arcane Shot | Ability | Common
+1x Multi-Shot | Ability | Rare
+1x Shadow | Ally | Common
+2x Steady Shot | Ability | Uncommon
+4x Turn the Blade | Ability | Common
+3x Zip | Ally | Uncommon
+2x Master's Embrace | Ability | Uncommon
+2x Strength of Will | Ability | Common
+2x Asoren Darksnout | Ally | Common
+3x Daroka Venomfist | Ally | Common
+3x Draga'zal | Ally | Common
+2x Grak Foulblade | Ally | Common
+3x Hesawa Stormwalker | Ally | Common
+2x Kelena Ashford | Ally | Common
+2x Kraznix Smolderpain | Ally | Common
+1x Krezza the Explosive | Ally | Rare
+2x Samantha Galvington | Ally | Common
+2x Vazu'jin | Ally | Common
+2x Waz'luk | Ally | Common
+1x Bloodbane's Fall | Equipment | Common
+2x Blackcrow | Equipment | Uncommon
+1x Lightning Whelk Axe | Equipment | Common
+1x Windrunner's Heartseeker | Equipment | Rare
+1x Blueleaf Tubers | Quest | Common
+3x The Culmination of Our Efforts | Quest | Common
+3x Entrenched | Quest | Common
+4x The Key to Freedom | Quest | Common
+3x Seeds of Their Demise | Quest | Common
+
+--------------------------------------------------------------------------------
+Deck: Elderlimb (61 cards)
+Source: https://www.wowcards.info/starter-deck-list/elderlimb/en
+--------------------------------------------------------------------------------
+1x Elderlimb | Monster Hero | Uncommon
+2x Entangling Roots | Ability | Common
+2x Face of Fear | Ability | Common
+2x Friends in High Places | Ability | Common
+1x Innervate | Ability | Rare
+2x Mark of Goldrinn | Ability | Common
+3x Moonshard | Ability | Common
+1x Nature's Reach | Ability | Rare
+2x Stalwart Bear Form | Ability | Uncommon
+3x Verdant Boon | Ability | Uncommon
+3x Ashroot, Ancient of Lore | Monster Ally | Uncommon
+2x Deathsmasher Mogdar | Monster Ally | Common
+2x Gilblin Bully | Monster Ally | Common
+1x Gilblin Plunderer | Monster Ally | Uncommon
+2x Jadefire Felsworn | Monster Ally | Uncommon
+2x Jadefire Hellcaller | Monster Ally | Common
+2x Jadefire Satyr | Monster Ally | Common
+2x Jadefire Scout | Monster Ally | Common
+4x Jadefire Trickster | Monster Ally | Common
+2x Naz'jar Myrmidon | Monster Ally | Common
+3x Neferset Darkcaster | Monster Ally | Common
+3x Stonebranch, Ancient of War | Monster Ally | Uncommon
+1x Bloodbane's Fall | Equipment | Common
+1x Branch of Nordrassil | Equipment | Rare
+1x Blueleaf Tubers | Quest | Common
+2x Entrenched | Quest | Common
+3x The Key to Freedom | Quest | Common
+
+--------------------------------------------------------------------------------
+Deck: Hogger (61 cards)
+Source: https://www.wowcards.info/starter-deck-list/hogger/en
+--------------------------------------------------------------------------------
+1x Hogger | Monster Hero | Uncommon
+2x Brutal Strike | Ability | Common
+1x Crushing Strike | Ability | Common
+3x Execute | Ability | Common
+2x Face of Fear | Ability | Common
+2x Monstrous Cleave | Ability | Uncommon
+2x Monstrous Upheaval | Ability | Common
+1x Vitality | Ability | Rare
+3x Brogre | Monster Ally | Uncommon
+2x Deathsmasher Mogdar | Monster Ally | Common
+2x Drugush the Crusher | Monster Ally | Common
+2x Grak'tok | Monster Ally | Common
+3x Gutfin | Monster Ally | Common
+1x Mindbender Ghur'sha | Monster Ally | Rare
+6x Murloc Coastrunner | Monster Ally | Common
+3x Muzzle | Monster Ally | Common
+2x Nibbler | Monster Ally | Common
+2x Tar'gak the Felcrazed | Monster Ally | Uncommon
+2x Throk the Conqueror | Monster Ally | Common
+1x Bloodbane's Fall | Equipment | Common
+2x Belt of Absolute Zero | Equipment | Common
+1x Gurubashi Punisher | Equipment | Uncommon
+1x Sulfuras, The Extinguished Hand | Equipment | Rare
+1x Blueleaf Tubers | Quest | Common
+3x Cleaning House | Quest | Common
+2x The Culmination of Our Efforts | Quest | Common
+2x The Key to Freedom | Quest | Common
+3x Wake of Destruction | Quest | Uncommon
+3x Waking the Beast | Quest | Common
+
+--------------------------------------------------------------------------------
+Deck: Jaina Proudmoore (61 cards)
+Source: https://www.wowcards.info/starter-deck-list/jaina/en
+--------------------------------------------------------------------------------
+1x Jaina Proudmoore | Hero | Uncommon
+2x Deep Freeze | Ability | Common
+1x Frost Nova | Ability | Rare
+2x Frostbolt | Ability | Uncommon
+4x Glacial Tomb | Ability | Common
+2x Ice Lance | Ability | Common
+3x Mana Agate | Ability | Uncommon
+1x Whiteout | Ability | Uncommon
+2x Anathel the Eagle-Eye | Ally | Rare
+3x Corin Stallnorth | Ally | Common
+2x Cynthia Masters | Ally | Common
+3x Dradam Chillblade | Ally | Common
+2x Fumdol Mountainfrost | Ally | Common
+2x Hunrik Blackiron | Ally | Common
+3x Kalam Blacksteel | Ally | Common
+2x Kara Vesstal | Ally | Common
+2x Malar Silverfrost | Ally | Common
+1x Roke the Ice Baron | Ally | Rare
+3x Wendy Anne | Ally | Common
+2x "Zooti" Fizzlefury | Ally | Uncommon
+1x Bloodbane's Fall | Equipment | Common
+1x Demonfang Ritual Helm | Equipment | Rare
+2x Wand of Ruby Claret | Equipment | Common
+1x Blueleaf Tubers | Quest | Common
+3x Entrenched | Quest | Common
+3x The Key to Freedom | Quest | Common
+2x The Last Living Lorekeeper | Quest | Common
+2x Sea Legs | Quest | Uncommon
+3x Seeds of Their Demise | Quest | Common
+
+--------------------------------------------------------------------------------
+Deck: Murkdeep (61 cards)
+Source: https://www.wowcards.info/starter-deck-list/murkdeep/en
+--------------------------------------------------------------------------------
+1x Murkdeep | Monster Hero | Uncommon
+2x Elements' Fury | Ability | Common
+2x Fork Lightning | Ability | Common
+1x Greater Chain Lightning | Ability | Rare
+2x Monstrous Strike | Ability | Common
+2x RwlRwlRwlRwl! | Ability | Uncommon
+2x Unleash the Swarm! | Ability | Uncommon
+2x Bobbler | Monster Ally | Uncommon
+2x Brighteye | Monster Ally | Common
+2x Bubblegil | Monster Ally | Uncommon
+3x Chumly | Monster Ally | Uncommon
+2x Crabbyfin | Monster Ally | Uncommon
+1x Gilblin Plunderer | Monster Ally | Uncommon
+1x Gobbler | Monster Ally | Rare
+4x Gutfin | Monster Ally | Common
+12x Murloc Coastrunner | Monster Ally | Common
+2x Swarmtooth | Monster Ally | Uncommon
+1x Bloodbane's Fall | Equipment | Common
+1x Platinum Shield of the Valorous | Equipment | Uncommon
+1x Blackout Truncheon | Equipment | Rare
+1x Lightning Whelk Axe | Equipment | Common
+2x An Ancient Awakens | Quest | Common
+1x Blueleaf Tubers | Quest | Common
+2x The Culmination of Our Efforts | Quest | Common
+3x Entrenched | Quest | Common
+4x The Key to Freedom | Quest | Common
+2x The Last Living Lorekeeper | Quest | Common
+
+================================================================================
+CATEGORY: CLASS STARTER 2011
+================================================================================
+
+Deck: Alliance Death Knight (61 cards)
+Source: https://www.wowcards.info/starter-deck-list/alliance-dk/en
+--------------------------------------------------------------------------------
+1x Davron of Stormwind | Hero | Uncommon
+1x Black Blood | Ability | Common
+2x Blood Chill | Ability | Common
+1x Chains of Ice | Ability | Rare
+2x Frost Fever | Ability | Common
+2x Glacial Strike | Ability | Common
+3x Horn of Winter | Ability | Common
+1x Hungering Cold | Ability | Rare
+1x Outbreak | Ability | Rare
+1x Path of Frost | Ability | Common
+2x Surge of Blood | Ability | Common
+2x Jinie Swizzleshade | Ally | Common
+3x Kelsa Wildfire | Ally | Common
+2x Knight Karia | Ally | Common
+1x Koeus | Ally | Common
+3x Latro Abiectus | Ally | Common
+2x Olaf Steelbreaker | Ally | Common
+2x Patricia Potter | Ally | Common
+2x Petreus Roffe | Ally | Common
+3x Scaramanga | Ally | Common
+2x Stargazer Ronal | Ally | Common
+1x Terina Calin | Ally | Common
+1x Bloodbane's Fall | Equipment | Common
+2x Angry Dread | Equipment | Common
+1x Colossal Skull-Clad Cleaver | Equipment | Uncommon
+2x Brothers in Death | Quest | Uncommon
+2x A Bird in Hand | Quest | Common
+3x Entrenched | Quest | Common
+3x The Essence of Enmity | Quest | Common
+1x The Grimtotem Weapon | Quest | Common
+
+--------------------------------------------------------------------------------
+Deck: Alliance Druid (61 cards)
+Source: https://www.wowcards.info/starter-deck-list/alliance-druid/en
+--------------------------------------------------------------------------------
+1x Leisha of Darnassus | Hero | Uncommon
+2x Energize | Ability | Common
+2x Entangling Roots | Ability | Common
+1x Gift of the Earthmother | Ability | Rare
+1x Gift of the Wild | Ability | Rare
+3x Mark of the Wild | Ability | Common
+2x Nature's Focus | Ability | Common
+2x Savage Cat Form | Ability | Common
+1x Thorns | Ability | Rare
+4x Wrath | Ability | Common
+1x Braxiss the Sleeper | Ally | Uncommon
+3x Cerwyn | Ally | Common
+2x Darktwister Kern | Ally | Common
+2x Dominic Kandor | Ally | Common
+2x Gerana Sparkfist | Ally | Common
+2x Gully Rustinax | Ally | Common
+3x Hira | Ally | Common
+3x Kysa Shadowstalker | Ally | Common
+3x Laenthor Shademoon | Ally | Common
+3x Sha'lin Nightwind | Ally | Common
+1x Varah, Fury of the Stars | Ally | Common
+3x A Bird in Hand | Quest | Common
+1x Blueleaf Tubers | Quest | Common
+3x Entrenched | Quest | Common
+4x The Essence of Enmity | Quest | Common
+4x The Key to Freedom | Quest | Common
+2x Mystery Goo | Quest | Common
+
+--------------------------------------------------------------------------------
+Deck: Alliance Hunter (61 cards)
+Source: https://www.wowcards.info/starter-deck-list/alliance-hunter/en
+--------------------------------------------------------------------------------
+1x Jaral of Gilneas | Hero | Uncommon
+3x Arcane Shot | Ability | Common
+2x Bloodclaw | Ally | Common
+2x Chops | Ally | Uncommon
+1x Cobra Shot | Ability | Rare
+3x Crippling Shot | Ability | Common
+1x Loque | Ally | Rare
+1x Master of the Hunt | Ability | Rare
+2x Tesla | Ally | Common
+2x Trophy Kill | Ability | Common
+2x Bizzazz | Ally | Common
+2x Cerwyn | Ally | Common
+2x Crazy Igvand | Ally | Common
+2x Dagin Bootzap | Ally | Common
+2x Guruvan | Ally | Common
+2x Hira | Ally | Common
+3x Laenthor Shademoon | Ally | Common
+2x Pithran Mithrilshot | Ally | Uncommon
+2x Terina Calin | Ally | Common
+2x Valanos | Ally | Common
+2x Ancient Bone Bow | Equipment | Uncommon
+2x Blackcrow | Equipment | Uncommon
+3x A Bird in Hand | Quest | Common
+1x Blueleaf Tubers | Quest | Common
+3x Entrenched | Quest | Common
+4x The Essence of Enmity | Quest | Common
+4x The Key to Freedom | Quest | Common
+2x Mystery Goo | Quest | Common
+
+--------------------------------------------------------------------------------
+Deck: Alliance Mage (61 cards)
+Source: https://www.wowcards.info/starter-deck-list/alliance-mage/en
+--------------------------------------------------------------------------------
+1x Rumi of Gnomeregan | Hero | Uncommon
+1x Arcane Barrage | Ability | Rare
+2x Cold Front | Ability | Common
+1x Counterspell | Ability | Rare
+3x Fire Blast | Ability | Common
+2x Fireball | Ability | Uncommon
+2x Frostbolt | Ability | Uncommon
+2x Ice Lance | Ability | Common
+2x Mana Agate | Ability | Uncommon
+2x Polymorph | Ability | Common
+2x Scorch | Ability | Uncommon
+2x Adrienne the Inspiring | Ally | Uncommon
+2x Axar | Ally | Common
+4x Cerwyn | Ally | Common
+2x Dominic Kandor | Ally | Common
+1x Gabble | Ally | Common
+2x Jarrod Gravon | Ally | Uncommon
+3x Josiah King | Ally | Common
+2x Kirjen Fizzgar | Ally | Common
+3x Laenthor Shademoon | Ally | Common
+2x Trixie Boltclunker | Ally | Common
+1x Lordbane Scepter | Equipment | Rare
+2x A Bird in Hand | Quest | Common
+1x Blueleaf Tubers | Quest | Common
+3x Entrenched | Quest | Common
+4x The Essence of Enmity | Quest | Common
+4x The Key to Freedom | Quest | Common
+3x Mystery Goo | Quest | Common
+
+--------------------------------------------------------------------------------
+Deck: Alliance Paladin (61 cards)
+Source: https://www.wowcards.info/starter-deck-list/alliance-paladin/en
+--------------------------------------------------------------------------------
+1x Saria of Stormwind | Hero | Uncommon
+2x Blessing of Might | Ability | Uncommon
+2x Censure | Ability | Common
+2x Hammer of Justice | Ability | Common
+2x Holy Light | Ability | Common
+1x Holy Shock | Ability | Rare
+1x Seal of Wrath | Ability | Rare
+1x Wrath of Turalyon | Ability | Rare
+3x Alador Stonebrew | Ally | Common
+3x Andiss Butcherson | Ally | Uncommon
+1x Anika Berlyn | Ally | Common
+3x Apprentice Teep | Ally | Common
+2x Gerana Sparkfist | Ally | Common
+2x Jeniva Prescott | Ally | Common
+2x Kor Cindervein | Ally | Common
+3x Orono the Great | Ally | Uncommon
+2x Terina Calin | Ally | Common
+3x Trixie Boltclunker | Ally | Common
+2x Tyrus Lionheart | Ally | Common
+1x Edgemaster's Handguards | Equipment | Uncommon
+1x Golem Skull Helm | Equipment | Uncommon
+2x Angry Dread | Equipment | Common
+2x Citadel Enforcer's Claymore | Equipment | Common
+2x A Bird in Hand | Quest | Common
+1x Blueleaf Tubers | Quest | Common
+4x Entrenched | Quest | Common
+4x The Essence of Enmity | Quest | Common
+2x The Grimtotem Weapon | Quest | Common
+4x The Key to Freedom | Quest | Common
+
+--------------------------------------------------------------------------------
+Deck: Alliance Priest (61 cards)
+Source: https://www.wowcards.info/starter-deck-list/alliance-priest/en
+--------------------------------------------------------------------------------
+1x Kaave of the Exodar | Hero | Uncommon
+3x Chasten | Ability | Common
+1x Circle of Healing | Ability | Rare
+1x Dispel Magic | Ability | Uncommon
+2x Expel | Ability | Common
+2x Flash Heal | Ability | Common
+1x Heal | Ability | Uncommon
+2x Power Word: Vigor | Ability | Common
+1x Resurrection | Ability | Rare
+1x Twist of Faith | Ability | Rare
+3x Cerwyn | Ally | Common
+2x Dominic Kandor | Ally | Common
+2x Gerana Sparkfist | Ally | Common
+2x Gully Rustinax | Ally | Common
+4x Hira | Ally | Common
+2x Jeniva Prescott | Ally | Common
+1x Jinie Swizzleshade | Ally | Common
+2x Nethermaven Donna Chastain | Ally | Common
+2x Orono the Great | Ally | Uncommon
+2x Parvink | Ally | Common
+2x Patricia Potter | Ally | Common
+2x Petreus Roffe | Ally | Common
+1x Priestess Katianna | Ally | Uncommon
+1x Talian Bladebender | Ally | Common
+1x Wand of the Forgotten Star | Equipment | Uncommon
+2x The Ichor of Undeath | Quest | Uncommon
+2x A Bird in Hand | Quest | Common
+2x Entrenched | Quest | Common
+4x The Essence of Enmity | Quest | Common
+
+--------------------------------------------------------------------------------
+Deck: Alliance Rogue (61 cards)
+Source: https://www.wowcards.info/starter-deck-list/alliance-rogue/en
+--------------------------------------------------------------------------------
+1x Elycia of Gilneas | Hero | Uncommon
+1x Aggressive Infiltration | Ability | Common
+2x Annihilate | Ability | Common
+1x Favor of Mischief | Ability | Common
+1x Flesh Eating Poison | Ability | Uncommon
+2x Gouge | Ability | Common
+2x Infiltrate | Ability | Common
+1x Pernicious Poison | Ability | Uncommon
+1x Shadow Dance | Ability | Rare
+3x Slay the Feeble | Ability | Common
+1x Trickster's Gambit | Ability | Rare
+2x Alador Stonebrew | Ally | Common
+3x Hira | Ally | Common
+2x Jeniva Prescott | Ally | Common
+2x Jinie Swizzleshade | Ally | Common
+2x Laenthor Shademoon | Ally | Common
+3x Randipan | Ally | Uncommon
+2x Roger Ulric | Ally | Common
+3x Scaramanga | Ally | Common
+2x Trixie Boltclunker | Ally | Common
+2x Wyndarr Shadefist | Ally | Common
+2x Barman Shanker | Equipment | Uncommon
+2x Scarlet Kris | Equipment | Uncommon
+1x Silent Crusader | Equipment | Rare
+2x A Bird in Hand | Quest | Common
+1x Blueleaf Tubers | Quest | Common
+4x Entrenched | Quest | Common
+4x The Essence of Enmity | Quest | Common
+4x The Key to Freedom | Quest | Common
+
+--------------------------------------------------------------------------------
+Deck: Alliance Shaman (61 cards)
+Source: https://www.wowcards.info/starter-deck-list/alliance-shaman/en
+--------------------------------------------------------------------------------
+1x Edaan of the Exodar | Hero | Uncommon
+1x Ancestral Recovery | Ability | Common
+1x Breath of the Elements | Ability | Rare
+1x Chain Heal | Ability | Common
+2x Elements' Fury | Ability | Common
+1x Energized | Ability | Common
+2x Frost Shock | Ability | Common
+1x Greater Chain Lightning | Ability | Rare
+1x Inferno Totem | Ability Ally | Uncommon
+2x Lightning Bolt | Ability | Common
+2x Primal Strike | Ability | Common
+2x Arvos Jadestone | Ally | Common
+2x Bella Wilder | Ally | Common
+2x Dagin Bootzap | Ally | Common
+2x Haratha Hammerflame | Ally | Common
+2x Kalek Deepearth | Ally | Common
+2x Latro Abiectus | Ally | Common
+2x Roger Ulric | Ally | Common
+2x Shanis Bladefall | Ally | Common
+1x Terina Calin | Ally | Common
+1x Tinker Casey Springlock | Ally | Common
+2x Trixie Boltclunker | Ally | Common
+3x Windspeaker Nuvu | Ally | Common
+1x Zuur | Ally | Common
+1x Bloodbane's Fall | Equipment | Common
+1x Abomination Knuckles | Equipment | Common
+2x Claws of Torment | Equipment | Common
+1x Crul'korak, the Lightning's Arc | Equipment | Rare
+3x A Bird in Hand | Quest | Common
+
+--------------------------------------------------------------------------------
+Deck: Alliance Warlock (61 cards)
+Source: https://www.wowcards.info/starter-deck-list/alliance-warlock/en
+--------------------------------------------------------------------------------
+1x Gazriz of Gnomeregan | Hero | Uncommon
+2x Dread Touch | Ability | Common
+1x Fel Blaze | Ability | Uncommon
+1x Haaroon | Ally | Rare
+2x Immolate | Ability | Common
+1x Invoke the Nether | Ability | Rare
+2x Life Tap | Ability | Uncommon
+2x Maazhum | Ally | Common
+1x Sarmoth | Ally | Common
+2x Selora | Ally | Common
+2x Shadow Bolt | Ability | Uncommon
+3x Steal Essence | Ability | Uncommon
+1x Summoning Portal | Ability | Rare
+3x Brel Blazebeard | Ally | Common
+3x Haratha Hammerflame | Ally | Common
+1x Jinie Swizzleshade | Ally | Common
+3x Kelsa Wildfire | Ally | Common
+3x Laenthor Shademoon | Ally | Common
+2x Nami Dabpox | Ally | Common
+2x Nethermaven Donna Chastain | Ally | Common
+2x Patricia Potter | Ally | Common
+3x Scaramanga | Ally | Common
+1x Crimson Shocker | Equipment | Uncommon
+2x A Bird in Hand | Quest | Common
+1x Blueleaf Tubers | Quest | Common
+3x Entrenched | Quest | Common
+3x The Essence of Enmity | Quest | Common
+4x The Key to Freedom | Quest | Common
+2x Mystery Goo | Quest | Common
+
+--------------------------------------------------------------------------------
+Deck: Alliance Warrior (61 cards)
+Source: https://www.wowcards.info/starter-deck-list/alliance-warrior/en
+--------------------------------------------------------------------------------
+1x Stromdak of Ironforge | Hero | Uncommon
+2x Armed to the Teeth | Ability | Common
+3x Battle Shout | Ability | Common
+1x Enraged Regeneration | Ability | Rare
+3x Execute | Ability | Common
+2x Heroic Leap | Ability | Uncommon
+2x Rend | Ability | Common
+1x Stance Mastery | Ability | Rare
+2x Darktwister Kern | Ally | Common
+3x Kelsa Wildfire | Ally | Common
+3x Knight Karia | Ally | Common
+2x Laenthor Shademoon | Ally | Common
+2x Liba Wobblebonk | Ally | Common
+1x Mooncaller Jynalla Nightpath | Ally | Uncommon
+3x Nakistis, Exodar Armorer | Ally | Common
+4x Patricia Potter | Ally | Common
+2x Shanis Bladefall | Ally | Common
+1x Terina Calin | Ally | Common
+1x Bloodbane's Fall | Equipment | Common
+1x Golem Skull Helm | Equipment | Uncommon
+3x Fel Iron Hatchet | Equipment | Uncommon
+1x Warmace of Menethil | Equipment | Rare
+3x A Bird in Hand | Quest | Common
+1x Blueleaf Tubers | Quest | Common
+4x Entrenched | Quest | Common
+3x Forged of Shadow and Flame | Quest | Common
+2x The Grimtotem Weapon | Quest | Common
+4x The Key to Freedom | Quest | Common
+
+--------------------------------------------------------------------------------
+Deck: Horde Death Knight (61 cards)
+Source: https://www.wowcards.info/starter-deck-list/horde-dk/en
+--------------------------------------------------------------------------------
+1x Baeltor of the Undercity | Hero | Uncommon
+2x Blight Bringers | Ability | Common
+2x Blood Chill | Ability | Common
+2x Death Coil | Ability | Uncommon
+2x Frost Fever | Ability | Common
+1x Gargoyle | Ally | Rare
+3x Horn of Winter | Ability | Common
+2x Obliterate | Ability | Common
+1x Sanguine Presence | Ability | Rare
+1x Unholy Ground | Ability | Rare
+2x "Acid Hands" McGillicutty | Ally | Common
+2x Alecia Hall | Ally | Common
+2x Benethor Draigo | Ally | Common
+1x Dark Cleric Jocasta | Ally | Uncommon
+2x Drandus the Deathcaller | Ally | Uncommon
+2x Emelia Darkhand | Ally | Common
+3x Erytheis | Ally | Common
+2x "Fungus Face" McGillicutty | Ally | Common
+2x Murphy Watson | Ally | Common
+2x Rantuko Grimtouch | Ally | Common
+1x Vala Carville | Ally | Common
+1x Bloodbane's Fall | Equipment | Common
+1x Greathelm of the Scourge Champion | Equipment | Uncommon
+1x Angry Dread | Equipment | Common
+1x Citadel Enforcer's Claymore | Equipment | Common
+2x Reanimator's Hacker | Equipment | Uncommon
+2x Brothers in Death | Quest | Uncommon
+3x A Bird in Hand | Quest | Common
+1x Blueleaf Tubers | Quest | Common
+
+--------------------------------------------------------------------------------
+Deck: Horde Druid (61 cards)
+Source: https://www.wowcards.info/starter-deck-list/horde-druid/en
+--------------------------------------------------------------------------------
+1x Kamu of Thunder Bluff | Hero | Uncommon
+1x Brutal Bear Form | Ability | Uncommon
+1x Celestial Moonfire | Ability | Rare
+1x Earth and Moon | Ability | Rare
+2x Earth Mother's Blessing | Ability | Common
+2x Entangling Roots | Ability | Common
+2x Mark of the Wild | Ability | Common
+2x Natural Selection | Ability | Common
+1x Rebirth | Ability | Uncommon
+1x Starfire | Ability | Rare
+2x Tears of Aessina | Ability | Common
+3x Wrath | Ability | Common
+2x Besora Galefeather | Ally | Common
+2x Burom Bladeseer | Ally | Common
+2x Forager Cloudbloom | Ally | Uncommon
+2x Ka'tali Stonetusk | Ally | Common
+2x Kirga Earthguard | Ally | Common
+2x Kistix Shockvat | Ally | Common
+2x Nikka Blastbor | Ally | Common
+2x Oruk Starstorm | Ally | Common
+1x Vala Carville | Ally | Common
+2x Valytha Colton | Ally | Common
+1x Vanda Skydaughter | Ally | Common
+2x Voss Treebender | Ally | Common
+2x Yazli Earthspark | Ally | Common
+1x Hersir's Greatspear | Equipment | Uncommon
+3x A Bird in Hand | Quest | Common
+1x Blueleaf Tubers | Quest | Common
+3x Entrenched | Quest | Common
+
+--------------------------------------------------------------------------------
+Deck: Horde Hunter (61 cards)
+Source: https://www.wowcards.info/starter-deck-list/horde-hunter/en
+--------------------------------------------------------------------------------
+1x Zunjo of Sen'jin | Hero | Uncommon
+3x Arcane Shot | Ability | Common
+2x Bogspike | Ally | Common
+1x Chops | Ally | Uncommon
+2x Crippling Shot | Ability | Common
+1x Crusty | Ally | Common
+1x Explosive Shot | Ability | Rare
+1x Favor of the Hunt | Ability | Common
+1x Fury | Ally | Rare
+1x Kill Command | Ability | Uncommon
+1x Spoils of the Hunt | Ability | Rare
+2x Steady Shot | Ability | Uncommon
+2x Turn the Blade | Ability | Common
+2x Zip | Ally | Uncommon
+3x Benethor Draigo | Ally | Common
+3x Claemora Amberglare | Ally | Common
+1x Drizzie Steelslam | Ally | Common
+3x Kagra of the Crossroads | Ally | Common
+2x Kalnuf Eagleheart | Ally | Common
+1x Moko Hunts-at-Dawn | Ally | Uncommon
+2x Nikka Blastbor | Ally | Common
+2x Taz'dingo | Ally | Common
+2x Zulanji | Ally | Common
+2x Blackcrow | Equipment | Uncommon
+2x Stakethrower | Equipment | Uncommon
+3x A Bird in Hand | Quest | Common
+1x Blueleaf Tubers | Quest | Common
+3x Entrenched | Quest | Common
+4x The Essence of Enmity | Quest | Common
+4x The Key to Freedom | Quest | Common
+
+--------------------------------------------------------------------------------
+Deck: Horde Mage (61 cards)
+Source: https://www.wowcards.info/starter-deck-list/horde-mage/en
+--------------------------------------------------------------------------------
+1x Zumix of Kezan | Hero | Uncommon
+2x Blistering Fire | Ability | Common
+2x Cold Front | Ability | Common
+2x Favor of the Arcane | Ability | Common
+3x Fire Blast | Ability | Common
+1x Fire Power | Ability | Rare
+1x Fireball | Ability | Uncommon
+1x Frost Nova | Ability | Rare
+2x Frostbolt | Ability | Uncommon
+2x Mana Agate | Ability | Uncommon
+2x Polymorph | Ability | Common
+1x Ring of Frost | Ability | Uncommon
+2x Firewarden Wyland Kaslinth | Ally | Common
+2x Gurzuk | Ally | Common
+2x Haranto Darkstrider | Ally | Common
+1x Indauma Bloodfire | Ally | Common
+2x Kyroth Steelspite | Ally | Common
+2x Nala Stalks-the-Night | Ally | Uncommon
+3x Nikka Blastbor | Ally | Common
+2x Onnekra Bloodfang | Ally | Common
+2x Tez Tez the Patchmonger | Ally | Common
+2x Tyrennius Scatheblade | Ally | Common
+1x Vala Carville | Ally | Common
+2x Yazli Earthspark | Ally | Common
+1x Spire of Sunset | Equipment | Rare
+2x A Bird in Hand | Quest | Common
+1x Blueleaf Tubers | Quest | Common
+3x Entrenched | Quest | Common
+4x The Essence of Enmity | Quest | Common
+
+--------------------------------------------------------------------------------
+Deck: Horde Paladin (61 cards)
+Source: https://www.wowcards.info/starter-deck-list/horde-paladin/en
+--------------------------------------------------------------------------------
+1x Naedia of Silvermoon City | Hero | Uncommon
+2x Blessing of Faith | Ability | Uncommon
+2x Blessing of Might | Ability | Uncommon
+1x Blessing of the Templar | Ability | Rare
+1x Consecration | Ability | Rare
+2x Hammer of Justice | Ability | Common
+2x Holy Light | Ability | Common
+2x Inquisition | Ability | Common
+1x Repentance | Ability | Rare
+1x "Acid Hands" McGillicutty | Ally | Common
+3x Burom Bladeseer | Ally | Common
+2x Claemora Amberglare | Ally | Common
+2x Dhoros Ravestrike | Ally | Common
+2x Doom | Ally | Common
+3x Firewarden Wyland Kaslinth | Ally | Common
+2x Gorz Blazefist | Ally | Common
+2x Guardian Steelhoof | Ally | Common
+2x Huruk Lightvow | Ally | Common
+2x Kirga Earthguard | Ally | Common
+3x Nikka Blastbor | Ally | Common
+1x Ruon Wildhoof | Ally | Common
+1x Edgemaster's Handguards | Equipment | Uncommon
+2x Angry Dread | Equipment | Common
+2x Obsidium Executioner | Equipment | Common
+3x A Bird in Hand | Quest | Common
+1x Blueleaf Tubers | Quest | Common
+3x Entrenched | Quest | Common
+4x The Essence of Enmity | Quest | Common
+
+--------------------------------------------------------------------------------
+Deck: Horde Priest (61 cards)
+Source: https://www.wowcards.info/starter-deck-list/horde-priest/en
+--------------------------------------------------------------------------------
+1x Teretha of the Undercity | Hero | Uncommon
+2x Chasten | Ability | Common
+1x Dark Extortion | Ability | Rare
+2x Expel | Ability | Common
+2x Favor of Spirit | Ability | Common
+2x Flash Heal | Ability | Common
+1x Mind Melt | Ability | Rare
+2x Mind Spike | Ability | Common
+2x Power Word: Vigor | Ability | Common
+1x Prayer of Fortitude | Ability | Rare
+2x Alecia Hall | Ally | Common
+2x Burom Bladeseer | Ally | Common
+2x Falixia Frizzleblast | Ally | Common
+2x Karkas Deathhowl | Ally | Common
+2x Kuatha Mornhoof | Ally | Common
+3x Nikka Blastbor | Ally | Common
+2x Oruk Starstorm | Ally | Common
+2x Ra'chee | Ally | Common
+2x Raztu'jor | Ally | Common
+2x Vesh'ral | Ally | Common
+2x Waz'luk | Ally | Common
+2x Yazli Earthspark | Ally | Common
+1x Zulbraka | Ally | Common
+3x Crimson Shocker | Equipment | Uncommon
+2x The Ichor of Undeath | Quest | Uncommon
+2x A Bird in Hand | Quest | Common
+2x Entrenched | Quest | Common
+4x The Essence of Enmity | Quest | Common
+4x The Key to Freedom | Quest | Common
+2x Mystery Goo | Quest | Common
+
+--------------------------------------------------------------------------------
+Deck: Horde Rogue (61 cards)
+Source: https://www.wowcards.info/starter-deck-list/horde-rogue/en
+--------------------------------------------------------------------------------
+1x Frizlix of Kezan | Hero | Uncommon
+1x Adrenaline Rush | Ability | Rare
+2x Aggressive Exploitation | Ability | Common
+1x Carnage | Ability | Uncommon
+1x Deadly Poison | Ability | Uncommon
+1x Dismantle | Ability | Uncommon
+1x Distract | Ability | Common
+1x Fan of Knives | Ability | Rare
+2x Gouge | Ability | Common
+2x Infiltrate | Ability | Common
+2x Prey on the Weak | Ability | Common
+2x Sinister Strike | Ability | Common
+2x Bloodblade | Ally | Common
+2x Captain Swash | Ally | Common
+2x Drizzie Steelslam | Ally | Common
+2x Firewarden Wyland Kaslinth | Ally | Common
+3x Kozik Skullcracker | Ally | Common
+1x Lu'ka the Wall | Ally | Common
+2x Oruk Starstorm | Ally | Common
+3x Skronk Skullseeker | Ally | Common
+3x Wysko | Ally | Uncommon
+2x Zakis Trickstab | Ally | Common
+1x Barman Shanker | Equipment | Uncommon
+1x Perdition's Blade | Equipment | Rare
+2x Scarlet Kris | Equipment | Uncommon
+2x A Bird in Hand | Quest | Common
+1x Blueleaf Tubers | Quest | Common
+4x Entrenched | Quest | Common
+4x The Essence of Enmity | Quest | Common
+
+--------------------------------------------------------------------------------
+Deck: Horde Shaman (61 cards)
+Source: https://www.wowcards.info/starter-deck-list/horde-shaman/en
+--------------------------------------------------------------------------------
+1x Akumo of Thunder Bluff | Hero | Uncommon
+2x Chain Heal | Ability | Common
+1x Chain Lightning | Ability | Rare
+1x Cleanse Spirit | Ability | Common
+2x Earth's Bounty | Ability | Common
+1x Elemental Precision | Ability | Rare
+2x Frost Shock | Ability | Common
+2x Inferno Totem | Ability Ally | Uncommon
+2x Infusion of Earth | Ability | Common
+2x Lightning Bolt | Ability | Common
+2x Natural Conduit | Ability | Common
+1x Boki Earthgaze | Ally | Common
+3x Burom Bladeseer | Ally | Common
+2x Guardian Steelhoof | Ally | Common
+3x Ka'tali Stonetusk | Ally | Common
+2x Kistix Shockvat | Ally | Common
+3x Lifemender Dorn | Ally | Common
+2x Mojo Doctor Zin'tar | Ally | Uncommon
+2x Toz'jun | Ally | Common
+1x Vanda Skydaughter | Ally | Common
+2x Zakis Trickstab | Ally | Common
+2x Zerzu | Ally | Common
+1x Masterwork Stormhammer | Equipment | Rare
+2x Reanimator's Hacker | Equipment | Uncommon
+3x A Bird in Hand | Quest | Common
+4x Entrenched | Quest | Common
+4x The Essence of Enmity | Quest | Common
+4x The Key to Freedom | Quest | Common
+2x Mystery Goo | Quest | Common
+
+--------------------------------------------------------------------------------
+Deck: Horde Warlock (61 cards)
+Source: https://www.wowcards.info/starter-deck-list/horde-warlock/en
+--------------------------------------------------------------------------------
+1x Kalia of Silvermoon City | Hero | Uncommon
+3x Drain Essence | Ability | Common
+1x Dread Infernal | Ally | Rare
+2x Fear | Ability | Common
+2x Fel Blaze | Ability | Uncommon
+1x Fel Flame | Ability | Rare
+2x Immolate | Ability | Common
+2x Life Tap | Ability | Uncommon
+2x Maazhum | Ally | Common
+2x Sarmoth | Ally | Common
+2x Shadow Bolt | Ability | Uncommon
+1x Siphon Life | Ability | Rare
+3x Benethor Draigo | Ally | Common
+2x Doom | Ally | Common
+2x Garell Strout | Ally | Uncommon
+2x Karkas Deathhowl | Ally | Common
+2x Malistra the Demonmistress | Ally | Uncommon
+3x Onnekra Bloodfang | Ally | Common
+2x Tarn Darkwalker | Ally | Common
+2x Tez Tez the Patchmonger | Ally | Common
+3x Waz'luk | Ally | Common
+2x Crimson Shocker | Equipment | Uncommon
+3x A Bird in Hand | Quest | Common
+1x Blueleaf Tubers | Quest | Common
+3x Entrenched | Quest | Common
+4x The Essence of Enmity | Quest | Common
+4x The Key to Freedom | Quest | Common
+2x What Illidan Wants, Illidan Gets ... | Quest | Uncommon
+
+--------------------------------------------------------------------------------
+Deck: Horde Warrior (61 cards)
+Source: https://www.wowcards.info/starter-deck-list/horde-warrior/en
+--------------------------------------------------------------------------------
+1x Gurzak of Orgrimmar | Hero | Uncommon
+2x Armed to the Teeth | Ability | Common
+2x Battle Shout | Ability | Common
+1x Crushing Strike | Ability | Common
+2x Execute | Ability | Common
+1x Juggernaut | Ability | Rare
+2x Rend | Ability | Common
+1x Thunder Clap | Ability | Rare
+1x Whirlwind | Ability | Uncommon
+2x Benethor Draigo | Ally | Common
+2x Brigg | Ally | Common
+3x Gurzuk | Ally | Common
+2x Kagra of the Crossroads | Ally | Common
+2x Karrok Scarrend | Ally | Common
+1x Moko Hunts-at-Dawn | Ally | Uncommon
+3x Nikka Blastbor | Ally | Common
+2x Taz'dingo | Ally | Common
+2x Tyrennius Scatheblade | Ally | Common
+2x Vaerik Proudhoof | Ally | Common
+2x Wysko | Ally | Uncommon
+1x Zulanji | Ally | Common
+1x Zygore Bladebreaker | Ally | Common
+1x Golem Skull Helm | Equipment | Uncommon
+1x Arcanite Reaper | Equipment | Rare
+3x Fel Iron Hatchet | Equipment | Uncommon
+3x A Bird in Hand | Quest | Common
+1x Blueleaf Tubers | Quest | Common
+3x Entrenched | Quest | Common
+3x The Essence of Enmity | Quest | Common
+3x The Grimtotem Weapon | Quest | Common
+
+================================================================================
+CATEGORY: CLASS STARTER 2010
+================================================================================
+
+Deck: Druid (33 cards)
+Source: https://www.wowcards.info/starter-deck-list/class-druid/en
+--------------------------------------------------------------------------------
+1x Mythen of the Wild | Hero | Uncommon
+1x Morova of the Sands | Hero | Uncommon
+1x Energize | Ability | Common
+4x Entangling Roots | Ability | Common
+1x Healing Touch | Ability | Uncommon
+1x Innervate | Ability | Rare
+4x Mark of the Wild | Ability | Common
+3x The Natural Order | Ability | Common
+2x Regrowth | Ability | Common
+1x Starfire | Ability | Rare
+3x Starshot | Ability | Common
+3x Wrath | Ability | Common
+2x Gahz'ridian | Quest | Common
+3x The Unending Invasion | Quest | Common
+3x Your Fortune Awaits You | Quest | Common
+
+--------------------------------------------------------------------------------
+Deck: Hunter (33 cards)
+Source: https://www.wowcards.info/starter-deck-list/class-hunter/en
+--------------------------------------------------------------------------------
+1x Chaigon Steelsight | Hero | Uncommon
+1x Sen'zir Beastwalker | Hero | Uncommon
+3x Arcane Shot | Ability | Common
+2x Bloodclaw | Ally | Common
+1x Kill Command | Ability | Uncommon
+1x Multi-Shot | Ability | Rare
+2x Old Bones | Ally | Uncommon
+2x Quickdraw | Ability | Common
+2x Raptor Strike | Ability | Common
+2x Serpent Sting | Ability | Common
+1x Shadow | Ally | Common
+3x Trophy Kill | Ability | Common
+2x Ancient Bone Bow | Equipment | Uncommon
+1x Blackcrow | Equipment | Uncommon
+1x Rhok'delar, Longbow of the Ancient Keepers | Equipment | Rare
+2x Gahz'ridian | Quest | Common
+3x The Path of Conquest | Quest | Common
+3x Your Fortune Awaits You | Quest | Common
+
+--------------------------------------------------------------------------------
+Deck: Mage (33 cards)
+Source: https://www.wowcards.info/starter-deck-list/class-mage/en
+--------------------------------------------------------------------------------
+1x Loraala the Frigid | Hero | Uncommon
+1x Ta'zo | Hero | Uncommon
+2x Arcane Missiles | Ability | Common
+1x Counterspell | Ability | Rare
+3x Fire Blast | Ability | Common
+1x Fireball | Ability | Uncommon
+2x Frostbolt | Ability | Uncommon
+1x Frost Nova | Ability | Rare
+2x Ice Lance | Ability | Common
+2x Mana Agate | Ability | Uncommon
+3x Polymorph | Ability | Common
+2x Scorch | Ability | Uncommon
+2x Sear | Ability | Common
+2x Crimson Shocker | Equipment | Uncommon
+2x Gahz'ridian | Quest | Common
+3x Your Fortune Awaits You | Quest | Common
+3x Zapped Giants | Quest | Common
+
+--------------------------------------------------------------------------------
+Deck: Paladin (33 cards)
+Source: https://www.wowcards.info/starter-deck-list/class-paladin/en
+--------------------------------------------------------------------------------
+1x Graccus | Hero | Uncommon
+1x Hekto Starspire | Hero | Uncommon
+3x Blessing of Protection | Ability | Uncommon
+1x Blessing of Wisdom | Ability | Rare
+1x Cleanse | Ability | Uncommon
+1x Consecration | Ability | Rare
+3x Hammer of Justice | Ability | Common
+2x Holy Light | Ability | Common
+1x Redemption | Ability | Uncommon
+2x Righteous Vengeance | Ability | Common
+3x Vindictive Strike | Ability | Common
+2x Draconian Deflector | Equipment | Uncommon
+2x Fel Iron Hatchet | Equipment | Uncommon
+2x Scimitar of the Nexus Stalkers | Equipment | Uncommon
+3x The Fel and the Furious | Quest | Common
+2x Gahz'ridian | Quest | Common
+3x Your Fortune Awaits You | Quest | Common
+
+--------------------------------------------------------------------------------
+Deck: Priest (33 cards)
+Source: https://www.wowcards.info/starter-deck-list/class-priest/en
+--------------------------------------------------------------------------------
+1x Kintara Wintermoon | Hero | Uncommon
+1x Joren the Martyr | Hero | Uncommon
+1x Binding Heal | Ability | Common
+1x Castigate | Ability | Uncommon
+2x Chastise | Ability | Uncommon
+1x Dispel Magic | Ability | Uncommon
+1x Flash Heal | Ability | Common
+1x Greater Heal | Ability | Uncommon
+3x Melt Face | Ability | Common
+2x Power Word: Fortitude | Ability | Common
+2x Power Word: Shield | Ability | Common
+1x Prayer of Healing | Ability | Uncommon
+1x Renew | Ability | Uncommon
+1x Resurrection | Ability | Rare
+1x Shadowfiend | Ally | Rare
+3x Shadow Word: Death | Ability | Common
+2x Wand of Eternal Light | Equipment | Uncommon
+2x Gahz'ridian | Quest | Common
+3x Tabards of the Illidari | Quest | Common
+3x Your Fortune Awaits You | Quest | Common
+
+--------------------------------------------------------------------------------
+Deck: Rogue (33 cards)
+Source: https://www.wowcards.info/starter-deck-list/class-rogue/en
+--------------------------------------------------------------------------------
+1x Timmo Shadestep | Hero | Uncommon
+1x Ravenna | Hero | Uncommon
+1x Backstab | Ability | Rare
+2x Coup de Grâce | Ability | Common
+1x Dead Weight | Ability | Common
+1x Dismantle | Ability | Uncommon
+2x Distract | Ability | Common
+3x Gouge | Ability | Common
+2x Prey on the Weak | Ability | Common
+2x Sap | Ability | Common
+1x Sinister Strike | Ability | Common
+2x Slay the Feeble | Ability | Common
+1x Heartseeker | Equipment | Uncommon
+2x Barman Shanker | Equipment | Uncommon
+1x Perdition's Blade | Equipment | Rare
+2x Scarlet Kris | Equipment | Uncommon
+2x Gahz'ridian | Quest | Common
+3x Wanted: Durn the Hungerer | Quest | Common
+3x Your Fortune Awaits You | Quest | Common
+
+--------------------------------------------------------------------------------
+Deck: Shaman (33 cards)
+Source: https://www.wowcards.info/starter-deck-list/class-shaman/en
+--------------------------------------------------------------------------------
+1x Zaritha | Hero | Uncommon
+1x Grennan Stormspeaker | Hero | Uncommon
+1x Chain Heal | Ability | Common
+1x Chain Lightning | Ability | Rare
+2x Earth's Bounty | Ability | Common
+1x Earth Shock | Ability | Rare
+2x Energized | Ability | Common
+2x Frost Shock | Ability | Common
+1x Healing Wave | Ability | Common
+3x Lightning Arc | Ability | Common
+3x Lightning Bolt | Ability | Common
+2x Natural Conduit | Ability | Common
+1x Purge | Ability | Uncommon
+2x Annihilator | Equipment | Uncommon
+2x Fel Iron Hatchet | Equipment | Uncommon
+3x Dr. Boom! | Quest | Common
+2x Gahz'ridian | Quest | Common
+3x Your Fortune Awaits You | Quest | Common
+
+--------------------------------------------------------------------------------
+Deck: Warlock (33 cards)
+Source: https://www.wowcards.info/starter-deck-list/class-warlock/en
+--------------------------------------------------------------------------------
+1x Marlowe Christophers | Hero | Uncommon
+1x Forang Deathrattle | Hero | Uncommon
+2x Angrida | Ally | Common
+1x Curse of Agony | Ability | Rare
+3x Fear | Ability | Common
+1x Hellfire | Ability | Rare
+3x Immolate | Ability | Common
+2x Incinerate | Ability | Uncommon
+2x Life Tap | Ability | Uncommon
+2x Morfiel | Ally | Uncommon
+2x Sarmoth | Ally | Common
+1x Shadow Bolt | Ability | Uncommon
+2x Soul Inversion | Ability | Common
+1x Soulstone | Ability | Uncommon
+1x Steal Essence | Ability | Uncommon
+2x Gahz'ridian | Quest | Common
+3x You Are Rakh'likh, Demon | Quest | Common
+3x Your Fortune Awaits You | Quest | Common
+
+--------------------------------------------------------------------------------
+Deck: Warrior (33 cards)
+Source: https://www.wowcards.info/starter-deck-list/class-warrior/en
+--------------------------------------------------------------------------------
+1x Fillet, Kneecapper Extraordinaire | Hero | Uncommon
+1x "Bonewall" Simms | Hero | Uncommon
+2x Battle Shout | Ability | Common
+1x Charge | Ability | Uncommon
+3x Execute | Ability | Common
+1x Heroic Strike | Ability | Uncommon
+3x Intercept | Ability | Common
+2x Intervene | Ability | Common
+1x Taunt | Ability | Uncommon
+1x Thunder Clap | Ability | Rare
+1x Whirlwind | Ability | Uncommon
+1x Bloodbane's Fall | Equipment | Common
+1x Bonefist Gauntlets | Equipment | Uncommon
+1x Golem Skull Helm | Equipment | Uncommon
+1x Ornate Adamantium Breastplate | Equipment | Uncommon
+1x Slayer's Waistguard | Equipment | Uncommon
+1x Arcanite Reaper | Equipment | Rare
+2x King's Defender | Equipment | Uncommon
+3x Bane of the Illidari | Quest | Common
+2x Gahz'ridian | Quest | Common
+3x Your Fortune Awaits You | Quest | Common
+
+================================================================================
+END OF FILE
+================================================================================

@@ -33,6 +33,13 @@ self.onmessage = (e) => {
         LANG = lang || LANG;
         // Antwort-Vorausschau einer CPU im Prioritätsfenster (engine.js priorityStep → s.pending 'think'): dieselbe respondOptions
         // wie sonst im Hauptthread, auf dem Zustand vor dem Anhalten (Menschen bleiben Menschen, Spielstile wie in der echten Partie)
+        // Combo-Labor (ai.js aiComboLabApply): beim Spielstart die eigene Deckliste prüfen, während der Mensch über den Mulligan nachdenkt;
+        // das Ergebnis bleibt hier gespeichert (AI_LAB_CACHE) und gilt für alle weiteren Entscheidungen. Fehler nie melden (sonst Haupt-Thread)
+        if (e.data.prep) {
+            try { if (typeof aiComboLabApply === 'function') { state.real = false; state.humans = []; aiComboLabApply(state, pid); } } catch (x) {}
+            self.postMessage({ id, dec: null });
+            return;
+        }
         if (e.data.respond) {
             rlPrepare(state);
             if (typeof aiHumanNoPersona === 'function') aiHumanNoPersona(state);

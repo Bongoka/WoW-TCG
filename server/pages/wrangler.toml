@@ -14,6 +14,12 @@ name = "LOBBY"
 class_name = "Lobby"
 script_name = "wowtcg-net"
 
+# Öffentliche Decks: /pdeck (functions/pdeck/[[path]].js, js/pubdecks.js)
+[[durable_objects.bindings]]
+name = "DECKS"
+class_name = "Decks"
+script_name = "wowtcg-net"
+
 # High-Res-Zoom: Bilder "<set> big" (bin/hrupload.js), ausgeliefert von functions/hr/[[path]].js
 [[r2_buckets]]
 binding = "HR"

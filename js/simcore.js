@@ -6,6 +6,11 @@
 // ============================================================================
 // SIM_MAX_MS: nur gegen festgefahrene Partien (Dutzende Token) – großzügig, die CPU rechnet im Gegnerzug voraus (Antwort-Zeitpunkte)
 const SIM_MAX_TURNS = 60, SIM_MAX_MS = 30000, SIM_EARLY_DRAWS = 3;
+// Detail-Log in Simulationen (bin/metasim.js): SIM_LOG.on = Partie als echte führen (s.real → gamelog.js zeichnet auf, die
+// CPU-Wahl je Schritt kommt dazu); SIM_LOG.turn(s) = Haken zu jedem Zugbeginn (z. B. Bewertung beider Seiten). Am Spielablauf
+// ändert s.real nichts (nur Log, Anzeige-Ereignisse, Statistik). Browser-Simulationen lassen beides aus.
+// SIM_LOG.pick(s, pid) = andere KI als fastAiAction (bin/metasim.js --search: searchBestAction wie im Browser), SIM_LOG.maxMs = Zeitgrenze je Partie.
+const SIM_LOG = { on: false, turn: null, pick: null, maxMs: 0 };
 // legacy: AI_LEGACY für beide Spieler nur in dieser Partie (z. B. { start: true, react: true } – ohne Zug-Vorausschau in
 // Antwortfenstern; Anzahlen-Optimierer: ~13× schneller, laut bin/aicompare.js gleich stark – docs/testen.md)
 // persona (optional): erzwungene CPU-Stile { 1, 2 } für diese Partie (AI_PERSONA_FORCE, ai.js), null = zufällig; fehlt es, bleibt AI_PERSONA_FORCE wie es ist
@@ -20,10 +25,22 @@ function simulateOneGame(deckA, deckB, legacy, persona) {
     AI_LEGACY[1] = AI_LEGACY[2] = legacy;
     try { return simulateOneGameCore(deckA, deckB); } finally { AI_LEGACY[1] = old[1]; AI_LEGACY[2] = old[2]; }
 }
+// Partie mit CPU-Merkmalen je Sitz (seats { 1: {…}, 2: {…} } wie AI_LEGACY, z. B. alte Combo-CPU nur für einen Spieler) und auf Wunsch
+// mit der starken CPU (searchBestAction wie im Spiel statt fastAiAction). Combo-CPU-Test im Debug-Menü – wie bin/metasim.js --search --ab mirror
+function simulateOneGameSeats(deckA, deckB, seats, search) {
+    const old = { 1: AI_LEGACY[1], 2: AI_LEGACY[2] }, pick = SIM_LOG.pick, maxMs = SIM_LOG.maxMs;
+    AI_LEGACY[1] = (seats && seats[1]) || false; AI_LEGACY[2] = (seats && seats[2]) || false;
+    if (search) { SIM_LOG.pick = (s, pid) => searchBestAction(s, pid, 'normal'); SIM_LOG.maxMs = 15 * 60000; }
+    try { return simulateOneGameCore(deckA, deckB); }
+    finally { AI_LEGACY[1] = old[1]; AI_LEGACY[2] = old[2]; SIM_LOG.pick = pick; SIM_LOG.maxMs = maxMs; }
+}
 function simulateOneGameCore(deckA, deckB) {
     const s = newGameState(deckA.hero, deckA.cards, deckB.hero, deckB.cards);
+    if (SIM_LOG.on) { s.real = true; s.humans = []; }
     dealOpeningHands(s);
-    for (const pid of [1, 2]) if (aiWantsMulligan(s, pid)) doMulligan(s, pid);
+    // legacy.omni: beide CPUs als Stufe Meister (sehen alles, alte Wertung, heimlicher Mehrfach-Mulligan) – Vergleichslauf
+    if (aiOld(1, 'omni') && aiOld(2, 'omni')) s.aiOmni = { 1: true, 2: true };
+    for (const pid of [1, 2]) aiMulligan(s, pid, 'standard');
     // Früh gezogen = Starthand nach Mulligan + die obersten SIM_EARLY_DRAWS Karten (Ziehen der ersten Züge).
     // Allein durch das Mischen bestimmt – anders als "gespielt" nicht vom Spielverlauf abhängig.
     for (const p of [s.p1, s.p2]) {
@@ -35,12 +52,14 @@ function simulateOneGameCore(deckA, deckB) {
     s._batch = [];
     let turns = 0, guard = 0;
     // Zeitgrenze: festgefahrene Spiele mit riesigen Boards (z. B. Dutzende Token) werden wie beim Zuglimit nach HP gewertet
-    const tEnd = performance.now() + SIM_MAX_MS;
+    const tEnd = performance.now() + (SIM_LOG.maxMs || SIM_MAX_MS);
     while (!s.gameOver && turns < SIM_MAX_TURNS && performance.now() < tEnd) {
         const pid = s.activePlayer; let steps = 0;
+        if (SIM_LOG.turn) SIM_LOG.turn(s);
         while (!s.gameOver && steps < 30 && guard++ < 5000 && performance.now() < tEnd) {
             if (s.pending) { autoResolve(s); continue; }
-            const dec = fastAiAction(s, pid);
+            const dec = SIM_LOG.pick ? SIM_LOG.pick(s, pid) : fastAiAction(s, pid);
+            if (s.real && typeof dlog === 'function' && dec && dec.action) dlog(s, 'ai', `CPU P${pid} chooses: ${dec.reason || ''}${typeof dec.score === 'number' ? ' (score ' + Math.round(dec.score * 100) / 100 + ')' : ''}`, { pid });
             if (!dec || !dec.action) break;
             if (!applyAction(s, dec.action, true, pid)) break;
             autoResolve(s);
@@ -60,6 +79,7 @@ function simulateOneGameCore(deckA, deckB) {
         turns++;
     }
     let winner = s.winner;
+    if (!s.gameOver && s.real && typeof dlog === 'function') dlog(s, 'end', `TIMEOUT after ${turns} turns (no winner, judged by hero health)`);
     if (!winner) {
         const h1 = hpOf(s, s.p1.hero) - s.p1.hero.damage, h2 = hpOf(s, s.p2.hero) - s.p2.hero.damage;
         winner = h1 > h2 ? 1 : (h2 > h1 ? 2 : (Math.random() < 0.5 ? 1 : 2));

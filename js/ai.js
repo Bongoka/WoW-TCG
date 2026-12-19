@@ -260,6 +260,7 @@ function evaluateStateNow(s, pid) {
     (me.ongoing || []).forEach(o => score += aiDefensive(o) ? 1 + 1.2 * infoOpp.attackers : ongV(o));
     (opp.ongoing || []).forEach(o => score -= (aiDefensive(o) ? 1 + 1.2 * infoMe.attackers : ongV(o)) * kF);
     if (!aiOld(pid, 'cold')) score += aiColdTerm(s, pid, myHp, oppHp);
+    const cpf = aiComboOf(s, pid); if (cpf) score += aiComboBoardValue(s, pid, cpf) + aiComboHandValue(s, pid, cpf);   // Combo: Motoren im Spiel (Kalecgos, Cerrik …), Payoff-Fortschritt auf der Hand
     if (s.strand && typeof strandEval === 'function') score += strandEval(s, pid);
     if (wsgOn) score += wsgEval(s, pid);                                                   // Warsong Gulch: Siegpunkte, Flaggenträger (warsong.js)       // Strand of the Ancients: Siegpunkte, Schutt, Zeit (strand.js)
     // Raid: Mitspieler (gleiches Team) zählen mit – Leben, Allies, Ausscheiden. Ohne diesen Posten traf die Raider-KI
@@ -573,7 +574,9 @@ function aiDeckPlan(heroId, cards, pid) {
     const w = { hpOpp: 1 + AI_PLAN_K.hpOpp * A, hpMe: 1 - AI_PLAN_K.hpMe * A, card: 1 - AI_PLAN_K.card * A,
         oppCard: 1 - 0.2 * A, atkMine: 1 + 0.15 * A, low: 1 + AI_PLAN_K.low * A };
     for (const k in w) w[k] = Math.round(w[k] * 100) / 100;
-    return { style, persona: aiPickPersona(pid, style), aggro: Math.round(aggro * 100) / 100, control: Math.round(control * 100) / 100, avg: Math.round(avg * 100) / 100, top, w };
+    return { style, persona: aiPickPersona(pid, style), aggro: Math.round(aggro * 100) / 100, control: Math.round(control * 100) / 100, avg: Math.round(avg * 100) / 100, top, w,
+        combo: aiComboProfile(heroId, cards),   // Combo-CPU: Rollen der Karten (aiComboProfile), null bei normalen Decks
+        deckKey: heroId + '|' + (cards || []).filter(id => CARDS[id]).slice().sort((a, b) => a - b).join(',') };   // Combo-Labor (aiComboLabApply)
 }
 // Stärke der Anpassung je Aggro-Anteil (per Selbstspiel justiert, bin/aicompare.js --plan)
 const AI_PLAN_K = { hpOpp: 0.3, hpMe: 0.15, card: 0.15, low: 0.4 };
@@ -618,7 +621,7 @@ function aiPickPersona(pid, style) {
     return l[Math.floor(r * l.length)] || 'balanced';
 }
 // Der Mensch hat keinen Spielstil: seine Antwort-Angebote (respondOptions) rechnet dieselbe Bewertung
-function aiHumanNoPersona(s) { for (const pid of s.humans || []) { const pl = getPlayer(s, pid).aiPlan; if (pl && pl.persona) pl.persona = null; } }
+function aiHumanNoPersona(s) { for (const pid of s.humans || []) { const pl = getPlayer(s, pid).aiPlan; if (pl && pl.persona) pl.persona = null; if (pl) { pl.combo = null; pl.noCombo = true; } } }
 
 const AI_FLIP_VALUE = 4;
 const heroFlipLeft = h => !h.flipped && !!(FX[h.id] && (FX[h.id].powers || []).some(pw => pw.flip));
@@ -658,7 +661,7 @@ function handCardValue(s, p, c) {
     if (!c) return 0;
     if (c.type === 'Quest') return 2.5;
     if (c.type === 'Location') return locsOf(p).length ? 1.2 : 2.6;              // Location (Set drums): eine offene lohnt, weitere kaum
-    const R = p.resources.length, cost = c.xCost ? 4 : (c.cost || 0);
+    const R = p.resources.length, cpf = aiComboOf(s, p.id), cost = cpf ? aiComboEffCost(cpf, c) : c.xCost ? 4 : (c.cost || 0);   // Combo: Kalecgos zählt wie nach einem Combo-Zug
     let v = awp(s, p.id, 'card') + Math.min(cost, 8) * 0.18;
     // Noch nicht spielbar: je Zug Wartezeit 15 % weniger (ab dem nächsten Zug mit einer Ressource mehr). Vorher zog die KI erst
     // ab "Ressourcen + 3" ab – ein 8er bei 5 Ressourcen war mehr wert als ein sofort spielbarer 3er (4,0 gegen 3,1)
@@ -686,6 +689,10 @@ function maxUsefulCost(p) {
 // für die teuerste Karte, die noch kommen kann (mit etwas Reserve für zwei Karten pro Zug bei voller Hand).
 function wantResource(s, p) {
     const R = p.resources.length, need = maxUsefulCost(p);
+    // Combo-Payoff auf der Hand (Kalecgos): ab AI_COMBO_RES Ressourcen ist jede Karte seiner Art mehr wert als eine Ressource (je Karte (3)
+    // weniger) – dann nur noch Karten legen, die er nicht braucht (zweiter Kalecgos, Karten anderer Art)
+    const cpf = aiComboOf(s, p.id), pay = cpf && p.hand.find(c => cpf.roles[c.id] && cpf.roles[c.id].selfRed);
+    if (pay && R >= AI_COMBO_RES) { const k = cpf.roles[pay.id].selfKind; return p.hand.some(c => c !== pay && (c.id === pay.id || !aiComboIsKind(k, c)) && c.type !== 'Quest' && c.type !== 'Location'); }
     if (R < need) return true;
     return R < need + 2 && p.hand.length >= 5;
 }
@@ -693,8 +700,16 @@ function wantResource(s, p) {
 // früh sind sehr teure Karten (7–8 bei 2–3 Ressourcen) nutzlos, spät (ab 5 Ressourcen) billige Karten.
 function resourceKeepValue(s, p, c) {
     if (!c) return 0;
-    const R = p.resources.length + 1, cost = c.xCost ? 4 : (c.cost || 0);
+    const cpf = aiComboOf(s, p.id), R = p.resources.length + 1, cost = cpf ? aiComboEffCost(cpf, c) : c.xCost ? 4 : (c.cost || 0);
     let v = 5 + cost * 0.3 + (c.type === 'Ally' ? 0.8 : 0);
+    // Combo-Teile nicht als Ressource: Payoff und Motor am wenigsten, dann Ermöglicher und Treibstoff (aiComboProfile)
+    const cr = cpf && cpf.roles[c.id];
+    // Treibstoff nur halten, wenn ein Payoff mit eigener Senkung im Deck auf ihn wartet (Kalecgos) – in Motor-Decks kostete das Tempo
+    // (feral: 25 statt 34 Ressourcen in 12 Partien gegen die alte CPU)
+    if (cr) v += cr.payoff || cr.engine ? AI_COMBO_KEEP.piece : cr.enabler ? AI_COMBO_KEEP.enabler : cr.fuel && aiComboHasSelfRed(cpf) ? AI_COMBO_KEEP.fuel : 0;
+    // Zweiter Kalecgos auf der Hand: nur einer wird gespielt – zuerst als Ressource; Karten der Art halten, solange ein Payoff wartet
+    if (cr && cr.selfRed && p.hand.filter(x => x.id === c.id).length > 1) v -= AI_COMBO_KEEP.piece + 2;
+    if (cpf && p.hand.some(x => x.id !== c.id && cpf.roles[x.id] && cpf.roles[x.id].selfRed && aiComboIsKind(cpf.roles[x.id].selfKind, c))) v += AI_COMBO_KEEP.fuelPay;
     if (cost > R + 2) v -= (cost - R - 2) * 1.5;                         // zu teuer für die nächsten Züge
     if (R >= 5 && cost <= 2) v -= (R - 3) * 0.8;                          // zu billig für das Lategame
     v -= (p.hand.filter(x => x.id === c.id).length - 1) * 1.5;           // Duplikate
@@ -705,15 +720,17 @@ function chooseResourceAction(s, pid, legal) {
     const p = getPlayer(s, pid);
     const res = legal.filter(a => a.type === 'PLACE_RESOURCE');
     if (!res.length) return null;
-    const qUp = res.find(a => a.faceUp && (p.hand[a.handIdx].type === 'Location' ? !locsOf(p).length : questCostOf(s, p, p.hand[a.handIdx]) <= p.resources.length + 1));   // Location offen nur, wenn noch keine offen liegt
+    // Brann (Set mists) / Gladiator's Maul: Aktion legt die oberste Deckkarte (handIdx -1) – Karte von dort lesen, sonst Absturz bei p.hand[-1]
+    const cardOf = a => a.fromDeckTop ? (p.deck.length ? makeCardInst(p.deck[p.deck.length - 1], false, p.id) : null) : p.hand[a.handIdx];
+    const qUp = res.find(a => { const c = a.faceUp && cardOf(a); return !!c && (c.type === 'Location' ? !locsOf(p).length : questCostOf(s, p, c) <= p.resources.length + 1); });   // Location offen nur, wenn noch keine offen liegt
     // Quests und Locations können nur als Ressource gelegt werden (CR 306.1) – auf der Hand nützen sie nichts. Offen gelegt bringen
     // sie eine Ressource und ihre Wirkung (Belohnung, Kraft) und kosten keine andere Karte: immer legen, auch wenn die Ressourcen
     // schon für die teuerste Karte reichen (die Grenze wantResource gilt nur für verdeckte – die kosten eine Handkarte), auch eine
     // zweite Location und Quests, die noch nicht abschließbar sind. Vorher blieb die CPU bei 6–7 Ressourcen stehen, Quests auf der
     // Hand (Holy Combo 2). Vorrang: was jetzt abschließbar ist (qUp), sonst die günstigste Quest, dann Locations. Kosten mit Rabatt (questCostOf: A Question of Gluttony je Handkarte)
     if (!aiOld(pid, 'questres')) {
-        const up = res.filter(a => a.faceUp && ['Quest', 'Location'].includes(p.hand[a.handIdx].type));
-        const rank = a => { const c = p.hand[a.handIdx]; return c.type === 'Quest' ? questCostOf(s, p, c) : 50 + locsOf(p).length; };
+        const up = res.filter(a => a.faceUp && cardOf(a) && ['Quest', 'Location'].includes(cardOf(a).type));
+        const rank = a => { const c = cardOf(a); return c.type === 'Quest' ? questCostOf(s, p, c) : 50 + locsOf(p).length; };
         if (qUp) return qUp;
         if (up.length) return up.sort((a, b) => rank(a) - rank(b))[0];
     }
@@ -721,7 +738,7 @@ function chooseResourceAction(s, pid, legal) {
     if (qUp) return qUp;
     const down = res.filter(a => !a.faceUp);
     if (!down.length) return res[0];
-    down.sort((a, b) => resourceKeepValue(s, p, p.hand[a.handIdx]) - resourceKeepValue(s, p, p.hand[b.handIdx]));
+    down.sort((a, b) => resourceKeepValue(s, p, a.fromDeckTop ? null : p.hand[a.handIdx]) - resourceKeepValue(s, p, b.fromDeckTop ? null : p.hand[b.handIdx]));
     return down[0];
 }
 // Ressource für Lethal (L34, Mother Misery gegen Obliveron): wantResource legt keine Ressource mehr, sobald sie für die teuerste
@@ -765,7 +782,7 @@ function turnWins(s, pid, depth, budget) {
 }
 // Schneller Vorab-Wert einer Aktion (für die Reihenfolge in der Suche): ein Schritt simulieren und bewerten
 // Zeitbudget der Suche (ms): danach die einfachere Variante (erste Aktionen, nur Einzel-Gegenaktionen)
-const AI_BUDGET = { hard: 2500, normal: 1200 }, AI_FINAL_MS = 4000;   // AI_FINAL_MS: Notbremse für die Gegnerzüge der Finalisten
+const AI_BUDGET = { expert: 2500, hard: 2500, normal: 1200 }, AI_FINAL_MS = 4000;   // AI_FINAL_MS: Notbremse für die Gegnerzüge der Finalisten
 let _aiDeadline = Infinity;
 const aiTimeLeft = () => performance.now() < _aiDeadline;
 function quickOrder(s, pid, acts, keep) {
@@ -778,6 +795,178 @@ function quickOrder(s, pid, acts, keep) {
     return scored.slice(0, keep).map(x => x.a);
 }
 // Gegnerischen Zug durchspielen (schnelle KI, mehrere Aktionen hintereinander, z. B. alle Angriffe)
+// ---------------------------------------------------------------- Faire Sicht: keine verdeckten Informationen
+// Die CPU kennt nur, was ein Spieler an ihrer Stelle weiß: die eigene Hand, die eigene Deckliste (aber nicht die Reihenfolge) und
+// alles Offene. Verdeckt gezogene Handkarten der Gegner (c.aiHid, drawCards) und ihr Deck kennt sie nicht. Während einer
+// CPU-Entscheidung (aiFairRun) ersetzt cloneState sie in jeder Kopie durch eine Stichprobe (Determinization): unbekannte Karten
+// aus allen für den gegnerischen Helden legalen Karten, schon gesehene Karten mit weiteren Kopien bevorzugt; das eigene Deck wird
+// gemischt. Gleicher Startwert je Entscheidung = alle Varianten einer Entscheidung spielen in derselben „Welt“; die Finalisten
+// werden zusätzlich in weiteren Welten geprüft (AI_WORLDS) und gemittelt. aiOld(pid, 'fair') = alte Sicht (Messung).
+var AI_VIEW = null;
+const AI_COPIES = 3, AI_SEEN_SHARE = 0.5;   // angenommene Kopien je gesehener Karte; höchstens dieser Anteil der Unbekannten daraus
+const AI_WORLDS = { hard: 2, normal: 2 };   // 2 Welten: Bedenkzeit normal Ø ~0,7 s (90 % unter 1,7 s); 3 Welten (schwer) brauchten Ø 1,3 s, 90 % bis 3,6 s
+const AI_PESS = 0.35;   // Anteil der schlimmsten gegnerischen Einzelaktion an der Bewertung des Gegnerzugs (1 = alt: nur das Schlimmste)
+function aiRng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function aiViewSeed(s, pid) {
+    let h = (2166136261 ^ pid) >>> 0;
+    const mix = v => { h = Math.imul(h ^ (v | 0), 16777619) >>> 0; };
+    // Nur Zug und verdeckte Gegnerkarten: dieselbe geschätzte Hand für alle Aktionen eines Zuges (sonst „fürchtet“ die CPU von
+    // Aktion zu Aktion andere Karten); neu geschätzt wird, wenn der Gegner zieht oder eine verdeckte Karte ausspielt
+    mix(s.turn || 0);
+    for (const p of allPl(s)) if (p.id !== pid) { mix(p.hand.filter(c => c && c.aiHid).length); mix(p.deck.length); }
+    return h;
+}
+// Gewichtung des Pools: alle legalen Karten gleich wahrscheinlich ergäbe Decks mit 56 % Allies und vielen teuren Karten. Ziel ist
+// ein typisches Casual-Deck (Schätzung zwischen Pool und den Archiv-/Turnierdecks: dort 26 % Allies, 33 % Fähigkeiten, 21 % Quests,
+// Kurve mit Schwerpunkt 1–4). Je Held werden Typ- und Kostenfaktoren so bestimmt, dass der Pool diese Anteile trifft.
+const AI_DECK_TYPE = { Ally: 0.40, Ability: 0.26, Weapon: 0.08, Armor: 0.05, Item: 0.02, Quest: 0.15, Location: 0.01, 'Master Hero': 0.005 };
+const AI_DECK_COST = [0.04, 0.12, 0.18, 0.19, 0.17, 0.12, 0.08, 0.05, 0.05];   // Kosten 0 … 8+ (ohne Quests)
+const _aiPool = {};
+function aiPoolFor(hero) {
+    const d = hero && CARDS[hero.id]; if (!d) return { ids: [], cum: [] };
+    if (_aiPool[d.id]) return _aiPool[d.id];
+    const pl = { hero: d, faction: d.faction, className: d.class };
+    const ids = Object.values(CARDS).filter(c => c.type !== 'Hero' && !c.isToken && !(typeof CARD_ISSUES !== 'undefined' && CARD_ISSUES[c.id]) &&
+        cardMatchesPlayer(c, pl) && talentReqOk(c, d)).map(c => c.id);
+    const ck = id => Math.min(8, Math.max(0, CARDS[id].cost | 0)), nT = {}, w = ids.map(() => 1);
+    ids.forEach(id => { const ty = CARDS[id].type; nT[ty] = (nT[ty] || 0) + 1; });
+    ids.forEach((id, i) => { const ty = CARDS[id].type; w[i] = (AI_DECK_TYPE[ty] !== undefined ? AI_DECK_TYPE[ty] : 0.01) / nT[ty]; });
+    const nq = ids.map((id, i) => CARDS[id].type !== 'Quest' ? i : -1).filter(i => i >= 0), sC = Array(9).fill(0); let sAll = 0;
+    for (const i of nq) { sC[ck(ids[i])] += w[i]; sAll += w[i]; }
+    for (const i of nq) { const k = ck(ids[i]); w[i] *= AI_DECK_COST[k] / (sC[k] / sAll); }
+    let acc = 0; const cum = w.map(x => (acc += x));
+    return (_aiPool[d.id] = { ids, cum });
+}
+function aiPoolPick(pool, rnd) {
+    const x = rnd() * pool.cum[pool.cum.length - 1]; let lo = 0, hi = pool.cum.length - 1;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (pool.cum[m] < x) lo = m + 1; else hi = m; }
+    return pool.ids[lo];
+}
+// n unbekannte Karten von p schätzen (Hand + Deck, gemischt)
+function aiGuessCards(c, p, hidden, n, rnd) {
+    const shuf = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    const pool = aiPoolFor(p.hero);
+    // Raid-Boss und Sonderhelden ohne Kartenpool: das Raid-Deck ist bekannt, nur die Reihenfolge nicht
+    if (pool.ids.length < 20 || (typeof isBoss === 'function' && isBoss(c, p.id))) return shuf([...p.deck, ...hidden.map(x => deckId(x))]);
+    const seen = {}, add = x => { if (x && x.id && !x.isToken && CARDS[x.id] && (x.owner === undefined || x.owner === p.id)) seen[x.id] = (seen[x.id] || 0) + 1; };
+    for (const q of allPl(c)) q.allies.forEach(add);
+    [...p.graveyard, ...p.removed, ...(p.ongoing || []), ...p.hero.weapons, ...p.hero.armors, ...p.hand.filter(x => x && !x.aiHid)].forEach(add);
+    p.resources.forEach(r => r.faceUp && add(r.card));
+    const out = [], cnt = { ...seen }, bag = [];
+    for (const id in seen) for (let k = seen[id]; k < AI_COPIES; k++) bag.push(CARDS[id].id);
+    for (const id of shuf(bag).slice(0, Math.floor(n * AI_SEEN_SHARE))) { out.push(id); cnt[id] = (cnt[id] || 0) + 1; }
+    for (let g = 0; out.length < n && g < n * 50; g++) { const id = aiPoolPick(pool, rnd); if ((cnt[id] || 0) >= 4 && !CARDS[id].unlimited) continue; cnt[id] = (cnt[id] || 0) + 1; out.push(id); }
+    while (out.length < n) out.push(aiPoolPick(pool, rnd));
+    return shuf(out);
+}
+function aiDeterminize(c, pid, seed) {
+    c._fair = pid;
+    const rnd = aiRng(seed), r0 = Math.random; Math.random = rnd;   // makeCardInst würfelt uid/Folie: nicht den Zufall der Partie verbrauchen
+    try {
+        for (const p of allPl(c)) {
+            if (p.id === pid) { const a = p.deck; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } continue; }
+            if (p.out || teamOf(c, p.id) === teamOf(c, pid)) continue;
+            const idx = []; p.hand.forEach((x, i) => { if (x && x.aiHid) idx.push(i); });
+            const n = idx.length + p.deck.length; if (!n) continue;
+            const ids = aiGuessCards(c, p, idx.map(i => p.hand[i]), n, rnd);
+            for (const i of idx) { const nc = makeCardInst(ids.pop(), false, p.hand[i].owner || p.id); nc.aiHid = 1; p.hand[i] = nc; }
+            p.deck = ids;
+        }
+    } finally { Math.random = r0; }
+}
+// Stufe Meister (s.aiOmni[pid], main.js): sieht alles wie früher – Hände, Decks und ihre Reihenfolge –, rechnet mit dem
+// schlimmsten Gegenzug (alte Wertung) und nimmt immer den besten Zug
+function aiOmni(s, pid) { return !!(s && s.aiOmni && s.aiOmni[pid]); }
+// Mulligan der Stufe Meister: kennt die Reihenfolge des eigenen Decks und vergleicht die Starthand samt den nächsten Ziehungen mit
+// dem Durchschnitt von 40 möglichen neuen Händen. Wert einer Hand = in den Zügen 1–5 ausgegebene Ressourcen (je Zug eine Ressource
+// mehr, dann die teuersten bezahlbaren Karten spielen) – eine gute Kurve schlägt Einzelkarten. Die Ressource selbst kostet hier keine
+// Handkarte: sonst galten teure Karten als nützliches „Ressourcenfutter“ und die CPU tauschte billige gegen teure (Unsinn zu Spielbeginn)
+function aiMullScore(hand, draws, onDraw) {
+    const h = hand.map(id => CARDS[id]).filter(c => c && c.type !== 'Quest' && c.type !== 'Location'), dr = draws.map(id => CARDS[id]).filter(Boolean);
+    let used = 0, di = 0;
+    for (let t = 1; t <= 5; t++) {
+        if ((t > 1 || onDraw) && di < dr.length) { const c = dr[di++]; if (c.type !== 'Quest' && c.type !== 'Location') h.push(c); }
+        let left = t;
+        for (const c of h.slice().sort((x, y) => (y.cost || 0) - (x.cost || 0))) if ((c.cost || 0) <= left) { left -= c.cost || 0; used += c.cost || 0; h.splice(h.indexOf(c), 1); }
+    }
+    return used;
+}
+function aiExpertMulligan(s, pid) {
+    const p = getPlayer(s, pid), n = p.hand.length, onDraw = s.activePlayer !== pid;
+    const keep = aiMullScore(p.hand.map(c => c.id), p.deck.slice(-5).reverse(), onDraw);
+    const all = [...p.hand.map(c => deckId(c)), ...p.deck], rnd = aiRng(all.length * 7919 + n);
+    let sum = 0;
+    for (let k = 0; k < 40; k++) {
+        const a = all.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+        sum += aiMullScore(a.slice(0, n), a.slice(n, n + 5), onDraw);
+    }
+    return sum / 40 > keep + 1;
+}
+// Mulligan im Hearthstone-Stil (Hausregel): welche Karten tauschen? Alle Teilmengen der Hand (bis 2^8) werden mit aiMullScore
+// bewertet. Ehrlich: Ersatz und nächste Ziehungen aus dem eigenen Deck geschätzt (Zusammensetzung bekannt, Reihenfolge nicht,
+// 12 Stichproben); Meister sieht den Ersatz (oberste Karten) genau. Getauscht wird nur bei mehr als 0,5 Gewinn.
+function aiHsMulliganPick(s, pid) { return aiRuleMulligan(s, pid).map(c => c.uid); }
+function aiHsMulliganEV(s, pid) {
+    const p = getPlayer(s, pid), h = p.hand, n = h.length, omni = aiOmni(s, pid), onDraw = s.activePlayer !== pid;
+    if (!n || n > 8 || !p.deck.length) return [];
+    const ids = h.map(c => c.id), rnd = aiRng(p.deck.length * 131 + n * 7 + ids.length);
+    const samples = omni ? 1 : 12, decks = [];
+    for (let k = 0; k < samples; k++) {
+        if (omni) { decks.push(p.deck.slice().reverse()); continue; }          // oberste Karte zuerst (drawCards nimmt vom Ende)
+        const a = p.deck.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } decks.push(a);
+    }
+    const val = mask => { let sum = 0; for (const d of decks) { const keep = ids.filter((_, i) => !(mask >> i & 1)), m = n - keep.length;
+        sum += aiMullScore([...keep, ...d.slice(0, m)], d.slice(m, m + 5), onDraw); } return sum / decks.length; };
+    const base = val(0); let best = 0, bv = base;
+    for (let mask = 1; mask < (1 << n); mask++) { const v = val(mask); if (v > bv + 1e-9) { bv = v; best = mask; } }
+    return bv > base + 0.5 ? h.filter((_, i) => best >> i & 1).map(c => c.uid) : [];
+}
+// Mulligan nach Spielerregeln (Hausregel-Mulligan und Standard): welche Karten der Starthand wegkommen. Eine ideale Hand hat je eine
+// Karte zu 1, 2, 3 und 4 sowie 2–3 früh erfüllbare Quests (statt der dritten auch ein 5er). Weg kommen:
+// - teure Karten (ab cut; Aggro-Decks laut Deck-Plan schon ab cutAggro)
+// - Quests über qMax und späte Quests (Erfüllen kostet ab qLate oder braucht viele Allies/Friedhofskarten)
+// - mehr als eine Location, ein Pet, dieselbe einzigartige Karte doppelt (nur eine davon kann ins Spiel)
+// - zwei Karten gleicher Kosten ab dupFrom (auf der Kurve passt nur eine; die schwächere kommt weg), bei 1–2 mehr als lowMax
+const AI_MULL = { cut: 6, cutAggro: 4, qMax: 3, qLate: 4, dupFrom: 3, lowMax: 2, stdSwap: 4 };
+const AI_MULL_LATEQ = /\b(?:three|four|five|six|seven|\d+) or more\b|in your graveyard|from your graveyard|graveyard has/i;
+function aiMullCardVal(c) { const d = CARDS[c.id] || c; return d.type === 'Ally' ? (d.atk || 0) + (d.hp || d.health || 0) + 0.5 : 1 + (d.cost || 0) * 0.1; }
+function aiRuleMulligan(s, pid, P = AI_MULL) {
+    const p = getPlayer(s, pid), hand = p.hand.slice(), out = new Set();
+    const aggro = p.aiPlan && p.aiPlan.style === 'aggro', cut = aggro ? P.cutAggro : P.cut, D = c => CARDS[c.id] || c;
+    const quests = hand.filter(c => D(c).type === 'Quest');
+    const late = c => (D(c).questCost || 0) >= P.qLate || AI_MULL_LATEQ.test(D(c).text || '');
+    quests.filter(late).forEach(c => out.add(c));
+    quests.filter(c => !out.has(c)).sort((a, b) => (D(a).questCost || 0) - (D(b).questCost || 0)).slice(P.qMax).forEach(c => out.add(c));
+    const rest = hand.filter(c => D(c).type !== 'Quest');
+    // Combo: Payoffs und Motoren bleiben (eine Kopie, siehe gleiche Kosten unten), Kalecgos & Co. zählen mit den erwarteten Kosten
+    const cpf = aiComboOf(s, pid), piece = c => { const r = cpf && cpf.roles[D(c).id]; return !!(r && (r.payoff || r.engine)); }, mc = c => cpf ? aiComboEffCost(cpf, D(c)) : (D(c).cost || 0);
+    rest.filter(c => mc(c) >= cut && !piece(c)).forEach(c => out.add(c));
+    const once = (pred) => rest.filter(c => !out.has(c) && pred(D(c))).slice(1).forEach(c => out.add(c));
+    once(d => d.type === 'Location'); once(d => !!d.isPet);
+    const seenU = new Set(); rest.forEach(c => { if (out.has(c) || !D(c).unique) return; if (seenU.has(D(c).name)) out.add(c); else seenU.add(D(c).name); });
+    const byCost = {}; rest.filter(c => !out.has(c) && D(c).type !== 'Location').forEach(c => { const k = D(c).cost || 0; (byCost[k] = byCost[k] || []).push(c); });
+    for (const k in byCost) { const l = byCost[k].sort((a, b) => aiMullCardVal(b) - aiMullCardVal(a)), keep = +k >= P.dupFrom ? 1 : P.lowMax; l.slice(keep).forEach(c => out.add(c)); }
+    return hand.filter(c => out.has(c));
+}
+// Spannungs-Regelung (nur echte Partien gegen Menschen, s.aiDda aus main.js; nie Stufe Meister, nie Ork – der spielt ohnehin blind):
+// Liegt die CPU weit vorn, nimmt sie ab und zu einen etwas schwächeren ihrer besten Züge. Nie „Zug beenden“ statt einer Aktion, nie
+// einen Zug mit drohender Niederlage; Lethal wird vorher schon gespielt. Vorsprung = (eigene Bewertung − die des Gegners) / 2
+const AI_DDA = { hard: { lead: 60, tol: 3, p: 0.3 }, normal: { lead: 40, tol: 8, p: 0.5 } };
+function aiEaseOff(s, pid, difficulty, results, best) {
+    const c = AI_DDA[difficulty]; if (!c || !s.aiDda || !best || !best.action || aiOmni(s, pid) || aiOld(pid, 'dda')) return best;
+    const lead = (evaluateState(s, pid) - evaluateState(s, oppId(s, pid))) / 2;
+    if (!(lead >= c.lead && lead < 1e5) || Math.random() > c.p) return best;
+    const tol = c.tol * Math.min(2, lead / c.lead);
+    const alt = results.filter(r => r.action && r !== best && r.score >= best.score - tol && r.score > AI_LOSS + 1 && r.score < 99999);
+    return alt.length ? alt[Math.floor(Math.random() * alt.length)] : best;
+}
+// Entscheidung der CPU pid mit fairer Sicht: nur auf dem Ausgangszustand (Kopien sind schon "Welten"), nicht für Menschen
+function aiFairRun(s, pid, fn) {
+    if (AI_VIEW || !s || s.look || s._fair || aiOld(pid, 'fair') || aiOmni(s, pid) || (typeof isHuman === 'function' && isHuman(s, pid))) return fn();
+    AI_VIEW = { pid, seed: aiViewSeed(s, pid) };
+    try { return fn(); } finally { AI_VIEW = null; }
+}
+
 function simulateOppTurn(s, oppId, maxSteps = 8) {
     for (let i = 0; i < maxSteps && !s.gameOver && s.activePlayer === oppId && aiTimeLeft(); i++) {
         const d = fastAiAction(s, oppId, 15);
@@ -990,11 +1179,12 @@ function aiForcedAttack(state, pid, dec) {
 }
 // Feste Abläufe statt Suche (AI_SCRIPT in engine.js, Dungeon)
 function aiScripted(s, pid) { for (const f of AI_SCRIPT) { const d = f(s, pid); if (d !== undefined) return d; } return undefined; }
-function searchBestAction(state, playerId, difficulty = 'normal') { const sc = aiScripted(state, playerId); if (sc !== undefined) return sc; return aiForcedAttack(state, playerId, searchBestActionCore(state, playerId, difficulty)); }
+function searchBestAction(state, playerId, difficulty = 'normal') { return aiFairRun(state, playerId, () => { const sc = aiScripted(state, playerId); if (sc !== undefined) return sc; return aiForcedAttack(state, playerId, searchBestActionCore(state, playerId, difficulty)); }); }
 // Detail-Log: bewertete Finalisten, wenn die Suche "Zug beenden" wählte (searchBestAction liefert dann null)
 let AI_LAST_PASS = null;
 function searchBestActionCore(state, playerId, difficulty = 'normal') {
     AI_LAST_PASS = null;
+    if (difficulty !== 'easy') aiComboLabApply(state, playerId);   // Combo-Labor: einmal je Deckliste (meist schon beim Spielstart im Hintergrund gerechnet)
     let legal = getLegalActions(state, playerId);
     if (legal.length === 0) return null;
     const legal0 = legal;
@@ -1012,6 +1202,8 @@ function searchBestActionCore(state, playerId, difficulty = 'normal') {
     // und der Angriffsplan unten wird gar nicht mehr betrachtet (fand die Suche nach dummen Fehlern: "Lethal verpasst")
     if (difficulty !== 'easy') for (const pl of attackPlans(state, playerId)) if (pl.state.gameOver && pl.state.winner === playerId) return { action: pl.first, score: 99999, reason: 'Lethal (Angriffsplan): ' + pl.first.desc };
     if (difficulty !== 'easy') { const bl = burnLethal(state, playerId, true); if (bl) return { action: bl, score: 99999, reason: 'Lethal (Schadensfolge): ' + bl.desc }; }
+    // Combo-CPU: laufenden Combo-Plan fortsetzen, solange der Zustand dem geplanten entspricht (aiComboContinue)
+    if (difficulty !== 'easy' && !aiOld(playerId, 'combo')) { const cc = aiComboContinue(state, playerId, legal0); if (cc) return cc; }
     const scored = [];
     for (const act of legal) {
         const sim = simApply(state, act, playerId);
@@ -1020,12 +1212,13 @@ function searchBestActionCore(state, playerId, difficulty = 'normal') {
         if (aiUseless(state, sim, act, playerId)) continue;                                // wirkungslos: nie wählen
         scored.push({ act, sim, score: evaluateState(sim, playerId) });
     }
-    if (!scored.length) return null;
+    if (!scored.length) { const cd = difficulty !== 'easy' && !aiOld(playerId, 'combo') && aiComboDecide(state, playerId, difficulty, null); return cd || null; }   // nur "wirkungslose" Karten: vielleicht Combo-Treibstoff
     if (difficulty === 'easy') { const it = scored[Math.floor(Math.random() * scored.length)]; return { action: it.act, score: 0, reason: it.act.desc }; }
     scored.sort((a, b) => b.score - a.score);
-    const beamWidth = difficulty === 'hard' ? 5 : 3;
-    const maxDepth = difficulty === 'hard' ? 3 : 2;
-    const width2 = difficulty === 'hard' ? 20 : 12, finalists = difficulty === 'hard' ? 6 : 4, threatN = difficulty === 'hard' ? 8 : 5;
+    const big = difficulty === 'hard' || difficulty === 'expert';
+    const beamWidth = big ? 5 : 3;
+    const maxDepth = big ? 3 : 2;
+    const width2 = big ? 20 : 12, finalists = big ? 6 : 4, threatN = big ? 8 : 5;
     const stay = () => ({ state: cloneState(state), firstAction: null, score: evaluateState(state, playerId) });
     let beam = scored.slice(0, beamWidth + 2).map(x => ({ state: x.sim, firstAction: x.act, score: x.score }));
     beam.push(stay());
@@ -1051,22 +1244,28 @@ function searchBestActionCore(state, playerId, difficulty = 'normal') {
     // abgebrochenen Gegnerzug – sah harmlos aus und gewann. So passte die CPU mit 5 bereiten Angreifern (Holy Combo 2: Nichtstun +7,9
     // statt −12,0 bei voller Rechnung). Der Gegnerzug ist auf simulateOppTurn-Schritte begrenzt; AI_FINAL_MS nur als Notbremse
     if (!aiOld(playerId, 'fairfinal')) _aiDeadline = performance.now() + AI_FINAL_MS;
+    // Gegnerzug je Finalist: (a) ein ganzer gieriger Zug mit mehreren Aktionen, (b) die schlimmste Einzelaktion. Früher zählte nur
+    // das Schlechtere (min) – die CPU spielte dadurch übervorsichtig. Jetzt: gieriger Zug, nur zum Teil (AI_PESS) Richtung
+    // schlimmster Einzelaktion gezogen; ein tödlicher Konter bleibt dadurch klar sichtbar. Mit fairer Sicht in mehreren Welten
+    // (verschiedene geschätzte Gegnerhände, AI_WORLDS) gemittelt – kein Zug, der nur gegen eine bestimmte Hand gut ist
+    const worlds = AI_VIEW && AI_VIEW.pid === playerId ? (AI_WORLDS[difficulty] || 1) : 1, pess = aiOld(playerId, 'pess') || aiOmni(state, playerId) ? 1 : AI_PESS;
     for (const it of beam.slice(0, finalists)) {
-        const s = cloneState(it.state);
-        if (!s.gameOver) advanceTurn(s, true);
-        let score;
-        if (s.gameOver) score = evaluateState(s, playerId);
-        else {
-            // Gegnerzug: (a) ein ganzer gieriger Zug mit mehreren Aktionen, (b) die schlimmste Einzelaktion – das Schlechtere zählt
+        let sum = 0, wsum = 0;
+        for (let w = 0; w < worlds; w++) {
+            const s = cloneState(it.state);
+            if (w > 0) aiDeterminize(s, playerId, AI_VIEW.seed + 7919 * w);
+            if (!s.gameOver) advanceTurn(s, true);
+            if (s.gameOver) { const v = evaluateState(s, playerId); sum += v; wsum += v; continue; }
             const turn = simulateOppTurn(cloneState(s), oppPid);
             // Blatt: kommt danach mein Zug (1 gegen 1), sind meine Allies dann wieder bereit (allyVal, s._readyNext)
             const leaf = st => { if (aiOld(playerId, 'leafready') || nextPid(st, oppPid) !== playerId) return evaluateState(st, playerId); st._readyNext = playerId; try { return evaluateState(st, playerId); } finally { delete st._readyNext; } };
-            let worst = leaf(turn);
+            const tv = leaf(turn); let worst = tv;
             const threat = aiDistinct(s, getLegalActions(s, oppPid)).filter(a => a.type === 'ATTACK' || a.type === 'PLAY_CARD').slice(0, threatN);
             for (const oa of threat) { const os = simApply(s, oa, oppPid); if (!os) continue; const v = leaf(os); if (v < worst) worst = v; }
-            score = worst;
+            sum += tv - pess * (tv - worst); wsum += worst;
         }
-        results.push({ action: it.firstAction, score, now: it.score, reason: it.firstAction ? it.firstAction.desc : tr('Zug beenden') });
+        const score = sum / worlds, worst = wsum / worlds;
+        results.push({ action: it.firstAction, score, worst, now: it.score, reason: it.firstAction ? it.firstAction.desc : tr('Zug beenden') });
     }
     // Rausch-Toleranz: Unterschiede unter 1 Punkt in der Vorausschau sind Rauschen der Gegner-Simulation. Unter allen Kandidaten
     // nahe am besten zählt die jetzige Lage – wie ein Mensch (Healing Touch heilte sonst einen Unverletzten, Boris flippte für
@@ -1074,13 +1273,14 @@ function searchBestActionCore(state, playerId, difficulty = 'normal') {
     const top = Math.max(...results.map(r => r.score));
     // Ohne weitere Ressource ist alles verloren (L34: jede Option −1000000)? Dann prüfen, ob eine zusätzliche Ressource den Sieg in
     // diesem Zug bringt – eigenes Zeitfenster, die Suche oben ist schon fertig. Nur hier, weil die Prüfung teuer ist (je Angriff ~20 ms)
-    if (difficulty !== 'easy' && top <= AI_LOSS + 1) {
+    if (difficulty !== 'easy' && Math.max(...results.map(r => r.worst)) <= AI_LOSS + 1) {
         _aiDeadline = performance.now() + AI_RESLETHAL_MS;
         const rl = resourceLethal(state, playerId, legal0);
         if (rl) return { action: rl, score: 99999, reason: 'Ressource für Lethal: ' + rl.desc };
     }
     const near = results.filter(r => r.score >= top - (top > AI_LOSS + 1 && top < 99999 ? 1 : 0));
     best = near.sort((a, b) => b.now - a.now || b.score - a.score)[0] || null;
+    best = aiEaseOff(state, playerId, difficulty, results, best);
     // Ziel verfeinern: unter den Geschwister-Varianten (gleiche Karte/Kraft, gleiches X und gleicher Modus, nur andere Ziele) zählt die
     // jetzige Lage – die Vorausschau entscheidet, ob gespielt wird, nicht worauf (Boris heilte sonst einen Unverletzten statt sich)
     if (best && best.action && best.action.targets && (best.action.type === 'PLAY_CARD' || best.action.type === 'ACTIVATE')) {
@@ -1091,12 +1291,15 @@ function searchBestActionCore(state, playerId, difficulty = 'normal') {
     // Detail-Log (gamelog.js): die bewerteten Finalisten (Vorausschau-Wert und jetzige Lage) mitgeben
     const alts = results.map(r => ({ d: String(r.reason || ''), s: Math.round(r.score * 100) / 100, now: Math.round(r.now * 100) / 100 })).sort((a, b) => b.s - a.s);
     if (best && best.action) best.alts = alts; else AI_LAST_PASS = alts;
-    return (best && best.action) ? best : null;
+    const normal = (best && best.action) ? best : aiOwnTurnQuest(state, playerId, legal0);
+    // Combo-CPU: tiefere Suche über die Combo-Karten; ihr Plan ersetzt die normale Wahl nur, wenn er bis nach dem Gegnerzug besser ist
+    if (!aiOld(playerId, 'combo')) { const cd = aiComboDecide(state, playerId, difficulty, normal); if (cd) { cd.alts = alts; return cd; } }
+    return normal;
 }
 
 // Schnelle KI für Simulationen: Ressource legen (Heuristik), dann gierig die
 // beste Aktion nach einem Zug Vorausschau – nur wenn sie die Lage verbessert.
-function fastAiAction(state, pid, maxCands = 40) { const sc = aiScripted(state, pid); if (sc !== undefined) return sc; return aiForcedAttack(state, pid, fastAiActionCore(state, pid, maxCands)); }
+function fastAiAction(state, pid, maxCands = 40) { return aiFairRun(state, pid, () => { const sc = aiScripted(state, pid); if (sc !== undefined) return sc; return aiForcedAttack(state, pid, fastAiActionCore(state, pid, maxCands)); }); }
 function fastAiActionCore(state, pid, maxCands = 40) {
     const legal = getLegalActions(state, pid);
     if (!legal.length) return null;
@@ -1119,5 +1322,528 @@ function fastAiActionCore(state, pid, maxCands = 40) {
         const v = evaluateState(pl.state, pid);
         if (v > bv) { bv = v; best = pl.first; }
     }
-    return best ? { action: best, score: bv, reason: best.desc } : null;
+    return best ? { action: best, score: bv, reason: best.desc } : aiOwnTurnQuest(state, pid, legal, base);
+}
+// Quests, die nur im eigenen Zug gehen („On your turn:“, „[Basic]“): alle anderen schließt die KI am Zugende des Gegners ab
+// (respondOptions – die Ressourcen werden danach ohnehin bereit), diese hier also nie (Meta-Deck-Simulation 18.12.2026: The Caverns
+// of Time und The Root of All Evil 0 von 92-mal). Darum beim Passen mit übrigen Ressourcen, wenn die Belohnung kaum etwas kostet –
+// das Erschöpfen zählt in der Bewertung, die Ressource wird aber im nächsten eigenen Zug wieder bereit.
+function aiQuestOwnTurnOnly(c) { const t = (CARDS[c.id] || {}).text || '', i = t.search(/Pay \(\d+\) to complete this quest/i); return i > 0 && /your turn|\[Basic\]/i.test(t.slice(0, i)); }
+function aiOwnTurnQuest(s, pid, legal, base = evaluateState(s, pid)) {
+    if (aiOld(pid, 'ownquest')) return null;
+    const p = getPlayer(s, pid);
+    for (const act of legal) {
+        if (act.type !== 'COMPLETE_QUEST' || act.qpid) continue;
+        const r = p.resources[act.resIdx]; if (!r || !aiQuestOwnTurnOnly(r.card)) continue;
+        const sim = simApply(s, act, pid); if (!sim || aiUseless(s, sim, act, pid)) continue;
+        const v = evaluateState(sim, pid);
+        if (v >= base - 0.3) return { action: act, score: v, reason: act.desc + ' (geht nur im eigenen Zug)' };
+    }
+    return null;
+}
+
+// ---------------------------------------------------------------- Combo-CPU (Nutzer 18.12.2026)
+// Combo-Decks gewinnen über viele Karten in einem Zug: "this turn"-Rabatte, Payoffs, die mitzählen, was in diesem Zug schon gespielt
+// wurde (Kalecgos: (3) weniger je Fähigkeit), Motoren, die bei jeder gespielten Karte einer Art auslösen (Cerrik Blooddawn wird bereit,
+// Dannon Spellsurge +2 ATK), Quest-Ketten (The Rider of Frost). Die normale Suche (Tiefe 2) sieht davon nichts: eine Fähigkeit mit X = 0
+// ist für sie wirkungslos, Kalecgos für 21 nie bezahlbar, die Reihenfolge (Rabatt zuerst, Angriff nach den Fähigkeiten) zufällig.
+// 1. aiComboProfile liest beim Spielstart die Deckliste (Kartentexte) und gibt jeder Karte ihre Rolle: payoff (zählt Karten einer Art in
+//    diesem Zug), engine (löst bei jeder Karte der Art aus), enabler (Rabatt in diesem Zug, Ressourcen bereit machen, aus dem Friedhof
+//    spielen) und fuel (billige Karten der Art, X-Kosten, Ersatzkosten, Karten, die eine Karte ziehen). Stärke je Art aus Payoffs/Motoren
+//    und Treibstoff im Deck.
+// 2. Combo-Teile werden gehalten: nicht als Ressource (resourceKeepValue), kein Mulligan wegen hoher Grundkosten (aiComboEffCost).
+// 3. aiComboDecide sucht im eigenen Zug tiefer (Strahlsuche über ganze Zugfolgen, auch "wirkungslose" Treibstoff-Karten) und vergleicht
+//    das Zugende samt Gegnerzug mit der normalen Wahl; gewinnt der Plan, spielt die CPU ihn Schritt für Schritt (AI_COMBO_RUN).
+// aiOld(pid, 'combo') = alte CPU (Messung mit bin/metasim.js --decks … --ab paired|mirror).
+const AI_COMBO_NOUN = '(abilit(?:y|ies)|all(?:y|ies)|cards?|quests?|equipment|weapons?|armors?|items?)';
+const AI_COMBO_RE = {
+    // "for each (other) ability you('ve) played this turn" (Kalecgos, Sudden Shot, Rain of Arrows)
+    count: new RegExp('\\bfor each (?:other )?(?:non-?ongoing )?(?:\\[?\\w+\\]? )?' + AI_COMBO_NOUN + '\\b[^.]*?\\byou(?:\'ve| have)? (?:played|completed)\\b[^.]*?\\bthis turn', 'i'),
+    // "If you('ve) played an ability this turn" (Forces of Jaedenar, Goetia, Arcane Foresight, Lady Sira'kess: "three or more Frost … cards")
+    cond: new RegExp('\\bif you(?:\'ve| have)? (?:played|completed) (?:an?|another|two or more|three or more|\\w+ or more) (?:other )?(?:non-?ongoing )?(?:\\[?\\w+\\]? )?(?:and/or \\[?\\w+\\]? )?' + AI_COMBO_NOUN + '\\b[^.]*?\\bthis turn', 'i'),
+    // Motoren: "When you play an ability" (Cerrik, Dannon, Kyria, Kalecgos), "When you complete a quest"
+    engine: new RegExp('\\bwhen(?:ever)? you (?:play|complete) (?:an?|your first|another) (?:non-?ongoing |nonongoing )?(?:\\[?\\w+\\]? )?(?:or \\[?\\w+\\]? )?' + AI_COMBO_NOUN + '\\b', 'i'),
+    faceUp: /\bwhen(?:ever)? you place a resource face up\b/i,
+    enters: /\bwhen (?:this or )?another [^.]*?\ball(?:y|ies) enters? play under your control/i,
+    // Rabatte in diesem Zug: "You pay (1) less to play abilities this turn", "… to complete your next quest this turn"
+    less: new RegExp('\\byou pay \\((\\d+)\\) less to (play|complete) (?:abilities|allies|quests|cards|equipment|your next [^.]*?' + AI_COMBO_NOUN + ')[^.]*?\\bthis turn', 'i'),
+    questLess: /\byou pay \((\d+)\) less to complete quests\b/i,
+    ready: /\bready (?:up to )?(?:a|an|one|two|three|four|five|\d+|x|all)?\s*(?:of )?(?:the )?(?:face-up )?resources?\b/i,
+    recur: new RegExp('\\bplay (?:target|an?) (?:\\w+ )?' + AI_COMBO_NOUN + '[^.]*?from your graveyard this turn|\\bcomplete quests from (?:your graveyard|the top of your deck)', 'i'),
+    selfRed: /\byou pay \((\d+)\) less to play [^.]*?\bfor each (?:other )?(?:non-?ongoing )?(\w+)/i,
+    win: /\byou win the game\b/i,
+    draw: /\bdraw (?:a|one|two|three|\d+) cards?\b/i,
+    alt: /\brather than pay\b/i,
+};
+// Art einer Combo aus dem Hauptwort des Kartentexts
+function aiComboKindOf(w) {
+    w = String(w || '').toLowerCase();
+    if (w.startsWith('abilit')) return 'Ability';
+    if (w.startsWith('all')) return 'Ally';
+    if (w.startsWith('quest')) return 'Quest';
+    if (/^(equipment|weapon|armor|item)/.test(w)) return 'Equipment';
+    if (w.startsWith('card')) return 'Card';
+    return null;
+}
+// Gehört Karte c zur Art k (zählt sie für Payoffs/Motoren dieser Art)?
+function aiComboIsKind(k, c) {
+    if (!c) return false;
+    if (k === 'Ability') return c.type === 'Ability';
+    if (k === 'Ally') return c.type === 'Ally';
+    if (k === 'Quest') return c.type === 'Quest';
+    if (k === 'Equipment') return c.type === 'Weapon' || c.type === 'Armor' || c.type === 'Item';
+    if (k === 'FaceUp') return c.type === 'Quest' || c.type === 'Location';
+    if (k === 'Card') return c.type !== 'Quest' && c.type !== 'Location' && c.type !== 'Hero';
+    return false;
+}
+const AI_COMBO_CACHE = {};
+const AI_COMBO_MIN = 0.4;   // ab dieser Stärke gilt ein Deck als Combo-Deck
+// Mindest-Kern einer Art (Gewicht starker Payoffs und Motoren): Browser-Combo-Test 18.12.2026 – Decks, deren Profil nur aus Rabatten und
+// bedingten Payoffs bestand (Bunnies: Quest-Rabatte, bounce: Forces of Jaedenar), gewannen mit Combo-CPU 20 bzw. 40 % gegen die alte
+const AI_COMBO_CORE = 3;
+// Kartentext-Merkmale je Karten-ID einmal bestimmen (Bewertung läuft tausendfach): copy = "copy it" (Kalecgos), reready = "ready this ally" (Cerrik)
+const AI_COMBO_TXT = { copy: /\bcopy it\b/i, reready: /\bready this ally\b/i }, _aiComboTxt = {};
+function aiComboTextHas(id, k) { const key = id + ':' + k; if (!(key in _aiComboTxt)) _aiComboTxt[key] = AI_COMBO_TXT[k].test(aiComboText(CARDS[id])); return _aiComboTxt[key]; }
+function aiComboText(c) {   // Klammern samt verschachtelter Kosten weg ("(Haste: You pay (2) less …)"), Kosten wie (1)/(X) bleiben
+    const t = String((c && c.text) || '').replace(/<p>/g, ' '); let out = '', d = 0, buf = '';
+    for (const ch of t) {
+        if (ch === '(') { d++; buf += ch; continue; }
+        if (d) { buf += ch; if (ch === ')' && !--d) { out += /^\((?:\d+|X)\)$/.test(buf) ? buf : ' '; buf = ''; } continue; }
+        out += ch;
+    }
+    return (out + (d ? ' ' : '')).replace(/\s+/g, ' ');
+}   // Erinnerungstext weg, Kosten wie (1) bleiben
+// lab: Paare aus dem Combo-Labor (aiComboLab) – ein Motor im Spiel mit mindestens AI_LAB.fan Partnern einer Art zählt wie ein erkannter Motor
+function aiComboProfile(heroId, cards, lab) {
+    const ids = (cards || []).filter(id => CARDS[id]);
+    if (ids.length < 10) return null;
+    const key = heroId + ':' + ids.slice().sort((a, b) => a - b).join(',') + (lab ? ':L' + lab.length : '');
+    if (key in AI_COMBO_CACHE) return AI_COMBO_CACHE[key];
+    const cnt = {}; ids.forEach(id => cnt[id] = (cnt[id] || 0) + 1);
+    const roles = {}, kinds = {};
+    const K = k => kinds[k] || (kinds[k] = { payoff: 0, engine: 0, enabler: 0, fuel: 0, w: 0, core: 0 });
+    // Gewicht je Kopie: starker Payoff (zählt mit, eigene Senkung) 1,5, bedingter Payoff ("If you played …") 0,5, Motor 1, Ermöglicher 0,5
+    // core: nur starke Payoffs und Motoren – Rabatte und bedingte Payoffs allein machen kein Combo-Deck (Bunnies: 14 Quest-Rabatte, kein Quest-Payoff)
+    const role = (id, r, k, n, w) => { const o = roles[id] || (roles[id] = {}); if (!o[r]) { o[r] = k; K(k)[r] += n; K(k).w += n * w; if (r === 'engine' || w >= 1.5 || id === heroId) K(k).core += n * Math.max(w, id === heroId ? 1 : 0); } };   // Held: immer im Spiel, sein Text ist der Plan (The Rider of Frost)
+    const list = [...Object.keys(cnt).map(Number), heroId].filter(id => CARDS[id]);
+    for (const id of list) {
+        const c = CARDS[id], t = aiComboText(c), n = id === heroId ? 4 : cnt[id];   // Held: immer da – zählt wie vier Kopien
+        let m;
+        if ((m = AI_COMBO_RE.count.exec(t)) && aiComboKindOf(m[1])) role(id, 'payoff', aiComboKindOf(m[1]), n, 1.5);
+        if ((m = AI_COMBO_RE.cond.exec(t)) && aiComboKindOf(m[1])) role(id, 'payoff', aiComboKindOf(m[1]), n, 0.5);
+        if ((m = AI_COMBO_RE.engine.exec(t)) && aiComboKindOf(m[1])) role(id, 'engine', aiComboKindOf(m[1]), n, 1);
+        if (AI_COMBO_RE.faceUp.test(t)) role(id, 'engine', 'FaceUp', n, 0.5);
+        if (AI_COMBO_RE.enters.test(t)) role(id, 'engine', 'Ally', n, 0.5);
+        if ((m = AI_COMBO_RE.less.exec(t))) { const k = m[2].toLowerCase() === 'complete' ? 'Quest' : aiComboKindOf(m[3] || (/abilities/i.test(m[0]) ? 'ability' : /allies/i.test(m[0]) ? 'ally' : /quests/i.test(m[0]) ? 'quest' : /equipment/i.test(m[0]) ? 'equipment' : 'card')); if (k) { role(id, 'enabler', k, n, 0.5); K(k).core += n; } }   // Rabatt nur in diesem Zug: lohnt sich nur im Combo-Zug → Kern (The Rider of Frost)
+        if (AI_COMBO_RE.questLess.test(t)) role(id, 'enabler', 'Quest', n, 0.5);
+        if (AI_COMBO_RE.ready.test(t) && !/\bready (?:this|target|your hero|it|him|her)\b/i.test(t.slice(Math.max(0, t.search(AI_COMBO_RE.ready) - 2)))) role(id, 'enabler', 'Mana', n, 0.5);
+        if ((m = AI_COMBO_RE.recur.exec(t))) role(id, 'enabler', m[1] ? aiComboKindOf(m[1]) || 'Card' : 'Quest', n, 0.5);
+        if (AI_COMBO_RE.win.test(t)) role(id, 'payoff', 'Win', n, 1.5);
+        if ((m = AI_COMBO_RE.selfRed.exec(t)) && FX[id] && FX[id].selfCost) { const o = roles[id] || (roles[id] = {}); o.selfRed = +m[1]; o.selfKind = aiComboKindOf(m[2]) || 'Card'; if (!o.payoff) role(id, 'payoff', o.selfKind, n, 1.5); }
+        else if (FX[id] && FX[id].selfCost && c.type === 'Master Hero') { const o = roles[id] || (roles[id] = {}); o.selfRed = 0; o.selfKind = 'Card'; }
+    }
+    // Combo-Labor: Karte, die im Spiel bleibt (Ally, Ausrüstung, laufende Fähigkeit) und vor mindestens AI_LAB.fan verschiedenen Karten einer
+    // Art deutlich mehr bringt (Dannon Spellsurge vor Fähigkeiten, Crabbyfin vor Murlocs) = Motor dieser Art, die Partner = Treibstoff.
+    // Einmalige Vorbereitungen (Gouge vor Backstab) bleiben außen vor – zwei Schritte sieht die normale Suche selbst
+    const labKind = c => c.type === 'Ability' ? 'Ability' : c.type === 'Ally' ? 'Ally' : ['Weapon', 'Armor', 'Item'].includes(c.type) ? 'Equipment' : null;
+    const fan = {};
+    for (const x of lab || []) { const A = CARDS[x.a], B = CARDS[x.b], k = B && labKind(B); if (!A || !k || !cnt[x.a] || (A.type === 'Ability' && !A.ongoing)) continue; (fan[x.a + ':' + k] = fan[x.a + ':' + k] || []).push(x); }
+    for (const [fk, xs] of Object.entries(fan)) {
+        if (new Set(xs.map(x => x.b)).size < AI_LAB.fan) continue;
+        const [a, k] = fk.split(':'), id = +a;
+        role(id, 'engine', k, cnt[id], 1); roles[id].lab = xs.map(x => x.b);
+        for (const x of xs) if (cnt[x.b]) { const o = roles[x.b] || (roles[x.b] = {}); if (!o.fuel) { o.fuel = k; K(k).fuel += cnt[x.b]; } }
+    }
+    // Treibstoff: billige Karten der Art (Kosten ≤ 1, X-Kosten, Ersatzkosten) und Karten, die eine Karte ziehen (Kosten ≤ 2); Quests ≤ 2
+    for (const k of Object.keys(kinds)) {
+        if (k === 'Win' || k === 'Mana') continue;
+        for (const id of Object.keys(cnt).map(Number)) {
+            const c = CARDS[id]; if (!aiComboIsKind(k, c) || (roles[id] && (roles[id].payoff === k))) continue;
+            const t = aiComboText(c), cost = c.type === 'Quest' ? (c.questCost || 0) : (c.cost || 0);
+            const fuel = c.xCost || AI_COMBO_RE.alt.test(t) || cost <= 1 || (cost <= 2 && AI_COMBO_RE.draw.test(t) && !/\bif\b[^.]*draw/i.test(t));
+            if (fuel) { const o = roles[id] || (roles[id] = {}); if (!o.fuel) { o.fuel = k; kinds[k].fuel += cnt[id]; } }
+        }
+    }
+    // Stärke je Art: Gewicht der Payoffs, Motoren und Ermöglicher (bis 6) × Treibstoff (bis 14 Kopien); Ressourcen bereit machen zählt für jede Art
+    let main = null, score = 0;
+    const mana = (kinds.Mana || {}).w || 0;
+    for (const [k, v] of Object.entries(kinds)) {
+        if (k === 'Mana') continue;
+        v.score = k === 'Win' ? Math.min(1, v.payoff / 4) * 0.6 : Math.min(1, (v.w + (v.w ? mana : 0)) / 6) * Math.min(1, v.fuel / 14);
+        if (k !== 'Win' && v.core < AI_COMBO_CORE) v.score = 0;   // ohne Kern (Payoff/Motor) kein Combo-Deck dieser Art
+        v.score = Math.round(v.score * 100) / 100;
+        if (v.score > score) { score = v.score; main = k; }
+    }
+    // Erwartete Senkung bei eigenen Kosten (Kalecgos: (3) je Fähigkeit) – so viele Karten der Art schafft ein Combo-Zug etwa
+    const fuelOf = k => (kinds[k] || {}).fuel || 0;
+    for (const id in roles) { const r = roles[id]; if (r.selfRed) r.expect = Math.max(2, Math.min(6, Math.round(fuelOf(r.selfKind) / 6))); }
+    const prof = score >= AI_COMBO_MIN ? { main, score, kinds, roles } : null;
+    return (AI_COMBO_CACHE[key] = prof);
+}
+// Combo-Profil des Spielers, wenn die neue CPU es nutzt (nicht für Menschen, nicht in der alten CPU)
+function aiComboOf(s, pid) {
+    if (aiOld(pid, 'combo')) return null;
+    const p = getPlayer(s, pid), pl = p && p.aiPlan; if (!pl || pl.noCombo) return null;
+    const lab = pl.deckKey && AI_LAB_PROF[pl.deckKey];                                       // Profil mit Combo-Labor (aiComboLabApply)
+    return lab !== undefined ? lab : (pl.combo || null);
+}
+// Kosten, mit denen die CPU für Ressource, Mulligan und Handwert rechnet: Payoffs mit eigener Senkung nach einem typischen Combo-Zug
+function aiComboHasSelfRed(prof) { if (prof._selfRed === undefined) prof._selfRed = Object.values(prof.roles).some(r => r.selfRed); return prof._selfRed; }
+function aiComboEffCost(prof, c) {
+    const cost = c.xCost ? 4 : (c.cost || 0), r = prof && prof.roles[c.id];
+    if (!r || r.selfRed === undefined) return cost;
+    return r.selfRed ? Math.max(1, cost - r.selfRed * r.expect) : Math.ceil(cost / 2);
+}
+// ---------------------------------------------------------------- Combo-Zug: Wert im Spiel, Suche, Ausführung
+// Ein Motor im Spiel (Cerrik, Dannon, Kalecgos als Held …) bringt bei jeder weiteren Karte seiner Art etwas, das die Bewertung erst
+// sieht, wenn es passiert: je Karte der Art auf der Hand AI_COMBO_W.perCard (Kopieren wie Kalecgos: perCopy), dazu ein Grundwert.
+// copyBase: Partien mit ausgespieltem Kalecgos gewann die CPU zu 3/6 (sonst ~15 %) – mit 10 nahm sie erreichbare Kalecgos-Züge oft nicht
+const AI_COMBO_W = { engine: 2, perCard: 0.8, perCopy: 2.5, copyBase: 18, cards: 5, hand: 8 };
+const AI_COMBO_RES = 6;   // ab so vielen Ressourcen legt die CPU mit wartendem Payoff keine Karten seiner Art mehr als Ressource (wantResource)
+const AI_COMBO_KEEP = { piece: 3, enabler: 1.5, fuel: 0.8, fuelPay: 2 };   // Zuschlag auf resourceKeepValue: Payoff/Motor, Ermöglicher, Treibstoff, Karte der Art bei wartendem Payoff
+function aiComboBoardValue(s, pid, prof) {
+    const p = getPlayer(s, pid); let v = 0;
+    const engines = [p.hero, ...alliesOf(p), ...(p.ongoing || []), ...p.hero.weapons, ...p.hero.armors].filter(c => c && prof.roles[c.id] && prof.roles[c.id].engine);
+    if (!engines.length) return 0;
+    for (const e of engines) {
+        const k = prof.roles[e.id].engine, n = Math.min(AI_COMBO_W.cards, p.hand.filter(c => aiComboIsKind(k === 'FaceUp' ? 'FaceUp' : k, c)).length);
+        const copy = aiComboTextHas(e.id, 'copy');   // Kalecgos: jede weitere Fähigkeit wirkt doppelt – der Grund für die ganze Kombo
+        // Bonus je Handkarte nur für Kopier-Motoren: sonst verliert die Bewertung bei jeder ausgespielten Karte der Art den Bonus und die CPU
+        // hortet (feral: Vengeance of the Illidari im Spiel, jede Fähigkeit auf der Hand +0,8 – Browser-Combo-Test 20 % gegen die alte CPU)
+        v += AI_COMBO_W.engine + (copy ? AI_COMBO_W.copyBase + n * AI_COMBO_W.perCopy : 0);
+    }
+    return v;
+}
+// Payoff mit eigener Senkung auf der Hand (Kalecgos: (3) weniger je Fähigkeit): Wert nach Fortschritt – wie nah ist er mit den Karten
+// der Art auf der Hand (billigste zuerst, je Karte selfRed weniger) und allen Ressourcen (nächster Zug) an bezahlbar? Quadratisch bis
+// AI_COMBO_W.hand: jede weitere Treibstoff-Karte zählt mehr. So hält die CPU Treibstoff zurück, statt ihn einzeln zu verbrauchen
+// (Meta-Test 18.12.2026: Kalecgos 17-mal gezogen, nie gespielt – die Fähigkeiten gingen vorher in kleinen Zügen weg).
+function aiComboHandValue(s, pid, prof) {
+    const p = getPlayer(s, pid), seen = new Set(); let v = 0;
+    for (const c of p.hand) {
+        const r = prof.roles[c.id]; if (!r || !r.selfRed || seen.has(c.id)) continue; seen.add(c.id);   // je Payoff nur eine Kopie
+        const cost = Math.max(1, c.cost || 0), R = p.resources.length;
+        const fuel = p.hand.filter(h => h.id !== c.id && aiComboIsKind(r.selfKind, h)).map(h => h.xCost ? 0 : (h.cost || 0)).sort((a, b) => a - b);
+        let best = R / cost, spent = 0, n = 0;
+        for (const f of fuel) { spent += f; n++; best = Math.max(best, (R - spent + n * r.selfRed) / cost); }
+        v += AI_COMBO_W.hand * Math.pow(Math.min(1, best), 2);
+    }
+    return v;
+}
+// Combo-Suche: Strahlsuche über Folgen eigener Aktionen (Tiefe bis AI_COMBO.depth, je Knoten höchstens AI_COMBO.acts Aktionen,
+// Angriffe nur mit Motoren). Rangfolge der Knoten = Bewertung + Wegweiser (aiComboPotential), bester Plan = höchste echte Bewertung.
+const AI_COMBO = { ms: 1500, nodes: 500, depth: 12, width: 5, acts: 14, perSrc: 2, perCard: 4, margin: 1.5, finish: 8, finishCands: 16, plans: 2, worlds: 2 };
+// Wegweiser: je Punkt erreichter Senkung, Payoff in Reichweite (so viel wie ein Payoff im Spiel etwa bringt – sonst verdrängt ein sofort starker
+// Zug wie Avatar of the Wild mit X = 8 alle Wege zu Kalecgos aus dem Strahl), je gesparten Kostenpunkt in diesem Zug
+const AI_COMBO_POT = { red: 1, reach: 15, save: 0.6, reready: 3 };
+const AI_COMBO_RUN = {};   // laufender Plan je Spieler: { turn, steps: [{ key, sig, desc }], i, gain }
+// Kein Plan besser als die normale Wahl: in diesem Zug erst wieder suchen, wenn neue Karten auf die Hand kommen oder Mana bereit wird
+// (sonst rechnete die Suche nach jeder normalen Aktion neu – normale Aktionen nehmen nur Möglichkeiten weg)
+const AI_COMBO_NONE = {};
+let _aiComboBusy = false;
+// Karte, die eine Aktion spielt, nutzt oder mit der sie angreift (Hand, Friedhof, Ressourcenreihe, Spiel)
+function aiCardByUid(s, uid) {
+    if (!uid) return null;
+    const l = locate(s, uid); if (l) return l.c;
+    for (const p of allPl(s)) for (const z of [p.hand, p.graveyard, p.removed || []]) { const c = z.find(x => x && x.uid === uid); if (c) return c; }
+    for (const p of allPl(s)) { const r = p.resources.find(x => x.card && x.card.uid === uid); if (r) return r.card; }
+    return null;
+}
+function aiActCard(s, pid, a) {
+    const p = getPlayer(s, pid);
+    if (a.type === 'PLAY_CARD') return a.gyUid ? aiCardByUid(s, a.gyUid) : p.hand[a.handIdx];
+    if (a.type === 'COMPLETE_QUEST') { const r = (a.qpid ? getPlayer(s, a.qpid) : p).resources[a.resIdx]; return r && r.card; }
+    if (a.type === 'COMPLETE_QUEST_ZONE') return aiCardByUid(s, a.uid);
+    if (a.type === 'ACTIVATE') return aiCardByUid(s, a.srcUid);
+    if (a.type === 'ATTACK') return aiCardByUid(s, a.attackerUid);
+    return null;
+}
+// Kennung einer Aktion unabhängig von Handposition und Zustand (zum Wiederfinden im echten Spiel und in anderen Welten): Karten über
+// Karten-ID und Besitzer statt uid – im Plan entstandene Token (Tiger aus Avatar of the Wild) haben in jeder Welt eine andere uid
+function aiActSig(s, pid, a) {
+    const c = aiActCard(s, pid, a), ref = u => { const l = locate(s, u), x = l ? l.c : aiCardByUid(s, u); return x ? x.id + '@' + (l ? l.pid : x.owner || '') : String(u); };
+    return [a.type, c ? c.id : '?', a.type === 'ACTIVATE' ? a.key : '', a.x === undefined || a.x === null ? '' : a.x, a.mode === undefined ? '' : a.mode,
+        JSON.stringify((a.targets || []).map(tg => (tg || []).map(ref))), a.defenderUid ? ref(a.defenderUid) : '', a.type === 'ATTACK' || a.type === 'ACTIVATE' ? ref(a.attackerUid || a.srcUid) : '', a.gyUid ? 'gy' : '', a.qpid || ''].join('|');
+}
+// Zustand aus Sicht des Combo-Spielers: Brett (aiStateSig), eigene Hand, bereites Mana, Spieler-Effekte dieses Zuges
+function aiComboKey(s, pid) {
+    const p = getPlayer(s, pid);
+    return aiStateSig(s) + '#' + p.hand.map(c => c.id).sort((a, b) => a - b).join('.') + '#' + p.graveyard.length + '#' + getReadyRes(p) + '#'
+        + (s.pe || []).filter(m => m.pid === pid && m.turn === s.turn).map(m => m.k + (m.used ? 'u' : '')).sort().join('.') + '#' + (s.chain || []).length;
+}
+// Vorsortierung ohne Simulation: Payoff, Ermöglicher, Motor, Treibstoff, andere Karten der Art, Rest; billige zuerst
+function aiComboRank(prof, c, a) {
+    const r = (c && prof.roles[c.id]) || {};
+    let v = r.payoff ? 5 : r.enabler ? 4 : r.engine ? 3.5 : r.fuel ? 3 : aiComboIsKind(prof.main, c) ? 2 : 0;
+    if (a.type === 'COMPLETE_QUEST' || a.type === 'COMPLETE_QUEST_ZONE') v += 1;
+    if (c && a.type === 'PLAY_CARD') v -= Math.min(6, c.cost || 0) * 0.2;
+    return v;
+}
+// root: uids der Handkarten zu Planbeginn – im Plan gezogene Karten spielt er nicht (in einer anderen Welt wäre es eine andere Karte;
+// nach dem echten Ziehen plant die CPU ohnehin neu)
+function aiComboActs(s, pid, prof, root) {
+    const per = {}, perCard = {}, out = [], hand = getPlayer(s, pid).hand;
+    for (const a of aiDistinct(s, getLegalActions(s, pid))) {
+        if (a.type === 'PLACE_RESOURCE' || a.type === 'END_TURN') continue;
+        const c = aiActCard(s, pid, a), r = c && prof.roles[c.id];
+        if (root && a.type === 'PLAY_CARD' && !a.gyUid && c && !root.has(c.uid) && hand.includes(c)) continue;
+        if (a.type === 'ATTACK' && !(r && r.engine)) continue;                 // Angriffe nur mit Motoren (Cerrik, Dannon), den Rest macht die normale Suche
+        const id = c ? c.id : a.type, src = a.type === 'ATTACK' ? 'T' + a.attackerUid : a.type === 'ACTIVATE' ? 'A' + a.srcUid + a.key : id + ':' + (a.x === undefined ? '' : a.x) + ':' + (a.mode === undefined ? '' : a.mode);
+        if ((per[src] = (per[src] || 0) + 1) > AI_COMBO.perSrc) continue;
+        if ((perCard[id] = (perCard[id] || 0) + 1) > AI_COMBO.perCard) continue;
+        out.push({ a, v: aiComboRank(prof, c, a) });
+    }
+    out.sort((x, y) => y.v - x.v);
+    return out.slice(0, AI_COMBO.acts).map(x => x.a);
+}
+// Kann Payoff c in diesem Zug noch bezahlt werden? Gelockert: Karten der Art auf der Hand, billigste zuerst, jede senkt um selfRed
+function aiComboReach(s, pid, prof, c) {
+    const p = getPlayer(s, pid), r = prof.roles[c.id], ready = getReadyRes(p);
+    let need = getPlayCost(s, p, c); if (need <= ready) return true;
+    if (!r || !r.selfRed) return false;
+    const fuel = p.hand.filter(h => h !== c && aiComboIsKind(r.selfKind, h)).map(h => getPlayCost(s, p, h)).sort((a, b) => a - b);
+    let spent = 0;
+    for (const f of fuel) { spent += f; need -= r.selfRed; if (spent > ready) break; if (spent + Math.max(0, need) <= ready) return true; }
+    return false;
+}
+// Wegweiser der Suche (verfällt am Zugende, zählt nie für die Wahl selbst): erreichte Senkung bei Payoffs, Payoff in Reichweite,
+// Rabatte in diesem Zug auf Handkarten und offene Quests (Divine Illumination zuerst, The Rider of Frost vor den anderen Quests)
+function aiComboPotential(s, pid, prof) {
+    const p = getPlayer(s, pid); let v = 0;
+    for (const c of p.hand) {
+        if (c.type === 'Quest' || c.type === 'Location') continue;
+        const r = prof.roles[c.id], base = c.xCost ? 0 : (c.cost || 0), now = getPlayCost(s, p, c);
+        if (r && r.selfRed !== undefined) { v += Math.max(0, base - now) * AI_COMBO_POT.red; if (aiComboReach(s, pid, prof, c)) v += AI_COMBO_POT.reach; }
+        else if (base > now) v += (base - now) * AI_COMBO_POT.save;
+    }
+    for (const r of p.resources) if (r.faceUp && r.card && r.card.type === 'Quest') { const base = r.card.questCost || 0, now = questCostOf(s, p, r.card); if (base > now) v += (base - now) * AI_COMBO_POT.save; }
+    // Motor, den die nächste Karte seiner Art wieder bereit macht (Cerrik Blooddawn: "When you play an ability, ready this ally"), ist
+    // erschöpft und eine solche Karte noch bezahlbar: erst angreifen, dann die Fähigkeit – vorher verpuffte der Auslöser meist (120 von 167)
+    const ready = getReadyRes(p);
+    for (const a of alliesOf(p)) {
+        const r = prof.roles[a.id]; if (!a.exhausted || !r || !r.engine || !aiComboTextHas(a.id, 'reready')) continue;
+        if (p.hand.some(c => aiComboIsKind(r.engine, c) && getPlayCost(s, p, c) <= ready)) v += AI_COMBO_POT.reready;
+    }
+    return v;
+}
+// Lohnt sich die Suche? Combo-Teil auf der Hand oder Motor im Spiel und mindestens zwei Karten der Art (bzw. offene Quests bei Quest-Combos)
+function aiComboLive(s, pid, prof) {
+    const p = getPlayer(s, pid), R = c => (c && prof.roles[c.id]) || {};
+    const kinds = Object.keys(prof.kinds).filter(k => prof.kinds[k].score >= AI_COMBO_MIN);
+    const n = p.hand.filter(c => R(c).fuel || R(c).payoff || R(c).enabler || kinds.some(k => aiComboIsKind(k, c))).length
+        + (kinds.includes('Quest') ? p.resources.filter(r => r.faceUp && r.card && r.card.type === 'Quest').length : 0);
+    const piece = p.hand.some(c => R(c).payoff || R(c).engine || R(c).enabler) || [p.hero, ...alliesOf(p), ...(p.ongoing || []), ...p.resources.filter(r => r.faceUp).map(r => r.card)].some(c => R(c).engine || R(c).payoff || R(c).enabler);
+    return piece && n >= 2;
+}
+function aiComboSearch(state, pid, prof, budget) {
+    const end = performance.now() + (budget ? budget.ms : AI_COMBO.ms), maxNodes = budget ? budget.nodes : AI_COMBO.nodes; let nodes = 0;
+    let beam = [{ st: state, path: [] }];
+    const seen = new Set([aiComboKey(state, pid)]), found = [], root = new Set(getPlayer(state, pid).hand.map(c => c.uid));
+    for (let d = 0; d < AI_COMBO.depth && beam.length; d++) {
+        const next = [];
+        outer: for (const nd of beam) {
+            const key0 = aiComboKey(nd.st, pid);
+            for (const a of aiComboActs(nd.st, pid, prof, root)) {
+                if (++nodes > maxNodes || performance.now() > end) break outer;
+                const ns = simApply(nd.st, a, pid); if (!ns) continue;
+                const step = { key: key0, sig: aiActSig(nd.st, pid, a), desc: a.desc }, ac = a.type === 'PLAY_CARD' && aiActCard(nd.st, pid, a), ar = ac && prof.roles[ac.id];
+                if (ns.gameOver) { if (ns.winner === pid) return [{ st: ns, path: [...nd.path, step], real: AI_WIN, win: true }]; continue; }
+                const k = aiComboKey(ns, pid); if (seen.has(k)) continue; seen.add(k);
+                const real = evaluateState(ns, pid), it = { st: ns, path: [...nd.path, step], real, g: real + aiComboPotential(ns, pid, prof), pay: nd.pay || !!(ar && (ar.payoff || ar.engine)) };
+                next.push(it); found.push(it);
+            }
+        }
+        next.sort((x, y) => y.g - x.g);
+        beam = next.slice(0, AI_COMBO.width);
+    }
+    // Die besten Pläne mit verschiedenem ersten Schritt – und immer der beste, der einen Payoff oder Motor ausspielt (Kalecgos): sofort sieht
+    // ein großer Tiger oft besser aus, erst der Vergleich nach dem Gegnerzug zeigt den Wert der Kombo
+    found.sort((x, y) => y.real - x.real);
+    const out = [], firsts = new Set(), pay = found.find(it => it.pay);
+    for (const it of found) { const f = it.path[0].sig; if (firsts.has(f)) continue; firsts.add(f); out.push(it); if (out.length >= AI_COMBO.plans) break; }
+    if (pay && !out.includes(pay)) out.push(pay);
+    return out;
+}
+// Rest des Zuges wie die schnelle KI (ohne Combo), dann Gegnerzug wie bei den Finalisten (gieriger Zug, anteilig die schlimmste Einzelaktion)
+function aiComboFinish(st, pid) {
+    let s = st;
+    for (let i = 0; i < AI_COMBO.finish && !s.gameOver && s.activePlayer === pid; i++) {
+        const d = fastAiActionCore(s, pid, AI_COMBO.finishCands); if (!d || !d.action) break;
+        const ns = simApply(s, d.action, pid); if (!ns) break; s = ns;
+    }
+    return s;
+}
+function aiComboTurnScore(st, pid) {
+    const oppPid = getOpponent(st, pid).id, s = cloneState(st);
+    if (!s.gameOver) advanceTurn(s, true);
+    if (s.gameOver) return evaluateState(s, pid);
+    const leaf = x => { if (nextPid(x, oppPid) !== pid) return evaluateState(x, pid); x._readyNext = pid; try { return evaluateState(x, pid); } finally { delete x._readyNext; } };
+    const tv = leaf(simulateOppTurn(cloneState(s), oppPid)); let worst = tv;
+    for (const oa of aiDistinct(s, getLegalActions(s, oppPid)).filter(a => a.type === 'ATTACK' || a.type === 'PLAY_CARD').slice(0, 5)) { const os = simApply(s, oa, oppPid); if (!os) continue; const v = leaf(os); if (v < worst) worst = v; }
+    return tv - AI_PESS * (tv - worst);
+}
+// Plan in einer anderen Welt nachspielen (eigenes Deck anders gemischt, Gegnerhand neu geschätzt): Schritte über ihre Kennung; fehlt einer
+// (andere Karte gezogen), geht es mit den übrigen weiter – so zählt ein Plan nicht nur, weil die Suche in ihrer Welt eine gute Karte zog
+function aiComboReplay(state, pid, path, seed) {
+    let s = cloneState(state), miss = false; aiDeterminize(s, pid, seed);
+    for (const st of path) {
+        if (s.gameOver || s.activePlayer !== pid) break;
+        const a = getLegalActions(s, pid).find(x => aiActSig(s, pid, x) === st.sig); if (!a) { miss = true; continue; }
+        const ns = simApply(s, a, pid); if (ns) s = ns;
+    }
+    return { st: s, miss };
+}
+// Neu planen in einer Welt, in der der Plan abwich (andere Karten gezogen): kleine Combo-Suche ab dort, bester Zustand (echte Bewertung) –
+// so wie die CPU im echten Spiel nach dem Ziehen neu plant; ohne Abweichung nur die gierige Fortsetzung
+const AI_COMBO_REPLAN = { ms: 400, nodes: 160 };
+function aiComboAdapt(st, pid, prof) {
+    const plans = aiComboSearch(st, pid, prof, AI_COMBO_REPLAN), base = evaluateState(st, pid);
+    let best = st, bv = base;
+    for (const p of plans) if (p.win) return p.st; else if (p.real > bv) { bv = p.real; best = p.st; }
+    return best;
+}
+// Gierige Combo-Fortsetzung (Strahlbreite 1, Wegweiser wie die Suche, auch "wirkungslose" Karten): was die CPU in dieser Welt nach dem
+// Neuplanen noch spielen würde – Ergebnis ist der beste Zustand auf dem Weg (echte Bewertung)
+function aiComboGreedy(st, pid, prof) {
+    let s = st, best = st, bv = evaluateState(st, pid);
+    const root = new Set(getPlayer(st, pid).hand.map(c => c.uid));
+    for (let d = 0; d < AI_COMBO.depth && !s.gameOver && s.activePlayer === pid; d++) {
+        let nx = null, ng = -Infinity;
+        for (const a of aiComboActs(s, pid, prof, root)) {
+            const ns = simApply(s, a, pid); if (!ns) continue;
+            if (ns.gameOver) { if (ns.winner === pid) return ns; continue; }
+            const r = evaluateState(ns, pid), g = r + aiComboPotential(ns, pid, prof);
+            if (r > bv) { bv = r; best = ns; }
+            if (g > ng) { ng = g; nx = ns; }
+        }
+        if (!nx) break; s = nx;
+    }
+    return best;
+}
+// Wert eines Plans bis nach dem Gegnerzug, gemittelt über AI_COMBO.worlds Welten (Welt 0 = die der Suche, Endzustand st): in jeder
+// Welt nachspielen, gierig weiter kombinieren (nur Pläne: prof), Rest des Zuges wie die schnelle KI, dann der Gegnerzug. Die normale Wahl
+// bekommt keine Combo-Fortsetzung gutgeschrieben – sonst gewann immer "jetzt normal, Combo später", und später nie die Combo
+function aiComboPlanScore(state, pid, path, st, prof) {
+    const worlds = AI_VIEW && AI_VIEW.pid === pid ? AI_COMBO.worlds : 1; let sum = 0;
+    for (let w = 0; w < worlds; w++) {
+        const r = w ? aiComboReplay(state, pid, path, AI_VIEW.seed + 104729 * w) : { st, miss: false };
+        const x = !prof ? r.st : r.miss ? aiComboAdapt(r.st, pid, prof) : aiComboGreedy(r.st, pid, prof);
+        sum += aiComboTurnScore(aiComboFinish(x, pid), pid);
+    }
+    return sum / worlds;
+}
+// Laufenden Plan fortsetzen, solange der Zustand dem geplanten entspricht (sonst neu planen)
+function aiComboContinue(state, pid, legal) {
+    const run = AI_COMBO_RUN[pid];
+    if (!run || run.turn !== state.turn || run.i >= run.steps.length) { AI_COMBO_RUN[pid] = null; return null; }
+    const st = run.steps[run.i];
+    if (st.key !== aiComboKey(state, pid)) { AI_COMBO_RUN[pid] = null; return null; }
+    const act = legal.find(a => aiActSig(state, pid, a) === st.sig);
+    if (!act) { AI_COMBO_RUN[pid] = null; return null; }
+    run.i++;
+    return { action: act, score: run.gain, reason: `Combo ${run.i}/${run.steps.length}: ${act.desc}` };
+}
+// Combo-Plan gegen die normale Wahl: beide bis zum Zugende (schnelle KI) und durch den Gegnerzug; der Plan muss um AI_COMBO.margin besser sein
+function aiComboDecide(state, pid, difficulty, normal) {
+    // nur 1 gegen 1 (Raid/2 gegen 2: andere Zugfolge, dort fehlt der Gegnerzug-Vergleich), nur im eigenen Zug bei leerer Kette
+    if (difficulty === 'easy' || state.look || state.pids || _aiComboBusy || state.activePlayer !== pid || state.pending || (state.chain || []).length) return null;
+    const prof = aiComboOf(state, pid); if (!prof || !aiComboLive(state, pid, prof)) return null;
+    const me = getPlayer(state, pid), hand = me.hand.map(c => c.uid), ready = getReadyRes(me), none = AI_COMBO_NONE[pid];
+    if (none && none.turn === state.turn && ready <= none.ready && hand.every(u => none.hand.includes(u))) return null;
+    AI_COMBO_NONE[pid] = null;
+    _aiComboBusy = true; const dl = _aiDeadline;
+    try {
+        _aiDeadline = performance.now() + AI_COMBO.ms + 4000;
+        const plans = aiComboSearch(state, pid, prof); if (!plans.length) { AI_COMBO_NONE[pid] = { turn: state.turn, hand, ready }; return null; }
+        if (plans[0].win) { const p = plans[0]; AI_COMBO_RUN[pid] = { turn: state.turn, steps: p.path, i: 0, gain: 99999 }; return aiComboStart(state, pid); }
+        const nAct = normal && normal.action, nSt = nAct ? simApply(state, nAct, pid) : cloneState(state);
+        const nScore = nSt ? aiComboPlanScore(state, pid, nAct ? [{ sig: aiActSig(state, pid, nAct) }] : [], nSt, null) : -Infinity;
+        let best = null;
+        for (const p of plans) {
+            if (nAct && p.path.length === 1 && p.path[0].sig === aiActSig(state, pid, nAct)) continue;   // nur die normale Wahl
+            const v = aiComboPlanScore(state, pid, p.path, p.st, prof);
+            if (v > nScore + AI_COMBO.margin && (!best || v > best.v)) best = { p, v };
+        }
+        if (!best) { AI_COMBO_NONE[pid] = { turn: state.turn, hand, ready }; return null; }
+        AI_COMBO_RUN[pid] = { turn: state.turn, steps: best.p.path, i: 0, gain: Math.round((best.v - nScore) * 100) / 100 };
+        return aiComboStart(state, pid);
+    } finally { _aiComboBusy = false; _aiDeadline = dl; }
+}
+function aiComboStart(state, pid) {
+    const legal = getLegalActions(state, pid), r = aiComboContinue(state, pid, legal);
+    if (!r) AI_COMBO_RUN[pid] = null;
+    return r;
+}
+// ---------------------------------------------------------------- Combo-Labor (Nutzer 18.12.2026)
+// Die Textmuster oben erkennen nur bekannte Wortlaute. Das Labor findet Zusammenspiel auch ohne passendes Muster: in einer Testlage
+// (eigener Held, genug Ressourcen, ein gegnerischer Ally als Ziel) spielt es je Kartenpaar (A, B) des Decks A allein, B allein, A dann B
+// und B dann A – mit der echten Engine – und vergleicht: Wert(beide) − Wert(A) − Wert(B) + Wert(keine). Zählt nur, wenn die Reihenfolge
+// den Unterschied macht (A vor B deutlich besser als B vor A): Dannon Spellsurge vor einer Fähigkeit (+2 ATK), Crabbyfin vor Murlocs.
+// Synergien ohne Reihenfolge (ein Ally und eine Ausrüstung, die Allies stärkt) sieht die normale Suche selbst – sie machen kein Combo-Deck
+// (Meta Blue Hunter: Edwin VanCleef ↔ Viewless Wings in beiden Reihenfolgen +22). Die erste Karte gilt als Motor/Ermöglicher, die zweite als Treibstoff;
+// das Ergebnis ergänzt das Combo-Profil (auch Decks ohne erkanntes Muster bekommen so eins). Läuft einmal je Deckliste: im Browser
+// gleich beim Spielstart im CPU-Hintergrund-Thread, während der Mensch über den Mulligan nachdenkt (main.js → aiworker.js 'prep'), sonst
+// bei der ersten Entscheidung; das Ergebnis bleibt je Deckliste gespeichert (AI_LAB_CACHE).
+const AI_LAB = { cards: 16, ms: 3500, thr: 2.5, rel: 0.25, fan: 3, oppDeck: 'horde_warrior' };
+const AI_LAB_CACHE = {}, AI_LAB_PROF = {};   // Labor-Paare und fertiges Profil je Deckliste (der Spielzustand bleibt unverändert)
+function aiLabState(heroId, cards, handIds, mana) {
+    const o = GAME_DECKS.find(d => d.id === AI_LAB.oppDeck) || GAME_DECKS[0];
+    const s = newGameState(heroId, cards, o.hero, o.cards);
+    s.turn = 7; s.activePlayer = 1; s.lastTurnOf = { 1: 7, 2: 6 }; s.placedResource = true; s.phase = 'main'; s.real = false; s.humans = [];
+    const P = getPlayer(s, 1), Q = getPlayer(s, 2);
+    for (let i = 0; i < mana; i++) P.resources.push({ card: makeCardInst(192, false, 1), faceUp: false, exhausted: false });
+    for (let i = 0; i < 5; i++) Q.resources.push({ card: makeCardInst(192, false, 2), faceUp: false, exhausted: false });
+    const al = makeCardInst(262, false, 2); al.joinedTurn = 1; Q.allies.push(al);
+    P.hero.damage = 6;                                                                       // Heilung soll etwas bringen können
+    P.hand = handIds.map(id => makeCardInst(id, false, 1));
+    return s;
+}
+// Bester Zustand nach dem Ausspielen der Handkarte mit ID id (alle Varianten: Ziele, X, Modus)
+function aiLabBest(st, id) {
+    const p = getPlayer(st, 1); let best = null;
+    for (const a of getLegalActions(st, 1)) {
+        if (a.type !== 'PLAY_CARD' || a.gyUid) continue;
+        const c = p.hand[a.handIdx]; if (!c || c.id !== id) continue;
+        const ns = simApply(st, a, 1); if (!ns || ns.gameOver) continue;
+        const v = evaluateState(ns, 1); if (!best || v > best.v) best = { v, st: ns };
+    }
+    return best;
+}
+// Paare, bei denen die Reihenfolge zählt: [{ a, b, seq }] – a zuerst gespielt, b danach; seq = Vorteil von A vor B gegenüber B vor A
+function aiComboLab(heroId, cards) {
+    const key = heroId + '|' + cards.slice().sort((x, y) => x - y).join(',');
+    if (key in AI_LAB_CACHE) return AI_LAB_CACHE[key];
+    const cnt = {}; cards.forEach(id => cnt[id] = (cnt[id] || 0) + 1);
+    const cand = Object.keys(cnt).map(Number).filter(id => { const c = CARDS[id]; return c && !['Quest', 'Location', 'Hero', 'Master Hero'].includes(c.type) && (c.xCost || (c.cost || 0) <= 6) && !(typeof CARD_ISSUES !== 'undefined' && CARD_ISSUES[id]); })
+        .sort((a, b) => cnt[b] - cnt[a] || a - b).slice(0, AI_LAB.cards);
+    const out = [], end = performance.now() + AI_LAB.ms, r0 = Math.random, dl = _aiDeadline;
+    Math.random = aiRng(cards.length * 7919 + heroId);                                          // eigener Zufall: die Partie bleibt unberührt
+    _aiDeadline = Infinity;
+    try {
+        for (let i = 0; i < cand.length; i++) for (let j = i + 1; j < cand.length; j++) {
+            if (performance.now() > end) break;
+            const A = cand[i], B = cand[j], cost = id => CARDS[id].xCost ? 2 : (CARDS[id].cost || 0);
+            const s = aiLabState(heroId, cards, [A, B], Math.min(12, cost(A) + cost(B) + 1)), v0 = evaluateState(s, 1);
+            const a1 = aiLabBest(s, A), b1 = aiLabBest(s, B); if (!a1 && !b1) continue;
+            const vA = a1 ? a1.v : v0, vB = b1 ? b1.v : v0, ab = a1 && aiLabBest(a1.st, B), ba = b1 && aiLabBest(b1.st, A);
+            const alone = vA + vB - v0, sAB = ab ? ab.v - alone : -Infinity, sBA = ba ? ba.v - alone : -Infinity, scale = Math.abs(vA - v0) + Math.abs(vB - v0);
+            for (const [x, y, s1, s2] of [[A, B, sAB, sBA], [B, A, sBA, sAB]]) {
+                const seq = s1 - Math.max(0, s2);
+                if (seq >= AI_LAB.thr && seq >= AI_LAB.rel * scale) out.push({ a: x, b: y, seq: Math.round(seq * 10) / 10 });
+            }
+        }
+    } catch (e) { /* Labor ist nur ein Zusatz – ein Fehler darf die Partie nicht stören */ }
+    finally { Math.random = r0; _aiDeadline = dl; }
+    return (AI_LAB_CACHE[key] = out);
+}
+// Labor-Ergebnis ins Combo-Profil des Spielers übernehmen (einmal je Deckliste gerechnet, danach aus AI_LAB_CACHE): beim Spielstart im
+// CPU-Hintergrund-Thread (aiworker.js 'prep'), sonst bei der ersten Entscheidung. Nicht für die alte CPU und nicht für Menschen.
+function aiComboLabApply(s, pid) {
+    if (!s || s.look || aiOld(pid, 'combo') || (typeof isHuman === 'function' && isHuman(s, pid))) return;
+    const pl = getPlayer(s, pid) && getPlayer(s, pid).aiPlan;
+    if (!pl || pl.noCombo || !pl.deckKey || pl.deckKey in AI_LAB_PROF) return;
+    const [h, list] = pl.deckKey.split('|'), hero = +h, cards = (list || '').split(',').filter(Boolean).map(Number);
+    let prof = pl.combo || null;
+    if (cards.length >= 10 && CARDS[hero]) { const lab = aiComboLab(hero, cards); if (lab.length) prof = aiComboProfile(hero, cards, lab) || prof; }
+    AI_LAB_PROF[pl.deckKey] = prof;
 }

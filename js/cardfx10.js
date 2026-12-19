@@ -31,8 +31,9 @@ onEvt('dmg', (s, d) => { const t = findCharacter(s, d.tgt); if (!t || t.type !==
     m[k] = m[k] || []; for (const u of [d.abilityUid, d.weapon, ...(d.weapons || []), s.trigSrc].filter(Boolean)) { const c = findCharacter(s, u); if (c && (c.type === 'Ability' || isEquip(c)) && !m[k].includes(u)) m[k].push(u); } });
 // "Skip drawing" (Spigotgulps): Ziehen ersetzen und fragen
 const SKIPPERS = { 8094: 'chill', 8095: 'crackle', 8116: 'quick' };
-DRAW_REPLACE.push((s, p) => { if (p.skipAsk10) return false; const l = p.allies.filter(a => SKIPPERS[a.id] && active(s, a)); if (!l.length) return false;
-    q(s, { op: 'call', k: 'E:skipAsk10', a: { pid: p.id, srcs: l.map(a => a.uid) } }); return true; });
+DRAW_REPLACE.push((s, p) => { if (drawDone('skipAsk10', p)) return false;   // CR 716.1e: done (engine.js drawAfterReplace)
+    const l = p.allies.filter(a => SKIPPERS[a.id] && active(s, a)); if (!l.length) return false;
+    q(s, { op: 'call', k: 'E:skipAsk10', a: { pid: p.id, srcs: l.map(a => a.uid), done: drawDoneList() } }); return true; });
 EK.skipAsk10 = (s, a) => { const srcs = a.srcs.filter(u => findCharacter(s, u)); if (!srcs.length) return EK.skipDraw10(s, a, 0);
     ask(s, { pid: a.pid, prompt: tr('Eine Karte ziehen oder das Ziehen überspringen?'), src: findCharacter(s, srcs[0]).name, opts: [{ label: tr('Ziehen'), v: 0, ai: 1 }, ...srcs.map(u => ({ label: tr`Überspringen (${findCharacter(s, u).name})`, v: u, ai: skipAiVal10(s, a.pid, findCharacter(s, u)) }))], k: 'E:skipDraw10', a }); };
 // KI: Überspringen nur, wenn der Effekt den Gegner trifft – sonst traf Cracklehands mangels Gegner-Ally sich selbst
@@ -40,7 +41,7 @@ function skipAiVal10(s, pid, c) { const opp = alliesOf(getPlayer(s, oppId(s, pid
     if (!opp.length || (k === 'chill' && s.activePlayer === pid)) return 0;                // Chillhands: im eigenen Zug greift der Gegner ohnehin nicht an
     const kill = k === 'crackle' ? opp.some(x => hpOf(s, x) - (x.damage || 0) <= 2) : k === 'quick' ? opp.some(x => hpOf(s, x) - (x.damage || 0) <= 1) : false;
     return kill ? 2 : me(s, pid).hand.length >= 5 ? 1.5 : 0.5; }
-EK.skipDraw10 = (s, a, v) => { const p = me(s, a.pid); if (!v) { p.skipAsk10 = true; drawCards(s, p, 1); p.skipAsk10 = false; return; }
+EK.skipDraw10 = (s, a, v) => { const p = me(s, a.pid); if (!v) { drawAfterReplace(s, p, a.done, 'skipAsk10'); return; }
     const c = findCharacter(s, v); if (!c) return; L(s, tr`${p.hero.name} überspringt das Ziehen (${c.name}).`, '', a.pid); evt(s, 'skippedDraw', { pid: a.pid, src: v }); pushTrig(s, a.pid, c.id, [{ op: 'trig', id: c.id, k: 'skip', a: { pid: a.pid, uid: v } }]); };
 // Kontrolle durch Anhang (Splinter Mind, Yoink!): solange die Fähigkeit angehängt ist; danach zurück
 // Mehrere solche Anhänge an derselben Karte: es gilt der zuletzt angehängte (CR 401.3b, 718.2b) – vorher zogen zwei Yoink!

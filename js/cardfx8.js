@@ -545,9 +545,9 @@ FX[6195] = { aura: { kw: (s, src, sp, c, k) => k === 'untargetable' && c.uid !==
 FX[6203] = { on: { endOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 6203, k: 'go', a: {} }); } },
     k: { go: (s) => { allPl(s).forEach(p => alliesOf(p).filter(x => isDemon8(s, x)).forEach(x => destroy(s, x))); allPl(s).forEach(p => { if (isDemon8(s, p.hero) && !isIndestructible(s, p.hero)) lose(s, p.id, "Xi'ri"); }); } } };
 // Arcanist Renaan: "If you would draw a card, you may draw it from the bottom of your deck instead."
-DRAW_REPLACE.push((s, p) => { if (p.renaanAsk8 || !p.allies.some(a => a.id === 6185 && active(s, a)) || p.deck.length < 2) return false; q(s, { op: 'call', k: 'E:renaan8', a: { pid: p.id } }); return true; });
+DRAW_REPLACE.push((s, p) => { if (drawDone('renaan8', p) || !p.allies.some(a => a.id === 6185 && active(s, a)) || p.deck.length < 2) return false; q(s, { op: 'call', k: 'E:renaan8', a: { pid: p.id, done: drawDoneList() } }); return true; });   // CR 716.1e: done (engine.js drawAfterReplace)
 EK.renaan8 = (s, a) => ask(s, { pid: a.pid, prompt: tr('Arcanist Renaan: von oben oder von unten ziehen?'), src: 'Arcanist Renaan', opts: [{ label: tr('Von oben'), v: 0, ai: 1 }, { label: tr('Von unten'), v: 1, ai: 0.9 }], k: 'E:renaan8Do', a });
-EK.renaan8Do = (s, a, v) => { const p = me(s, a.pid); if (!v) { p.renaanAsk8 = true; drawCards(s, p, 1); p.renaanAsk8 = false; return; } if (!p.deck.length) return; const id = p.deck.shift(); const c = makeCardInst(id, false, p.id); p.hand.push(c); L(s, tr`${p.hero.name} zieht von unten.`, '', p.id); evt(s, 'drew', { pid: p.id, uid: c.uid }); };
+EK.renaan8Do = (s, a, v) => { const p = me(s, a.pid); if (!v) { drawAfterReplace(s, p, a.done, 'renaan8'); return; } if (!p.deck.length) return; const id = p.deck.shift(); const c = makeCardInst(id, false, p.id); p.hand.push(c); L(s, tr`${p.hero.name} zieht von unten.`, '', p.id); evt(s, 'drew', { pid: p.id, uid: c.uid }); };
 CARD_ISSUES[6194] = 'Sabotage: Spiel (Sieg in der nächsten Partie) gibt es in diesem Spiel nicht.';
 // Vindicator Vasha: "Cards in play with reputation other than Aldor lose and can't have powers." (engine.js active())
 function repLocked(s) { return allPl(s).some(p => p.allies.some(a => a.id === 6183)); }

@@ -543,8 +543,7 @@ function cantDraw(s, pid) {
 // ---------------------------------------------------------------- Zustands-Helfer
 function exhaust(s, c) {
     if (!c || c.exhausted) return;
-    if (cantExhaust(s, c)) return;
-    if (auraAny(s, 'noExhaustTurn', c)) return;                                             // Overpower (Set honor)
+    if (cantExhaust(s, c)) return;                                                          // auch Overpower (Set honor): Aura cantExhaust
     if (s.resolvingPl && hasTM(s, c, 'noExhaustOpp') && s.resolvingPl !== ctrlOf(s, c)) return;   // Nerves of Steel (Set drums): "Opposing cards and effects can't exhaust it"
     c.exhausted = true;
     if (c.id === 201 && active(s, c) && ctrlOf(s, c)) trig(s, { k: 'grayson', a: { uid: c.uid } });   // Lord Grayson
@@ -668,6 +667,14 @@ function putDamage(s, c, n) {
 }
 function drawCard(s, p, isSim) { return drawCards(s, p, 1); }
 const DRAW_REPLACE = [];   // (s, p) => true: dieses Ziehen wird ersetzt (die Funktion erledigt Log und Zähler)
+// CR 716.1b/716.1e: Konkurrieren mehrere Ersatz-Modifikatoren um dasselbe Ziehen, wird jeder nur einmal angewandt bzw. angeboten.
+// Ein „may … instead“, das erst fragt (Arcanist Renaan, Netherbreath Spellblade, Spigotgulps), gibt drawDoneList() in seinen
+// Argumenten mit; lehnt der Spieler ab, zieht drawAfterReplace weiter und bietet die schon betrachteten Ersatzeffekte nicht erneut an.
+// Vorher fragten Renaan und Spellblade abwechselnd endlos, wenn beide „normal ziehen“ wählten (Engine-Schleife).
+let DRAW_DONE = [];
+const drawDone = (key, p) => DRAW_DONE.includes(key + '@' + p.id);
+const drawDoneList = () => DRAW_DONE.slice();
+function drawAfterReplace(s, p, done, key) { const o = DRAW_DONE; DRAW_DONE = [...(done || []), key + '@' + p.id]; try { return drawCards(s, p, 1); } finally { DRAW_DONE = o; } }
 const NO_DECKOUT = [];   // (s, p) => true: leeres Deck führt nicht zur Niederlage (Raid-Boss, R101.3c)
 const DECK_REFILL = [];   // (s, p) => true: leeres Deck wurde wieder aufgefüllt (kein "decked")
 const NO_DECK_LOSS = [];   // (s, p) => true: Ziehen aus leerem Deck macht p nicht "decked" (CR 410.6b außer Kraft)
@@ -689,6 +696,7 @@ function drawCards(s, p, n) {
         if (p.deck.length === 0 && DECK_REFILL.some(f => f(s, p))) { i--; continue; }      // Raid-Boss: Friedhof wird ins Deck gemischt (Raid Rules R101.3c)
         if (p.deck.length === 0) { if (!NO_DECKOUT.some(f => f(s, p)) && !NO_DECK_LOSS.some(f => f(s, p))) p.decked = true; return got; }   // NO_DECK_LOSS: "Du verlierst nicht …" (Roguelike: Tome of Antonidas)
         const c = makeCardInst(p.deck.pop(), false, p.deckOwner || p.id);
+        c.aiHid = 1;                                                                        // verdeckt gezogen: die gegnerische CPU kennt die Karte nicht (aiDeterminize, ai.js)
         p.hand.push(c); got++; if (!MS_NODRAW) msAdd(s, p.id, 'drawn'); p.drawn = { turn: s.turn, n: ((p.drawn || {}).turn === s.turn ? p.drawn.n : 0) + 1 };
         s._hidden = true;
         if (isReal(s) && typeof sfx !== 'undefined') sfx.play('draw');
@@ -768,7 +776,7 @@ function leavePlay(s, c, dest = 'graveyard', info = {}) {
         card: { id: c.id, uid: c.uid, name: c.name, type: c.type, cost: c.cost, text: c.text, atk: c.atk, hp: c.hp, damage: c.damage || 0, hpEff, isTotem: c.isTotem } });
     resetInst(c); c.isTotem = false;
     if (c.isToken || dest === 'strand') { /* Tokens (und Strand-Karten) hören auf zu existieren */ }
-    else if (dest === 'hand') owner.hand.push(c);
+    else if (dest === 'hand') { delete c.aiHid; owner.hand.push(c); }                      // kam offen zurück auf die Hand: allen bekannt
     else if (dest === 'removed') owner.removed.push(c);
     else if (dest === 'deckTop') owner.deck.push(deckId(c));
     else if (dest === 'deckBottom') owner.deck.unshift(deckId(c));
@@ -1111,6 +1119,9 @@ function isIdle(s) { return !s.gameOver && !s.pending && !s.queue.length && !s.w
 // Zustandsbasierte Aktionen: tödlicher Schaden, Einzigartigkeit
 const STATE_FIX = [];
 STATE_FIX.push(s => { const t = pxTypesNow(s); for (const p of allPl(s)) for (const c of p.allies) pxSync(s, c, t); return false; });   // PX-238 (pxSync)
+// Anhänge an Ressourcen (Incapacitate 14090, Desecrated Ground 37030): verlässt die Ressource die Ressourcenreihe auf irgendeinem Weg
+// (zerstört, auf die Hand, ins Deck …), geht der Anhang in den Friedhof (CR 410.6c) – zentral in stateBased, nicht nur bei resDestroyed
+const RES_ATTACH_IDS = new Set([14090, 37030]);
 const RES_NO_FACEUP = [];   // Desecrated Ground (Set mists): "Attached resource can't be turned face up by cards or effects."
 function resFaceUpOk(s, uid) { return !RES_NO_FACEUP.some(f => f(s, uid)); }
 const SNAP_EXTRA = [];   // (s, Karte, Schnappschuss) => void: letzte bekannte Werte beim Verlassen des Spiels ergänzen
@@ -1129,6 +1140,7 @@ function stateBased(s) {
             if (rfg) { L(s, tr`${a.name} wird aus dem Spiel entfernt.`, "log-hit", p.id); leavePlay(s, a, 'removed', { destroyed: false, cause: 'damage' }); changed = true; continue; }
             L(s, tr`💀 ${a.name}`, "log-hit", p.id); addValue(s, a.lastHitBy, 'kills', 1, 2 + (a.cost || 0), p.id); leavePlay(s, a, 'graveyard', { destroyed: true, cause: 'damage' }); changed = true; }
     }
+    for (const p of allPl(s)) for (const o of [...(p.ongoing || [])]) if (o.attachedTo && RES_ATTACH_IDS.has(o.id) && !allPl(s).some(q => q.resources.some(r => r.card && r.card.uid === o.attachedTo))) { leavePlay(s, o, 'graveyard', { cause: 'hostLeft' }); changed = true; }
     if (changed) { flushBatch(s); return true; }
     // Held zerstört oder "decked" (aus leerem Deck ziehen müssen, CR 410.6b) – beide gleichzeitig: Unentschieden (CR 102.1a)
     // Reincarnation (Set 6): "If your hero would be destroyed, remove this ability from the game and remove all but 14 damage from your hero instead."
@@ -1297,6 +1309,10 @@ function respondDecide(s, pid, opts, stopAll) {
         const hide = stopAll ? [] : respondUselessKeys(s, pid, good);
         s.pending = { kind: 'priority', pid, prompt: priorityPrompt(s, pid), reason: w.reason, good: [...new Set(good)], hide, ctx }; return false;
     }
+    // Notbremse: dieselbe CPU-Antwort ohne Wirkung immer wieder im selben Fenster (Corki's Ransom: abschließbar, aber nicht bezahlbar –
+    // eine Partie hing 56 Minuten). Mehr als 30 Antworten in einem Fenster gibt es regulär nicht: dann passen.
+    const rk = respondKey(s, pid, opts[0].a), tried = w.cpuTried || (w.cpuTried = {});
+    if ((tried[rk] = (tried[rk] || 0) + 1) > 30) { D(s, 'err', `CPU P${pid}: response "${rk}" repeated without effect – passing`, { pid }); passPriority(s); return true; }
     if (isReal(s)) { s._oppDecided = true; D(s, 'ai', `CPU P${pid} responds (best of ${opts.length}${typeof opts[0].gain === 'number' ? ', gain ' + Math.round(opts[0].gain * 100) / 100 : ''})`, { pid }); }
     doAction(s, opts[0].a, pid);
     return true;
@@ -1374,7 +1390,9 @@ const RESPOND_TEMPO = 0.6;function respondSpent(s, pid, a) {
 // (gegnerische Ressourcen), handdelay (Handkarten nach Wartezeit), holddef (kleinere Haltewerte defensiver Instants), kwscale (Stealth je ATK, Untargetable anteilig wie bei Forge), lethalprot (Protectors in der Tödlich-Schwelle), plan (Deck-Plan aggro/control, aiDeckPlan), persona (Spielstile der CPU, AI_PERSONAS), readyw (alter fester Bonus für bereiten Helden/bereite Waffe), teamhelp (Raid/Dungeon: Protector über alle Angriffe des Zuges, Vortritt für den besseren Mitspieler-Protector, Mitspieler-Bewertung mit Hand, Ressourcen und Allies), reattack (Allies, die sich nach dem Angriff bereit machen: ATK 1,5-fach), indestrhp (unzerstörbarer Held mit Minus-Leben zählt als 0: Majordomo), flipthreat (ungenutzter Klau-Flip des Gegners als feste Drohung: Xia), reslethal (Ressource legen, wenn erst sie Lethal ermöglicht – nur in sonst verlorener Lage), strikeprev (kein Waffenschlag, wenn der Kampfgegner allen Schaden verhindert)
 const AI_LEGACY = { 1: false, 2: false };
 const aiOld = (pid, f) => AI_LEGACY[pid] === true || !!(AI_LEGACY[pid] && AI_LEGACY[pid][f]);
-function respondOptions(s, pid) {
+// CPU: faire Sicht (aiFairRun, ai.js) – verdeckte Gegnerkarten werden in den Kopien geschätzt, nicht abgelesen
+function respondOptions(s, pid) { return typeof aiFairRun === 'function' ? aiFairRun(s, pid, () => respondOptionsNow(s, pid)) : respondOptionsNow(s, pid); }
+function respondOptionsNow(s, pid) {
     if (s.real && typeof aiHumanNoPersona === 'function') aiHumanNoPersona(s);   // Spielstile nur für die CPU (ai.js)
     const moment = respondMoment(s, pid);
     if (!moment || typeof evaluateState !== 'function') return [];
@@ -1500,6 +1518,9 @@ function respondOfferOppTurn(s, pid, acts, out) {
 const RESPOND_HALTS = 4;
 const RESPOND_EDGE = 0.25;        // "jetzt besser als später": die Varianten sind deterministisch (gleicher Plan, gleicher Zufall), Gleichstand ist exakt
 const RESPOND_CANDS = 12;        // Zugwahl des Gegners in der Vorausschau: 12 statt 40 Kandidaten (88 statt 234 ms je Entscheidung auf einem großen Feld)
+// Node (Regeltests, bin/metasim.js): Grenze als Zahl der Probeläufe statt Uhrzeit – sonst rechnet die CPU unter Last anders weit und
+// gleicher Seed ergibt ein anderes Spiel (Test #87). Die Uhr bleibt als Notbremse (RESPOND_SIM_BRAKE × Budget) für Riesenfelder. Browser unverändert
+const RESPOND_SIM_WORK = 40, RESPOND_SIM_BRAKE = 10, RESPOND_COUNT = typeof document === 'undefined' && typeof importScripts === 'undefined';
 const RESPOND_BUDGET_MS = 900;    // Rechenzeit je Fenster für die Zug-Vorausschau (echte Partie, Mensch; KI 300 ms)          // höchstens so viele gegnerische Links als spätere Gelegenheit (das Zugende zählt immer)
 let _respondHalt = null;          // { s, pid }: nur genau diese Kopie hält an (Kopien darin – Vorausschau der KI – nicht)
 function respondHaltAt(s, pid) {
@@ -1540,7 +1561,9 @@ function respondHoldBonus(s, pid, a) {
 function respondTurnOptions(s, pid, acts, sigFilter, vShort0) {
     if (!acts.length) return [];
     // Zeitgrenze für das ganze Fenster (große Felder: im Browser dauerte eine Abfrage 4,5 s); gilt ab hier, inkl. Vorausschau
-    const t0 = performance.now(), budget = isHuman(s, pid) ? RESPOND_BUDGET_MS : 300, late = () => performance.now() - t0 > budget;
+    const t0 = performance.now(), budget = isHuman(s, pid) ? RESPOND_BUDGET_MS : 300; let work = 0;
+    const late = () => RESPOND_COUNT ? work >= RESPOND_SIM_WORK || performance.now() - t0 > budget * RESPOND_SIM_BRAKE : performance.now() - t0 > budget;
+    const play = (...a) => { work++; return respondPlayout(...a); };
     // Echte Partie und Simulation gleich (Simulationen dürfen langsamer sein – die CPU soll dort genauso spielen wie im Spiel)
     const full = true, maxLinks = RESPOND_HALTS;
     const per = {}, sig0 = sigFilter ? respondOppSig(s, pid, null) : null;
@@ -1550,12 +1573,12 @@ function respondTurnOptions(s, pid, acts, sigFilter, vShort0) {
     const order = (plan0) => {
         const o = { halts: [], plan: plan0 || [] }; let links = 0;
         const cp = cloneState(s); passPriority(cp); cp.rpIdx = 0;
-        o.vPass = respondPlayout(cp, pid, c => { const end = !c.chain.length && !c.battle; if (end || links++ < maxLinks) o.halts.push(cloneState(c)); }, plan0 ? null : o.plan, plan0);
+        o.vPass = play(cp, pid, c => { const end = !c.chain.length && !c.battle; if (end || links++ < maxLinks) o.halts.push(cloneState(c)); }, plan0 ? null : o.plan, plan0);
         return o;
     };
     const A = order(null); if (A.vPass === null) return [];
     const orders = [A];
-    if (full && performance.now() - t0 < budget / 2) {   // zweite Reihenfolge nur, wenn die Zeit reicht
+    if (full && (RESPOND_COUNT ? work < RESPOND_SIM_WORK / 2 : performance.now() - t0 < budget / 2)) {   // zweite Reihenfolge nur, wenn die Zeit reicht
         const re = [...A.plan.filter(r => r.a.type !== 'ATTACK'), ...A.plan.filter(r => r.a.type === 'ATTACK')];
         if (re.some((r, i) => r !== A.plan[i])) { const B = order(re); if (B.vPass !== null) orders.push(B); }
     }
@@ -1570,7 +1593,7 @@ function respondTurnOptions(s, pid, acts, sigFilter, vShort0) {
         for (const o of orders) {
             const c = cloneState(s); c.rpIdx = 0;
             try { doAction(c, a, pid); } catch (e) { break; }
-            const vNow = respondPlayout(c, pid, null, null, o.plan);
+            const vNow = play(c, pid, null, null, o.plan);
             if (vNow === null) continue;
             if (o === A) {
                 gain = vNow - A.vPass;
@@ -1590,7 +1613,7 @@ function respondTurnOptions(s, pid, acts, sigFilter, vShort0) {
                 for (const b of [...new Set([all.find(same), ...all.slice(0, full ? 2 : 1)].filter(Boolean))]) {
                     const c2 = cloneState(h);
                     try { doAction(c2, b, pid); } catch (e) { continue; }
-                    const v = respondPlayout(c2, pid, null, null, o.plan);
+                    const v = play(c2, pid, null, null, o.plan);
                     if (v !== null && v > later) later = v;
                 }
                 if (vNow <= later + RESPOND_EDGE) break;
@@ -1885,7 +1908,10 @@ function getReadyRes(p) { return p.resources.filter(r => !r.exhausted).length + 
 // Koo'zar bezahlt mit Ziel-Ressourcen, die er danach wieder bereit macht – CR 707.1d/e: Ziele vor den Kosten)
 // Into the Maw of Madness (353, 'Destroy this quest to complete it'): die CPU zerstört sie im eigenen Zug erst, wenn sie zum Bezahlen
 // erschöpft wurde – bereit zerstört wäre eine Ressource verschenkt (Nutzer 11.12.2026). Im Gegnerzug (Zugende) darf sie jederzeit.
-function aiHoldMaw(s, pid, r) { return r.card.id === 353 && !r.exhausted && s.activePlayer === pid && !isHuman(s, pid); }
+function aiHoldMaw(s, pid, r) {
+    if (r.card.id === 353 && !r.exhausted && s.activePlayer === pid && !isHuman(s, pid)) return true;
+    const f = FX[r.card.id]; return !!(f && f.aiQuestSkip && !isHuman(s, pid) && f.aiQuestSkip(s, pid, r));   // nur KI-Hinweis (The Root of All Evil)
+}
 function payRes(p, n, first) {
     if (n <= 0) return true;
     if (getReadyRes(p) < n) return false;
@@ -3076,7 +3102,7 @@ const ARMOR_PV_MODS = [];   // (s, Rüstung, Schadensschritt) => zusätzliche Ve
 const armorPv = (s, x, st) => defOf(s, x) + ARMOR_PV_MODS.reduce((n, f) => n + (f(s, x, st) || 0), 0);
 EK.armorAsk = (s, a) => {
     const st = a.st; const tp = getPlayer(s, st.tp);
-    const armors = armorFor(s, findCharacter(s, st.tgt), tp).filter(x => !x.exhausted && !cantExhaust(s, x) && defOf(s, x) > 0 && !armorSkip(s, x, st));
+    const armors = armorFor(s, findCharacter(s, st.tgt), tp).filter(x => !x.exhausted && !cantExhaust(s, x) && defOf(s, x) > 0 && !armorSkip(s, x, st) && !(st.noArm || []).includes(x.uid));
     if (!armors.length || st.amt <= 0) { q(s, { ...st, op: 'dmgApply' }); return; }
     const opts = armors.map(x => ({ label: tr`${x.name} erschöpfen (verhindert ${Math.min(armorPv(s, x, st), st.amt)})`, v: x.uid, ai: Math.min(armorPv(s, x, st), st.amt) * 2 - defOf(s, x) * 0.1 }));
     opts.push({ label: tr`Keine Rüstung – ${st.amt} Schaden nehmen`, v: '__none', ai: 0 });
@@ -3091,8 +3117,11 @@ EK.armorUse = (s, a, v) => {
     const st = a.st;
     if (v === '__none') { q(s, { ...st, op: 'dmgApply' }); return; }
     const ar = findCharacter(s, v);
-    if (ar && !ar.exhausted) { const d = armorPv(s, ar, st); exhaust(s, ar); const pv = Math.min(d, st.amt); st.amt -= pv; L(s, tr`🛡 ${ar.name}: ${pv} verhindert`, '', st.tp);
-        if (pv > 0) evt(s, 'armorPrevented', { uid: ar.uid, pid: st.tp, src: st.src || null, amt: pv }); }   // "When this armor prevents damage" (Drillborer Disk)
+    if (ar && !ar.exhausted) { const d = armorPv(s, ar, st); exhaust(s, ar);
+        // Rüstung verhindert nur, wenn sie sich wirklich erschöpft (Kosten, CR 103.2); sonst nicht noch einmal anbieten – armorAsk fragte vorher endlos neu
+        if (!ar.exhausted) st.noArm = [...(st.noArm || []), ar.uid];
+        else { const pv = Math.min(d, st.amt); st.amt -= pv; L(s, tr`🛡 ${ar.name}: ${pv} verhindert`, '', st.tp);
+            if (pv > 0) evt(s, 'armorPrevented', { uid: ar.uid, pid: st.tp, src: st.src || null, amt: pv }); } }   // "When this armor prevents damage" (Drillborer Disk)
     q(s, { op: 'call', k: 'E:armorAsk', a: { st } });
 };
 function dmgApply(s, st) {
@@ -4526,7 +4555,8 @@ function aiProtectTurn(s, pr, att, def, aAtk, defLeft) {
 // (evaluateState) statt nur Faustregeln (o.ai) – z. B. Gladiator Kileana, die zwei gegnerische Allies mit 1 Leben erledigt.
 // Nur in der echten Partie bzw. Simulation, nicht in Kopien der Vorausschau (look) – sonst rechnete jede Kopie wieder Kopien.
 const AI_SIM_MAX_OPTS = 10;
-function aiPickSim(s, d) {
+function aiPickSim(s, d) { return typeof aiFairRun === 'function' && d && d.pid ? aiFairRun(s, d.pid, () => aiPickSimNow(s, d)) : aiPickSimNow(s, d); }
+function aiPickSimNow(s, d) {
     if (s.look || s._aiSim || typeof evaluateState !== 'function' || d.kind === 'priority') return undefined;
     // Nur Karten-Effekte ("id:name"). Regel-Entscheidungen der Engine ("E:…": Rüstung, Waffenschlag, Protector, Abwerfen …)
     // behalten ihre Faustregeln – dort sieht die Bewertung nur den Augenblick (bereite Ressourcen gegen Schaden) und wählt schlechter.
@@ -4562,21 +4592,21 @@ function humanPriorityOptions() { return G && G.pending && G.pending.kind === 'p
 const START_HAND_MODS = [];
 function startHandSize(p) { let n = 7; for (const f of START_HAND_MODS) n += f(p) || 0; return Math.max(0, n); }
 function dealOpeningHands(s) { MS_NODRAW = true; for (const p of allPl(s)) drawCards(s, p, startHandSize(p)); MS_NODRAW = false; s._batch = []; }
-function doMulligan(s, pid) {
+function doMulligan(s, pid, quiet) {
     const p = getPlayer(s, pid);
     if (p.mulliganed) return false;
     p.mulliganed = true;
     p.deck = shuffleDeck(p.deck.concat(p.hand.map(c => c.id)));
     p.hand = [];
     MS_NODRAW = true; drawCards(s, p, startHandSize(p)); MS_NODRAW = false;
-    L(s, tr('🔄 Mulligan'), "log-turn", p.id);
+    if (!quiet) L(s, tr('🔄 Mulligan'), "log-turn", p.id);
     return true;
 }
 // Hausregel (nicht in den CR, per Menü wählbar): Mulligan im Hearthstone-Stil. Die markierten
 // Karten werden ersetzt: erst Ersatz ziehen, dann die markierten ins Deck zurückmischen
 // (man kann sie also nicht sofort wiederziehen). Ersatzkarten nehmen den Platz der getauschten
 // ein. Zählt wie der normale Mulligan nur einmal (vgl. CR 101.2).
-function doPartialMulligan(s, pid, uids) {
+function doPartialMulligan(s, pid, uids, quiet) {
     const p = getPlayer(s, pid);
     if (p.mulliganed) return false;
     p.mulliganed = true;
@@ -4587,10 +4617,33 @@ function doPartialMulligan(s, pid, uids) {
     const fresh = p.hand;
     p.hand = old.map(c => uids.includes(c.uid) ? fresh.shift() : c).filter(Boolean);
     p.deck = shuffleDeck(p.deck.concat(swap.map(c => c.id)));
-    L(s, tr`🔄 ${swap.length} getauscht`, "log-turn", p.id);
+    if (!quiet) L(s, tr`🔄 ${swap.length} getauscht`, "log-turn", p.id);
     return true;
 }
+// Mulligan einer CPU nach derselben Art wie der Mensch (mode: 'standard' = ganze Hand, CR 101.2; 'hs' = Hausregel, einzelne Karten
+// tauschen). Stufe Meister darf heimlich bis zu AI_OMNI_MULLS-mal (nur ein Log-Eintrag). Gibt die Zahl der Mulligans zurück.
+const AI_OMNI_MULLS = 3;
+let AI_MULL_OLDSTD = false;   // Messung: alte Standard-Regel (keine Karte bis 3 / höchstens 2 spielbare)
+function aiMulligan(s, pid, mode, times) {
+    const p = getPlayer(s, pid), omni = typeof aiOmni === 'function' && aiOmni(s, pid);
+    const max = times || (omni ? AI_OMNI_MULLS : 1);
+    let n = 0, swapped = 0;
+    for (let k = 0; k < max; k++) {
+        if (mode === 'hs') {
+            const uids = typeof aiHsMulliganPick === 'function' ? aiHsMulliganPick(s, pid) : [];
+            if (!uids.length) break;
+            p.mulliganed = false; doPartialMulligan(s, pid, uids, true); swapped = uids.length;
+        } else {
+            if (!aiWantsMulligan(s, pid)) break;
+            p.mulliganed = false; doMulligan(s, pid, true);
+        }
+        n++;
+    }
+    if (n) { p.mulliganed = true; L(s, mode === 'hs' ? tr`🔄 ${swapped} getauscht` : tr('🔄 Mulligan'), "log-turn", p.id); }
+    return n;
+}
 function aiWantsMulligan(s, pid) {
+    if (typeof aiRuleMulligan === 'function' && !AI_MULL_OLDSTD) return aiRuleMulligan(s, pid).length >= AI_MULL.stdSwap;   // Spielerregeln (ai.js), Meister wiederholt (aiMulligan)
     const p = getPlayer(s, pid);
     const playable = p.hand.filter(c => c.type !== 'Quest' && c.type !== 'Location');   // Deckbau-Regeln gelten im Spiel nicht (CR 100.2)
     const cheap = playable.filter(c => (c.cost || 0) <= 3).length;

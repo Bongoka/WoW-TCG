@@ -145,7 +145,7 @@ FX[10034] = { slots: slotChar(tr('Ziel'), true), resolve: (s, it) => { it.attach
     on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid && c.attachedTo) trig(s, { id: 10034, k: 'go', a: { pid, uid: c.attachedTo } }); } },
     k: { go: (s, a) => { const t = findCharacter(s, a.uid); if (!t) return; const lt = (s.lastTurnOf || {})[ctrlOf(s, t)]; heroDmg(s, a.pid, a.uid, t.lastAtk11 && t.lastAtk11 === lt ? 1 : 2, 'Frost'); } } };
 FX[10035] = { engine: true };
-DRAW_REPLACE.push((s, p) => { if (p.spear9) return false; const o = getOpponent(s, p.id); if (!unattachedOngoing(o, 10035).some(c => active(s, c))) return false; q(s, { op: 'call', k: 'E:spear9', a: { pid: p.id, src: 'Ice Barbs' } }); return true; });
+DRAW_REPLACE.push((s, p) => { if (drawDone('spear9', p)) return false; const o = getOpponent(s, p.id); if (!unattachedOngoing(o, 10035).some(c => active(s, c))) return false; q(s, { op: 'call', k: 'E:spear9', a: { pid: p.id, src: 'Ice Barbs', done: drawDoneList() } }); return true; });
 FX[10036] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 10036, k: 'veins', a: { pid } }); } },
     k: { veins: (s, a) => { const o = foe(s, a.pid); ask(s, { pid: o.id, prompt: tr('Icy Veins: Welcher deiner Charaktere erhält 5 Frostschaden?'), src: 'Icy Veins', opts: partyOf(o).map(c => ({ label: targetLabel(s, c.uid, o.id), v: c.uid, ai: hpOf(s, c) - (c.damage || 0) - (c.type === 'Hero' ? 3 : 0) })), k: '10036:do', a }); },
         do: (s, a, v) => heroDmg(s, a.pid, v, 5, 'Frost') } };
@@ -269,7 +269,9 @@ FX[10077] = { slots: (s, pid) => [{ label: tr('Ziel-Held'), cands: targetCands(s
     on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid && c.attachedTo) trig(s, { id: 10077, k: 'go', a: { pid, uid: c.attachedTo } }); } },
     k: { go: (s, a) => { const h = findCharacter(s, a.uid); if (h) alliesOf(me(s, ctrlOf(s, h))).forEach(c => heroDmg(s, a.pid, c.uid, 1, 'Melee')); } } };
 FX[10078] = { resolve: (s, it) => searchDeck(s, it.pl, 'Keys to the Armory', 'equipment', 1, 'hand') };
-FX[10079] = { engine: true, aura: { noExhaustTurn: (s, src, sp, c) => s.activePlayer === sp && ctrlOf(s, c) !== sp } };
+// Overpower: "Opposing cards can't exhaust on your turn." – echtes "can't" (CR 103.2): auch Erschöpfen als Kosten (Rüstung, Beschützen, [Activate]) ist unmöglich.
+// Vorher nur in exhaust() abgefangen: die Rüstungsabfrage bot die Rüstung an, exhaust() tat nichts, armorAsk fragte endlos neu (Engine-Schleife).
+FX[10079] = { engine: true, aura: { cantExhaust: (s, src, sp, c) => s.activePlayer === sp && ctrlOf(s, c) !== sp } };
 FX[10080] = { powers: [actPow('reckless', tr('Schaden am befreundeten Ally geht an deinen Helden'), { slots: slotAlly(tr('Befreundeter Ally'), false, { side: 'friendly' }), resolve: (s, it) => { const t = T1(s, it); if (t) addTM(t, { k: 'intervene', pid: it.pl, turn: s.turn, all: true }); } })] };
 FX[10081] = { slots: slotChar(tr('Ziel'), true), resolve: (s, it) => { it.attachTo = T(it)[0]; }, aura: { hp: (s, src, sp, c) => c.uid === src.attachedTo ? -2 : 0 } };
 FX[10082] = { slots: slotAlly(tr('Ziel-Ally'), false), resolve: (s, it) => { it.attachTo = T(it)[0]; }, aura: { kw: (s, src, sp, c, k) => k === 'untargetable' && c.uid === src.attachedTo } };

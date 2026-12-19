@@ -537,7 +537,8 @@ function initTeam(seats) {
     if (!G.humans.length) G.spectate = true;
     UI.reset(); UI.handOrder = null;
     dealOpeningHands(G);
-    for (const pid of G.pids) if (!isHuman(G, pid) && aiWantsMulligan(G, pid)) doMulligan(G, pid);
+    if (typeof cpuSetOmni === 'function') cpuSetOmni(G);
+    for (const pid of G.pids) if (!isHuman(G, pid)) aiMulligan(G, pid, typeof mulliganMode === 'function' ? mulliganMode() : 'standard');   // dieselbe Mulligan-Art wie der Mensch
     refreshDisplay(G);
     resetBanter();
     const go = () => {

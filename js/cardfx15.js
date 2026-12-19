@@ -647,11 +647,12 @@ FX[3803] = { powers: [actPow('rocket', tr('Oberste Deckkarte entfernen: Fernkamp
 // ============================================================================
 // CRAFTED-KARTEN: Burning Crusade Crafted (bc crafted, 3901–3914), Blood of Gladiators Crafted (gladiator crafted, 3921–3923),
 // Fields of Honor Crafted (honor crafted, 3931–3933), Scourgewar Crafted (scourgewar crafted, 3941–3943),
-// Wrathgate Crafted (wrathgate crafted, 3951–3953), Icecrown Crafted (icecrown crafted, 3961–3963); Tokens 3971–3972
+// Wrathgate Crafted (wrathgate crafted, 3951–3953), Icecrown Crafted (icecrown crafted, 3961–3963); Tokens 3974–3975
+// (früher 3971–3973: die IDs gehören Worldbreaker Crafted – Crawling Claw, Scimitar of the Sirocco, Staff of Ammunae – und überschrieben diese Karten)
 // ============================================================================
 Object.assign(CARDS, {
-    3971: { id: 3971, name: 'Netherdrake', type: 'Ally', cost: 0, atk: 3, hp: 3, atkType: 'Melee', faction: 'Neutral', race: 'Netherdrake', allyTypes: ['Netherdrake'], text: '', isToken: true },
-    3972: { id: 3972, name: 'Frozen Elemental', type: 'Ally', cost: 0, atk: 10, hp: 10, atkType: 'Frost', faction: 'Neutral', race: 'Elemental', allyTypes: ['Elemental'], unique: true, text: 'Frost Resistance', isToken: true },
+    3974: { id: 3974, name: 'Netherdrake', type: 'Ally', cost: 0, atk: 3, hp: 3, atkType: 'Melee', faction: 'Neutral', race: 'Netherdrake', allyTypes: ['Netherdrake'], text: '', isToken: true },
+    3975: { id: 3975, name: 'Frozen Elemental', type: 'Ally', cost: 0, atk: 10, hp: 10, atkType: 'Frost', faction: 'Neutral', race: 'Elemental', allyTypes: ['Elemental'], unique: true, text: 'Frost Resistance', isToken: true },
 });
 // "<Beruf> Hero Required" (engine.js heroReqOk über profReq)
 for (const [id, p] of [[3911, 'Alchemy'], [3914, 'Jewelcrafting'], [3941, 'Leatherworking'], [3943, 'Jewelcrafting'], [3953, 'Tailoring'], [3962, 'Engineering']]) CARDS[id].profReq = p;
@@ -672,7 +673,7 @@ FX[3903] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, {
     k: { go: (s, a) => { const all = allPl(s).flatMap(p => nonHeroCards(s, p)); if (!all.length) return;
         const m = Math.min(...all.map(c => c.cost || 0)); all.filter(c => (c.cost || 0) === m).forEach(c => destroy(s, c)); } } };
 // Netherdrake Gloves: "[Activate], Destroy this armor >>> Put a 3 [Melee] / 3 [Health] Netherdrake ally token into play."
-FX[3904] = { powers: [actPow('ndrake', tr('Zerstören: 3/3 Netherdrake-Token'), { selfCost: selfDestroyCost, resolve: (s, it) => makeToken(s, 3971, it.pl) })] };
+FX[3904] = { powers: [actPow('ndrake', tr('Zerstören: 3/3 Netherdrake-Token'), { selfCost: selfDestroyCost, resolve: (s, it) => makeToken(s, 3974, it.pl) })] };
 // Felsteel Reaper: "This weapon has +1 ATK for each resource you control."
 FX[3905] = { aura: { watk: (s, src, sp, w) => w.uid === src.uid ? me(s, sp).resources.length : 0 } };
 // Spellstrike Hood: "(2), [Activate] >>> When you next play a nonOngoing ability this turn, copy it. (You may choose new targets for the copy.)"
@@ -804,14 +805,14 @@ FX[3962] = { powers: [actPow('poultry', tr('Feder-Zähler: Ziel-Ally wird diesen
         ['cantAttack', 'cantProtect', 'noPowers'].forEach(k => addTM(t, { k, turn: s.turn })); addTM(t, { k: 'alsoType', v: 'Chicken', turn: s.turn }); } })],
     aura: { atk: (s, src, sp, c) => isChicken17(s, c) ? -cnt17(src, 'feather') : 0, hp: (s, src, sp, c) => isChicken17(s, c) ? -cnt17(src, 'feather') : 0 } };
 // Titanium Frostguard Ring: "Your hero has Frost Resistance. <p> On your turn: (6), [Activate] >>> Put a 10 [Frost] / 10 [Health] Unique Frozen Elemental ally token into play with Frost Resistance."
-FX[3963] = { aura: resistHero17('Frost'), powers: [actPow('frost', tr('10/10 Frozen Elemental-Token'), { cost: 6, myTurn: true, resolve: (s, it) => makeToken(s, 3972, it.pl) })] };
-FX[3972] = resist('Frost');
+FX[3963] = { aura: resistHero17('Frost'), powers: [actPow('frost', tr('10/10 Frozen Elemental-Token'), { cost: 6, myTurn: true, resolve: (s, it) => makeToken(s, 3975, it.pl) })] };
+FX[3975] = resist('Frost');
 CARD_ISSUES[3906] = '"Each face-down resource you control is also an armor with 1 [DEF]": Verdeckte Ressourcen als Rüstung (verhindern, Ziel von Rüstungs-Effekten, zählen als Ausrüstung) bildet die Engine nicht ab.';
 
 // ============================================================================
-// FEAST OF WINTER VEIL (winter veil, IDs 3981–3990; Pirate-Token 3973)
+// FEAST OF WINTER VEIL (winter veil, IDs 3981–3990; Pirate-Token 3976)
 // ============================================================================
-CARDS[3973] = { id: 3973, name: 'Pirate', type: 'Ally', cost: 0, atk: 1, hp: 1, atkType: 'Melee', faction: 'Neutral', race: 'Pirate', allyTypes: ['Pirate'], text: '', isToken: true };
+CARDS[3976] = { id: 3976, name: 'Pirate', type: 'Ally', cost: 0, atk: 1, hp: 1, atkType: 'Melee', faction: 'Neutral', race: 'Pirate', allyTypes: ['Pirate'], text: '', isToken: true };
 PRED.winterVeil = c => c.set === 28;   // "[Winter Veil] card": Karte mit dem Set-Symbol Feast of Winter Veil
 // Hardpacked Snowball: "Attach to target hero or ally and exhaust it. <p> Ongoing: Attached character can't attack or protect
 // and has '[Activate] >>> Attach this ability to target hero or ally and exhaust it.'"
@@ -843,7 +844,7 @@ DRAW_REPLACE.push((s, p) => { if (s._greench18) return false; const o = getOppon
 // Metzen the Reindeer: "Elusive <p> When this ally enters play, target opponent puts three 1/1 Pirate ally tokens into play.
 // <p> If no Pirates are in play: [Activate] >>> Ready target hero or ally."
 const piratesInPlay18 = s => allPl(s).flatMap(p => alliesOf(p)).some(raceIs('Pirate'));
-FX[3986] = { enter: (s, c, pid) => { const o = foe(s, pid).id; for (let i = 0; i < 3; i++) makeToken(s, 3973, o); },
+FX[3986] = { enter: (s, c, pid) => { const o = foe(s, pid).id; for (let i = 0; i < 3; i++) makeToken(s, 3976, o); },
     powers: [actPow('metzen', tr('Ziel bereit machen'), { canUse: s => !piratesInPlay18(s) || tr('Es sind Piraten im Spiel'), slots: slotChar(tr('Ziel'), false, { filter: c => c.exhausted }),
         resolve: (s, it) => { const t = T1(s, it); if (t) readyCard(s, t); } })] };
 // Gingerbread Cookie: "Destroy this item >>> Each hero heals 7 damage from itself."

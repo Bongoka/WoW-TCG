@@ -167,6 +167,26 @@ body {
 #db-io-report { max-height: 120px; overflow-y: auto; font-size: 12px; }
 #db-io-report .ok { color: #86efac; } #db-io-report .bad { color: #fca5a5; }
 .db-io-actions { display: flex; justify-content: flex-end; gap: 8px; }
+/* Deck veröffentlichen (js/pubdecks.js) */
+#pub-modal { position: fixed; inset: 0; background: rgba(0,0,0,.75); display: none; align-items: center; justify-content: center; z-index: 100020; }
+#pub-modal .modal-box { width: min(500px, 92vw); display: flex; flex-direction: column; gap: 8px; }
+#pub-modal h3 { margin: 0; color: var(--gold); }
+#pub-modal input { background: #0a0705; border: 1px solid var(--border); color: var(--text-main); padding: 7px 9px; border-radius: 4px; font: inherit; font-size: 15px; }
+#pub-modal input:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 2px rgba(201,168,76,.25); }
+#pub-status { color: #86efac; font-size: 13px; }
+.pub-lbl { font-size: 12px; color: var(--text-dim); margin-top: 4px; }
+.pub-suggest { font-size: 12.5px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+#pub-sugg { padding: 3px 9px; font-size: 12.5px; border-style: dashed; }
+#pub-problems { list-style: none; margin: 4px 0 0; padding: 0; font-size: 13px; display: flex; flex-direction: column; gap: 3px; max-height: 160px; overflow-y: auto; }
+#pub-problems .bad { color: #fca5a5; } #pub-problems .warn { color: #fde68a; }
+.pub-note { font-size: 11.5px; }
+.pub-actions { display: flex; gap: 8px; align-items: center; margin-top: 4px; } .pub-actions > span { flex: 1; }
+#pub-ok:disabled { opacity: .45; cursor: not-allowed; }
+#db-publish-btn.on { color: #86efac; border-color: #3f8f5a; }
+.pub-sort { margin-left: auto; flex: none; }
+.pub-sort button { padding: 5px 12px; }
+.deck-tile.pub .pub-views { white-space: nowrap; }
+.deck-tile.pub.mine .pub-me { color: #86efac; font-weight: normal; }
 code { background: #000; padding: 1px 4px; border-radius: 3px; color: var(--gold-light); }
 
 /* ---- BOOSTER ---- */
@@ -994,10 +1014,8 @@ body.side-open #side-tab { opacity: 0; pointer-events: none; }
 .learn-flash .learn-play { position: relative; z-index: 1; width: 42px; height: 30px; background: rgba(176,132,48,.92); }
 .learn-flash-text { display: flex; flex-direction: column; gap: 4px; }
 .learn-flash-text b { font-size: 14px; } .learn-flash-text small { color: var(--text-dim); font-size: 12px; }
-#flashtut-modal { position: fixed; inset: 0; z-index: 100070; display: none; flex-direction: column; background: #000; }
-.flashtut-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 12px; background: linear-gradient(180deg, #1a1512, #0a0705); border-bottom: 1px solid var(--gold-dark, #8a6d2b); }
-.flashtut-bar b { color: var(--gold); font-family: Georgia, serif; font-size: 15px; }
-#flashtut-modal iframe { flex: 1; width: 100%; border: 0; background: #000; }
+#flashtut-modal { position: fixed; inset: 0; z-index: 100070; display: none; background: #07090c; }
+#flashtut-modal iframe { display: block; width: 100%; height: 100%; border: 0; background: #07090c; }
 
 
 /* --- Deck Coach: ab 60 Karten wird die Heldenkarte zum Avatar, die Tipps laufen als Chat links über den Karten --- */
@@ -1035,6 +1053,10 @@ body.side-open #side-tab { opacity: 0; pointer-events: none; }
 .coach-msg b { color: #fde68a; }
 .coach-intro { font-size: 14px; background: rgba(250,204,21,.1); border: 1px solid rgba(250,204,21,.28); }
 .coach-good { color: #4ade80; background: rgba(34,197,94,.13); }
+/* Grundlagen-Ampel (Quests, Kurve): rot = funktioniert so nicht gut, gelb = in Ordnung mit Verbesserung, grün = sehr gut */
+.coach-lv-red { color: #fca5a5; background: rgba(239,68,68,.15); border-left: 3px solid #ef4444; }
+.coach-lv-yellow { color: #fde68a; background: rgba(234,179,8,.11); border-left: 3px solid #eab308; }
+.coach-lv-green { color: #4ade80; background: rgba(34,197,94,.13); border-left: 3px solid #22c55e; }
 .coach-bad { color: #fdba74; background: rgba(249,115,22,.1); border-left: 3px solid #f97316; }
 .coach-smart { color: #ddd6fe; background: linear-gradient(90deg, rgba(139,92,246,.22), rgba(56,189,248,.12)); border: 1px solid rgba(167,139,250,.55); box-shadow: 0 0 12px rgba(139,92,246,.3); font-weight: bold; }
 .coach-dots { display: inline-flex; gap: 4px; padding: 3px 0; }
@@ -1226,7 +1248,9 @@ body.side-open #side-tab { opacity: 0; pointer-events: none; }
 :is(#db-deck-cards, #dp-cards) .db-row-cost { width: 28px; height: 28px; margin-left: -11px; font: 900 15px/28px Georgia, serif; }
 :is(#db-deck-cards, #dp-cards) .db-row-cost.orb-quest { width: 21px; height: 28px; margin-left: -8px; }
 :is(#db-deck-cards, #dp-cards) .db-row:hover { height: 34px; margin-top: -3px; margin-bottom: -1px; }
-:is(#db-deck-cards, #dp-cards) .db-row-n { font-size: 16px; }
+/* Kopienzahl: dicke Kontur (Strich hinter der Füllung) + weicher Schatten, damit sie auf hellen Bildstreifen lesbar bleibt */
+:is(#db-deck-cards, #dp-cards) .db-row-n { font-size: 19px; color: #ffe27a; -webkit-text-stroke: 4px #000; paint-order: stroke fill;
+    text-shadow: 0 0 3px #000, 0 0 7px rgba(0,0,0,.95), 0 1px 2px #000; }
 :is(#db-deck-cards, #dp-cards) .db-row-name { font-size: 12.5px; }
 .db-group { margin: 8px 0 3px; }
 /* Log: minimalistisch – jede Zeile gehört einem Spieler (du blau, Gegner rot), Zugwechsel nur als Linie */
@@ -1451,7 +1475,8 @@ body.side-open #side-tab { opacity: 0; pointer-events: none; }
 #bot-hand { pointer-events: none; }
 #bot-hand > * { pointer-events: auto; }
 /* Deck-Builder: Platzhalter am Listenende, löst das Nachladen aus (js/features.js dbPoolMore) */
-.db-pool-more { grid-column: 1 / -1; height: 1px; }
+.db-pool-pad { grid-column: 1 / -1; }   /* Platzhalter der virtuellen Pool-Liste (features.js dbPoolRange) */
+#db-pool-cards { overflow-anchor: none; }
 
 /* Deck-Builder Set-Filter: Hintergrund je Block (Azeroth-Block, Outland-Block, Raids) */
 #db-set-filter option[class^="set-"] { color: #f1f5f9; }
@@ -2150,6 +2175,56 @@ body.aim-mid #bot-allies { transform: translateY(clamp(6px, 1.8vh, 18px)); }
 .bf-slot:hover, .bf-slot:has(> .card-wrapper.touch-active) { z-index: 1000 !important; }
 /* Gleiche Allies gestapelt (Stufe 2): untere Karten schauen rechts oben heraus, bedient wird die oberste */
 .bf-slot.stack-under { pointer-events: none; }
+/* Kompakt-Test (Debug): Feldkarten nur mit Artwork (Name oben, Text unten abgeschnitten); Hover-Zoom zeigt weiter die ganze Karte */
+body.compact-field .bf-slot > .card-wrapper { aspect-ratio: 1; margin-top: calc(var(--field-w) * .2); }
+/* Extended-Art-Bild: Rand (4,5 % seitlich, 3,5 % oben) und Namensleiste (ab ~69 %) liegen außerhalb des Ausschnitts */
+body.compact-field .bf-slot .card-visual.img-ea .card-image-layer { inset: auto; left: -5cqw; top: -5.4cqw; width: 110cqw; height: 154cqw; }
+/* Normales Kartenbild: Artwork etwa 4,5–95,5 % breit, 12–62 % hoch → auf die Höhe skaliert, seitlich leicht beschnitten */
+body.compact-field .bf-slot .card-visual:not(.img-ea) .card-image-layer { inset: auto; left: -21.6cqw; top: -24cqw; width: 143.2cqw; height: 200cqw; }
+/* nicht bereite Karten: schlichter grauer Rand (bereite haben den gelben) */
+body.compact-field .bf-slot .card-wrapper:not(.can-act) .card-visual.has-img::after { box-shadow: inset 0 0 0 0.9cqw #7d776d; }
+.cmp-cost { display: none; }
+.cfx-preview .cmp-cost { display: none !important; }
+/* Kompakt-Test, 3D-Perspektive (gefälscht): Feldreihen wie auf einem Tisch nach hinten gekippt; statisch, nur transform (Regel 5) */
+body.persp-field #battlefield-zone { perspective: 1100px; perspective-origin: 50% 35%; }
+body.persp-field #top-allies, body.persp-field #bot-allies { rotate: x var(--p-tilt, 28deg); transform-style: preserve-3d; }
+/* Test-Hintergrund mit einstellbaren Bildwerten (Panel); Seite-am-Zug-Ebenen aus, damit die Werte überall gelten */
+body.persp-field #match-bg .mbg-layer { filter: blur(var(--p-blur, 0px)) saturate(var(--p-sat, 1)) grayscale(var(--p-gray, 0)) brightness(var(--p-light, .8)); }
+body.persp-field #match-bg .mbg-act { display: none; }
+#pt-panel:has(.pt-3dctl) { max-height: 94vh; overflow-y: auto; }
+#pt-panel .pt-3dctl label { display: block; margin-top: 3px; }
+#pt-panel .pt-tods { flex-wrap: wrap; }
+#pt-panel .pt-tods button { flex: 1 1 45%; }
+#pt-panel .pt-3dctl label span { display: flex; justify-content: space-between; }
+#pt-panel .pt-3dctl input { width: 100%; }
+body.persp-field #top-allies { scale: .92; }
+/* Schatten der Feldkarten auf den „Tisch“ (statischer Filter, Werte aus dem Panel) */
+/* Tageszeit: Licht auf den Karten (Helligkeit, Farbe, warmer Ton) und Schatten; typisiert, damit der Wechsel gleitet (.tod-anim, ~1,6 s,
+   kurzer Übergang, danach statisch – Regel 5) */
+@property --p-shx { syntax: '<length>'; inherits: true; initial-value: 4px; }
+@property --p-shy { syntax: '<length>'; inherits: true; initial-value: 12px; }
+@property --p-shb { syntax: '<length>'; inherits: true; initial-value: 8px; }
+@property --p-sho { syntax: '<number>'; inherits: true; initial-value: .6; }
+@property --tod-b { syntax: '<number>'; inherits: true; initial-value: 1; }
+@property --tod-sat { syntax: '<number>'; inherits: true; initial-value: 1; }
+@property --tod-sep { syntax: '<number>'; inherits: true; initial-value: 0; }
+@property --tod-tint { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --tod-bgt { syntax: '<color>'; inherits: true; initial-value: transparent; }
+body.tod-anim { transition: --p-shx 1.6s ease, --p-shy 1.6s ease, --p-shb 1.6s ease, --p-sho 1.6s ease, --tod-b 1.6s ease, --tod-sat 1.6s ease, --tod-sep 1.6s ease, --tod-tint 1.6s ease, --tod-bgt 1.6s ease; }
+/* Farbschleier der Tageszeit: soft-light färbt, ohne die Karten stark abzudunkeln; über dem Bild, unter Rand (::after) und Werten */
+body.persp-field :is(.bf-slot, .player-row > .deck-zone, .player-row > .resource-tray, .player-row > .hero-dock) .card-visual::before { content: ''; position: absolute; inset: 0; z-index: 8;
+    pointer-events: none; background: var(--tod-tint); mix-blend-mode: soft-light; }
+body.persp-field #match-bg::after { content: ''; position: absolute; inset: 0; z-index: 5; pointer-events: none; background: var(--tod-bgt); mix-blend-mode: color; }
+body.persp-field .bf-slot > .card-wrapper, body.persp-field .player-row > :is(.deck-zone, .resource-tray, .hero-dock) {
+    filter: drop-shadow(var(--p-shx) var(--p-shy) var(--p-shb) rgba(0,0,0,var(--p-sho))) brightness(var(--tod-b)) saturate(var(--tod-sat)) sepia(var(--tod-sep)); }
+#match-bg .tod-fade { opacity: 0; transition: opacity 1.6s ease; }
+#match-bg .tod-fade.in { opacity: 1; }
+/* Held, Ressourcen und Deck/Friedhof leicht mitgekippt (eigener Winkel); Perspektive nur auf der Reihe, Hand bleibt flach */
+body.persp-field .player-row { perspective: 900px; }
+body.persp-field .player-row > :is(.deck-zone, .resource-tray, .hero-dock) { rotate: x var(--p-tilt2, 16deg); }
+body.persp-field .row-watermark { display: none; }
+body.compact-field .bf-slot .cmp-cost { display: flex; left: 9cqw; top: 9cqw; width: 11cqw; height: 11cqw; font-size: 7.5cqw; border-width: .5cqw; border-color: rgba(214,192,138,.5);
+    background: rgba(20,40,80,.55); box-shadow: none; opacity: .5; }
 .stack-count { position: absolute; top: -10px; right: -10px; z-index: 50; padding: 2px 8px; border-radius: 999px; pointer-events: none;
     background: #1a1512; border: 1px solid var(--gold); color: var(--gold-light); font: 900 14px/1 Georgia, serif; box-shadow: 0 2px 8px rgba(0,0,0,.8); }
 
@@ -2199,6 +2274,7 @@ body.aim-mid #bot-allies { transform: translateY(clamp(6px, 1.8vh, 18px)); }
 #db-opt-panel.stable .dop-status { color: #4ade80; font-weight: bold; }
 #db-opt-panel.bad .dop-status { color: #f87171; font-weight: bold; }
 #db-opt-panel .dop-info { margin-top: 4px; }
+#db-opt-panel .dop-help { margin-top: 4px; font-size: 12px; line-height: 1.4; color: #c8b896; }
 #db-opt-panel .dop-btns { display: flex; gap: 8px; margin-top: 7px; }
 #db-opt-panel .dop-btns button { flex: 1; padding: 6px 8px; font-weight: bold; border-radius: 5px; }
 #db-deck-cards.opt .db-row { grid-template-columns: 30px 1fr 22px 44px; }
@@ -2300,10 +2376,13 @@ body.aim-mid #bot-allies { transform: translateY(clamp(6px, 1.8vh, 18px)); }
 .db-bg-near { height: calc(100% + 320px);
     background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cdefs%3E%3CradialGradient id='g'%3E%3Cstop offset='0' stop-color='%23ffd48a' stop-opacity='.55'/%3E%3Cstop offset='1' stop-color='%23ffd48a' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='40' cy='60' r='5' fill='url(%23g)'/%3E%3Ccircle cx='210' cy='30' r='3' fill='url(%23g)'/%3E%3Ccircle cx='280' cy='190' r='6' fill='url(%23g)'/%3E%3Ccircle cx='120' cy='240' r='4' fill='url(%23g)'/%3E%3Ccircle cx='170' cy='140' r='2.5' fill='url(%23g)'/%3E%3Ccircle cx='15' cy='300' r='3.5' fill='url(%23g)'/%3E%3C/svg%3E") repeat; }
 .db-bg::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 90px 20px rgba(0,0,0,.55); }
-.db-pool > :not(.db-bg):not(#db-filter-pop):not(#db-coach) { position: relative; z-index: 1; }
+.db-pool > :not(.db-bg):not(#db-filter-pop):not(#db-coach):not(#db-zoom):not(.db-toolbar) { position: relative; z-index: 1; }
 .db-scroll { perspective: 900px; }
 .db-tile .card-visual { box-shadow: 0 1.6cqw 4cqw rgba(0,0,0,.75); }   /* nur Schatten wie auf einem Tisch – kein Rahmen, Karten sollen wie echt aussehen */
-.db-tile { transform-style: preserve-3d; }
+/* 3D nur für die geneigte Karte unter der Maus: preserve-3d bzw. backface-visibility auf allen Kacheln machten jede Karte
+   zur eigenen GPU-Ebene (300–800 Ebenen, Scrollen ruckelte) */
+.db-tile.tilt { transform-style: preserve-3d; }
+.db-tile:not(.tilt) .card-visual { backface-visibility: visible; }
 .db-tile.tilt { transform: rotateX(var(--rx, 0)) rotateY(var(--ry, 0)) translateZ(14px) scale(1.04); transition: transform .08s ease-out; z-index: 5; }
 .db-tile::after { content: ''; position: absolute; inset: 0; z-index: 50; pointer-events: none; border-radius: 4.6% / 3.3%; opacity: 0; transition: opacity .15s;
     background: radial-gradient(circle at var(--gx, 50%) var(--gy, 30%), rgba(255,240,200,.32), rgba(255,240,200,.06) 35%, transparent 60%); mix-blend-mode: screen; }
@@ -2445,3 +2524,237 @@ html:not(.classic) .mm-btn { border-right-width: 0; }
 .mm-btn::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: var(--mm-edge);
     clip-path: polygon(calc(100% - 16px) 0, 100% 50%, calc(100% - 16px) 100%, calc(100% - 17.4px) 100%, calc(100% - 1.4px) 50%, calc(100% - 17.4px) 0); }
 html.classic #main-menu .mm-btn::after { display: none; }
+
+/* ===== Deck-Builder-Kopf neu (Stil „Dunkles Eisen & Glut“): Suchleiste mit Trichter und ⊗, Filter-Chips, schwebender Zoom,
+   Deckname als Überschrift, Icon-Knöpfe, ⋯-Menü, Heldenkasten mit Talent, Favorit-Stern und Spielen-Plakette ===== */
+.db-pool { position: relative; }
+.db-toolbar { flex-wrap: nowrap; gap: 10px; padding: 10px 12px; background: linear-gradient(#1a1714, #12100d); border-bottom: 1px solid #000; box-shadow: 0 1px 0 rgba(255,255,255,.05); }
+#db-search-box { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 5px 0 13px; border-radius: 20px; background: #0a0908; border: 1px solid #3a342a;
+    box-shadow: inset 0 2px 6px #000, 0 1px 0 rgba(255,255,255,.06); color: #a89878; transition: border-color .15s, box-shadow .15s; }
+#db-search-box:focus-within { border-color: rgba(255,140,40,.55); box-shadow: inset 0 2px 6px #000, 0 0 0 3px rgba(255,140,40,.12); }
+#db-search-box svg { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+#db-search-box #db-search, #db-search-box #db-search:focus { flex: 1; min-width: 60px; background: none; border: 0; box-shadow: none; padding: 0; font-size: 15px; color: #efe4cc; }
+#db-search-box #db-pool-count { font-size: 13px; color: #7d725e; white-space: nowrap; padding: 0 4px; }
+#db-search-clear { display: none; flex: none; width: 24px; height: 24px; padding: 0; border-radius: 50%; border: 0; background: #3a342a; color: #d8c8a0; place-items: center; }
+#db-search-clear svg { width: 11px; height: 11px; stroke-width: 3.2; }
+#db-search-box.active #db-search-clear { display: grid; }
+#db-search-clear:hover { background: #5a4e3a; color: #fff; }
+.db-sb-sep { width: 1px; height: 22px; background: #2e2920; flex: none; }
+#db-search-box #db-filter-btn { position: relative; flex: none; width: 34px; height: 30px; padding: 0; border-radius: 15px; border: 0; background: transparent; color: #d9b65a; display: grid; place-items: center; }
+#db-search-box #db-filter-btn:hover, #db-search-box #db-filter-btn.on { background: rgba(255,140,40,.12); color: #ffb35a; box-shadow: inset 0 0 0 1px rgba(255,140,40,.45); }
+#db-search-box #db-filter-badge:not(:empty) { position: absolute; top: -4px; right: -4px; margin: 0; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #e8701e; color: #1a0d04; font: bold 10px/16px Georgia, serif; }
+#db-filter-pop { top: 60px; }
+#db-fchips { display: none; flex-wrap: wrap; gap: 6px; padding: 8px 14px 0; }
+#db-fchips.on { display: flex; }
+.db-fchip { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 6px 0 12px; border-radius: 13px; background: #1e1a15; border: 1px solid rgba(255,140,40,.4); color: #f0d8b0; font: 13px Georgia, serif; box-shadow: 0 2px 4px rgba(0,0,0,.5); }
+.db-fchip i { width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; background: #3a342a; color: #d8c8a0; font-style: normal; font-size: 9px; }
+.db-fchip:hover { border-color: #ff8a2a; }
+.db-fchip:hover i { background: #ff8a2a; color: #1a0d04; }
+.db-pool > #db-zoom { position: absolute; right: 22px; bottom: 18px; z-index: 30; display: flex; flex-direction: column; border-radius: 18px; overflow: hidden; opacity: .88;
+    background: linear-gradient(#2a2620, #18150f); border: 1px solid #3a342a; box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 4px 12px #000; }
+.db-pool > #db-zoom:hover { opacity: 1; }
+#db-zoom button { width: 36px; height: 34px; padding: 0; border: 0; border-radius: 0; margin: 0; background: none; color: #d9b65a; font: bold 19px/1 Georgia, serif; }
+#db-zoom button + button { border-top: 1px solid #0a0908; }
+#db-zoom button:hover:not(:disabled) { background: rgba(255,140,40,.14); color: #ffb35a; }
+/* Deck-Kopf */
+.db-deck-head { padding: 10px 12px; background: linear-gradient(#1a1714, #12100d); border-bottom: 1px solid #000; box-shadow: 0 1px 0 rgba(255,255,255,.05); }
+.db-name-wrap { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; cursor: text; color: #7d725e; }
+.db-name-wrap #db-name { flex: 0 1 auto; min-width: 6ch; max-width: 100%; width: auto; field-sizing: content; padding: 4px 6px; margin-left: -6px; background: transparent; border: 1px solid transparent; box-shadow: none;
+    font: bold 20px Georgia, serif; color: #e8c66a; text-shadow: 0 2px 3px #000; text-overflow: ellipsis; }
+.db-name-wrap #db-name::placeholder { color: #6d6250; font-weight: normal; font-style: italic; }
+.db-name-wrap #db-name:hover { background: rgba(255,255,255,.03); }
+.db-name-wrap #db-name:focus { background: #0a0908; border-color: rgba(255,140,40,.5); box-shadow: 0 0 0 3px rgba(255,140,40,.1); }
+.db-name-wrap svg { width: 18px; height: 18px; flex: none; margin-left: -2px; fill: none; stroke: #d9b65a; stroke-width: 2; stroke-linejoin: round; opacity: .75; transition: opacity .15s, transform .15s; }
+.db-name-wrap:hover svg { opacity: 1; transform: scale(1.12); }
+.db-name-wrap:focus-within svg { display: none; }
+.db-dh-row .db-ib { position: relative; flex: none; width: 36px; height: 36px; padding: 0; display: grid; place-items: center; border-radius: 6px; color: #d9b65a;
+    background: linear-gradient(#2c2822, #1a1712); border: 1px solid #0a0908; box-shadow: inset 0 1px 0 rgba(255,255,255,.09), 0 2px 4px #000; }
+.db-dh-row .db-ib:hover, .db-dh-row .db-ib.on { color: #ffcf7a; background: linear-gradient(#38322a, #221e18); }
+.db-ib svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#db-menu-btn svg { fill: currentColor; stroke: none; }
+.db-dh-row #db-close-btn { color: #c9a8a0; }
+#db-close-btn svg { width: 14px; height: 14px; stroke-width: 2.6; }
+#db-save-only-btn.dirty::after { content: ''; position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: #ff8a2a; box-shadow: 0 0 7px #ff8a2a; }
+#db-save-only-btn .db-ic-ok { display: none; stroke: #6ee7a0; stroke-width: 2.8; }
+#db-save-only-btn.saved .db-ic-save { display: none; }
+#db-save-only-btn.saved .db-ic-ok { display: block; animation: dbSavedPop .45s cubic-bezier(.3,1.6,.5,1); }
+.db-dh-row #db-save-only-btn.saved { box-shadow: inset 0 1px 0 rgba(255,255,255,.09), 0 0 0 1px rgba(110,231,160,.5), 0 0 12px rgba(110,231,160,.35); }
+@keyframes dbSavedPop { from { transform: scale(.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+/* ⋯-Menü */
+.db-menu-wrap { position: relative; flex: none; }
+#db-menu { display: none; position: absolute; right: 0; top: calc(100% + 8px); z-index: 700; width: 240px; padding: 6px; flex-direction: column; border-radius: 8px;
+    background: linear-gradient(#24201b, #16130f); border: 1px solid #3a342a; box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 14px 30px #000; }
+#db-menu.open { display: flex; }
+#db-menu hr { border: 0; border-top: 1px solid #0a0908; box-shadow: 0 1px 0 rgba(255,255,255,.05); margin: 4px 6px; }
+#db-menu hr:has(+ #db-delete-btn[style*="none"]) { display: none; }
+#db-menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 5px; background: none; color: #e8dcc4; font: 15px Georgia, serif; text-align: left; box-shadow: none; }
+#db-menu button::before { width: 18px; flex: none; text-align: center; color: #b8964a; }
+#db-menu button:hover { background: linear-gradient(90deg, rgba(255,140,40,.16), transparent); box-shadow: inset 2px 0 0 #ff8a2a; }
+#db-new-btn::before { content: '+'; } #db-load-btn::before { content: '⤒'; } #db-import-btn::before { content: '⇣'; } #db-export-btn::before { content: '⇡'; }
+#db-publish-btn::before { content: '⇪'; } #db-layout-btn::before { content: '▦'; } #db-opt-btn::before { content: '⚗'; } #db-delete-btn::before { content: '✕'; }
+#db-menu #db-delete-btn, #db-menu #db-delete-btn::before { color: #e8735a; }
+#db-menu #db-publish-btn.on { color: #9fe0a8; }
+/* Heldenkasten: Porträt links, rechts Talent, Stern oben rechts, Spielen unten */
+.db-hero-row { position: relative; display: flex; align-items: stretch; border-bottom: 1px solid var(--border); background: radial-gradient(ellipse at 15% 50%, rgba(201,168,76,.08), transparent 70%), #15110d; }
+.db-hero-row #db-hero-slot { flex: none; border-bottom: 0; }
+.db-hero-row:not(.nohero) .db-hs-info { display: none; }
+.db-hero-row.nohero #db-hero-slot { flex: 1; }
+.db-hero-row.nohero .db-hero-side { display: none; }
+.db-hero-side { flex: 1; min-width: 0; position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 10px; padding: 12px 16px 16px 2px; }
+#db-spec { margin: 6px 0 auto; padding: 0 2px 1px; color: #d9b65a; border-bottom: 1px solid rgba(217,182,90,.5); font: bold 13px Georgia, serif; letter-spacing: 2px; text-transform: uppercase; }
+#deck-builder-modal #db-fav-btn { position: absolute; top: 8px; right: 10px; display: flex; align-items: center; gap: 6px; min-width: 0; padding: 4px 6px; border: 0; background: none; box-shadow: none;
+    color: rgba(200,185,150,.45); font: italic 13px Georgia, serif; text-shadow: none; }
+#db-fav-btn svg { width: 24px; height: 24px; fill: none; stroke: rgba(217,182,90,.55); stroke-width: 1.6; stroke-linejoin: round; transition: transform .2s; }
+#deck-builder-modal #db-fav-btn:hover { color: rgba(230,215,180,.85); }
+#db-fav-btn:hover svg { stroke: #e8c66a; transform: scale(1.1); }
+#db-fav-btn.on svg { fill: #f2c94c; stroke: #8a6418; filter: drop-shadow(0 0 6px rgba(242,201,76,.55)); }
+#deck-builder-modal #db-save-btn { position: relative; width: 100%; max-width: 280px; height: 50px; padding: 0 30px 0 20px; text-align: left; overflow: hidden;
+    border: 1px solid rgba(201,168,76,.4); border-left: 3px solid var(--gold); border-radius: 2px; background: linear-gradient(90deg, rgba(40,28,14,.96), rgba(26,19,10,.7));
+    color: #f4ecdc; font: bold 21px Georgia, serif; letter-spacing: .5px; text-shadow: 0 2px 3px #000; box-shadow: 0 6px 18px rgba(0,0,0,.45);
+    clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 50%, calc(100% - 16px) 100%, 0 100%); transition: transform .35s cubic-bezier(.34,1.56,.64,1), background .25s, color .2s; }
+#deck-builder-modal #db-save-btn::before { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 30%, rgba(255,230,160,.28) 45%, transparent 60%); transform: translateX(-120%); }
+#deck-builder-modal #db-save-btn:hover { transform: translateX(6px); border-color: var(--gold); background: linear-gradient(90deg, rgba(70,48,16,.95), rgba(40,27,10,.6)); color: #ffe9a8; }
+#deck-builder-modal #db-save-btn:hover::before { transform: translateX(120%); transition: transform .7s ease; }
+#deck-builder-modal.db-coll .db-hero-row { display: none !important; }
+/* Deck-Übersicht: Sammlung als eigener Knopf neben der Suche */
+#deck-ov-coll { flex: none; padding: 7px 14px; font-size: 13px; }
+
+/* ===== Tisch-Ansicht (Test, features.js dbTableRender): großes Heldenbild im Hintergrund, Deck-Spalte links, unten das Deck
+   als Kartenstapel nach Kosten. Gilt nicht im Sammlungs-Modus. ===== */
+#db-hero-bg { display: none; }
+#deck-builder-modal.db-table .modal-box { position: relative; }
+/* Heldenbild liegt hinter dem Deck (im Dock unten), nicht hinter der Kartenliste (Nutzer 19.12.2026) */
+#deck-builder-modal.db-table:not(.db-coll) #db-hero-bg { display: block; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+    background: #000 50% 22% / cover no-repeat; opacity: .42; -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); }
+.db-table:not(.db-coll) #db-tbl-area { position: relative; z-index: 1; }
+.db-table:not(.db-coll) .db-content { position: relative; z-index: 1; }
+.db-table:not(.db-coll) .db-deck { order: -1; flex: 0 0 clamp(320px, 27%, 420px); background: linear-gradient(90deg, rgba(10,8,6,.25), rgba(10,8,6,.7)); border-color: rgba(255,255,255,.06); }
+.db-table:not(.db-coll) .db-deck-head { background: linear-gradient(rgba(18,16,13,.85), rgba(18,16,13,.55)); }
+.db-table:not(.db-coll) .db-hero-row, .db-table:not(.db-coll) .db-stats, .db-table:not(.db-coll) #db-hero-slot { background: transparent; }
+.db-table:not(.db-coll) #db-deck-cards > .db-row:not(.side), .db-table:not(.db-coll) #db-deck-cards > .db-group:not(.db-side-head),
+.db-table:not(.db-coll) #db-deck-cards > .db-empty, .db-table:not(.db-coll) .db-opt-start { display: none; }
+#db-table-dock { display: none; }
+.db-pool > .db-toolbar { position: relative; z-index: 50; }   /* ⋯-Menü liegt über Pool, Dock und Zoom */
+.db-table:not(.db-coll) #db-table-dock { display: flex; flex: none; height: clamp(140px, var(--dock-h, min(34%, 360px)), calc(100% - 220px)); align-items: stretch; overflow: visible;
+    border-top: 1px solid #000; box-shadow: inset 0 12px 18px -10px #000, 0 -1px 0 rgba(255,255,255,.05);
+    background: radial-gradient(ellipse 60% 90% at 50% 0, rgba(255,196,110,.10), transparent 70%), linear-gradient(#231a13, #140f0b); transition: box-shadow .15s; }
+.db-table:not(.db-coll) .db-pool > #db-zoom { bottom: auto; top: 72px; }
+#db-table-dock.drop, #db-deck-cards.drop { box-shadow: inset 0 0 0 2px rgba(255,140,40,.6), inset 0 0 40px rgba(255,140,40,.15); }
+.db-tbl-empty { align-self: center; margin: 0 auto; color: #8d8270; font-style: italic; font-size: 14px; }
+.db-tbl-grp { display: contents; }
+.db-tbl-h { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #a89878; }
+.db-tbl-h b { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font: 900 13px Georgia, serif; color: #fff; text-shadow: 0 1px 2px #000;
+    background: radial-gradient(circle at 35% 30%, #a8c8ff, #2a6ad0 55%, #0a2a6a); box-shadow: 0 0 0 1px #000, 0 0 0 2px rgba(120,160,220,.4); }
+.db-tbl-h b.q { background: radial-gradient(circle at 35% 30%, #ffd9a8, #c8642a 55%, #6a2a08); box-shadow: 0 0 0 1px #000, 0 0 0 2px rgba(220,150,90,.4); }
+.db-tbl-stacks { display: contents; }
+.db-stack.grp-start { margin-left: var(--gg, 22px); }
+.db-stack.db-tbl-hero { margin-right: max(0px, var(--mr, 0px)); }
+.db-tbl-hero .db-stk { box-shadow: 0 0 0 1px #d9b65a, 0 0 12px rgba(217,182,90,.35), 2px 3px 6px rgba(0,0,0,.7); }
+.db-tbl-hero.empty { display: grid; place-items: center; border: 2px dashed #8a6d2b; border-radius: 6px; background: rgba(0,0,0,.35); color: #d9b65a; font: bold 16px Georgia, serif; }
+/* Ein Stapel: jede Kopie eine Karte, nach oben versetzt; helle Kante + Schatten, hintere Kopien etwas dunkler – so zählt man die Karten */
+.db-stack { position: relative; flex: none; width: var(--cw, 112px); aspect-ratio: 5 / 7; margin-right: var(--mr, -46px); cursor: pointer; transition: transform .15s; }
+.db-stack:hover { transform: translateY(-10px); z-index: 5; }
+.db-stk { position: absolute; inset: 0; border-radius: 5px; background: #111 center / cover no-repeat; z-index: calc(10 - var(--i));
+    transform: translateY(calc(var(--i) * var(--off, -9px))); filter: brightness(calc(1 - var(--i) * .2));
+    box-shadow: 0 0 0 .5px rgba(225,212,185,.7), 0 -1px 3px rgba(0,0,0,.55), 2px 3px 6px rgba(0,0,0,.7); }
+.db-stack.illegal .db-stk { box-shadow: 0 0 0 1px #f87171, 2px 3px 6px rgba(0,0,0,.7); }
+.db-stack.illegal::after { content: '⚠'; position: absolute; left: 4px; bottom: 4px; z-index: 20; color: #f87171; font-size: 16px; text-shadow: 0 0 4px #000; }
+.db-stk-n { position: absolute; right: -4px; bottom: -4px; z-index: 20; padding: 1px 6px; border-radius: 9px; background: #e8c66a; color: #1a1208; font: 900 12px Georgia, serif; box-shadow: 0 2px 4px #000; }
+.db-stack.land { animation: dbLand .32s ease-out .34s; }
+@keyframes dbLand { 0% { transform: translateY(-6px) scale(1.08); } 60% { transform: translateY(1px) scale(.98); } 100% { transform: none; } }
+.db-fly { position: fixed; z-index: 9999; pointer-events: none; border-radius: 6px; background: center / cover no-repeat; box-shadow: 0 12px 26px rgba(0,0,0,.7); transform-origin: 0 0; }
+/* Tisch-Ansicht ohne Deck-Spalte (features.js dbLayoutPlace): Name und Icons in der Suchzeile, Held/Fortschritt/Spielen links im Dock,
+   Meldungen über dem Pool; der Pool lässt das Heldenbild links durchscheinen */
+.db-table:not(.db-coll) .db-deck { display: none; }
+.db-toolbar > .db-dh-row { flex: 0 1 600px; min-width: 300px; }
+#deck-builder-modal .db-toolbar #db-fav-btn { position: static; flex: none; padding: 2px; }
+.db-toolbar #db-fav-btn span { display: none; }
+#deck-builder-modal .db-toolbar #db-save-btn { flex: none; width: auto; height: 38px; padding: 0 30px 0 14px; font-size: 17px; margin-left: 4px; }
+#deck-builder-modal .db-toolbar #db-save-btn:hover { transform: translateX(3px); }
+#db-tbl-info { display: none; }
+.db-table:not(.db-coll) #db-tbl-info { display: none; position: absolute; left: 16px; right: 16px; top: 9px; z-index: 6; padding: 0; border: 0; box-shadow: none; pointer-events: none; }
+#db-tbl-info .db-hero-row { background: transparent; border: 0; }
+#db-tbl-info #db-hero-slot { padding: 0 6px 0 0; gap: 0; align-self: flex-start; }
+#db-tbl-info .coach-hero-ava { width: 64px; height: 64px; }
+#db-tbl-info .db-hs-card { width: 46px; }
+#db-tbl-info .db-hs-card.empty { height: 64px; font-size: 12px; }
+#db-tbl-info .db-hero-row.nohero .db-hs-info b { font-size: 14px; }
+#db-tbl-info .db-hero-row.nohero .db-hs-hint { display: none; }
+#db-tbl-info #db-spec { margin: 2px 0 auto; font-size: 11px; letter-spacing: 1.5px; }
+#db-tbl-info #db-fav-btn { top: -4px; right: -6px; }
+#db-tbl-info #db-fav-btn span { display: none; }
+#db-tbl-info #db-save-btn { height: 38px; font-size: 17px; padding: 0 22px 0 12px; }
+@container (max-width: 200px) { #db-tbl-info #db-fav-btn span { display: none; } #db-tbl-info .coach-hero-ava { width: 48px; height: 48px; } #db-tbl-info #db-count { font-size: 12px; } }
+#db-tbl-info .db-hero-side { padding: 0; gap: 6px; }
+#db-tbl-info .db-progress-row { padding: 0; gap: 8px; }
+#db-tbl-info .db-progress { height: 5px; }
+#db-tbl-info #db-count { font-size: 12px; }
+.db-table:not(.db-coll) #db-table-dock { position: relative; }
+#db-tbl-area { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 10px 16px 12px; overflow: hidden; }
+.db-tbl-row { display: flex; flex-wrap: nowrap; align-items: flex-end; min-width: 0; }   /* feste Reihen (features.js dbTableFit), höchstens zwei */
+#db-tbl-area .db-stack { margin-top: calc(var(--off, -9px) * -3); }   /* Platz für die drei versetzten Kopien darüber (features.js dbTableFit) */
+.db-pool > #db-warnings { position: absolute; top: 66px; left: 50%; transform: translateX(-50%); z-index: 40; width: min(560px, 90%); display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+.db-pool > #db-warnings > * { pointer-events: auto; box-shadow: 0 6px 18px rgba(0,0,0,.7); }
+/* ===== Deck-Builder ohne Rahmen und Linien: keine Boxen um Pool, Deck, Held und Statistik, kein Rautenmuster im Pool.
+   Abgrenzung nur noch zwischen Kartenliste und Deck (dunklere Deckspalte mit weichem Schatten bzw. Dock-Kante). Knöpfe behalten ihre Form. ===== */
+#deck-builder-modal .db-pool, #deck-builder-modal .db-deck { border: 0; }
+#deck-builder-modal .db-deck { box-shadow: -10px 0 26px -6px rgba(0,0,0,.75); }
+#deck-builder-modal .db-bg-far { display: none; }
+#deck-builder-modal .db-toolbar, #deck-builder-modal .db-deck-head { border-bottom: 0; box-shadow: none; background: transparent; }
+#deck-builder-modal #db-search-box { border-color: transparent; box-shadow: none; background: rgba(0,0,0,.38); }
+#deck-builder-modal #db-hero-row, #deck-builder-modal .db-stats { border-bottom: 0; background: transparent; }
+#deck-builder-modal #db-hero-slot { background: transparent; border: 0; }
+#deck-builder-modal .db-curve-l { border-top: 0; }
+#deck-builder-modal #db-typebar, #deck-builder-modal .db-progress { border: 0; }
+#deck-builder-modal .db-group { border-bottom: 0; }
+#deck-builder-modal #db-deck-cards .db-row { border-right: 0; }
+/* Deckspalte: feine Linien nur zwischen ihren Abschnitten (Kopf | Held | Statistik | Liste), etwas heller als Schwarz – besser lesbar */
+#deck-builder-modal .db-deck { background: linear-gradient(#17120d, #110d09); }
+#deck-builder-modal .db-deck > .db-deck-head, #deck-builder-modal .db-deck #db-hero-row, #deck-builder-modal .db-deck .db-stats { border-bottom: 1px solid rgba(201,168,76,.2); }
+/* Tisch-Ansicht: Fortschritt klein in der Kopfzeile neben dem Namen (features.js dbLayoutPlace) */
+.db-toolbar .db-progress-row { flex: 0 1 190px; min-width: 120px; padding: 0; gap: 8px; }
+.db-toolbar .db-progress { height: 6px; }
+.db-toolbar #db-count { font-size: 13px; min-width: 0; white-space: nowrap; }
+/* Dock-Griff (features.js): ganze Oberkante zieht, in der Mitte eine Lasche mit zwei Linien wie ein Schubladengriff;
+   beim Überfahren/Ziehen leuchtet die Kante */
+#db-dock-grip { display: none; }
+.db-table:not(.db-coll) #db-dock-grip { display: block; position: absolute; left: 0; right: 0; top: -7px; height: 14px; z-index: 30; cursor: ns-resize; touch-action: none; }
+#db-dock-grip i { position: absolute; left: 50%; top: -9px; width: 88px; height: 17px; transform: translateX(-50%); border-radius: 10px 10px 0 0;
+    border: 1px solid #6b5330; border-bottom: 0;
+    background: linear-gradient(#c9a84c, #c9a84c) 50% 5px / 40px 2px no-repeat, linear-gradient(#c9a84c, #c9a84c) 50% 10px / 40px 2px no-repeat, linear-gradient(#3b2d1f, #231a13);
+    box-shadow: 0 -3px 8px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.1); }
+#db-dock-grip:hover i, #db-table-dock.resizing #db-dock-grip i { border-color: #ffb054;
+    background: linear-gradient(#ffc070, #ffc070) 50% 5px / 40px 2px no-repeat, linear-gradient(#ffc070, #ffc070) 50% 10px / 40px 2px no-repeat, linear-gradient(#4a3824, #2e2217); }
+#db-dock-grip::after { content: ''; position: absolute; left: 0; right: 0; top: 6px; height: 2px; background: rgba(255,160,60,.75); box-shadow: 0 0 10px rgba(255,150,50,.6); opacity: 0; transition: opacity .15s; }
+#db-dock-grip:hover::after, #db-table-dock.resizing #db-dock-grip::after { opacity: 1; }
+#db-table-dock.resizing, #db-table-dock.resizing * { user-select: none; }
+/* Deck-Fortschritt an der Heldenkarte: wie eine Erfahrungsleiste unten auf der Karte (0–60 Karten) */
+.db-tbl-hero .db-progress-row { position: absolute; left: 5%; right: 5%; bottom: 2.5%; z-index: 12; display: flex; align-items: center; gap: 5px; padding: 2px 6px;
+    border-radius: 9px; background: rgba(8,6,4,.82); box-shadow: 0 1px 4px rgba(0,0,0,.6); pointer-events: none; }
+.db-tbl-hero .db-progress { flex: 1; height: 5px; border: 0; }
+.db-tbl-hero #db-count { font-size: clamp(9px, calc(var(--cw, 100px) * .085), 13px); min-width: 0; white-space: nowrap; }
+/* − / + auf den Deck-Stapeln (Tisch-Ansicht): unten mittig auf der vordersten Karte; Maus: beim Überfahren, Touch: immer */
+.db-stk-ctl { position: absolute; left: 50%; bottom: 7%; z-index: 20; display: flex; gap: clamp(3px, calc(var(--cw, 100px) * .05), 8px); transform: translateX(-50%);
+    opacity: 0; transition: opacity .12s; }
+.db-stack:hover .db-stk-ctl, .db-stack:focus-within .db-stk-ctl { opacity: 1; }
+@media (pointer: coarse) { .db-stk-ctl { opacity: 1; } }
+.db-stk-ctl button { width: clamp(20px, calc(var(--cw, 100px) * .26), 34px); aspect-ratio: 1; padding: 0; border-radius: 50%; border: 1px solid #000; cursor: pointer;
+    font: 900 clamp(14px, calc(var(--cw, 100px) * .16), 21px)/1 Georgia, serif; box-shadow: 0 2px 5px rgba(0,0,0,.75), inset 0 1px 0 rgba(255,255,255,.35); }
+.db-stk-ctl button[data-a="+"] { color: #1a1208; background: radial-gradient(circle at 35% 30%, #fff0b8, #e8c66a 55%, #a8842a); }
+.db-stk-ctl button[data-a="-"] { color: #f3e6c8; background: radial-gradient(circle at 35% 30%, #6a5a48, #3a2e22 60%, #1c150f); }
+.db-stk-ctl button:hover:not(:disabled) { filter: brightness(1.15); transform: scale(1.08); }
+.db-stk-ctl button:disabled { opacity: .35; cursor: default; filter: grayscale(1); }
+/* Heldenbild hinter dem Deck erst, wenn das Deck voll ist (features.js dbTableRender: .full) */
+#deck-builder-modal.db-table:not(.db-coll) #db-hero-bg { opacity: 0; transition: opacity .8s; }
+#deck-builder-modal.db-table:not(.db-coll) #db-table-dock.full #db-hero-bg { opacity: .42; }
+/* Deck-Coach in der Tisch-Ansicht (coach.js coachTableHero): derselbe runde Avatar wie in der Listen-Ansicht, so breit wie die Karte,
+   senkrecht mittig (top/bottom 0 + margin auto passt für die Kartenform beim Erwachen und für den Kreis) */
+.db-tbl-hero .coach-hero-ava { position: absolute; left: 0; top: 0; bottom: 0; margin: auto 0; width: var(--cw, 100px); height: var(--cw, 100px); z-index: 11; box-sizing: border-box; }
+.db-tbl-hero .coach-swap { position: absolute; left: 4%; top: 3%; z-index: 13; width: clamp(20px, calc(var(--cw, 100px) * .22), 30px); aspect-ratio: 1; padding: 0; border-radius: 50%;
+    border: 1px solid #000; color: #f3e6c8; font: 900 clamp(11px, calc(var(--cw, 100px) * .13), 16px)/1 Georgia, serif; cursor: pointer;
+    background: radial-gradient(circle at 35% 30%, #6a5a48, #3a2e22 60%, #1c150f); box-shadow: 0 2px 5px rgba(0,0,0,.75); opacity: .85; }
+.db-tbl-hero .coach-swap:hover { opacity: 1; filter: brightness(1.2); }
+/* Sprechblase über dem Helden, Spitze nach unten zum Kopf (coach.js coachPlace) */
+#db-coach.at-hero { right: auto; animation: coachInUp .25s ease-out; }
+#db-coach.at-hero::after { right: auto; top: auto; left: calc(var(--tail-x, 40px) - 11px); bottom: -11px; border-width: 11px 11px 0; border-style: solid; border-color: var(--gold) transparent transparent; }
+@keyframes coachInUp { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }

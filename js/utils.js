@@ -137,3 +137,19 @@ const hapticAvailable = () => typeof navigator !== 'undefined' && typeof navigat
 function haptic(type) { const ms = HAPTIC_MS[type]; if (ms && hapticOn() && hapticAvailable()) try { navigator.vibrate(ms); } catch (e) {} }
 
 function shuffleDeck(arr) { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+// Namen vergleichbar machen: Groß/klein, Apostrophe, Anführungszeichen ("Chipper" Ironbane), Punkte („Junk . . .“), Satzzeichen und Leerzeichen egal
+const dbNorm = s => s.toLowerCase().replace(/[’‘`´]/g, "'").replace(/["“”„.…]/g, ' ').replace(/[^a-z0-9äöüß'!?,:-]+/g, ' ').replace(/\s+/g, ' ').trim();
+// Epochen des Spiels für den Filter im Meta-Ordner: 0 = Upper Deck (2006–2010: Heroes of Azeroth bis Icecrown, Raid-Beute
+// Onyxia/Molten Core/Magtheridon/Black Temple/Naxxramas, Arena Grand Melee, Crafted/Badges dieser Blöcke, Starter und Promos),
+// 1 = Cryptozoic (2010–2013: Worldbreaker bis Reign of Fire, Timewalkers, Icecrown Citadel, Battle of the Aspects, Caverns of
+// Time, Dungeon Treasure, Klassen- und Champion-Decks), 2 = nach dem Ende des Spiels (Fan-Sets ab Set 96, z. B. Mists).
+// Eine Karte gehört zur frühesten Epoche, in der es sie (unter diesem Namen) gab – ein späterer Nachdruck ändert das nicht.
+const SET_ERA_CZ = new Set([19, 30, 31, 35, 40, 42, 44, 52, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67,
+    68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95]);
+const setEra = n => (n || 1) >= 96 ? 2 : SET_ERA_CZ.has(n) ? 1 : 0;
+let ERA_BY_NAME = null;
+function cardEra(c) {
+    if (!ERA_BY_NAME) { ERA_BY_NAME = new Map(); Object.values(CARDS).forEach(x => { if (x.isToken) return; const k = dbNorm(x.name), e = setEra(x.set); if (!ERA_BY_NAME.has(k) || e < ERA_BY_NAME.get(k)) ERA_BY_NAME.set(k, e); }); }
+    const e = ERA_BY_NAME.get(dbNorm(c.name)); return e === undefined ? setEra(c.set) : e;
+}
