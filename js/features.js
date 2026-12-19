@@ -1831,6 +1831,29 @@ function importMetaDecks() {
 }
 importMetaDecks();
 
+// Starterdecks (js/starterdecks.js, erzeugt von bin/starterdecks.js aus docs/starter decks.txt): Klassen-Starter 2010/2011/2013
+// und Champion-Decks, einmal in die eigenen Decks übernommen (ID custom_starter_<key>), sonst wie die Meta-Decks.
+// Karten, die es im Spiel nicht gibt, fehlen im Deck (miss → ⚠ wie bei Turnier-Decks).
+const STARTER_KEY = 'wow_tcg_starter_imported';
+const STARTER_CATS = () => ({ class2013: tr`Klassen-Starterdecks ${2013}`, champion: tr('Champion-Decks'), class2011: tr`Klassen-Starterdecks ${2011}`, class2010: tr`Klassen-Starterdecks ${2010}` });
+function importStarterDecks() {
+    if (typeof STARTER_DECKS === 'undefined') return;
+    let seen = {};
+    try { seen = JSON.parse(localStorage.getItem(STARTER_KEY) || '{}') || {}; } catch (e) { return; }
+    const list = loadCustomDecks(); let changed = false;
+    STARTER_DECKS.forEach(m => {
+        const d = metaDeckBuild(m, 'starter'); if (!d) return;
+        delete d.side; const miss = tourneyMissing(m.cards); if (miss.length) d.miss = miss;
+        const sig = deckSig(d), have = list.find(x => x.id === d.id);
+        if (!have) { if (seen[m.key]) return; list.push({ ...d, metaSig: sig }); }
+        else if (have.metaSig && have.metaSig !== sig && deckSig(have) === have.metaSig) { delete have.miss; Object.assign(have, d, { metaSig: sig }); }
+        else return;
+        seen[m.key] = 1; changed = true;
+    });
+    if (changed && saveCustomDecks(list)) try { localStorage.setItem(STARTER_KEY, JSON.stringify(seen)); } catch (e) {}
+}
+importStarterDecks();
+
 // --- DECK OVERVIEW ---
 // Jedes Deck als Deck-Box: vorne das Heldenbild, oben das Klassen-Icon, Farbe nach Fraktion des Helden.
 // Dieselbe Übersicht dient überall als Deck-Auswahl (openDeckOverview({ pick })): Test-Match, Online-Lobby, Deck-Builder „Laden“.
@@ -1889,10 +1912,11 @@ function deckBoxHTML(deck, size = '') {                                      // 
 // (kein Abgleich zwischen Geräten, keine eigene Rangliste, eigener Ordner in der Übersicht)
 const isMetaDeck = d => /^custom_(meta|pve)_/.test(String(d.id));   // Meta-Decks (Duelle) und Raid-/Dungeon-Decks (PvE)
 const isPveDeck = d => String(d.id).startsWith('custom_pve_');
+const isStarterDeck = d => String(d.id).startsWith('custom_starter_');   // Starterdecks (js/starterdecks.js)
 
 // Epochen, aus denen ein Deck Karten braucht (Held + Hauptdeck; das Sideboard zählt nicht)
 const deckEras = d => new Set([d.hero, ...(d.cards || [])].filter(id => CARDS[id]).map(id => cardEra(CARDS[id])));
-const isTourneyDeck = d => String(d.id).startsWith('custom_tourney_') || isMetaDeck(d);
+const isTourneyDeck = d => String(d.id).startsWith('custom_tourney_') || isMetaDeck(d) || isStarterDeck(d);
 // Kleine Landesflagge (SVG) für die Worlds-Ordner; unbekannte Länder ohne Flagge
 const WORLDS_FLAGS = {
     Italy: '<rect width="19" height="10" fill="#fff"/><rect width="6.33" height="10" fill="#009246"/><rect x="12.67" width="6.33" height="10" fill="#ce2b37"/>',
@@ -2012,7 +2036,7 @@ function openDeckOverview(opts = {}) {
     // dazu gesperrt die Listen, deren Karten es im Spiel noch nicht gibt
     const folders = {};
     const addTo = (m, deck) => (folders[m.folder] = folders[m.folder] || { key: m.folder, worlds: m.worlds, ev: m.ev, decks: [] }).decks.push({ deck, m });
-    decks.filter(d => isTourneyDeck(d) && !isMetaDeck(d)).forEach(d => { const i = +String(d.id).replace('custom_tourney_', '') - 1; addTo(tourneyMeta(i), d); });
+    decks.filter(d => isTourneyDeck(d) && !isMetaDeck(d) && !isStarterDeck(d)).forEach(d => { const i = +String(d.id).replace('custom_tourney_', '') - 1; addTo(tourneyMeta(i), d); });
     if (typeof TOURNEY_DECKS !== 'undefined') TOURNEY_DECKS.forEach((text, i) => {
         const m = tourneyMeta(i), miss = tourneyMissing(text);
         if (!miss.length || decks.some(d => d.id === `custom_tourney_${i + 1}`)) return;   // gesperrt: Karten fehlen noch (schon übernommene Decks bleiben)
@@ -2031,6 +2055,11 @@ function openDeckOverview(opts = {}) {
     };
     const metaF = metaFolder('meta', typeof META_DECKS !== 'undefined' ? META_DECKS : undefined, 'meta', false);
     const pveF = metaFolder('pve', typeof PVE_DECKS !== 'undefined' ? PVE_DECKS : undefined, 'pve', true);
+    const starterF = (() => {
+        const cats = STARTER_CATS(), idx = d => typeof STARTER_DECKS === 'undefined' ? -1 : STARTER_DECKS.findIndex(m => `custom_starter_${m.key}` === d.id);
+        const ds = decks.filter(isStarterDeck).map(d => { const i = idx(d), m = i >= 0 ? STARTER_DECKS[i] : null; return { deck: d, m: { place: i < 0 ? 999 : i, cls: m ? cats[m.cat] : '' } }; }).sort((a, b) => a.m.place - b.m.place);
+        return ds.length ? (folders.starter = { key: 'starter', meta: true, starter: true, decks: ds }) : null;
+    })();
     // Öffentliche Decks anderer Spieler (js/pubdecks.js, vom Server): Ordner mit Filtern wie im Meta-Ordner; lädt beim ersten Öffnen
     // Liste geladen: im Ordner neu zeichnen, sonst nur die Anzahl auf der Ordner-Kachel (Scrollstand bleibt)
     const pubLoaded = () => {
@@ -2040,7 +2069,7 @@ function openDeckOverview(opts = {}) {
     };
     const pubRefresh = () => typeof pubFolder === 'function' ? (folders.pub = pubFolder(pubLoaded)) : null;
     const pubF = pubRefresh();
-    const cur = opts.current && [metaF, pveF, ...order].find(f => f && f.decks.some(x => x.deck.id === opts.current));
+    const cur = opts.current && [starterF, metaF, pveF, ...order].find(f => f && f.decks.some(x => x.deck.id === opts.current));
     let folder = cur ? cur.key : null;
     // Deck-Archiv (js/deckarchive.js, erzeugt von bin/deckexport.js): die eigenen Decks zum Mitnehmen auf andere Adressen
     // (Cloudflare Pages: leerer localStorage). Versteckter Ordner – erst nach 5× Antippen des Titels sichtbar (je Gerät
@@ -2100,6 +2129,13 @@ function openDeckOverview(opts = {}) {
                 + `<div class="deck-tile-name">${esc(tr('Öffentliche Decks'))}</div><div class="deck-tile-sub">${f.total ? tr`${f.total} Decks` : esc(tr('von anderen Spielern'))}</div>`;
             el.dataset.q = 'public öffentlich ' + f.decks.map(x => `${x.deck.name} ${x.deck.by}`).join(' ').toLowerCase();
             el.onclick = () => { if (typeof sfx !== 'undefined') sfx.play('click'); folder = 'pub'; pubRefresh(); render(); };
+            return el;
+        }
+        if (f.starter) {
+            el.innerHTML = `<div class="wfold"><div class="wfold-back"></div><div class="wfold-papers"><i></i><i></i><i></i></div><div class="wfold-front"><span class="wfold-text">Starter<br>Decks</span></div></div>`
+                + `<div class="deck-tile-name">${esc(tr('Starterdecks'))}</div><div class="deck-tile-sub">${tr`${n} Decks`}</div>`;
+            el.dataset.q = f.decks.map(x => `${x.deck.name} ${(CARDS[x.deck.hero] || {}).name || ''} ${x.deck.class || ''}`).join(' ').toLowerCase() + ' starter champion';
+            el.onclick = () => { if (typeof sfx !== 'undefined') sfx.play('click'); folder = f.key; render(); };
             return el;
         }
         if (f.meta) {
@@ -2242,6 +2278,7 @@ function openDeckOverview(opts = {}) {
             const w = f.worlds, hd = document.createElement('div'); hd.className = 'deck-folder-head' + (w ? ' worlds' : '');
             hd.innerHTML = `<button class="deck-folder-back">‹ ${esc(tr('Zurück'))}</button>` + (f.pub ? `<div class="dfh-info"><span class="dfh-year dfh-name">${esc(tr('Öffentliche Decks'))}</span><span class="dfh-sub">${esc(tr('Von Spielern geteilte Decks. Im Deck-Builder kannst du eigene Decks veröffentlichen.'))}</span></div>`
                 + `<div class="db-chips pub-sort">${[['top', tr('Beliebt')], ['new', tr('Neu')], ['mine', tr('Meine')]].map(([k, l]) => `<button data-s="${k}" class="${PUB.sort === k ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>`
+                : f.starter ? `<div class="dfh-info"><span class="dfh-year dfh-name">${esc(tr('Starterdecks'))}</span><span class="dfh-sub">${esc(tr('Die fertigen Decks aus den Starter-Produkten. Die Klassen-Starterdecks 2010 sind halbe Decks mit 31 Karten (je Held eines).'))}</span></div>`
                 : f.meta ? `<div class="dfh-info"><span class="dfh-year dfh-name">${esc(f.pve ? tr('Raid- & Dungeon-Decks') : tr('Meta-Decks'))}</span><span class="dfh-sub">${esc(f.pve
                     ? tr('Diese Decks sind für PvE-Inhalte gebaut – Raids und Dungeons gegen Bosse, nicht für Duelle gegen andere Spieler. Die häufigsten auf wow.tcgbrowser.com, Sideboard mit weiteren typischen Karten.')
                     : tr('Die häufigsten Decks je Klasse auf wow.tcgbrowser.com – Sideboard mit weiteren typischen Karten'))}</span></div>` : '')
@@ -2303,15 +2340,17 @@ function openDeckOverview(opts = {}) {
                 own.forEach(d => grid.appendChild(tile(d)));
                 if (archive.length) grid.appendChild(archFolderTile());
                 if (pubF) grid.appendChild(folderTile(folders.pub || pubF));
+                if (starterF) { head(tr('Starterdecks')); grid.appendChild(folderTile(starterF)); }
                 if (metaF || pveF) { head(tr('Meta-Decks')); [metaF, pveF].forEach(x => { if (x) grid.appendChild(folderTile(x)); }); }
                 if (order.length) { head(tr('Turnier-Decks')); order.forEach(f => grid.appendChild(folderTile(f))); }
             } else {
                 const mk = x => x.kind === 'arch' ? archTile(x.deck) : x.kind === 'locked' ? lockedTile(x.deck) : tile(x.deck);
                 const groups = flt.cat === 'recent' && !q || flt.cat === 'fav' && !q ? [[null, view]]   // Zuletzt/Favoriten: eine Liste in ihrer Reihenfolge
                     : [[null, view.filter(x => x.kind === 'own' && !isTourneyDeck(x.deck))],
+                       [tr('Starterdecks'), view.filter(x => x.kind === 'own' && isStarterDeck(x.deck))],
                        [tr('Meta-Decks'), view.filter(x => x.kind === 'own' && isMetaDeck(x.deck) && !isPveDeck(x.deck))],
                        [tr('Raid- & Dungeon-Decks'), view.filter(x => x.kind === 'own' && isPveDeck(x.deck))],
-                       [tr('Turnier-Decks'), view.filter(x => x.kind === 'locked' || x.kind === 'own' && isTourneyDeck(x.deck) && !isMetaDeck(x.deck))],
+                       [tr('Turnier-Decks'), view.filter(x => x.kind === 'locked' || x.kind === 'own' && isTourneyDeck(x.deck) && !isMetaDeck(x.deck) && !isStarterDeck(x.deck))],
                        [archName(), view.filter(x => x.kind === 'arch')]];
                 groups.forEach(([h, l]) => { if (!l.length) return; if (h) head(esc(h)); l.forEach(x => grid.appendChild(mk(x))); });
                 if (!view.length) grid.insertAdjacentHTML('beforeend', `<div class="deck-ov-none">${esc(

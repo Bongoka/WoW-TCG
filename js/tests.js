@@ -6816,6 +6816,25 @@ function runRuleTests() {
         assert(ring.named30 === CARDS[arm].name, 'Benannt: ' + ring.named30 + ' statt ' + CARDS[arm].name);
         FX[29109].k.sot(s, { pid: 1, uid: ring.uid }); assert(((ring.counters || {}).destiny || 0) === 1, 'Kein destiny counter für die kontrollierte Karte');
     });
+    test(437, 'Starterdecks (js/starterdecks.js, Nutzer 19.12.2026): Held und alle Karten im Spiel (Grak\'tok der Liste = Grag\'tok), 60 Karten (Klassen-Starter 2010: 31), höchstens 4 je Name außer Unlimited (CR 100.4), Klasse/Fraktion erlaubt (CR 100.2a–c); Übernahme ins Spiel mit allen Karten', () => {
+        if (typeof STARTER_DECKS === 'undefined') return;
+        assert(STARTER_DECKS.length === 53, `${STARTER_DECKS.length} Starterdecks statt 53`);
+        const norm = n => n.toLowerCase().replace(/[^a-z0-9]/g, ''), byName = {}, KNOWN_MISSING = [];
+        Object.values(CARDS).forEach(c => { if (!c.isToken) (byName[norm(c.name)] = byName[norm(c.name)] || []).push(c); });
+        for (const m of STARTER_DECKS) {
+            const hero = (byName[norm(m.hero)] || []).find(c => c.type === 'Hero'); assert(!!hero, `${m.name}: Held ${m.hero} fehlt`);
+            let n = 0, have = 0;
+            for (const line of m.cards.split('\n')) {
+                const q = parseInt(line, 10), name = line.replace(/^\d+\s+/, ''); n += q;
+                assert(q <= 4 || (byName[norm(name)] || []).some(x => x.unlimited), `${m.name}: ${q}× ${name}`);
+                if (KNOWN_MISSING.includes(name)) continue;
+                const c = (byName[norm(name)] || []).find(x => x.type !== 'Hero' && cardMatchesPlayer(x, hero) && talentReqOk(x, hero));
+                assert(!!c, `${m.name}: ${name} fehlt oder ist für ${m.hero} nicht erlaubt`); have += q;
+            }
+            assert(n === (m.cat === 'class2010' ? 31 : 60), `${m.name}: ${n} Karten`);
+            if (typeof metaDeckBuild === 'function') { const d = metaDeckBuild(m, 'starter'); assert(d && d.hero === hero.id && d.cards.length === have, `${m.name}: übernommen mit ${d && d.cards.length} statt ${have} Karten`); }
+        }
+    });
     test(407, 'Meta- und Raid-/Dungeon-Decks (js/metadecks.js): Held und alle Karten im Spiel, je Deck ≥ 60 Karten, höchstens 4 je Name außer Unlimited (CR 100.4), Klasse/Fraktion/Talent erlaubt (CR 100.2a–c), Sideboard ≤ 15', () => {
         if (typeof META_DECKS === 'undefined') return;
         const norm = n => n.toLowerCase().replace(/[^a-z0-9]/g, ''), byName = {};

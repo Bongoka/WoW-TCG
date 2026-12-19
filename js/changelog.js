@@ -103,6 +103,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-19', [
+            ["Neu: Starterdecks – alle Klassen-Starterdecks (2010, 2011, 2013) und Champion-Decks (Sylvanas, Elderlimb, Hogger, Jaina, Murkdeep) als fertige Decks in der Deck-Übersicht im Ordner „Starterdecks“",
+              "New: starter decks – all class starter decks (2010, 2011, 2013) and champion decks (Sylvanas, Elderlimb, Hogger, Jaina, Murkdeep) as ready-made decks in the deck overview in the folder “Starter decks”"],
             ["Fix: Booster öffnen nach einem Roguelike-Lauf in derselben Sitzung brach mit einem Fehler ab",
               "Fix: opening a booster after a roguelike run in the same session crashed with an error"],
             ["CPU: Decks, die nicht auf Kombos ausgelegt sind (z. B. Bounce-Kontrolle, Quest-Rabatte ohne Payoff), spielen nicht mehr im Combo-Modus; mit einem Combo-Motor im Spiel hält die CPU ihre Fähigkeiten nicht mehr zurück (Feral-Druide spielte zu passiv).",

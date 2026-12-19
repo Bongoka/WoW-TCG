@@ -8822,5 +8822,9 @@ var I18N_EN = {
     "Ziehen: Höhe ändern · Doppelklick: zurücksetzen": "Drag: change height · Double-click: reset",
     "Eine Kopie weniger": "One copy fewer",
     "Eine Kopie mehr": "One copy more",
-    "Held wechseln": "Change hero"
+    "Held wechseln": "Change hero",
+    "Starterdecks": "Starter decks",
+    "Champion-Decks": "Champion decks",
+    "Klassen-Starterdecks {0}": "Class starter decks {0}",
+    "Die fertigen Decks aus den Starter-Produkten. Die Klassen-Starterdecks 2010 sind halbe Decks mit 31 Karten (je Held eines).": "The preconstructed decks from the starter products. The 2010 class starter decks are half decks with 31 cards (one per hero)."
 };
