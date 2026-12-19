@@ -1945,6 +1945,7 @@ var I18N_EN = {
     '📖 Lerne die Regeln': '📖 Learn the rules',
     'Zurück': 'Back',
     'Lautstärke': 'Volume',
+    'Lautstärke': 'Volume',
     'Original-Tutorial von Upper Deck (2006)': 'Original tutorial by Upper Deck (2006)',
     'Das interaktive Flash-Tutorial des echten Spiels: Grundlagen, Helden, Allies, Kampf, Quests … (Englisch)': 'The interactive Flash tutorial of the real game: basics, heroes, allies, combat, quests …',
     '🎓 Tutorial-Match starten (ca. 2 Min.)': '🎓 Start tutorial match (about 2 min)',
