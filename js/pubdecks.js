@@ -193,7 +193,7 @@ function pubLoad(force = false) {
 }
 // Aufruf zählen (eigene Decks nicht; je Deck einmal je Sitzung – der Server zählt je Spieler ohnehin nur einmal)
 function pubView(deck) {
-    if (!deck || !deck.pub || PUB.viewed.has(deck.pid) || pubIsMine(deck.pid)) return;
+    if (!deck || !deck.pub || deck.metaKey || PUB.viewed.has(deck.pid) || pubIsMine(deck.pid)) return;
     PUB.viewed.add(deck.pid);
     pubReq('view', { id: deck.pid, u: pubUid() }).then(r => { if (r.ok && r.j.v != null) deck.views = r.j.v; });
 }
@@ -201,6 +201,7 @@ function pubView(deck) {
 // Rückgabe: das lokale Deck (added = neu übernommen) oder null
 function pubImport(deck) {
     const own = pubOwn()[deck.pid], list = loadCustomDecks();
+    if (deck.metaKey) { const m = list.find(d => d.id === 'custom_meta_' + deck.metaKey); if (m) return { ...m, added: false }; }   // Meta-Deck: das schon übernommene öffnen
     if (own && list.some(d => d.id === own.d)) return { ...list.find(d => d.id === own.d), added: false };   // eigenes Deck: das Original öffnen
     const id = 'custom_pub_' + deck.pid, have = list.find(d => d.id === id);
     if (have) return { ...have, added: false };
@@ -210,13 +211,29 @@ function pubImport(deck) {
     const got = after.find(x => x.id === id);
     return got ? { ...got, added: true } : { ...(after.find(x => !isTourneyDeck(x) && deckSig(x) === deckSig(d)) || d), added: false };   // gleiches Deck schon vorhanden (deckDedup)
 }
+// Solange es kaum öffentliche Decks gibt: die 100 Meta-Decks (js/metadecks.js) als öffentliche Decks von „tcgbrowser“,
+// Aufrufe = Zahl der Decks im Archetyp (Meta-Bericht), Datum = 1. Januar des letzten Jahres (älter als echte Veröffentlichungen)
+let PUB_META = null;
+function pubMetaDecks() {
+    if (PUB_META) return PUB_META;
+    if (typeof META_DECKS === 'undefined' || typeof metaDeckBuild !== 'function' || typeof CARDS === 'undefined') return [];
+    PUB_META = META_DECKS.map((m, i) => {
+        const d = metaDeckBuild(m); if (!d) return null;
+        const y = +String(m.years || '').split(/[–-]/).pop() || 2013;
+        return { id: 'pub_meta_' + m.key, pid: 'meta_' + m.key, metaKey: m.key, name: m.name, by: 'tcgbrowser', hero: d.hero, faction: d.faction, class: d.class,
+            cards: d.cards, views: m.decks | 0, ct: Date.UTC(y, 0, 1) - i, mt: 0, pub: true };
+    }).filter(Boolean);
+    return PUB_META;
+}
+const pubAll = () => [...(PUB.list || []), ...pubMetaDecks()];
+const pubByViews = (a, b) => b.views - a.views || b.ct - a.ct;
 // Ordner für die Deck-Übersicht (features.js openDeckOverview): wie der Meta-Ordner (Filter Klasse/Fraktion/Epoche), Reihenfolge nach PUB.sort
 function pubFolder(onLoad) {
     if (!PUB.list || Date.now() - PUB.t > 30000) pubLoad().then(() => onLoad && onLoad());
-    const own = pubOwn(), all = PUB.list || [];
-    const list = PUB.sort === 'mine' ? all.filter(d => own[d.pid]) : all.slice();
-    list.sort(PUB.sort === 'new' ? (a, b) => b.ct - a.ct : (a, b) => b.views - a.views || b.ct - a.ct);
-    return { key: 'pub', meta: true, pub: true, loading: !PUB.list && !PUB.err, err: !PUB.list && PUB.err, total: all.length,
+    const own = pubOwn(), all = pubAll();
+    const list = PUB.sort === 'mine' ? all.filter(d => own[d.pid]) : PUB.sort === 'new' ? all.filter(d => !d.metaKey) : all.slice();   // „Neu“: nur echte Veröffentlichungen
+    list.sort(PUB.sort === 'new' ? (a, b) => b.ct - a.ct : pubByViews);
+    return { key: 'pub', meta: true, pub: true, loading: !all.length && !PUB.list && !PUB.err, err: !all.length && !PUB.list && PUB.err, total: all.length,
         decks: list.map((d, i) => ({ deck: d, m: { place: i, cls: d.class || '' } })) };
 }
 

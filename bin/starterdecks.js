@@ -26,8 +26,8 @@ for (const c of Object.values(G)) if (!c.isToken) { const k = loose(c.name); (by
 
 // Fremde Schreibweisen der Liste → Name im Spiel (Card Reference)
 const ALIAS = { "Grak'tok": "Grag'tok", "Lu'ka the Wall": "Lu'ka de Wall" };
-// Name im Spiel: Klassen-Starter mit Jahr (2011 und 2013 gibt es dieselben Klassen), Champion-Decks wie der Held
-const DNAME = x => x.cat === 'champion' ? x.name : `${x.name} ${x.cat.slice(5)}`;
+// Name im Spiel: „<Klasse> Starter <Jahr>“ bzw. „<Held> Champion“ (zum Finden per Suche); Fraktion steht auf der Box und im Filter
+const DNAME = x => x.cat === 'champion' ? `${x.name} Champion` : `${x.name.replace(/^(Alliance|Horde) /, '')} Starter ${x.cat.slice(5)}`;
 const fix = n => ALIAS[n] || n;
 let miss = 0;
 const out = [];

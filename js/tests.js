@@ -6832,6 +6832,7 @@ function runRuleTests() {
                 assert(!!c, `${m.name}: ${name} fehlt oder ist für ${m.hero} nicht erlaubt`); have += q;
             }
             assert(n === (m.cat === 'class2010' ? 31 : 60), `${m.name}: ${n} Karten`);
+            assert(m.cat === 'champion' ? / Champion$/.test(m.name) : / Starter 20\d\d$/.test(m.name) && !/Alliance|Horde/.test(m.name), `${m.name}: Name ohne Starter/Champion (Nutzer: zum Finden)`);
             if (typeof metaDeckBuild === 'function') { const d = metaDeckBuild(m, 'starter'); assert(d && d.hero === hero.id && d.cards.length === have, `${m.name}: übernommen mit ${d && d.cards.length} statt ${have} Karten`); }
         }
     });

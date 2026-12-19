@@ -103,6 +103,12 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-19', [
+            ["Deck-Builder: eingebaute Decks (Starter-, Turnier-, Meta-, Raid- & Dungeon-Decks) werden beim Speichern nicht mehr überschrieben – Änderungen landen in einem neuen eigenen Deck",
+              "Deck builder: built-in decks (starter, tournament, meta, raid & dungeon decks) are no longer overwritten when saving – changes go into a new deck of your own"],
+            ["Deck-Übersicht: neben deinen Decks die beliebtesten öffentlichen Decks (nach Aufrufen), „Mehr öffentliche Decks“ führt in den Public-Ordner – dort oben die neuesten öffentlichen Decks; die 100 Meta-Decks stehen jetzt dort als öffentliche Decks von tcgbrowser",
+              "Deck overview: next to your decks the most viewed public decks, “More public decks” opens the public folder – with the newest public decks at the top; the 100 meta decks are now listed there as public decks by tcgbrowser"],
+            ["Deck-Übersicht: neue Filter oben – Meine Decks, Starter, Öffentlich und Mehr (Turnier-Decks und Raid- & Dungeon-Decks, nach Rolle sortiert: Tank, Heiler, DPS, Kontrolle)",
+              "Deck overview: new filters at the top – My Decks, Starter, Public and More (tournament decks and raid & dungeon decks, sorted by role: tank, healer, DPS, control)"],
             ["Neu: Starterdecks – alle Klassen-Starterdecks (2010, 2011, 2013) und Champion-Decks (Sylvanas, Elderlimb, Hogger, Jaina, Murkdeep) als fertige Decks in der Deck-Übersicht im Ordner „Starterdecks“",
               "New: starter decks – all class starter decks (2010, 2011, 2013) and champion decks (Sylvanas, Elderlimb, Hogger, Jaina, Murkdeep) as ready-made decks in the deck overview in the folder “Starter decks”"],
             ["Fix: Booster öffnen nach einem Roguelike-Lauf in derselben Sitzung brach mit einem Fehler ab",

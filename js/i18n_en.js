@@ -8826,5 +8826,16 @@ var I18N_EN = {
     "Starterdecks": "Starter decks",
     "Champion-Decks": "Champion decks",
     "Klassen-Starterdecks {0}": "Class starter decks {0}",
-    "Die fertigen Decks aus den Starter-Produkten. Die Klassen-Starterdecks 2010 sind halbe Decks mit 31 Karten (je Held eines).": "The preconstructed decks from the starter products. The 2010 class starter decks are half decks with 31 cards (one per hero)."
+    "Die fertigen Decks aus den Starter-Produkten. Die Klassen-Starterdecks 2010 sind halbe Decks mit 31 Karten (je Held eines).": "The preconstructed decks from the starter products. The 2010 class starter decks are half decks with 31 cards (one per hero).",
+    "Heiler": "Healer",
+    "Nur deine eigenen Decks": "Only your own decks",
+    "Starterdecks und Champion-Decks": "Starter decks and champion decks",
+    "Von Spielern geteilte Decks": "Decks shared by players",
+    "Turnier-Decks, Meta-Decks, Raid- & Dungeon-Decks und weitere": "Tournament decks, meta decks, raid & dungeon decks and more",
+    "Beliebte öffentliche Decks": "Popular public decks",
+    "Mehr öffentliche Decks": "More public decks",
+    "Neue öffentliche Decks": "New public decks",
+    "Beliebteste öffentliche Decks": "Most viewed public decks",
+    "Noch keine neuen öffentlichen Decks. Im Deck-Builder: „Veröffentlichen“.": "No new public decks yet. In the deck builder: “Publish”.",
+    "Eingebautes Deck bleibt unverändert – gespeichert als neues Deck „{0}“.": "Built-in deck stays unchanged – saved as new deck “{0}”."
 };

@@ -153,7 +153,7 @@ export class Lobby extends DurableObject {
 // ---------------------------------------------------------------- Öffentliche Decks (Public Decks)
 // Spieler stellen Decks aus dem Deck-Builder öffentlich (js/pubdecks.js). Gespeichert wird nur das Nötigste: Name, Ersteller
 // (optional), Held (Karten-ID) und die Karten kompakt als Text "id36*n,…" (Karten-ID zur Basis 36, *n = Anzahl, ohne *n = 1×,
-// nach ID sortiert). Aufrufe zählen je Deck und Nutzerkennung einmal (Tabelle w). Bearbeiten/Zurückziehen nur mit dem
+// nach ID sortiert). Aufrufe zählen je Deck einmal je Nutzerkennung und einmal je IP (Tabelle w, IP nur als Hash "ip:…"). Bearbeiten/Zurückziehen nur mit dem
 // Besitzer-Schlüssel, den das Spiel beim Veröffentlichen zufällig erzeugt – gespeichert ist nur sein SHA-256-Hash.
 //   GET  /pdeck            → {t, d:[[id, name, ersteller, held, karten, aufrufe, erstellt, geändert], …]}
 //   POST /pdeck/pub        {id?, k, nm, cr, h, c}  neu (ohne id) oder aktualisieren → {id}
@@ -217,8 +217,11 @@ export class Decks extends DurableObject {
         const id = Number.isInteger(b.id) && b.id > 0 ? b.id : null, now = Date.now();
         if (op === 'view') {
             if (!id || typeof b.u !== 'string' || !/^[a-z0-9]{8,16}$/.test(b.u)) return out({ err: 'bad' }, 400);
+            // einmal je Deck und Spieler UND je Deck und IP (gespeichert nur als Hash): neue Kennung oder viele Klicks zählen nicht mehr
+            const ih = ip === '?' ? null : 'ip:' + (await pubHash('ip:' + ip));
             const cur = this.sql.exec('INSERT OR IGNORE INTO w (d, u) SELECT id, ? FROM d WHERE id = ?', b.u, id);
-            if (cur.rowsWritten) { this.sql.exec('UPDATE d SET v = v + 1 WHERE id = ?', id); this.listCache = null; }
+            const curIp = cur.rowsWritten && ih ? this.sql.exec('INSERT OR IGNORE INTO w (d, u) SELECT id, ? FROM d WHERE id = ?', ih, id) : null;
+            if (cur.rowsWritten && (!curIp || curIp.rowsWritten)) { this.sql.exec('UPDATE d SET v = v + 1 WHERE id = ?', id); this.listCache = null; }
             const r = this.sql.exec('SELECT v FROM d WHERE id = ?', id).toArray()[0];
             return r ? out({ v: r.v }) : out({ err: 'gone' }, 404);
         }
