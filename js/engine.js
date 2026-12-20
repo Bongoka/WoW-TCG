@@ -968,8 +968,15 @@ function pxSync(s, c, t = pxTypesNow(s)) {
 // Jeder Spieler wählt die Reihenfolge seiner eigenen wartenden Effekte (CR 708.1a): der zuerst gewählte kommt zuerst
 // auf die Kette und löst damit zuletzt auf. Gleiche Effekte (gleiche Quelle, gleiche Schritte) brauchen keine Wahl.
 function addWaitingTriggers(s) {
-    const ap = s.activePlayer;
-    for (const pid of turnOrderFrom(s, ap)) {
+    const ap = s.activePlayer, order = turnOrderFrom(s, ap);
+    // CR 102.2: Ein ausgeschiedener Spieler kontrolliert nichts mehr – seine Auslöser verfallen. Sonst kam ein solcher Auslöser nie auf
+    // die Kette und process() lief endlos (Raid 20.12.2026: Adam Eternum eines gefallenen Raiders "kehrt zu Beginn des nächsten Zuges zurück")
+    const orphan = s.waitTrig.filter(t => !order.includes(t.pid));
+    if (orphan.length) {
+        for (const t of orphan) { const p = getPlayer(s, t.pid); D(s, p && p.out ? 'log' : 'err', `trigger ${t.srcName} dropped: controller P${t.pid} ${p && p.out ? 'is out (CR 102.2)' : 'unknown'}`); }
+        s.waitTrig = s.waitTrig.filter(t => order.includes(t.pid));
+    }
+    for (const pid of order) {
         const mine = s.waitTrig.filter(t => t.pid === pid);
         // Gefragt wird nur ein Mensch und nur, wenn die Reihenfolge das Ergebnis ändern kann (sonst unnötiger Halt) – oder wenn ein
         // Auslöser ihn selbst etwas wählen lässt (Ziel, "may"): die Probe in der Kopie wählt dort wie die KI und sieht nicht, dass
@@ -1095,24 +1102,92 @@ function execStep(s, st) {
 }
 
 // ---------------------------------------------------------------- Hauptschleife
+// Selbstheilung (Nutzer 20.12.2026: "wenn das Spiel nicht weiterläuft, ist das das Schlimmste – viel schlimmer als ein kleiner Fehler"):
+// Läuft die Schleife PROCESS_GUARD Schritte ohne Halt, wird nur das Glied übersprungen, das sich wiederholt (unstickLoop), und es geht
+// weiter – notfalls mit dem nächsten Zugschritt (resumeStalled). Jeder Eingriff: 'err' im Detail-Log und automatische Bug-Meldung.
+const PROCESS_GUARD = 50000, PROCESS_TRACE = 200, PROCESS_FIXES = 8;
 function process(s) {
-    let guard = 0, trace = null;
+    let guard = 0, trace = null, fixes = 0;
     flushBatch(s);   // Schritte, die außerhalb eines Schritts erzeugt wurden (z. B. Tests, Setup)
-    while (!s.gameOver && guard++ < 50000) {
+    while (!s.gameOver) {
+        if (++guard > PROCESS_GUARD) {
+            if (s.real && typeof dlDiff === 'function') dlDiff(s);
+            if (++fixes > PROCESS_FIXES) { unstickLoop(s, ['hard|'], 99); if (s.real && typeof dlDiff === 'function') dlDiff(s); return; }
+            unstickLoop(s, trace, fixes);
+            guard = 0; trace = null; continue;
+        }
         if (s.pending) return;
-        // Kurz vor dem Abbruch die letzten Schritte mitschreiben – die Meldung nennt dann die Ursache der Schleife
-        if (guard > 49960) (trace = trace || []).push(s.queue.length ? (s.queue[0].op + ':' + (s.queue[0].k || s.queue[0].step || '') + (s.queue[0].id ? '#' + s.queue[0].id : '')) : s.win ? 'win:' + (s.win.reason || '') + (s.chain.length ? '/' + chainDesc(s, s.chain[s.chain.length - 1]) : '') : s.waitTrig && s.waitTrig.length ? 'trig:' + (s.waitTrig[0].srcName || '') + '#' + (s.waitTrig[0].srcId || '') : s.battle ? 'battle:' + s.battle.step : 'state');
-        if (s.queue.length) { execStep(s, s.queue.shift()); if (s.real && s.chain.length) noteIntr(s); continue; }
-        if (stateBased(s)) continue;
-        if (s.waitTrig && s.waitTrig.length) { addWaitingTriggers(s); continue; }
-        if (s.win) { if (s.real && typeof dlDiff === 'function') dlDiff(s); if (priorityStep(s)) continue; return; }
-        if (s.chain.length) { s.win = { prio: s.activePlayer, passes: 0 }; continue; }
-        if (s.battle) { const before = s.battle.step; battleStep(s, s.battle.step); if (s.battle && s.battle.step === before && !s.queue.length && !s.pending && !s.win) { endBattle(s, tr('Kampf hing')); } continue; }
+        // Kurz vor dem Abbruch mitschreiben, welcher Zweig läuft – daran erkennt unstickLoop das Glied, das sich wiederholt
+        const rec = guard > PROCESS_GUARD - PROCESS_TRACE ? (trace = trace || []) : null;
+        if (s.queue.length) {
+            const st = s.queue.shift();
+            if (s.unstick && s.unstick.turn === s.turn && s.unstick.q[stepKey(st)]) continue;   // übersprungenes Schleifen-Glied (unstickLoop)
+            if (rec) rec.push('q|' + stepKey(st));
+            execStep(s, st); if (s.real && s.chain.length) noteIntr(s); continue;
+        }
+        if (stateBased(s)) { if (rec) rec.push('sb|' + (s._sbRule || '?')); continue; }
+        if (s.waitTrig && s.waitTrig.length) { if (rec) rec.push('trig|' + (s.waitTrig[0].srcName || '') + '#' + (s.waitTrig[0].srcId || '')); addWaitingTriggers(s); continue; }
+        if (s.win) { if (rec) rec.push('win|' + (s.win.reason || '') + (s.chain.length ? '/' + chainDesc(s, s.chain[s.chain.length - 1]) : '')); if (s.real && typeof dlDiff === 'function') dlDiff(s); if (priorityStep(s)) continue; return; }
+        if (s.chain.length) { if (rec) rec.push('chain|'); s.win = { prio: s.activePlayer, passes: 0 }; continue; }
+        if (s.battle) { if (rec) rec.push('battle|' + s.battle.step); const before = s.battle.step; battleStep(s, s.battle.step); if (s.battle && s.battle.step === before && !s.queue.length && !s.pending && !s.win) { endBattle(s, tr('Kampf hing')); } continue; }
+        if (fixes && resumeStalled(s, 'after loop fix')) continue;                                 // Zugschritt bei der Reparatur verloren: weiter im Zug
         if (s.real && typeof dlDiff === 'function') dlDiff(s);
         return;
     }
     if (s.real && typeof dlDiff === 'function') dlDiff(s);
-    if (guard >= 50000) { D(s, 'err', 'ENGINE LOOP ABORTED (50000 steps): ' + [...new Set(trace || [])].slice(0, 8).join(' | ')); console.error('Engine-Schleife abgebrochen', [...new Set(trace || [])].slice(0, 8).join(' | ')); s.queue = []; s.win = null; }
+}
+function stepKey(st) { return st.op + ':' + (st.k || st.step || '') + (st.id !== undefined ? '#' + st.id : ''); }
+// Schleife lösen: das häufigste Glied der letzten Schritte überspringen. n = wievielte Reparatur in diesem process-Aufruf (ab 5: alles räumen).
+function unstickLoop(s, trace, n) {
+    const cnt = {}; for (const k of trace || []) cnt[k] = (cnt[k] || 0) + 1;
+    const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0] || 'hard|';
+    let kind = top.slice(0, top.indexOf('|')), what = top.slice(top.indexOf('|') + 1), fix;
+    if (n > 4) kind = 'hard';
+    const u = s.unstick && s.unstick.turn === s.turn ? s.unstick : (s.unstick = { turn: s.turn, q: {}, sb: {} });
+    if (kind === 'q') {
+        // Schritt für den Rest des Zuges überspringen (auch einen, der sich abwechselnd mit einem anderen neu einreiht); Zugschritte nur
+        // aus der Warteschlange nehmen – den Zug treibt danach resumeStalled weiter
+        if (!what.startsWith('turn:')) u.q[what] = 1;
+        s.queue = s.queue.filter(st => stepKey(st) !== what); s._batch = [];
+        fix = `skipped step ${what} for this turn`;
+    } else if (kind === 'sb') { u.sb[what] = 1; fix = `state-based rule ${what} off for this turn`; }
+    else if (kind === 'trig') { s.waitTrig = []; fix = 'dropped waiting triggers'; }
+    else if (kind === 'win' && s.chain.length) {
+        const it = s.chain.pop(), w = s.win; fix = `skipped chain link ${chainDesc(s, it)}`;
+        s.win = w && w.reason && w.reason !== 'action' ? { prio: s.activePlayer, passes: 0, reason: w.reason, after: w.after } : null;
+    } else if (kind === 'win' && s.win) { closeWindow(s); fix = 'closed priority window'; }
+    else if (kind === 'chain' && s.chain.length) { fix = `skipped chain link ${chainDesc(s, s.chain.pop())}`; }
+    else if (kind === 'battle' && s.battle) { endBattle(s, tr('Kampf hing')); fix = 'ended combat'; }
+    else {
+        // Alles räumen, nur den Zug weitertreiben: der erste anstehende Zugschritt bleibt, Zustandsregeln ruhen bis Zugende
+        const next = [...s.queue, ...((s.win && s.win.after) || [])].find(st => st.op === 'turn');
+        s.queue = next ? [next] : []; s._batch = []; s.win = null; s.chain = []; s.chainPrep = null; s.waitTrig = []; s.pending = null;
+        if (s.battle) s.battle = null;
+        u.sb['*'] = 1; fix = 'cleared queue, chain and triggers';
+    }
+    const msg = `ENGINE LOOP ABORTED (${PROCESS_GUARD} steps): ${[...new Set(trace || [])].slice(0, 8).join(' | ')} -> ${fix}`;
+    D(s, 'err', msg); console.error('Engine-Schleife abgebrochen', msg);
+    if (s.real && typeof dlAutoBug === 'function') dlAutoBug(s, 'engloop:' + top, 'AUTO: ' + msg + ` (turn ${s.turn}, phase ${s.phase})`);
+}
+// Partie steht still: nichts in Warteschlange, Kette, Fenster oder Kampf, keine offene Frage – aber nicht in der Aktionsphase. Kommt im
+// regulären Ablauf nie vor (jeder Zugschritt reiht den nächsten ein); dann mit dem nächsten Zugschritt weiter. true = angestoßen.
+function resumeStalled(s, why) {
+    if (s.gameOver || s.pending || s.queue.length || s.win || s.chain.length || s.battle || (s.waitTrig && s.waitTrig.length) || s.phase === 'main') return false;
+    const step = s.phase === 'start' ? 'draw' : s.phase === 'end' ? 'wrapUp' : 'main';
+    const msg = `GAME STALLED in phase ${s.phase} of turn ${s.turn} (${why}) -> continuing with turn step ${step}`;
+    D(s, 'err', msg);
+    if (s.real && typeof dlAutoBug === 'function') dlAutoBug(s, 'stall:' + s.phase, 'AUTO: ' + msg);
+    s.queue.push({ op: 'turn', step });
+    return true;
+}
+// Zug zwangsweise beenden (CPU kann ihn regulär nicht beenden und hat keine Aktion mehr): Rest des Zuges verwerfen, End-Phase
+function forceEndTurn(s, why) {
+    if (s.gameOver) return;
+    const msg = `FORCED END OF TURN ${s.turn} for P${s.activePlayer} (${why})`;
+    D(s, 'err', msg);
+    if (s.real && typeof dlAutoBug === 'function') dlAutoBug(s, 'forceEnd:' + why, 'AUTO: ' + msg);
+    s.queue = []; s._batch = []; s.win = null; s.chain = []; s.chainPrep = null; s.pending = null; s.battle = null; s.waitTrig = [];
+    s.phase = 'end'; s.queue.push({ op: 'turn', step: 'endPhase' });
 }
 function isIdle(s) { return !s.gameOver && !s.pending && !s.queue.length && !s.win && !s.chain.length && !s.battle && s.phase === 'main'; }
 
@@ -1130,18 +1205,22 @@ const HERO_SAVE = [];   // (s, p) => true: "If your hero would be destroyed, …
 const FATAL_ASK = [], FATAL_DEST = [];   // Ersatzeffekte für "would be destroyed by fatal damage" (Amaxi the Cruel): ASK fragt vorher (true = Frage gestellt), DEST liefert 'removed'
 function stateBased(s) {
     let changed = false;
-    for (const p of allPl(s)) {
+    // Regeln, die eine Endlosschleife verursacht haben, ruhen bis Zugende (unstickLoop); s._sbRule nennt die Regel, die zuletzt gegriffen hat
+    const off = s.unstick && s.unstick.turn === s.turn ? s.unstick.sb : null, on = r => !off || !(off[r] || off['*']);
+    if (on('fatal')) for (const p of allPl(s)) {
         // Gift of Nature (Set 7): "Allies you control can't be destroyed by fatal damage" (zerstört am Zugende, siehe FX[5040])
         const gon = unattachedOngoing(p, 5040).length > 0;
         const dead = gon ? [] : readScope(s, () => p.allies.filter(a => (a.damage || 0) >= hpOf(s, a) && !isIndestructible(s, a) && !(FX[a.id] && FX[a.id].noFatal && active(s, a))));   // Zorus (Set illidan)
         // "If an opposing ally would be destroyed by fatal damage, you may remove it from the game instead" (Amaxi the Cruel, cardfx21.js): erst wählen, dann ersetzen
-        for (const a of dead) for (const f of FATAL_ASK) if (f(s, a)) { flushBatch(s); return true; }
+        for (const a of dead) for (const f of FATAL_ASK) if (f(s, a)) { flushBatch(s); s._sbRule = 'fatal'; return true; }
         for (const a of dead) { const rfg = FATAL_DEST.some(f => f(s, a) === 'removed'); delete a.fatal21;
             if (rfg) { L(s, tr`${a.name} wird aus dem Spiel entfernt.`, "log-hit", p.id); leavePlay(s, a, 'removed', { destroyed: false, cause: 'damage' }); changed = true; continue; }
             L(s, tr`💀 ${a.name}`, "log-hit", p.id); addValue(s, a.lastHitBy, 'kills', 1, 2 + (a.cost || 0), p.id); leavePlay(s, a, 'graveyard', { destroyed: true, cause: 'damage' }); changed = true; }
     }
-    for (const p of allPl(s)) for (const o of [...(p.ongoing || [])]) if (o.attachedTo && RES_ATTACH_IDS.has(o.id) && !allPl(s).some(q => q.resources.some(r => r.card && r.card.uid === o.attachedTo))) { leavePlay(s, o, 'graveyard', { cause: 'hostLeft' }); changed = true; }
-    if (changed) { flushBatch(s); return true; }
+    if (changed) { flushBatch(s); s._sbRule = 'fatal'; return true; }
+    if (on('resAttach')) for (const p of allPl(s)) for (const o of [...(p.ongoing || [])]) if (o.attachedTo && RES_ATTACH_IDS.has(o.id) && !allPl(s).some(q => q.resources.some(r => r.card && r.card.uid === o.attachedTo))) { leavePlay(s, o, 'graveyard', { cause: 'hostLeft' }); changed = true; }
+    if (changed) { flushBatch(s); s._sbRule = 'resAttach'; return true; }
+    if (on('hero')) {
     // Held zerstört oder "decked" (aus leerem Deck ziehen müssen, CR 410.6b) – beide gleichzeitig: Unentschieden (CR 102.1a)
     // Reincarnation (Set 6): "If your hero would be destroyed, remove this ability from the game and remove all but 14 damage from your hero instead."
     // Beide Prüfungen in einem Nur-Lese-Durchgang; nach einer Reincarnation (Zustand geändert) neu prüfen
@@ -1154,30 +1233,32 @@ function stateBased(s) {
     for (const p of hc.fatal) if (p.hero.damage >= hpOf(s, p.hero) && HERO_SAVE.some(f => f(s, p))) reinc = true;   // Crystalline Brimstone Ring (Set Aftermath)
     if (reinc) hc = heroCheck();
     const heroDead = hc.dead;
+    s._sbRule = 'hero';
     if (s.pids && heroDead.length) { for (const p of heroDead) eliminate(s, p.id, p.decked ? 'DECKOUT' : tr`${p.hero.name} ist gefallen.`); return true; }
     if (heroDead.length === 2) { s.gameOver = true; s.winner = null; L(s, tr('Unentschieden!')); return true; }
     if (heroDead.length === 1) { const p = heroDead[0]; lose(s, p.id, p.decked ? 'DECKOUT' : tr`${p.hero.name} ist gefallen.`); return true; }
-    for (const f of STATE_FIX) if (f(s)) { flushBatch(s); return true; }                   // Set drums: "while … remains under your control" (Brelnor)
+    }
+    for (let i = 0; i < STATE_FIX.length; i++) if (on('fix' + i) && STATE_FIX[i](s)) { flushBatch(s); s._sbRule = 'fix' + i; return true; }   // Set drums: "while … remains under your control" (Brelnor)
     // CR 410.6f: Zähler auf verdeckten Ressourcen entfernen (betrifft hier nur Locations mit capture counters)
     for (const p of allPl(s)) for (const r of p.resources) if (!r.faceUp && r.card && r.card.type === 'Location' && r.card.counters && Object.keys(r.card.counters).length) r.card.counters = {};
     // "You can control any number of locations" (Magnificent Flying Carpet): LOC_ANY
     // CR 410.6g: mehr als eine offene Location – eine behalten, die übrigen verdeckt umdrehen
-    for (const p of turnOrder(s).map(i => getPlayer(s, i))) {
+    if (on('loc')) for (const p of turnOrder(s).map(i => getPlayer(s, i))) {
         const ls = locsOf(p);
         if (ls.length > 1 && !LOC_ANY.some(f => f(s, p))) {
             ask(s, { pid: p.id, prompt: tr('Du darfst nur eine offene Location haben: Welche bleibt offen?'), src: 'Location',
                 opts: ls.map(r => ({ label: r.card.name, v: r.card.uid, ai: (r.card.joinedTurn || 0) + Object.values(r.card.counters || {}).reduce((a, b) => a + b, 0) })), k: 'E:keepLocation', a: { pid: p.id } });
-            flushBatch(s); return true;
+            flushBatch(s); s._sbRule = 'loc'; return true;
         }
     }
     // Unique + Tag-Limits (Pet(1), Totem-Tags, Ausrüstungsplätze)
-    for (const p of turnOrder(s).map(i => getPlayer(s, i))) {   // Zugspieler repariert zuerst (CR 414.2)
+    if (on('limit')) for (const p of turnOrder(s).map(i => getPlayer(s, i))) {   // Zugspieler repariert zuerst (CR 414.2)
         const v = findLimitViolation(s, p);
         if (v) {
             // limit: Regeltext + wie viele bleiben dürfen – die Oberfläche fragt „Welche Karte willst du behalten?“ (CR 414.3b: "You choose which one to keep")
             ask(s, { pid: p.id, prompt: tr`${v.label}: Wähle, welche Karte zerstört wird.`, src: v.label, destroy: true, limit: { rule: limitRule(v), keep: v.keep },
                 opts: v.cards.map(c => ({ label: c.name, v: c.uid, ai: -(c.joinedTurn || 0) - cardValue(s, c) })), k: 'E:limitDestroy', a: {} });
-            flushBatch(s); return true;
+            flushBatch(s); s._sbRule = 'limit'; return true;
         }
     }
     return false;

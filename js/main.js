@@ -628,25 +628,75 @@ function foesIdle(s, pid, act) {
         return foePids(c, pid).every(f => !getPriorityActions(c, f).length);
     } catch (e) { return false; }
 }
+// Wachhund (Nutzer 20.12.2026: "wenn das Spiel nicht weiterläuft, ist das das Schlimmste"): ändert sich die Partie WATCHDOG_MS lang nicht,
+// obwohl kein Mensch gefragt ist (CPU denkt nicht mehr, Worker antwortet nie, Animation endet nie, niemand treibt den Zug), wird sie
+// angestoßen: CPU-Lauf neu starten, offene CPU-Frage passen, stehenden Zug fortsetzen; beim zweiten Mal im selben Zug den CPU-Zug beenden.
+// Jeder Eingriff: 'err' im Detail-Log und automatische Bug-Meldung (gamelog.js dlAutoBug). Prüft alle 5 s ohne Neuzeichnen (CLAUDE.md Regel 5).
+const WATCHDOG_MS = 30000, WATCHDOG = { gen: 0, sig: '', t: 0, kickTurn: -1, kickSig: '' };
+function watchdogSig(s) {
+    return [s.turn, s.activePlayer, s.phase, s.queue.length, s.chain.length, s.win ? s.win.prio + ':' + s.win.passes : '', s.pending ? s.pending.kind + ':' + (s.pending.pid || s.pending.who) : '',
+        s.battle ? s.battle.step : '', allPl(s).map(p => [p.hand.length, p.deck.length, p.graveyard.length, p.hero.damage, p.allies.length, p.resources.length, p.resources.filter(r => r.exhausted).length].join('.')).join(',')].join('|');
+}
+// Wartet die Partie zu Recht auf einen Menschen (oder ist sie gar nicht sichtbar)? Dann zählt die Zeit nicht.
+function watchdogHumanWait(s) {
+    if (s.online || s.gameOver || (typeof document !== 'undefined' && document.hidden)) return true;
+    if (typeof mmGamePaused === 'function' && mmGamePaused()) return true;
+    if (typeof TUT !== 'undefined' && TUT.active) return true;
+    if (HOTSEAT.open || UI.modalWait) return true;
+    const mull = document.getElementById('hs-mulligan'); if (mull && mull.style.display && mull.style.display !== 'none') return true;
+    if (s.pending) return s.pending.kind !== 'think' && isHuman(s, s.pending.pid);
+    return isIdle(s) && isHuman(s, s.activePlayer);
+}
+function watchdogTick() {
+    const s = typeof G !== 'undefined' ? G : null, now = Date.now();
+    if (!s || !s.real || watchdogHumanWait(s)) { WATCHDOG.sig = ''; WATCHDOG.t = now; return; }
+    const sig = watchdogSig(s);
+    if (sig !== WATCHDOG.sig) { WATCHDOG.sig = sig; WATCHDOG.t = now; return; }
+    if (now - WATCHDOG.t >= WATCHDOG_MS) { WATCHDOG.t = now; watchdogKick(s, sig); }
+}
+function watchdogKick(s, sig) {
+    const d = s.pending, again = WATCHDOG.kickTurn === s.turn && WATCHDOG.kickSig === sig;
+    const what = `turn ${s.turn}, P${s.activePlayer}, phase ${s.phase}, pending ${d ? d.kind + ' P' + (d.pid || d.who) : '-'}, queue ${s.queue.length}, chain ${s.chain.length}, cpu loop ${_cpuRunning ? 'running' : 'idle'}`;
+    if (typeof dlAutoBug === 'function') dlAutoBug(s, 'watchdog:' + s.phase + (again ? ':again' : ''), `AUTO: WATCHDOG – no progress for ${WATCHDOG_MS / 1000} s (${what})${again ? ' – second time this turn: ending the turn' : ' – restarting the CPU'}`);
+    if (typeof dlog === 'function') dlog(s, 'err', `WATCHDOG: no progress for ${WATCHDOG_MS / 1000} s (${what})`);
+    WATCHDOG.kickTurn = s.turn; WATCHDOG.kickSig = sig;
+    // Alten CPU-Lauf abhängen (er hört bei der nächsten Gelegenheit auf, gen) und Hintergrund-Rechnung verwerfen
+    WATCHDOG.gen++; _cpuRunning = false; CPU_THINK.busy = null; UI.busy = false; UI.flipWait = null; CPU_SKIP.on = false;
+    if (CPU_WORKER.w) { try { CPU_WORKER.w.terminate(); } catch (e) {} CPU_WORKER.w = null; }
+    CPU_WORKER.wait.clear();
+    try {
+        if (d && d.kind === 'think') { s.pending = null; if (respondDecide(s, d.who, [], false)) process(s); }          // Antwort-Vorausschau kam nie: passen
+        else if (d && !isHuman(s, d.pid)) { s.pending = null; if (d.kind === 'priority') passPriority(s); else s.queue.unshift({ op: 'call', k: d.k, a: d.a, v: aiPick(s, d) }); process(s); }
+        if (!s.pending && !isIdle(s)) { process(s); if (!s.pending && !isIdle(s) && resumeStalled(s, 'watchdog')) process(s); }
+        if (again && isIdle(s) && !isHuman(s, s.activePlayer)) { forceEndTurn(s, 'watchdog'); process(s); }
+    } catch (e) { console.error('Wachhund-Fehler:', e); }
+    updateCpuStatus(false); render(); playEventAnimations();
+    setTimeout(driveCpu, 30);
+}
+setInterval(watchdogTick, 5000);
 // CPU steuern: läuft, solange die CPU am Zug ist und keine Entscheidung des Menschen offen ist
 let _cpuRunning = false;
 async function driveCpu() {
     if (_cpuRunning || !G || G.gameOver || (G.online && !netCpuHere())) return;            // online: CPU-Plätze steuert nur der Host (nach allen Starthänden)
     _cpuRunning = true;
-    let steps = 0, announced = false, turnOf = null, rush = false;
-    const game = G;
+    let steps = 0, announced = false, turnOf = null, rush = false, fails = 0;
+    const game = G, gen = WATCHDOG.gen;                                    // gen: hat der Wachhund die CPU neu gestartet, hört dieser Lauf auf
     try {
-        while (!G.gameOver && G === game) {
+        while (!G.gameOver && G === game && gen === WATCHDOG.gen) {
             await menuPauseGate();
-            if (G.gameOver || G !== game) break;
+            if (G.gameOver || G !== game || gen !== WATCHDOG.gen) break;
             if (UI.flipWait) await UI.flipWait;                       // Flip eines Helden erst ganz zeigen (heroFlipAnim)
             if (UI.modalWait) await UI.modalWait;                     // Auswertungsfenster (Barak: ui.js barakFx) erst bestätigen
             if (G.pending && G.pending.kind === 'think') { await cpuThink(); continue; }   // Antwort einer CPU im Hintergrund (cpuThink)
             if (G.pending) break;                                     // Mensch muss entscheiden
-            if (!isIdle(G)) { process(G); render(); if (G.pending || !isIdle(G)) break; }
+            if (!isIdle(G)) {
+                process(G);
+                if (!G.pending && !isIdle(G) && resumeStalled(G, 'driveCpu')) process(G);   // Partie stand still (engine.js resumeStalled)
+                render(); if (G.pending || !isIdle(G)) break;
+            }
             const pid = G.activePlayer;                               // CPU gegen CPU: beide Seiten, sonst nur Spieler 2
             if (isHuman(G, pid)) break;
-            if (turnOf !== G.turn) { turnOf = G.turn; steps = 0; announced = false; rush = false; }
+            if (turnOf !== G.turn) { turnOf = G.turn; steps = 0; announced = false; rush = false; fails = 0; }
             if (!announced) { announced = true; CPU_SKIP.on = false; showTurnBanner(G.raid ? tr`${getPlayer(G, pid).hero.name} ist am Zug!` : G.spectate ? tr`Spieler ${pid} ist am Zug!` : tr("CPU ist am Zug!")); UI.busy = true; render(); await cpuSleep(700); if (pid === 2) cpuSay('turn', 0.35); }
             updateCpuStatus(true, tr("CPU analysiert..."));
             // Keine künstliche Denkpause mehr: die echte Rechenzeit zählt. Rechnet die CPU länger (ab 0,9 s), zeigt sie die Denk-Sprechblase;
@@ -661,7 +711,7 @@ async function driveCpu() {
                 : steps < 25 ? await cpuDecide(G, pid, cpuDifficulty()) : null;
             clearTimeout(bubble); longT.forEach(clearTimeout);
             if (!rush) { const left = (steps > 0 ? CPU_MIN_THINK : 250) - (performance.now() - tThink); if (left > 0) await cpuSleep(left); }
-            if (G !== g0 || G.gameOver) break;                                              // inzwischen neues Spiel / Spiel vorbei
+            if (G !== g0 || G.gameOver || gen !== WATCHDOG.gen) break;                      // inzwischen neues Spiel / Spiel vorbei / Wachhund
             if (!dec || !dec.action) {
                 updateCpuStatus(true, tr("CPU beendet Zug."));
                 if (typeof dlog === 'function') dlog(G, 'ai', `CPU P${pid} ends turn (${steps >= 25 ? 'step limit 25' : 'no action better than passing'})${dec && dec.alts ? '\n' + dec.alts.map(a => `      ${a.s.toFixed(2).padStart(9)} (now ${a.now.toFixed(2)})  ${DL_EN(a.d)}`).join('\n') : ''}`, { pid });
@@ -670,7 +720,7 @@ async function driveCpu() {
                     // Zugende abgelehnt (Pflichtangriff, CR 600.2): sonst fragte die CPU endlos neu und das Spiel hing
                     const forced = getAttackActions(G, pid)[0];
                     if (forced) { await flashArrow(forced.attackerUid, forced.defenderUid); await animateAttack(forced.attackerUid, forced.defenderUid); applyAction(G, forced, false, pid); }
-                    else { console.error('CPU kann den Zug nicht beenden', validateAction(G, { type: 'END_TURN' }, pid)); render(); break; }
+                    else { console.error('CPU kann den Zug nicht beenden', validateAction(G, { type: 'END_TURN' }, pid)); forceEndTurn(G, 'CPU cannot end turn: ' + validateAction(G, { type: 'END_TURN' }, pid)); process(G); }   // nie hängen bleiben
                 }
                 render(); playEventAnimations();
                 if (G.activePlayer === 1 && isIdle(G) && isHuman(G, 1)) showTurnBanner(tr("Dein Zug!"));
@@ -692,7 +742,8 @@ async function driveCpu() {
             else if (dec.action.type === 'ATTACK') { await flashArrow(dec.action.attackerUid, dec.action.defenderUid); await animateAttack(dec.action.attackerUid, dec.action.defenderUid); }
             rush = quick;
             const dmgBefore = G.p2.hero.damage;
-            applyAction(G, dec.action, false, pid);
+            // Aktion wirkt nicht (abgelehnt): ignorieren; nach drei Fehlschlägen im Zug beendet die CPU ihn (sonst bis zu 25 Denkrunden)
+            if (!applyAction(G, dec.action, false, pid) && ++fails >= 3) { if (typeof dlog === 'function') dlog(G, 'err', `CPU P${pid}: ${fails} rejected actions this turn – ending turn`, { pid }); steps = 25; }
             steps++;
             render();
             if (show) { await landShowcase(show, played.uid); if ((played.cost || 0) >= 7) screenShake(1.2); }
@@ -703,6 +754,7 @@ async function driveCpu() {
     } catch (e) {
         console.error("CPU-Fehler:", e);
     } finally {
+        if (gen !== WATCHDOG.gen) return;                                                    // der Wachhund hat inzwischen neu gestartet: nichts zurücksetzen
         UI.busy = false;
         updateCpuStatus(false);
         _cpuRunning = false;

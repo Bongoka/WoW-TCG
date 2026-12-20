@@ -103,6 +103,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-20', [
+            ["Das Spiel bleibt nicht mehr hängen: Läuft etwas endlos oder passiert lange nichts, obwohl niemand gefragt ist, überspringt das Spiel den fehlerhaften Teil, macht weiter und meldet den Vorfall automatisch. Raid: Adam Eternum eines ausgeschiedenen Spielers kehrt nicht mehr zurück (ließ das Spiel hängen).",
+              "The game no longer gets stuck: if something loops forever or nothing happens for a long time while nobody is being asked, the game skips the faulty part, carries on and reports the incident automatically. Raid: Adam Eternum of an eliminated player no longer returns (it froze the game)."],
             ["CPU denkt nie mehr minutenlang: höchstens etwa 9 Sekunden je Zug und 3,5 Sekunden je Entscheidung (vor allem Combo-Decks wie Holy Combo brauchten auf dem Tablet Minuten); danach spielt sie den Rest des Zuges schneller. Dauert es länger, zeigt eine Denk-Sprechblase, dass sie rechnet. Das Spiel friert dabei nicht mehr ein (die ausgespielte Karte blieb sonst in der Mitte stehen)",
               "The CPU never thinks for minutes any more: at most about 9 seconds per turn and 3.5 seconds per decision (combo decks like Holy Combo took minutes on tablets); after that it plays the rest of the turn faster. If it takes longer, a thinking bubble shows it is working. The game no longer freezes meanwhile (the played card used to stay stuck in the middle)"],
         ]],

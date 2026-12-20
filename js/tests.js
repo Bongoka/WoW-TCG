@@ -4564,6 +4564,38 @@ function runRuleTests() {
         q(s, { op: 'call', k: 'E:inspire', a: { pid: 1, done: [] } }); process(s); autoResolve(s);
         assert(!mine.exhausted && !mate.exhausted && boss.exhausted, `Inspire: eigener ${!mine.exhausted}, Mitspieler ${!mate.exhausted}, Boss ${!boss.exhausted}`);
     });
+    test(439, 'Raid (Log 20.12.2026, Spieler hing am Zugbeginn): Adam Eternum eines Raiders, der danach ausscheidet, kehrt nicht zurück – der wartende Auslöser verfällt mit seinem Spieler (CR 102.2), statt die Engine endlos laufen zu lassen', () => {
+        const s = raid(3), adam = put(s, 3, 10092);
+        FX[10092].powers[0].resolve(s, { src: adam.uid, pl: 3 });
+        assert(P(s, 3).removed.includes(adam), 'Adam nicht entfernt');
+        eliminate(s, 3); process(s); autoResolve(s);
+        advanceTurn(s, true); autoResolve(s);
+        assert(!(s.waitTrig || []).length, 'Auslöser des ausgeschiedenen Spielers wartet noch');
+        assert(s.phase === 'main' && !s.gameOver, 'Zug läuft nicht weiter: Phase ' + s.phase);
+        assert(!allPl(s).some(p => p.allies.includes(adam)), 'Adam kehrte trotz ausgeschiedenem Besitzer zurück');
+    });
+    test(440, 'Selbstheilung (Nutzer 20.12.2026: hängendes Spiel ist schlimmer als ein kleiner Fehler): eine Endlosschleife überspringt nur das Glied, das sich wiederholt, und die Partie läuft weiter – Schritt, der sich selbst neu einreiht; Zustandsregel, die immer greift; stehender Zug (resumeStalled); erzwungenes Zugende', () => {
+        const mk = () => { const d1 = deck('alliance_mage'), d2 = deck('horde_warrior'); const s = newGameState(d1.hero, d1.cards, d2.hero, d2.cards); s.humans = []; s.turn = 3; s.activePlayer = 1; s.lastTurnOf = { 1: 3, 2: 2 }; s.phase = 'main'; return s; };
+        const ce0 = console.error; let loops = 0; console.error = (...m) => { if (/Engine-Schleife/.test(String(m[0]))) loops++; else ce0(...m); };
+        EK.loop440 = s => q(s, { op: 'call', k: 'E:loop440' });
+        try {
+            // a) ein Schritt reiht sich endlos selbst neu ein (zu Beginn der End-Phase)
+            let s = mk(); s.phase = 'end'; s.queue.push({ op: 'call', k: 'E:loop440' }, { op: 'turn', step: 'endPhase' });
+            process(s); autoResolve(s);
+            assert(loops >= 1 && s.activePlayer === 2 && s.phase === 'main' && !s.gameOver, `a) Zug läuft nicht weiter: P${s.activePlayer} ${s.phase}, Schleifen ${loops}`);
+            // b) eine Zustandsregel meldet immer "geändert" (nur in diesem Zug)
+            loops = 0; s = mk(); const T = s.turn; STATE_FIX.push(x => x.turn === T);
+            try { s.phase = 'end'; s.queue.push({ op: 'turn', step: 'endPhase' }); process(s); autoResolve(s); } finally { STATE_FIX.pop(); }
+            assert(loops >= 1 && s.turn > T && s.phase === 'main' && !s.gameOver, `b) Zug läuft nicht weiter: Zug ${s.turn} ${s.phase}, Schleifen ${loops}`);
+            // c) Zug steht still: nichts eingereiht, aber noch im Zugbeginn – resumeStalled stößt an; in der Aktionsphase nicht
+            s = mk(); assert(!resumeStalled(s, 'test'), 'c) Aktionsphase als Stillstand erkannt');
+            s.phase = 'start'; assert(resumeStalled(s, 'test'), 'c) Stillstand nicht erkannt'); process(s); autoResolve(s);
+            assert(s.phase === 'main' && s.activePlayer === 1, `c) nicht weiter: P${s.activePlayer} ${s.phase}`);
+            // d) Zug zwangsweise beenden (CPU kann ihn nicht beenden): nächster Spieler ist dran
+            s = mk(); forceEndTurn(s, 'test'); process(s); autoResolve(s);
+            assert(s.activePlayer === 2 && s.phase === 'main', `d) kein Zugwechsel: P${s.activePlayer} ${s.phase}`);
+        } finally { console.error = ce0; delete EK.loop440; }
+    });
     // Molten Core: Raid mit n Raidern, nach raidBegin (Raider 1 am Zug)
     const mcRaid = (n = 2) => {
         const ds = ['alliance_hunter', 'alliance_mage', 'alliance_priest'].map(deck).slice(0, n);
