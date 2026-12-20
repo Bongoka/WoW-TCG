@@ -96,11 +96,17 @@ const idx = ['// Erzeugt von bin/cfdeploy.js (Cloudflare-Upload): keine Extended
     'const IMG_HR = {', ...Object.entries(hr).map(([d, v]) => `    ${JSON.stringify(d)}: ${JSON.stringify(v)},`), '};',
     'const IMG_HR_BASE = "hr/";', `const IMG_V = "${IMG_V}";`, ''].join('\n');
 fs.writeFileSync(path.join(OUT, 'js/imgindex.js'), idx); n++;
+// Eigene Version für den neu erzeugten Bildindex (Prüfsumme statt der Nummer aus index.html): JS liegt ein Jahr im Browser-Cache (Schritt 4),
+// ein neuer Index bei gleicher Spielversion käme sonst nie an. index.html ist ein Hardlink – erst lösen, dann schreiben (Original bleibt)
+{ const hv = require('crypto').createHash('md5').update(idx).digest('hex').slice(0, 10), ih = path.join(OUT, 'index.html');
+  const html = fs.readFileSync(ih, 'utf8').replace(/(src="js\/imgindex\.js)(\?v=[^"]*)?"/, `$1?v=${hv}"`);
+  fs.unlinkSync(ih); fs.writeFileSync(ih, html); }
 // 3b. Fehlende Dateien: echte 404 statt index.html mit Status 200 (Pages nimmt ohne 404.html die Startseite als Ersatz;
 //     das Spiel hielt sie für ein Bild, der Browser behielt sie 30 Tage – siehe IMG_V)
 fs.writeFileSync(path.join(OUT, '404.html'), '<!DOCTYPE html><meta charset="utf-8"><title>404</title>Not found\n'); n++;
-// 4. Cache: Bilder/Töne 30 Tage, JS/CSS haben ?v= in index.html; index.html prüft Cloudflare ohnehin jedes Mal
-fs.writeFileSync(path.join(OUT, '_headers'), ['/cards/*', '/backgrounds/*', '/booster/*', '/icons/*', '/sounds/*', '/music/*',
+// 4. Cache: Bilder/Töne 30 Tage; JS/CSS ein Jahr unverändert (jede Adresse trägt ?v= aus index.html bzw. main.js loadJsFile/Worker –
+//    ohne das fragte der Browser bei jedem Start alle ~120 Dateien neu an); index.html prüft Cloudflare ohnehin jedes Mal
+fs.writeFileSync(path.join(OUT, '_headers'), ['/js/*', '/css/*'].map(p => `${p}\n  Cache-Control: public, max-age=31536000, immutable`).join('\n') + '\n' + ['/cards/*', '/backgrounds/*', '/booster/*', '/icons/*', '/sounds/*', '/music/*',
     '/Tokens/*', '/Tokens%20small/*', '/WoW%20Icon%20Pack/*', '/Class%20Icons/*', '/Bottom%20Icons/*']
     .map(p => `${p}\n  Cache-Control: public, max-age=2592000`).join('\n') + '\n'); n++;
 if (extra.length) console.log('Zusatzbilder:', extra.join('; '));

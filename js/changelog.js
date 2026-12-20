@@ -103,6 +103,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-20', [
+            ["Schnellerer Start, vor allem auf dem Tablet: Hauptmenü und „Meine Decks“ erscheinen sofort statt nach langem Standbild (Decklisten wurden bei jedem Öffnen neu gegen alle Karten abgeglichen). Roguelike, Neuigkeiten, Tests und die Coach-Daten laden erst, wenn man sie öffnet; die Deck-Übersicht baut sich stückweise auf.",
+              "Faster startup, especially on tablets: the main menu and \"My Decks\" now appear right away instead of after a long freeze (deck lists were re-matched against every card each time). Roguelike, What's new, tests and coach data load only when you open them; the deck overview builds up piece by piece."],
             ["Regeln: „Allies you control have +1 ATK this turn“ (Rally the Troops, Rayder, Heroic Strike und weitere) gilt jetzt auch für Allies und Waffen, die erst später in diesem Zug ins Spiel kommen (CR 714.3e).",
               "Rules: \"Allies you control have +1 ATK this turn\" (Rally the Troops, Rayder, Heroic Strike and more) now also applies to allies and weapons that enter play later that turn (CR 714.3e)."],
             ["Regeln: „Wenn zerstört“-Effekte (Vexra Darkfall, Arnold Flem, Masten Everspirit …) kommen jetzt auf die Kette und lassen sich beantworten.",

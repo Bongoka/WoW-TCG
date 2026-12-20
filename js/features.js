@@ -788,7 +788,8 @@ function dbAfterRows(box, n, hero) {
     if (n < 60 && new Set(cards).size >= 10 && hero && typeof autoFillDeck === 'function') {
         const b = document.createElement('button'); b.className = 'db-autofill'; b.textContent = tr`Auto-Fill (${60 - n} Karten)`;
         b.title = tr('Ergänzt passende Karten bis 60 – nach Manakurve, deinen Karten und Klassen-Staples, Quests zuletzt');
-        b.onclick = () => {
+        b.onclick = async () => {
+            if (typeof coachLoad === 'function') { b.disabled = true; await coachLoad(hero.class); b.disabled = false; }   // Klassen-Daten erst jetzt (js/coach/)
             const r = autoFillDeck(hero.id, currentDeckBuilder.cards);
             if (!r.add.length) { dbFlash(tr('Keine passenden Karten gefunden.')); return; }
             currentDeckBuilder.cards.push(...r.add);
@@ -1368,15 +1369,22 @@ const DB_SET_CODES = { 'darkmoon faire': 29, 'winter veil': 28, 'feast of winter
 // coll: Sammlung – Helden sind Karten wie alle anderen, keine Obergrenze von 4 Kopien, keine Prüfung gegen den Helden
 // Namensindex einmal je Kartenstand (vorher bei jedem Aufruf neu: beim Start und in der Deck-Übersicht hunderte Turnier-/Meta-Listen
 // × alle Karten – auf dem Tablet über 10 s Standbild)
+// Kommen Karten dazu (Roguelike lädt nach), wird neu sortiert, normalisierte Namen bleiben gemerkt (dbNorm ist der teure Teil)
 let DB_NAME_IDX = null;
+const DB_NORM_PLAIN = /^[a-z0-9'!?,:-]+(?: [a-z0-9'!?,:-]+)*$/;                     // schon normal: dbNorm änderte nichts (schneller Weg)
 function dbNameIndex() {
+    if (DB_NAME_IDX && DB_NAME_IDX.ok) return DB_NAME_IDX.map;                          // in dieser Aufgabe schon geprüft (Deck-Übersicht: ~200 Listen)
     const keys = Object.keys(CARDS);
-    if (DB_NAME_IDX && DB_NAME_IDX.n === keys.length) return DB_NAME_IDX.map;
-    const map = {};
-    for (const k of keys) { const c = CARDS[k]; if (c.isToken) continue; const nk = dbNorm(c.name); (map[nk] = map[nk] || []).push(c); }
-    DB_NAME_IDX = { n: keys.length, map };
+    if (DB_NAME_IDX && DB_NAME_IDX.n === keys.length) { dbNameOk(); return DB_NAME_IDX.map; }
+    const memo = DB_NAME_IDX ? DB_NAME_IDX.memo : new Map(), map = {};
+    for (const k of keys) { const c = CARDS[k]; if (c.isToken) continue;
+        let nk = memo.get(c.name);
+        if (nk === undefined) { const l = c.name.toLowerCase(); nk = DB_NORM_PLAIN.test(l) ? l : dbNorm(c.name); memo.set(c.name, nk); }
+        (map[nk] = map[nk] || []).push(c); }
+    DB_NAME_IDX = { n: keys.length, map, memo }; dbNameOk();
     return map;
 }
+function dbNameOk() { DB_NAME_IDX.ok = true; setTimeout(() => { if (DB_NAME_IDX) DB_NAME_IDX.ok = false; }, 0); }   // Karten kommen nie mitten in einer Aufgabe dazu
 function dbParseList(text, heroId, coll = false) {
     const byName = dbNameIndex();
     const bySetNum = (set, num) => Object.values(CARDS).find(c => (c.set || 1) === set && (c.set ? c.num : c.id) === num && !c.isToken);
@@ -2078,7 +2086,35 @@ function openDeckOverview(opts = {}) {
         return el;
     };
     const pv = document.getElementById('deck-preview'); delete pv.dataset.id;
-    const head = t => grid.insertAdjacentHTML('beforeend', `<div class="deck-grid-head">${t}</div>`);
+    // Stückweiser Aufbau (Tablet): die ersten OV_FIRST Decks sofort, alles Weitere einzeln in den folgenden Bildern (je Bild ~6 ms),
+    // damit die Übersicht sofort steht und die Seite bedienbar bleibt. put(parent, make, tile): make() liefert Element oder HTML-Text;
+    // sobald etwas wartet, wartet alles Folgende mit (Reihenfolge bleibt). Neues render() verwirft den Rest (ovq.gen)
+    const OV_FIRST = 3, ovq = { gen: 0, ops: [], n: 0, t0: 0, busy: false };
+    const putNow = (parent, make, isTile) => {
+        const el = make(); if (!el) return;
+        if (typeof el === 'string') { parent.insertAdjacentHTML('beforeend', el); return; }
+        parent.appendChild(el);
+        if (!isTile) return;
+        const i = ovq.n++;
+        el.style.setProperty('--i', String(Math.max(0, Math.min(i, 30) - Math.floor((performance.now() - ovq.t0) / 22))));   // Staffelung wie bisher (22 ms je Kachel, style.css)
+        if (parent.classList.contains('deck-rec-row')) {                               // Zeile: nur so viele wie hineinpassen (wie recFit)
+            if (!parent._cols && parent.isConnected) { const g = getComputedStyle(parent).gridTemplateColumns; parent._cols = g && g !== 'none' ? g.split(' ').length : 0; }   // Fenster noch zu: später (recFit)
+            if (parent._cols && parent.querySelectorAll(':scope > .deck-tile').length > parent._cols) el.classList.add('rec-off');
+        }
+    };
+    const ovFlush = (gen) => {
+        if (gen !== ovq.gen) return;
+        const t = performance.now();
+        while (ovq.ops.length && performance.now() - t < 6) { const [p, m, k] = ovq.ops.shift(); putNow(p, m, k); }
+        if (ovq.ops.length) requestAnimationFrame(() => setTimeout(() => ovFlush(gen), 0));
+        else { ovq.busy = false; recFit(); if (opts.list && search.value) listFilter(); }
+    };
+    const put = (parent, make, isTile = true) => {
+        if (!ovq.ops.length && (!isTile || ovq.n < OV_FIRST)) { putNow(parent, make, isTile); return; }
+        ovq.ops.push([parent, make, isTile]);
+        if (!ovq.busy) { ovq.busy = true; const g = ovq.gen; requestAnimationFrame(() => setTimeout(() => ovFlush(g), 0)); }
+    };
+    const head = t => put(grid, () => `<div class="deck-grid-head">${t}</div>`, false);
     const decks = loadCustomDecks().filter(d => d && CARDS[d.hero] && d.cards);
     const own = decks.filter(d => !isTourneyDeck(d));
     // Turnier-Decks in Ordnern (je World Championship einer, Darkmoon Faire zusammen): übernommene Decks aus "Deine Decks",
@@ -2366,9 +2402,10 @@ function openDeckOverview(opts = {}) {
         const w = document.createElement('div'); w.className = 'deck-rec ' + cls;
         w.innerHTML = `<div class="deck-grid-head deck-rec-head"><span>${esc(title)}</span><button class="deck-rec-more">${esc(moreLabel)} ›</button></div><div class="deck-rec-row"></div>`;
         w.querySelector('.deck-rec-more').onclick = () => { if (typeof sfx !== 'undefined') sfx.play('click'); onMore(); };
-        const row = w.querySelector('.deck-rec-row'); tiles.forEach(t => row.appendChild(t));
-        if (none) row.insertAdjacentHTML('beforeend', `<div class="deck-ov-none">${esc(none)}</div>`);
-        grid.appendChild(w);
+        const row = w.querySelector('.deck-rec-row');
+        put(grid, () => w, false);
+        tiles.forEach(t => typeof t === 'function' ? put(row, t) : put(row, () => t, false));   // Funktion = Kachel erst beim Einsetzen bauen
+        if (none) put(row, () => `<div class="deck-ov-none">${esc(none)}</div>`, false);
     };
     // Zeilen zeigen nur so viele Kacheln, wie in eine Reihe passen (Spaltenzahl des Rasters); bei neuer Fenstergröße neu
     const recFit = () => grid.querySelectorAll('.deck-rec-row').forEach(row => {
@@ -2377,6 +2414,7 @@ function openDeckOverview(opts = {}) {
     });
     if (window.ResizeObserver) { if (grid._recRO) grid._recRO.disconnect(); let rq = 0; (grid._recRO = new ResizeObserver(() => { cancelAnimationFrame(rq); rq = requestAnimationFrame(recFit); })).observe(grid); }
     const render = () => {
+        ovq.gen++; ovq.ops = []; ovq.n = 0; ovq.busy = false; ovq.t0 = performance.now();
         grid.innerHTML = ''; grid.classList.toggle('in-folder', !!folder);
         const f = folder && folders[folder];
         if (folder === 'archive') {
@@ -2391,7 +2429,7 @@ function openDeckOverview(opts = {}) {
                 showToast(tr`${n} Decks übernommen`, false, 2600); render();
             };
             grid.appendChild(hd);
-            archive.forEach(d => grid.appendChild(archTile(d)));
+            archive.forEach(d => put(grid, () => archTile(d)));
         } else if (f) {
             // Ordner offen: Kopf mit Zurück, Worlds-Schriftzug, Jahr und Ort – darunter die Decks nach Platz
             const w = f.worlds, hd = document.createElement('div'); hd.className = 'deck-folder-head' + (w ? ' worlds' : '');
@@ -2424,7 +2462,7 @@ function openDeckOverview(opts = {}) {
                     col.insertAdjacentHTML('beforeend', `<div class="wpod-step"><span class="wpod-n">${pl}</span>${pl === 1 ? `<span class="wpod-l">${esc(tr('Weltmeister'))}</span>` : ''}</div>`);
                     pod.appendChild(col);
                 });
-                grid.appendChild(pod);
+                grid.appendChild(pod); ovq.n += top.length;
                 if (f.decks.length > top.length) head(tr('Weitere Plätze'));
             }
             let lastCls = null;
@@ -2434,17 +2472,17 @@ function openDeckOverview(opts = {}) {
                 ? tr('Du hast noch kein Deck veröffentlicht. Im Deck-Builder: „Veröffentlichen“.') : f.pub && PUB.sort === 'new' && !f.decks.length ? tr('Noch keine neuen öffentlichen Decks. Im Deck-Builder: „Veröffentlichen“.') : f.pub && !f.total ? tr('Noch keine öffentlichen Decks.') : tr('Kein Deck passt zu Suche und Filter.'))}</div>`);
             const fresh = f.pub && PUB.sort === 'top' && !PUB.by && !mq ? shown.filter(x => !x.deck.metaKey) : [];   // nur echte Veröffentlichungen, keine Meta-Decks
             if (fresh.length) {
-                recRow(tr('Neue öffentliche Decks'), [...fresh].sort((a, b) => b.deck.ct - a.deck.ct).map(x => pubTile(x.deck)), tr('Alle neuen Decks'),   // eine Reihe, so viele wie passen
+                recRow(tr('Neue öffentliche Decks'), [...fresh].sort((a, b) => b.deck.ct - a.deck.ct).map(x => () => pubTile(x.deck)), tr('Alle neuen Decks'),   // eine Reihe, so viele wie passen
                     () => { PUB.sort = 'new'; pubRefresh(); render(); });
                 head(tr('Beliebteste öffentliche Decks'));
             }
             shown.forEach(x => {
                 if (f.meta && !f.pub && x.m.cls !== lastCls) { lastCls = x.m.cls; head(esc(DB_CLASS_DE[lastCls] || lastCls || tr('Weitere Decks'))); }   // Meta-Decks: Überschrift je Klasse
-                grid.appendChild(x.deck.locked ? lockedTile(x.deck) : f.pub ? pubTile(x.deck) : tile(x.deck));
+                put(grid, () => x.deck.locked ? lockedTile(x.deck) : f.pub ? pubTile(x.deck) : tile(x.deck));
             });
         } else {
             if (opts.list) {                                                                  // feste Deck-Listen (z. B. Roguelike-Gegner-Decks im Debug): [{ head, decks }]
-                opts.list.forEach(g => { if (g.head) head(esc(g.head)); g.decks.forEach(d => grid.appendChild(tile(d))); });
+                opts.list.forEach(g => { if (g.head) head(esc(g.head)); g.decks.forEach(d => put(grid, () => tile(d))); });
             } else {
             const q = search.value.trim().toLowerCase();
             // Ohne Suche und Filter in „Alle“ (Reiter Meine Decks/Mehr): eigene Decks, Archiv- und Turnier-Ordner. Sonst eine flache, gefilterte Liste.
@@ -2467,24 +2505,24 @@ function openDeckOverview(opts = {}) {
             }
             if (recent) {
                 // „Zuletzt“: je eine Zeile zuletzt benutzte Decks, empfohlene Starterdecks und beliebte öffentliche Decks – so viele, wie nebeneinander passen
-                recRow(tr('Zuletzt'), [...special, ...view.map(x => tile(x.deck))], tr('Meine Decks'), () => { flt.src = 'own'; flt.cat = 'all'; folder = null; saveTab(); render(); });
+                recRow(tr('Zuletzt'), [...special, ...view.map(x => () => tile(x.deck))], tr('Meine Decks'), () => { flt.src = 'own'; flt.cat = 'all'; folder = null; saveTab(); render(); });
                 const B = typeof psBeginnerDecks === 'function' ? psBeginnerDecks().map(b => decks.find(d => d.id === b.id)).filter(d => d && clsOk(d)) : [];
-                if (B.length) recRow(tr('Empfohlene Starterdecks'), B.map(d => tile(d)), tr('Mehr Starterdecks'),
+                if (B.length) recRow(tr('Empfohlene Starterdecks'), B.map(d => () => tile(d)), tr('Mehr Starterdecks'),
                     () => { flt.src = 'starter'; flt.cat = 'all'; folder = 'starter'; saveTab(); render(); });
                 if (typeof pubAll === 'function') { const P = flt.cls ? pubAll().filter(clsOk).sort(pubByViews).slice(0, 30) : pubTop(30);   // mit Klassenfilter ohne die Vielfalt-Regel (höchstens 2 je Klasse)
-                    recRow(tr('Beliebte öffentliche Decks'), P.map(d => pubTile(d)), tr('Mehr öffentliche Decks'), toPub, 'deck-rec-pub', P.length ? '' : flt.cls ? tr('Kein Deck passt zu Suche und Filter.') : tr('Lade öffentliche Decks …')); }
+                    recRow(tr('Beliebte öffentliche Decks'), P.map(d => () => pubTile(d)), tr('Mehr öffentliche Decks'), toPub, 'deck-rec-pub', P.length ? '' : flt.cls ? tr('Kein Deck passt zu Suche und Filter.') : tr('Lade öffentliche Decks …')); }
             } else {
             if (!flat ? showOwn && (own.length || special.length) : true) head(flat ? ovTitle(q, view) : tr('Deine Decks'));
-            special.forEach(t => grid.appendChild(t));
+            special.forEach(t => put(grid, () => t, false));
             if (!flat) {
-                if (showOwn) own.forEach(d => grid.appendChild(tile(d)));
-                if (archive.length && archOn() && (!src || src === 'more')) grid.appendChild(archFolderTile());   // „Empfohlene Decks“ nur noch freigeschaltet (Deck-Archiv)
-                if (!src && pubF) grid.appendChild(folderTile(folders.pub || pubF));
-                if (!src && starterF) { head(tr('Starterdecks')); grid.appendChild(folderTile(starterF)); }
+                if (showOwn) own.forEach(d => put(grid, () => tile(d)));
+                if (archive.length && archOn() && (!src || src === 'more')) put(grid, archFolderTile);   // „Empfohlene Decks“ nur noch freigeschaltet (Deck-Archiv)
+                if (!src && pubF) put(grid, () => folderTile(folders.pub || pubF));
+                if (!src && starterF) { head(tr('Starterdecks')); put(grid, () => folderTile(starterF)); }
                 if (src === 'own') { /* nur eigene Decks */ } else {
                 // Meta-Decks stehen jetzt bei den öffentlichen Decks (pubMetaDecks); Raid-/Dungeon-Decks ohne Ordner, nach Rolle
-                if (order.length) { head(tr('Turnier-Decks')); order.forEach(f => grid.appendChild(folderTile(f))); }
-                if (pveF) { let last = null; pveF.decks.forEach(x => { if (x.m.cls !== last) { last = x.m.cls; head(esc(tr('Raid- & Dungeon-Decks') + ' · ' + last)); } grid.appendChild(tile(x.deck)); }); }
+                if (order.length) { head(tr('Turnier-Decks')); order.forEach(f => put(grid, () => folderTile(f))); }
+                if (pveF) { let last = null; pveF.decks.forEach(x => { if (x.m.cls !== last) { last = x.m.cls; head(esc(tr('Raid- & Dungeon-Decks') + ' · ' + last)); } put(grid, () => tile(x.deck)); }); }
                 }
             } else {
                 const mk = x => x.kind === 'arch' ? archTile(x.deck) : x.kind === 'locked' ? lockedTile(x.deck) : tile(x.deck);
@@ -2494,7 +2532,7 @@ function openDeckOverview(opts = {}) {
                        [tr('Raid- & Dungeon-Decks'), view.filter(x => x.kind === 'own' && isPveDeck(x.deck))],
                        [tr('Turnier-Decks'), view.filter(x => x.kind === 'locked' || x.kind === 'own' && isTourneyDeck(x.deck) && !isMetaDeck(x.deck) && !isStarterDeck(x.deck))],
                        [archName(), view.filter(x => x.kind === 'arch')]];
-                groups.forEach(([h, l]) => { if (!l.length) return; if (h) head(esc(h)); l.forEach(x => grid.appendChild(mk(x))); });
+                groups.forEach(([h, l]) => { if (!l.length) return; if (h) head(esc(h)); l.forEach(x => put(grid, () => mk(x))); });
                 if (!view.length) grid.insertAdjacentHTML('beforeend', `<div class="deck-ov-none">${esc(
                     flt.cat === 'fav' && !q ? tr('Noch keine Favoriten. Im Deck-Builder markierst du ein Deck mit ☆ neben dem Namen.') : tr('Kein Deck passt zu Suche und Filter.'))}</div>`);
             }
@@ -2503,7 +2541,7 @@ function openDeckOverview(opts = {}) {
         }
         ovBar(); recFit();
         // Gestaffeltes Einblenden
-        grid.querySelectorAll('.deck-tile').forEach((t, i) => t.style.setProperty('--i', Math.min(i, 30)));
+        // Gestaffeltes Einblenden: setzt putNow je Kachel (--i)
         grid.scrollTop = 0;
         if (opts.list && search.value) listFilter();
     };

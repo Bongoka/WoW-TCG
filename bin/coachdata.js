@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Daten für den Deck-Coach und das Auto-Auffüllen (js/coach_data.js, nicht von Hand ändern):
+// Daten für den Deck-Coach und das Auto-Auffüllen (js/coach/<klasse>.js, eine Datei je Klasse, nicht von Hand ändern):
 // je Klasse, wie verbreitet eine Karte ist, und welche Karten auffällig oft mit ihr im selben Deck liegen.
 // Quellen: die Constructed-Decks von wow.tcgbrowser.com (reports/tcgbrowser/decks.jsonl, Format laut formate.json aus
 // bin/tcgbanalyze.js) und die Turnierdecks (js/tourneydecks.js, höheres Gewicht). Decks mit Fan-Karten (Epoche 2,
 // setEra in utils.js) zählen nicht; Decks nach 2013 halb.
-//   node bin/coachdata.js            schreibt js/coach_data.js
+//   node bin/coachdata.js            schreibt js/coach/<klasse>.js (das Spiel lädt nur die Datei der gerade gebrauchten Klasse)
 //   --min N    Karte braucht in der Klasse mindestens N (gewichtete) Decks (Standard 8)
 //   --top N    höchstens N Karten je Klasse (nach Verbreitung, Standard 450)
 //   --partner N  Partner je Karte (Standard 12)
@@ -99,8 +99,19 @@ for (const cls of [...new Set(decks.map(d => d.cls))].sort()) {
 }
 const head = `// Coach-Daten: Verbreitung und Partner je Klasse aus ${nWeb} Constructed-Decks (wow.tcgbrowser.com) und ${nT} Turnierdecks.\n`
     + `// Erzeugt von \`node bin/coachdata.js\` am ${out.gen} – nicht von Hand ändern.\n`
-    + `// names: Kartennamen; cls[Klasse].pop[i] = [% der Decks, Ø Exemplare]; part[i] = [j, Wert in %-Punkten, …] (P(j|i) − P(j)).\n`;
-fs.writeFileSync(path.join(ROOT, 'js', 'coach_data.js'), head + 'const COACH_DATA = ' + JSON.stringify(out) + ';\n');
-const kb = Math.round(fs.statSync(path.join(ROOT, 'js', 'coach_data.js')).size / 1024);
-console.log(`${nWeb} Web-Decks, ${nT} Turnierdecks, ${out.names.length} Karten, ${kb} KB → js/coach_data.js`);
+    + `// names: Kartennamen; pop[i] = [% der Decks, Ø Exemplare]; part[i] = [j, Wert in %-Punkten, …] (P(j|i) − P(j)).\n`;
+// Je Klasse eine Datei mit eigener Namensliste (coach.js coachLoad/coachData)
+const CDIR = path.join(ROOT, 'js', 'coach'); fs.mkdirSync(CDIR, { recursive: true });
+let bytes = 0;
+for (const [cls, c] of Object.entries(out.cls)) {
+    const ix = new Map(), names = [], nid = i => { const n = out.names[i]; if (!ix.has(n)) { ix.set(n, names.length); names.push(n); } return ix.get(n); };
+    const pop = {}, part = {};
+    for (const i in c.pop) pop[nid(+i)] = c.pop[i];
+    for (const i in c.part) { const a = c.part[i], o = []; for (let k = 0; k < a.length; k += 2) o.push(nid(a[k]), a[k + 1]); part[nid(+i)] = o; }
+    const slug = cls.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+    const txt = head + `// Nur Klasse ${cls} (coach.js coachLoad lädt die Datei erst bei Benutzung).\n`
+        + `(globalThis.COACH_CLS = globalThis.COACH_CLS || {})[${JSON.stringify(cls)}] = ${JSON.stringify({ gen: out.gen, decks: c.decks, names, pop, part })};\n`;
+    fs.writeFileSync(path.join(CDIR, slug + '.js'), txt); bytes += txt.length;
+}
+console.log(`${nWeb} Web-Decks, ${nT} Turnierdecks, ${out.names.length} Karten, ${Math.round(bytes / 1024)} KB → js/coach/ (${Object.keys(out.cls).length} Klassen)`);
 for (const [c, v] of Object.entries(out.cls)) console.log(`  ${c}: ${v.decks} Decks, ${Object.keys(v.pop).length} Karten, ${Object.keys(v.part).length} mit Partnern`);

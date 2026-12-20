@@ -34,10 +34,13 @@ const IMG_DIR_MISSING = new Set();
 function probeImageDirs(done) {
     let open = 0;
     const finish = () => { if (--open === 0 && done) done(); };
+    // Probe: die ersten drei Karten je Set (einzelne Bilder dürfen fehlen, ohne dass der Ordner als fehlend gilt) – ein Durchlauf
+    // über alle Karten statt einer je Set (beim Start ~100 × alle Karten)
+    const firstsBySet = {};
+    for (const k of Object.getOwnPropertyNames(CARDS)) { const c = CARDS[k];   // auch nicht aufzählbare Raid-Karten (cards18.js)
+        if (!c.isToken && (c.set ? c.num : c.id) <= 3) (firstsBySet[c.set || 1] = firstsBySet[c.set || 1] || []).push(c); }
     for (const [set, [dir, pre]] of Object.entries(SET_IMG)) {
-        // Probe: die ersten drei Karten des Sets (einzelne Bilder dürfen fehlen, ohne dass der Ordner als fehlend gilt)
-        const firsts = Object.getOwnPropertyNames(CARDS).map(k => CARDS[k]).filter(c =>   // auch nicht aufzählbare Raid-Karten (cards18.js)
-            !c.isToken && (c.set || 1) === +set && (c.set ? c.num : c.id) <= 3); if (!firsts.length) continue;
+        const firsts = firstsBySet[+set] || []; if (!firsts.length) continue;
         const ed = firsts.map(c => `${cardImgBase(c)}.webp`);
         const tries = { [dir]: ed, [dir + ' small']: ed, [dir + ' big']: ed, [dir + ' scans']: ed, [dir + ' scans small']: ed };
         for (const [folder, files] of Object.entries(tries)) {
@@ -973,7 +976,7 @@ function bootGame() {
     document.getElementById("btn-cancel-action").onclick = cancelAction;
     document.getElementById("btn-undo").onclick = undoLastAction;
     document.getElementById("btn-test-setup").onclick = loadQuickTest;
-    document.getElementById("btn-run-tests").onclick = runAutomatedTests;
+    document.getElementById("btn-run-tests").onclick = () => loadFeature('tests').then(runAutomatedTests);   // tests.js erst beim Klick
     document.getElementById("btn-auto-turn").onclick = autoPlayMyTurn;
     document.getElementById("btn-draw").onclick = () => { if (!G.pending) { drawCards(G, G.p1, 1); process(G); refreshDisplay(G); render(); } };
     document.getElementById("btn-spawn-card").onclick = debugSpawnCard;
@@ -1069,6 +1072,28 @@ function bootGame() {
     // Abdeckung vom Seitenstart weich ausblenden, sobald das Hauptmenü steht
     const cover = document.getElementById('boot-cover');
     if (cover) requestAnimationFrame(() => { cover.classList.add('gone'); setTimeout(() => cover.remove(), 1000); });
+}
+// Bausteine, die erst bei Benutzung laden (Start schneller, Tablet): Name → Dateien in Reihenfolge. Neue große Modi
+// (z. B. eine Kampagne) hier eintragen statt in index.html und vor dem Öffnen loadFeature('name') abwarten.
+// Gleiche Versionsnummer wie main.js (Cache). Jede Datei läuft als eigene kurze Aufgabe – die Seite bleibt bedienbar.
+const LAZY_JS = {
+    roguelike: ['roguelike_data', 'roguelike', 'roguelike_debug'],   // Hauptmenü „Roguelike“ (mainmenu.js); der KI-Worker lädt roguelike_data selbst
+    changelog: ['changelog'],                                          // Hauptmenü „Neuigkeiten“
+    tests: ['tests'],                                                  // Seitenleiste „Tests“
+};
+const LAZY_FILES = {};
+function loadJsFile(f) {
+    if (LAZY_FILES[f]) return LAZY_FILES[f];
+    const ver = ((document.querySelector('script[src*="main.js"]') || {}).src || '').replace(/^[^?]*/, '');
+    return LAZY_FILES[f] = new Promise((res, rej) => {
+        const el = document.createElement('script'); el.src = 'js/' + f + '.js' + ver;
+        el.onload = () => res();
+        el.onerror = () => { delete LAZY_FILES[f]; el.remove(); showToast(tr`Laden fehlgeschlagen: ${f}.js`, true, 3000); rej(new Error(f)); };
+        document.body.appendChild(el);
+    });
+}
+function loadFeature(name) {
+    return (LAZY_JS[name] || []).reduce((p, f) => p.then(() => loadJsFile(f)), Promise.resolve());
 }
 
 // Bildschirm bleibt an, solange eine Partie läuft (Screen Wake Lock; Tablets/Handys gingen sonst aus, während die CPU

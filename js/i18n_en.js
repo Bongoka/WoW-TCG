@@ -9044,5 +9044,6 @@ var I18N_EN = {
     "Aktiviert {0} → {1}": "Activates {0} → {1}",
     "{0} greift {1} an": "{0} attacks {1}",
     "Wähle {0} Karten ({1}/{2}):": "Choose {0} cards ({1}/{2}):",
-    "✗ Nein – der Fehler ist Schritt {0}.": "✗ No – the mistake is step {0}."
+    "✗ Nein – der Fehler ist Schritt {0}.": "✗ No – the mistake is step {0}.",
+    "Laden fehlgeschlagen: {0}.js": "Loading failed: {0}.js"
 };

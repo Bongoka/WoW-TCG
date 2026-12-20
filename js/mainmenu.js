@@ -18,6 +18,7 @@ function mmBuild() {
                 <nav class="mm-nav">
                     <button class="mm-btn mm-continue" data-a="continue"><span>${tr('Spiel fortsetzen')}</span></button>
                     <button class="mm-btn mm-primary" data-a="quick"><span>${tr('Spielen')}</span></button>
+                    <button class="mm-btn mm-rl" data-a="roguelike"><span>${tr('Roguelike')}</span></button>
                     <div class="mm-sep"></div>
                     <button class="mm-btn" data-a="learn"><span>${tr('Regeln lernen')}</span></button>
                     <button class="mm-btn mm-faq" data-a="faq"><span>FAQ</span></button>
@@ -114,6 +115,7 @@ function mmAction(btn, a, e) {
         learn: () => openLearnMenu(),
         faq: () => clOpenFaq(),
         news: () => mmOpenNews(),
+        roguelike: () => { mmHide(); loadFeature('roguelike').then(() => RL.openClassSelect()).catch(e => { console.error(e); openMainMenu(); }); },   // roguelike*.js erst jetzt (main.js loadFeature)
         decks: () => openDeckOverview(),
         booster: () => { MM.el.querySelector('.mm-boosters').classList.add('burst'); setTimeout(() => { MM.el.querySelector('.mm-boosters').classList.remove('burst'); bModal().style.display = "flex"; boosterPicker(); }, 260); },
     }[a];
@@ -133,6 +135,9 @@ function mmCloseOptions() {
 // ---------------------------------------------------------------- Neuigkeiten (Changelog aus js/changelog.js)
 // Dezenter Knopf unten rechts; Punkt am Knopf, solange es seit dem letzten Öffnen neue Highlights gibt.
 const NEWS_KEY = 'wow_tcg_news_seen';
+// Datum des neuesten Highlights (CHANGELOG.top[0][0]) für den Punkt am Neuigkeiten-Knopf – changelog.js lädt erst beim Klick.
+// Muss zu js/changelog.js passen (bin/ruletests.js prüft das)
+const NEWS_LAST = '2026-12-18';
 // Rechtlicher Hinweis (Tab „Rechtliches“): bewusst nur Englisch (Wunsch des Nutzers). Markenzeilen nach den
 // Blizzard Trademark Usage Guidelines (blizzard.com/legal/38fd0408-8431-469a-99bc-2cd9eb9462c8).
 const LEGAL_NOTICE = [
@@ -154,7 +159,7 @@ function mmNewsDate(d) {
 }
 function mmNewsDot() {
     let seen = ''; try { seen = localStorage.getItem(NEWS_KEY) || ''; } catch (e) {}
-    const last = typeof CHANGELOG !== 'undefined' && CHANGELOG.top.length ? CHANGELOG.top[0][0] : '';
+    const last = typeof CHANGELOG !== 'undefined' && CHANGELOG.top.length ? CHANGELOG.top[0][0] : NEWS_LAST;
     MM.el.querySelector('.mm-news-btn').classList.toggle('new', !!last && last > seen);
 }
 function mmNewsTab(t) {
@@ -175,6 +180,7 @@ function mmNewsTab(t) {
     body.scrollTop = 0;
 }
 function mmOpenNews() {
+    if (typeof CHANGELOG === 'undefined') { loadFeature('changelog').then(mmOpenNews, () => {}); return; }   // changelog.js erst beim ersten Öffnen
     mmNewsTab('top');
     const o = MM.el.querySelector('.mm-news'); o.hidden = false; void o.offsetWidth; o.classList.add('in');
     try { if (typeof CHANGELOG !== 'undefined' && CHANGELOG.top.length) localStorage.setItem(NEWS_KEY, CHANGELOG.top[0][0]); } catch (e) {}
@@ -319,7 +325,9 @@ function mmTick() {
     if (!MM.el || MM.el.style.display === 'none') return;
     const now = performance.now();
     mmCoverCheck();
-    let more = now < MM.hot || MM.covered !== false;
+    // Verdeckt (Deck-Übersicht, Builder …): Schleife ruht – das Schließen des Fensters weckt sie über den MutationObserver (mmWatch).
+    // Vorher lief sie verdeckt jedes Bild weiter (getComputedStyle aller Fenster je Bild, Tablet ruckelte in der Deck-Übersicht)
+    let more = now < MM.hot || MM.covered === undefined;
     if (!MM.covered) {
         // Alle Bewegungen nach Zeit (ausgelegt auf 60 Hz): bei 90/120/144 Hz gleich schnell, nur flüssiger
         const f = Math.min(4, Math.max(0, (now - (MM.tPrev && now - MM.tPrev < 200 ? MM.tPrev : now - 16.667)) / 16.667)); MM.tPrev = now;

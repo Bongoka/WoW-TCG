@@ -7058,7 +7058,7 @@ function runRuleTests() {
         const af = autoFillDeck(hunter.id, ud.slice(0, 20)).add.map(id => CARDS[id]);
         assert(af.length === 40 && af.every(c => cardEra(c) === 0), 'Auto-Fill Upper Deck: ' + af.filter(c => cardEra(c)).map(c => c.name).join(', '));
         // Partner: Kill Command im Deck → Master of the Hunt gilt als passend
-        if (typeof COACH_DATA !== 'undefined') assert(coachSyn(coachData('Hunter'), 'Master of the Hunt', { 'Kill Command': 4 }).v > 0.3, 'Partner Kill Command → Master of the Hunt');
+        if (typeof COACH_CLS !== 'undefined') assert(coachSyn(coachData('Hunter'), 'Master of the Hunt', { 'Kill Command': 4 }).v > 0.3, 'Partner Kill Command → Master of the Hunt');
         // Eine Cryptozoic-Karte im Deck → auch Cryptozoic, nie Fan-Sets
         const cz = legal(hunter).find(c => cardEra(c) === 1 && c.type === 'Ally');
         const mix = [...ud.slice(0, 56), ...Array(4).fill(cz.id)];

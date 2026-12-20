@@ -395,13 +395,20 @@ function coachPop(name) {
 // Epoche des Decks: Vorschläge nur aus Epochen, die das Deck (mit Held) schon nutzt – nur Upper-Deck-Karten → nur Upper Deck,
 // eine Cryptozoic-Karte → beide. Fan-Sets (Epoche 2, setEra in utils.js) schlägt der Coach nie vor.
 const coachEraMax = (heroId, ids) => Math.min(1, Math.max(0, ...[heroId, ...ids].filter(id => CARDS[id]).map(id => cardEra(CARDS[id]))));
-// Partner-Daten (js/coach_data.js, bin/coachdata.js): je Klasse Verbreitung und Karten, die auffällig oft zusammen gespielt werden
+// Partner-Daten (js/coach/<klasse>.js, bin/coachdata.js): je Klasse Verbreitung und Karten, die auffällig oft zusammen gespielt werden.
+// Eine Datei je Klasse, geladen erst bei Benutzung (Coach-Gespräch, Auto-Fill): coachLoad(cls) abwarten, dann coachData(cls)
 const COACH_DX = {}, COACH_NOPART = new Map();
+const coachFile = cls => 'coach/' + String(cls).toLowerCase().replace(/[^a-z0-9]+/g, '_');
+const COACH_CLASSES = ['Death Knight', 'Druid', 'Hunter', 'Mage', 'Paladin', 'Priest', 'Rogue', 'Shaman', 'Warlock', 'Warrior'];   // Klassen mit Datei
+function coachLoad(cls) {
+    if ((typeof COACH_CLS !== 'undefined' && COACH_CLS[cls]) || !COACH_CLASSES.includes(cls) || typeof loadJsFile !== 'function') return Promise.resolve();
+    return loadJsFile(coachFile(cls)).catch(() => {});                                   // ohne Daten: Coach rät nur nach Regeln
+}
 function coachData(cls) {
     if (COACH_DX[cls] !== undefined) return COACH_DX[cls];
-    const src = typeof COACH_DATA !== 'undefined' && COACH_DATA.cls[cls];
-    if (!src) return COACH_DX[cls] = null;
-    const N = COACH_DATA.names, pop = new Map(), part = new Map();
+    const src = typeof COACH_CLS !== 'undefined' && COACH_CLS[cls];
+    if (!src) return null;                                                               // (noch) nicht geladen: nicht als leer merken
+    const N = src.names, pop = new Map(), part = new Map();
     for (const i in src.pop) pop.set(N[i], src.pop[i][0] / 100);
     for (const i in src.part) { const a = src.part[i], m = new Map(); for (let k = 0; k < a.length; k += 2) m.set(N[a[k]], a[k + 1] / 100); part.set(N[i], m); }
     // umgekehrt: Karte → Karten, die sie als Partner führen (für coachSynMap)
@@ -801,7 +808,8 @@ async function openCoachIntro() {
     const body = coachBox().querySelector('.coach-body'); body.innerHTML = '';
     const C = coachChat(body, hero);
     if (!await C.say('coach-plain', coachHello(hero))) return;
-    C.replies([['Sure! Bring it on!', () => coachPlay(C, coachAnalyze(currentDeckBuilder.heroId, currentDeckBuilder.cards))],
+    const ld = coachLoad(hero.class);                                                    // Klassen-Daten laden, während der Coach grüßt
+    C.replies([['Sure! Bring it on!', () => ld.then(() => coachPlay(C, coachAnalyze(currentDeckBuilder.heroId, currentDeckBuilder.cards)))],
         ['Not now', closeDeckCoach]]);
 }
 
@@ -1126,7 +1134,7 @@ function autoFillDeck(heroId, cardIds, size = 60) {
     const nonQTarget = size - Math.max(known.length - nonQ0.length, qTarget(nonQ0.length < 6 ? 2.8 : avg0));   // wenige Karten: neutraler Durchschnitt
     // Fester Wert je Karte (Beliebtheit, Staple, Klassenkarte) – einmal berechnet
     // Beliebtheit gedeckelt, sonst bekäme jede Klasse dieselben neutralen Turnier-Allies; Klassenkarten bevorzugt
-    // Verbreitung: Anteil der Klassen-Decks mit der Karte (coach_data.js), sonst Turnier-Exemplare
+    // Verbreitung: Anteil der Klassen-Decks mit der Karte (js/coach/<klasse>.js), sonst Turnier-Exemplare
     const popV = c => D ? Math.min(15, (D.pop.get(c.name) || 0) * 40) : Math.min(15, coachPop(c.name) * 1.2);
     const base = {}; pool.forEach(c => base[c.id] = popV(c) + afStarterCount(c.id) * 1.5 + (afIsStaple(c, hero) ? 14 : 0) + ((c.allowedClasses || []).includes(hero.class) ? 6 : 0)
         - Math.max(0, (c.cost || 0) - 6) * 4);                                               // in der Stufe 6+ lieber 6er als 8er
