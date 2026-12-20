@@ -2606,11 +2606,20 @@ function cpuSay(kind, chance = 1) {
     showCpuBubble(lines[Math.floor(Math.random() * lines.length)]);
     return true;
 }
-function showCpuBubble(text) {
+// Lange Bedenkzeit (main.js driveCpu, ab 2,5 s): immer eine Denk-Sprechblase mit wandernden Punkten, ohne Geplapper-Sperre –
+// damit sichtbar ist, dass die CPU rechnet und das Spiel nicht hängt
+function cpuSayThinking() {
+    if (!G || !G.real || G.online || isHuman(G, 2)) return;
+    const lines = BANTER[heroRace(G.p2)].think; if (!lines) return;
+    _banter.last = Date.now();
+    showCpuBubble(lines[Math.floor(Math.random() * lines.length)], true);
+}
+function showCpuBubble(text, dots) {
     document.querySelectorAll('.cpu-bubble').forEach(b => b.remove());
     const hero = document.getElementById("top-hero-card-container"); if (!hero) return;
     const r = hero.getBoundingClientRect();
     const b = document.createElement('div'); b.className = 'cpu-bubble'; b.textContent = text;
+    if (dots) { const d = document.createElement('span'); d.className = 'cpu-dots'; d.innerHTML = '<i>.</i><i>.</i><i>.</i>'; b.appendChild(d); }
     // Neben den Helden, auf die Seite mit mehr Platz
     if (r.left > window.innerWidth - r.right) b.style.right = (window.innerWidth - r.left + 14) + 'px';
     else { b.style.left = (r.right + 14) + 'px'; b.classList.add('tail-left'); }

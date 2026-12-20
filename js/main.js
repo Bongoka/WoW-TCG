@@ -547,7 +547,10 @@ const CPU_WORKER = { w: null, broken: false, seq: 0, wait: new Map() };
 function cpuSetOmni(s) { const ex = typeof cpuDifficulty === 'function' && cpuDifficulty() === 'expert'; s.aiOmni = ex ? { 1: !isHuman(s, 1), 2: !isHuman(s, 2) } : null; s.aiDda = !ex && !!(s.humans && s.humans.length) && !s.spectate; }
 function cpuDecide(s, pid, difficulty) {
     cpuSetOmni(s);
-    return cpuWorkerCall(s, { pid, difficulty }, () => searchBestAction(s, pid, difficulty) || (AI_LAST_PASS ? { action: null, alts: AI_LAST_PASS } : null));
+    // Antwortet der Worker zu lange nicht (Tablet, Combo-Suche): schnelle KI statt der großen Suche im Hauptthread (die fror die Seite
+    // ein – die angekündigte Karte blieb minutenlang in der Mitte stehen) – siehe cpuWorkerCall
+    const fast = () => { const c = cloneState(s); c.real = false; return fastAiAction(c, pid, 15) || null; };
+    return cpuWorkerCall(s, { pid, difficulty }, () => searchBestAction(s, pid, difficulty) || (AI_LAST_PASS ? { action: null, alts: AI_LAST_PASS } : null), fast);
 }
 // Antwort-Vorausschau einer CPU (s.pending 'think', engine.js priorityStep) im Worker: [{a, gain}] oder []
 function cpuRespond(s, pid) {
@@ -558,7 +561,8 @@ function cpuRespond(s, pid) {
 // Antwort-Vorausschau im Hintergrund: nur die laufende Partie im Browser mit Worker (nicht online, nicht im Tutorial)
 function cpuAsyncRespond(s) { return s === G && (!s.online || netCpuHere()) && cpuWorkerUsable() && !(typeof TUT !== 'undefined' && TUT.active); }
 function cpuWorkerUsable() { return !CPU_WORKER.broken && typeof Worker !== 'undefined'; }
-function cpuWorkerCall(s, msg, sync) {
+const CPU_WORKER_TIMEOUT = 15000, CPU_DECIDE_TIMEOUT = 12000;   // ms; Entscheidungen sind in der KI auf 3,5 s (Zug: 10 s) begrenzt
+function cpuWorkerCall(s, msg, sync, fast) {
     if (!cpuWorkerUsable()) return Promise.resolve(sync());
     if (!CPU_WORKER.w) {
         try {
@@ -570,7 +574,16 @@ function cpuWorkerCall(s, msg, sync) {
     const id = ++CPU_WORKER.seq;
     return new Promise(resolve => {
         const done = (dec) => { clearTimeout(t); if (dec === 'error') { CPU_WORKER.broken = true; resolve(sync()); } else resolve(dec); };
-        const t = setTimeout(() => { if (CPU_WORKER.wait.delete(id)) done('error'); }, 15000);
+        // Zeitüberschreitung mit schneller Ersatz-KI: Worker beenden (er rechnete sonst weiter, alle folgenden Aufträge stünden dahinter)
+        // und beim nächsten Auftrag neu starten – nie die große Suche im Hauptthread
+        const t = setTimeout(() => {
+            if (!CPU_WORKER.wait.delete(id)) return;
+            if (!fast) { done('error'); return; }
+            try { CPU_WORKER.w.terminate(); } catch (e) {}
+            CPU_WORKER.w = null; for (const r of CPU_WORKER.wait.values()) r(null); CPU_WORKER.wait.clear();   // andere offene Aufträge: ohne Ergebnis, Worker bleibt nutzbar
+            let d = null; try { d = fast(); } catch (e) {}
+            resolve(d);
+        }, fast ? CPU_DECIDE_TIMEOUT : CPU_WORKER_TIMEOUT);
         CPU_WORKER.wait.set(id, done);
         CPU_WORKER.w.postMessage({ ...msg, state: msg.state || cloneState(s), id, lang: LANG });
     });
@@ -640,11 +653,13 @@ async function driveCpu() {
             // war sie schneller als CPU_MIN_THINK, wartet sie den Rest (sonst wirken Züge sofort und mechanisch)
             const tThink = performance.now();
             const bubble = !rush && steps > 0 && cpuSpeed() === 'normal' && !CPU_SKIP.on && pid === 2 ? setTimeout(() => cpuSay('think'), 900) : null;
+            // Rechnet sie länger, immer eine Denk-Sprechblase (auch beim ersten Schritt), bei sehr langer Rechnung noch eine – sonst wirkt das Spiel eingefroren
+            const longT = pid === 2 ? [setTimeout(cpuSayThinking, 2500), setTimeout(cpuSayThinking, 6500)] : [];
             const g0 = G;
             const tutA = typeof TUT !== 'undefined' && TUT.active ? tutCpuAction(G) : undefined;   // Tutorial: festes Drehbuch statt KI
             const dec = tutA !== undefined ? (tutA ? { action: tutA, reason: tutA.type === 'PLACE_RESOURCE' ? tr('Ressource') : G.p2.hand[tutA.handIdx].name } : null)
                 : steps < 25 ? await cpuDecide(G, pid, cpuDifficulty()) : null;
-            clearTimeout(bubble);
+            clearTimeout(bubble); longT.forEach(clearTimeout);
             if (!rush) { const left = (steps > 0 ? CPU_MIN_THINK : 250) - (performance.now() - tThink); if (left > 0) await cpuSleep(left); }
             if (G !== g0 || G.gameOver) break;                                              // inzwischen neues Spiel / Spiel vorbei
             if (!dec || !dec.action) {

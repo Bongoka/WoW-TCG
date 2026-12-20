@@ -39,11 +39,19 @@ function dlFor(s) {
 }
 // Meldet dem Betreiber anonym Partiestarts und gespeicherte Decks (server/pages/functions/ping.js -> lokaler Monitor).
 // Nur auf der echten Website (https, nicht lokal); auf einem Gerät abschalten: localStorage.setItem('wowtcgNoPing', '1').
+// Die Android-App (https://appassets.androidplatform.net/, nur im Gerät) meldet direkt an die Website (no-cors, daher text/plain);
+// relativ landete /ping im Asset-Loader der App und kam nie an.
+const WOW_SITE = 'https://wowtcg.pages.dev';
+const wowApp = () => typeof location !== 'undefined' && location.hostname === 'appassets.androidplatform.net';
+function wowPost(path, body, gz) {
+    if (wowApp()) return fetch(WOW_SITE + path, { method: 'POST', mode: 'no-cors', keepalive: !gz, headers: { 'Content-Type': 'text/plain' }, body });
+    return fetch(path, { method: 'POST', keepalive: !gz, headers: { 'Content-Type': gz ? 'application/gzip' : 'application/json' }, body });
+}
 function wowPing(data) {
     try {
         if (typeof location === 'undefined' || location.protocol !== 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;
         if (localStorage.getItem('wowtcgNoPing')) return;
-        fetch('/ping', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }).catch(() => {});
+        wowPost('/ping', JSON.stringify(data)).catch(() => {});
     } catch (e) {}
 }
 function dlModeName(s) { return s.raid ? 'Raid' : s.rl ? 'Roguelike' : s.online ? 'Online' : s.hotseat ? 'Hotseat' : !(s.humans || []).length ? 'CPU vs CPU' : 'gegen CPU'; }
@@ -65,7 +73,7 @@ function dlUpload(g, bug) {
         const text = dlogText(g, { viewers: g.viewers || null });
         const gz = new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip')));
         const q = `id=${encodeURIComponent(g.id)}&mode=${encodeURIComponent(g.mode || '?')}&turn=${g.rows[g.rows.length - 1].n | 0}&end=${g.ended ? 1 : 0}&bug=${bug ? 1 : 0}`;
-        gz.arrayBuffer().then(b => { if (b.byteLength < 4e6) fetch('/plog?' + q, { method: 'POST', headers: { 'Content-Type': 'application/gzip' }, body: b }).catch(() => {}); }).catch(() => {});
+        gz.arrayBuffer().then(b => { if (b.byteLength < 4e6) wowPost('/plog?' + q, b, true).catch(() => {}); }).catch(() => {});
         return true;
     } catch (e) { return false; }
 }

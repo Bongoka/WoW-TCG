@@ -1,11 +1,12 @@
 // Pages-Funktion /ping: das Spiel meldet Partiestarts und gespeicherte Decks (js/gamelog.js wowPing), weiter an ntfy.sh.
 // Gelesen vom lokalen Monitor des Betreibers (nicht im Repo). Thema = Secret NTFY_TOPIC
-// (npx wrangler pages secret put NTFY_TOPIC --project-name wowtcg). Keine IP/IDs/Namen, nur Inhalt + Land.
+// (npx wrangler pages secret put NTFY_TOPIC --project-name wowtcg). Keine IP/IDs/Namen, nur Inhalt + Land + Netz-Kürzel (_net.js).
+import { netTag } from './_net.js';
 export async function onRequestPost({ request, env }) {
     if (!env.NTFY_TOPIC) return new Response(null, { status: 204 });
     let d = {}; try { d = await request.json(); } catch (e) {}
     const cut = (v, n = 80) => String(v || '').replace(/[\r\n]/g, ' ').slice(0, n);
-    const country = (request.cf && request.cf.country) || '?';
+    const country = ((request.cf && request.cf.country) || '?') + ' · Netz ' + await netTag(request, env.NTFY_TOPIC);
     let title, body;
     if (d.kind === 'deck') {
         title = 'Deck gespeichert: ' + cut(d.hero);

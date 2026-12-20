@@ -1,6 +1,7 @@
 // Pages-Funktion /plog: Partie-Logs der Spieler (js/gamelog.js dlUpload, Option „Partie-Logs senden“).
 // POST /plog?id=…&mode=…  gzip-Text → R2 (Bindung HR) unter "logs/<Datum>/<id>.txt.gz", Hinweis an ntfy (Monitor lädt es).
 // GET  /plog?k=<NTFY_TOPIC>&key=logs/…  liefert das Log an den lokalen Monitor. Keine IP/Namen.
+import { netTag } from './_net.js';
 export async function onRequest({ request, env }) {
     const url = new URL(request.url), p = url.searchParams;
     if (!env.NTFY_TOPIC || !env.HR) return new Response(null, { status: 204 });
@@ -19,7 +20,7 @@ export async function onRequest({ request, env }) {
     await env.HR.put(key, buf, { httpMetadata: { contentType: 'application/gzip' } });
     const cut = v => String(v || '').replace(/[\r\n]/g, ' ').slice(0, 30);
     const bug = p.get('bug') === '1', title = bug ? 'BUG gemeldet: ' + cut(p.get('mode')) : 'Log: ' + cut(p.get('mode'));
-    const message = `${p.get('end') === '1' ? 'beendet' : 'abgebrochen'} · Zug ${parseInt(p.get('turn')) || 0} · ${Math.round(buf.byteLength / 1024)} KB · Land: ${(request.cf && request.cf.country) || '?'}\nLOG ${key}`;
+    const message = `${p.get('end') === '1' ? 'beendet' : 'abgebrochen'} · Zug ${parseInt(p.get('turn')) || 0} · ${Math.round(buf.byteLength / 1024)} KB · Land: ${(request.cf && request.cf.country) || '?'} · Netz ${await netTag(request, env.NTFY_TOPIC)}\nLOG ${key}`;
     try { await fetch('https://ntfy.sh/', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ topic: env.NTFY_TOPIC, title, message, tags: [bug ? 'beetle' : 'scroll'] }) }); } catch (e) {}
     return new Response(null, { status: 204 });

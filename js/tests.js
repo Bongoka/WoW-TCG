@@ -6767,6 +6767,22 @@ function runRuleTests() {
         const v0 = aiComboBoardValue(s, 1, prof); P(s, 1).hand = [1060, 68, 7093].map(id => makeCardInst(id, false, 1));
         assert(aiComboBoardValue(s, 1, prof) === v0, 'Motor wird mit Handkarten mehr wert: ' + v0 + ' → ' + aiComboBoardValue(s, 1, prof));
     });
+    test(438, 'CPU-Zeitlimit (Nutzer 20.12.2026, Holy Combo dachte auf dem Tablet minutenlang): je Zug höchstens AI_TURN_MS Denkzeit, je Entscheidung AI_DECIDE_MS – ist der Zug aufgebraucht, entscheidet die CPU schnell und ohne Combo-Suche; ein neuer Zug (bzw. eine neue Partie) bekommt wieder das volle Budget', () => {
+        const s = comboState(8016, HOLY3, 5, [2048, 1060, 1060, 68, 7093, 6061]); res(s, 1, 1, 4301);
+        put(s, 1, 10124); put(s, 1, 5159); put(s, 2, 262); s.logId = 'gtest438a';
+        const r0 = Math.random; Math.random = seededRandom(438);
+        try {
+            AI_TURN.key = s.logId + '|' + s.turn + '|1'; AI_TURN.used = AI_TURN_MS;                 // Zug schon aufgebraucht
+            let t = performance.now(); const d = searchBestAction(s, 1, 'hard'), ms = performance.now() - t;
+            assert(ms < 2500, 'aufgebrauchter Zug rechnet noch ' + Math.round(ms) + ' ms');
+            assert(!d || !/^Combo/.test(d.reason || ''), 'Combo-Suche trotz aufgebrauchtem Zug: ' + (d && d.reason));
+            assert(AI_TURN.used > AI_TURN_MS, 'Denkzeit nicht mitgezählt');
+            s.logId = 'gtest438b'; t = performance.now(); searchBestAction(s, 1, 'hard');            // neue Partie: volles Budget
+            const ms2 = performance.now() - t;
+            assert(ms2 < AI_DECIDE_MS + 2500, 'Entscheidung über dem Limit: ' + Math.round(ms2) + ' ms');
+            assert(AI_TURN.key === 'gtest438b|' + s.turn + '|1' && AI_TURN.used < AI_TURN_MS, 'Budget nicht neu: ' + AI_TURN.key);
+        } finally { Math.random = r0; AI_TURN.key = null; AI_TURN.used = 0; }
+    });
     test(431, 'Combo-CPU: Holy Combo 3 mit Dannon Spellsurge und Cerrik Blooddawn im Spiel – Divine Illumination ((1) weniger für Fähigkeiten in diesem Zug) kommt im Plan vor den übrigen Fähigkeiten; der laufende Plan wird nur fortgesetzt, solange der Zustand dem geplanten entspricht', () => {
         const s = comboState(8016, HOLY3, 5, [2048, 1060, 1060, 68, 7093, 6061]); res(s, 1, 1, 4301);
         put(s, 1, 10124); put(s, 1, 5159); put(s, 2, 262); P(s, 1).hero.damage = 8;

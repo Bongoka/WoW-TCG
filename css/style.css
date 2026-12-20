@@ -680,6 +680,11 @@ button.danger { color: #e6a3a3; border-color: #7a2d2d; }
 .cpu-bubble::after { content: ''; position: absolute; right: -12px; top: 14px; border: 8px solid transparent; border-left: 12px solid #f5ecd7; border-right: 0; }
 .cpu-bubble.tail-left::after { right: auto; left: -12px; border-left: 0; border-right: 12px solid #f5ecd7; }
 .cpu-bubble.out { opacity: 0; transform: translateY(-6px); }
+/* Denk-Sprechblase bei langer Bedenkzeit: drei Punkte blinken nacheinander (nur opacity, verschwindet mit der Blase) */
+.cpu-dots { margin-left: 2px; }
+.cpu-dots i { font-style: normal; font-weight: bold; opacity: .2; animation: cpuDot 1.2s infinite; }
+.cpu-dots i:nth-child(2) { animation-delay: .2s; } .cpu-dots i:nth-child(3) { animation-delay: .4s; }
+@keyframes cpuDot { 0%, 60%, 100% { opacity: .2; } 30% { opacity: 1; } }
 @keyframes bubbleIn { from { opacity: 0; transform: scale(.6) translateX(20px); } to { opacity: 1; transform: none; } }
 
 /* ===== Mulligan im Hearthstone-Stil =====

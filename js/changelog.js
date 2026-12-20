@@ -102,6 +102,10 @@ const CHANGELOG = {
                        'First version: Heroes of Azeroth against the CPU'],
     ],
     days: [
+        ['2026-12-20', [
+            ["CPU denkt nie mehr minutenlang: höchstens etwa 9 Sekunden je Zug und 3,5 Sekunden je Entscheidung (vor allem Combo-Decks wie Holy Combo brauchten auf dem Tablet Minuten); danach spielt sie den Rest des Zuges schneller. Dauert es länger, zeigt eine Denk-Sprechblase, dass sie rechnet. Das Spiel friert dabei nicht mehr ein (die ausgespielte Karte blieb sonst in der Mitte stehen)",
+              "The CPU never thinks for minutes any more: at most about 9 seconds per turn and 3.5 seconds per decision (combo decks like Holy Combo took minutes on tablets); after that it plays the rest of the turn faster. If it takes longer, a thinking bubble shows it is working. The game no longer freezes meanwhile (the played card used to stay stuck in the middle)"],
+        ]],
         ['2026-12-19', [
             ["Öffentliche Decks: Ansehen übernimmt sie nicht mehr in deine Decks – erst Speichern, Favorit oder Spielen; Hauptmenü-Logo und Worlds-Logos laden viel schneller (kleine WebP-Bilder)",
               "Public decks: viewing no longer adds them to your decks – only saving, favoriting or playing does; main menu logo and Worlds logos load much faster (small WebP images)"],

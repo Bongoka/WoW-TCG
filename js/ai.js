@@ -784,6 +784,19 @@ function turnWins(s, pid, depth, budget) {
 // Zeitbudget der Suche (ms): danach die einfachere Variante (erste Aktionen, nur Einzel-Gegenaktionen)
 const AI_BUDGET = { expert: 2500, hard: 2500, normal: 1200 }, AI_FINAL_MS = 4000;   // AI_FINAL_MS: Notbremse für die Gegnerzüge der Finalisten
 let _aiDeadline = Infinity;
+// Zeitlimit je CPU-Zug (Nutzer 20.12.2026: Holy Combo dachte auf dem Tablet minutenlang nach): höchstens AI_TURN_MS Denkzeit je Zug
+// insgesamt (alle Entscheidungen eines Spielers in einem Zug derselben Partie, s.logId) und höchstens AI_DECIDE_MS je Entscheidung.
+// _aiHardEnd begrenzt alle Teilbudgets (Suche, Finalisten, Lethal-Prüfung, Combo-Suche); ist der Zug aufgebraucht, entscheidet die
+// CPU für den Rest des Zuges mit der schnellen Simulations-KI (fastAiAction, ohne Vorausschau) – lieber etwas schwächer als lange warten.
+// Das Combo-Labor zählt nicht mit (einmal je Deckliste, im Browser schon beim Spielstart im Hintergrund gerechnet).
+const AI_TURN_MS = 8500, AI_DECIDE_MS = 3500, AI_COMBO_MIN_MS = 400;
+// Wird die Zeit knapp (unter AI_ONEWORLD_MS übrig), rechnet die Vorausschau nur noch mit einer geschätzten Gegnerhand statt mehreren
+// Welten (Nutzer 20.12.2026: die Welten brachten wenig Siegrate, kosten aber je Kandidat das Doppelte)
+const AI_ONEWORLD_MS = 2000;   // 8,5 s: Luft für die schnellen Entscheidungen danach (Ziel: ≤ 10 s je Zug)
+let _aiHardEnd = Infinity, _aiTurnDepth = 0;
+const AI_TURN = { key: null, used: 0 };
+const aiDl = ms => Math.min(performance.now() + ms, _aiHardEnd);
+const aiHardLeft = () => _aiHardEnd - performance.now();
 const aiTimeLeft = () => performance.now() < _aiDeadline;
 function quickOrder(s, pid, acts, keep) {
     if (acts.length <= keep) return acts;
@@ -1179,7 +1192,19 @@ function aiForcedAttack(state, pid, dec) {
 }
 // Feste Abläufe statt Suche (AI_SCRIPT in engine.js, Dungeon)
 function aiScripted(s, pid) { for (const f of AI_SCRIPT) { const d = f(s, pid); if (d !== undefined) return d; } return undefined; }
-function searchBestAction(state, playerId, difficulty = 'normal') { return aiFairRun(state, playerId, () => { const sc = aiScripted(state, playerId); if (sc !== undefined) return sc; return aiForcedAttack(state, playerId, searchBestActionCore(state, playerId, difficulty)); }); }
+function searchBestAction(state, playerId, difficulty = 'normal') {
+    if (_aiTurnDepth || difficulty === 'easy') return searchBestActionFair(state, playerId, difficulty);
+    if (state) aiComboLabApply(state, playerId);                                                  // Labor außerhalb des Zeitlimits
+    const t0 = performance.now(), key = state && state.logId ? state.logId + '|' + state.turn + '|' + playerId : null;
+    if (!key || AI_TURN.key !== key) { AI_TURN.key = key; AI_TURN.used = 0; }
+    if (AI_TURN.used >= AI_TURN_MS) {                                                             // Zug aufgebraucht: schnelle KI
+        try { return fastAiAction(state, playerId, 15); } finally { AI_TURN.used += performance.now() - t0; }
+    }
+    _aiHardEnd = t0 + Math.max(0, Math.min(AI_DECIDE_MS, AI_TURN_MS - AI_TURN.used)); _aiTurnDepth++;
+    try { return searchBestActionFair(state, playerId, difficulty); }
+    finally { _aiTurnDepth--; _aiHardEnd = Infinity; AI_TURN.used += performance.now() - t0; }
+}
+function searchBestActionFair(state, playerId, difficulty) { return aiFairRun(state, playerId, () => { const sc = aiScripted(state, playerId); if (sc !== undefined) return sc; return aiForcedAttack(state, playerId, searchBestActionCore(state, playerId, difficulty)); }); }
 // Detail-Log: bewertete Finalisten, wenn die Suche "Zug beenden" wählte (searchBestAction liefert dann null)
 let AI_LAST_PASS = null;
 function searchBestActionCore(state, playerId, difficulty = 'normal') {
@@ -1189,7 +1214,7 @@ function searchBestActionCore(state, playerId, difficulty = 'normal') {
     if (legal.length === 0) return null;
     const legal0 = legal;
     const oppPid = getOpponent(state, playerId).id;
-    _aiDeadline = performance.now() + (AI_BUDGET[difficulty] || 1200);
+    _aiDeadline = aiDl(Math.min(AI_BUDGET[difficulty] || 1200, aiHardLeft() * 0.35));
     // Ressource zuerst und nach eigener Regel (ob überhaupt und welche Karte) – nicht über die Bewertung
     if (difficulty !== 'easy') {
         const ra = chooseResourceAction(state, playerId, legal);
@@ -1243,13 +1268,15 @@ function searchBestActionCore(state, playerId, difficulty = 'normal') {
     // Gleiche Vorausschau für alle Finalisten: lief das Zeitbudget hier ab, bekam der zuletzt geprüfte (meist "Zug beenden") nur einen
     // abgebrochenen Gegnerzug – sah harmlos aus und gewann. So passte die CPU mit 5 bereiten Angreifern (Holy Combo 2: Nichtstun +7,9
     // statt −12,0 bei voller Rechnung). Der Gegnerzug ist auf simulateOppTurn-Schritte begrenzt; AI_FINAL_MS nur als Notbremse
-    if (!aiOld(playerId, 'fairfinal')) _aiDeadline = performance.now() + AI_FINAL_MS;
+    const finEnd = aiDl(Math.min(AI_FINAL_MS, aiHardLeft() * 0.5)), finT0 = performance.now(), finN = Math.max(1, Math.min(finalists, beam.length));
+    if (!aiOld(playerId, 'fairfinal')) _aiDeadline = finEnd;
     // Gegnerzug je Finalist: (a) ein ganzer gieriger Zug mit mehreren Aktionen, (b) die schlimmste Einzelaktion. Früher zählte nur
     // das Schlechtere (min) – die CPU spielte dadurch übervorsichtig. Jetzt: gieriger Zug, nur zum Teil (AI_PESS) Richtung
     // schlimmster Einzelaktion gezogen; ein tödlicher Konter bleibt dadurch klar sichtbar. Mit fairer Sicht in mehreren Welten
     // (verschiedene geschätzte Gegnerhände, AI_WORLDS) gemittelt – kein Zug, der nur gegen eine bestimmte Hand gut ist
-    const worlds = AI_VIEW && AI_VIEW.pid === playerId ? (AI_WORLDS[difficulty] || 1) : 1, pess = aiOld(playerId, 'pess') || aiOmni(state, playerId) ? 1 : AI_PESS;
-    for (const it of beam.slice(0, finalists)) {
+    const worlds = AI_VIEW && AI_VIEW.pid === playerId && aiHardLeft() > AI_ONEWORLD_MS ? (AI_WORLDS[difficulty] || 1) : 1, pess = aiOld(playerId, 'pess') || aiOmni(state, playerId) ? 1 : AI_PESS;
+    for (const [fi, it] of beam.slice(0, finalists).entries()) {
+        if (!aiOld(playerId, 'fairfinal') && finEnd < Infinity) _aiDeadline = finT0 + (finEnd - finT0) * (fi + 1) / finN;
         let sum = 0, wsum = 0;
         for (let w = 0; w < worlds; w++) {
             const s = cloneState(it.state);
@@ -1274,7 +1301,7 @@ function searchBestActionCore(state, playerId, difficulty = 'normal') {
     // Ohne weitere Ressource ist alles verloren (L34: jede Option −1000000)? Dann prüfen, ob eine zusätzliche Ressource den Sieg in
     // diesem Zug bringt – eigenes Zeitfenster, die Suche oben ist schon fertig. Nur hier, weil die Prüfung teuer ist (je Angriff ~20 ms)
     if (difficulty !== 'easy' && Math.max(...results.map(r => r.worst)) <= AI_LOSS + 1) {
-        _aiDeadline = performance.now() + AI_RESLETHAL_MS;
+        _aiDeadline = aiDl(AI_RESLETHAL_MS);
         const rl = resourceLethal(state, playerId, legal0);
         if (rl) return { action: rl, score: 99999, reason: 'Ressource für Lethal: ' + rl.desc };
     }
@@ -1636,7 +1663,7 @@ function aiComboLive(s, pid, prof) {
     return piece && n >= 2;
 }
 function aiComboSearch(state, pid, prof, budget) {
-    const end = performance.now() + (budget ? budget.ms : AI_COMBO.ms), maxNodes = budget ? budget.nodes : AI_COMBO.nodes; let nodes = 0;
+    const end = Math.min(performance.now() + (budget ? budget.ms : AI_COMBO.ms), _aiHardEnd), maxNodes = budget ? budget.nodes : AI_COMBO.nodes; let nodes = 0;
     let beam = [{ st: state, path: [] }];
     const seen = new Set([aiComboKey(state, pid)]), found = [], root = new Set(getPlayer(state, pid).hand.map(c => c.uid));
     for (let d = 0; d < AI_COMBO.depth && beam.length; d++) {
@@ -1724,7 +1751,7 @@ function aiComboGreedy(st, pid, prof) {
 // Welt nachspielen, gierig weiter kombinieren (nur Pläne: prof), Rest des Zuges wie die schnelle KI, dann der Gegnerzug. Die normale Wahl
 // bekommt keine Combo-Fortsetzung gutgeschrieben – sonst gewann immer "jetzt normal, Combo später", und später nie die Combo
 function aiComboPlanScore(state, pid, path, st, prof) {
-    const worlds = AI_VIEW && AI_VIEW.pid === pid ? AI_COMBO.worlds : 1; let sum = 0;
+    const worlds = AI_VIEW && AI_VIEW.pid === pid && aiHardLeft() > AI_ONEWORLD_MS ? AI_COMBO.worlds : 1; let sum = 0;
     for (let w = 0; w < worlds; w++) {
         const r = w ? aiComboReplay(state, pid, path, AI_VIEW.seed + 104729 * w) : { st, miss: false };
         const x = !prof ? r.st : r.miss ? aiComboAdapt(r.st, pid, prof) : aiComboGreedy(r.st, pid, prof);
@@ -1746,20 +1773,21 @@ function aiComboContinue(state, pid, legal) {
 // Combo-Plan gegen die normale Wahl: beide bis zum Zugende (schnelle KI) und durch den Gegnerzug; der Plan muss um AI_COMBO.margin besser sein
 function aiComboDecide(state, pid, difficulty, normal) {
     // nur 1 gegen 1 (Raid/2 gegen 2: andere Zugfolge, dort fehlt der Gegnerzug-Vergleich), nur im eigenen Zug bei leerer Kette
-    if (difficulty === 'easy' || state.look || state.pids || _aiComboBusy || state.activePlayer !== pid || state.pending || (state.chain || []).length) return null;
+    if (difficulty === 'easy' || aiHardLeft() < AI_COMBO_MIN_MS || state.look || state.pids || _aiComboBusy || state.activePlayer !== pid || state.pending || (state.chain || []).length) return null;
     const prof = aiComboOf(state, pid); if (!prof || !aiComboLive(state, pid, prof)) return null;
     const me = getPlayer(state, pid), hand = me.hand.map(c => c.uid), ready = getReadyRes(me), none = AI_COMBO_NONE[pid];
     if (none && none.turn === state.turn && ready <= none.ready && hand.every(u => none.hand.includes(u))) return null;
     AI_COMBO_NONE[pid] = null;
     _aiComboBusy = true; const dl = _aiDeadline;
     try {
-        _aiDeadline = performance.now() + AI_COMBO.ms + 4000;
+        _aiDeadline = aiDl(AI_COMBO.ms + 4000);
         const plans = aiComboSearch(state, pid, prof); if (!plans.length) { AI_COMBO_NONE[pid] = { turn: state.turn, hand, ready }; return null; }
         if (plans[0].win) { const p = plans[0]; AI_COMBO_RUN[pid] = { turn: state.turn, steps: p.path, i: 0, gain: 99999 }; return aiComboStart(state, pid); }
         const nAct = normal && normal.action, nSt = nAct ? simApply(state, nAct, pid) : cloneState(state);
         const nScore = nSt ? aiComboPlanScore(state, pid, nAct ? [{ sig: aiActSig(state, pid, nAct) }] : [], nSt, null) : -Infinity;
         let best = null;
-        for (const p of plans) {
+        for (const [pi, p] of plans.entries()) {
+            if (pi && aiHardLeft() <= 0) break;                                                    // Zeit um: nur der beste Plan zählt
             if (nAct && p.path.length === 1 && p.path[0].sig === aiActSig(state, pid, nAct)) continue;   // nur die normale Wahl
             const v = aiComboPlanScore(state, pid, p.path, p.st, prof);
             if (v > nScore + AI_COMBO.margin && (!best || v > best.v)) best = { p, v };
