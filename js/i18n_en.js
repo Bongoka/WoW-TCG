@@ -8849,5 +8849,7 @@ var I18N_EN = {
     "Neue öffentliche Decks": "New public decks",
     "Beliebteste öffentliche Decks": "Most viewed public decks",
     "Noch keine neuen öffentlichen Decks. Im Deck-Builder: „Veröffentlichen“.": "No new public decks yet. In the deck builder: “Publish”.",
-    "Eingebautes Deck bleibt unverändert – gespeichert als neues Deck „{0}“.": "Built-in deck stays unchanged – saved as new deck “{0}”."
+    "Eingebautes Deck bleibt unverändert – gespeichert als neues Deck „{0}“.": "Built-in deck stays unchanged – saved as new deck “{0}”.",
+    "↻ Letzte Partie fortgesetzt": "↻ Last match resumed",
+    "Letzte Partie fortgesetzt": "Last match resumed"
 };

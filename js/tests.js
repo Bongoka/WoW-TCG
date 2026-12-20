@@ -4596,6 +4596,26 @@ function runRuleTests() {
             assert(s.activePlayer === 2 && s.phase === 'main', `d) kein Zugwechsel: P${s.activePlayer} ${s.phase}`);
         } finally { console.error = ce0; delete EK.loop440; }
     });
+    test(441, 'Letzte Partie merken (main.js saveMatchNow/resumeLastMatch): der Zustand übersteht JSON ohne Verlust (keine Set/Map/Funktionen) und die Partie läuft aus der Kopie weiter', () => {
+        const d1 = deck('alliance_mage'), d2 = deck('horde_warrior');
+        const s = newGameState(d1.hero, d1.cards, d2.hero, d2.cards); s.humans = []; dealOpeningHands(s);
+        const bad = [], walk = (v, p) => {
+            if (v === null || typeof v !== 'object') { if (typeof v === 'function') bad.push(p); return; }
+            if (v instanceof Set || v instanceof Map) { bad.push(p); return; }
+            for (const k of Object.keys(v)) walk(v[k], p + '.' + k);
+        };
+        for (let i = 0; i < 12 && !s.gameOver; i++) {
+            for (let n = 0; n < 20 && !s.gameOver; n++) { if (s.pending) { autoResolve(s); continue; } const dec = fastAiAction(s, s.activePlayer); if (!dec || !dec.action || !applyAction(s, dec.action, true, s.activePlayer)) break; autoResolve(s); }
+            walk(s, 's');
+            const c = JSON.parse(JSON.stringify(s)), t = c.turn;
+            assert(JSON.stringify(c) === JSON.stringify(s), `Zug ${t}: Kopie weicht ab`);
+            if (!c.gameOver && applyAction(c, { type: 'END_TURN', actorId: c.activePlayer }, true, c.activePlayer)) autoResolve(c);
+            assert(c.gameOver || c.turn > t || c.pending, `Zug ${t}: Kopie läuft nicht weiter`);
+            if (!applyAction(s, { type: 'END_TURN', actorId: s.activePlayer }, true, s.activePlayer)) advanceTurn(s, true);
+            autoResolve(s);
+        }
+        assert(!bad.length, 'nicht speicherbar: ' + [...new Set(bad)].slice(0, 5).join(', '));
+    });
     // Molten Core: Raid mit n Raidern, nach raidBegin (Raider 1 am Zug)
     const mcRaid = (n = 2) => {
         const ds = ['alliance_hunter', 'alliance_mage', 'alliance_priest'].map(deck).slice(0, n);

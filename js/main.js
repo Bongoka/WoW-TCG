@@ -255,6 +255,55 @@ function undoLastAction() {
 }
 
 // ============================================================================
+// LETZTE PARTIE MERKEN: nur Mensch gegen CPU (nicht CPU gegen CPU, Hotseat, online, Tutorial, Raid, Roguelike).
+// Gespeichert wird der ganze Zustand (reines JSON, ~50 KB, wenige ms) einmal je Zug an der ersten ruhigen Stelle
+// und beim Schließen/Neuladen des Tabs. Beim Seitenstart geht die Partie dort weiter (resumeLastMatch).
+// Nur ein Spielstand: eine neue Partie (initGame) oder das Partieende löscht ihn.
+// ============================================================================
+const SAVE_KEY = 'wow_tcg_lastmatch';
+const SAVE = { g: null, turn: -1 };                                                     // g: die Partie, die gespeichert werden darf
+function saveStable(s) { return !UI.busy && !s.gameOver && (s.pending ? s.pending.kind !== 'think' && s.pending.pid === 1 : isIdle(s)); }
+function saveMatchNow() {
+    const s = G;
+    if (!s || s !== SAVE.g || !s.real || s.online) return;
+    if (s.gameOver) { clearSavedMatch(); return; }
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, t: Date.now(), decks: _lastDecks, s: { ...s, _undo: null, fxq: [] } })); SAVE.turn = s.turn; } catch (e) {}
+}
+// Aus render(): einmal je Zug speichern, sobald die Partie ruht
+function saveMatchTick() {
+    if (!G || G !== SAVE.g) return;
+    if (G.gameOver) { if (SAVE.turn !== 'end') { clearSavedMatch(); SAVE.turn = 'end'; } return; }
+    if (G.turn !== SAVE.turn && saveStable(G)) saveMatchNow();
+}
+function clearSavedMatch() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
+window.addEventListener('pagehide', () => { if (G && G === SAVE.g && !G.gameOver && saveStable(G)) saveMatchNow(); });
+function resumeLastMatch() {
+    let d = null; try { d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {}
+    if (!d || d.v !== 1 || !d.s || d.s.gameOver || !d.s.p1 || !d.s.p2) return false;
+    if (!CARDS[d.s.p1.hero && d.s.p1.hero.id] || !CARDS[d.s.p2.hero && d.s.p2.hero.id]) { clearSavedMatch(); return false; }
+    if (typeof mmHide === 'function') mmHide();
+    hideGameOver(); UNDO.stack = [];
+    G = d.s; G.real = true; G.humans = [1]; G.fxq = [];
+    SAVE.g = G; SAVE.turn = G.turn;
+    _lastDecks = d.decks || null;
+    if (typeof pickMatchBackground === 'function') pickMatchBackground();
+    if (_lastDecks && _lastDecks[3] === 'warsong' && typeof setMatchBackgroundFixed === 'function') setMatchBackgroundFixed('backgrounds/bonus/warsong_map.webp');
+    UI.reset(); UI.handOrder = null;
+    UI.handSeen = new Set(G.p1.hand.map(c => c.uid)); UI.oppSeen = new Set(G.p2.hand.map(c => c.uid));   // Handkarten nicht neu „anfliegen“ lassen
+    if (cpuWorkerUsable()) cpuWorkerCall(G, { pid: 2, prep: true }, () => null).catch(() => {});   // Combo-Labor der CPU wie beim Spielstart
+    resetBanter();
+    addLog(tr('↻ Letzte Partie fortgesetzt'), 'log-turn');
+    render();
+    whenImagesReady(G, () => {
+        render();
+        showToast(tr('Letzte Partie fortgesetzt'), false, 2500);
+        if (G.activePlayer === 1 && isIdle(G) && !G.pending) showTurnBanner(tr('Dein Zug!'));
+        setTimeout(driveCpu, 900);                                                      // CPU am Zug / offene Abläufe weiterführen
+    });
+    return true;
+}
+
+// ============================================================================
 // SPIELSTART
 // ============================================================================
 // Mulligan-Art: 'standard' (ganze Hand neu, CR 101.2) oder 'hs' (Hearthstone-Stil, Hausregel)
@@ -313,6 +362,7 @@ function initGame(seedPlayerDeck = null, seedOppDeck = null, ctl = null, mode = 
     if (typeof tutStop === 'function') tutStop();                                       // neues Spiel beendet ein laufendes Tutorial
     hotseatHide();
     UNDO.stack = [];
+    clearSavedMatch(); SAVE.g = null; SAVE.turn = -1;                                    // neue Partie: alter Spielstand weg
     if (typeof pickMatchBackground === 'function') pickMatchBackground();                // je Partie ein neuer Hintergrund
     ctl = { 1: ctl && ctl[1] === 'cpu' ? 'cpu' : 'human', 2: ctl && ctl[2] === 'human' ? 'human' : 'cpu' };
     // Ohne festes Deck: Zufall aus eigenen und Turnier-Decks (Start-Decks nur für Tests)
@@ -339,6 +389,7 @@ function initGame(seedPlayerDeck = null, seedOppDeck = null, ctl = null, mode = 
     refreshDisplay(G);
     resetBanter();
     const startPlay = () => {
+        if (!hot && !watch) { SAVE.g = G; SAVE.turn = -1; saveMatchTick(); }            // ab jetzt (nach dem Mulligan) wird die Partie gemerkt
         if (hot) { G.hotseat.go = true; if (G.activePlayer === 1) showTurnBanner(tr("Dein Zug!")); hotseatCheck(); return; }   // go: erst nach beiden Starthänden wechseln
         if (watch) { setTimeout(driveCpu, 900); return; }
         if (G.activePlayer === 2) { showTurnBanner(tr("CPU ist am Zug!")); setTimeout(driveCpu, 900); }
@@ -1013,6 +1064,7 @@ function bootGame() {
     try { sfx.muted = localStorage.getItem('wow_tcg_muted') === '1'; } catch (e) {}     // Ton (Optionen → Audio)
     initUiHandlers();
     if (typeof openMainMenu === 'function') openMainMenu(true); else initGame();   // Start im Hauptmenü (mainmenu.js), sofort deckend
+    resumeLastMatch();                                                                  // gemerkte Partie gegen die CPU: direkt weiterspielen
     // Abdeckung vom Seitenstart weich ausblenden, sobald das Hauptmenü steht
     const cover = document.getElementById('boot-cover');
     if (cover) requestAnimationFrame(() => { cover.classList.add('gone'); setTimeout(() => cover.remove(), 1000); });
