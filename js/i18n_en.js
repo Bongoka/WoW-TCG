@@ -9045,5 +9045,6 @@ var I18N_EN = {
     "{0} greift {1} an": "{0} attacks {1}",
     "Wähle {0} Karten ({1}/{2}):": "Choose {0} cards ({1}/{2}):",
     "✗ Nein – der Fehler ist Schritt {0}.": "✗ No – the mistake is step {0}.",
-    "Laden fehlgeschlagen: {0}.js": "Loading failed: {0}.js"
+    "Laden fehlgeschlagen: {0}.js": "Loading failed: {0}.js",
+    "Gouge (1) auf den Helden, Sinister Strike (2): 3 Schaden, Backstab (3) auf den erschöpften Helden: 5, Eviscerate (2) mit den drei Combos aus dem Friedhof: 5. Zusammen 13. Dein Held ist erschöpft und kann nicht angreifen – die Reihenfolge der Combos entscheidet. Shiv und Kick machen nur 1 bzw. 2 Schaden – zu wenig pro Ressource.": "Gouge (1) on the hero, Sinister Strike (2): 3 damage, Backstab (3) on the exhausted hero: 5, Eviscerate (2) with the three Combos from the graveyard: 5. Total 13. Your hero is exhausted and can't attack – the order of the Combos decides. Shiv and Kick deal only 1 and 2 damage – too little per resource."
 };

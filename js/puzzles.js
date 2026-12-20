@@ -77,9 +77,9 @@ const PUZZLES = [
       line: ['act:Rayder', 'atk:Kor Cindervein>Gorebelly', 'wait', 'play:Leeroy Jenkins', 'wait', 'atk:Leeroy Jenkins>Gorebelly'],
       bad: [['play:Leeroy Jenkins', 'wait', 'atk:Leeroy Jenkins>Gorebelly']] },
     { id: 'L4', cat: 'lethal', stars: 3, t: 'Das Finale der Kombos',
-      me: { hero: 11, res: 8, weapons: [315], hand: [99, 102, 91, 97, 1087, 1082] },
+      me: { hero: 11, heroExh: true, res: 8, weapons: [315], hand: [99, 102, 91, 97, 1087, 1082] },
       foe: { hero: 9, life: 13 },
-      sol: 'Gouge (1) auf den Helden, Sinister Strike (2): 3 Schaden, Backstab (3) auf den erschöpften Helden: 5, Eviscerate (2) mit den drei Combos aus dem Friedhof: 5. Zusammen 13. Es geht auch mit einem Angriff: Solange dein Held einen erschöpften Helden angreift, hat Barman Shanker 4 ATK – auch für Backstab und Sinister Strike mitten im Kampf. Shiv und Kick machen nur 1 bzw. 2 Schaden – zu wenig pro Ressource.',
+      sol: 'Gouge (1) auf den Helden, Sinister Strike (2): 3 Schaden, Backstab (3) auf den erschöpften Helden: 5, Eviscerate (2) mit den drei Combos aus dem Friedhof: 5. Zusammen 13. Dein Held ist erschöpft und kann nicht angreifen – die Reihenfolge der Combos entscheidet. Shiv und Kick machen nur 1 bzw. 2 Schaden – zu wenig pro Ressource.',
       line: ['play:Gouge>Gorebelly', 'play:Sinister Strike>Gorebelly', 'play:Backstab>Gorebelly', 'play:Eviscerate#3>Gorebelly'],
       bad: [['play:Kick>Gorebelly', 'play:Shiv>Gorebelly', 'play:Sinister Strike>Gorebelly', 'play:Eviscerate#2>Gorebelly']] },
     { id: 'L5', cat: 'lethal', stars: 4, t: 'Thangals Doppelhieb',
@@ -421,6 +421,7 @@ function buildPuzzleState(pz, pickHand) {
     for (const [p, d] of [[s.p1, pz.me], [s.p2, pz.foe]]) {
         p.mulliganed = true;
         p.hero.flipped = d.flip === false ? false : true;
+        if (d.heroExh) p.hero.exhausted = true;                                             // Held erschöpft (kein Angriff)
         if (d.life !== undefined) p.hero.damage = Math.max(0, (CARDS[d.hero].hp || 0) - d.life);
         p.hand = (p.id === 1 && pickHand ? pickHand : d.hand || []).map(id => mk(id, p.id));
         p.deck = d.deck ? d.deck.slice() : Array(20).fill(PUZ_FILLER);                     // deck: oberste Karte zuletzt
