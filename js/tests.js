@@ -6819,6 +6819,40 @@ function runRuleTests() {
         const v0 = aiComboBoardValue(s, 1, prof); P(s, 1).hand = [1060, 68, 7093].map(id => makeCardInst(id, false, 1));
         assert(aiComboBoardValue(s, 1, prof) === v0, 'Motor wird mit Handkarten mehr wert: ' + v0 + ' → ' + aiComboBoardValue(s, 1, prof));
     });
+    test(442, 'Block-7-Bericht 20.12.2026: Malice from Beyond (Held +3 ATK und Stealth in diesem Zug) – 198-mal im Deck, nie gespielt. Die schnelle KI sah nur den Buff allein (wertlos ohne Angriff); jetzt bewertet sie Buff + anschließenden Angriff zusammen', () => {
+        const s = fresh('alliance_rogue', 'horde_warrior'); s.real = false; s.turn = 5; s.placedResource = true;
+        P(s, 1).hand = []; P(s, 2).hand = []; P(s, 1).resources = []; res(s, 1, 3);
+        const hi = hand(s, 1, 33040);
+        const sb = searchBestAction(s, 1, 'normal');
+        assert(sb && sb.action && sb.action.type === 'PLAY_CARD' && sb.action.handIdx === hi, 'Suche spielt Malice from Beyond nicht: ' + (sb && sb.action ? sb.action.desc : 'keine Aktion'));
+        const d = fastAiAction(s, 1);
+        assert(d && d.action && d.action.type === 'PLAY_CARD' && d.action.handIdx === hi, 'Schnelle KI spielt Malice from Beyond nicht: ' + (d && d.action ? d.action.desc : 'keine Aktion'));
+        const hp0 = P(s, 2).hero.damage || 0;
+        for (let i = 0; i < 6 && !s.gameOver; i++) { const x = fastAiAction(s, 1); if (!x || !x.action) break; applyAction(s, x.action, true, 1); autoResolve(s); }
+        assert((P(s, 2).hero.damage || 0) - hp0 >= 3, 'Held greift nach dem Buff nicht an (Schaden ' + ((P(s, 2).hero.damage || 0) - hp0) + ')');
+        // Ohne Angriffsmöglichkeit (Held erschöpft) bleibt der Buff wertlos
+        const t = fresh('alliance_rogue', 'horde_warrior'); t.real = false; t.turn = 5; t.placedResource = true;
+        P(t, 1).hand = []; P(t, 2).hand = []; P(t, 1).resources = []; res(t, 1, 3); hand(t, 1, 33040); P(t, 1).hero.exhausted = true;
+        const e = fastAiAction(t, 1);
+        assert(!(e && e.action && e.action.type === 'PLAY_CARD'), 'Buff ohne möglichen Angriff gespielt');
+    });
+    test(443, 'Nutzer 20.12.2026: Waffe ausspielen und im selben Zug schlagen – die schnelle KI rechnet den Angriff nur mit ein, wenn nach der Waffe noch Ressourcen für die Schlagkosten übrig sind', () => {
+        const KROL = 331;                                                                    // Krol Blade: Kosten 3, ATK 3, Schlag 1
+        const mk = n => { const s = fresh('horde_warrior', 'alliance_mage'); s.real = false; s.turn = 5; s.placedResource = true;
+            P(s, 1).hand = []; P(s, 2).hand = []; P(s, 1).hero.weapons = []; P(s, 1).resources = []; res(s, 1, n); return s; };
+        // 4 Ressourcen: Waffe (3) + Schlag (1) – der Angriff zählt
+        const s = mk(4), hi = hand(s, 1, KROL), pow0 = aiAttackPower(s, 1);
+        const sim = simApply(s, { type: 'PLAY_CARD', handIdx: hi, targets: [], actorId: 1 }, 1);
+        assert(sim && aiAttackPower(sim, 1) > pow0, 'Waffe mit bezahlbarem Schlag erhöht die Angriffskraft nicht');
+        assert(aiBuffThenAttack(s, sim, 1, pow0) > evaluateState(sim, 1), 'Angriff nach der Waffe nicht besser bewertet');
+        const hp0 = P(s, 2).hero.damage || 0;
+        for (let i = 0; i < 6 && !s.gameOver; i++) { const x = fastAiAction(s, 1); if (!x || !x.action) break; applyAction(s, x.action, true, 1); autoResolve(s); }
+        assert(P(s, 1).hero.weapons.length === 1 && (P(s, 2).hero.damage || 0) - hp0 >= 3, 'Waffe nicht gespielt oder nicht geschlagen (Schaden ' + ((P(s, 2).hero.damage || 0) - hp0) + ')');
+        // 3 Ressourcen: nach der Waffe bleibt nichts für den Schlag – kein Angriff in der Vorschau
+        const t = mk(3), ti = hand(t, 1, KROL), q0 = aiAttackPower(t, 1);
+        const tsim = simApply(t, { type: 'PLAY_CARD', handIdx: ti, targets: [], actorId: 1 }, 1);
+        assert(tsim && aiAttackPower(tsim, 1) <= q0 && aiBuffThenAttack(t, tsim, 1, q0) === -Infinity, 'Schlag ohne Ressourcen eingerechnet');
+    });
     test(438, 'CPU-Zeitlimit (Nutzer 20.12.2026, Holy Combo dachte auf dem Tablet minutenlang): je Zug höchstens AI_TURN_MS Denkzeit, je Entscheidung AI_DECIDE_MS – ist der Zug aufgebraucht, entscheidet die CPU schnell und ohne Combo-Suche; ein neuer Zug (bzw. eine neue Partie) bekommt wieder das volle Budget', () => {
         const s = comboState(8016, HOLY3, 5, [2048, 1060, 1060, 68, 7093, 6061]); res(s, 1, 1, 4301);
         put(s, 1, 10124); put(s, 1, 5159); put(s, 2, 262); s.logId = 'gtest438a';

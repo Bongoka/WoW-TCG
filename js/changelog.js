@@ -103,6 +103,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-20', [
+            ["CPU: Karten, die nur in diesem Zug wirken (z. B. Malice from Beyond: Held +3 ATK und Stealth), rechnet sie jetzt mit dem Angriff danach und spielt sie. Eine neue Waffe zählt mit sofortigem Schlag, wenn noch Ressourcen für die Schlagkosten übrig sind.",
+              "CPU: cards that only last this turn (e.g. Malice from Beyond: hero +3 ATK and Stealth) are now evaluated together with the attack that follows, so the CPU plays them. A new weapon counts with an immediate strike if resources remain for the strike cost."],
             ["Gegen die CPU wird die laufende Partie jetzt gemerkt: Schließt du den Tab aus Versehen oder lädst neu, geht sie genau dort weiter. Gemerkt wird nur die letzte Partie; eine neue Partie ersetzt sie.",
               "Matches against the CPU are now saved: if you accidentally close the tab or reload, the match continues right where it was. Only the last match is kept; starting a new one replaces it."],
             ["Das Spiel bleibt nicht mehr hängen: Läuft etwas endlos oder passiert lange nichts, obwohl niemand gefragt ist, überspringt das Spiel den fehlerhaften Teil, macht weiter und meldet den Vorfall automatisch. Raid: Adam Eternum eines ausgeschiedenen Spielers kehrt nicht mehr zurück (ließ das Spiel hängen).",

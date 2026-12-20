@@ -94,14 +94,14 @@ function buildDecks(seed) {
         const options = decks.filter(d => d._b.pool.includes(c.id));
         let best = null, bestScore = -1;
         for (const d of options) {
-            const removable = Object.keys(d._cnt).filter(id => +id !== c.id && (d._cnt[id] >= 2 || (used[id] || 0) >= 2));
+            const removable = Object.keys(d._cnt).filter(id => +id !== c.id && d._cnt[id] > 0 && (d._cnt[id] >= 2 || (used[id] || 0) >= 2));
             if (!removable.length) continue;
             const sc = removable.reduce((m, id) => Math.max(m, (d._cnt[id] >= 2 ? 3 : 0) + (used[id] || 0)), 0) + rnd();
             if (sc > bestScore) { bestScore = sc; best = { d, removable }; }
         }
         if (best) {
             const d = best.d, rem = best.removable[Math.floor(rnd() * best.removable.length)];
-            const i = d.cards.indexOf(rem);
+            const i = d.cards.indexOf(+rem);   // Schlüssel sind Strings, Deckliste Zahlen (sonst -1 → splice entfernt die letzte Karte)
             d.cards.splice(i, 1); d._cnt[rem]--; used[rem]--;
             d.cards.push(c.id); d._cnt[c.id] = (d._cnt[c.id] || 0) + 1; used[c.id] = (used[c.id] || 0) + 1;
             continue;

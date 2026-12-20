@@ -1327,6 +1327,29 @@ function searchBestActionCore(state, playerId, difficulty = 'normal') {
 // Schnelle KI für Simulationen: Ressource legen (Heuristik), dann gierig die
 // beste Aktion nach einem Zug Vorausschau – nur wenn sie die Lage verbessert.
 function fastAiAction(state, pid, maxCands = 40) { return aiFairRun(state, pid, () => { const sc = aiScripted(state, pid); if (sc !== undefined) return sc; return aiForcedAttack(state, pid, fastAiActionCore(state, pid, maxCands)); }); }
+// Buff/Waffe, dann Angriff (Block-7-Bericht 20.12.2026: Malice from Beyond „Your hero has +3 ATK and Stealth this turn“ 198-mal im Deck,
+// nie gespielt): die schnelle KI schaut nur eine Aktion voraus – ein ATK-Bonus für diesen Zug ist allein wertlos, erst der Angriff
+// danach bringt etwas. Gewinnt eine Aktion angriffsbereite ATK (aiAttackPower: je möglichem Angreifer die ATK beim Angriff), zählt
+// zusätzlich der beste Angriff bzw. Angriffsplan im Zustand danach. Ergebnis: Bewertung oder -Infinity.
+function aiAttackPower(s, pid) {
+    const m = new Map();
+    // Held: dazu die beste Waffe, deren Schlag jetzt bezahlbar ist (strikeOptions prüft bereite Ressourcen gegen die Schlagkosten) –
+    // eine gerade gespielte Waffe zählt also nur, wenn nach dem Ausspielen noch genug Ressourcen für den Schlag übrig sind (Nutzer 20.12.2026)
+    const hero = getPlayer(s, pid).hero, wAtk = () => strikeOptions(s, pid).reduce((mx, w) => Math.max(mx, weaponAtk(s, w, { attacking: true })), 0);
+    for (const a of getAttackActions(s, pid)) { const x = findCharacter(s, a.attackerUid); if (x && !m.has(x.uid)) m.set(x.uid, Math.max(0, atkOf(s, x, { attacking: true }) + (x.uid === hero.uid ? wAtk() : 0))); }
+    let n = 0; for (const v of m.values()) n += v; return n + 1;   // +1: 0 bleibt vom „noch nicht berechnet“ unterscheidbar
+}
+function aiBuffThenAttack(s, sim, pid, pow0) {
+    if (!sim || sim.gameOver || sim.pending || aiAttackPower(sim, pid) <= pow0) return -Infinity;
+    let v = -Infinity;
+    for (const a of getAttackActions(sim, pid).slice(0, 8)) {
+        const ns = simApply(sim, a, pid); if (!ns) continue;
+        if (ns.gameOver && ns.winner === pid) return Infinity;
+        v = Math.max(v, evaluateState(ns, pid));
+    }
+    for (const pl of attackPlans(sim, pid)) v = Math.max(v, evaluateState(pl.state, pid));
+    return v;
+}
 function fastAiActionCore(state, pid, maxCands = 40) {
     const legal = getLegalActions(state, pid);
     if (!legal.length) return null;
@@ -1334,14 +1357,15 @@ function fastAiActionCore(state, pid, maxCands = 40) {
     if (ra) return { action: ra, reason: ra.desc };
     const bl = burnLethal(state, pid, false); if (bl) return { action: bl, reason: 'Lethal (Schadensfolge)' };
     const base = evaluateState(state, pid);
-    let best = null, bv = base + 0.5;
+    let best = null, bv = base + 0.5, pow0 = null;
     const cands = aiDistinct(state, legal.filter(a => a.type !== 'PLACE_RESOURCE'));
     for (const act of cands.length > maxCands ? cands.slice(0, maxCands) : cands) {
         const sim = simApply(state, act, pid);
         if (!sim) continue;
         if (sim.gameOver && sim.winner === pid) return { action: act, reason: 'Lethal' };
         if (aiUseless(state, sim, act, pid)) continue;
-        const v = evaluateState(sim, pid);
+        let v = evaluateState(sim, pid);
+        if (act.type !== 'ATTACK') v = Math.max(v, aiBuffThenAttack(state, sim, pid, pow0 || (pow0 = aiAttackPower(state, pid))));
         if (v > bv) { bv = v; best = act; }
     }
     // Mehrere Angriffe zusammen können besser sein als jeder einzelne (Protector erschöpfen, dann durch)
