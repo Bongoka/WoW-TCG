@@ -423,7 +423,8 @@ function buildPuzzleState(pz, pickHand) {
         p.hero.flipped = d.flip === false ? false : true;
         if (d.heroExh) p.hero.exhausted = true;                                             // Held erschöpft (kein Angriff)
         if (d.life !== undefined) p.hero.damage = Math.max(0, (CARDS[d.hero].hp || 0) - d.life);
-        p.hand = (p.id === 1 && pickHand ? pickHand : d.hand || []).map(id => mk(id, p.id));
+        // Hand nach Kosten und Name sortiert: die Reihenfolge im Puzzle verrät sonst, welche Karten Köder sind (standen immer rechts)
+        p.hand = (p.id === 1 && pickHand ? pickHand : d.hand || []).map(id => mk(id, p.id)).sort((x, y) => (x.cost || 0) - (y.cost || 0) || x.name.localeCompare(y.name));
         p.deck = d.deck ? d.deck.slice() : Array(20).fill(PUZ_FILLER);                     // deck: oberste Karte zuletzt
         p.graveyard = (d.gy || []).map(id => mk(id, p.id));
         if (d.topId) p.puzTop = d.topId;

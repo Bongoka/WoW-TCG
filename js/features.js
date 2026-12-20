@@ -3461,7 +3461,8 @@ function pzExtra(box, pz) {
     const btn = (txt, cls, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = txt; b.onclick = fn; x.appendChild(b); return b; };
     if (pz.pool && !PZS.hand) {
         const head = document.createElement('div'); head.className = 'pz-xhead'; head.textContent = tr`Wähle ${pz.pick} Karten (${PZS.sel.length}/${pz.pick}):`; x.appendChild(head);
-        pz.pool.forEach((id, k) => {
+        const ord = pz.pool.map((id, k) => k).sort((i, j) => (CARDS[pz.pool[i]].cost || 0) - (CARDS[pz.pool[j]].cost || 0) || CARDS[pz.pool[i]].name.localeCompare(CARDS[pz.pool[j]].name));   // Reihenfolge verrät nichts
+        ord.forEach(k => { const id = pz.pool[k];
             const on = PZS.sel.includes(k), b = btn(CARDS[id].name + ' (' + (CARDS[id].cost || 0) + ')', 'pz-chip' + (on ? ' on' : ''), () => {
                 PZS.sel = on ? PZS.sel.filter(v => v !== k) : PZS.sel.length < pz.pick ? [...PZS.sel, k] : PZS.sel; pzPanel(); });
             b.onmouseenter = () => { if (typeof showCardPreview === 'function') showCardPreview(id); };
