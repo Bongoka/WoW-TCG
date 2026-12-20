@@ -4616,6 +4616,52 @@ function runRuleTests() {
         }
         assert(!bad.length, 'nicht speicherbar: ' + [...new Set(bad)].slice(0, 5).join(', '));
     });
+    test(444, 'Puzzles (puzzles.js): Karten aus Azeroth, Dark Portal und Fires of Outland nach Deckbau-Regeln (beide Seiten), jede Lösung gewinnt gegen das Gegner-Skript, jeder Köder scheitert (Deckbau mit eigener Auswahl, Fehlersuche: vorgespielte Zugfolge scheitert), alle Texte übersetzt', () => {
+        const spec = x => typeof x === 'number' ? x : x.id;
+        for (const pz0 of PUZZLES) {
+            const pz = puzBase(pz0);
+            const ids = [pz.me, pz.foe].flatMap(d => [d.hero, ...(d.hand || []), ...(d.allies || []), ...(d.weapons || []), ...(d.armors || []), ...(d.ongoing || []), ...(d.gy || []), ...(d.deck || [])].map(spec)).concat(pz0.pool || []);
+            const odd = ids.filter(id => id !== PUZ_FILLER && !(CARDS[id] && ((id >= 1 && id <= 361) || (id >= 1001 && id <= 1319) || (id >= 2001 && id <= 2246))));
+            assert(!odd.length, `${pz0.id}: Karten außerhalb von Azeroth/Dark Portal/Fires of Outland: ${odd.join(', ')}`);
+            for (const d of pz0.base ? [] : [pz.me, pz.foe]) {                                // Deckbau-Regeln (Nutzer 20.12.2026: was im Puzzle geht, geht auch im eigenen Deck)
+                const H = CARDS[d.hero], hero = { ...H, uid: 'h' }, pl = { hero, faction: H.faction, class: H.class };
+                const own = [...(d.hand || []), ...(d.allies || []), ...(d.weapons || []), ...(d.armors || []), ...(d.ongoing || []), ...(d.gy || []), ...(d === pz.me ? pz0.pool || [] : [])].map(spec).filter(id => id !== PUZ_FILLER);
+                const ill = own.filter(id => !cardMatchesPlayer(CARDS[id], pl) || !talentReqOk(CARDS[id], hero));
+                assert(!ill.length && !talentMixErr(hero, own), `${pz0.id}: nicht erlaubt für ${H.name}: ${ill.map(id => CARDS[id].name).join(', ')}`);
+            }
+            if (pz0.pool) assert(pz0.solPick && pz0.solPick.length === pz0.pick && pz0.solPick.every(id => pz0.pool.includes(id)), `${pz0.id}: Deckbau-Lösung passt nicht zum Vorrat`);
+            const r = puzRunLine(pz0.id, pz.line || [], pz0.solPick);
+            assert(r.ok, `${pz0.id}: Lösung scheitert (${r.why})`);
+            const bads = (pz0.shown ? [pz0.shown] : pz0.bad || []).map(b => Array.isArray(b) ? { line: b } : b);
+            bads.forEach((b, i) => { const r2 = puzRunLine(pz0.id, b.line, b.pick); assert(!r2.ok && !r2.stuck, `${pz0.id}: Köder ${i + 1} ${r2.ok ? 'gewinnt' : 'bricht ab: ' + r2.why + (r2.opts ? ' | ' + r2.opts.join(' / ') : '')}`); });
+            if (pz0.shown) assert(pz0.err >= 0 && pz0.err < pz0.shown.length, `${pz0.id}: Fehler-Schritt außerhalb der Zugfolge`);
+            for (const k of [pz0.t, pz0.sol, pz.ai].filter(Boolean)) assert(I18N_EN[k], `${pz0.id}: ohne Übersetzung: ${k.slice(0, 50)}`);
+        }
+        for (const k of [...PUZ_CATS.map(c => c.t), ...Object.values(PUZ_GOALS), ...Object.values(PUZ_CONDS)]) assert(I18N_EN[k], 'ohne Übersetzung: ' + k);
+    });
+    test(445, 'CR 714.3e: "Allies you control have +1 ATK this turn" (Rally the Troops), Rayder und "Weapons you control have +3 ATK" (Heroic Strike) gelten auch für später ins Spiel gekommene Karten und enden mit dem Kontrollwechsel', () => {
+        const s = newGameState(5, [], 9, []); s.humans = []; s.turn = 3; s.activePlayer = 1;
+        const p = P(s, 1), o = P(s, 2), mk = (id, pid) => makeCardInst(id, false, pid);
+        const a = mk(262, 1); p.allies.push(a);
+        FX[166].resolve(s, { pl: 1 }); FX[45].powers[0].resolve(s, { pl: 1 }); FX[142].resolve(s, { pl: 1 });
+        const b = mk(198, 1); p.allies.push(b); const w = mk(331, 1); p.hero.weapons.push(w);
+        assert(atkOf(s, a) === 6 && atkOf(s, b) === 7, `Rally: ${atkOf(s, a)}/${atkOf(s, b)} statt 6/7`);
+        assert(atkOf(s, b, { attacking: true }) === 9, 'Rayder gilt nicht für den später gespielten Leeroy: ' + atkOf(s, b, { attacking: true }));
+        assert(weaponAtk(s, w) === CARDS[331].atk + 3, 'Heroic Strike gilt nicht für die später angelegte Waffe');
+        changeControl(s, b, 2);
+        assert(atkOf(s, b) === 6 && !o.allies.every(x => x !== b), 'übernommener Ally behält +1 ATK: ' + atkOf(s, b));
+        s.turn++; assert(atkOf(s, a) === 5, 'Modifikator überdauert den Zug');
+    });
+    test(446, 'CR 708: "When this ally is destroyed" ist ein ausgelöster Effekt – Vexra Darkfall und Arnold Flem kommen auf die Kette (beantwortbar), die Handkarten zählen erst beim Auflösen', () => {
+        const s = newGameState(5, [], 9, []); s.humans = []; s.turn = 3; s.activePlayer = 1;
+        const p = P(s, 1), o = P(s, 2), mk = (id, pid) => makeCardInst(id, false, pid);
+        const v = mk(265, 2), f = mk(225, 2); o.allies.push(v, f); p.hand = [mk(52, 1), mk(52, 1), mk(52, 1)];
+        destroy(s, v); destroy(s, f); flushBatch(s);
+        assert((s.waitTrig || []).length === 2 && !p.hero.damage, 'Auslöser wirken sofort statt über die Kette: Schaden ' + p.hero.damage);
+        p.hand.pop();
+        for (let i = 0; i < 40 && (s.waitTrig.length || s.chain.length || !isIdle(s) || s.pending); i++) { if (s.pending) autoResolve(s); else process(s); }
+        assert(p.hero.damage === 3, 'Vexra (2 Handkarten beim Auflösen) + Arnold Flem (1): ' + p.hero.damage);
+    });
     // Molten Core: Raid mit n Raidern, nach raidBegin (Raider 1 am Zug)
     const mcRaid = (n = 2) => {
         const ds = ['alliance_hunter', 'alliance_mage', 'alliance_priest'].map(deck).slice(0, n);

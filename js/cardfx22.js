@@ -505,7 +505,7 @@ FX[21026] = tick15_22(21026, 2, 'Frost', bb22);
 const inf22 = (s, a) => tok22(s, a.pid, 'ghoul', 2); inf22.k = {};
 FX[21029] = tick15_22(21029, 1, 'Shadow', inf22);
 // Claws of the Dead: "Opposing allies have -3 ATK this turn. <p> Delve"
-FX[21027] = { resolve: (s, it) => { opposingChars(s, it.pl, true).forEach(c => addTM(c, { k: 'atk', v: -3, turn: s.turn })); delve22(s, it.pl, 'Claws of the Dead'); } };
+FX[21027] = { resolve: (s, it) => { addGTM(s, it.pl, 'foeAllies', { k: 'atk', v: -3 }); delve22(s, it.pl, 'Claws of the Dead'); } };
 // Death's Duo: "Remove two target allies in an opposing graveyard from the game. If you do, put two 3 [Melee] / 3 [Health] Ghoul ally tokens into play."
 FX[21028] = { slots: (s, pid) => [{ label: tr('Zwei Allies in gegnerischen Friedhöfen'), cands: foeGyAllies22(s, pid), min: 2, max: 2, harm: false, ai: u => ((gyCard(s, u) || {}).c || {}).cost || 0 }],
     resolve: (s, it) => { const l = T(it).filter(u => gyCard(s, u) && !gyLocked(s, gyCard(s, u).pid)); if (l.length < 2) return; l.forEach(u => gyRemove(s, u)); L(s, tr`Zwei Allies werden aus dem Spiel entfernt.`, '', it.pl); tok22(s, it.pl, 'ghoul', 2); } };
@@ -826,7 +826,7 @@ const frog22 = (s, c, turn) => { const ts = s.statSeq22 = (s.statSeq22 || 0) + 1
 FX[21120] = empower22(21120, 'Shaman', (s, a) => mustPick(s, a.pid, tr('Lodur: gegnerischer Ally wird 1/1 und ein Frosch'), 'Lodur, Herald of the Elements', targetCands(s, a.pid, { ally: true, side: 'enemy' }), '21120:do', a));
 FX[21120].k.do = (s, a, v) => { const t = v && findCharacter(s, v); if (t && empowerOk22(s, a.pid, 'Shaman', a.uid)) frog22(s, t, s.turn); };
 // Malar Silverfrost: "Protector <p> When this ally enters play, opposing allies have -1 [Health] this turn."
-FX[21121] = fxMix(onEnter(21121, 'go'), { k: { go: (s, a) => opposingChars(s, a.pid, true).forEach(c => addTM(c, { k: 'hp', v: -1, turn: s.turn })) } });
+FX[21121] = fxMix(onEnter(21121, 'go'), { k: { go: (s, a) => addGTM(s, a.pid, 'foeAllies', { k: 'hp', v: -1 }) } });
 // Maloc, Herald of Trickery: "Empower Rogue: … gain control of target opposing equipment."
 const takeEquip22 = (s, w, toPid) => { const l = locate(s, w.uid); if (!l || l.zone !== 'equip' || l.pid === toPid) return; const from = me(s, l.pid), to = me(s, toPid);
     const arr = w.type === 'Weapon' ? 'weapons' : 'armors'; from.hero[arr].splice(from.hero[arr].indexOf(w), 1); to.hero[arr].push(w); w.joinedTurn = s.turn; L(s, tr`🔀 ${w.name}`, '', toPid); evt(s, 'entersPlay', { uid: w.uid, pid: toPid, ctrl: true }); };

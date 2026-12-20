@@ -609,7 +609,7 @@ FX[13202] = { aura: { strike: (s, src, sp, pid, w) => pid === sp && w && w.uid =
 // ============================================================================
 // QUESTS (203–218)
 // ============================================================================
-FX[13203] = { questCond: myTurnQ12, reward: (s, pid) => partyOf(me(s, pid)).forEach(c => addTM(c, { k: 'longRange', turn: s.turn })) };
+FX[13203] = { questCond: myTurnQ12, reward: (s, pid) => addGTM(s, pid, 'party', { k: 'longRange' }) };
 FX[13204] = { reward: (s, pid) => mustPick(s, pid, tr('Rituals of Power: gegnerische Karte verliert ihre Kräfte'), 'Rituals of Power', targetCands(s, pid, { char: true, ability: true, equipment: true, filter: c => ctrlOf(s, c) !== pid }), '12150:do', { pid }) };
 FX[13205] = { reward: (s, pid) => mustPick(s, pid, tr('Spirit Totem: eigenen Ally oder Waffe bereit machen'), 'Spirit Totem', [...targetCands(s, pid, { ally: true, side: 'friendly' }), ...targetCands(s, pid, { equipment: true, filter: c => c.type === 'Weapon' && ctrlOf(s, c) === pid })], 'E:readyOne', { pid }, aiReadyVal(s, pid)) };
 // "Name a Scourge ally. For each ally you control with that name, you may pay (2) to complete this quest."

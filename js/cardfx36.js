@@ -132,7 +132,7 @@ FX[37006] = { powers: [flipPow(tr('Ally aus dem Spiel entfernen'), 4, { basic: t
 // Kelethen Suntreader: "(5), Flip Kelethen >>> Kelethen has Invincible this turn."
 FX[37007] = { powers: [flipPow(tr('Invincible in diesem Zug'), 5, { resolve: (s, it) => addTM(heroOf(s, it.pl), { k: 'invincible', turn: s.turn }) })] };
 // Tokala Gloomwhisper: "[Basic] (3), Flip Tokala >>> Opposing allies have -3 ATK this turn."
-FX[37008] = { powers: [flipPow(tr('Gegnerische Allies -3 ATK'), 3, { basic: true, resolve: (s, it) => opposingChars(s, it.pl, true).forEach(c => addTM(c, { k: 'atk', v: -3, turn: s.turn })) })] };
+FX[37008] = { powers: [flipPow(tr('Gegnerische Allies -3 ATK'), 3, { basic: true, resolve: (s, it) => addGTM(s, it.pl, 'foeAllies', { k: 'atk', v: -3 }) })] };
 // Ju Mei Sweetdreamer: "(4), Flip Ju Mei >>> Target player removes the top four cards of their deck from the game."
 FX[37009] = { powers: [flipPow(tr('Ziel-Spieler entfernt die obersten vier Karten'), 4, { modes: playerModes(-2, 2),
     resolve: (s, it) => { const p = me(s, it.mode); const n = Math.min(4, p.deck.length); for (let i = 0; i < n; i++) p.removed.push(makeCardInst(p.deck.pop(), false, p.deckOwner || p.id));
@@ -339,7 +339,7 @@ FX[37059] = { on: { died: (s, c, d, pid) => { if (d.snap.wasCtrl === pid && isAl
 // Holy Prism: Anhang an eigenen Ally: +2/+2, Spellshield, sein Schaden wird unverhinderbarer Heiligschaden
 FX[37061] = { slots: slotAlly(tr('Welcher eigene Ally bekommt Holy Prism?'), false, { side: 'friendly' }), resolve: attachTo16, aura: { ...attachAura(2, 2), ...attachedKw16('spellshield') } };
 // Light in the Mist: eigene Helden und Allies Protector diesen Zug; gegnerische verlieren Stealth diesen Zug; Rediscover
-FX[37062] = { resolve: (s, it) => { partyOf(me(s, it.pl)).forEach(c => addTM(c, { k: 'protector', turn: s.turn })); addPE(s, it.pl, { k: 'lim36' }); rediscover(s, it.pl); } };
+FX[37062] = { resolve: (s, it) => { addGTM(s, it.pl, 'party', { k: 'protector' }); addPE(s, it.pl, { k: 'lim36' }); rediscover(s, it.pl); } };
 KW_LOSE.push((s, c, k) => k === 'stealth' && !!s.pe && isChar(c) && pes(s, null, 'lim36').some(m => isFoePid(s, m.pid, ctrlOf(s, c))));
 // Righteous Shield: "Choose one: 3 unpreventable holy damage to target ally; or three +1 DEF counters on target armor you control. If you control a shield, you may choose both."
 const hasShield36 = (s, pid) => heroOf(s, pid).armors.some(a => hasType(a, 'Shield'));

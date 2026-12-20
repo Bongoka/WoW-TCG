@@ -362,7 +362,7 @@ FX[3434] = { enter: (s, c, pid) => trig(s, { id: 3434, k: 'give', a: { pid, uid:
 onEvt('startOfTurn', (s, d) => { for (const m of pes(s, d.pid, 'laugh15').filter(x => !x.used && x.turn < s.turn)) { m.used = true; const w = findCharacter(s, m.uid); if (w && ctrlOf(s, w) !== d.pid) moveEquip(s, w, d.pid); } });
 // Plague Igniter: "When your hero deals shadow ([Shadow]) damage to a hero, allies in its party have -1 [Health] this turn."
 FX[3435] = { on: { dmg: (s, c, d, pid) => { if (d.amt <= 0 || !dtHas(d, 'Shadow') || d.src !== heroOf(s, pid).uid) return; const t = findCharacter(s, d.tgt); if (t && t.type === 'Hero') trig(s, { id: 3435, k: 'go', a: { pid: ctrlOf(s, t) } }); } },
-    k: { go: (s, a) => alliesOf(me(s, a.pid)).forEach(x => addTM(x, { k: 'hp', v: -1, turn: s.turn })) } };
+    k: { go: (s, a) => addGTM(s, a.pid, 'allies', { k: 'hp', v: -1 }) } };
 // Sinister Revenge: "Your hero has Dual Wield. <p> When this weapon enters play, put X +1 ATK counters on it, where X is the ATK of another Melee weapon you control."
 FX[3436] = { aura: { kw: (s, src, sp, c, k) => k === 'dualWield' && c.uid === heroOf(s, sp).uid },
     enter: (s, c, pid) => { const l = weaponsOf(s, pid).filter(w => w.uid !== c.uid && w.slot === 'Melee'); if (!l.length) return; if (l.length === 1) { addCounter(s, c, 'atk1', weaponAtk(s, l[0], {})); return; }

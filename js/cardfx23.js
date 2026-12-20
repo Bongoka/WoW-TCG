@@ -270,7 +270,7 @@ FX[22007] = { slots: slotAllyF23(tr('Ziel-Ghoul'), false, c => hasType(c, 'Ghoul
     on: { dmg: (s, c, d, pid) => { if (c.attachedTo && d.src === c.attachedTo && foeHeroHit22(s, pid, d)) trig(s, { id: 22007, k: 'go', a: { pid } }); } },
     k: { go: (s, a) => mustPick(s, a.pid, tr('Dark Transformation: gegnerischen Ally zerstören'), 'Dark Transformation', targetCands(s, a.pid, { ally: true, side: 'enemy' }), '22007:do', a), do: (s, a, v) => { const t = v && findCharacter(s, v); if (t) destroy(s, t); } } };
 // Despair of Undeath: 3/3 Ghoul; gegnerische Allies -1 Health je eigenem Ghoul in diesem Zug
-FX[22008] = { resolve: (s, it) => { tok23(s, it.pl, 'ghoul'); const n = ownGhouls23(s, it.pl).length; if (n) opposingChars(s, it.pl, true).forEach(c => addTM(c, { k: 'hp', v: -n, turn: s.turn })); } };
+FX[22008] = { resolve: (s, it) => { tok23(s, it.pl, 'ghoul'); const n = ownGhouls23(s, it.pl).length; if (n) addGTM(s, it.pl, 'foeAllies', { k: 'hp', v: -n }); } };
 // Leeching Fever: an Ziel-Held; zu Zugbeginn 1 Schatten; bei 15+ Schaden zerstören → 5 Schatten an Ziel und 5 heilen
 FX[22009] = fxMix(tick15_22(22009, 1, 'Shadow', Object.assign((s, a) => mustPick(s, a.pid, tr('Leeching Fever: 5 Schattenschaden an Ziel'), 'Leeching Fever', targetCands(s, a.pid, { char: true }), '22009:hit', a),
         { k: { hit: (s, a, v) => { const h = heroOf(s, a.pid); if (v && findCharacter(s, v)) heroDmg(s, a.pid, v, 5, 'Shadow'); heal(s, h.uid, h.uid, 5); } } })), { slots: tgtHero16(tr('Ziel-Held'), true) });

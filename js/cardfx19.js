@@ -69,7 +69,7 @@ FX[18013] = { on: { endOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { 
         take: (s, a, v) => { const o = me(s, a.from); if (!v || !o.deck.length || o.deck[o.deck.length - 1] !== a.id) return;
             equipIntoPlay(s, makeCardInst(o.deck.pop(), false, o.deckOwner || o.id), a.pid); } } };
 // Packleader Ivar Bloodfang: "Aberration <p> Once per turn: Growl >>> Allies you control have Assault 2 this turn."
-FX[18014] = fxMix(ABERR16, { powers: [{ key: 'growl', label: tr('Eigene Allies erhalten Assault 2'), once: 'turn', resolve: (s, it) => alliesOf(me(s, it.pl)).forEach(a => addTM(a, { k: 'assault', v: 2, turn: s.turn })) }] });   // Growl = Text ohne Kosten
+FX[18014] = fxMix(ABERR16, { powers: [{ key: 'growl', label: tr('Eigene Allies erhalten Assault 2'), once: 'turn', resolve: (s, it) => addGTM(s, it.pl, 'allies', { k: 'assault', v: 2 }) }] });   // Growl = Text ohne Kosten
 // Scarlet Renegade: "This ally has Assault 1 for each Scarlet Renegade you and other friendly players control (including himself)."
 FX[18015] = { assaultN: (s, c) => { const pid = ctrlOf(s, c); return pid ? friendCount19(s, pid, 18015) : 0; } };
 // Stormwind Investigator: "When this ally enters play, you may look at the top card of target player's deck. You may put that card into his graveyard."

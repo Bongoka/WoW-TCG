@@ -68,7 +68,7 @@ FX[10506] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, 
 // ============================================================================
 // HELDEN (1–18)
 // ============================================================================
-FX[10001] = { powers: [flipPow(tr('Eigene Helden und Allies erhalten Elusive'), 1, { resolve: (s, it) => partyOf(me(s, it.pl)).forEach(c => addTM(c, { k: 'elusive', turn: s.turn })) })] };
+FX[10001] = { powers: [flipPow(tr('Eigene Helden und Allies erhalten Elusive'), 1, { resolve: (s, it) => addGTM(s, it.pl, 'party', { k: 'elusive' }) })] };
 FX[10002] = { powers: [flipPow(tr('Gegnerische Allies -1 [Health], während Keward verteidigt'), 3, { resolve: (s, it) => addPE(s, it.pl, { k: 'keward11', uid: heroOf(s, it.pl).uid }) })] };
 STAT_MODS.push((s, c, st) => { if (st !== 'hp' || !isAllyLike(c) || !s.pe || !s.pe.length || !s.battle) return 0; const cp = ctrlOf(s, c); return -pes(s, null, 'keward11').filter(m => m.pid !== cp && isDefUid(s, m.uid)).length; });
 FX[10003] = { powers: [flipPow(tr('Du kannst in diesem Zug keine Karten abwerfen'), 3, { resolve: (s, it) => addPE(s, it.pl, { k: 'noDiscard11' }) })], backAura: true,
@@ -78,7 +78,7 @@ FX[10005] = { powers: [flipPow(tr('3 Frost an Ziel-Helden, kann nicht angreifen'
 FX[10006] = { powers: [flipPow(tr('Ziel-Spieler dreht eine offene Ressource um'), 2, { myTurn: true, modes: (s, pid) => [{ label: tr('Gegner'), v: oppPid(s, pid), plFoe: true, ai: 2 }, { label: tr('Du selbst'), v: pid, plSelf: true, ai: -2 }],
     resolve: (s, it) => { const l = me(s, it.mode).resources.filter(r => r.faceUp); if (!l.length) return; ask(s, { pid: it.mode, prompt: tr('Welche offene Ressource wird verdeckt?'), src: 'Magnus the Depriver', opts: l.map(r => ({ label: r.card.name, v: r.card.uid, ai: 1 })), k: '10006:do', a: {} }); } })],
     k: { do: (s, a, v) => turnResDown(s, v) } };
-FX[10007] = { powers: [flipPow(tr('Eigene Charaktere: Stealth und dürfen Elusive angreifen'), 3, { resolve: (s, it) => { partyOf(me(s, it.pl)).forEach(c => addTM(c, { k: 'stealth', turn: s.turn })); addPE(s, it.pl, { k: 'huntElusive11' }); } })] };
+FX[10007] = { powers: [flipPow(tr('Eigene Charaktere: Stealth und dürfen Elusive angreifen'), 3, { resolve: (s, it) => { addGTM(s, it.pl, 'party', { k: 'stealth' }); addPE(s, it.pl, { k: 'huntElusive11' }); } })] };
 FX[10008] = { powers: [flipPow(tr('Felhunter-Token (Pet)'), 2, { myTurn: true, resolve: (s, it) => makeToken(s, 10501, it.pl) })] };
 FX[10009] = { powers: [flipPow(tr('3 unverhinderbarer Heiligschaden an Ziel-Angreifer'), 3, { slots: (s, pid) => [{ label: tr('Angreifer'), cands: s.battle ? targetCands(s, pid, { char: true, filter: c => c.uid === s.battle.att }) : [], harm: true }],
     resolve: (s, it) => { const t = T(it)[0]; if (t) heroDmg(s, it.pl, t, 3, 'Holy', { ability: false, unprev: true }); } })] };
@@ -91,7 +91,7 @@ FX[10011] = { powers: [flipPow(tr('Ziel-Ally erhält Ferocity'), 3, { slots: slo
 FX[10012] = { powers: [flipPow(tr('Heile 2 an jedem eigenen Charakter'), 2, { resolve: (s, it) => friendParty(s, it.pl).forEach(c => heroHeal(s, it.pl, c.uid, 2)) })] };
 FX[10013] = { powers: [flipPow(tr('Du und Ziel-Gegner werft je eine Karte ab'), 0, { myTurn: true, modes: (s, pid) => [{ label: tr('Gegner'), v: oppPid(s, pid), plFoe: true, ai: 2 }],
     resolve: (s, it) => { q(s, { op: 'call', k: 'E:discard', a: { pid: it.pl, n: 1, src: 'Emek the Equalizer' } }); q(s, { op: 'call', k: 'E:discard', a: { pid: it.mode, n: 1, src: 'Emek the Equalizer' } }); } })] };
-FX[10014] = { powers: [flipPow(tr('Eigene Helden und Allies erhalten Protector'), 3, { resolve: (s, it) => partyOf(me(s, it.pl)).forEach(c => addTM(c, { k: 'protector', turn: s.turn })) })] };
+FX[10014] = { powers: [flipPow(tr('Eigene Helden und Allies erhalten Protector'), 3, { resolve: (s, it) => addGTM(s, it.pl, 'party', { k: 'protector' }) })] };
 FX[10015] = { powers: [flipPow(tr('2 Feuer an eigene Allies, 1 Feuer an alle anderen'), 2, { resolve: (s, it) => allPl(s).forEach(p => alliesOf(p).forEach(c => heroDmg(s, it.pl, c.uid, p.id === it.pl ? 2 : 1, 'Fire', { ability: false }))) })] };
 FX[10016] = { powers: [flipPow(tr('Sepirion und eine eigene Waffe bereit machen'), 3, { resolve: (s, it) => { readyCard(s, heroOf(s, it.pl)); const l = me(s, it.pl).hero.weapons.filter(w => w.exhausted); if (l.length === 1) readyCard(s, l[0]); else if (l.length) mustPick(s, it.pl, tr('Welche Waffe bereit machen?'), 'Sepirion the Poised', l.map(w => w.uid), 'E:readyOne', {}, () => 1); } })] };
 FX[10017] = { powers: [flipPow(tr('Ziel-Ressource verdeckt umdrehen'), 3, { myTurn: true, slots: (s, pid) => [{ label: tr('Offene Ressource'), cands: faceUpResCands(s), harm: true, ai: u => locate(s, u).pid === pid ? -5 : 4 }], resolve: (s, it) => turnResDown(s, T(it)[0]) })] };

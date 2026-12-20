@@ -463,7 +463,7 @@ FX[24046] = { slots: slotAlly(tr('Erschöpfter Ziel-Ally'), true, { exhausted: t
 // Kiss of Death: Finishing Move; zusätzlich bis zu fünf [Rogue]-Fähigkeiten aus dem Friedhof entfernen; Waffen +1 ATK je entfernter Karte
 FX[24047] = { xRange: (s, pid) => ({ min: 0, max: Math.min(5, rogueAbGy24(s, pid).length) }),
     addCost: (s, it) => { let n = it.x || 0, k = 0; for (const c of [...rogueAbGy24(s, it.pl)]) { if (n <= 0) break; gyRemove(s, c.uid); if (!gyCard(s, c.uid)) k++; n--; } it.kod25 = k; finishPrep(s); },
-    resolve: (s, it) => { const n = it.kod25 || 0; if (n) heroOf(s, it.pl).weapons.forEach(w => addTM(w, { k: 'atk', v: n, turn: s.turn })); } };
+    resolve: (s, it) => { const n = it.kod25 || 0; if (n) addGTM(s, it.pl, 'weapons', { k: 'atk', v: n }); } };
 // Opportunity: je verschiedener Kosten 5/4/3/2/1 unter deinen Karten ein gegnerisches Ziel (höchste zuerst); Nahkampfschaden gleich diesen Kosten
 const oppCosts25 = (s, pid, self) => { const p = me(s, pid), l = [...alliesOf(p), ...p.hero.weapons, ...p.hero.armors, ...(p.ongoing || [])].filter(c => ctrlOf(s, c) === pid).map(c => c.cost || 0);
     if (self) l.push(self.cost || 0); return [5, 4, 3, 2, 1].filter(n => l.includes(n)); };

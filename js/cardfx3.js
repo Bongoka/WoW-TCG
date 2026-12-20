@@ -14,7 +14,7 @@ const faceUpQuests = p => p.resources.filter(r => r.faceUp && r.card.type === 'Q
 FX[2001] = { powers: [flipPow(tr('Kontrolle über gegnerischen Ally (Gegner ohne Handkarten)'), 6, { myTurn: true, slots: (s, pid) => [{ label: tr('Gegnerischer Ally'), cands: targetCands(s, pid, { ally: true, side: 'enemy' }), harm: true }],
     aiSkip: (s, pid) => foe(s, pid).hand.length > 0,
     resolve: (s, it) => { const t = T1(s, it); if (t && !me(s, ctrlOf(s, t)).hand.length) changeControl(s, t, it.pl); } })] };
-FX[2002] = { powers: [flipPow('Allies +1 ATK', 3, { resolve: (s, it) => alliesOf(me(s, it.pl)).forEach(a => addTM(a, { k: 'atk', v: 1, turn: s.turn })) })] };
+FX[2002] = { powers: [flipPow('Allies +1 ATK', 3, { resolve: (s, it) => addGTM(s, it.pl, 'allies', { k: 'atk', v: 1 }) })] };
 FX[2003] = { powers: [flipPow(tr('Aus dem Kampf entfernen (verteidigt)'), 2, { canUse: (s, pid) => (s.battle && isDefUid(s, heroOf(s, pid).uid)) || tr('Kana verteidigt nicht'),
     resolve: (s, it) => { const h = heroOf(s, it.pl); if (s.battle && isDefUid(s, h.uid)) endBattle(s, tr`${h.name} wird aus dem Kampf entfernt`); } })] };
 FX[2004] = { powers: [flipPow(tr('Pet im Friedhof entfernen: Ziel-Ally zerstören'), 3, { myTurn: true, slots: slotAlly('Ziel-Ally', true),
@@ -22,7 +22,7 @@ FX[2004] = { powers: [flipPow(tr('Pet im Friedhof entfernen: Ziel-Ally zerstöre
     payExtra: (s, it) => ask(s, { pid: it.pl, prompt: tr('Mazar: Welches Pet aus deinem Friedhof entfernen?'), src: 'Mazar', opts: gyCands(s, it.pl, c => c.isPet).map(u => ({ label: nameOf(s, u), v: u, ai: -(findCharacter(s, u).cost || 0) })), k: '2004:pay', a: {} }),
     resolve: (s, it) => { const t = T1(s, it); if (t) destroy(s, t); } })],
     k: { pay: (s, a, v) => { gyRemove(s, v); q(s, { op: 'call', k: 'E:finishPrep', a: {} }); } } };
-FX[2005] = { powers: [flipPow(tr('Waffen können nicht zerstört werden'), 2, { resolve: (s, it) => me(s, it.pl).hero.weapons.forEach(w => addTM(w, { k: 'indestructible', turn: s.turn })) })] };
+FX[2005] = { powers: [flipPow(tr('Waffen können nicht zerstört werden'), 2, { resolve: (s, it) => addGTM(s, it.pl, 'weapons', { k: 'indestructible' }) })] };
 FX[2006] = { powers: [flipPow(tr('1 Feuer an jeden Gegner'), 4, { myTurn: true, resolve: (s, it) => opposingChars(s, it.pl).forEach(c => dealDamage(s, { src: heroOf(s, it.pl).uid, tgt: c.uid, amt: 1, dt: 'Fire' })) })] };
 FX[2007] = { powers: [flipPow(tr('1 Nahkampf (Kampfschaden)'), 3, { slots: slotChar(tr('Ziel'), true), resolve: (s, it) => { const t = T(it)[0]; if (t) dealDamage(s, { src: heroOf(s, it.pl).uid, tgt: t, amt: 1, dt: 'Melee', combat: true }); } })] };
 FX[2008] = { powers: [flipPow(tr('Heile 4 oder verhindere 4'), 4, { modes: () => [{ label: tr('Heile 4'), v: 0 }, { label: tr('Verhindere die nächsten 4'), v: 1 }], slots: slotChar(tr('Ziel'), false),
@@ -37,7 +37,7 @@ FX[2011] = { powers: [flipPow(tr('Zwei Allies in einem Friedhof entfernen, ziehe
     canUse: (s, pid) => allPl(s).some(p => p.graveyard.filter(c => isAllyCard(c)).length >= 2) || tr('Kein Friedhof mit zwei Allies'),
     resolve: (s, it) => { const t = T(it); const owners = new Set(t.map(u => (locate(s, u) || {}).pid)); if (owners.size === 1) t.forEach(u => gyRemove(s, u)); drawCards(s, me(s, it.pl), 1); } })] };
 FX[2012] = { powers: [flipPow(tr('Schatten je angehängter Fähigkeit'), 2, { resolve: (s, it) => opposingChars(s, it.pl).forEach(c => { const n = attachedTo(s, c.uid).length; if (n) dealDamage(s, { src: heroOf(s, it.pl).uid, tgt: c.uid, amt: n, dt: 'Shadow' }); }) })] };
-FX[2013] = { powers: [flipPow(tr('Helden und Allies erhalten Protector'), 3, { resolve: (s, it) => partyOf(me(s, it.pl)).forEach(c => addTM(c, { k: 'protector', turn: s.turn })) })] };
+FX[2013] = { powers: [flipPow(tr('Helden und Allies erhalten Protector'), 3, { resolve: (s, it) => addGTM(s, it.pl, 'party', { k: 'protector' }) })] };
 FX[2014] = { powers: [flipPow(tr('Ally (Kosten ≤ 2) aus dem Friedhof ins Spiel'), 4, { myTurn: true, canUse: (s, pid) => me(s, pid).graveyard.some(c => isAllyCard(c) && (c.cost || 0) <= 2) || tr('Kein passender Ally im Friedhof'),
     resolve: (s, it) => mustPick(s, it.pl, tr("Ojo'mon: Ally (Kosten 2 oder weniger) ins Spiel"), "Ojo'mon", gyCands(s, it.pl, c => isAllyCard(c) && (c.cost || 0) <= 2), '1316:do', { pid: it.pl }, u => findCharacter(s, u).cost || 0) })] };
 FX[2015] = { powers: [flipPow(tr('Verteidigenden eigenen Ally aus dem Kampf entfernen'), 3, { slots: (s, pid) => [{ label: tr('Eigener Ally'), cands: targetCands(s, pid, { ally: true, side: 'friendly' }), harm: false }],
@@ -216,14 +216,14 @@ FX[2072] = { aura: { watk: (s, src, sp, w) => w.slot === 'Melee' && ctrlOf(s, w)
 // ============================================================================
 // FÄHIGKEITEN – Schamane
 // ============================================================================
-FX[2073] = { resolve: (s, it) => partyOf(me(s, it.pl)).forEach(c => addTM(c, { k: 'atkVsHero', v: 2, turn: s.turn })) };
+FX[2073] = { resolve: (s, it) => addGTM(s, it.pl, 'party', { k: 'atkVsHero', v: 2 }) };
 FX[2074] = { slots: (s, pid) => [{ label: tr('Bis zu 3 Ziele (Heile 3, 2, 1)'), cands: targetCands(s, pid, CH), min: 1, max: 3, harm: false }],
     resolve: (s, it) => T(it).forEach((u, i) => heroHeal(s, it.pl, u, [3, 2, 1][i])) };
 FX[2075] = { enterCounters: { shield: 4 }, on: { dmg: (s, c, d, pid) => { if (d.combat && d.tgt === heroOf(s, pid).uid) trig(s, { id: 2075, k: 'go', a: { uid: c.uid, pid } }); } },
     k: { go: (s, a) => { const c = findCharacter(s, a.uid); if (!c || !(c.counters && c.counters.shield > 0)) return; c.counters.shield--; heroHeal(s, a.pid, heroOf(s, a.pid).uid, 3); if (!c.counters.shield) destroy(s, c); } } };
 FX[2076] = { slots: slotChar(tr('4 Naturschaden'), true), resolve: (s, it) => { const t = T1(s, it); if (!t) return; heroDmg(s, it.pl, t.uid, 4, 'Nature'); if (t.type === 'Hero') q(s, { op: 'call', k: '147:intr', a: { pid: it.pl, opp: ctrlOf(s, t) } }); } };
 FX[2077] = { enterTrig: (s, c, pid) => makeToken(s, 9202, pid) };
-FX[2078] = { resolve: (s, it) => partyOf(me(s, it.pl)).forEach(c => addTM(c, { k: 'atkVsAlly', v: 2, turn: s.turn })) };
+FX[2078] = { resolve: (s, it) => addGTM(s, it.pl, 'party', { k: 'atkVsAlly', v: 2 }) };
 FX[2079] = { distinct: true, slots: (s, pid) => [{ label: tr('Eigener Ally (alles heilen)'), cands: targetCands(s, pid, { ally: true, side: 'friendly' }), harm: false, ai: u => findCharacter(s, u).damage || 0 }, { label: tr('Gegnerischer Ally'), cands: targetCands(s, pid, { ally: true, side: 'enemy' }), harm: true }],
     resolve: (s, it) => { const a = T(it, 0)[0], b = T(it, 1)[0]; const n = a ? heal(s, heroOf(s, it.pl).uid, a, 'all') : 0; if (b && n > 0) heroDmg(s, it.pl, b, n, 'Nature'); } };
 FX[2080] = { on: { dmg: (s, c, d, pid) => { if (!d.combat || d.src !== heroOf(s, pid).uid || !(d.weapons || []).length) return; c.usedTurn = c.usedTurn || {}; if (c.usedTurn.rage === s.turn) return;

@@ -132,7 +132,7 @@ function active(s, c) {
     if (READ_SCOPE && c && READ_SCOPE.s === s) { const m = READ_SCOPE.act; let v = m.get(c); if (v === undefined) { v = activeNow(s, c); m.set(c, v); } return v; }   // readScope: je Karte nur einmal
     return activeNow(s, c);
 }
-function activeNow(s, c) { if (!c) return true; if (c.dormant) return true; if (NO_POWERS.length && NO_POWERS.some(f => f(s, c))) return false; if (isAllyLike(c) && regaliaFoe(s, c)) return false; if (allPl(s).some(p => p.ongoing.length) && attachedTo(s, c.uid, 7040).length) return false; if (c.reputation && c.reputation !== 'Aldor' && repLocked(s)) return false; if (c.tm && c.tm.length && hasTM(s, c, 'noPowers')) return false; if (metalmorphed(s, c)) return false; return !(isAllyLike(c) && polymorphed(s, c)); }   // Spell Suppression (Set drums): angehängte Karte verliert ihre Kräfte
+function activeNow(s, c) { if (!c) return true; if (c.dormant) return true; if (NO_POWERS.length && NO_POWERS.some(f => f(s, c))) return false; if (isAllyLike(c) && regaliaFoe(s, c)) return false; if (allPl(s).some(p => p.ongoing.length) && attachedTo(s, c.uid, 7040).length) return false; if (c.reputation && c.reputation !== 'Aldor' && repLocked(s)) return false; if (((c.tm && c.tm.length) || (s.pe && s.pe.length)) && hasTM(s, c, 'noPowers')) return false; if (metalmorphed(s, c)) return false; return !(isAllyLike(c) && polymorphed(s, c)); }   // Spell Suppression (Set drums): angehängte Karte verliert ihre Kräfte
 // Metalmorph (Set 7): "Attached equipment loses and can't have powers and can't exhaust"
 function metalmorphed(s, c) { return (c.type === 'Weapon' || c.type === 'Armor' || c.type === 'Item') && attachedTo(s, c.uid, 5064).length > 0; }
 const CANT_EXHAUST = [];   // (s, c) => true ohne Karte im Spiel (Kungen the Thunderer, Ice Nova – Set wrathgate)
@@ -238,7 +238,29 @@ function statSetOf(s, c, kind) { let best = null, t = -1; for (const f of STAT_S
 function addTM(c, m) { c.tm = c.tm || []; c.tm.push(m); }
 // cond: Bedingung aus TM_COND (z. B. "while attacking", "while you control a Pet") – gilt nur, solange sie erfüllt ist
 const TM_COND = { attacking: (s, c) => !!s.battle && s.battle.att === c.uid };
-function tms(s, c, k) { return (c && c.tm || []).filter(m => m.k === k && (m.turn === undefined || m.turn === s.turn) && (m.combat === undefined || (s.battle && s.battle.id === m.combat)) && (!m.cond || (TM_COND[m.cond] && TM_COND[m.cond](s, c, m)))); }
+function tmLive(s, c, m) { return (m.turn === undefined || m.turn === s.turn) && (m.combat === undefined || (s.battle && s.battle.id === m.combat)) && (!m.cond || (TM_COND[m.cond] && TM_COND[m.cond](s, c, m))); }
+function tms(s, c, k) { const own = (c && c.tm || []).filter(m => m.k === k && tmLive(s, c, m)); if (!c || !s || !s.pe || !s.pe.length) return own; const g = gtmOf(s, c, k); return g.length ? own.concat(g) : own; }
+// Gruppen-Modifikatoren (CR 714.3e): "Allies you control have +1 ATK this turn" markiert keine Karten, sondern prüft fortlaufend, für wen er gilt –
+// später gespielte Allies bekommen ihn auch, ein übernommener Ally verliert ihn. Gespeichert als Spieler-Effekt (s.pe, k 'gtm', sel = Auswahl).
+const GTM_SEL = {
+    allies: (s, c, pid, l) => l.zone === 'party' && l.pid === pid && isAllyLike(c),
+    hordeAllies: (s, c, pid, l) => l.zone === 'party' && l.pid === pid && isHordeAlly(c),
+    party: (s, c, pid, l) => (l.zone === 'party' || l.zone === 'hero') && l.pid === pid,
+    foeAllies: (s, c, pid, l) => l.zone === 'party' && isFoePid(s, pid, l.pid) && isAllyLike(c),
+    foeChars: (s, c, pid, l) => (l.zone === 'party' || l.zone === 'hero') && isFoePid(s, pid, l.pid),
+    weapons: (s, c, pid, l) => l.zone === 'equip' && l.pid === pid && c.type === 'Weapon',
+    rangedWeapons: (s, c, pid, l) => l.zone === 'equip' && l.pid === pid && c.type === 'Weapon' && c.slot === 'Ranged',
+};
+function addGTM(s, pid, sel, m) { addPE(s, pid, { k: 'gtm', sel, m: { turn: s.turn, ...m } }); }
+function gtmOf(s, c, k) {
+    let out = null, l;
+    for (const e of s.pe) {
+        if (e.k !== 'gtm' || e.m.k !== k || e.turn !== s.turn || !tmLive(s, c, e.m)) continue;
+        if (l === undefined) l = locate(s, c.uid) || null;
+        const f = GTM_SEL[e.sel]; if (l && f && f(s, c, e.pid, l)) (out = out || []).push(e.m);
+    }
+    return out || [];
+}
 function hasTM(s, c, k) { return tms(s, c, k).length > 0; }
 function addPE(s, pid, m) { s.pe = s.pe || []; s.pe.push({ pid, turn: s.turn, ...m }); }   // Spieler-Effekte "this turn"
 function pes(s, pid, k) { return (s.pe || []).filter(m => m.k === k && (pid === null || m.pid === pid) && (m.turn === s.turn || m.until === 'game' || (m.untilTurn && s.turn <= m.untilTurn))); }
@@ -784,7 +806,9 @@ function leavePlay(s, c, dest = 'graveyard', info = {}) {
     else (GY_ROUTE.map(f => f(s, c)).find(Boolean) || owner.graveyard).push(c);
     // Auslöser
     const f = FX[snapshot.id];
-    if (f && f.leave) f.leave(s, snapshot, dest, info);
+    // "When this … is destroyed" ist ein ausgelöster Effekt (CR 708): Was der Hook einreiht (trig/ask), kommt beim nächsten PPP auf die Kette
+    // und lässt sich beantworten (vorher sofort: Vexra, Arnold Flem, Masten Everspirit …). Aufräumen (Kontrolle zurück, Verbannte zurück) bleibt sofort.
+    if (f && f.leave) { if (info.destroyed) asTrigger(s, { uid: snapshot.uid, id: snapshot.id, name: snapshot.name }, wasCtrl, () => f.leave(s, snapshot, dest, info)); else f.leave(s, snapshot, dest, info); }
     if (dest === 'graveyard' && info.destroyed !== false) {
         evt(s, 'destroyed', { snap: snapshot, dest, cause: info.cause });
     }
@@ -908,6 +932,7 @@ const EV_CHAIN = { damaged: 'Schadens-Auslöser', destroyed: 'Zerstörungs-Ausl�
 const CHAIN_EVENTS = { sabotages: 1, proposes: 1, targeted: 1, startOfTurn: 1, endOfTurn: 1, attacks: 1, defends: 1, protects: 1, allyEnters: 1, strike: 1, cardPlayed: 1,
     // Set 2/3: weitere ausgelöste Effekte
     dmg: 1, damaged: 1, died: 1, exhausted: 1, healed: 1,   // damaged: vorher sofort – zwei Champion Zosimuus schossen sich endlos Schaden zu (keine Zustandsprüfung dazwischen)
+    destroyed: 1,   // "When … is destroyed" anderer Karten (Memento of Tyrande, Blessing of Cenarius …): ausgelöst, über die Kette (CR 708)
     questDone: 1, drew: 1, cardDiscarded: 1, resDestroyed: 1, handLeft: 1, entersPlay: 1, combatEnd: 1,
     // Raid-Loot: Ressource kommt ins Spiel (Shard of the Flame), Rüstung verhindert Schaden (Drillborer Disk)
     resEnters: 1, armorPrevented: 1,
@@ -1352,6 +1377,8 @@ function priorityStep(s) {
         closeWindow(s); return true;
     }
     const pid = w.prio;
+    // Puzzle (puzzles.js): der Gegner antwortet nach Skript statt mit der KI
+    if (s.puzzle && pid === 2 && !isHuman(s, pid) && typeof puzRespond === 'function') { const pa = puzRespond(s, pid); return respondDecide(s, pid, pa ? [{ a: pa }] : [], false); }
     // Vorausschau der KI (Kopien, cloneState): dort antwortet niemand – sonst rechnete jede Kopie wieder Kopien durch
     if (s.look && !isHuman(s, pid)) {
         // Ausspielen des Gegnerzugs (respondPlayout): an späteren Gelegenheiten anhalten, um die Antwort dort zu probieren
@@ -4660,6 +4687,7 @@ function aiPickSimNow(s, d) {
 }
 function aiPick(s, d) {
     if (d.kind === 'priority') return null;
+    if (s.puzzle && typeof puzPick === 'function') { const pv = puzPick(s, d); if (pv !== undefined) return pv; }   // Puzzle: Gegner-Skript (puzzles.js)
     const sim = aiPickSim(s, d); if (sim !== undefined) return sim;
     let best = d.opts[0], bv = -Infinity;
     for (const o of d.opts) { const v = o.ai !== undefined ? o.ai : 0; if (v > bv) { bv = v; best = o; } }

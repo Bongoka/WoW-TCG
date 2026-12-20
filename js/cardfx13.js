@@ -45,7 +45,7 @@ NO_POWERS.push((s, c) => { if (!s.pe || !s.pe.length || !isChar(c)) return false
 FX[12002] = fp13(12002, 'Priest', tr('Heile 2 an jedem eigenen Charakter'), { resolve: (s, it) => friendParty(s, it.pl).forEach(c => heroHeal(s, it.pl, c.uid, 2)) });
 FX[12003] = fp13(12003, 'Shaman', tr('Heile 3, 2 und 1'), { slots: (s, pid) => [{ label: tr('Bis zu drei Ziele (3, 2, 1)'), cands: targetCands(s, pid, { char: true }), min: 1, max: 3, harm: false }],
     resolve: (s, it) => T(it).forEach((u, i) => heroHeal(s, it.pl, u, 3 - i)) });
-FX[12004] = fp13(12004, 'Warrior', tr('Eigene Waffen +3 ATK'), { resolve: (s, it) => me(s, it.pl).hero.weapons.forEach(w => addTM(w, { k: 'atk', v: 3, turn: s.turn })) });
+FX[12004] = fp13(12004, 'Warrior', tr('Eigene Waffen +3 ATK'), { resolve: (s, it) => addGTM(s, it.pl, 'weapons', { k: 'atk', v: 3 }) });
 FX[12005] = fp13(12005, 'Hunter', tr('Ein Ally +2 ATK, ein zweiter -2 ATK'), { slots: (s, pid) => [{ label: tr('Ally +2 ATK'), cands: targetCands(s, pid, { ally: true }), harm: false }, { label: tr('Zweiter Ally -2 ATK'), cands: targetCands(s, pid, { ally: true }), harm: true }],
     resolve: (s, it) => { const a = T1(s, it, 0), b = T1(s, it, 1); if (a) addTM(a, { k: 'atk', v: 2, turn: s.turn }); if (b && b !== a) addTM(b, { k: 'atk', v: -2, turn: s.turn }); } });
 FX[12006] = fp13(12006, 'Death Knight', tr('Heilt 2 an sich, Assault 2'), { myTurn: true, resolve: (s, it) => { const h = heroOf(s, it.pl); heroHeal(s, it.pl, h.uid, 2); addTM(h, { k: 'assault', v: 2, turn: s.turn }); } });
@@ -110,7 +110,7 @@ FX[12027] = { alt: lessonAlt('Death Knight'), slots: (s, pid) => [{ label: tr('A
     resolve: (s, it) => { const u = T(it)[0], l = u && gyCard(s, u); if (!l || gyLocked(s, l.pid)) return; gyRemove(s, u); ghoul(s, it.pl); } };
 FX[12028] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 12028, k: 'tick', a: { pid, uid: c.uid } }); } },
     k: { tick: (s, a) => opposingChars(s, a.pid).filter(c => c.exhausted).forEach(c => heroDmg(s, a.pid, c.uid, 2, 'Shadow', { abilityId: 12028, abilityUid: a.uid })) } };
-FX[12029] = { slots: slotChar(tr('Ziel'), true), resolve: (s, it) => { const t = T(it)[0]; if (t) heroDmg(s, it.pl, t, 2, 'Melee'); me(s, it.pl).hero.weapons.forEach(w => addTM(w, { k: 'wassault12', v: 2, turn: s.turn })); } };
+FX[12029] = { slots: slotChar(tr('Ziel'), true), resolve: (s, it) => { const t = T(it)[0]; if (t) heroDmg(s, it.pl, t, 2, 'Melee'); addGTM(s, it.pl, 'weapons', { k: 'wassault12', v: 2 }); } };
 
 // ============================================================================
 // DRUIDE (30–36)
@@ -319,7 +319,7 @@ FX[12098] = { slots: (s, pid) => [{ label: tr('Fähigkeit auf der Kette'), cands
     resolve: (s, it) => { const u = T(it)[0]; if (u) interruptUid(s, u); } };
 FX[12099] = { aura: { tagLimit: (s, src, sp, pid, t) => pid === sp && t === 'Pet' ? 1 : 0, atk: (s, src, sp, c) => c.isPet && ctrlOf(s, c) === sp ? clsCount(s, sp, ['Hunter', 'Warlock']) : 0, hp: (s, src, sp, c) => c.isPet && ctrlOf(s, c) === sp ? clsCount(s, sp, ['Hunter', 'Warlock']) : 0 } };
 FX[12100] = { resolve: (s, it) => { it.attachTo = heroOf(s, it.pl).uid; }, aura: { mend: (s, src, sp, c) => c.uid === src.attachedTo ? clsCount(s, ctrlOf(s, c), ['Druid', 'Priest']) : 0 } };
-FX[12101] = { resolve: (s, it) => { const n = clsCount(s, it.pl, ['Shaman', 'Warrior']); if (n) me(s, it.pl).hero.weapons.forEach(w => addTM(w, { k: 'wassault12', v: n, turn: s.turn })); } };
+FX[12101] = { resolve: (s, it) => { const n = clsCount(s, it.pl, ['Shaman', 'Warrior']); if (n) addGTM(s, it.pl, 'weapons', { k: 'wassault12', v: n }); } };
 FX[12102] = { resolve: (s, it) => { const p = me(s, it.pl); const seen = new Set(); const opts = p.deck.filter(id => /\bLoot\b/.test((CARDS[id].typeLine || '') + ' ' + (CARDS[id].rarity || '') + ' ' + ((OCR[id] || [])[0] || '')) && !seen.has(id) && seen.add(id)).map(id => ({ label: CARDS[id].name, v: id, card: id, ai: 1 }));
         s._hidden = true; const after = () => { if (resCount(s, oppPid(s, it.pl)) > resCount(s, it.pl)) drawCards(s, p, 1); };
         if (!opts.length) { shuffleInPlace(p); after(); return; } ask(s, { pid: it.pl, prompt: tr("Landro's Gift: Loot-Karte oben auf das Deck"), src: "Landro's Gift", opts, k: '12102:do', a: { pid: it.pl } }); },

@@ -103,6 +103,12 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-20', [
+            ["Regeln: „Allies you control have +1 ATK this turn“ (Rally the Troops, Rayder, Heroic Strike und weitere) gilt jetzt auch für Allies und Waffen, die erst später in diesem Zug ins Spiel kommen (CR 714.3e).",
+              "Rules: \"Allies you control have +1 ATK this turn\" (Rally the Troops, Rayder, Heroic Strike and more) now also applies to allies and weapons that enter play later that turn (CR 714.3e)."],
+            ["Regeln: „Wenn zerstört“-Effekte (Vexra Darkfall, Arnold Flem, Masten Everspirit …) kommen jetzt auf die Kette und lassen sich beantworten.",
+              "Rules: \"When destroyed\" effects (Vexra Darkfall, Arnold Flem, Masten Everspirit …) now go on the chain and can be responded to."],
+            ["Leeroy Jenkins hat jetzt einfach Ferocity – der „Leeeerooooy Jenkins!“-Schrei als eigene Aktion entfällt.",
+              "Leeroy Jenkins simply has Ferocity now – the \"Leeeerooooy Jenkins!\" shout is no longer a separate action."],
             ["CPU: Karten, die nur in diesem Zug wirken (z. B. Malice from Beyond: Held +3 ATK und Stealth), rechnet sie jetzt mit dem Angriff danach und spielt sie. Eine neue Waffe zählt mit sofortigem Schlag, wenn noch Ressourcen für die Schlagkosten übrig sind.",
               "CPU: cards that only last this turn (e.g. Malice from Beyond: hero +3 ATK and Stealth) are now evaluated together with the attack that follows, so the CPU plays them. A new weapon counts with an immediate strike if resources remain for the strike cost."],
             ["Gegen die CPU wird die laufende Partie jetzt gemerkt: Schließt du den Tab aus Versehen oder lädst neu, geht sie genau dort weiter. Gemerkt wird nur die letzte Partie; eine neue Partie ersetzt sie.",

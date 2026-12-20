@@ -763,7 +763,8 @@ const AUTO_END_KEY = 'wow_tcg_auto_end_turn', AUTO_END_MS = 1100;
 // Priorität (Einstellung, Standard automatisch): "Jedes Fenster" hält in jedem Prioritätsfenster an, in dem du etwas tun
 // kannst (CR 410) – sonst nur, wenn eine Antwort gerade sinnvoll ist (respondOptions)
 const PRIO_KEY = 'wow_tcg_prio_manual';
-function prioManual() { if (typeof TUT !== 'undefined' && TUT.active) return false; try { return localStorage.getItem(PRIO_KEY) === 'on'; } catch (e) { return false; } }
+// Puzzle (puzzles.js): immer jedes Fenster, Lösungen hängen am Zeitpunkt
+function prioManual() { if (typeof TUT !== 'undefined' && TUT.active) return false; if (typeof G !== 'undefined' && G && G.puzzle) return true; try { return localStorage.getItem(PRIO_KEY) === 'on'; } catch (e) { return false; } }
 function autoEndTurn() { if (typeof TUT !== 'undefined' && TUT.active) return false; try { return localStorage.getItem(AUTO_END_KEY) !== 'off'; } catch (e) { return true; } }
 let _autoEndTimer = null;
 function scheduleAutoEnd(done) {

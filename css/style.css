@@ -847,6 +847,9 @@ body.mull-land #bot-hand { transform: translate(calc(-50% + var(--hand-shift, 0p
 /* Hand rückt bei vielen Ressourcen nach rechts (--hand-shift setzt layoutHand) */
 #bot-hand { transform: translate(calc(-50% + var(--hand-shift, 0px)), 64%); }
 #bot-hand.hand-up { transform: translate(calc(-50% + var(--hand-shift, 0px)), 0); }
+/* Eingefahrene Hand: Fächer glätten (keine Drehung, kein Versatz) – die Karten stehen gerade am unteren Rand; beim Hochfahren
+   fächern sie wieder auf (Übergang über die transition der .hand-card-slot) */
+#bot-hand:not(.hand-up) .hand-card-slot { transform: none !important; }
 /* Deckübersicht: Kacheln wachsen mit dem Text, Icon ohne zusätzlichen Kreis, sauber zentriert */
 .deck-btn { height: auto; min-height: 130px; padding: 12px 8px 10px; box-sizing: border-box; overflow: hidden; }
 .deck-icon { width: 64px; height: 64px; margin: 0 auto 8px; flex-shrink: 0; }
@@ -2558,6 +2561,23 @@ body.log-detail #dlog-bar .dlog-tools, body.log-detail #dlog-chips { display: fl
 #pt-panel .pt-btns { display: flex; gap: 5px; margin-top: 7px; }
 #pt-panel .pt-btns button { flex: 1; padding: 3px 4px; font-size: 12px; }
 #pt-panel .pt-btns button:disabled { opacity: .4; }
+#pt-panel .pz-pick { width: 100%; margin-top: 5px; font-size: 11px; background: #0a0705; color: var(--text-main); border: 1px solid var(--border); border-radius: 3px; }
+#pt-panel .pz-goal { margin: 3px 0; line-height: 1.35; color: #f5e6c4; }
+#pt-panel .pz-ai { line-height: 1.35; color: #cfc8b8; font-style: italic; }
+#pt-panel .pz-res:empty, #pt-panel .pz-sol:empty, #pt-panel .pz-ai:empty { display: none; }
+#pt-panel .pz-res { margin-top: 6px; font-weight: bold; }
+#pt-panel .pz-res.ok { color: #4ade80; } #pt-panel .pz-res.bad { color: #f87171; }
+#pt-panel .pz-sol { margin-top: 6px; padding-top: 5px; border-top: 1px solid rgba(168,85,247,.4); line-height: 1.35; color: #e9d5ff; }
+#pt-panel .pz-extra:empty { display: none; }
+#pt-panel .pz-extra { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 6px; }
+#pt-panel .pz-xhead { flex: 1 1 100%; color: #d8b4fe; }
+#pt-panel .pz-chip { flex: 1 1 45%; padding: 3px 4px; font-size: 11px; text-align: left; }
+#pt-panel .pz-chip.on { border-color: #4ade80; color: #4ade80; }
+#pt-panel .pz-go { flex: 1 1 100%; padding: 4px; font-size: 11px; }
+#pt-panel .pz-step { flex: 1 1 100%; padding: 3px 5px; font-size: 11px; text-align: left; }
+#pt-panel .pz-step.ok { border-color: #4ade80; color: #4ade80; } #pt-panel .pz-step.bad { border-color: #f87171; color: #f87171; }
+#pt-panel .pz-extra .pz-res { flex: 1 1 100%; margin-top: 2px; }
+#pt-panel[data-kind="pz"] { width: 260px; max-height: 92vh; overflow-y: auto; }
 /* Hauptmenü-Knöpfe: Die Pfeilform (clip-path) schnitt die Kante rechts ab – Rand an der Spitze als schmale Pfeilform (clip-path) nachziehen, rechter Rand entfällt.
    Farbe = Kantenfarbe des Knopfs (--mm-edge). */
 .mm-btn { --mm-edge: rgba(201,168,76,.4); }

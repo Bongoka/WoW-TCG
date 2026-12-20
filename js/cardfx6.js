@@ -39,7 +39,7 @@ FX[4008] = { powers: [flipPow(tr('Ziel-Spieler nimmt einen eigenen Ally auf die 
     k: { do: (s, a, v) => { const c = findCharacter(s, v); if (c) leavePlay(s, c, 'hand', { destroyed: false }); } } };
 FX[4009] = { powers: [flipPow(tr('1 Natur je eigenem Totem'), 2, { slots: slotChar(tr('Ziel'), true), aiSkip: (s, pid) => !totemCount(s, pid),
     resolve: (s, it) => { const t = T(it)[0], n = totemCount(s, it.pl); if (t && n) heroDmg(s, it.pl, t, n, 'Nature', { ability: false }); } })] };
-FX[4010] = { powers: [flipPow(tr('Gegnerische Allies −1 ATK'), 2, { resolve: (s, it) => alliesOf(foe(s, it.pl)).forEach(a => addTM(a, { k: 'atk', v: -1, turn: s.turn })) })] };
+FX[4010] = { powers: [flipPow(tr('Gegnerische Allies −1 ATK'), 2, { resolve: (s, it) => addGTM(s, it.pl, 'foeAllies', { k: 'atk', v: -1 }) })] };
 FX[4011] = { powers: [flipPow(tr('Ziel-Spieler macht alle Ressourcen bereit'), 5, { modes: playerModes(3, -3),
     resolve: (s, it) => me(s, it.mode).resources.forEach(r => { r.exhausted = false; }) })] };
 FX[4012] = { powers: [flipPow(tr('1 unverhinderbarer Heiligschaden'), 2, { myTurn: true, slots: slotChar(tr('Ziel'), true),
@@ -683,7 +683,7 @@ FX[4255] = { powers: [{ key: 'boots', label: tr('Karte in einem Friedhof entfern
 FX[4256] = { powers: [{ key: 'ravager', label: tr('Ziel-Waffe +X ATK (X = ihr ATK)'), act: true, slots: (s, pid) => [{ label: tr('Ziel-Waffe'), cands: targetCands(s, pid, { weapon: true }), harm: false }],
     resolve: (s, it) => { const w = T1(s, it); if (w) addTM(w, { k: 'atk', v: weaponAtk(s, w), turn: s.turn }); } }] };
 FX[4257] = { powers: [
-    { key: 'spaul_w', label: tr('Eigene Waffen +1 ATK'), act: true, resolve: (s, it) => me(s, it.pl).hero.weapons.forEach(w => addTM(w, { k: 'atk', v: 1, turn: s.turn })) },
+    { key: 'spaul_w', label: tr('Eigene Waffen +1 ATK'), act: true, resolve: (s, it) => addGTM(s, it.pl, 'weapons', { k: 'atk', v: 1 }) },
     { key: 'spaul_a', label: tr('Eigene Rüstung +1 DEF'), act: true, resolve: (s, it) => me(s, it.pl).hero.armors.filter(a => a.type === 'Armor').forEach(a => addTM(a, { k: 'def', v: 1, turn: s.turn })) }] };
 FX[4258] = { on: { died: (s, c, d, pid) => { if (d.snap.wasCtrl === pid && isAllyCard(CARDS[d.snap.id])) trig(s, { id: 4258, k: 'go', a: { pid } }); } },
     k: { go: (s, a) => q(s, { op: 'call', k: 'E:eachPick', a: { kind: 'ally', src: 'Demonfang Ritual Helm', order: [foe(s, a.pid).id], picks: [] } }) } };

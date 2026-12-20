@@ -757,8 +757,8 @@ async function driveCpu() {
             // Rechnet sie länger, immer eine Denk-Sprechblase (auch beim ersten Schritt), bei sehr langer Rechnung noch eine – sonst wirkt das Spiel eingefroren
             const longT = pid === 2 ? [setTimeout(cpuSayThinking, 2500), setTimeout(cpuSayThinking, 6500)] : [];
             const g0 = G;
-            const tutA = typeof TUT !== 'undefined' && TUT.active ? tutCpuAction(G) : undefined;   // Tutorial: festes Drehbuch statt KI
-            const dec = tutA !== undefined ? (tutA ? { action: tutA, reason: tutA.type === 'PLACE_RESOURCE' ? tr('Ressource') : G.p2.hand[tutA.handIdx].name } : null)
+            const tutA = G.puzzle && typeof puzCpuAction === 'function' ? puzCpuAction(G) : typeof TUT !== 'undefined' && TUT.active ? tutCpuAction(G) : undefined;   // Tutorial/Puzzle: festes Drehbuch statt KI
+            const dec = tutA !== undefined ? (tutA ? { action: tutA, reason: tutA.type === 'PLACE_RESOURCE' ? tr('Ressource') : tutA.type === 'PLAY_CARD' ? G.p2.hand[tutA.handIdx].name : nameOf(G, tutA.attackerUid || tutA.srcUid) } : null)
                 : steps < 25 ? await cpuDecide(G, pid, cpuDifficulty()) : null;
             clearTimeout(bubble); longT.forEach(clearTimeout);
             if (!rush) { const left = (steps > 0 ? CPU_MIN_THINK : 250) - (performance.now() - tThink); if (left > 0) await cpuSleep(left); }
@@ -981,6 +981,7 @@ function bootGame() {
     document.getElementById("btn-fx-test").onclick = () => { if (typeof mmHide === 'function') mmHide(); loadFxTest(); };
     document.getElementById("btn-prompt-test").onclick = () => loadPromptTest(0);
     document.getElementById("btn-compact-test").onclick = () => loadCompactTest();
+    document.getElementById("btn-puzzle-test").onclick = () => loadPuzzle(0);
     document.getElementById("btn-card-test").onclick = () => loadCardTest();
     document.getElementById("btn-death-test").onclick = () => { if (typeof mmHide === 'function') mmHide(); loadDeathTest(); };
     const spawnInput = document.getElementById("dbg-spawn-name");

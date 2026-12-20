@@ -1366,9 +1366,19 @@ const DB_SET_CODES = { 'darkmoon faire': 29, 'winter veil': 28, 'feast of winter
 //  bzw. zur eindeutigen Zuordnung genutzt · "Name: …" = Deckname · "Hero: …" oder eine Zeile mit einem Heldennamen = Held
 //  · Zeilen ohne gültigen Kartennamen werden ignoriert.
 // coll: Sammlung – Helden sind Karten wie alle anderen, keine Obergrenze von 4 Kopien, keine Prüfung gegen den Helden
+// Namensindex einmal je Kartenstand (vorher bei jedem Aufruf neu: beim Start und in der Deck-Übersicht hunderte Turnier-/Meta-Listen
+// × alle Karten – auf dem Tablet über 10 s Standbild)
+let DB_NAME_IDX = null;
+function dbNameIndex() {
+    const keys = Object.keys(CARDS);
+    if (DB_NAME_IDX && DB_NAME_IDX.n === keys.length) return DB_NAME_IDX.map;
+    const map = {};
+    for (const k of keys) { const c = CARDS[k]; if (c.isToken) continue; const nk = dbNorm(c.name); (map[nk] = map[nk] || []).push(c); }
+    DB_NAME_IDX = { n: keys.length, map };
+    return map;
+}
 function dbParseList(text, heroId, coll = false) {
-    const byName = {};
-    Object.values(CARDS).forEach(c => { if (c.isToken) return; (byName[dbNorm(c.name)] = byName[dbNorm(c.name)] || []).push(c); });
+    const byName = dbNameIndex();
     const bySetNum = (set, num) => Object.values(CARDS).find(c => (c.set || 1) === set && (c.set ? c.num : c.id) === num && !c.isToken);
     const out = { heroId, name: null, cards: [], report: [] };
     let wantHero = false, heroFound = false;
@@ -3311,6 +3321,131 @@ function ptPanel() {
     box.querySelector('.pt-next').textContent = tr('Weiter ▶');
     box.querySelector('.pt-prev').disabled = PT.step === 0;
     box.querySelector('.pt-next').disabled = PT.step === PT_STEPS.length - 1;
+}
+
+// Puzzle-Test (Debug): feste Spielstände aus puzzles.js nacheinander, Bedienung wie beim Abfragen-Test. Der Gegner folgt dem
+// Skript des Puzzles (main.js driveCpu, engine.js priorityStep/aiPick). Ergebnis und Lösung im Panel statt im Endbildschirm.
+// Deckbau (pz.pool): erst Karten wählen (Panel), dann mit dieser Hand starten. Fehlersuche (pz.shown): Zugfolge vorspielen, Fehler anklicken.
+const PZS = { idx: 0, sol: false, sel: [], hand: null, ans: null, auto: 0 };
+function loadPuzzle(i, hand) {
+    if (typeof mmHide === 'function') mmHide();
+    PZS.idx = Math.max(0, Math.min(PUZZLES.length - 1, i === undefined ? PZS.idx : i)); PZS.sol = false; PZS.ans = null; PZS.auto++;
+    const pz = PUZZLES[PZS.idx];
+    PZS.hand = pz.pool ? hand || null : null; if (!hand) PZS.sel = [];
+    UNDO.stack = []; hideGameOver();
+    G = buildPuzzleState(pz, pz.pool ? PZS.hand || [] : undefined); G.real = true; G.humans = [1];
+    if (pz.pool && !PZS.hand) G.puzzle.choosing = true;                                    // noch keine Hand: Spielfeld nur ansehen
+    UI.reset(); UI.handOrder = null;
+    addLog(tr`🧩 Puzzle ${pz.id}: ${tr(pz.t)}`, 'log-turn');
+    refreshDisplay(G); render(); pzPanel();
+    if (G.activePlayer !== 1 && !G.puzzle.choosing) { const g = G; setTimeout(() => { if (G === g && !G.gameOver) driveCpu(); }, 900); }
+}
+function pzStars(n) { return '★'.repeat(n); }
+// Schritt einer Zugfolge als Satz (Fehlersuche)
+function pzStepText(st) {
+    const [kind, rest = ''] = st.split(/:(.*)/s), [head, tg] = rest.split('>'), name = head.split('#')[0];
+    if (kind === 'play') return tg ? tr`Spielt ${name} auf ${tg.split(',').join(', ')}` : tr`Spielt ${name}`;
+    if (kind === 'act') return tg ? tr`Aktiviert ${name} → ${tg.split(',').join(', ')}` : tr`Aktiviert ${name}`;
+    if (kind === 'atk') return tr`${name} greift ${tg} an`;
+    if (kind === 'pick') return rest === '-' ? tr('Wählt: Nein / nicht schützen') : tr`Wählt ${rest}`;
+    if (kind === 'wait') return tr('Wartet, bis Kette und Kampf vorbei sind');
+    if (kind === 'pass') return tr('Passt');
+    if (kind === 'end') return tr('Beendet den Zug');
+    return st;
+}
+// Zugfolge auf dem Spielfeld vorspielen (wie ein Mensch: humanAct), fehlende Fenster mit Passen
+async function pzAutoPlay(steps) {
+    const run = ++PZS.auto, g = G, live = () => PZS.auto === run && G === g && !puzResult(G);
+    const ready = async () => { for (let i = 0; i < 150; i++) { await sleep(120); if (!live()) return false; if (UI.busy || (typeof _cpuRunning !== 'undefined' && _cpuRunning)) continue; const d = G.pending; if ((d && d.pid === 1) || (!d && isIdle(G) && G.activePlayer === 1)) return true; } return false; };
+    for (const st of steps) {
+        for (let n = 0; n < 30; n++) {
+            if (!(await ready())) return;
+            if (st === 'wait') { const d = G.pending; if (!d || canActMain(G, 1)) break; const no = d.kind === 'choose' && (d.opts.find(o => o.v === 0 || o.v === false || o.v === '__none') || d.opts[0]); humanAct(no ? { type: 'CHOOSE', v: no.v } : { type: 'PASS' }); continue; }
+            const a = puzOptions(G).find(o => puzStepMatch(G, o, st)) || puzBuild(G, st);
+            if (a) { await sleep(500); if (live()) humanAct({ ...a }); break; }
+            const d = G.pending; if (d && d.kind === 'priority' && st !== 'pass') { humanAct({ type: 'PASS' }); continue; }
+            return;
+        }
+    }
+    for (let n = 0; n < 40; n++) {                                                         // Rest: passen, Zug beenden
+        if (!(await ready())) return;
+        const o = puzOptions(G), d = G.pending;
+        const a = d && d.kind === 'choose' ? (o.find(x => x.v === 0 || x.v === false || x.v === '__none') || o[0]) : o.find(x => x.type === 'PASS') || o.find(x => x.type === 'END_TURN');
+        if (!a) return; humanAct({ ...a });
+    }
+}
+function pzPanel() {
+    let box = document.getElementById('pt-panel');
+    if (box && box.dataset.kind !== 'pz') { box.remove(); box = null; }
+    if (!box) {
+        box = document.createElement('div'); box.id = 'pt-panel'; box.dataset.kind = 'pz';
+        box.innerHTML = '<div class="pt-head"><b></b><button type="button" class="pt-x" aria-label="Close">✕</button></div><select class="pz-pick"></select>'
+            + '<div class="pt-title"></div><div class="pz-goal"></div><div class="pz-ai"></div><div class="pz-extra"></div><div class="pz-res"></div><div class="pz-sol"></div>'
+            + '<div class="pt-btns"><button type="button" class="pt-prev">◀</button><button type="button" class="pt-again"></button><button type="button" class="pt-next success"></button></div>'
+            + '<div class="pt-btns"><button type="button" class="pz-showsol"></button></div>';
+        document.body.appendChild(box);
+        box.querySelector('.pt-prev').onclick = () => loadPuzzle(PZS.idx - 1);
+        box.querySelector('.pt-again').onclick = () => loadPuzzle(PZS.idx);
+        box.querySelector('.pt-next').onclick = () => loadPuzzle(PZS.idx + 1);
+        box.querySelector('.pt-x').onclick = () => box.remove();
+        box.querySelector('.pz-showsol').onclick = () => { PZS.sol = !PZS.sol; pzPanel(); };
+        const sel = box.querySelector('.pz-pick');
+        for (const c of PUZ_CATS) {
+            const g = document.createElement('optgroup'); g.label = tr(c.t);
+            PUZZLES.forEach((p, k) => { if (p.cat !== c.id) return; const o = document.createElement('option'); o.value = k; o.textContent = `${p.id} ${pzStars(p.stars)} ${tr(p.t)}`; g.appendChild(o); });
+            sel.appendChild(g);
+        }
+        sel.onchange = () => loadPuzzle(+sel.value);
+    }
+    const pz = PUZZLES[PZS.idx], res = G && G.puzzle && G.puzzle.id === pz.id ? puzResult(G) : null;
+    const cat = PUZ_CATS.find(c => c.id === pz.cat);
+    box.querySelector('.pt-head b').textContent = tr`🧩 Puzzle ${PZS.idx + 1}/${PUZZLES.length} · ${tr(cat.t)}`;
+    box.querySelector('.pz-pick').value = PZS.idx;
+    box.querySelector('.pt-title').textContent = `${pzStars(pz.stars)} ${tr(pz.t)}`;
+    const bz = puzBase(pz);
+    box.querySelector('.pz-goal').textContent = pz.shown ? tr('Diese Zugfolge scheitert. Welcher Schritt ist der Fehler?')
+        : [tr(PUZ_GOALS[puzWin(bz)]), ...Object.keys(bz.cond || {}).map(k => puzCondText(k, bz.cond[k]))].join(' ');
+    box.querySelector('.pz-ai').textContent = bz.ai ? tr`Gegner: ${tr(bz.ai)}` : '';
+    pzExtra(box, pz);
+    const r = box.querySelector('.pz-res');
+    r.textContent = res ? (res.ok ? tr`✓ Gelöst! ${res.why}` : tr`✗ Nicht gelöst: ${res.why}`) : '';
+    r.className = 'pz-res' + (res ? (res.ok ? ' ok' : ' bad') : '');
+    box.querySelector('.pz-sol').textContent = PZS.sol || (pz.shown && PZS.ans !== null) ? tr(pz.sol) : '';
+    box.querySelector('.pz-showsol').textContent = PZS.sol ? tr('Lösung verbergen') : tr('Lösung zeigen');
+    box.querySelector('.pt-again').textContent = tr('↻ Nochmal');
+    box.querySelector('.pt-next').textContent = tr('Weiter ▶');
+    box.querySelector('.pt-prev').disabled = PZS.idx === 0;
+    box.querySelector('.pt-next').disabled = PZS.idx === PUZZLES.length - 1;
+}
+// Zusatz im Panel: Deckbau = Vorrat zum Anklicken + Start, Fehlersuche = Schritte zum Anklicken + Vorspielen
+function pzExtra(box, pz) {
+    const x = box.querySelector('.pz-extra'); x.innerHTML = '';
+    const btn = (txt, cls, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = txt; b.onclick = fn; x.appendChild(b); return b; };
+    if (pz.pool && !PZS.hand) {
+        const head = document.createElement('div'); head.className = 'pz-xhead'; head.textContent = tr`Wähle ${pz.pick} Karten (${PZS.sel.length}/${pz.pick}):`; x.appendChild(head);
+        pz.pool.forEach((id, k) => {
+            const on = PZS.sel.includes(k), b = btn(CARDS[id].name + ' (' + (CARDS[id].cost || 0) + ')', 'pz-chip' + (on ? ' on' : ''), () => {
+                PZS.sel = on ? PZS.sel.filter(v => v !== k) : PZS.sel.length < pz.pick ? [...PZS.sel, k] : PZS.sel; pzPanel(); });
+            b.onmouseenter = () => { if (typeof showCardPreview === 'function') showCardPreview(id); };
+        });
+        const go = btn(tr('▶ Mit diesen Karten spielen'), 'pz-go success', () => loadPuzzle(PZS.idx, PZS.sel.map(k => pz.pool[k])));
+        go.disabled = PZS.sel.length !== pz.pick;
+        return;
+    }
+    if (pz.pool && PZS.hand) btn(tr('↺ Andere Karten wählen'), 'pz-go', () => loadPuzzle(PZS.idx));
+    if (!pz.shown) return;
+    pz.shown.forEach((st, k) => {
+        const cls = 'pz-step' + (PZS.ans === null ? '' : k === pz.err ? ' ok' : k === PZS.ans ? ' bad' : '');
+        btn(`${k + 1}. ${pzStepText(st)}`, cls, () => { if (PZS.ans === null) { PZS.ans = k; pzPanel(); } });
+    });
+    if (PZS.ans !== null) { const r = document.createElement('div'); r.className = 'pz-res ' + (PZS.ans === pz.err ? 'ok' : 'bad'); r.textContent = PZS.ans === pz.err ? tr('✓ Richtig erkannt!') : tr`✗ Nein – der Fehler ist Schritt ${pz.err + 1}.`; x.appendChild(r); }
+    btn(tr('▶ Zugfolge vorspielen'), 'pz-go', () => { loadPuzzle(PZS.idx); const ans = PZS.ans; pzAutoPlay(pz.shown); PZS.ans = ans; pzPanel(); });
+    btn(tr('▶ Richtig spielen'), 'pz-go', () => { const ans = PZS.ans; loadPuzzle(PZS.idx); PZS.ans = ans; pzPanel(); pzAutoPlay(puzBase(pz).line); });
+}
+// Puzzle vorbei (gelöst oder nicht): Ergebnis im Panel statt Endbildschirm
+if (typeof showGameOver === 'function') {
+    const _pzGo0 = showGameOver;
+    showGameOver = function () { if (G && G.puzzle) { pzPanel(); return; } return _pzGo0.apply(this, arguments); };
 }
 
 // Kompakt-Test (Debug): Wie sähe das Spiel mit kompakten Feldkarten aus (wie MTG Arena)? Normales Spiel, nur Karten auf dem

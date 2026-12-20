@@ -432,7 +432,7 @@ FX[1129] = { modes: (s, pid) => { const h = heroOf(s, pid).uid; const o = [];
         o.push({ label: tr('Wenn dein Held verteidigt: alle Angreifer aus dem Kampf entfernen'), v: 1, ai: s.battle && isDefUid(s, h) ? 4 : -5 }); return o; },
     slots: (s, pid, c, ctx) => ctx.mode === 0 ? [{ label: tr('Fähigkeit, die deinen Helden als Ziel hat'), cands: chainCards(s, x => x.type === 'Ability').filter(u => { const it = s.chain.find(i => i.card && i.card.uid === u); return it && (it.targets || []).flat().includes(heroOf(s, pid).uid); }), harm: true, ai: () => 5 }] : [],
     resolve: (s, it) => { if (it.mode === 0) { const u = T(it)[0]; if (u) interruptUid(s, u); } else if (s.battle && isDefUid(s, heroOf(s, it.pl).uid)) removeAttackers(s, false); } };
-FX[1130] = { powers: [{ key: 'presence', label: tr('Allies +1 ATK in diesem Zug'), cost: 2, resolve: (s, it) => alliesOf(me(s, it.pl)).forEach(a => addTM(a, { k: 'atk', v: 1, turn: s.turn })),
+FX[1130] = { powers: [{ key: 'presence', label: tr('Allies +1 ATK in diesem Zug'), cost: 2, resolve: (s, it) => addGTM(s, it.pl, 'allies', { k: 'atk', v: 1 }),
     aiSkip: (s, pid) => s.activePlayer !== pid || !alliesOf(me(s, pid)).some(a => !a.exhausted) }] };
 FX[1131] = { aura: { kw: (s, src, sp, c, k) => (k === 'elusive' || k === 'untargetable') && c.uid === heroOf(s, sp).uid },
     on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { k: 'destroyOngoing', a: { uid: c.uid } }); } } };
@@ -696,7 +696,7 @@ FX[1256] = { on: { dmg: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); i
 FX[1257] = { entersExhausted: true };
 FX[1258] = { powers: [{ key: 'onsl', label: tr('Rüstung erschöpfen: Waffen +1 ATK'), canUse: (s, pid) => me(s, pid).hero.armors.some(a => a.type === 'Armor' && !a.exhausted) || tr('Keine bereite Rüstung'),
     payExtra: (s, it) => { const ar = me(s, it.pl).hero.armors.filter(a => a.type === 'Armor' && !a.exhausted); ask(s, { pid: it.pl, prompt: tr('Onslaught Girdle: Welche Rüstung erschöpfen?'), src: 'Onslaught Girdle', opts: ar.map(a => ({ label: a.name, v: a.uid, ai: -defOf(s, a) })), k: '1258:pay', a: {} }); },
-    resolve: (s, it) => me(s, it.pl).hero.weapons.forEach(w => addTM(w, { k: 'atk', v: 1, turn: s.turn })), aiSkip: (s, pid) => s.activePlayer !== pid }],
+    resolve: (s, it) => addGTM(s, it.pl, 'weapons', { k: 'atk', v: 1 }), aiSkip: (s, pid) => s.activePlayer !== pid }],
     k: { pay: (s, a, v) => { exhaust(s, findCharacter(s, v)); q(s, { op: 'call', k: 'E:finishPrep', a: {} }); } } };
 FX[1261] = { on: { died: (s, c, d, pid) => { if (!isAllyCard(CARDS[d.snap.id])) return; trig(s, { id: 1261, k: 'go', a: { pid, victim: d.snap.wasCtrl, amt: d.snap.cost || 0 } }); } },
     k: { go: (s, a) => { const h = heroOf(s, a.victim); if (!untargetableBy(s, h, a.pid) && a.amt > 0) heroDmg(s, a.pid, h.uid, a.amt, 'Melee', { ability: false }); } } };
@@ -729,7 +729,7 @@ FX[1275] = { enter: (s, c, pid) => mayPick(s, pid, tr('Halberd of Smiting: Besch
 FX[1276] = { aura: { strike: (s, src, sp, pid, w) => w === src && s.battle && isDefUid(s, heroOf(s, sp).uid) ? -3 : 0 } };
 FX[1277] = { on: { drew: (s, c, d) => putDamage(s, heroOf(s, d.pid), 1) } };
 FX[1278] = { enter: (s, c, pid) => eachPlayerDestroys(s, 'resource', 'The Lobotomizer') };   // CR 802.1
-FX[1279] = { on: { cardPlayed: (s, c, d, pid) => { if (d.pid === pid && d.card.type === 'Ability' && (d.card.allowedClasses || []).includes('Hunter')) me(s, pid).hero.weapons.filter(w => w.slot === 'Ranged').forEach(w => addTM(w, { k: 'atk', v: 1, turn: s.turn })); } } };
+FX[1279] = { on: { cardPlayed: (s, c, d, pid) => { if (d.pid === pid && d.card.type === 'Ability' && (d.card.allowedClasses || []).includes('Hunter')) addGTM(s, pid, 'rangedWeapons', { k: 'atk', v: 1 }); } } };
 FX[1281] = { powers: [{ key: 'fang', label: tr('Zerstören: Fähigkeit unterbrechen'), cost: 2, selfCost: selfDestroyThen, slots: chainAbilitySlot(tr('Fähigkeit auf der Kette')), resolve: (s, it) => { const u = T(it)[0]; if (u) interruptUid(s, u); } }] };
 FX[1282] = { entersExhausted: true, powers: [{ key: 'dom', label: tr('Zerstören: Kontrolle über Ally mit Kosten X'), act: true, myTurn: true, cost: 'X', xRange: () => ({ min: 0, max: 15 }), selfCost: selfDestroyThen,
     xValues: xFromCosts((s, pid) => targetCands(s, pid, { ally: true, side: 'enemy' })),

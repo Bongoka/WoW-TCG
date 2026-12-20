@@ -18,7 +18,7 @@ Object.assign(CARDS, {
 
 // ---------------------------------------------------------------- automatisch umgesetzt
 FX[33018] = { slots: (s, pid) => [{ label: tr('Ziel-Ally'), cands: targetCands(s, pid, { ally: true }), harm: false }, { label: tr('Ziel-Ally'), cands: targetCands(s, pid, { ally: true }), harm: true }], resolve: (s, it) => { { const t = T1(s, it, 0); if (t) addTM(t, { k: 'atk', v: 4, turn: s.turn }); } { const t = T1(s, it, 1); if (t) addTM(t, { k: 'atk', v: -4, turn: s.turn }); } } };   // Ravenous Frenzy: Target ally has +4 ATK this turn. Target ally has -4 ATK this turn.
-FX[33046] = { resolve: (s, it) => alliesOf(me(s, it.pl)).forEach(a => addTM(a, { k: 'atk', v: 2, turn: s.turn })) };   // Lust for Battle: Allies you control have +2 ATK this turn. (wie Rally the Troops)
+FX[33046] = { resolve: (s, it) => addGTM(s, it.pl, 'allies', { k: 'atk', v: 2 }) };   // Lust for Battle: Allies you control have +2 ATK this turn. (wie Rally the Troops)
 FX[33072] = {};   // Ashenvale Illusionist: Elusive (This ally can't be attacked.) Spellshield (This ally can't be
 FX[33074] = {};   // Disciple of the Light: Protector (This ally may exhaust to become the defender when an opposi
 FX[33079] = {};   // Felwood Grovestalker: Elusive (This ally can't be attacked.) Stealth (This ally can't be pro

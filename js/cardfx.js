@@ -216,7 +216,7 @@ FX[2] = { powers: [{ key: 'flip', label: tr('Umdrehen: X Schattenschaden an Ally
     resolve: (s, it) => { const t = T(it)[0]; if (t) dealDamage(s, { src: heroOf(s, it.pl).uid, tgt: t, amt: it.x || 0, dt: 'Shadow' }); } }] };
 FX[3] = { powers: [{ key: 'flip', label: tr('Umdrehen: Fernkampfwaffen +3 ATK'), flip: true, cost: 1,
     aiSkip: (s, pid) => !me(s, pid).hero.weapons.some(w => w.slot === 'Ranged'),   // ohne Fernkampfwaffe wirkungslos (blockiert auch kein Auto-Zugende)
-    resolve: (s, it) => me(s, it.pl).hero.weapons.filter(w => w.slot === 'Ranged').forEach(w => addTM(w, { k: 'atk', v: 3, turn: s.turn })) }] };
+    resolve: (s, it) => addGTM(s, it.pl, 'rangedWeapons', { k: 'atk', v: 3 }) }] };
 FX[4] = { powers: [{ key: 'flip', label: tr('Umdrehen: Verhindere nächste 3'), flip: true, cost: 3,
     slots: (s, pid) => [{ label: tr('Ziel'), cands: targetCands(s, pid, CH), harm: false }],
     resolve: (s, it) => { const t = T1(s, it); if (t) addTM(t, { k: 'shield', v: 3, turn: s.turn }); } }] };
@@ -310,7 +310,7 @@ FX[43].k = {
 FX[44] = { distinct: true, slots: (s, pid) => [{ label: 'Ally +3 ATK', cands: targetCands(s, pid, ALLY), harm: false }, { label: 'Ally −3 ATK', cands: targetCands(s, pid, ALLY), harm: true }],
     resolve: (s, it) => { const a = T1(s, it, 0), b = T1(s, it, 1); if (a) addTM(a, { k: 'atk', v: 3, turn: s.turn }); if (b) addTM(b, { k: 'atk', v: -3, turn: s.turn }); } };
 FX[45] = { powers: [{ key: 'rayder', label: tr('Allies +2 ATK beim Angreifen'), act: true,
-    resolve: (s, it) => alliesOf(me(s, it.pl)).forEach(a => addTM(a, { k: 'atk', v: 2, turn: s.turn, when: 'attacking' })) }] };
+    resolve: (s, it) => addGTM(s, it.pl, 'allies', { k: 'atk', v: 2, when: 'attacking' }) }] };
 FX[46] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 46, k: 'look', a: { pid } }); } },
     k: { look: (s, a) => { const p = me(s, a.pid); if (!p.deck.length) return; const top = CARDS[p.deck[p.deck.length - 1]]; s._hidden = true;
             ask(s, { pid: a.pid, prompt: tr`Track Humanoids: Oberste Karte ist ${top.name}. Unter das Deck legen?`, src: 'Track Humanoids', show: [top.id], opts: [{ label: tr('Oben lassen'), v: 0, ai: (top.cost || 0) <= getReadyRes(p) + 1 ? 1 : 0 }, { label: tr('Unter das Deck'), v: 1, ai: (top.cost || 0) > getReadyRes(p) + 1 ? 1 : 0 }], k: '46:do', a, auto: false }); },
@@ -462,7 +462,7 @@ FX[117] = { resolve: (s, it) => q(s, { op: 'call', k: '117:menu', a: { pid: it.p
             ask(s, { pid: a.pid, prompt: tr('Totemic Call: Wähle einen (weiteren) Effekt'), src: 'Totemic Call', opts: o, k: '117:do', a, auto: false }); },
         do: (s, a, v) => { if (v === '__done') return; const pid = a.pid;
             if (v === 'air') readyHeroAndWeapon(s, pid, true, 'Totemic Call');
-            if (v === 'earth') alliesOf(me(s, pid)).forEach(x => addTM(x, { k: 'atk', v: 1, turn: s.turn }));
+            if (v === 'earth') addGTM(s, pid, 'allies', { k: 'atk', v: 1 });
             if (v === 'water') drawCards(s, me(s, pid), 2);
             if (v === 'fire') { const c = targetCands(s, pid, CH); ask(s, { pid, prompt: tr('Totemic Call: 2 Feuerschaden an Ziel'), src: 'Totemic Call', opts: c.map(u => ({ label: targetLabel(s, u, pid), v: u, ai: aiTargetValue(s, pid, u, true) })), k: '117:fire', a }); }
             q(s, { op: 'call', k: '117:menu', a: { ...a, done: [...a.done, v] } }); },
@@ -527,7 +527,7 @@ FX[138] = { slots: (s, pid) => [{ label: tr('Bis zu 2 Ziel-Allies'), cands: targ
     resolve: (s, it) => { const x = 1 + bestWeaponAtk(s, it.pl, w => w.slot === 'Melee'); T(it).forEach(u => heroDmg(s, it.pl, u, x, 'Melee')); } };
 FX[139] = {}; FX[140] = {};
 FX[141] = { slots: slotAlly(tr('Beschädigter Ally'), true, { damaged: true }), resolve: (s, it) => { const t = T1(s, it); if (t) destroy(s, t); } };
-FX[142] = { resolve: (s, it) => me(s, it.pl).hero.weapons.forEach(w => addTM(w, { k: 'atk', v: 3, turn: s.turn })) };
+FX[142] = { resolve: (s, it) => addGTM(s, it.pl, 'weapons', { k: 'atk', v: 3 }) };
 FX[143] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 143, k: 'ask', a: { pid, uid: c.uid } }); } },
     k: { ask: (s, a) => { const p = me(s, a.pid); const c = findCharacter(s, a.uid); if (!c) return; if (p.hand.length < 2) { destroy(s, c); return; }
             ask(s, { pid: a.pid, prompt: tr('Last Stand: Zwei Karten abwerfen, sonst wird es zerstört'), src: 'Last Stand', opts: [{ label: tr('Zwei Karten abwerfen'), v: 1, ai: p.hero.damage > hpOf(s, p.hero) - 20 ? 1 : 0 }, { label: tr('Zerstören'), v: 0, ai: 0.5 }], k: '143:do', a, auto: false }); },
@@ -573,7 +573,7 @@ FX[164] = { canPlay: (s, pid) => s.activePlayer !== pid || tr('Nur im Zug eines 
     slots: (s, pid) => [{ label: tr('Eigener Ally'), cands: targetCands(s, pid, { ally: true, side: 'friendly' }), harm: false }],
     resolve: (s, it) => { const t = T1(s, it); if (!t) return; readyCard(s, t); addTM(t, { k: 'protector', turn: s.turn }); } };
 FX[165] = { slots: slotChar(tr('2 Nahkampfschaden'), true), resolve: (s, it) => { const t = T(it)[0]; if (t) heroDmg(s, it.pl, t, 2, 'Melee'); } };
-FX[166] = { resolve: (s, it) => alliesOf(me(s, it.pl)).forEach(a => addTM(a, { k: 'atk', v: 1, turn: s.turn })) };
+FX[166] = { resolve: (s, it) => addGTM(s, it.pl, 'allies', { k: 'atk', v: 1 }) };
 FX[167] = { resolve: (s, it) => { const p = me(s, it.pl); it.attachTo = p.hero.uid; p.hero.damage = 0; L(s, tr`${p.hero.name}: aller Schaden entfernt.`); q(s, { op: 'call', k: '167:draw', a: { pid: it.pl } }); },
     k: { draw: (s, a) => { const p = me(s, a.pid); const n = maxHandSize(s, p) - p.hand.length; if (n > 0) drawCards(s, p, n); } } };
 FX[167].entered = (s, c, pid) => { const p = me(s, pid); const n = maxHandSize(s, p) - p.hand.length; if (n > 0) drawCards(s, p, n); };
@@ -618,9 +618,10 @@ FX[193] = { powers: [{ key: 'kryton', label: tr('Zerstören: Ziel-Fähigkeit auf
     resolve: (s, it) => { const t = T1(s, it); if (t) leavePlay(s, t, 'hand', { destroyed: false }); } }] };
 FX[194] = { powers: [{ key: 'noel', label: tr('Heile 1 bei allen eigenen'), act: true, resolve: (s, it) => { const p = me(s, it.pl); [p.hero, ...alliesOf(p)].forEach(c => heal(s, it.src, c.uid, 1)); } }] };
 FX[196] = { powers: [{ key: 'lafiel', label: tr('Zerstöre Ziel-Fähigkeit'), act: true, cost: 2, slots: FX[77].slots, resolve: (s, it) => { const t = T1(s, it); if (t) destroy(s, t); } }] };
+// Leeroy Jenkins: "Say \"Leeeerooooy Jenkins!\" >>> Ferocity this turn" – im Videospiel nicht umsetzbar (die Kraft löste dauernd Antwortfenster aus,
+// Leeroy konnte auf sich selbst reagieren). Nutzer 20.12.2026: Leeroy hat einfach Ferocity wie ein normaler Ally.
+CARDS[198].ferocity = true;
 FX[198] = { enter: (s, c, pid) => trig(s, { id: 198, k: 'enterGo', a: { uid: c.uid, pid } }),
-    powers: [{ key: 'leeroy', label: tr('Sag "Leeeerooooy Jenkins!" – Ferocity'), resolve: (s, it) => { const c = findCharacter(s, it.src); if (c) { addTM(c, { k: 'ferocity', turn: s.turn }); L(s, '📣 "Leeeerooooy Jenkins!"', 'log-combat'); } },
-        aiSkip: (s, pid, c) => hasTM(s, c, 'ferocity') || !(c.joinedTurn === s.turn) }],
     k: { enterGo: (s, a) => { alliesOf(me(s, a.pid)).forEach(x => { if (x.uid !== a.uid) { exhaust(s, x); addTM(x, { k: 'noReady' }); } }); } } };
 FX[199] = { powers: [{ key: 'lhurg', label: tr('Zerstöre erschöpften Ally'), act: true, slots: slotAlly(tr('Erschöpfter Ally'), true, { exhausted: true }), resolve: (s, it) => { const t = T1(s, it); if (t) destroy(s, t); } }] };
 FX[200] = { enter: (s, c, pid) => drawCards(s, me(s, pid), 1) };
@@ -649,7 +650,8 @@ FX[218] = { enter: (s, c, pid) => trig(s, { id: 218, k: 'go', a: { uid: c.uid, p
     k: { go: (s, a) => { const p = me(s, a.pid); [p.hero, ...alliesOf(p)].forEach(x => heal(s, a.uid, x.uid, 3)); } } };
 FX[223] = { powers: [{ key: 'wilba', label: 'Charlotte (1/1 Spinne)', cost: 3, resolve: (s, it) => makeToken(s, 9003, it.pl) }] };
 FX[224] = { powers: [{ key: 'wyneth', label: tr('Zerstöre Untoten-Ally'), act: true, cost: 3, slots: slotAlly(tr('Untoter Ally'), true, { undead: true }), resolve: (s, it) => { const t = T1(s, it); if (t) destroy(s, t); } }] };
-FX[225] = { leave: (s, snap, dest, info) => { if (dest === 'graveyard' && info.destroyed) { const o = foe(s, snap.wasCtrl); [o.hero, ...alliesOf(o)].forEach(c => dealDamage(s, { src: null, srcPl: snap.wasCtrl, tgt: c.uid, amt: 1, dt: 'Fire' })); } } };
+FX[225] = { leave: (s, snap, dest, info) => { if (dest === 'graveyard' && info.destroyed) trig(s, { id: 225, k: 'burn', a: { pid: snap.wasCtrl } }); },   // über die Kette (engine.js leavePlay)
+    k: { burn: (s, a) => { const o = foe(s, a.pid); [o.hero, ...alliesOf(o)].forEach(c => dealDamage(s, { src: null, srcPl: a.pid, tgt: c.uid, amt: 1, dt: 'Fire' })); } } };
 // Barak-KI (geheimes Gebot, Nutzer 10.12.2026): Nur der Gewinner zahlt (Schaden in Höhe seines Gebots). Es geht um den Unterschied
 // "5/5 bei mir statt beim Gegner" – das ist mehr als ein 5/5er wert. Der Wert hängt von der Lage ab (Rückstand auf dem Brett → mehr,
 // eigene Entfernung auf der Hand → weniger, der Besitzer hat schon Karte und Ressourcen investiert → mehr) und wird geschätzt unter dem
@@ -864,7 +866,7 @@ FX[341] = { questCond: (s, pid) => s.activePlayer !== pid ? null : tr('Nur im Zu
     k: { do: (s, a, v) => readyCard(s, findCharacter(s, v)) } };
 FX[342] = { questCond: (s, pid) => s.activePlayer === pid ? null : tr('Nur in deinem Zug'), reward: (s, pid) => searchDeck(s, pid, 'The Missing Diplomat', 'ally', 1) };
 FX[343] = { questCond: (s, pid) => alliesOf(foe(s, pid)).length > alliesOf(me(s, pid)).length ? null : tr('Gegner muss mehr Allies haben'), reward: Qd(2) };
-FX[344] = { reward: (s, pid) => alliesOf(me(s, pid)).filter(isHordeAlly).forEach(a => addTM(a, { k: 'atk', v: 1, turn: s.turn, when: 'attacking' })) };
+FX[344] = { reward: (s, pid) => addGTM(s, pid, 'hordeAllies', { k: 'atk', v: 1, when: 'attacking' }) };
 FX[345] = { questCond: (s, pid) => pes(s, pid, 'allyHitHero').length ? null : tr('Ein Ally muss diesen Zug den gegnerischen Helden verletzt haben'), reward: Qd(1) };
 FX[346] = { reward: (s, pid) => { for (let i = 0; i < 3; i++) makeToken(s, 9001, pid); } };
 FX[347] = { questCond: (s, pid) => me(s, pid).graveyard.filter(c => isAllyCard(c)).length >= 3 ? null : tr('Braucht 3 Allies im Friedhof'),
