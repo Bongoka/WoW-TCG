@@ -10,7 +10,9 @@ out=js/imgindex.js
   echo "const IMG_EA = {"
   for d in cards/*/; do
     dir=${d#cards/}; dir=${dir%/}
-    case "$dir" in *" small"|*" big"|*" scans"|*" scans small") continue;; esac
+    # Sets nur mit Scans (kein Ordner "<set>"): ohne Extended Art eintragen
+    case "$dir" in *" scans") b=${dir% scans}; [ -d "cards/$b" ] || echo "    \"$b\": \"\","; continue;; esac
+    case "$dir" in *" small"|*" big") continue;; esac
     nums=$(ls "$d" 2>/dev/null | sed -n 's/^[A-Z ]*-\([0-9]\+\) .* (EA)\.webp$/\1/p' | sort -n | uniq)
     [ -z "$nums" ] && { echo "    \"$dir\": \"\","; continue; }
     ranges=$(echo "$nums" | awk 'NR==1{s=$1;p=$1;next} {if($1==p+1){p=$1}else{printf "%s,", (s==p?s:s"-"p); s=$1;p=$1}} END{printf "%s", (s==p?s:s"-"p)}')

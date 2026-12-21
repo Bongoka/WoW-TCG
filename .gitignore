@@ -30,6 +30,11 @@ cards/* scans small/
 /cards/*/
 !/cards/* small/
 /cards/* scans small/
+# Sets, deren normale Bilder nur Kopien der Scans waren: es gibt nur "scans" und "scans small", hier liegen die kleinen Scans auf GitHub
+!/cards/onyxia event scans small/
+!/cards/onyxia raid scans small/
+!/cards/magtheridon raid scans small/
+!/cards/caverns treasure scans small/
 
 
 # Normale Kartenbilder, von denen es eine Extended-Art-Fassung gibt (die EA ist die vollständige Karte): bleiben lokal.

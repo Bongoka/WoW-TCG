@@ -29,6 +29,8 @@ Im Deck-Builder „Veröffentlichen“ (`js/pubdecks.js`), anzeigen in der Deck-
 ### Kartenbilder
 Ordner je Set (`SET_IMG` in main.js): `cards/<set>` (716×1000), `<set> small` (358×500), `<set> big` (1432×2000), `<set> scans` (745×1040) und `<set> scans small` (372×519), alles WebP mit Qualität 92. Auf GitHub liegt nur `<set> small` (GitHub Pages erlaubt höchstens 1 GB; `<set>` steht deshalb in `.gitignore`, das Spiel nimmt dort die kleinen Bilder) – die normalen Bilder gibt es auf Cloudflare Pages. Dateinamen überall `<PRÄFIX>-<Nr> <Kartenname>[ (EA)| (Back)].webp` (`cardImgBase`/`imgFileName` in main.js), z. B. `AZEROTH-100 Lobotomize (EA).webp`.
 
+Nur Scans (`<set> scans`, `<set> scans small`; die normalen Bilder waren Kopien davon): `onyxia event`, `onyxia raid`, `magtheridon raid`, `caverns treasure`. Dort liegt `<set> scans small` auf GitHub (Ausnahmen in `.gitignore`); neue Bilder nur mit `bin/conv.sh <png> scan`.
+
 Neue Bilder: PNG mit diesem Namen in den Ordner legen und mit `bin/conv.sh <png> card` (Set-Ordner → normal, small, big) bzw. `bin/conv.sh <png> scan` (Scan-Ordner → scans, scans small) umwandeln. Das PNG wird danach gelöscht. Danach `bash bin/imgindex.sh` ausführen: erzeugt `js/imgindex.js` (welche Karten eine EA haben, welche Bildordner es gibt) – das Spiel fragt so keine fehlenden Dateien an. Das Skript nutzt ImageMagick portable in `bin/imagemagick/` (nur lokal, von den GitHub-Releases von ImageMagick). Quelle der Bilder: `D:\warcraft tcg\NoRules\<Set>` (EA, sonst normal), sonst `D:\warcraft tcg\Scans\<Set>`.
 
 ### Doppelte Kartenbilder (nicht auf GitHub)
