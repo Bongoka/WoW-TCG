@@ -5,8 +5,9 @@ let G = null;
 
 // Anteil der Spielkarten mit Damaged-Maske (1 = alle). Booster-Karten schalten die Maske selbst ab.
 const DAMAGE_MASK_CHANCE = 1;
-// Vorhandene Masken-Bilder cards/damaged<N>.png
-const DAMAGE_MASKS = [1, 3, 4, 5, 6, 7, 10, 12];
+// Masken-Bilder cards/damaged<N>.png, ab 13 .webp. Nicht mehr im Einsatz: 1 (Brandlöcher), 12 (Wasserflecken), 7 (Leicht).
+const DAMAGE_MASKS = [3, 4, 5, 6, 10, 13, 14, 17, 18, 19, 20];
+const maskFile = id => `damaged${id}.${id >= 13 ? 'webp' : 'png'}`;
 const randomMaskId = () => DAMAGE_MASKS[Math.floor(Math.random() * DAMAGE_MASKS.length)];
 function applyRandomDamage(card, force = false) {
     if (Math.random() < DAMAGE_MASK_CHANCE || force) {

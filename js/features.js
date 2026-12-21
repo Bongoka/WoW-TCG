@@ -3593,6 +3593,12 @@ function loadCardTest(idx) {
     CT.idx = Math.max(0, Math.min(list.length - 1, idx === undefined ? CT.idx : idx));
     localStorage.setItem('cardTestIdx', CT.idx);
     const tc = CARDS[list[CT.idx]];
+    ctScene(tc);
+    addLog(tr`🧪 Karten-Test ${CT.idx + 1}/${list.length}: ${tc.name}`, 'log-turn');
+    refreshDisplay(G); render(); ctPanel(tc);
+}
+// Spielstand für Karten-Test und Masken-Test: Testkarte auf der Hand, Allies und Ausrüstung auf beiden Seiten
+function ctScene(tc) {
     // Held passend zu Klasse/Fraktion der Karte, Gegner von der anderen Fraktion
     const isHero = tc.type === 'Hero';
     const cls = isHero ? tc.class : (tc.allowedClasses || [])[0], fac = isHero ? tc.faction : (tc.allowedFactions || [])[0];
@@ -3629,8 +3635,6 @@ function loadCardTest(idx) {
     foe.hand = [plain[11], plain[12], 113, 192].filter(id => CARDS[id]).map(id => card(id, 2));
     foe.graveyard = [plain[13], plain[5], 2049].filter(id => CARDS[id]).map(id => makeCardInst(id, false, 2));
     UI.reset(); UI.handOrder = null;
-    addLog(tr`🧪 Karten-Test ${CT.idx + 1}/${list.length}: ${tc.name}`, 'log-turn');
-    refreshDisplay(G); render(); ctPanel(tc);
 }
 function ctPanel(tc) {
     let box = document.getElementById('pt-panel');
@@ -3670,22 +3674,58 @@ function ctSearch(q) {
     else { const b = document.querySelector('#pt-panel .ct-q'); if (b) { b.style.borderColor = '#f87171'; setTimeout(() => b.style.borderColor = '', 800); } }
 }
 
+// Masken-Test (Debug): Feld wie im Karten-Test, alle Karten mit Gebrauchsspuren. Im Panel eine Maske für alle Karten oder
+// alle gemischt (jede Karte eine andere), dazu Stärke und Spiegelung (im Spiel zufällig).
+const MK = { id: 0, op: 1, fx: false, fy: false };   // id 0 = gemischt; op = Deckkraft (im Spiel zufällig 0–1)
+const MK_OUT = [1, 7, 12];                              // aussortiert, nur hier zum Vergleich
+const mkNames = () => ({ 3: tr('Abgewetzt'), 4: tr('Knick'), 5: tr('Kaffee'), 6: tr('Kratzer'), 7: tr('Leicht'), 10: tr('Gekritzel'), 13: tr('Risse'), 14: tr('Eis'),
+    17: tr('Runen'), 18: tr('Papier'), 19: tr('Kanten'), 20: tr('Tinte'), 1: tr('Brandlöcher'), 12: tr('Wasserflecken') });
 function loadMaskTest() {
-    initGame('alliance_paladin', 'horde_warrior');
+    if (typeof mmHide === 'function') mmHide();
     document.getElementById("decision-modal").style.display = "none";
-    const forceMask = (arr) => arr.forEach(c => {
-        c.hasDamageMask = true;
-        c.maskId = randomMaskId();
-        c.maskStyle = Math.random() < 0.5 ? 'scaleX(-1)' : '';
-        c.maskOpacity = 1;
-    });
-    forceMask(G.p1.hand); forceMask(G.p2.hand); forceMask(G.p1.allies); forceMask(G.p2.allies);
-    forceMask(G.p1.hero.weapons); forceMask(G.p2.hero.weapons);
-    forceMask(G.p1.hero.armors); forceMask(G.p2.hero.armors);
-    G.p1.hero.hasDamageMask = true; G.p1.hero.maskId = 1; G.p1.hero.maskOpacity = 1;
-    G.p2.hero.hasDamageMask = true; G.p2.hero.maskId = 3; G.p2.hero.maskOpacity = 1;
+    const first = t => Object.values(CARDS).find(c => c.type === t && !c.isToken && c.set === CARDS[165].set);
+    ctScene(CARDS[183]);
+    G.p1.hand.push(...['Quest', 'Weapon', 'Armor'].map(first).filter(Boolean).map(c => ptFree(makeCardInst(c.id, false, 1))));
     addLog(tr("🩹 Masken-Test geladen (100%)!"), "log-turn");
-    render();
+    refreshDisplay(G); mkApply();
+}
+function mkCards() {
+    const f = p => [...p.hand, p.hero, ...p.allies, ...p.hero.weapons, ...p.hero.armors, ...p.ongoing];
+    return [...f(G.p1), ...f(G.p2)];
+}
+function mkApply() {
+    const flip = [MK.fx && 'scaleX(-1)', MK.fy && 'scaleY(-1)'].filter(Boolean).join(' ') || 'none';
+    mkCards().forEach((c, i) => {
+        c.hasDamageMask = c.maskTest = true; c.isFoil = false;
+        c.maskId = MK.id || DAMAGE_MASKS[i % DAMAGE_MASKS.length];
+        c.maskStyle = flip; c.maskOpacity = MK.op;
+    });
+    render(); mkPanel();
+}
+function mkPanel() {
+    let box = document.getElementById('pt-panel');
+    if (box && box.dataset.kind !== 'mk') { box.remove(); box = null; }
+    const names = mkNames();
+    if (!box) {
+        box = document.createElement('div'); box.id = 'pt-panel'; box.dataset.kind = 'mk';
+        const chip = (id, txt) => `<button type="button" class="pz-chip" data-id="${id}">${txt}</button>`;
+        box.innerHTML = `<div class="pt-head"><b>${tr('🩹 Masken-Test')}</b><button type="button" class="pt-x" aria-label="Close">✕</button></div>`
+            + `<div class="pz-extra">${chip(0, tr('Alle gemischt'))}${DAMAGE_MASKS.map(id => chip(id, `${id} ${names[id]}`)).join('')}`
+            + `<div class="pz-xhead">${tr('Aussortiert (nicht im Spiel)')}</div>${MK_OUT.map(id => chip(id, `${id} ${names[id]}`)).join('')}</div>`
+            + `<div class="pt-3dctl"><label><span>${tr('Stärke')} <b class="mk-v"></b></span><input type="range" class="mk-op" min="0" max="100" step="5"></label></div>`
+            + `<div class="pt-btns"><button type="button" class="mk-fx">↔ ${tr('Spiegeln')}</button><button type="button" class="mk-fy">↕ ${tr('Spiegeln')}</button></div>`;
+        document.body.appendChild(box);
+        box.querySelectorAll('.pz-chip').forEach(b => b.onclick = () => { MK.id = +b.dataset.id; mkApply(); });
+        box.querySelector('.mk-op').oninput = e => { MK.op = e.target.value / 100; mkApply(); };
+        box.querySelector('.mk-fx').onclick = () => { MK.fx = !MK.fx; mkApply(); };
+        box.querySelector('.mk-fy').onclick = () => { MK.fy = !MK.fy; mkApply(); };
+        box.querySelector('.pt-x').onclick = () => box.remove();
+    }
+    box.querySelectorAll('.pz-chip').forEach(b => b.classList.toggle('on', +b.dataset.id === MK.id));
+    box.querySelector('.mk-op').value = Math.round(MK.op * 100);
+    box.querySelector('.mk-v').textContent = Math.round(MK.op * 100) + ' %';
+    box.querySelector('.mk-fx').classList.toggle('success', MK.fx);
+    box.querySelector('.mk-fy').classList.toggle('success', MK.fy);
 }
 
 // Deck-Builder (Vollbild): Filter im Pop-up, ein Klick daneben schließt es.

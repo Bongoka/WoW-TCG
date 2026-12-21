@@ -102,6 +102,10 @@ const CHANGELOG = {
                        'First version: Heroes of Azeroth against the CPU'],
     ],
     days: [
+        ['2026-12-21', [
+            ["Neue Gebrauchsspuren auf den Karten: Risse, Eis, Tinte, Runen, altes Papier und abgenutzte Kanten. Brandlöcher und große Wasserflecken, die Name und Text verdeckten, sind weg.",
+              "New wear and tear on cards: cracks, ice, ink, runes, old paper and worn edges. Burn holes and large water stains that hid names and text are gone."],
+        ]],
         ['2026-12-20', [
             ["Schnellerer Start, vor allem auf dem Tablet: Hauptmenü und „Meine Decks“ erscheinen sofort statt nach langem Standbild (Decklisten wurden bei jedem Öffnen neu gegen alle Karten abgeglichen). Roguelike, Neuigkeiten, Tests und die Coach-Daten laden erst, wenn man sie öffnet; die Deck-Übersicht baut sich stückweise auf.",
               "Faster startup, especially on tablets: the main menu and \"My Decks\" now appear right away instead of after a long freeze (deck lists were re-matched against every card each time). Roguelike, What's new, tests and coach data load only when you open them; the deck overview builds up piece by piece."],

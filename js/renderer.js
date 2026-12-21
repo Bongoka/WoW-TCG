@@ -153,13 +153,11 @@
         face.appendChild(el('div', 'cfx-glare'));
 
         // Damage Mask
-        if (card.hasDamageMask && !opts.noDamage && (typeof dmgOn !== 'function' || dmgOn())) {   // Optionen → Gebrauchsspuren
+        if (card.hasDamageMask && !opts.noDamage && (card.maskTest || typeof dmgOn !== 'function' || dmgOn())) {   // Optionen → Gebrauchsspuren (Masken-Test zeigt sie immer)
             const mask = document.createElement("img");
             const maskNum = card.maskId || 1;
-            const maskPaths = [
-                `cards/damaged${maskNum}.png`, `damaged${maskNum}.png`, 
-                `cards/Damaged${maskNum}.png`, `Damaged${maskNum}.png`
-            ];
+            const maskName = maskFile(maskNum), maskNameUp = maskName.replace('damaged', 'Damaged');
+            const maskPaths = [`cards/${maskName}`, maskName, `cards/${maskNameUp}`, maskNameUp];
             let mIdx = 0;
             mask.className = "damage-mask";
             mask.alt = "";
@@ -175,7 +173,7 @@
                 mask.onerror = () => {
                     mIdx++;
                     if (mIdx < maskPaths.length) mask.src = maskPaths[mIdx];
-                    else { console.warn(`damaged${maskNum}.png in keinem Pfad gefunden!`); mask.remove(); }
+                    else { console.warn(`${maskName} in keinem Pfad gefunden!`); mask.remove(); }
                 };
                 mask.src = maskPaths[0];
             }

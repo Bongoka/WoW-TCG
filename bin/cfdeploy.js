@@ -33,7 +33,7 @@ const readGame = f => dirty.has(f) ? headFile(f).toString('utf8') : fs.readFileS
 if (dirty.size) console.log(`Uncommittet, wird aus HEAD hochgeladen: ${[...dirty].join(', ')}`);
 for (const f of tracked) {
     if (f === 'js/imgindex.js') continue;
-    if (!(GAME_PATHS.some(p => p.endsWith('/') ? f.startsWith(p) : f === p) || /^cards\/[^/]+\.png$/.test(f))) continue;
+    if (!(GAME_PATHS.some(p => p.endsWith('/') ? f.startsWith(p) : f === p) || /^cards\/[^/]+\.(png|webp)$/.test(f))) continue;
     if (!dirty.has(f)) { put(f); continue; }
     const to = path.join(OUT, f); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, headFile(f)); n++;
 }
