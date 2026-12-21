@@ -184,7 +184,7 @@ function evaluateStateNow(s, pid) {
     // Leeres Deck: wer ziehen muss und nicht kann, verliert (CR 410.6b). Vorher kein Posten – die CPU zog mit Quests und
     // "Draw a card" bis zum letzten Blatt und schied im 2 gegen 2 mit vollem Leben aus. Ab wenigen Karten kostet jede gezogene
     // mehr, als sie auf der Hand bringt; die Gegenseite genauso (zählt für mich)
-    if (!aiOld(pid, 'deckout')) score -= aiDeckRisk(s, me) - aiDeckRisk(s, opp) * kF;
+    if (!aiOld(pid, 'deckout')) score -= aiDeckRisk(s, me, true) - aiDeckRisk(s, opp) * kF;
     // Ressourcen sind bis 8 sehr wertvoll – jede verlorene kostet dauerhaft Tempo (z. B. Twig of the World Tree);
     // darüber hinaus kaum noch. Eigene Ressourcen zu zerstören lohnt sich so nur für sehr viel Wirkung.
     const nRes = me.resources.length;
@@ -311,11 +311,16 @@ function aiBossFocus(s, f) {
     return best;
 }
 // Abzug für ein fast leeres Deck: (N − Karten)² · W, bei 0 Karten zusätzlich AI_DECK_EMPTY (der nächste Zug zieht ins Leere).
-// Ab 3 Karten ist eine gezogene Karte so mehr Verlust als Gewinn. Raid-Boss (leeres Deck verliert nicht / wird neu gemischt): 0
-const AI_DECK_N = 6, AI_DECK_W = 0.8, AI_DECK_EMPTY = 25;
-function aiDeckRisk(s, p) {
-    const d = p.deck.length; if (d >= AI_DECK_N || p.out) return 0;
-    if (NO_DECKOUT.some(f => f(s, p)) || DECK_REFILL.some(f => f(s, p))) return 0;
+// Raid-Boss (leeres Deck verliert nicht / wird neu gemischt): 0
+// own = das eigene Deck der CPU: viel steiler (AI_DECK_OWN, Index = Karten im Deck). Combo-Decks rechneten sich je gezogener Karte 20–80
+// Punkte aus und zogen sich trotz des kleinen Abzugs leer (Thoros gegen Thoros, Nutzer 21.12.2026). 0 Karten = so gut wie verloren,
+// nur ein Sieg im selben Zug ist mehr wert. Antwort-Angebote des Menschen (aiPlan.human): kleiner Abzug, er entscheidet selbst.
+const AI_DECK_N = 6, AI_DECK_W = 0.8, AI_DECK_EMPTY = 25, AI_DECK_OWN = [5000, 300, 190, 120, 75, 45, 28, 16, 8, 3];
+function aiDeckRisk(s, p, own) {
+    own = own && !(p.aiPlan && p.aiPlan.human);
+    const d = p.deck.length; if (d >= (own ? AI_DECK_OWN.length : AI_DECK_N) || p.out) return 0;
+    if (NO_DECKOUT.some(f => f(s, p)) || NO_DECK_LOSS.some(f => f(s, p)) || DECK_REFILL.some(f => f(s, p))) return 0;
+    if (own) return AI_DECK_OWN[d];
     return (AI_DECK_N - d) * (AI_DECK_N - d) * AI_DECK_W + (d ? 0 : AI_DECK_EMPTY);
 }
 // Mitspieler: Gewicht für Leben/Allies/Ressourcen, Ausscheiden, Handkarten (fast wie eigene – das Team nutzt sie), eigene Karten über dem Handlimit
@@ -621,7 +626,7 @@ function aiPickPersona(pid, style) {
     return l[Math.floor(r * l.length)] || 'balanced';
 }
 // Der Mensch hat keinen Spielstil: seine Antwort-Angebote (respondOptions) rechnet dieselbe Bewertung
-function aiHumanNoPersona(s) { for (const pid of s.humans || []) { const pl = getPlayer(s, pid).aiPlan; if (pl && pl.persona) pl.persona = null; if (pl) { pl.combo = null; pl.noCombo = true; } } }
+function aiHumanNoPersona(s) { for (const pid of s.humans || []) { const pl = getPlayer(s, pid).aiPlan; if (pl && pl.persona) pl.persona = null; if (pl) { pl.combo = null; pl.noCombo = true; pl.human = true; } } }
 
 const AI_FLIP_VALUE = 4;
 const heroFlipLeft = h => !h.flipped && !!(FX[h.id] && (FX[h.id].powers || []).some(pw => pw.flip));
@@ -1238,7 +1243,10 @@ function searchBestActionCore(state, playerId, difficulty = 'normal') {
         scored.push({ act, sim, score: evaluateState(sim, playerId) });
     }
     if (!scored.length) { const cd = difficulty !== 'easy' && !aiOld(playerId, 'combo') && aiComboDecide(state, playerId, difficulty, null); return cd || null; }   // nur "wirkungslose" Karten: vielleicht Combo-Treibstoff
-    if (difficulty === 'easy') { const it = scored[Math.floor(Math.random() * scored.length)]; return { action: it.act, score: 0, reason: it.act.desc }; }
+    if (difficulty === 'easy') {   // zufällig, aber nie die letzte Karte ziehen
+        const p0 = getPlayer(state, playerId), ok = p0.deck.length ? scored.filter(x => aiDeckRisk(x.sim, getPlayer(x.sim, playerId), true) < AI_DECK_OWN[0]) : scored;
+        if (!ok.length) return null;
+        const it = ok[Math.floor(Math.random() * ok.length)]; return { action: it.act, score: 0, reason: it.act.desc }; }
     scored.sort((a, b) => b.score - a.score);
     const big = difficulty === 'hard' || difficulty === 'expert';
     const beamWidth = big ? 5 : 3;

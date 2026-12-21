@@ -40,7 +40,7 @@ function loadGame(withFeatures) {
         if (!/\{\s*$/.test(line) || /^const/.test(line) && !/=>\s*\{\s*$/.test(line) && /;\s*$/.test(line)) return line;
         return F.slice(i, F.indexOf('\n}', i) + 2);
     };
-    const code = ['DB_SET_CODES', 'dbLegal', 'dbParseList', 'metaDeckBuild', 'getDeckFaction', 'getDeckClass'].map(grab).join('\n').replace(/^(const|let) /gm, 'var ');
+    const code = ['DB_SET_CODES', 'dbLegal', 'DB_NAME_IDX', 'DB_NORM_PLAIN', 'dbNameOk', 'dbNameIndex', 'dbParseList', 'metaDeckBuild', 'getDeckFaction', 'getDeckClass'].map(grab).join('\n').replace(/^(const|let) /gm, 'var ');
     vm.runInThisContext('var currentDeckBuilder = null; var dbHero = () => null; var dbDeckSpec = () => null;\n' + code
         + '\nglobalThis.metaDeckBuild = metaDeckBuild; globalThis.getDeckFaction = getDeckFaction; globalThis.getDeckClass = getDeckClass;', { filename: 'features-extract.js' });
 }

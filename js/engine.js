@@ -1002,21 +1002,75 @@ function addWaitingTriggers(s) {
         s.waitTrig = s.waitTrig.filter(t => order.includes(t.pid));
     }
     for (const pid of order) {
-        const mine = s.waitTrig.filter(t => t.pid === pid);
+        let mine = s.waitTrig.filter(t => t.pid === pid);
+        const mixed = mine.length > 1 && new Set(mine.map(t => t.srcName + JSON.stringify(t.steps))).size > 1;
+        // Normalfall (Nutzer 21.12.2026): die beste Reihenfolge wählt das Spiel selbst (trigBestOrder), für Mensch und CPU – keine Frage.
+        // Mit „Jedes Fenster“ und in Puzzles wählt der Mensch weiter selbst:
         // Gefragt wird nur ein Mensch und nur, wenn die Reihenfolge das Ergebnis ändern kann (sonst unnötiger Halt) – oder wenn ein
         // Auslöser ihn selbst etwas wählen lässt (Ziel, "may"): die Probe in der Kopie wählt dort wie die KI und sieht nicht, dass
         // seine eigene Wahl von der Reihenfolge abhängen kann (Mezzik + Mojo Masher Shakko/Ven'dango, Nutzer 12.12.2026)
         const putFirst = (c, t) => { const x = c.waitTrig.find(w => w.srcName === t.srcName && JSON.stringify(w.steps) === JSON.stringify(t.steps)); if (x) chainTrigger(c, x); addWaitingTriggers(c); };
-        if (mine.length > 1 && isHuman(s, pid) && new Set(mine.map(t => t.srcName + JSON.stringify(t.steps))).size > 1
+        if (mixed && isHuman(s, pid) && (stopAllOf(s, pid) || s.puzzle)
             && (trigAsksPlayer(s, pid, mine, putFirst) || choiceMatters(s, mine, putFirst))) {
             mine.forEach(t => { if (!t.wid) t.wid = newUid('w_'); });
             ask(s, { pid, prompt: tr('Mehrere ausgelöste Effekte: Welcher kommt zuerst auf die Kette (löst zuletzt auf)?'), src: tr('Ausgelöste Effekte'),
                 opts: mine.map((t, i) => ({ label: t.srcName, v: t.wid, card: t.srcId || undefined, ai: -i })), k: 'E:trigFirst', a: {}, keep: true });
             flushBatch(s); return;
         }
+        if (mixed && !s.look && !s.puzzle && (isHuman(s, pid) || !aiOld(pid, 'trigorder'))) mine = trigBestOrder(s, pid, mine);
         mine.forEach(t => chainTrigger(s, t));
     }
     trigWindow(s);
+}
+// Beste Reihenfolge gleichzeitiger eigener Auslöser (CR 708.1a; der erste löst zuletzt auf): Reihenfolgen in Kopien bis zur nächsten Ruhe
+// durchspielen und die Lage danach bewerten (evaluateState). Bis vier Auslöser alle Reihenfolgen, darüber: umgekehrt, jeder einmal ganz
+// zuerst bzw. zuletzt und, wenn das etwas ändert, von der besten aus Nachbarn tauschen. Ist alles gleich gut, bleibt die Grundordnung:
+// Kartenzug löst zuerst auf (mehr Wissen für die übrigen Wahlen). Eigenes Deck und Gegnerdeck sind in den Kopien neu gemischt
+// (aiDeterminize) – das Spiel verrät und nutzt nicht, was als Nächstes gezogen wird; alle Reihenfolgen sehen denselben Zufall.
+// Grenze: Zahl der Versuche, im Browser zusätzlich die Uhr (Tablet).
+const TRIG_ORDER_N = 30, TRIG_ORDER_MS = 250, TRIG_ORDER_EDGE = 0.05;
+// Bewertung einer Reihenfolge (Indizes in mine) in einer Kopie: Funktion o → Wert; null wenn nicht möglich
+function trigProber(s, pid, mine) {
+    const at = mine.map(t => s.waitTrig.indexOf(t)), seed = (s.turn || 0) * 7919 + s.chain.length * 31 + pid;
+    const root = cloneState(s); root._batch = [];
+    if (typeof aiDeterminize === 'function') { try { aiDeterminize(root, pid, seed); } catch (e) { return null; } }
+    return o => {
+        const rnd = Math.random;
+        try {
+            Math.random = seededRandom(seed);
+            const c = cloneState(root), w = at.map(i => c.waitTrig[i]);
+            for (const i of o) chainTrigger(c, w[i]);
+            addWaitingTriggers(c); process(c); autoResolve(c); return evaluateState(c, pid);
+        } catch (e) { return -Infinity; } finally { Math.random = rnd; }
+    };
+}
+function trigBestOrder(s, pid, mine) {
+    const draws = t => /\bdraws? /i.test((CARDS[t.srcId] || {}).text || '') ? 1 : 0;
+    const base = mine.map((t, i) => i).sort((a, b) => draws(mine[a]) - draws(mine[b]) || a - b), n = base.length, order = o => o.map(i => mine[i]);
+    if (typeof evaluateState !== 'function' || typeof seededRandom !== 'function') return order(base);
+    const t0 = performance.now(), value = trigProber(s, pid, mine); if (!value) return order(base);
+    const seen = new Map(); let best = base, bv = -Infinity, differs = false;
+    const left = () => seen.size < TRIG_ORDER_N && (RESPOND_COUNT || performance.now() - t0 < TRIG_ORDER_MS);
+    const probe = o => {
+        const key = o.join(); if (seen.has(key) || seen.size && !left()) return;
+        const v = value(o); seen.set(key, v);
+        if (seen.size > 1 && Math.abs(v - bv) > TRIG_ORDER_EDGE) differs = true;
+        if (v > bv + (seen.size > 1 ? TRIG_ORDER_EDGE : 0)) { bv = v; best = o; }
+    };
+    probe(base); probe(base.slice().reverse());
+    if (n <= 4) {
+        const all = (rest, o) => { if (!rest.length) probe(o); else rest.forEach((x, i) => all([...rest.slice(0, i), ...rest.slice(i + 1)], [...o, x])); };
+        all(base, []);
+    } else {
+        for (const x of base) { const r = base.filter(y => y !== x); probe([...r, x]); probe([x, ...r]); }
+        for (let more = differs; more && left();) {
+            const from = best;
+            for (let i = 0; i + 1 < n; i++) { const o = from.slice(); [o[i], o[i + 1]] = [o[i + 1], o[i]]; probe(o); }
+            more = best !== from;
+        }
+    }
+    if (s.real) D(s, 'ai', `trigger order P${pid}: ${differs ? 'best of' : 'irrelevant, tried'} ${seen.size} (${Math.round(performance.now() - t0)} ms), resolves: ${order(best).reverse().map(t => t.srcName).join(' > ')}`, { pid });
+    return order(best);
 }
 // Stellt einer der wartenden Auslöser von pid beim Auflösen pid eine echte Frage (mindestens zwei Optionen)? In einer Kopie geprüft,
 // Fragen anderer Karten zählen nicht (Quelle per Name bzw. Schlüssel "id:…")
@@ -1360,6 +1414,16 @@ function openWindow(s, first, reason) {
     if (s.win) return;
     s.win = { prio: first, passes: 0, reason, after: s.queue.splice(0) };
 }
+// Ein Passen gilt für das ganze Paket (Nutzer 21.12.2026: volles Feld, jede Fähigkeit löste viele Effekte aus und jeder einzelne fragte nach):
+// Karte bzw. Angriff und alle Auslöser liegen schon zusammen auf der Kette, bevor jemand Priorität bekommt (CR 708.1b). Wer dann passt,
+// passt im Voraus auch die Fenster nach jeder Auflösung (CR 410.4a), solange kein neues Glied dazukommt (Antwort, neuer Auslöser).
+// s.pkgPass[pid] = Kennungen der Glieder, für die pid schon gepasst hat. Nicht bei „Jedes Fenster“ und in Puzzles.
+function pkgPassed(s, pid) { const l = s.pkgPass && s.pkgPass[pid]; return !!(l && s.chain.length && s.chain.every(x => l.includes(x.id))); }
+function pkgPass(s, pid) {
+    const top = s.chain[s.chain.length - 1];
+    if (!top || top.pl === pid || top.kind === 'resource' || s.puzzle || stopAllOf(s, pid) && isHuman(s, pid)) return;   // eigenes Glied oben: darauf wurde nicht gefragt
+    s.pkgPass = { ...(s.pkgPass || {}), [pid]: s.chain.map(x => x.id) };
+}
 function closeWindow(s) { const w = s.win; s.win = null; if (w && w.after && w.after.length) s.queue.unshift(...w.after); }
 function priorityStep(s) {
     const w = s.win;
@@ -1379,6 +1443,7 @@ function priorityStep(s) {
     const pid = w.prio;
     // Puzzle (puzzles.js): der Gegner antwortet nach Skript statt mit der KI
     if (s.puzzle && pid === 2 && !isHuman(s, pid) && typeof puzRespond === 'function') { const pa = puzRespond(s, pid); return respondDecide(s, pid, pa ? [{ a: pa }] : [], false); }
+    if (!s.look && pkgPassed(s, pid) && !(isHuman(s, pid) && stopAllOf(s, pid))) { passPriority(s); return true; }
     // Vorausschau der KI (Kopien, cloneState): dort antwortet niemand – sonst rechnete jede Kopie wieder Kopien durch
     if (s.look && !isHuman(s, pid)) {
         // Ausspielen des Gegnerzugs (respondPlayout): an späteren Gelegenheiten anhalten, um die Antwort dort zu probieren
@@ -1408,7 +1473,7 @@ function respondDecide(s, pid, opts, stopAll) {
     // dort nicht noch einmal (im Browser: 25 Fragen in einem Gegnerzug, dieselbe viermal je Angriff)
     const ctx = isHuman(s, pid) ? respondCtx(s, pid) : null;
     if (ctx && !stopAll && s.declinedTurn === s.turn) { const no = (s.declined || {})[ctx] || []; opts = opts.filter(o => !no.includes(respondKey(s, pid, o.a))); }
-    if (!opts.length) { passPriority(s); return true; }
+    if (!opts.length) { pkgPass(s, pid); passPriority(s); return true; }
     if (isHuman(s, pid) && s.real) D(s, 'prio', `human P${pid} has priority: ${opts.length} useful response(s)${w.reason ? ' window=' + w.reason : ''} chain=${s.chain.length}`, { pid });
     if (isHuman(s, pid)) {
         // Sinnvolle Antworten (beste zuerst) merken: die Oberfläche zeigt sie vorn und hebt sie hervor
@@ -1538,11 +1603,13 @@ function respondOptionsNow(s, pid) {
     // Der Mensch entscheidet selbst, ob sich ein teurer Konter lohnt: Antworten auf den Link selbst (Counterspell)
     // halten immer an, sonst reicht beim Reagieren "kaum schlechter als Passen" (die Bewertung ist nur eine Schätzung)
     const human = isHuman(s, pid), top = s.chain[s.chain.length - 1];
-    const onLink = a => !!top && (a.targets || []).flat().some(u => u === top.id || (top.card && u === top.card.uid));
+    // Alle gegnerischen Glieder zählen, nicht nur das oberste: Auslöser liegen über der Karte, und nach dem Passen kommt keine Frage mehr (pkgPass)
+    const links = s.chain.filter(x => x.pl !== pid && x.kind !== 'resource');
+    const onLink = a => (a.targets || []).flat().some(u => links.some(x => u === x.id || (x.card && u === x.card.uid)));
     // Karten, die einen Link nur nebenbei unterbrechen (The Taste of Arcana: Schaden am Helden, dann "interrupt a card played by its
     // controller unless he pays"): sie zielen auf den Helden, nicht auf den Link – die Bewertung sieht die Unterbrechung nicht (Nutzer 11.12.2026)
-    const taxVsLink = a => { if (!top || top.kind !== 'card' || !isFoePid(s, pid, top.pl) || a.type !== 'PLAY_CARD') return false;
-        const src = playSource(s, getPlayer(s, pid), a), f = src && FX[src.card.id]; return !!(f && f.taxVsLink) && (a.targets || []).flat().includes(getPlayer(s, top.pl).hero.uid); };
+    const taxVsLink = a => { const cl = links.filter(x => x.kind === 'card' && isFoePid(s, pid, x.pl)); if (!cl.length || a.type !== 'PLAY_CARD') return false;
+        const src = playSource(s, getPlayer(s, pid), a), f = src && FX[src.card.id]; return !!(f && f.taxVsLink) && (a.targets || []).flat().some(u => cl.some(x => u === getPlayer(s, x.pl).hero.uid)); };
     // Kräfte eines eigenen Allys, der beim Passen die Party verlässt (Gellrin of the Gallows: "Remove this ally from the game >>> …"
     // als Reaktion, bevor er im Kampf stirbt): der Mensch entscheidet selbst – die Bewertung zog das Sterben oft vor (Nutzer 11.12.2026)
     const doomed = human && moment === 'react' ? doomedSources(s, pid, acts) : null;
@@ -1564,7 +1631,7 @@ function respondOptionsNow(s, pid) {
         if (vNow <= vPass + (human && moment === 'react' ? 0.5 - Math.max(1, respondHoldBonus(s, pid, a)) : 0.5)) continue;   // KI hier ohne Bonus
         // Gegnerischer Angriffsvorschlag (CR 601.1/601.3): der Mensch entscheidet selbst, ob er jetzt (Angriff verhindern)
         // oder erst im Kampf antwortet – das spätere Fenster kann wegfallen (der Gegner tötet den Verteidiger vorher)
-        const proposal = human && moment === 'react' && top && top.kind === 'proposal' && stopsProposal(s, pid, a, top);
+        const prop = human && moment === 'react' && links.find(x => x.kind === 'proposal'), proposal = !!prop && stopsProposal(s, pid, a, prop);
         if (moment === 'react' && !proposal) { const vLater = respondValue(s, pid, a, true); if (vLater !== null && vNow <= vLater + 0.5) continue; }
         out.push({ a, gain: vNow - vPass });
     }
@@ -1634,7 +1701,7 @@ let _respondHalt = null;          // { s, pid }: nur genau diese Kopie hält an 
 function respondHaltAt(s, pid) {
     if (s.activePlayer === pid) return false;
     const top = s.chain[s.chain.length - 1];
-    if (top) return top.pl !== pid && (top.kind === 'card' || top.kind === 'proposal');
+    if (top) return top.pl !== pid && (top.kind === 'card' || top.kind === 'proposal') && !pkgPassed(s, pid);   // schon gepasstes Paket: keine spätere Gelegenheit
     if (s.battle) return s.battle.step === 'damage';
     return !!s.win && (s.win.reason === 'end' || s.win.reason === 'draw');
 }
@@ -1680,7 +1747,7 @@ function respondTurnOptions(s, pid, acts, sigFilter, vShort0) {
     // Passen-Variante je Reihenfolge: Wert, Haltepunkte (spätere Gelegenheiten), Plan des Gegners
     const order = (plan0) => {
         const o = { halts: [], plan: plan0 || [] }; let links = 0;
-        const cp = cloneState(s); passPriority(cp); cp.rpIdx = 0;
+        const cp = cloneState(s); pkgPass(cp, pid); passPriority(cp); cp.rpIdx = 0;
         o.vPass = play(cp, pid, c => { const end = !c.chain.length && !c.battle; if (end || links++ < maxLinks) o.halts.push(cloneState(c)); }, plan0 ? null : o.plan, plan0);
         return o;
     };
@@ -1805,7 +1872,7 @@ function respondCandidates(s, pid, acts) {
     const p = getPlayer(s, pid), per = {}, out = [];
     const top = s.chain[s.chain.length - 1];
     if (top && top.pl !== pid) {
-        const rel = new Set([top.id, top.card && top.card.uid, getPlayer(s, top.pl).hero.uid].filter(Boolean));
+        const rel = new Set(s.chain.filter(x => x.pl !== pid).flatMap(x => [x.id, x.card && x.card.uid, getPlayer(s, x.pl).hero.uid]).filter(Boolean));   // ganzes Paket (pkgPass)
         for (const a of acts) if ((a.targets || []).flat().some(u => rel.has(u)) && out.length < RESPOND_MAX) out.push(a);
     }
     for (const a of acts) {
@@ -1933,6 +2000,11 @@ function respondDecline(s, pend) {
 }
 function passPriority(s) { const w = s.win; if (!w) return; if (s.real) D(s, 'prio', `P${w.prio} passes (${w.passes + 1}/${livePids(s).length})${w.reason ? ' window=' + w.reason : ''} chain=${s.chain.length}`, { pid: w.prio }); w.passes++; w.prio = nextPid(s, w.prio); }
 function priorityPrompt(s, pid) {
+    const pack = stopAllOf(s, pid) || s.puzzle ? [] : s.chain.filter(x => x.kind !== 'resource');
+    if (pack.length > 1) {   // Paket: Karte bzw. Angriff nennen, der Rest als Zahl – Passen gilt für alles (pkgPass)
+        const m = pack.find(x => x.kind !== 'trigger') || pack[0], n = pack.length - 1;
+        return n === 1 ? tr`Auf der Kette: ${chainDesc(s, m)} und 1 weiterer Effekt. Reagieren? Passen gilt für beide.` : tr`Auf der Kette: ${chainDesc(s, m)} und ${n} weitere Effekte. Reagieren? Passen gilt für alle.`;
+    }
     if (s.chain.length) { const t = s.chain[s.chain.length - 1]; return tr`Auf der Kette: ${chainDesc(s, t)}. Reagieren?`; }
     if (s.battle) return tr`Kampf: ${nameOf(s, s.battle.att)} greift ${nameOf(s, s.battle.def)} an. Reagieren?`;
     if (s.phase === 'end') return tr('Ende des Zuges. Noch etwas spielen?');
@@ -2344,7 +2416,7 @@ function doAction(s, a, pid) {
         if (pend.kind === 'choose' && a.type === 'CHOOSE') { s.pending = null; s.queue.unshift({ op: 'call', k: pend.k, a: pend.a, v: a.v }); return; }
         if (pend.kind === 'priority') {
             s.pending = null;
-            if (a.type === 'PASS') { respondDecline(s, pend); passPriority(s); return; }
+            if (a.type === 'PASS') { respondDecline(s, pend); pkgPass(s, pid); passPriority(s); return; }
         }
     } else if (s.win && s.win.prio === pid && a.type === 'PASS') { passPriority(s); return; }
     switch (a.type) {

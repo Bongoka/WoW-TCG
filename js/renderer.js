@@ -121,8 +121,6 @@
         // Aktuelle Kosten auf der Hand (opts.costNow): Plakette genau über dem gedruckten Kostensymbol
         // (normale Karte oben links, Extended Art links an der Namensleiste: Klasse img-ea)
         const costBase = opts.costBase !== undefined ? opts.costBase : card.cost;          // Quests: Abschlusskosten (Symbol "!")
-        // Kompakt-Test: dezente Kostenanzeige auf Feldkarten (nur mit body.compact-field sichtbar)
-        if (isField && card.type !== 'Hero' && card.cost !== undefined) { const cc = el('div', 'cfx-cost-now cmp-cost'); cc.textContent = card.cost; face.appendChild(cc); }
         if (isField) { const ea = () => face.classList.toggle('img-ea', /\(EA\)|%28EA%29/.test(img.src)); queueMicrotask(ea); img.addEventListener('load', ea); }   // Kompakt-Test: Ausschnitt je Bildart
         if (opts.costNow !== undefined && costBase !== undefined && opts.costNow !== costBase) {
             const cb = el('div', 'cfx-cost-now ' + (opts.costNow < costBase ? 'down' : 'up')); cb.textContent = opts.costNow;

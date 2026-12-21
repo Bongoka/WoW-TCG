@@ -173,8 +173,12 @@ FX[34026] = { slots: slotChar(tr('Ziel-Held oder -Ally'), true),
 
 // ---------------------------------------------------------------- Shaman
 // Flamesoul Weapon: an Ziel-Waffe; sie hat +ATK in Höhe der höchsten ATK unter deinen Allies
+// Zusammen mit einem Ally, der die ATK deiner Nahkampfwaffe bekommt (id 6086), rechneten sich beide endlos gegenseitig aus (Absturz):
+// während die Ally-ATK für diese Waffe ermittelt wird, zählt Flamesoul Weapon selbst nicht noch einmal mit
+let _flame35 = false;
 FX[34028] = { slots: (s, pid) => [{ label: tr('Ziel-Waffe'), cands: targetCands(s, pid, { weapon: true }), harm: false, ai: u => ctrlOf(s, findCharacter(s, u)) === pid ? 3 : -3 }], resolve: attachTo16,
-    aura: { watk: (s, src, sp, w) => w && w.uid === src.attachedTo ? Math.max(0, ...alliesOf(me(s, sp)).filter(a => ctrlOf(s, a) === sp).map(a => atkOf(s, a, {}))) : 0 } };
+    aura: { watk: (s, src, sp, w) => { if (_flame35 || !w || w.uid !== src.attachedTo) return 0; _flame35 = true;
+        try { return Math.max(0, ...alliesOf(me(s, sp)).filter(a => ctrlOf(s, a) === sp).map(a => atkOf(s, a, {}))); } finally { _flame35 = false; } } } };
 // Raging Earth Elemental Totem: kommt der Totem ins Spiel, zwei 2/1 Earth Elementals; andere eigene [Melee]-Allies haben Protector
 FX[34029] = { enterTrig: (s, c, pid) => trig(s, { id: 34029, k: 'go', a: { pid } }), k: { go: (s, a) => tok35(s, a.pid, 'earth', 2) },
     aura: { kw: (s, src, sp, c, k) => k === 'protector' && c.uid !== src.uid && ownAlly35(s, sp, c) && allyDt(s, c) === 'Melee' } };

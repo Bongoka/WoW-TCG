@@ -62,7 +62,7 @@ function optItems() {
           seg: [['normal', tr('Normal')], ['fast', tr('Schnell')]], get: cpuSpeed, set: v => optSet(CPU_SPEED_KEY, v) },
         { tab: 'game', label: tr('Zug automatisch beenden'), desc: tr('Beendet deinen Zug von selbst, sobald du nichts mehr tun kannst.'),
           seg: onOff, get: () => autoEndTurn() ? '1' : '0', set: v => { optSet(AUTO_END_KEY, v === '1' ? 'on' : 'off'); if (G) render(); } },
-        { tab: 'game', label: tr('Antwort-Gelegenheiten'), desc: tr('Automatisch: Das Spiel hält nur an, wenn ein Instant, eine Kraft oder eine Quest gerade sinnvoll ist. Jedes Fenster: Es hält in jedem Prioritätsfenster an, in dem du etwas tun kannst.'),
+        { tab: 'game', label: tr('Antwort-Gelegenheiten'), desc: tr('Automatisch: Das Spiel hält nur an, wenn ein Instant, eine Kraft oder eine Quest gerade sinnvoll ist, und fragt für eine Karte samt allem, was sie auslöst, nur einmal. Jedes Fenster: Es hält in jedem Prioritätsfenster an, in dem du etwas tun kannst.'),
           seg: [['auto', tr('Automatisch')], ['all', tr('Jedes Fenster')]], get: () => prioManual() ? 'all' : 'auto', set: v => { optSet(PRIO_KEY, v === 'all' ? 'on' : 'off'); if (G) G.stopAll = prioManual(); } },
         { tab: 'game', label: tr('Mulligan'), desc: tr('Hearthstone: Du tauschst einzelne Karten deiner Starthand aus (Hausregel). Standard: offizielle Regel – einmal die ganze Hand neu ziehen. Gilt ab der nächsten Partie.'),
           seg: [['hs', tr('Hearthstone')], ['standard', tr('Standard')]], get: mulliganMode, set: v => optSet(MULLIGAN_KEY, v) },

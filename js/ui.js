@@ -727,8 +727,24 @@ function renderOppThinking() {
     el.classList.add('show');
 }
 
+// Wenig Karten im eigenen Deck (Nutzer 21.12.2026): bleibt stehen, solange es so ist – neben der Zug-Anzeige, verdeckt nichts. Ab
+// DECK_WARN_LOW rot; bei jeder weiteren Karte kurz vergrößert. Aus leerem Deck ziehen heißt verlieren (CR 410.6b).
+const DECK_WARN_AT = 10, DECK_WARN_LOW = 5;
+function renderDeckWarn(ti) {
+    const p = viewP('bot'), n = p.deck.length;
+    const show = n <= DECK_WARN_AT && !G.gameOver && !G.spectate && !G.puzzle && !p.out && !(typeof TUT !== 'undefined' && TUT.active)
+        && ![NO_DECKOUT, NO_DECK_LOSS, DECK_REFILL].some(l => l.some(f => f(G, p)));
+    let el = document.getElementById('deck-warn');
+    if (!show) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('b'); el.id = 'deck-warn'; ti.appendChild(el); }
+    el.textContent = !n ? tr('⚠ Deck leer: Die nächste gezogene Karte kostet dich das Spiel!') : n === 1 ? tr('⚠ Nur noch 1 Karte im Deck') : tr`⚠ Nur noch ${n} Karten im Deck`;
+    el.className = n <= DECK_WARN_LOW ? 'low' : '';
+    if (el.dataset.n !== String(n)) { el.dataset.n = n; void el.offsetWidth; el.classList.add('pop'); }
+}
+
 // ---------------------------------------------------------------- Wer ist am Zug? / Großer End-Turn-Button
 function renderTurnIndicator() {
+    renderDeckWarn(document.getElementById('turn-indicator'));
     const mine = G.activePlayer === 1, over = G.gameOver;
     document.getElementById('bot-dock').classList.remove('turn-active');                 // eigener Held: kein Zug-Leuchten (Gelb heißt: Kraft/Angriff möglich)
     document.getElementById('top-dock').classList.toggle('turn-active', G.activePlayer === viewP('top').id && !over);

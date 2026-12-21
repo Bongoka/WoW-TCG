@@ -103,6 +103,16 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-21', [
+            ["Lösen mehrere deiner Effekte gleichzeitig aus, wählt das Spiel die Reihenfolge jetzt selbst: Es spielt die Möglichkeiten kurz durch und nimmt die beste. Selbst wählen kannst du weiter mit Optionen → Antwort-Gelegenheiten → Jedes Fenster.",
+              "When several of your effects trigger at once, the game now picks the order itself: it quickly plays through the possibilities and takes the best one. You can still choose yourself with Options → Response windows → Every window."],
+            ["Schnellerer Spielfluss bei vollem Feld: Eine Karte und alles, was sie auslöst, ist jetzt ein Paket – du und die CPU werdet nur einmal gefragt, ob ihr reagiert, danach läuft alles am Stück durch. Neu gefragt wird nur, wenn jemand reagiert oder ein neuer Effekt dazukommt. Wer jedes Fenster einzeln will: Optionen → Antwort-Gelegenheiten → Jedes Fenster.",
+              "Faster play on full boards: a card and everything it triggers is now one package – you and the CPU are asked only once whether to respond, then it all resolves in one go. You are only asked again if someone responds or a new effect is added. To get every window: Options → Response windows → Every window."],
+            ["Warnung bei wenig Karten im eigenen Deck: ab 10 Karten steht neben der Zug-Anzeige dauerhaft, wie viele es noch sind, ab 5 in Rot.",
+              "Warning when your deck runs low: from 10 cards on, the number left stays visible next to the turn indicator, in red from 5."],
+            ["Die CPU zieht sich nicht mehr selbst leer: Karten ziehen wird bei kleinem Deck immer schlechter bewertet, die letzte Karte zieht sie nur noch für einen Sieg im selben Zug.",
+              "The CPU no longer decks itself: drawing cards is rated worse and worse as its deck gets small, and it only draws its last card to win that same turn."],
+            ["Die zusätzliche Kostenanzeige auf Karten im Spielfeld ist wieder weg.",
+              "The extra cost display on cards in play is gone again."],
             ["Neue Gebrauchsspuren auf den Karten: Risse, Eis, Tinte, Runen, altes Papier und abgenutzte Kanten. Brandlöcher und große Wasserflecken, die Name und Text verdeckten, sind weg.",
               "New wear and tear on cards: cracks, ice, ink, runes, old paper and worn edges. Burn holes and large water stains that hid names and text are gone."],
         ]],

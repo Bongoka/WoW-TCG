@@ -79,7 +79,7 @@ function listDecks() {
     const F = fs.readFileSync(path.join(ROOT, 'js', 'features.js'), 'utf8');
     const grab = name => { const i = F.search(new RegExp('^(function|const|let) ' + name + '\\b', 'm')); const nl = F.indexOf('\n', i), line = F.slice(i, nl);
         if (!/\{\s*$/.test(line) || /^const/.test(line) && !/=>\s*\{\s*$/.test(line) && /;\s*$/.test(line)) return line; return F.slice(i, F.indexOf('\n}', i) + 2); };
-    const code = ['DB_SET_CODES', 'dbLegal', 'dbParseList', 'metaDeckBuild'].map(grab).join('\n').replace(/^(const|let) /gm, 'var ');
+    const code = ['DB_SET_CODES', 'dbLegal', 'DB_NAME_IDX', 'DB_NORM_PLAIN', 'dbNameOk', 'dbNameIndex', 'dbParseList', 'metaDeckBuild'].map(grab).join('\n').replace(/^(const|let) /gm, 'var ');
     vm.runInThisContext('var currentDeckBuilder = null; var dbHero = () => null; var dbDeckSpec = () => null;\n' + code + '\nglobalThis.metaDeckBuild = metaDeckBuild;', { filename: 'features-extract.js' });
     const base = path.join(ROOT, 'reports', 'logs', 'meta'); let wr = {};
     try {

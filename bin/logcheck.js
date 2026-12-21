@@ -75,7 +75,7 @@ function tourneyDecks() {
         if (!/\{\s*$/.test(line) || /^const/.test(line) && !/=>\s*\{\s*$/.test(line) && /;\s*$/.test(line)) return line;
         const end = F.indexOf('\n}', i); return F.slice(i, end + 2);
     };
-    const code = ['DB_SET_CODES', 'dbLegal', 'dbParseList', 'TOURNEY_NAMES', 'tourneyMissing', 'tourneyHead', 'tourneySimDecks'].map(grab).join('\n')
+    const code = ['DB_SET_CODES', 'dbLegal', 'DB_NAME_IDX', 'DB_NORM_PLAIN', 'dbNameOk', 'dbNameIndex', 'dbParseList', 'TOURNEY_NAMES', 'tourneyMissing', 'tourneyHead', 'tourneySimDecks'].map(grab).join('\n')
         .replace(/^(const|let) /gm, 'var ');
     vm.runInThisContext('var currentDeckBuilder = null; var dbHero = () => null; var dbDeckSpec = () => null;\n' + code + '\nglobalThis.tourneySimDecks = tourneySimDecks;', { filename: 'features-extract.js' });
     return tourneySimDecks().filter(d => d.cards.length >= 30);

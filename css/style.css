@@ -413,6 +413,11 @@ code { background: #000; padding: 1px 4px; border-radius: 3px; color: var(--gold
     color: #1a1208; background: var(--ti-c); box-shadow: 0 0 18px var(--ti-c); transform: translateY(-50%); }
 #turn-indicator.me { --ti-c: #facc15; } #turn-indicator.cpu { --ti-c: #ef4444; }
 #turn-indicator.cpu span { color: #fff; }
+/* Bleibende Warnung bei wenig Karten im eigenen Deck (ui.js renderDeckWarn): neben der Zug-Anzeige auf der Mittellinie, dort liegen keine Karten */
+#deck-warn { position: relative; top: -11.5px; transform-origin: 0 50%; margin-left: 10px; padding: 5px 13px; border-radius: 999px; font: 900 13px/1 Georgia, serif; white-space: nowrap; color: #ffe2a8; background: #4a2f08; box-shadow: 0 0 0 2px #d99a2b, 0 2px 8px rgba(0,0,0,.7); }
+#deck-warn.low { color: #fff; background: #a11616; box-shadow: 0 0 0 2px #ff8a7a, 0 0 14px 3px rgba(239,68,68,.6); }
+#deck-warn.pop { animation: deckWarnPop .7s ease-out; }
+@keyframes deckWarnPop { 0% { transform: scale(1); } 35% { transform: scale(1.35); } 100% { transform: scale(1); } }
 /* Zug-Leuchten (--tg): als Ebenen unter der Karte, siehe cards.css "Pulsierende Leuchtränder" */
 #bot-dock.turn-active { --tg: #facc15; } #top-dock.turn-active { --tg: #ef4444; }
 #btn-end-turn.cpu-turn { color: #fca5a5; border-color: #7a2d2d; }
@@ -2230,8 +2235,6 @@ body.compact-field .bf-slot .card-visual.img-ea .card-image-layer { inset: auto;
 body.compact-field .bf-slot .card-visual:not(.img-ea) .card-image-layer { inset: auto; left: -21.6cqw; top: -24cqw; width: 143.2cqw; height: 200cqw; }
 /* nicht bereite Karten: schlichter grauer Rand (bereite haben den gelben) */
 body.compact-field .bf-slot .card-wrapper:not(.can-act) .card-visual.has-img::after { box-shadow: inset 0 0 0 0.9cqw #7d776d; }
-.cmp-cost { display: none; }
-.cfx-preview .cmp-cost { display: none !important; }
 /* Kompakt-Test, 3D-Perspektive (gefälscht): Feldreihen wie auf einem Tisch nach hinten gekippt; statisch, nur transform (Regel 5) */
 body.persp-field #battlefield-zone { perspective: 1100px; perspective-origin: 50% 35%; }
 body.persp-field #top-allies, body.persp-field #bot-allies { rotate: x var(--p-tilt, 28deg); transform-style: preserve-3d; }
@@ -2270,8 +2273,6 @@ body.persp-field .bf-slot > .card-wrapper, body.persp-field .player-row > :is(.d
 body.persp-field .player-row { perspective: 900px; }
 body.persp-field .player-row > :is(.deck-zone, .resource-tray, .hero-dock) { rotate: x var(--p-tilt2, 16deg); }
 body.persp-field .row-watermark { display: none; }
-body.compact-field .bf-slot .cmp-cost { display: flex; left: 9cqw; top: 9cqw; width: 11cqw; height: 11cqw; font-size: 7.5cqw; border-width: .5cqw; border-color: rgba(214,192,138,.5);
-    background: rgba(20,40,80,.55); box-shadow: none; opacity: .5; }
 .stack-count { position: absolute; top: -10px; right: -10px; z-index: 50; padding: 2px 8px; border-radius: 999px; pointer-events: none;
     background: #1a1512; border: 1px solid var(--gold); color: var(--gold-light); font: 900 14px/1 Georgia, serif; box-shadow: 0 2px 8px rgba(0,0,0,.8); }
 

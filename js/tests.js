@@ -909,7 +909,7 @@ function runRuleTests() {
         const trig = (name, id, st) => ({ pid: 1, src: null, srcId: id, srcName: name, steps: [st] });
         const draw = { op: 'call', k: 'E:drawN', a: { pid: 1, n: 1 } }, discard = { op: 'call', k: 'E:discard', a: { pid: 1, n: 1, src: 'Test' } };
         // Ziehen und Abwerfen bei leerer Hand: die Reihenfolge entscheidet, ob die Karte auf der Hand bleibt
-        const s = fresh(); s.humans = [1]; P(s, 1).hand = [];
+        const s = fresh(); s.humans = [1]; s.stopAll = true; P(s, 1).hand = [];      // „Jedes Fenster“: der Mensch wählt selbst (sonst trigBestOrder, #449)
         s.waitTrig = [trig('Ziehen', 111, draw), trig('Abwerfen', 116, discard)]; process(s);
         const d = s.pending;
         assert(d && d.kind === 'choose' && d.k === 'E:trigFirst' && d.opts.length === 2, 'Keine Wahl der Reihenfolge');
@@ -918,7 +918,7 @@ function runRuleTests() {
         process(s); passAll(s);
         assert(!s.chain.length && !s.waitTrig.length && P(s, 1).hand.length === 0 && P(s, 1).graveyard.length === 1, 'Ziehen hätte zuerst auflösen müssen');
         // Zwei Effekte, deren Reihenfolge nichts ändert: kein Halt
-        const s2 = fresh(); s2.humans = [1]; const h = P(s2, 1).hand.length;
+        const s2 = fresh(); s2.humans = [1]; s2.stopAll = true; const h = P(s2, 1).hand.length;
         s2.waitTrig = [trig('Ziehen A', 111, draw), trig('Ziehen B', 116, draw)]; process(s2);
         assert(!s2.pending && P(s2, 1).hand.length === h + 2, 'Unnötig angehalten (Reihenfolge egal)');
         // KI wird nie gefragt
@@ -4662,6 +4662,66 @@ function runRuleTests() {
         for (let i = 0; i < 40 && (s.waitTrig.length || s.chain.length || !isIdle(s) || s.pending); i++) { if (s.pending) autoResolve(s); else process(s); }
         assert(p.hero.damage === 3, 'Vexra (2 Handkarten beim Auflösen) + Arnold Flem (1): ' + p.hero.damage);
     });
+    test(447, 'CR 410.6b: die CPU zieht sich nicht leer – mit wenigen Karten im Deck lässt sie Zieh-Karten liegen (schnelle KI, Suche, Stufe Ork), mit vollem Deck spielt sie sie', () => {
+        const mk = n => {
+            const s = newGameState(8016, deck('alliance_paladin').cards, deck('horde_warrior').hero, deck('horde_warrior').cards);
+            s.turn = 9; s.activePlayer = 1; s.lastTurnOf = { 1: 9, 2: 8 }; s.placedResource = true; s.phase = 'main'; s.real = false; s.humans = [];
+            const p = P(s, 1); p.hand = []; p.resources = []; res(s, 1, 6); p.hero.damage = 10; p.deck.length = n; for (let i = 0; i < 3; i++) hand(s, 1, 1060); return s;
+        };
+        const play = (n, f) => { const s = mk(n); for (let i = 0; i < 6; i++) { const d = f(s); if (!d || !d.action || !applyAction(s, d.action, true, 1)) break; autoResolve(s); } return n - P(s, 1).deck.length; };
+        const fast = s => fastAiAction(s, 1), hard = s => searchBestAction(s, 1, 'hard'), easy = s => searchBestAction(s, 1, 'easy');
+        assert(play(30, fast) > 0, 'volles Deck: Infusion of Light nicht gespielt – der Test prüft nichts');
+        for (const n of [1, 2, 3]) assert(play(n, fast) === 0, `schnelle KI zieht mit ${n} Karten im Deck`);
+        assert(play(1, hard) === 0, 'Suche zieht die letzte Karte');
+        for (let i = 0; i < 5; i++) assert(play(1, easy) === 0, 'Stufe Ork zieht die letzte Karte');
+        const s = mk(1); P(s, 1).aiPlan = { ...(P(s, 1).aiPlan || {}), human: true };
+        assert(aiDeckRisk(s, P(s, 1), true) < 50, 'Antwort-Angebote des Menschen werden zu stark abgewertet');
+    });
+    test(448, 'Reaktions-Paket (CR 708.1b, 410.4a): eine Fähigkeit mit vielen Auslösern fragt Mensch und CPU nur einmal, Counterspell auf die Karte unter den Auslösern wird dabei angeboten und wirkt; „Jedes Fenster“ hält weiter einzeln an', () => {
+        const setup = (humans, all, async) => {
+            const s = newGameState(8016, deck('alliance_paladin').cards, deck('alliance_mage').hero, deck('alliance_mage').cards);
+            s.turn = 9; s.activePlayer = 1; s.lastTurnOf = { 1: 9, 2: 8 }; s.placedResource = true; s.phase = 'main'; s.real = !!async; s.humans = humans; s.stopAll = all; s._batch = [];
+            P(s, 1).hand = []; P(s, 2).hand = []; res(s, 1, 6); res(s, 2, 6); P(s, 1).hero.damage = 12;
+            for (const id of [10124, 10124, 10124, 6147, 6147]) put(s, 1, id);
+            hand(s, 2, 51); const i = hand(s, 1, 1060);                              // Counterspell gegen Infusion of Light
+            const a = playVariants(s, 1, P(s, 1).hand[i], i, false).find(x => x.targets[0][0] === P(s, 1).hero.uid);
+            return { s, act: { ...a, actorId: 1 } };
+        };
+        const passAll = s => { let n = 0; for (let g = 0; g < 80 && s.pending; g++) { const d = s.pending; if (d.kind === 'priority') { n++; applyAction(s, { type: 'PASS' }, true, d.pid); } else applyAction(s, { type: 'CHOOSE', v: aiPick(s, d) }, true, d.pid); } return n; };
+        let { s, act } = setup([2], false); applyAction(s, act, true, 1);
+        assert(s.pending && s.pending.kind === 'priority' && s.pending.pid === 2 && s.chain.length >= 5, 'nicht gefragt: Kette ' + s.chain.length);
+        assert(/ 5 /.test(s.pending.prompt) && s.pending.prompt.includes('Infusion of Light'), 'Hinweistext: ' + s.pending.prompt);
+        const cs = respondOptions(s, 2).find(o => o.a.type === 'PLAY_CARD'); assert(cs, 'Counterspell unter den Auslösern nicht angeboten');
+        const n1 = passAll(s); assert(n1 === 1 && isIdle(s) && P(s, 1).hero.damage < 12, `${n1} Fragen statt einer`);
+        ({ s, act } = setup([2], false)); applyAction(s, act, true, 1);
+        applyAction(s, respondOptions(s, 2).find(o => o.a.type === 'PLAY_CARD').a, true, 2); passAll(s);
+        assert(isIdle(s) && P(s, 1).hand.length === 0 && P(s, 1).graveyard.some(c => c.id === 1060), 'Counterspell: Infusion of Light nicht unterbrochen');
+        ({ s, act } = setup([2], true)); applyAction(s, act, true, 1);
+        const nAll = passAll(s); assert(nAll >= 5, '„Jedes Fenster“ hält nur ' + nAll + '-mal');
+        const log0 = addLog, had = typeof cpuAsyncRespond === 'function' ? cpuAsyncRespond : null;
+        try {
+            addLog = () => {}; globalThis.cpuAsyncRespond = () => true;
+            ({ s, act } = setup([1], false, true)); applyAction(s, act, false, 1); let thinks = 0;
+            for (let g = 0; g < 80 && s.pending; g++) { const d = s.pending; if (d.kind === 'think') { thinks++; s.pending = null; if (respondDecide(s, d.who, [], false)) process(s); } else if (d.kind === 'priority') applyAction(s, { type: 'PASS' }, false, d.pid); else applyAction(s, { type: 'CHOOSE', v: aiPick(s, d) }, false, d.pid); }
+            assert(thinks === 1 && isIdle(s), 'CPU rechnet ' + thinks + '-mal statt einmal');
+        } finally { addLog = log0; if (had) globalThis.cpuAsyncRespond = had; else delete globalThis.cpuAsyncRespond; }
+    });
+    test(449, 'Reihenfolge eigener Auslöser automatisch (CR 708.1a): ohne „Jedes Fenster“ keine Frage, die bessere Reihenfolge wird gewählt (egal, wie die Auslöser ankommen), bei vielen Auslösern auch; das Spiel nutzt nicht, welche Karte oben auf dem Deck liegt', () => {
+        const trig = (name, id, st) => ({ pid: 1, src: null, srcId: id, srcName: name, steps: [st] });
+        const draw = { op: 'call', k: 'E:drawN', a: { pid: 1, n: 1 } }, discard = { op: 'call', k: 'E:discard', a: { pid: 1, n: 1, src: 'Test' } };
+        // Leere Hand: erst abwerfen (nichts da), dann ziehen – die Karte bleibt auf der Hand
+        for (const humans of [[1], []]) for (const flip of [false, true]) for (const extra of [0, 4]) {
+            const s = fresh(); s.humans = humans; P(s, 1).hand = [];
+            const l = [trig('Ziehen', 111, draw), trig('Abwerfen', 116, discard)]; if (flip) l.reverse();
+            for (let i = 0; i < extra; i++) l.splice(1, 0, trig('Heilen ' + i, 111, { op: 'call', k: 'E:drawN', a: { pid: 1, n: 0 } }));
+            s.waitTrig = l; process(s);
+            assert(!s.pending || s.pending.k !== 'E:trigFirst', 'trotzdem gefragt'); passAll(s);
+            assert(P(s, 1).hand.length === 1 && !P(s, 1).graveyard.length, `schlechte Reihenfolge (Mensch ${humans.length}, umgedreht ${flip}, ${extra} weitere): Hand ${P(s, 1).hand.length}`);
+        }
+        // Verdeckte Deckreihenfolge ändert die Wahl nicht, der Zustand bleibt beim Probieren unberührt
+        const pickOf = rev => { const s = fresh(); s.humans = [1]; if (rev) P(s, 1).deck.reverse(); s.waitTrig = [trig('Ziehen', 111, draw), trig('Abwerfen', 116, discard)]; const d0 = P(s, 1).deck.join(); const o = trigBestOrder(s, 1, s.waitTrig); assert(P(s, 1).deck.join() === d0 && s.waitTrig.length === 2 && !s.chain.length, 'Probe verändert die Partie'); return o.map(t => t.srcName).join(); };
+        assert(pickOf(false) === pickOf(false), 'Wahl nicht wiederholbar'); pickOf(true);
+    });
     // Molten Core: Raid mit n Raidern, nach raidBegin (Raider 1 am Zug)
     const mcRaid = (n = 2) => {
         const ds = ['alliance_hunter', 'alliance_mage', 'alliance_priest'].map(deck).slice(0, n);
@@ -6743,7 +6803,7 @@ function runRuleTests() {
         return { s, sard };
     };
     test(398, 'Nutzer 12.12.2026: Mezzik zerstört als Kosten einen Ally – Shakko und Ven\'dango lösen aus; der Mensch wählt ihre Reihenfolge (CR 708.1a), auch wenn die KI-Probe keinen Unterschied sieht (beide fragen ihn nach einem Ziel); Mezziks Kraft liegt darunter und löst zuletzt auf (CR 707.1f, 708.1)', () => {
-        const s = fresh('alliance_paladin', 'horde_shaman'); res(s, 1, 2); s.humans = [1];
+        const s = fresh('alliance_paladin', 'horde_shaman'); res(s, 1, 2); s.humans = [1]; s.stopAll = true;   // „Jedes Fenster“: Reihenfolge selbst wählen
         const mez = put(s, 1, 207), kor = put(s, 1, 192); put(s, 1, 10134); put(s, 1, 10135);
         put(s, 2, 331); put(s, 2, 66);
         assert(applyAction(s, { type: 'ACTIVATE', srcUid: mez.uid, key: 'mezzik', targets: [[P(s, 2).hero.uid]], actorId: 1 }, true, 1), 'Mezzik nicht nutzbar');
