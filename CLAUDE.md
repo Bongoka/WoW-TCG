@@ -4,7 +4,7 @@ Browser-Spiel des World of Warcraft TCG (Mensch gegen CPU, Deck-Builder, Booster
 
 **Je nach Aufgabe zuerst `docs/leitfaden.md` lesen:** Dort steht, welche Dateien, Tools und Skills nötig sind, außerdem Engine-Konzepte, UI-Regeln, Veröffentlichen, Testen und das Addon. Nichts laden, was die Aufgabe nicht braucht.
 
-Zweisprachig (Englisch Standard, Deutsch über die Flaggen im Menükopf, gemerkt in `localStorage`): Texte stehen im Code auf Deutsch in `tr('…')` bzw. ``tr`… ${x} …` ``, die englische Fassung in `js/i18n_en.js` (Schlüssel = deutscher Text, `{0}` …). Jeder neue sichtbare Text braucht beides (Test #92). Nie übersetzen: Kennungen, Kartennamen, Kartentexte.
+Zweisprachig (Englisch Standard, Deutsch über die Flaggen im Menükopf, gemerkt in `localStorage`): Texte stehen im Code auf Deutsch in `tr('…')` bzw. ``tr`… ${x} …` ``, die englische Fassung in `js/i18n_en.js` (Schlüssel = deutscher Text, `{0}` …). Jeder neue sichtbare Text braucht beides (Test #92). Nie über `tr` übersetzen: Kennungen, Kartennamen, Kartentexte (deutsche Karten nur als Bildebene: `js/cardlang.js`, Texte `js/cardlang_de.js`).
 
 ## Feste Regeln
 

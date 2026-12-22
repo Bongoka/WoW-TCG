@@ -37,6 +37,9 @@ if (!isMainThread) {
 { const top = (fs.readFileSync(path.join(ROOT, 'js', 'changelog.js'), 'utf8').match(/top:\s*\[\s*\['(\d{4}-\d\d-\d\d)'/) || [])[1];
   const nl = (fs.readFileSync(path.join(ROOT, 'js', 'mainmenu.js'), 'utf8').match(/const NEWS_LAST = '([^']*)'/) || [])[1];
   if (top !== nl) { console.error(`❌ NEWS_LAST in js/mainmenu.js ist '${nl}', neuestes Highlight in js/changelog.js ist '${top}' – bitte angleichen.`); process.exitCode = 1; } }
+// Deutsche Kartentexte: gleiche Kosten, Zahlen und Symbole wie im englischen Text
+{ const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'cardlangcheck.js')], { encoding: 'utf8' });
+  if (r.status) { console.error('❌ js/cardlang_de.js:\n' + r.stdout + r.stderr); process.exitCode = 1; } }
 const args = process.argv.slice(2), arg = k => { const i = args.indexOf(k); return i < 0 ? null : args[i + 1]; };
 const nW = Math.max(1, +(arg('--workers') || Math.max(1, os.cpus().length - 2)));
 const src = fs.readFileSync(path.join(ROOT, 'js', 'tests.js'), 'utf8');

@@ -460,6 +460,8 @@ var I18N_EN = {
     'Dralor: Wähle einen Ally, den {0} abwirft': 'Dralor: Choose an ally {0} discards',
     'Waffe mit Kosten {0}': 'Weapon with cost {0}',
     'Swipe: Ziel {0} von bis zu 3': 'Swipe: target {0} of up to 3',
+    "Kartensprache": "Card language",
+    "Deutsche Namen und Texte auf den Karten, immer auf dem Original-Scan.": "German names and texts on the cards, always on the original scan.",
     "Martyr's Mending: Wie viel Schaden von {0} heilen?": "Martyr's Mending: How much damage to heal from {0}?",
     'Paladin Training: {0} heilen bei Ziel': 'Paladin Training: heal {0} from target',
     '{0} wird aus dem Spiel entfernt': '{0} is removed from the game',

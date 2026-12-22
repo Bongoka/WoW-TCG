@@ -102,6 +102,10 @@ const CHANGELOG = {
                        'First version: Heroes of Azeroth against the CPU'],
     ],
     days: [
+        ['2026-12-22', [
+            ['Karten auf Deutsch: Optionen → Darstellung → Kartensprache zeigt Namen und Texte auf den Original-Scans deutsch, auf der Hand, dem Spielfeld und der Zoom-Karte (alle offiziellen Sets mit Original-Scans, 5400 Karten, mit den Begriffen der gedruckten deutschen Karten)', 'Cards in German: Options → Display → Card language shows names and texts on the original scans in German, in hand, on the board and on the zoom card (all official sets with original scans, 5400 cards, using the wording of the printed German cards)'],
+            ['Karten auf dem Spielfeld: Angriff, Leben, Schlagkosten und Rüstung sehen jetzt aus wie auf den Originalkarten, nur größer – gleiche Zahl an derselben Stelle im Icon, das gedruckte Icon schaut nicht mehr darunter hervor', 'Cards on the board: attack, health, strike cost and armor now look like on the original cards, only larger – the same number in the same spot of the icon, and the printed icon no longer peeks out from underneath'],
+        ]],
         ['2026-12-21', [
             ["Lösen mehrere deiner Effekte gleichzeitig aus, wählt das Spiel die Reihenfolge jetzt selbst: Es spielt die Möglichkeiten kurz durch und nimmt die beste. Selbst wählen kannst du weiter mit Optionen → Antwort-Gelegenheiten → Jedes Fenster.",
               "When several of your effects trigger at once, the game now picks the order itself: it quickly plays through the possibilities and takes the best one. You can still choose yourself with Options → Response windows → Every window."],

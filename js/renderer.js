@@ -15,6 +15,11 @@
 
     // Vengeful Gladiator's Vestments, Gladiator's Regalia, Scourgeborne Battlegear: EA-Bild ohne gedruckten DEF
     const EA_NO_DEF = new Set([7215, 7209, 3418]);
+    // Wert-Icons direkt aus den Karten (bin/staticons.py, samt gedrucktem Schatten): Datei, Breite (% der Kartenbreite), Stelle der Zahl im Bild (%)
+    const STAT_ICON = { Chaos: ['Chaos.png', 17.2, 48, 56], Health: ['print/Health.webp', 20.81, 66.7, 65.8], Armor: ['print/Armor.webp', 20.81, 67.7, 65.8], Strike: ['print/Strike.webp', 20.81, 68.6, 65.8] };
+    for (const k of ['Arcane', 'Fire', 'Frost', 'Holy', 'Melee', 'Nature', 'Ranged', 'Shadow']) STAT_ICON[k] = [`print/${k}.webp`, 22.77, 27.8, 67.8];
+    window.STAT_ICON = STAT_ICON;                                                         // auch für übersetzte Karten (cardlang.js)
+    const statIcon = (file, alt) => { const [f, w, u, v] = STAT_ICON[file.replace('.png', '')] || [file, 16.5, 50, 50]; return `<img src="Bottom Icons/${f}" alt="${alt}" style="--w:${w};--u:${u};--v:${v}">`; };
     function createCardDOM(card, isField = false, forceFoil = null, opts = {}) {
         const wrap = el('div', 'card-wrapper' + (isField ? '' : ' hand-card'));
         wrap.dataset.uid = card.uid;
@@ -42,24 +47,24 @@
                 const atkEl = el('div', 'cfx-stat-badge lean');
                 // NEU: 0 ATK -> opacity 0
                 if (finalAtk <= 0) atkEl.style.opacity = '0';
-                atkEl.innerHTML = `<img src="Bottom Icons/${atkIcon}" alt="ATK"><span>${card.inf ? '∞' : finalAtk}</span>`;   // ∞-Token einer Endlos-Schleife (engine.js loopStop)
+                atkEl.innerHTML = `${statIcon(atkIcon, 'ATK')}<span>${card.inf ? '∞' : finalAtk}</span>`;   // ∞-Token einer Endlos-Schleife (engine.js loopStop)
                 if (card.type !== 'Hero' && card.b) {                                         // erhöhter Wert grün, verringerter rot
                     if (finalAtk > (card.b.atk || 0)) atkEl.classList.add('buffed');
                     else if (finalAtk < (card.b.atk || 0)) atkEl.classList.add('debuffed');
                 }
                 statsBar.appendChild(atkEl);
 
-                const hpEl = el('div', 'cfx-stat-badge hp-badge');
+                const hpEl = el('div', 'cfx-stat-badge right hp-badge');
                 hpEl.id = 'hp-badge-' + card.uid;
                 // Schaden über dem Tod hinaus (Gift of Nature u. a.) als negativer Wert, damit Heilung sichtbar bleibt
                 const maxHp = card.hp || 0, dmg = card.damage || 0, hpLeft = maxHp - dmg;
                 const baseHp = card.b && card.b.hp !== undefined ? card.b.hp : maxHp;
-                if (card.inf) hpEl.innerHTML = `<img src="Bottom Icons/Health.png" alt="HP"><span>∞</span>`;
+                if (card.inf) hpEl.innerHTML = `${statIcon('Health.png', 'HP')}<span>∞</span>`;
                 else if (dmg > 0 && maxHp > baseHp) {                                          // Schaden + Extra-Leben: aktuell (rot) / Maximum (grün)
                     hpEl.classList.add('split');
-                    hpEl.innerHTML = `<img src="Bottom Icons/Health.png" alt="HP"><span><b class="hp-cur">${hpLeft}</b><b class="hp-max">/${maxHp}</b></span>`;
+                    hpEl.innerHTML = `${statIcon('Health.png', 'HP')}<span><b class="hp-cur">${hpLeft}</b><b class="hp-max">/${maxHp}</b></span>`;
                 } else {
-                    hpEl.innerHTML = `<img src="Bottom Icons/Health.png" alt="HP"><span>${hpLeft}</span>`;
+                    hpEl.innerHTML = `${statIcon('Health.png', 'HP')}<span>${hpLeft}</span>`;
                     if (dmg > 0 || maxHp < baseHp) hpEl.classList.add('debuffed');           // Schaden oder verringertes Leben: rot
                     else if (maxHp > baseHp) hpEl.classList.add('buffed');                    // erhöhtes Leben: grün
                 }
@@ -68,15 +73,15 @@
             } else if (card.type === 'Weapon') {
                 const atkEl = el('div', 'cfx-stat-badge lean');
                 const wAtk = (card.atk || 0) + (card.tempAtkBonus || 0);
-                atkEl.innerHTML = `<img src="Bottom Icons/Melee.png" alt="ATK"><span>${wAtk}</span>`;
+                atkEl.innerHTML = `${statIcon('Melee.png', 'ATK')}<span>${wAtk}</span>`;
                 if (card.b && wAtk > (card.b.atk || 0)) atkEl.classList.add('buffed');
                 statsBar.appendChild(atkEl);
-                const strikeEl = el('div', 'cfx-stat-badge lean');
-                strikeEl.innerHTML = `<img src="Bottom Icons/Strike.png" alt="STRIKE"><span>${card.strike || 0}</span>`;
+                const strikeEl = el('div', 'cfx-stat-badge right');
+                strikeEl.innerHTML = `${statIcon('Strike.png', 'STRIKE')}<span>${card.strike || 0}</span>`;
                 statsBar.appendChild(strikeEl);
             } else if (card.type === 'Armor') {
-                const defEl = el('div', 'cfx-stat-badge def-badge');                       // Rüstung: DEF unten rechts
-                defEl.innerHTML = `<img src="Bottom Icons/Armor.png" alt="DEF"><span>${card.def || 0}</span>`;
+                const defEl = el('div', 'cfx-stat-badge right def-badge');                       // Rüstung: DEF unten rechts
+                defEl.innerHTML = `${statIcon('Armor.png', 'DEF')}<span>${card.def || 0}</span>`;
                 statsBar.appendChild(defEl);
             }
             face.appendChild(statsBar);
@@ -118,6 +123,7 @@
             img.src = cands[0];
         }
         face.appendChild(img);
+        if (typeof cardLangHook === 'function') cardLangHook(img, face);                  // übersetzte Karten (cardlang.js)
         // Aktuelle Kosten auf der Hand (opts.costNow): Plakette genau über dem gedruckten Kostensymbol
         // (normale Karte oben links, Extended Art links an der Namensleiste: Klasse img-ea)
         const costBase = opts.costBase !== undefined ? opts.costBase : card.cost;          // Quests: Abschlusskosten (Symbol "!")
@@ -429,6 +435,7 @@
         // und das Bild blieb unsichtbar (opacity 0) – die Zoom-Karte zeigte nur Text. Sichtbar schalten, sobald ein Bild da ist.
         const cface = clone.querySelector('.card-visual');
         if (pimg && cface) { const ok = () => { if (pimg.naturalWidth) cface.classList.add('has-img'); }; pimg.addEventListener('load', ok); ok(); }
+        if (pimg && cface && typeof cardLangHook === 'function') cardLangHook(pimg, cface);
         if (pimg && meta.cardId != null && typeof getImageCandidates === 'function') {
             // Vorschau in derselben Variante wie die kleine Karte (das tatsächlich geladene Bild entscheidet):
             // Extended Art → große Extended Art, sonst das normale Bild. Geflippte Helden zeigen hier die Vorderseite,

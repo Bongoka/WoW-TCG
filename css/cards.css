@@ -27,34 +27,42 @@
 .dropzone-active { outline: 2px dashed var(--gold, #c9a84c); outline-offset: -4px; }
 .card-image-layer { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; object-fit: fill; opacity: 0; transition: opacity .15s; image-rendering: auto; -webkit-user-drag: none; user-select: none; }
 .card-visual.has-img .card-image-layer { opacity: 1; }
+/* Übersetzte Karten (cardlang.js): Leerrahmen und SVG-Text über dem englischen Bild, unter Foil, Glanz und Gebrauchsspuren */
+.ct-layer { position: absolute; inset: 0; z-index: 3; opacity: 0; transition: opacity .15s; pointer-events: none; }
+.card-visual.has-img .ct-layer.on { opacity: 1; }
+.ct-plate, .ct-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .card-visual.has-img .cfx-text { visibility: hidden; }
 .cfx-text { position: absolute; inset: 0; z-index: 1; padding: 5cqw; display: flex; flex-direction: column; gap: 2cqw; overflow: hidden; }
 .cfx-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 2cqw; font-size: 7.5cqw; font-weight: 700; line-height: 1.15; }
 .cfx-cost { background: #1e3a5f; color: #b0d4ff; border: 0.5cqw solid #4a7aab; border-radius: 6cqw; padding: 0.5cqw 3.5cqw; font-size: 8cqw; flex: none; }
 .cfx-sub  { font-size: 6cqw; color: var(--gold, #c9a84c); font-style: italic; }
 .cfx-body { font-size: 6.2cqw; line-height: 1.3; flex: 1; overflow: hidden; }
-.cfx-stats-bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; align-items: flex-end; z-index: 10; pointer-events: none; }
-.cfx-stat-badge { position: relative; width: 38cqw; display: flex; justify-content: center; align-items: center; filter: drop-shadow(0 1cqw 2cqw rgba(0,0,0,0.85)); }
-.cfx-stat-badge img { display: block; width: 100%; height: auto; }
-.cfx-stat-badge span { position: absolute; left: 50%; top: 51%; transform: translate(-50%, -50%); font-size: 20cqw; line-height: 1; font-weight: 900; font-family: Impact, 'Arial Black', 'Georgia', sans-serif; color: #fff;
-    -webkit-text-stroke: 3.4cqw #000; paint-order: stroke fill; text-shadow: 0 0 1.5cqw #000, 0 0 3cqw #000; }
-.cfx-stat-badge.lean span { left: 42%; top: 58%; }
-.cfx-stat-badge.hp-badge span { left: 57%; }
+/* Wert-Icons auf Feldkarten: genau wie gedruckt, nur --big-fach größer. Icon, Zahl (Belwe Bold, 8,34 % der Kartenbreite), Umrandung und
+   Lage der Zahl im Icon sind an den Karten in 1432 px gemessen (je Icon auf allen Karten gleich, STAT_ICON in renderer.js: --w = gedruckte Breite
+   in cqw, --u/--v = Stelle der Zahl im Icon-Bild). --ax/--ay = Abstand der Zahl vom Kartenrand: deckt das gedruckte Icon ab, ohne dass der Rand
+   das große anschneidet. */
+@font-face { font-family: 'Card Number'; src: url('../cardtext/fonts/belwe-bold.ttf') format('truetype'); font-display: swap; }
+.cfx-stats-bar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 10; pointer-events: none; --big: 2.2; --ax: 14.5cqw; --ar: 15.6cqw; --ay: 17cqw; }
+.cfx-stat-badge { position: absolute; left: calc(var(--ax) - 16cqw); bottom: calc(var(--ay) - 16cqw); width: 32cqw; height: 32cqw; }
+.cfx-stat-badge.right { left: auto; right: calc(var(--ar) - 16cqw); }
+.cfx-stat-badge img { position: absolute; left: 50%; top: 50%; width: calc(var(--w, 16.5) * var(--big) * 1cqw); max-width: none; height: auto; transform: translate(calc(var(--u, 50) * -1%), calc(var(--v, 50) * -1%)); }
+.cfx-stat-badge span { position: absolute; left: 50%; top: 50%; transform: translate(-50%, calc(-50% - .069em)); font: normal calc(8.34cqw * var(--big))/1 'Card Number', Georgia, serif; white-space: nowrap; color: #fff;
+    -webkit-text-stroke: .17em #000; paint-order: stroke fill; }
 .cfx-stat-badge.hp-badge.overkill span { color: #ff5a5a; }
 /* Verringerter Wert / Schaden: rot; Schaden + Extra-Leben: "aktuell/max" kleiner, aktuell rot, Maximum grün */
 .cfx-stat-badge.debuffed span { color: #ff5a5a; }
-.cfx-stat-badge.hp-badge.split span { font-size: 16cqw; white-space: nowrap; -webkit-text-stroke-width: 2.8cqw; letter-spacing: -.03em; }
+.cfx-stat-badge.hp-badge.split span { font-size: calc(6.6cqw * var(--big)); }
 .cfx-stat-badge.hp-badge.split b { font-weight: inherit; }
 .cfx-stat-badge.hp-badge.split .hp-cur { color: #ff5a5a; }
 .cfx-stat-badge.hp-badge.split .hp-max { color: #4ade80; font-size: .8em; }
 /* Aktuelle Kosten auf der Hand (renderer.js opts.costNow): über dem gedruckten Kostensymbol */
-.cfx-cost-now { position: absolute; z-index: 5; left: 12.6%; top: 8.6%; width: 13cqw; height: 13cqw; transform: translate(-50%, -50%); border-radius: 50%; display: flex; align-items: center; justify-content: center;
+.cfx-cost-now { position: absolute; z-index: 5; left: 13.3%; top: 8.3%; width: 13cqw; height: 13cqw; transform: translate(-50%, -50%); border-radius: 50%; display: flex; align-items: center; justify-content: center;
     font: 900 9.5cqw/1 Impact, 'Arial Black', Georgia, sans-serif; color: #fff; text-shadow: 0 0.4cqw 0.8cqw #000; border: 0.9cqw solid #d6c08a; box-shadow: 0 0 3cqw 0.8cqw rgba(0,0,0,.6); }
 .cfx-cost-now.down { background: radial-gradient(circle at 40% 35%, #34d36b, #0f6b2e); box-shadow: 0 0 3.5cqw 1.2cqw rgba(74,222,128,.75); }
 .cfx-cost-now.up { background: radial-gradient(circle at 40% 35%, #f05252, #7f1d1d); }
 .card-visual.img-ea .cfx-cost-now { left: 10.6%; top: 74%; }
 /* DEF-Plakette für EA-Bilder ohne gedruckten DEF (renderer.js EA_NO_DEF): Schild unten rechts wie auf der normalen Karte */
-.cfx-def-print { display: none; position: absolute; z-index: 5; left: 90%; top: 93%; width: 10.5cqw; height: 12cqw; transform: translate(-50%, -50%);
+.cfx-def-print { display: none; position: absolute; z-index: 5; left: 88.6%; top: 91.2%; width: 10.5cqw; height: 12cqw; transform: translate(-50%, -50%);
     clip-path: polygon(0 0, 100% 0, 100% 55%, 50% 100%, 0 55%); background: linear-gradient(180deg, #f3ead2, #b9a776); align-items: flex-start; justify-content: center; }
 .cfx-def-print::before { content: ''; position: absolute; inset: 0.7cqw; clip-path: inherit; background: linear-gradient(180deg, #4a4a4a, #1c1c1c); }
 .cfx-def-print span { position: relative; margin-top: 1.6cqw; font: 900 7cqw/1 Impact, 'Arial Black', Georgia, sans-serif; color: #fff; text-shadow: 0 0.4cqw 0.8cqw #000; }
@@ -63,7 +71,6 @@
 .card-visual.def-ea .cfx-def-print { display: flex; }
 .card-wrapper.cost-down.cost-down .card-visual { --bd: #4ade80; box-shadow: 0 0 0 0.9cqw #4ade80, 0 0 5cqw 1.4cqw rgba(74,222,128,.7); }
 .card-wrapper.cost-down.cost-down .card-visual.has-img::after { box-shadow: inset 0 0 0 0.9cqw #4ade80; }
-.cfx-stat-badge.def-badge { margin-left: auto; }
 .card-action-bar { position: absolute; left: 0; right: 0; bottom: -32px; z-index: 20; display: flex; gap: 4px; opacity: 0; transition: opacity .15s; pointer-events: auto; }
 .card-wrapper:hover .card-action-bar { opacity: 1; }
 .card-action-bar button { flex: 1; padding: 5px 0; font-size: 10px; border-radius: 3px; border: 1px solid var(--gold-dark, #8a6d2b); font-weight: bold; color: #fff; cursor: pointer; background: linear-gradient(180deg, #3d3530, #1a1512); }

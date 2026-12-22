@@ -1,0 +1,69 @@
+# Gedruckte deutsche Kartennamen (Fotos der Sammlung des Nutzers, 22.12.2026). Zeile: Set|Nr|Name. bin/cardlangadd.js setzt sie immer ein.
+57|25-33|Neptulon;Brüchige Knochen;Klauen des Todes;Todes-Duo;Befall;Monströse Essenz;Geplagte Seele;Schädelmalmer;Grenzenlose Wildnis
+57|52-60|Vortex;Segen des Lichts;Segen des Gerechten;Grenzenlose Macht;Oberster Kreuzfahrer;Hammer des Zeloten;Rechtschaffene Reinigung;Grenzenlose Schatten;Chakra
+57|97-105|Ardon Almastor;Balrak Starkstein;Braeo Dunkelpfote;Burdok Bräuschuss;Corin Stallnord;Dastrin Bogenschütze;Davius, Herold der Natur;Dradam Frostklinge;Dulvar, Hand des Lichts
+57|124-135|Milizkommandant Balor;Sebastian Malak;Shanla, Herold des Glaubens;Shaylith Flinkklinge;Tallie Sprinkellicht;Trista, Herold des Teuflischen;Vaakia;Valak der Vortex;Vandos, Herold des Krieges;Verteidigerin Saaris;Wuzlo Zwingergang;Xuurvis
+57|137-141|Akasi, Herold der Natur;Alana die Trauerbringerin;Alethia Helllied;Amano, Herold der Sonne;Anastina, Herold des Teuflischen
+57|178-181|Todesschnorrer der Gilblin;Hamsterer der Gilblin;Brandschatzer der Gilblin;Schwindler der Gilblin
+57|185|Kumpelchen
+57|188|Murlocküstenläufer
+57|190|Flinkfaust
+57|192-195|Schwarmzahn;Buldrug;Drugush der Zermalmer;Neph'Lahim
+57|198|Zor'chal der Schattenseher
+57|200|Gesichtsloser Auslauger
+57|205|Gebieterin des Idra'kess
+12|37-40|Natürliche Wiederverwertung;Naturfokus;Pflege;Ursocs Zorn
+12|42|Summen
+12|44-45|Großbrandfalle;Fangzahn
+12|47|Raptorstoß
+12|49-59|Jagdbeute;Arkane Wucht;Arkane Taktik;Astrale Verweigerung;Eiskälte;Lebende Bombe;Manasaphir;Spiegelbild;Verwandlung: Pinguin;Schwelender Schlag;Segen der Unabhängigkeit
+12|73|Machtwort: Heiligtum
+12|75-78|Gebet des Schattenschutzes;Schattenwort: Chaos;Aggressive Infiltration;Kriegslust
+12|83|Durchlöcherndes Gift
+12|85-87|Düstere Konstellation;Wildgeist;Brandtotem
+12|93|Wasserwandeln
+12|154-164|Seelensucher Huulo;Starli;Schneller Nachtsäbler;Schneller Widder;Trixie Klapperbolzen;Varah, Zorn der Sterne;Vesperia Silberklang;Leerenkennerin Christie Noone;Zelot Kalinov;Azamoth Todeszahn;Besora Sturmfeder
+12|166-171|Claemora Bernstrahl;Eroberer Gurzom;Eroberer Jarano;Eroberin Neusuada;Eroberer Yun'zon;Drandus der Todesrufer
+12|174|Feuerhüter Wyland Kaslinth
+30|36|Gedeihen
+30|127-131|Adrienne die Anspornende;Aileen die Donnergesegnete;Alador Steinbräu;Alister Cooper;Andrew Ulrich
+30|141|Jarrod Gravon
+30|170-171|Drizzie Stahlwurf;Exxi die Windformerin
+30|173|Gispax der Mixer
+30|177|Huruk Lichtschwur
+30|179-180|Kerzok Plixbumm;Kistix Schockfass
+30|182-187|Landon Dunavin;Mahna Lichthimmel;Neboz Gruftwix;Onnekra Blutfang;Orkahn von Orgrimmar;Oruk Sternensturm
+30|190-193|Sava'gin die Waghalsige;Sura Blitzherz;Telor Sonnenwoge;Thrandis der Giftige
+30|197-198|Vala Carville;Veline Klingenstern
+30|214-218|Rubinvollstrecker;Rubinflammenklinge;Rubinbeschützer;Rubinhimmelsreißer;Rubinpirscher
+30|220-222|Landros XT der Kleine;Geätzter Drachenknochengurt;Polierte Brustplatte der Ehre
+30|232|Schnelle Hand der Gerechtigkeit
+30|234|Abrakadaver
+30|236-237|Blutbefleckter Arkanitschnitter;Verzauberter antiker Knochenbogen
+30|240|Attacke des würdevollen Direktors
+30|242|Hersirs Großspeer
+30|244|Ramaladnis Schlächterklinge
+30|248|Ehrwürdige Masse von McGowan
+30|256|Tempus fugit
+12|63|Siegel der Göttlichkeit
+12|81|Falle entschärfen
+12|88-90|Massenreinigung;Welle der Linderung;Böentotem
+30|175-176|Grazzle Grabhaken;Wächter Stahlhuf
+30|212|Rubinflammenschwinge
+7|131|Barous der Sturmbaron
+7|163|Hulok Wegbereiter
+9|117|Forschungsleiter Kartos
+9|129|Helena Dämonenfeuer
+10|1|Bronson Riesenschnauzer
+10|112|Mikael der Unverblümte
+10|114|Ossus der Uralte
+10|123|Wütende Kalla
+11|10|Addisyn die Unantastbare
+11|37|Netherspalt
+11|48|Nebel der Zersetzung
+11|98|Durgle Zabberlah
+11|100|Gromble der Tüchtige
+11|114|Quenlan Lebenslust
+11|157|Handgelenksschoner der Dryade
+11|160|Beinschützer des Schützen
+11|195|Legendäre Helden

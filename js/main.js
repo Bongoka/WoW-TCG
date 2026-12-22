@@ -113,7 +113,9 @@ function hrHas(dir, num, kind) {
     return s.has(+num);
 }
 // back: Heldenrückseite (Zoom zeigt sie neben der Vorderseite)
+const langScan = id => typeof cardLangScan === 'function' && cardLangScan(id);              // übersetzte Karten gibt es nur als Scan (cardlang.js)
 function hrCandidates(id, variant = imgHr(), back = false) {
+    if (langScan(id)) return [];
     const cd = CARDS[id];
     if (variant === 'off' || !cd || cd.isToken || TOKEN_IMG[id]) return [];
     const si = SET_IMG[cd.set || 1]; if (!si) return [];
@@ -133,6 +135,7 @@ function hrCandidates(id, variant = imgHr(), back = false) {
 const IMG_FIELD_KEY = 'wow_tcg_img_field';
 const imgField = () => { try { const v = localStorage.getItem(IMG_FIELD_KEY); return v === 'ea' || v === 'nr' ? v : 'off'; } catch (e) { return 'off'; } };
 function hrStyleCandidates(id, q, back = false) {
+    if (langScan(id)) return [];
     const variant = imgField(), cd = CARDS[id];
     if (variant === 'off' || !cd || cd.isToken || TOKEN_IMG[id]) return [];
     const si = SET_IMG[cd.set || 1]; if (!si) return [];
@@ -176,7 +179,7 @@ function imageCandidatesRaw(id, mode = 'ea', q) {
     return imageCandidatesRawBase(id, mode, q, cd, at, scans, old);
 }
 function imageCandidatesRawBase(id, mode, q, cd, at, scans, old) {
-    if (useScans()) {
+    if (useScans() || langScan(id)) {
         const back = mode === 'back';                                                          // ohne Scan: bearbeitetes Bild
         return [...scans(back), ...(back ? at(['-Back']) : []), ...at(['']), ...old];
     }
@@ -1079,6 +1082,7 @@ function bootGame() {
 const LAZY_JS = {
     roguelike: ['roguelike_data', 'roguelike', 'roguelike_debug'],   // Hauptmenü „Roguelike“ (mainmenu.js); der KI-Worker lädt roguelike_data selbst
     changelog: ['changelog'],                                          // Hauptmenü „Neuigkeiten“
+    cardlang: ['cardtext', 'cardlang_de', 'cardlang_tone', 'cardlang_de_2', 'cardlang_de_3', 'cardlang_de_6', 'cardlang_de_7', 'cardlang_de_8', 'cardlang_de_9', 'cardlang_de_10', 'cardlang_de_11', 'cardlang_de_12', 'cardlang_de_13', 'cardlang_de_14', 'cardlang_de_30', 'cardlang_de_55', 'cardlang_de_56', 'cardlang_de_57', 'cardlang_de_58', 'cardlang_de_59', 'cardlang_de_60', 'cardlang_de_61', 'cardlang_de_94', 'cardlang_de_0'],   // Optionen → Darstellung „Kartensprache“ (cardlang.js)
     tests: ['tests'],                                                  // Seitenleiste „Tests“
 };
 const LAZY_FILES = {};
