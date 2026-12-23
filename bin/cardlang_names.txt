@@ -67,3 +67,5 @@
 11|157|Handgelenksschoner der Dryade
 11|160|Beinschützer des Schützen
 11|195|Legendäre Helden
+11|116|Skaduzzle
+11|125|Dunkelarchon Farrum

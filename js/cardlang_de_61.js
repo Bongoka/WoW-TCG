@@ -105,7 +105,7 @@ CARD_LANG.de.sets[61] = `
 102|Orc-Grunzer|*Blutrausch*: Solange ein gegnerischer Held mehr Schaden auf sich hat als dein Held, hat dieser Verbündete *Wildheit*. _(Er kann sofort angreifen.)_
 103|Orc-Nekrolyt|Wenn dieser Verbündete das Spiel betritt, fügt er einem gegnerischen Helden deiner Wahl 2 Schattenschaden zu und heilt 2 Schaden von deinem Helden.
 104|Orc-Peon|Wenn dieser Verbündete das Spiel betritt, kannst du eine offenliegende Ressource, die du kontrollierst, verdecken. Falls du dies tust, hat ein Verbündeter deiner Wahl in diesem Zug +2 ANG.
-105||Wenn Orgrim einem Helden Kampfschaden zufügt, bestimmt der Beherrscher dieses Helden für jeden zugefügten Schaden eine Karte und zerstört sie.
+105|Orgrim Schicksalshammer|Wenn Orgrim einem Helden Kampfschaden zufügt, bestimmt der Beherrscher dieses Helden für jeden zugefügten Schaden eine Karte und zerstört sie.
 106|Tauren-Todesläufer|
 107|Tauren-Lichtrufer|*Absorbieren* _(Wenn dieser Verbündete einem Helden Kampfschaden zufügt, heilt er so viel Schaden von deinem Helden.)_
 108|Tauren-Mystiker|*Stamm*: Wenn dieser oder ein anderer Tauren-Verbündeter unter deiner Kontrolle das Spiel betritt, fügt dieser Verbündete einem Helden deiner Wahl 1 Naturschaden zu und heilt 1 Schaden von deinem Helden.
@@ -119,7 +119,7 @@ CARD_LANG.de.sets[61] = `
 116|Bianca, Zeitwanderin-Magierin|Solange du zwei oder mehr Verbündete kontrollierst, die dasselbe Horde- oder Allianz-Volk teilen: {a} >> Ein Verbündeter deiner Wahl kann in diesem Zug weder angreifen noch erschöpfen.
 117|Enabrin, Zeitwanderer-Druide|Solange du zwei oder mehr Verbündete kontrollierst, die dasselbe Horde- oder Allianz-Volk teilen: {a} >> Ziehe eine Karte.
 118|Lyra, Zeitwanderin-Glutmagierin|*Zauberschild*¶Solange du zwei oder mehr Verbündete kontrollierst, die dasselbe Horde- oder Allianz-Volk teilen: {a} >> Dieser Verbündete fügt einem Helden deiner Wahl 5 Feuerschaden zu.
-119|Moro, Zeitwanderer-Druide|*Beschützer*¶Solange du zwei oder mehr Verbündete kontrollierst, die dasselbe Horde- oder Allianz-Volk teilen, hat dieser Verbündete *Schildwache*. _(Wenn dieser Verbündete in jedem Zug zum ersten Mal erschöpft wird, mache ihn bereit.)_
+119|Moro, Zeitwanderer-Druide|*Beschützer*¶Solange du zwei oder mehr Verbündete kontrollierst, die dasselbe Horde- oder Allianz-Volk teilen, hat dieser Verbündete *Schildwache*. _(Das erste Mal in jedem Zug, dass dieser Verbündete erschöpft wird, mache ihn bereit.)_
 120|Nazzik, Zeitwanderer-Trickser|*Verstohlenheit*¶Wenn dieser Verbündete einem verteidigenden Helden Kampfschaden zufügt, bestimme eins: Der Beherrscher dieses Helden bestimmt eine Karte und wirft sie ab; oder du ziehst eine Karte. Falls du zwei oder mehr Verbündete kontrollierst, die dasselbe Horde- oder Allianz-Volk teilen, kannst du beides bestimmen.
 121|Nehru, Zeitwanderer-Jäger|Solange du zwei oder mehr Verbündete kontrollierst, die dasselbe Horde- oder Allianz-Volk teilen: (2) >> Dieser Verbündete hat in diesem Zug *Sturmangriff 2*.
 122|Zeitwanderer-Moloch|Wenn dieser Verbündete das Spiel betritt, falls du zwei oder mehr Verbündete kontrollierst, die dasselbe Horde- oder Allianz-Volk teilen, kannst du einen Verbündeten deiner Wahl mit Schaden auf sich zerstören.
@@ -150,7 +150,7 @@ CARD_LANG.de.sets[61] = `
 147|Karazhan-Konkubine|Wenn dieser Verbündete das Spiel betritt, kannst du einen Verbündeten deiner Wahl erschöpfen. Er kann während des nächsten Bereitmach-Schritts seines Beherrschers nicht bereit gemacht werden.
 148||*Unangreifbar*¶{a} >> Kil'rek fügt einem gegnerischen Helden deiner Wahl 1 Feuerschaden für jeden Dämonen-Verbündeten zu, den du kontrollierst.
 149||*Verstohlenheit*, *Zauberschild*¶Wenn Moroes einem verteidigenden Helden Kampfschaden zufügt, bestimme zufällig eins der Folgenden und lege es ins Spiel: einen Priester-Geist-Monster-Verbündeter-Spielstein mit 2 Schatten-ANG / 2 Gesundheit und *Absorbieren*; oder einen Paladin-Geist-Monster-Verbündeter-Spielstein mit 2 Heilig-ANG / 2 Gesundheit und *Beschützer*; oder einen Krieger-Geist-Monster-Verbündeter-Spielstein mit 2 Nahkampf-ANG / 2 Gesundheit und *Wildheit*.
-150|Schrecken der Nacht|Wenn Nightbane das Spiel betritt, fügt er 10 Feuerschaden zu, den du beliebig auf beliebig viele gegnerische Helden und/oder Verbündete deiner Wahl aufteilst.
+150|Schrecken der Nacht|Wenn Schrecken der Nacht das Spiel betritt, fügt er 10 Feuerschaden zu, den du beliebig auf beliebig viele gegnerische Helden und/oder Verbündete deiner Wahl aufteilst.
 151|Prinz Malchezaar|Am Beginn deines Zuges zeige die oberste Karte deines Decks vor. Falls ihre Kosten ungerade sind, kannst du sie ausspielen, ohne ihre Kosten zu bezahlen. Andernfalls lege einen Höllenbestie-Dämon-Monster-Verbündeter-Spielstein mit 6 Feuer-ANG / 6 Gesundheit ins Spiel.
 152|Gefräßiger Furbolg|Wenn dieser Verbündete angreift, legt ein Spieler deiner Wahl die oberste Karte seines Decks in seinen Friedhof.
 153|Diener von Terestian|*Unangreifbar* _(Dieser Verbündete kann nicht angegriffen werden.)_

@@ -713,44 +713,44 @@ CARD_LANG.de.sets[93] = `
 9|Miniatur-Winterhauchbaum|*Basis*¶{a} >> Lege eine +1-ANG-Marke auf diese Waffe, und ein anderer Spieler deiner Wahl erhält die Kontrolle über diese Waffe.
 `;
 CARD_LANG.de.sets[95] = `
-1|Dark Dissolution|Entferne bis zu je eine Fähigkeit, einen Verbündeten und eine Ausrüstung im Friedhof eines Gegners deiner Wahl aus dem Spiel. Dein Held fügt bis zu einem Verbündeten deiner Wahl Schattenschaden in Höhe der Kosten eines auf diese Weise entfernten Verbündeten zu, heilt Schaden von sich selbst in Höhe der Kosten einer auf diese Weise entfernten Fähigkeit und fügt bis zu einem Helden deiner Wahl Schattenschaden in Höhe der Kosten einer auf diese Weise entfernten Ausrüstung zu.
-2|Freeze Out|Bis zu drei Ressourcen deiner Wahl können im nächsten Bereitmach-Schritt ihres Beherrschers nicht bereit gemacht werden.
-3|Ghoulish Epidemic|Wenn in diesem Zug ein Verbündeter, der kein Spielstein ist, zerstört wird, lege einen Ghul-Verbündeter-Spielstein mit 3 Nahkampf-ANG / 3 Gesundheit ins Spiel.
-4|Tribulation|*Andauernd:* Am Beginn deines Zuges legt jeder Gegner für jeden Helden und Verbündeten, den er kontrolliert, die oberste Karte seines Decks in seinen Friedhof.
-5|Aessina's Boon|Lege dies an einen Verbündeten deiner Wahl an, dann lege zwei Treant-Verbündeter-Spielsteine mit 1 Nahkampf-ANG / 1 Gesundheit ins Spiel.¶*Andauernd:* Der Verbündete, an den dies angelegt ist, hat +1 / +1 für jeden Verbündeten, den du kontrollierst.
-6|Bad Seed|Lege dies an einen Verbündeten deiner Wahl an und erschöpfe ihn.¶*Andauernd:* Der Verbündete, an den dies angelegt ist, kann im Bereitmach-Schritt seines Beherrschers nicht bereit gemacht werden. Am Beginn des Zuges des Beherrschers des Verbündeten, an den dies angelegt ist, kann dieser Spieler (1) für jede *Andauernd*-Fähigkeit, die du kontrollierst, bezahlen. Falls er dies tut, macht er den Verbündeten, an den dies angelegt ist, bereit.
-7|March of the Treants|*Andauernd:* Am Beginn deines Zuges lege einen Treant-Verbündeter-Spielstein mit 1 Nahkampf-ANG / 1 Gesundheit ins Spiel.
-8|Wild Swipes|*Andauernd:* Dein Held hat *Sturmangriff 2*, solange du eine Gestalt kontrollierst.
-9|Eruption Trap|*Falle* _(Du kannst deinen verteidigenden Helden erschöpfen, anstatt die Kosten dieser Karte zu bezahlen.)_¶Entferne deinen verteidigenden Helden aus dem Kampf. Falls du dies tust, fügt dein Held einem Helden deiner Wahl 4 Feuerschaden zu.
-10|Hunting Preparations|Mache bis zu drei aufgedeckte Ressourcen bereit, die du kontrollierst.
-11|Salvo|Dein Held fügt bis zu drei Helden und/oder Verbündeten deiner Wahl je 4 Distanzschaden zu.
-12|Arcane Enlightenment|*Andauernd:* Wenn du eine Fähigkeit ausspielst, lege eine Wissens-Marke auf diese Fähigkeit. Solange fünfzehn oder mehr Wissens-Marken auf dieser Fähigkeit liegen, kannst du Fähigkeiten aus deinem Friedhof ausspielen.
-13|Icy Impediment|*Andauernd:* Keine gegnerische Ausrüstung kann erschöpfen, es sei denn, ihr Beherrscher bezahlt (1).
-14|Reverse Polarity|Unterbrich eine [Instant]-Fähigkeit deiner Wahl.
-15|Swirling Flames|In diesem Zug hat dein Held „*Basis* (1) >> Dein Held fügt einem Helden oder Verbündeten deiner Wahl 1 Feuerschaden zu.“
-16|Bolster|Lege zwei +1-VRT-Marken auf eine Rüstung deiner Wahl.
-17|Guardian's Shield|*Andauernd:* Falls einem Verbündeten, den du kontrollierst, nicht tödlicher Schaden zugefügt werden würde, verhindere ihn.
-18|Hand of Retribution|Lege dies an einen befreundeten Verbündeten deiner Wahl an.¶*Andauernd:* Wenn dem Verbündeten, an den dies angelegt ist, Schaden zugefügt wird, fügt er der Quelle dieses Schadens nicht verhinderbaren Heiligschaden in Höhe seines ANG zu.
-19|Light's Embrace|Lege einen Verbündeten deiner Wahl aus deinem Friedhof in deine Hand. Dein Held heilt Schaden von sich selbst in Höhe der Kosten jenes Verbündeten.
-20|Mass Revival|Lege bis zu drei Verbündete deiner Wahl aus deinem Friedhof in deine Hand.
-21|Pacify|Lege dies an einen Verbündeten deiner Wahl an.¶*Andauernd:* Du kontrollierst den Verbündeten, an den dies angelegt ist. Der Verbündete, an den dies angelegt ist, kann nicht angreifen.
-22|Psychic Duress|Lege dies an einen Helden deiner Wahl an und lege drei Zwangs-Marken auf diese Fähigkeit.¶*Andauernd:* Am Beginn deines Zuges kann der Beherrscher des Helden, an den dies angelegt ist, eine Karte abwerfen. Falls er dies tut, entferne eine Zwangs-Marke von dieser Fähigkeit. Andernfalls fügt dein Held dem Helden, an den dies angelegt ist, 1 Schattenschaden für jede Zwangs-Marke auf dieser Fähigkeit zu.
-23|Umbral Assault|*Andauernd:* Falls eine oder mehr Karten oben aus dem Deck eines Gegners aus dem Spiel entfernt werden würden, entferne stattdessen so viele +1.
-24|Brazen Theft|Spiele dies nur aus, falls dein Held in diesem Zug einem gegnerischen Helden Kampfschaden zugefügt hat. Schaue dir die Hand eines Spielers deiner Wahl an und bestimme eine Karte. Dieser Spieler wirft diese Karte ab.
-25|Dirty Distraction|Erschöpfe jeden gegnerischen Verbündeten und jede gegnerische Ausrüstung mit Kosten von 4 oder weniger. Diese Karten können im nächsten Bereitmach-Schritt ihres Beherrschers nicht bereit gemacht werden.
-26|Shadow Strikes|Lege auf jede Waffe, die du kontrollierst, eine +1-ANG-Marke. Dein Held fügt einem Helden oder Verbündeten deiner Wahl Schattenschaden in Höhe des kombinierten ANG der Nahkampfwaffen zu, die du kontrollierst.
-27|Earthen Burst|Dein Held fügt einem Verbündeten deiner Wahl 2 Naturschaden zu. Ein Verbündeter deiner Wahl hat in diesem Zug +2 ANG.
-28|Flamesoul Weapon|Lege dies an eine Waffe deiner Wahl an.¶*Andauernd:* Die Waffe, an die dies angelegt ist, hat +ANG in Höhe des höchsten ANG unter Verbündeten, die du kontrollierst.
-29|Raging Earth Elemental Totem|*Andauernd:* Wenn dieses Totem das Spiel betritt, lege zwei Erdelementar-Verbündeter-Spielsteine mit 2 Nahkampf-ANG / 1 Gesundheit ins Spiel. Andere Nahkampf-Verbündete, die du kontrollierst, haben *Beschützer*.
-30|Totemic Infusion|*Andauernd:* Solange du ein Lufttotem kontrollierst, hat dein Held *Zauberschild*. Solange du ein Erdtotem kontrollierst, hat dein Held *Heilen 4*. Solange du ein Feuertotem kontrollierst, hat dein Held *Sturmangriff 4*. Solange du ein Wassertotem kontrollierst, hat dein Held *Unangreifbar*.
-31|Darkflame|Dein Held fügt einem Helden oder Verbündeten deiner Wahl nicht verhinderbaren Schattenfeuerschaden in Höhe des kombinierten ANG einer Feuer-Karte und einer Schatten-Karte zu, die du kontrollierst. _(Dies zählt sowohl als Schatten- als auch als Feuerschaden.)_
-32|Demonic Pact|Diese Fähigkeit betritt das Spiel mit X Pakt-Marken.¶*Andauernd:* Am Beginn deines Zuges lege 1 Schaden auf deinen Helden, ziehe eine Karte und entferne eine Pakt-Marke von dieser Fähigkeit. Falls dann keine übrig sind, zerstöre diese Fähigkeit.
-33|Soul Binding|Lege dies an einen Verbündeten deiner Wahl an.¶*Andauernd:* Der Verbündete, an den dies angelegt ist, hat +2 / +2. Falls der Verbündete, an den dies angelegt ist, Schattenschaden zufügen würde, fügt er stattdessen doppelt so viel zu.
-34|Spy of Kilrogg|Benenne eine Karte, dann zeigt ein Gegner deiner Wahl seine Hand vor. Falls die benannte Karte in der Hand dieses Spielers ist, fügt dein Held dem Helden dieses Spielers 5 Schattenschaden zu, und du ziehst eine Karte.
-35|Get Down!|Eine Rüstung deiner Wahl, die du kontrollierst, kann in diesem Zug Schaden verhindern, der Verbündeten zugefügt werden würde, die du kontrollierst.
-36|Grievous Wounds|Verdopple den Schaden auf jedem gegnerischen Verbündeten.
-37|Shattering Strike|Zerstöre eine Rüstung oder einen Gegenstand deiner Wahl.
-38|Veteran's Tactics|Lege dies an eine Rüstung oder Waffe deiner Wahl an.¶*Andauernd:* Die Karte, an die dies angelegt ist, hat +3 ANG, falls sie eine Waffe ist. Die Karte, an die dies angelegt ist, hat +3 VRT, falls sie eine Rüstung ist.¶*Basis* (2) >> Lege diese Fähigkeit an eine andere Rüstung oder Waffe deiner Wahl an.
+1|Dunkle Auflösung|Entferne bis zu je eine Fähigkeit, einen Verbündeten und eine Ausrüstung im Friedhof eines Gegners deiner Wahl aus dem Spiel. Dein Held fügt bis zu einem Verbündeten deiner Wahl Schattenschaden in Höhe der Kosten eines auf diese Weise entfernten Verbündeten zu, heilt Schaden von sich selbst in Höhe der Kosten einer auf diese Weise entfernten Fähigkeit und fügt bis zu einem Helden deiner Wahl Schattenschaden in Höhe der Kosten einer auf diese Weise entfernten Ausrüstung zu.
+2|Ausfrieren|Bis zu drei Ressourcen deiner Wahl können im nächsten Bereitmach-Schritt ihres Beherrschers nicht bereit gemacht werden.
+3|Ghulische Epidemie|Wenn in diesem Zug ein Verbündeter, der kein Spielstein ist, zerstört wird, lege einen Ghul-Verbündeter-Spielstein mit 3 Nahkampf-ANG / 3 Gesundheit ins Spiel.
+4|Drangsal|*Andauernd:* Am Beginn deines Zuges legt jeder Gegner für jeden Helden und Verbündeten, den er kontrolliert, die oberste Karte seines Decks in seinen Friedhof.
+5|Aessinas Segen|Lege dies an einen Verbündeten deiner Wahl an, dann lege zwei Treant-Verbündeter-Spielsteine mit 1 Nahkampf-ANG / 1 Gesundheit ins Spiel.¶*Andauernd:* Der Verbündete, an den dies angelegt ist, hat +1 / +1 für jeden Verbündeten, den du kontrollierst.
+6|Faule Saat|Lege dies an einen Verbündeten deiner Wahl an und erschöpfe ihn.¶*Andauernd:* Der Verbündete, an den dies angelegt ist, kann im Bereitmach-Schritt seines Beherrschers nicht bereit gemacht werden. Am Beginn des Zuges des Beherrschers des Verbündeten, an den dies angelegt ist, kann dieser Spieler (1) für jede *Andauernd*-Fähigkeit, die du kontrollierst, bezahlen. Falls er dies tut, macht er den Verbündeten, an den dies angelegt ist, bereit.
+7|Marsch der Treants|*Andauernd:* Am Beginn deines Zuges lege einen Treant-Verbündeter-Spielstein mit 1 Nahkampf-ANG / 1 Gesundheit ins Spiel.
+8|Wilde Hiebe|*Andauernd:* Dein Held hat *Sturmangriff 2*, solange du eine Gestalt kontrollierst.
+9|Eruptionsfalle|*Falle* _(Du kannst deinen verteidigenden Helden erschöpfen, anstatt die Kosten dieser Karte zu bezahlen.)_¶Entferne deinen verteidigenden Helden aus dem Kampf. Falls du dies tust, fügt dein Held einem Helden deiner Wahl 4 Feuerschaden zu.
+10|Jagdvorbereitungen|Mache bis zu drei aufgedeckte Ressourcen bereit, die du kontrollierst.
+11|Geschosssalve|Dein Held fügt bis zu drei Helden und/oder Verbündeten deiner Wahl je 4 Distanzschaden zu.
+12|Arkane Erleuchtung|*Andauernd:* Wenn du eine Fähigkeit ausspielst, lege eine Wissens-Marke auf diese Fähigkeit. Solange fünfzehn oder mehr Wissens-Marken auf dieser Fähigkeit liegen, kannst du Fähigkeiten aus deinem Friedhof ausspielen.
+13|Eisiges Hindernis|*Andauernd:* Keine gegnerische Ausrüstung kann erschöpfen, es sei denn, ihr Beherrscher bezahlt (1).
+14|Polaritätsumkehr|Unterbrich eine [Instant]-Fähigkeit deiner Wahl.
+15|Wirbelnde Flammen|In diesem Zug hat dein Held „*Basis* (1) >> Dein Held fügt einem Helden oder Verbündeten deiner Wahl 1 Feuerschaden zu.“
+16|Bekräftigen|Lege zwei +1-VRT-Marken auf eine Rüstung deiner Wahl.
+17|Schild des Wächters|*Andauernd:* Falls einem Verbündeten, den du kontrollierst, nicht tödlicher Schaden zugefügt werden würde, verhindere ihn.
+18|Hand der Vergeltung|Lege dies an einen befreundeten Verbündeten deiner Wahl an.¶*Andauernd:* Wenn dem Verbündeten, an den dies angelegt ist, Schaden zugefügt wird, fügt er der Quelle dieses Schadens nicht verhinderbaren Heiligschaden in Höhe seines ANG zu.
+19|Umarmung des Lichts|Lege einen Verbündeten deiner Wahl aus deinem Friedhof in deine Hand. Dein Held heilt Schaden von sich selbst in Höhe der Kosten jenes Verbündeten.
+20|Massenwiederbelebung|Lege bis zu drei Verbündete deiner Wahl aus deinem Friedhof in deine Hand.
+21|Befrieden|Lege dies an einen Verbündeten deiner Wahl an.¶*Andauernd:* Du kontrollierst den Verbündeten, an den dies angelegt ist. Der Verbündete, an den dies angelegt ist, kann nicht angreifen.
+22|Psychische Nötigung|Lege dies an einen Helden deiner Wahl an und lege drei Zwangs-Marken auf diese Fähigkeit.¶*Andauernd:* Am Beginn deines Zuges kann der Beherrscher des Helden, an den dies angelegt ist, eine Karte abwerfen. Falls er dies tut, entferne eine Zwangs-Marke von dieser Fähigkeit. Andernfalls fügt dein Held dem Helden, an den dies angelegt ist, 1 Schattenschaden für jede Zwangs-Marke auf dieser Fähigkeit zu.
+23|Schattenhafter Ansturm|*Andauernd:* Falls eine oder mehr Karten oben aus dem Deck eines Gegners aus dem Spiel entfernt werden würden, entferne stattdessen so viele +1.
+24|Dreister Diebstahl|Spiele dies nur aus, falls dein Held in diesem Zug einem gegnerischen Helden Kampfschaden zugefügt hat. Schaue dir die Hand eines Spielers deiner Wahl an und bestimme eine Karte. Dieser Spieler wirft diese Karte ab.
+25|Schmutzige Ablenkung|Erschöpfe jeden gegnerischen Verbündeten und jede gegnerische Ausrüstung mit Kosten von 4 oder weniger. Diese Karten können im nächsten Bereitmach-Schritt ihres Beherrschers nicht bereit gemacht werden.
+26|Schattenstöße|Lege auf jede Waffe, die du kontrollierst, eine +1-ANG-Marke. Dein Held fügt einem Helden oder Verbündeten deiner Wahl Schattenschaden in Höhe des kombinierten ANG der Nahkampfwaffen zu, die du kontrollierst.
+27|Irdener Ausbruch|Dein Held fügt einem Verbündeten deiner Wahl 2 Naturschaden zu. Ein Verbündeter deiner Wahl hat in diesem Zug +2 ANG.
+28|Flammenseelenwaffe|Lege dies an eine Waffe deiner Wahl an.¶*Andauernd:* Die Waffe, an die dies angelegt ist, hat +ANG in Höhe des höchsten ANG unter Verbündeten, die du kontrollierst.
+29|Totem des tobenden Erdelementars|*Andauernd:* Wenn dieses Totem das Spiel betritt, lege zwei Erdelementar-Verbündeter-Spielsteine mit 2 Nahkampf-ANG / 1 Gesundheit ins Spiel. Andere Nahkampf-Verbündete, die du kontrollierst, haben *Beschützer*.
+30|Totemische Durchdringung|*Andauernd:* Solange du ein Lufttotem kontrollierst, hat dein Held *Zauberschild*. Solange du ein Erdtotem kontrollierst, hat dein Held *Heilen 4*. Solange du ein Feuertotem kontrollierst, hat dein Held *Sturmangriff 4*. Solange du ein Wassertotem kontrollierst, hat dein Held *Unangreifbar*.
+31|Dunkelflamme|Dein Held fügt einem Helden oder Verbündeten deiner Wahl nicht verhinderbaren Schattenfeuerschaden in Höhe des kombinierten ANG einer Feuer-Karte und einer Schatten-Karte zu, die du kontrollierst. _(Dies zählt sowohl als Schatten- als auch als Feuerschaden.)_
+32|Pakt der Dämonen|Diese Fähigkeit betritt das Spiel mit X Pakt-Marken.¶*Andauernd:* Am Beginn deines Zuges lege 1 Schaden auf deinen Helden, ziehe eine Karte und entferne eine Pakt-Marke von dieser Fähigkeit. Falls dann keine übrig sind, zerstöre diese Fähigkeit.
+33|Seelenbindung|Lege dies an einen Verbündeten deiner Wahl an.¶*Andauernd:* Der Verbündete, an den dies angelegt ist, hat +2 / +2. Falls der Verbündete, an den dies angelegt ist, Schattenschaden zufügen würde, fügt er stattdessen doppelt so viel zu.
+34|Spion von Kilrogg|Benenne eine Karte, dann zeigt ein Gegner deiner Wahl seine Hand vor. Falls die benannte Karte in der Hand dieses Spielers ist, fügt dein Held dem Helden dieses Spielers 5 Schattenschaden zu, und du ziehst eine Karte.
+35|In Deckung!|Eine Rüstung deiner Wahl, die du kontrollierst, kann in diesem Zug Schaden verhindern, der Verbündeten zugefügt werden würde, die du kontrollierst.
+36|Schwere Wunden|Verdopple den Schaden auf jedem gegnerischen Verbündeten.
+37|Zertrümmernder Stoß|Zerstöre eine Rüstung oder einen Gegenstand deiner Wahl.
+38|Veteranentaktik|Lege dies an eine Rüstung oder Waffe deiner Wahl an.¶*Andauernd:* Die Karte, an die dies angelegt ist, hat +3 ANG, falls sie eine Waffe ist. Die Karte, an die dies angelegt ist, hat +3 VRT, falls sie eine Rüstung ist.¶*Basis* (2) >> Lege diese Fähigkeit an eine andere Rüstung oder Waffe deiner Wahl an.
 39|Alex Iskandar|Unity: Solange du drei oder mehr Menschen-Verbündete kontrollierst, haben gegnerische Verbündete -1 ANG.
 40|Boltaar, Schild von Velen|*Beschützer*¶Ausrüstungen und *Andauernd*-Fähigkeiten, die du kontrollierst, haben *Zauberschild*.
 41|Hohe Arkanistin Eldrissa|*Unangreifbar*¶Wenn dieser Verbündete das Spiel betritt, entferne die obersten drei Karten des Decks eines Gegners deiner Wahl verdeckt aus dem Spiel. Nur du darfst dir Karten, die auf diese Weise entfernt wurden, jederzeit ansehen.¶(2), lege eine auf diese Weise entfernte Karte in den Friedhof ihres Besitzers >> Unterbrich eine Karte deiner Wahl, falls sie denselben Namen wie jene Karte hat.

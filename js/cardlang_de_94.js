@@ -32,7 +32,7 @@ CARD_LANG.de.sets[94] = `
 29|Blendendes Wort|Erschöpfe einen Helden deiner Wahl. Sein Beherrscher kann in diesem Zug keine Karten ausspielen.
 30|Heldenhaftes Bollwerk|Rüstungen, die du kontrollierst, haben in diesem Zug +3 VRT.
 31|Massenläuterung|Lege alle Verbündeten aus deinem Friedhof ins Spiel.
-32|Fanatismus|*Vergeltung-Talent* _(Du kannst keine Heilig- und Schutz-Talente in dein Deck aufnehmen.)_¶*Andauernd:* Helden und Waffen, die du kontrollierst, haben *Schildwache*. _(Wenn sie zum ersten Mal in jedem Zug erschöpfen, mache sie bereit.)_
+32|Fanatismus|*Vergeltung-Talent* _(Du kannst keine Heilig- und Schutz-Talente in dein Deck aufnehmen.)_¶*Andauernd:* Helden und Waffen, die du kontrollierst, haben *Schildwache*. _(Das erste Mal in jedem Zug, dass jede dieser Karten erschöpft wird, mache sie bereit.)_
 33|Lichtlanze|Dein Held fügt einem Helden oder Verbündeten deiner Wahl 1 nicht verhinderbaren Heiligschaden zu, oder 5, falls dein Held unbeschädigt ist.
 34|Machtwort: Tapferkeit|*Andauernd:* Verdopple die Gesundheit aller befreundeten Verbündeten.
 35|Schatten aus dem Jenseits|*Warp* _(Sowie diese Fähigkeit aus deinem Deck vorgezeigt wird, kannst du sie aus dem Spiel entfernen. Falls du dies tust, kannst du sie sofort ausspielen, ohne ihre Kosten zu bezahlen.)_¶Dein Held fügt einem Verbündeten deiner Wahl 3 Schattenschaden zu. Falls auf diese Weise tödlicher Schaden zugefügt wird, bestimmt sein Beherrscher eine Karte und wirft sie ab.
@@ -69,15 +69,15 @@ CARD_LANG.de.sets[94] = `
 66|Vermächtnis von Lordaeron|Lege bis zu einen Verbündeten deiner Wahl aus deinem Friedhof unter deiner Kontrolle ins Spiel. Lege bis zu einen Verbündeten deiner Wahl aus einem gegnerischen Friedhof unter deiner Kontrolle ins Spiel.
 67|Wilde Tracht Prügel|Ein Verbündeter deiner Wahl hat in diesem Zug +5 ANG und *Zerkrachen*. _(Falls jener Verbündete einem verteidigenden Verbündeten mehr als tödlichen Kampfschaden zufügen würde, fügt er den Rest dem Helden des Beherrschers des Verbündeten zu.)_
 68|Alana die Hoffnungsbringerin|Am Beginn deines Zuges kannst du die obere Hälfte deines Decks ziehen, aufgerundet.
-69|Alethar der Seuchenverbreiter|*Haste 3*¶Falls ein Verbündeter, den du kontrolliert hast, in diesem Zug einem gegnerischen Helden Schaden zugefügt hat, kannst du diesen Verbündeten aus deinem Friedhof ausspielen.
-70|Akolyth von Ashenvale|*Haste 5* _(Du bezahlst (5) weniger, um diesen Verbündeten auszuspielen, falls ein Verbündeter, den du kontrolliert hast, in diesem Zug einem gegnerischen Helden Schaden zugefügt hat.)_
-71|Bogenschütze von Ashenvale|Am Beginn deines Zuges, falls du einen Verbündeten mit Kosten 4 oder mehr kontrollierst, fügt dieser Verbündete einem Helden deiner Wahl 2 Distanzschaden zu.
-72|Illusionist von Ashenvale|*Unangreifbar* _(Dieser Verbündete kann nicht angegriffen werden.)_¶*Zauberschild* _(Dieser Verbündete kann von Gegnern nicht als Ziel gewählt werden.)_
-73|Daniel Darkheart|(1), lege 1 Schaden auf diesen Verbündeten >> Lege einen Mensch-Krieger-Verbündeter-Spielstein mit 1 Nahkampf-ANG / 1 Gesundheit und *Beschützer* ins Spiel.
+69|Alethar der Seuchenverbreiter|*Eile 3*¶Falls ein Verbündeter, den du kontrolliert hast, in diesem Zug einem gegnerischen Helden Schaden zugefügt hat, kannst du diesen Verbündeten aus deinem Friedhof ausspielen.
+70|Akolyth des Eschentals|*Eile 5* _(Du bezahlst (5) weniger, um diesen Verbündeten auszuspielen, falls ein Verbündeter, den du kontrolliert hast, in diesem Zug einem gegnerischen Helden Schaden zugefügt hat.)_
+71|Bogenschütze des Eschentals|Am Beginn deines Zuges, falls du einen Verbündeten mit Kosten 4 oder mehr kontrollierst, fügt dieser Verbündete einem Helden deiner Wahl 2 Distanzschaden zu.
+72|Illusionist des Eschentals|*Unangreifbar* _(Dieser Verbündete kann nicht angegriffen werden.)_¶*Zauberschild* _(Dieser Verbündete kann von Gegnern nicht als Ziel gewählt werden.)_
+73|Daniel Dunkelherz|(1), lege 1 Schaden auf diesen Verbündeten >> Lege einen Mensch-Krieger-Verbündeter-Spielstein mit 1 Nahkampf-ANG / 1 Gesundheit und *Beschützer* ins Spiel.
 74|Jünger des Lichts|*Beschützer* _(Dieser Verbündete kann erschöpft werden, um Verteidiger zu werden, wenn ein gegnerischer Held oder Verbündeter angreift.)_
 75|Druide der Kralle|*Unangreifbar*¶*Basis* {a} >> Falls einem Helden oder Verbündeten deiner Wahl in diesem Zug Schaden zugefügt werden würde, wird ihm stattdessen so viel Schaden +1 zugefügt.
 76|Einbrecher von Elwynn|*Einigkeit:* Wenn dieser Verbündete einem Helden Kampfschaden zufügt, falls du drei oder mehr Mensch-Verbündete kontrollierst, bestimmt der Beherrscher jenes Helden eine Karte und wirft sie ab.
-77|Jäger von Elwynn|*Einigkeit:* Solange du drei oder mehr Mensch-Verbündete kontrollierst, hat dieser Verbündete *Sturmangriff 2* und *Schildwache*. _(Wenn er zum ersten Mal in jedem Zug erschöpft, mache ihn bereit.)_
+77|Jäger von Elwynn|*Einigkeit:* Solange du drei oder mehr Mensch-Verbündete kontrollierst, hat dieser Verbündete *Sturmangriff 2* und *Schildwache*. _(Das erste Mal in jedem Zug, dass er erschöpft wird, mache ihn bereit.)_
 78|Emora Delwin|{a} >> In diesem Zug kann ein Verbündeter deiner Wahl weder angreifen noch beschützen, verliert alle Kräfte und kann keine haben und ist zusätzlich ein Schaf.
 79|Hainpirscher des Teufelswaldes|*Unangreifbar* _(Dieser Verbündete kann nicht angegriffen werden.)_¶*Verstohlenheit* _(Vor diesem Verbündeten kann nicht beschützt werden.)_
 80|Goran, Zeitwanderer-Lavarufer|Wenn dieser Verbündete das Spiel betritt und wenn er aus deinem Deck vorgezeigt wird, kannst du eine Fähigkeit deiner Wahl zerstören.
@@ -92,7 +92,7 @@ CARD_LANG.de.sets[94] = `
 89|Muradin, Bronzebart-Abenteurer|*Beschützer*¶Einmal pro Spiel: *Basis* (5), Sage "Für Khaz Modan!" >> Muradin hat +4 / +4, *Zerkrachen* und *Zauberschild*, bis er das Spiel verlässt.
 90|Naisha|Sowie dieser Verbündete das Spiel betritt, benenne eine Karte. Gegner können keine Karten mit diesem Namen ausspielen.
 91|Rekrut von Sturmwind|*Beschützer* _(Dieser Verbündete kann erschöpft werden, um Verteidiger zu werden, wenn ein gegnerischer Held oder Verbündeter angreift.)_
-92|Wärterin Maiev|*Unangreifbar*, *Wildheit*, *Reichweite*, *Beschützer*, *Zauberschild*, *Verstohlenheit*¶*Haste X*, wobei X die höchsten Kosten unter Verbündeten sind, die du kontrolliert hast und die in diesem Zug einem gegnerischen Helden Schaden zugefügt haben.
+92|Wärterin Maiev|*Unangreifbar*, *Wildheit*, *Reichweite*, *Beschützer*, *Zauberschild*, *Verstohlenheit*¶*Eile X*, wobei X die höchsten Kosten unter Verbündeten sind, die du kontrolliert hast und die in diesem Zug einem gegnerischen Helden Schaden zugefügt haben.
 93|Die Witwe Totsie|*Einigkeit:* Solange du drei oder mehr Mensch-Verbündete kontrollierst, verhindere allen Schaden, der diesem Verbündeten zugefügt werden würde.
 94|Adonal Bruchhuf|*Beschützer*
 95|Schütze des Schwarzfels|*Blutdurst:* Wenn dieser Verbündete das Spiel betritt, falls ein gegnerischer Held mehr Schaden auf sich hat als dein Held, fügt dieser Verbündete einem gegnerischen Helden deiner Wahl 4 Distanzschaden zu.
@@ -113,18 +113,18 @@ CARD_LANG.de.sets[94] = `
 110|Roza die Sternenmutter|Dieser Verbündete hat +1 / +1 für jede Ressource, die du kontrollierst.
 111||*Beschützer* _(Dieser Verbündete kann erschöpft werden, um Verteidiger zu werden, wenn ein gegnerischer Held oder Verbündeter angreift.)_¶Dieser Verbündete kann nicht angreifen.
 112|Seres, die Zeitwanderer-Attentäterin|Wenn dieser Verbündete das Spiel betritt und wenn sie aus deinem Deck vorgezeigt wird, kannst du eine Ausrüstung deiner Wahl zerstören.
-113||Wenn dieser Verbündete angreift, kannst du eine Rüstung deiner Wahl erschöpfen.
+113|Halsabschneider der Zerschmetterten Hand|Wenn dieser Verbündete angreift, kannst du eine Rüstung deiner Wahl erschöpfen.
 114|Sixto der Erdengesegnete|Stamm: Wenn dieser oder ein anderer Tauren-Verbündeter unter deiner Kontrolle das Spiel betritt, kannst du eine Quest deiner Wahl, die du kontrollierst, abschließen, ohne ihre Kosten zu bezahlen.
-115||
-116||*Reichweite* _(Verteidiger fügen diesem Verbündeten keinen Kampfschaden zu.)_
+115|Sonnenläufer Lichthorn|
+116|Wildwandler der Donnerhörner|*Reichweite* _(Verteidiger fügen diesem Verbündeten keinen Kampfschaden zu.)_
 117|Valik, der Zeitwanderer-Scharfschütze|Wenn dieser Verbündete das Spiel betritt und wenn er aus deinem Deck vorgezeigt wird, hat ein befreundeter Verbündeter deiner Wahl in diesem Zug +2 ANG.
 118||
 119||Stamm: Wenn dieser oder ein anderer Tauren-Verbündeter unter deiner Kontrolle das Spiel betritt, hat ein gegnerischer Verbündeter deiner Wahl in diesem Zug -1 ANG.
 120|Monstrosität|*Beschützer*¶Am Beginn deines Zuges kannst du eine Karte deiner Wahl in einem Friedhof aus dem Spiel entfernen. Falls du dies tust, heilt dieser Verbündete 2 Schaden von sich selbst.
 121|Anub'arak, der Verräterkönig|*Beschützer*¶*Basis* (2), entferne sechs Karten in einem Friedhof aus dem Spiel >> Lege Anub'arak aus deinem Friedhof ins Spiel.
 122|Banshee|Wenn dieser Verbündete einem Helden Kampfschaden zufügt, kannst du diesen Verbündeten zerstören. Falls du dies tust, erhalte die Kontrolle über einen Verbündeten deiner Wahl, den der Beherrscher dieses Helden kontrolliert.
-123||Wenn dieser Verbündete das Spiel betritt, fügt er einem gegnerischen Helden deiner Wahl 3 Schattenschaden zu, es sei denn, sein Beherrscher legt einen Verbündeten, den er kontrolliert, in die Hand seines Besitzers.
-124||Wenn dieser Verbündete zerstört wird, Portal. _(Zeige die obersten drei Karten deines Decks vor. Du kannst einen vorgezeigten Dämon-Verbündeten mit Kosten kleiner als die Kosten dieses Verbündeten ins Spiel legen. Lege die restlichen Karten unter dein Deck.)_
+123|Furchtschürer der Schwarzhörner|Wenn dieser Verbündete das Spiel betritt, fügt er einem gegnerischen Helden deiner Wahl 3 Schattenschaden zu, es sei denn, sein Beherrscher legt einen Verbündeten, den er kontrolliert, in die Hand seines Besitzers.
+124|Höllenrufer der Trübherzen|Wenn dieser Verbündete zerstört wird, Portal. _(Zeige die obersten drei Karten deines Decks vor. Du kannst einen vorgezeigten Dämon-Verbündeten mit Kosten kleiner als die Kosten dieses Verbündeten ins Spiel legen. Lege die restlichen Karten unter dein Deck.)_
 125|Brutmutter|Wenn dieser oder ein anderer Bestien-Verbündeter, den du kontrollierst, beim Angreifen tödlichen Kampfschaden zufügt, lege zwei 1 Natur-ANG / 1 Gesundheit Spinnen-Bestie-Monster-Verbündeter-Spielsteine ins Spiel.
 126|Kultmeister Kel'Thuzad|*Basis* (1) >> Ein Spieler deiner Wahl legt die oberste Karte seines Decks in seinen Friedhof.¶*Basis* (2) >> Du kannst einen Verbündeten deiner Wahl in einem Friedhof in diesem Zug ausspielen. _(Bezahle die Kosten wie gewohnt.)_
 127|Gerissener Gruftskarabäus|Wenn dieser Verbündete das Spiel betritt, kannst du einen Verbündeten deiner Wahl mit 2 oder weniger ANG zerstören.

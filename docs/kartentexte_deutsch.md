@@ -92,6 +92,9 @@ Spielsteine: „mit 2 Nahkampf-ANG / 2 Gesundheit und *Beschützer*“ (gedruckt
 | Hardiness | *Zähigkeit* | (Falls diesem Verbündeten Schaden zugefügt werden würde, verhindere 1 davon.) |
 | Find Treasure | *Schatzsucher* | (Wenn dieser Verbündete das Spiel betritt, kannst du eine Karte ziehen. Falls du dies tust, wirf eine Karte ab.) |
 | Arcane Torrent | *Arkaner Strom* | (Wenn dieser Verbündete das Spiel betritt, verliert eine gegnerische Karte deiner Wahl im Spiel in diesem Zug alle Kräfte und kann keine haben.) |
+| Sentinel | *Schildwache* | (Das erste Mal in jedem Zug, dass dieser Verbündete erschöpft wird, mache ihn bereit.) |
+| Escape Artist | *Entfesselungskünstler* | (Wenn dieser Verbündete von einer gegnerischen Karte oder einem gegnerischen Effekt als Ziel gewählt wird, kannst du ihn in die Hand seines Besitzers legen.) |
+| Will of the Forsaken | *Wille der Verlassenen* | (Dieser Verbündete kann das Spiel nicht verlassen, es sei denn, er hat tödlichen Schaden oder 0 Gesundheit.) |
 | Inspiring Presence | *Anspornende Präsenz* | |
 | Shadowmeld (Verbündete) | *Schattenhaftigkeit* | |
 | Diplomacy: X | *Diplomatie:* X | (Du bezahlst (1) weniger, um X auszuspielen, bis zu einem Minimum von (1).) |
@@ -104,7 +107,7 @@ Spielsteine: „mit 2 Nahkampf-ANG / 2 Gesundheit und *Beschützer*“ (gedruckt
 | Aldor Reputation | *Ruf: Aldor* (Seher, Neruber …) | (Du kannst keine Karten mit anderen Rufen in dein Deck legen.) |
 | Fire Hero Required | *Feuer-Held erforderlich* | Mensch-, Zwerg-, Gnom-, Nachtelf-, Blutelf-, Untoter-, Wilder Kampf-Held … |
 
-Ohne gedruckte Vorlage, selbst festgelegt: Sentinel = *Schildwache*, Artifact = *Artefakt*, Rift = *Riss*, Echo = *Echo*, Warp = *Warp*, Absorb = *Absorbieren*, Spellshield = *Zauberschild*, Inspire = *Inspirieren*, Conspicuous = *Auffällig*, Will of the Forsaken = *Wille der Verlassenen*, Berserking = *Berserker*, War Stomp = *Kriegsdonner*, Escape Artist = *Entfesselungskünstler*, Basic = *Basis*.
+Ohne gedruckte Vorlage, selbst festgelegt: Artifact = *Artefakt*, Rift = *Riss*, Echo = *Echo*, Warp = *Warp*, Absorb = *Absorbieren*, Spellshield = *Zauberschild*, Inspire = *Inspirieren*, Conspicuous = *Auffällig*, Berserking = *Berserker*, War Stomp = *Kriegsdonner*, Basic = *Basis*. Haste = *Eile*. tomb war das letzte deutsche Set: Für ancients, betrayal, reign und caverns treasure gibt es keine gedruckte Vorlage.
 
 ## 3. Namen
 
