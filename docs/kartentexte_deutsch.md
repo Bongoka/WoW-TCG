@@ -104,10 +104,16 @@ Spielsteine: „mit 2 Nahkampf-ANG / 2 Gesundheit und *Beschützer*“ (gedruckt
 | Trap | *Falle* | (Du kannst deinen verteidigenden Helden erschöpfen, anstatt die Kosten dieser Karte zu bezahlen.) |
 | Finishing Move | *Finishing-Move* | |
 | Sabotage: X | *Sabotage:* X | |
+| Inspire: X | *Inspirieren: X* (gedruckt, nicht Inspiration) | (Du kannst während des Bereitmach-Schritts jedes anderen Spielers … bereit machen, den du kontrollierst.) |
+| Loyal Hero (Required) | *Loyaler Held (erforderlich)* (gedruckt, nicht Treuer Held) | |
+| Bloodrush | *Blutrausch:* | |
+| Invincible | *Unbesiegbar* | (Er kann das Spiel nicht verlassen, nicht als Ziel gewählt werden und ihm kann kein Schaden zugefügt werden.) |
+| Harmonize | *Harmonie* | (Du bezahlst (1) weniger, um Verbündete mit aufgedruckten Kosten von 4 oder mehr auszuspielen.) |
+| Two-Handed Dual Wield | *Zweihand-Beidhändigkeit* | |
 | Aldor Reputation | *Ruf: Aldor* (Seher, Neruber …) | (Du kannst keine Karten mit anderen Rufen in dein Deck legen.) |
 | Fire Hero Required | *Feuer-Held erforderlich* | Mensch-, Zwerg-, Gnom-, Nachtelf-, Blutelf-, Untoter-, Wilder Kampf-Held … |
 
-Ohne gedruckte Vorlage, selbst festgelegt: Artifact = *Artefakt*, Rift = *Riss*, Echo = *Echo*, Warp = *Warp*, Absorb = *Absorbieren*, Spellshield = *Zauberschild*, Inspire = *Inspirieren*, Conspicuous = *Auffällig*, Berserking = *Berserker*, War Stomp = *Kriegsdonner*, Basic = *Basis*. Haste = *Eile*. tomb war das letzte deutsche Set: Für ancients, betrayal, reign und caverns treasure gibt es keine gedruckte Vorlage.
+Ohne gedruckte Vorlage, selbst festgelegt: Artifact = *Artefakt*, Rift = *Riss*, Echo = *Echo*, Warp = *Warp*, Absorb = *Absorbieren*, Spellshield = *Zauberschild*, Conspicuous = *Auffällig*, Berserking = *Berserker*, War Stomp = *Kriegsdonner*, Basic = *Basis*. Haste = *Eile*. tomb war das letzte deutsche Set: Für ancients, betrayal, reign und caverns treasure gibt es keine gedruckte Vorlage.
 
 ## 3. Namen
 

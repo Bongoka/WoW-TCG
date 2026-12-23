@@ -68,7 +68,7 @@ CARD_LANG.de.sets[61] = `
 65|Darris Blattschatten|*Eile 2* _(Du bezahlst (2) weniger, um diesen Verbündeten auszuspielen, falls ein Verbündeter, den du kontrollierst, in diesem Zug einem gegnerischen Helden Schaden zugefügt hat.)_¶Einmal pro Zug: *Basis* (2) >> Verbündete, die du kontrollierst, haben in diesem Zug +2 ANG.
 66|Zwergischer Sprengmeister|Wenn dieser Verbündete einem verteidigenden Helden Kampfschaden zufügt, kannst du diesen Verbündeten zerstören. Falls du dies tust, fügt er diesem Helden 7 Feuerschaden zu.
 67|Elistari Silberwind|*Unangreifbar*¶{a} >> Dieser Verbündete fügt einem Helden oder Verbündeten deiner Wahl 1 Distanzschaden zu.
-68|General Turalyon|*Beschützer*¶Wenn Turalyon das Spiel betritt, lege einen Geist-Verbündeter-Spielstein namens Lothar mit 4 Nahkampf-ANG / 4 Gesundheit, *Wildheit* und Lothar (1) ins Spiel. Turalyon ist unbesiegbar, solange du einen Verbündeten namens Lothar kontrollierst.
+68|General Turalyon|*Beschützer*¶Wenn Turalyon das Spiel betritt, lege einen Geist-Verbündeter-Spielstein namens Lothar mit 4 Nahkampf-ANG / 4 Gesundheit, *Wildheit* und Lothar (1) ins Spiel. Turalyon ist *unbesiegbar*, solange du einen Verbündeten namens Lothar kontrollierst.
 69|Gnomische Flugmaschine|*Unangreifbar*¶*Basis* (1), {a} >> Zeige die oberste Karte deines Decks vor. Falls sie ein Verbündeter ist, haben andere Verbündete, die du kontrollierst, in diesem Zug +1 ANG.
 70|Menschlicher Dunkelweber|*Einigkeit:* Wenn dieser Verbündete das Spiel betritt und du drei oder mehr Mensch-Verbündete kontrollierst, entfernt ein Gegner deiner Wahl die obersten drei Karten seines Decks aus dem Spiel.
 71|Menschlicher Fußsoldat|
@@ -94,7 +94,7 @@ CARD_LANG.de.sets[61] = `
 91|Dohna Dunkelhimmel|Andere Tauren-Verbündete, die du kontrollierst, haben +2 Gesundheit.
 92||*Wildheit*¶Solange du keine Karten in deiner Hand hast und Draka einem Helden Kampfschaden zufügt, lege einen Orc-Krieger-Verbündeter-Spielstein mit 2 Nahkampf-ANG / 2 Gesundheit, *Wildheit* und "Dieser Verbündete kann nur Helden angreifen." ins Spiel.
 93||Wenn Durotan das Spiel betritt, wirf deine Hand ab. Durotan kann Draka- und Thrall-Verbündete beschützen, die du kontrollierst.
-94|Scharfseher Horgath|*Blutandrang:* Am Beginn deines Zuges darfst du, falls ein gegnerischer Held mehr Schaden auf sich hat als dein Held, diesen Verbündeten aus deinem Friedhof in deine Hand legen.
+94|Scharfseher Horgath|*Blutrausch:* Am Beginn deines Zuges darfst du, falls ein gegnerischer Held mehr Schaden auf sich hat als dein Held, diesen Verbündeten aus deinem Friedhof in deine Hand legen.
 95|Goblin-Pionier|Wenn dieser Verbündete einem verteidigenden Helden Kampfschaden zufügt, kannst du diesen Verbündeten zerstören. Falls du dies tust, zerstöre eine Ressource deiner Wahl.
 96|Korah Eisfang|Wenn dieser Verbündete das Spiel betritt, verdopple in diesem Zug den ANG eines Verbündeten deiner Wahl.
 97|Korgen Schädelspalter|Zerstöre einen anderen Verbündeten, den du kontrollierst >> Ein Orc-Verbündeter deiner Wahl hat in diesem Zug *Wildheit*.

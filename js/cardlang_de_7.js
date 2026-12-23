@@ -124,7 +124,7 @@ CARD_LANG.de.sets[7] = `
 121|Schildschlag|*Schutz-Held erforderlich*¶Du kannst einen Schild, den du kontrollierst, erschöpfen, anstatt die Kosten dieser Fähigkeit zu bezahlen.¶Dein Held fügt einem Helden oder Verbündeten deiner Wahl 3 Nahkampfschaden zu. Falls du einen Helden als Ziel gewählt hast, kannst du eine Fähigkeit zerstören, die sein Beherrscher kontrolliert.
 122|Zerschlagen|Zerstöre eine Ausrüstung deiner Wahl. Falls du dies tust, fügt dein Held dem Helden ihres Beherrschers Nahkampfschaden in Höhe ihrer Kosten zu.
 123|Plötzlicher Tod|*Verräter-Held erforderlich*¶Zerstöre einen unbeschädigten Verbündeten deiner Wahl.
-124|Griff des Titanen|*Andauernd:* Dein Held hat *Zweihändige Beidhändigkeit*. _(Dein Held hat Beidhändigkeit. Eine oder beide Waffen, die du kontrollierst, können zweihändig sein. Du kannst eine zweihändige Waffe und eine Schildhand-Ausrüstung kontrollieren.)_
+124|Griff des Titanen|*Andauernd:* Dein Held hat *Zweihand-Beidhändigkeit*. _(Dein Held hat Beidhändigkeit. Eine oder beide Waffen, die du kontrollierst, können zweihändig sein. Du kannst eine zweihändige Waffe und eine Schildhand-Ausrüstung kontrollieren.)_
 125|Ungezügelter Zorn|*Furor-Held erforderlich*¶*Andauernd:* (1) >> Eine Waffe deiner Wahl, die du kontrollierst, hat in diesem Zug +1 ANG.
 126|Wirbelwind|Dein Held fügt jedem gegnerischen Verbündeten Nahkampfschaden in Höhe des ANG einer Nahkampfwaffe zu, die du kontrollierst.
 127|Papa Hummels altmodischer Tierkeks|Lege dies an einen Begleiter-Verbündeten deiner Wahl an, den du kontrollierst, und lege X Wachstums-Marken darauf.¶*Andauernd:* Der Verbündete, an den dies angelegt ist, hat +1 / +1 für jede Wachstums-Marke.

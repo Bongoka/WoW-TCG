@@ -1,0 +1,83 @@
+WoW TCG: Keywords Englisch = Deutsch (Stand 23.12.2026)
+
+KAMPF UND SCHUTZ
+Protector = Beschützer
+Ferocity = Wildheit
+Elusive = Unangreifbar
+Untargetable = Als Ziel unwählbar
+Stealth = Verstohlenheit
+Long-Range = Reichweite
+Assault N = Sturmangriff N
+Mend N = Heilen N
+Smash = Zerkrachen
+Conspicuous = Auffällig
+Spellshield = Zauberschild
+Invincible = Unbesiegbar
+Aberration = Entartung
+Absorb = Absorbieren
+Sabotage = Sabotage
+Irradiated = Verstrahlt
+Arcane / Fire / Frost / Nature / Shadow Resistance = Arkan- / Feuer- / Frost- / Natur- / Schattenwiderstand
+
+VOLKSFÄHIGKEITEN UND BEDINGUNGEN
+Hardiness = Zähigkeit
+Shadowmeld = Schattenhaftigkeit
+Sentinel = Schildwache
+Escape Artist = Entfesselungskünstler
+Will of the Forsaken = Wille der Verlassenen
+War Stomp = Kriegsdonner
+Berserking = Berserker
+Arcane Torrent = Arkaner Strom
+Inspiring Presence = Anspornende Präsenz
+Find Treasure = Schatzsucher
+Diplomacy = Diplomatie
+Time is Money = Zeit ist Geld
+Enrage = Wutanfall
+Unity = Einigkeit
+Tribe = Stamm
+Bloodrush = Blutrausch
+
+KARTEN UND KOSTEN
+Inspire = Inspirieren
+Harmonize = Harmonie
+Haste N = Eile N
+Preparation = Vorbereitung
+Delve = Graben
+Stash = Bunkern
+Eternal = Unaufhörlich
+Death Rattle = Todesröcheln
+Empower X = Machterfüllung X
+Artifact = Artefakt
+Echo = Echo
+Rift = Riss
+Warp = Warp
+Portal = Portal
+AWESOME! = GEIL!
+Trap = Falle
+Finishing Move = Finishing-Move
+
+WAFFEN UND GESTALTEN
+Dual Wield = Beidhändigkeit
+Two-Handed Dual Wield = Zweihand-Beidhändigkeit
+Ranged Dual Wield = Distanz-Beidhändigkeit
+Infinite Wield = Unendliche Beidhändigkeit
+Sextuple Wield = Sechsfache Waffenführung
+Dual Shield = Doppelschild
+Thrown = Wurfwaffe
+Bear Form = Bärengestalt
+Cat Form = Katzengestalt
+
+DECKBAU
+Loyal Hero (Required) = Loyaler Held (erforderlich)
+Traitor Hero (Required) = Verräter-Held (erforderlich)
+X Hero Required = X-Held erforderlich
+X Talent = X-Talent
+X Reputation = Ruf: X
+  Aldor = Aldor, Scryer = Seher, Nerubian = Neruber, Argent Crusade = Argentumkreuzzug
+
+WEITERE BEGRIFFE
+Ongoing = Andauernd
+Instant = Sofort
+Reward = Belohnung
+Basic = Basis
+Unique = Einzigartig

@@ -174,15 +174,15 @@ CARD_LANG.de.sets[8] = `
 171|Xela die Peinigerin|Wenn dieser Verbündete das Spiel betritt, kannst du einen Begleiter aus deinem Friedhof ins Spiel legen, falls seine Kosten kleiner oder gleich der Anzahl der Ressourcen sind, die du kontrollierst.
 172|Ya'za die Vandalin|Wenn dieser Verbündete das Spiel betritt, kannst du eine Rüstung oder einen Gegenstand deiner Wahl zerstören.
 173||*Ruf: Aldor* _(Du kannst keine Karten mit anderen Rufen in dein Deck legen.)_¶Wenn ein anderer Verbündeter, den du kontrollierst, zerstört wird, kann sein Besitzer ihn am Beginn des nächsten Zuges aus seinem Friedhof in seine Hand legen.
-174||*Ruf: Aldor* _(Du kannst keine Karten mit anderen Rufen in dein Deck legen.)_¶Wenn dieser Verbündete das Spiel betritt, benenne eine Karte im Spiel, die du kontrollierst.¶*Inspiration: Karte mit diesem Namen* _(Du kannst während des Bereitmach-Schritts jedes anderen Spielers eine Karte mit diesem Namen bereit machen, die du kontrollierst.)_
+174||*Ruf: Aldor* _(Du kannst keine Karten mit anderen Rufen in dein Deck legen.)_¶Wenn dieser Verbündete das Spiel betritt, benenne eine Karte im Spiel, die du kontrollierst.¶*Inspirieren: Karte mit diesem Namen* _(Du kannst während des Bereitmach-Schritts jedes anderen Spielers eine Karte mit diesem Namen bereit machen, die du kontrollierst.)_
 175||*Ruf: Aldor* _(Du kannst keine Karten mit anderen Rufen in dein Deck legen.)_¶In deinem Zug: (5) >> Dieser Verbündete fügt einem Helden oder Verbündeten deiner Wahl 4 nicht verhinderbaren Heiligschaden zu.¶In deinem Zug: (4) >> Dieser Verbündete heilt 14 Schaden von einem Helden oder Verbündeten deiner Wahl.
-176||*Ruf: Aldor* _(Du kannst keine Karten mit anderen Rufen in dein Deck legen.)_¶*Inspiration: Verbündeter* _(Du kannst während des Bereitmach-Schritts jedes anderen Spielers einen Verbündeten bereit machen, den du kontrollierst.)_¶Wenn dieser Verbündete einen Verbündeten inspiriert, hat jener Verbündete in diesem Zug *Beschützer*.
+176||*Ruf: Aldor* _(Du kannst keine Karten mit anderen Rufen in dein Deck legen.)_¶*Inspirieren: Verbündeter* _(Du kannst während des Bereitmach-Schritts jedes anderen Spielers einen Verbündeten bereit machen, den du kontrollierst.)_¶Wenn dieser Verbündete einen Verbündeten inspiriert, hat jener Verbündete in diesem Zug *Beschützer*.
 177||*Ruf: Aldor* _(Du kannst keine Karten mit anderen Rufen in dein Deck legen.)_¶*Beschützer*¶Dieser Verbündete kann auch gegen Angreifer mit *Verstohlenheit* beschützen.
-178||*Ruf: Aldor*¶*Inspiration: Alle befreundeten beschützer*
-179||*Ruf: Aldor*¶*Inspiration: Alle befreundeten Helden und Verbündeten mit {a}-Kräften*
+178||*Ruf: Aldor*¶*Inspirieren:* Alle befreundeten Beschützer
+179||*Ruf: Aldor*¶*Inspirieren: Alle befreundeten Helden und Verbündeten mit {a}-Kräften*
 180||*Ruf: Aldor* _(Du kannst keine Karten mit anderen Rufen in dein Deck legen.)_¶Wenn ein Verbündeter, den du kontrollierst, inspiriert wird, ziehe eine Karte.
 181||*Ruf: Aldor* _(Du kannst keine Karten mit anderen Rufen in dein Deck legen.)_¶Zerstöre diesen Verbündeten >> Unterbrich eine Karte oder einen Effekt deiner Wahl, der eine Karte im Spiel als Ziel hat, die du kontrollierst.
-182||*Ruf: Aldor*¶*Inspiration: Rüstung und Gegenstand*
+182||*Ruf: Aldor*¶*Inspirieren: Rüstung und Gegenstand*
 183||*Ruf: Aldor* _(Du kannst keine Karten mit anderen Rufen in dein Deck legen.)_¶Karten im Spiel mit einem anderen Ruf als Aldor verlieren ihre Kräfte und können keine haben.
 184||*Ruf: Seher* _(Du kannst keine Karten mit anderen Rufen in dein Deck legen.)_¶*Sabotage: Spieler* _(Dieser Verbündete kann gegnerische Spieler angreifen.)_¶Wenn dieser Verbündete einen Spieler sabotiert, wirft jener Spieler eine Karte ab oder zerstört einen Verbündeten, den er kontrolliert.
 185||*Ruf: Seher* _(Du kannst keine Karten mit anderen Rufen in dein Deck legen.)_¶Falls du eine Karte ziehen würdest, kannst du sie stattdessen von unten aus deinem Deck ziehen.
@@ -195,16 +195,16 @@ CARD_LANG.de.sets[8] = `
 192||*Ruf: Seher* _(Du kannst keine Karten mit anderen Rufen in dein Deck legen.)_¶Wenn dieser oder ein anderer Seher-Verbündeter in deine Gruppe kommt, können gegnerische Helden und Verbündete in diesem Zug nicht beschützen.
 193||*Ruf: Seher* _(Du kannst keine Karten mit anderen Rufen in dein Deck legen.)_¶Wenn dieser Verbündete das Spiel betritt, schaue dir die Hand eines Spielers deiner Wahl an und benenne eine Karte darin. Dieser Spieler kann keine Karten mit diesem Namen ausspielen.
 194|Varen der Rückforderer|*Ruf: Seher* _(Du kannst keine Karten mit anderen Rufen in dein Deck legen.)_¶*Sabotage: Spiel* _(Dieser Verbündete kann das Spiel angreifen.)_¶Wenn dieser Verbündete ein Spiel sabotiert, gewinnt der Gewinner dieses Spiels auch das nächste Spiel.
-195||*Treuer-Held erforderlich*¶*Beschützer*¶*Verstohlenheit* _(Vor diesem Verbündeten kann nicht beschützt werden.)_¶Andere Verbündete, die du kontrollierst, sind *als Ziel unwählbar*. Verräter-Karten können nicht ausgespielt werden.
+195||*Loyaler Held erforderlich*¶*Beschützer*¶*Verstohlenheit* _(Vor diesem Verbündeten kann nicht beschützt werden.)_¶Andere Verbündete, die du kontrollierst, sind *als Ziel unwählbar*. Verräter-Karten können nicht ausgespielt werden.
 196||Dieser Verbündete hat *Wildheit* _(Dieser Verbündete kann sofort angreifen.)_, falls ein Gegner in diesem Spiel als Erster am Zug war.
 197||Wenn dieser Verbündete das Spiel betritt, bestimme einen Gegner. Dieser Gegner legt fünf Hexenmeister-Verbündeter-Spielsteine mit 0 Schatten-ANG / 5 Gesundheit ins Spiel. Dieser Verbündete kann nicht angreifen, solange sich einer dieser Verbündeten im Spiel befindet.
 198|Collidus der Sphärenwächter|Wenn dieser Verbündete das Spiel betritt, lege jeden anderen Verbündeten in die Hand seines Besitzers.
 199|Verdammniswandler|Wenn eine gegnerische Fähigkeit, ein gegnerischer Verbündeter oder eine gegnerische Ausrüstung erschöpft wird, zerstöre sie.
 200|Edward der Seltsame|Karten in gegnerischen Händen verlieren Sofort und können Sofort nicht haben.
 201|Astraler Plünderer|Wenn dieser Verbündete das Spiel verlässt, kannst du die Kontrolle über eine Ausrüstung deiner Wahl erhalten.
-202|Maiev Schattensang|*Treuer Held erforderlich*¶*Unangreifbar*, *Wildheit*, *Reichweite*, *Beschützer*, *Verstohlenheit*, *Als Ziel unwählbar*
+202|Maiev Schattensang|*Loyaler Held erforderlich*¶*Unangreifbar*, *Wildheit*, *Reichweite*, *Beschützer*, *Verstohlenheit*, *Als Ziel unwählbar*
 203|Xi'ri|Am Ende deines Zuges zerstöre alle Dämonen.
-204|Akamas Schärpe|*Treuer Held erforderlich*¶Falls dein Held mit einer Fähigkeit Schaden zufügen würde, fügt er stattdessen so viel nicht verhinderbaren Schaden +1 zu. Wenn ein Verbündeter durch tödlichen Schaden zerstört wird, der mit einer Fähigkeit zugefügt wurde, die du kontrollierst, entferne diesen Verbündeten aus dem Spiel.
+204|Akamas Schärpe|*Loyaler Held erforderlich*¶Falls dein Held mit einer Fähigkeit Schaden zufügen würde, fügt er stattdessen so viel nicht verhinderbaren Schaden +1 zu. Wenn ein Verbündeter durch tödlichen Schaden zerstört wird, der mit einer Fähigkeit zugefügt wurde, die du kontrollierst, entferne diesen Verbündeten aus dem Spiel.
 205|Ar'tors Stütze|Wenn dein Held mit einer Fähigkeit Schaden zufügt, kannst du eine Ressource deiner Wahl bereit machen, die du kontrollierst.
 206|Boraks Gürtel der Tapferkeit|Wenn diese Rüstung Schaden verhindert, lege 1 Schaden auf deinen Helden.
 207|Haube der Verruchten|Jäger-Held: Wenn du eine Quest in deine Ressourcenreihe legst, mache deinen Helden und alle Distanzwaffen bereit, die du kontrollierst. Schamane-Held: Wenn du eine Quest in deine Ressourcenreihe legst, mache deinen Helden und alle Nahkampfwaffen bereit, die du kontrollierst.
@@ -223,20 +223,20 @@ CARD_LANG.de.sets[8] = `
 220|Medaillon des Lichtbringers|*Ruf: Aldor*¶Helden und Verbündete, die du kontrollierst und *Inspirieren* haben, haben auch *Beschützer*.
 221|Blutjuwel des Sehers|*Ruf: Seher*¶Helden und Verbündete, die du kontrollierst und *Sabotage* haben, haben auch *Verstohlenheit*.
 222|Siegelring des Sehers|*Ruf: Seher*¶Dein Held hat "*Sabotage*: Fähigkeit oder Ausrüstung". Wenn dein Held eine Karte sabotiert, zerstöre sie.
-223|Klinge der Aschenzungen|*Treuer Held erforderlich*¶_(Du kannst diese Karte nicht in dein Deck legen, falls dein Held ein Verräter ist.)_¶*Als Ziel unwählbar*
+223|Klinge der Aschenzungen|*Loyaler Held erforderlich*¶_(Du kannst diese Karte nicht in dein Deck legen, falls dein Held ein Verräter ist.)_¶*Als Ziel unwählbar*
 224|Gewehr des Blutwärters|Dein Held hat *Reichweite*.
 225|Teufelsstahl-Flüsterklingen|*Wurfwaffe* _(Wenn du mit dieser Waffe zuschlägst, hat dein Held in diesem Kampf *Reichweite*. Am Ende dieses Zuges, lege diese Waffe in die Hand ihres Besitzers.)_
 226|Hammer der Naaru|Wenn dein Held angreift, erschöpfe alle gegnerischen Helden und Verbündeten. Schaden, der mit dieser Waffe zugefügt werden würde, ist nicht verhinderbar.
 227|Illidaribann-Magierklinge|Falls dein Held einem Dämon Schaden zufügen würde, fügt er stattdessen doppelt so viel zu.
 228|Axt des Glückstreffers|Diese Waffe betritt das Spiel mit drei +1-ANG-Marken, falls ein Gegner in diesem Spiel als Erster am Zug war.
-229|Stab der Todeshörigen der Aschenzungen|*Treuer Held erforderlich*¶Text, der sich auf den Beginn eines Zuges bezieht, bezieht sich stattdessen auf das Ende dieses Zuges.
+229|Stab der Todeshörigen der Aschenzungen|*Loyaler Held erforderlich*¶Text, der sich auf den Beginn eines Zuges bezieht, bezieht sich stattdessen auf das Ende dieses Zuges.
 230|Tirisfal-Zauberstab des Aufstiegs|Entferne eine Fähigkeit in deinem Friedhof aus dem Spiel >> Du bezahlst (1) weniger, wenn du in diesem Zug das nächste Mal mit dieser Waffe zuschlägst.
 231|Mal des Verteidigers|*Ruf: Aldor*¶Wenn diese Waffe zerstört wird, kannst du eine Fähigkeit oder Ausrüstung deiner Wahl zerstören.
 232|Klinge des Gefolgsmanns|*Ruf: Seher*¶Wenn diese Waffe zerstört wird, kannst du einen Verbündeten deiner Wahl zerstören.
 233|Rückkehr zu den Aldor|*Ruf: Aldor*¶Falls du eine andere Aldor-Karte kontrollierst: Bezahle (2), um diese Quest abzuschließen.¶*Belohnung:* Ziehe eine Karte.
 234|Rückkehr zu den Sehern|*Ruf: Seher*¶Falls du eine andere Seher-Karte kontrollierst, bezahle (2), um diese Quest abzuschließen.¶*Belohnung:* Ziehe eine Karte.
 235|Gegen die Illidari|Falls du eine Fähigkeit kontrollierst: Bezahle (2), um diese Quest abzuschließen.¶*Belohnung:* Ziehe eine Karte.
-236|Akamas Versprechen|*Treuer Held erforderlich*¶_(Du kannst diese Karte nicht in dein Deck legen, falls dein Held ein Verräter ist.)_ Bezahle (1) für jede Karte in deiner Hand, um diese Quest abzuschließen.¶*Belohnung:* Ziehe eine Karte.
+236|Akamas Versprechen|*Loyaler Held erforderlich*¶_(Du kannst diese Karte nicht in dein Deck legen, falls dein Held ein Verräter ist.)_ Bezahle (1) für jede Karte in deiner Hand, um diese Quest abzuschließen.¶*Belohnung:* Ziehe eine Karte.
 237|Bann der Illidari|Falls du eine Ausrüstung kontrollierst: Bezahle (2), um diese Quest abzuschließen.¶*Belohnung:* Ziehe eine Karte.
 238|Schlacht der Purpurwache|Bezahle (3) oder mehr, um diese Quest abzuschließen.¶*Belohnung:* Ziehe eine Karte für jede (3), die auf diese Weise bezahlt wurde.
 239|Die Litanei der Verdammnis|Bezahle (3), um diese Quest abzuschließen.¶*Belohnung:* Zeige die obersten zwei Karten deines Decks vor. Falls sie verschiedene Kartentypen haben, lege beide in deine Hand. Lege sonst beide unter dein Deck.

@@ -1,7 +1,7 @@
 // Deutsche Kartentexte, Set 57 (Aufbau wie cardlang_de.js; eintragen mit bin/cardlangadd.js)
 CARD_LANG.de.sets = CARD_LANG.de.sets || {};
 CARD_LANG.de.sets[57] = `
-1|Anaka das Bollwerk des Lichts|In deinem Zug: (4), drehe Anaka um >> Ein Held oder Verbündeter deiner Wahl, den du kontrollierst, ist in diesem Zug *Unverwundbar*. _(Er kann das Spiel nicht verlassen, nicht als Ziel gewählt werden und ihm kann kein Schaden zugefügt werden.)_
+1|Anaka das Bollwerk des Lichts|In deinem Zug: (4), drehe Anaka um >> Ein Held oder Verbündeter deiner Wahl, den du kontrollierst, ist in diesem Zug *Unbesiegbar*. _(Er kann das Spiel nicht verlassen, nicht als Ziel gewählt werden und ihm kann kein Schaden zugefügt werden.)_
 2|Barathex, Hand des Untodes|(6), drehe Barathex um >> Lege einen Verbündeten deiner Wahl aus einem gegnerischen Friedhof unter deiner Kontrolle ins Spiel. Falls du dies tust, hat dieser Verbündete außerdem *Wildheit*, „Dieser Verbündeter kann nur Helden angreifen.“ und „Am Ende des Zuges zerstöre diesen Verbündeten.“
 3|Hochmagus Olvek|(1), drehe Olvek um >> Bestimme „Fähigkeit“, „Verbündeten“ oder „Ausrüstung“ und zeige dann die oberste Karte deines Decks vor. Falls sie den gewählten Typ hat, lege sie in deine Hand.
 4|Janvaru der Donnersprecher|(4), drehe Janvaru um >> Bestimme eins: Janvaru fügt einem Helden deiner Wahl 4 Naturschaden zu; oder Janvaru heilt 4 Schaden von sich selbst.
@@ -203,7 +203,7 @@ CARD_LANG.de.sets[57] = `
 200|Gesichtsloser Auslauger|*Wutanfall* _(Sowie dieser Verbündete das Spiel betritt, kannst du die oberste Karte deines Decks vorzeigen.)_¶Wenn du auf diese Weise einen Verbündeten vorzeigst, hat dieser Verbündete in diesem Zug +2 ANG und *Wildheit*.
 201|Gesichtsloser Beobachter|Spiele diesen Verbündeten nur aus, falls du drei oder mehr Monster-Helden und/oder -Verbündete kontrollierst.
 202|Unterwerfer der Tiefe|*Unangreifbar* _(Dieser Verbündete kann nicht angegriffen werden.)_¶Dieser Verbündete hat +2 / +2, solange du einen anderen Erbarmungslosen kontrollierst.
-203|Gedankenbeuger Ghur'sha|Solange du einen oder mehr andere Monster-Helden und/oder -Verbündete kontrollierst, hat Ghur'sha *Wildheit*. Solange du zwei oder mehr andere Monster-Helden und/oder -Verbündete kontrollierst, hat Ghur'sha *Sturmangriff 4*. Solange du drei oder mehr andere Monster-Helden und/oder -Verbündete kontrollierst, hat Ghur'sha *Unverwundbar*.
+203|Gedankenbeuger Ghur'sha|Solange du einen oder mehr andere Monster-Helden und/oder -Verbündete kontrollierst, hat Ghur'sha *Wildheit*. Solange du zwei oder mehr andere Monster-Helden und/oder -Verbündete kontrollierst, hat Ghur'sha *Sturmangriff 4*. Solange du drei oder mehr andere Monster-Helden und/oder -Verbündete kontrollierst, hat Ghur'sha *Unbesiegbar*.
 204|Verzauberin der Idra'kess|{a}, zerstöre diesen und zwei andere Verbündete, die du kontrollierst >> Durchsuche deine Hand und/oder dein Deck nach einer Karte namens Ozumat und lege sie ins Spiel.
 205|Gebieterin des Idra'kess|Wenn dieser Verbündete angreift, fügt sie jedem Horde- und Allianz-Helden und -Verbündeten 1 Frostschaden zu.
 206|Lady Naz'jar|(3), erschöpfe zwei Naga-Helden und/oder -Verbündete, die du kontrollierst >> Naz'jar fügt einem Helden oder Verbündeten deiner Wahl 5 Frostschaden zu. Ein Charakter, dem auf diese Weise Schaden zugefügt wurde, kann in diesem Zug weder angreifen noch erschöpfen.
