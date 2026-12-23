@@ -270,6 +270,18 @@
 .ps-add { align-self: flex-start; flex: 0 0 auto; width: 44px; height: 44px; margin-top: calc(var(--bh) * .17 + var(--bh) / 2 - 22px); padding: 0; border: 1.5px dashed rgba(201, 168, 76, .55); border-radius: 50%;
     background: radial-gradient(circle, rgba(201, 168, 76, .14), transparent 70%); color: var(--gold); font: 300 26px/1 Georgia, serif; cursor: pointer;
     transition: transform .25s cubic-bezier(.34, 1.56, .64, 1), border-color .2s, color .2s, box-shadow .25s; }
+/* Teams nebeneinander: „+“ immer außen (Team A links, Team B rechts), nie zwischen Box und VS. Untereinander: „+“ hängt rechts an der Reihe, ohne sie aus der Mitte zu schieben */
+.ps[data-mode=team] .ps-board:not(.ps-stack) [data-key=A] .ps-add { order: -1; }
+.ps[data-mode=team] .ps-stack .ps-side-seats { position: relative; }
+.ps[data-mode=team] .ps-stack .ps-add { position: absolute; left: calc(100% + 6px); top: 0; }
+/* Handy hochkant: Teams immer untereinander, Plätze brechen um, „+“ steht als letzter in der Reihe */
+@media (max-width: 600px) {
+    .ps[data-mode=team] .ps-board .ps-sides { flex-direction: column; align-items: center; gap: 4px; }
+    .ps[data-mode=team] .ps-board .ps-side-seats { flex-wrap: wrap; }
+    .ps[data-mode=team] .ps-board .ps-seat { flex: 0 0 auto; width: 112px; min-width: 0; padding: 0 2px; }
+    .ps[data-mode=team] .ps-board:not(.ps-stack) [data-key=A] .ps-add { order: 0; }
+    .ps[data-mode=team] .ps-stack .ps-add { position: static; }
+}
 .ps-add:hover { transform: scale(1.15) rotate(90deg); border-color: #ffcf6b; color: #ffe2a0; box-shadow: 0 0 16px rgba(255, 190, 80, .45); }
 .ps-add:active { transform: scale(.92); }
 .ps-add.ps-new, .ps-side-seats > .ps-add { animation: psIn .35s both cubic-bezier(.2, .8, .3, 1); }

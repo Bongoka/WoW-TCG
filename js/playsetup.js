@@ -407,8 +407,8 @@ function psRenderLocal(board, h, R) {
                 boxH: h(() => openDeckOverview({ title: tr`Deck für Platz ${i + 1}`, random: true, current: x.d, pick: deck => { x.d = deck ? deck.id : ''; psSave(); psRefresh(); } })),
                 seg: [['human', tr('Spieler')], ['cpu', 'CPU'], ...(psTeamOn(i % 2).length > 1 ? [['off', tr('Aus')]] : [])].map(([v, label]) => ({ label, on: x.c === v, h: h(() => { x.c = v; psSave(); psRefresh(); }) })) };
         };
-        // Teams = die beiden Seiten um das VS; „+“ nimmt einen Platz dazu (als CPU), „Aus“ nimmt ihn weg. Ab 4 auf einer Seite stehen die Teams untereinander
-        const on = [psTeamOn(0), psTeamOn(1)], big = Math.max(on[0].length, on[1].length), stack = big > 3;
+        // Teams = die beiden Seiten um das VS; „+“ nimmt einen Platz dazu (als CPU), „Aus“ nimmt ihn weg. Ab 4 auf einer Seite stehen die Teams untereinander, hochkant schon ab 5 Plätzen (sonst passen die „+“ nicht mehr daneben)
+        const on = [psTeamOn(0), psTeamOn(1)], big = Math.max(on[0].length, on[1].length), stack = big > 3 || on[0].length + on[1].length > 4 && innerWidth <= 860 && innerHeight > innerWidth;
         const add = k => { const f = s.findIndex((x, i) => i % 2 === k && x.c === 'off'); return f < 0 ? '' : psAddBtn(h(() => { s[f].c = 'cpu'; psSave(); psRefresh(); }), 'add' + k); };
         psSetN(board, (stack ? big : on[0].length + on[1].length) + 0.85); board.classList.toggle('ps-stack', stack);
         psMorph(board, psBoard([{ key: 'A', seats: on[0].map(seat), add: add(0) }, { key: 'B', seats: on[1].map(seat), add: add(1) }]));
