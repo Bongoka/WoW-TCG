@@ -8,7 +8,7 @@
 // Karte (reines JSON): style, type, frame, view ('' | 'ea' | 'back'), name, cost, atk, atkType, hp, armor, strike, cap, classes, side (Banner),
 //   sub/tag (Typzeile links/rechts), sub2/tag2 (zweite Zeile bei Helden), text/textB (Vorder-/Rückseite), flavor, set, num, max, block, rarity,
 //   base/tpl/kw/play (Kopie einer Originalkarte: ID, unveränderte Vorlage, Schlüsselwörter, Kennung im Spiel – customcards.js),
-//   artist, copy, lang, rail, instant, basic (Schild der neuen Karten), word (eigenes Typwort), art { id | src, crop, x, y, z, full }
+//   artist, copy, lang, rail, instant, basic (Schild der neuen Karten), word (eigenes Typwort), art { id | src, crop, x, y, z, rot, flip, flipV, hue, sat, bri, con, warm, vig, full }
 // ============================================================================
 const FORGE_DRAFT = 'wow_tcg_forge_last';
 const CF = { el: null, c: null, undo: [], redo: [], snap: '', imgs: new Map(), db: null, paintT: 0, saveT: 0, pop: null, list: [] };
@@ -96,7 +96,7 @@ function cfMark() {
 }
 function cfStep(from, to) {
     if (CF.edit) cfEditEnd(); cfMark(); if (!from.length) return;
-    to.push(CF.snap); CF.snap = from.pop(); CF.c = JSON.parse(CF.snap); cfPopClose(); cfSync(); cfPaint(); cfUndoBtns(); clearTimeout(CF.saveT); CF.saveT = setTimeout(cfSave, 900);
+    to.push(CF.snap); CF.snap = from.pop(); CF.c = JSON.parse(CF.snap); if (CF.pop && CF.pop.k !== 'adj') cfPopClose(); cfSync(); cfPaint(); cfUndoBtns(); clearTimeout(CF.saveT); CF.saveT = setTimeout(cfSave, 900);
 }
 function cfUndoBtns() { cfQ('[data-a=undo]').disabled = !CF.undo.length; cfQ('[data-a=redo]').disabled = !CF.redo.length; }
 function cfUse(c) {
@@ -148,7 +148,7 @@ function cfBuild() {
         <section class="cf-stage">
             <div class="cf-tilt"><canvas class="cf-canvas" width="750" height="1050"></canvas><div class="cf-hots"></div><div class="cf-drop"><b></b><i></i></div><div class="cf-gloss"></div><div class="cf-warn" hidden>⚠</div><div class="cf-edit"></div></div>
             <div class="cf-under"><div class="cf-seg" data-seg="view"></div>
-                <div class="cf-artbar"><button class="cf-b" data-a="pick">${tr('Bild wählen')}</button><input type="range" class="cf-zoom" min="100" max="400" value="100" title="${tr('Bild vergrößern')}"><button class="cf-ic small" data-a="recentre" title="${tr('Bild zurücksetzen')}">⟲</button></div></div>
+                <div class="cf-artbar"><button class="cf-b" data-a="pick">${tr('Bild wählen')}</button><button class="cf-b cf-adjb" data-a="adj" title="${tr('Bild drehen, spiegeln und Farben ändern')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h10M17 7h4M3 17h4M11 17h10"/><circle cx="15" cy="7" r="2.200"/><circle cx="9" cy="17" r="2.200"/></svg><span>${tr('Anpassen')}</span></button><input type="range" class="cf-rng cf-zoom" min="100" max="400" value="100" title="${tr('Bild vergrößern')}"><button class="cf-ic small" data-a="recentre" title="${tr('Bild zurücksetzen')}">⟲</button></div></div>
         </section>
         <section class="cf-text">
             <div class="cf-g cf-play"></div>
@@ -167,11 +167,11 @@ function cfWire() {
     el.addEventListener('click', e => {
         const seg = e.target.closest('.cf-seg button'); if (seg) { cfSeg(seg.parentElement.dataset.seg, seg.dataset.v); return; }
         const b = e.target.closest('[data-a]'); if (b && !b.disabled) { cfAction(b.dataset.a, b); return; }
-        if (CF.pop && !e.target.closest('.cf-pop, .cf-hot')) cfPopClose();
+        if (CF.pop && !e.target.closest(CF.pop.k === 'adj' ? '.cf-pop, .cf-stage' : '.cf-pop, .cf-hot')) cfPopClose();   // beim Bildanpassen lässt sich das Bild weiter ziehen
     });
     el.addEventListener('change', e => { if (e.target.dataset.bl !== undefined) { cfClick(); cfbChange(e.target); } });
     el.addEventListener('input', e => {
-        if (e.target.dataset.bl !== undefined) return; const k = e.target.dataset.k; if (!k) { if (e.target.classList.contains('cf-zoom')) cfZoom(e.target.value / 100); return; }
+        if (e.target.dataset.bl !== undefined) return; const k = e.target.dataset.k; if (!k) { if (e.target.classList.contains('cf-zoom')) cfZoom(e.target.value / 100); else if (e.target.dataset.adj) cfAdjSet(e.target); return; }
         cfSet({ [k]: e.target.value }, { keep: true, quiet: true }); if (k === 'set') cfSyncSet(); cfPlaySync();   // Felder im Set-Fenster
     });
     // Klick neben das Feld beendet das Schreiben auf der Karte
@@ -220,8 +220,8 @@ function cfStage() {
             moved = true; st.classList.add('grab');
             // Weg in Karteneinheiten → Anteil des Überstands (−1 … 1)
             const k = CFD.W / st.getBoundingClientRect().width, cr = cfArtOf(CF.c).crop, i = CF.artImg, iw = (i.naturalWidth || i.width) * (cr ? cr[2] : 1), ih = (i.naturalHeight || i.height) * (cr ? cr[3] : 1);
-            const [, , w, h] = CFD.artBox(CF.c), [, , dw, dh] = CFD.artRect(cfView(CF.c), iw, ih), f = (d, over) => over > 1 ? -2 * d * k / over : 0, lim = v => Math.max(-1, Math.min(1, v));
-            cfArtSet({ x: lim(start.ax + f(dx, dw - w)), y: lim(start.ay + f(dy, dh - h)) }, { keep: true, quiet: true }); return;
+            const { r, ow, oh } = CFD.artFit(cfView(CF.c), iw, ih), co = Math.cos(r), si = Math.sin(r), f = (d, over) => over > 1 ? -2 * d * k / over : 0, lim = v => Math.max(-1, Math.min(1, v));
+            cfArtSet({ x: lim(start.ax + f(dx * co + dy * si, ow)), y: lim(start.ay + f(dy * co - dx * si, oh)) }, { keep: true, quiet: true }); return;
         }
         if (calm || e.pointerType !== 'mouse' || CF.pop || CF.edit) { st.style.transform = ''; return; }
         if (e.target.closest('.cf-hot.num')) return;                                           // Karte neigt sich leicht zur Maus
@@ -250,7 +250,10 @@ function cfAction(a, b) {
         close: cfClose, undo: () => cfStep(CF.undo, CF.redo), redo: () => cfStep(CF.redo, CF.undo),
         new: () => { cfSave(); const c = CF.c; cfUse({ ...cfBlank(), style: c.style, type: c.type, frame: c.frame, lang: c.lang, ...CF_START[c.type], rail: c.rail, set: c.set, max: c.max, block: c.block, artist: c.artist, copy: c.copy, num: /^\d+$/.test(c.num) ? String(+c.num + 1) : '' }); setTimeout(() => cfEdit('name'), 80); }, reset: cfReset,
         tpl: () => cfOver('tpl'), mine: () => cfSave().then(() => cfOver('mine')), 'over-close': cfOverClose, import: () => cfQ('.cf-json').click(),
-        pick: () => cfQ('.cf-file').click(), recentre: () => { if (CF.c.art) cfArtSet({ x: 0, y: 0, z: 1 }); },
+        pick: () => cfQ('.cf-file').click(), recentre: () => { if (CF.c.art) cfArtSet({ x: 0, y: 0, z: 1, flip: false, flipV: false, ...Object.fromEntries(Object.keys(CB.ART).map(k => [k, 0])) }); },
+        // Spiegeln kippt genau das, was gerade zu sehen ist: Drehung und Lage gehen mit
+        adj: () => cfPopAdj(), adj0: () => cfArtSet({ [b.dataset.v]: 0 }), turn: () => cfArtSet({ rot: cfDeg((cfArtOf(CF.c).rot || 0) + +b.dataset.d) }),
+        flip: () => { const a = cfArtOf(CF.c), v = b.dataset.v === 'v'; cfArtSet({ rot: cfDeg(-(a.rot || 0)), ...(v ? { flipV: !a.flipV, y: -(a.y || 0) } : { flip: !a.flip, x: -(a.x || 0) }) }); },
         png: () => cfPng(), more: () => cfPopMenu(b, [[tr('Bild kopieren'), cfCopy], ...(CF.c.type === 'hero' ? [[tr('Beide Seiten als Bild'), () => cfPng(true)]] : []), [tr('Als Datei zum Weitergeben'), cfExport], [tr('Datei öffnen'), () => cfQ('.cf-json').click()]]),
         type: () => { if (b.dataset.v !== CF.c.type) cfSet({ type: b.dataset.v, view: '', word: '', ...CF_START[b.dataset.v] }); }, frame: () => cfSet({ frame: b.dataset.v }),
         cls: () => { const n = b.dataset.v, one = ['hero'].includes(CF.c.type), L = CF.c.classes; cfSet({ classes: L.includes(n) ? L.filter(x => x !== n) : one && L.length > 1 ? [L[1], n] : [...L, n] }); },
@@ -287,7 +290,7 @@ function cfSync() {
     V.hidden = !views.length; V.innerHTML = views.map(([v, n]) => `<button data-v="${v}" class="${v === c.view ? 'on' : ''}">${n}</button>`).join('');
     cfSyncSet(); cfPlaySync();
     const z = cfQ('.cf-zoom'), a = cfArtOf(c); z.disabled = cfQ('[data-a=recentre]').disabled = !a; z.value = a ? (a.z || 1) * 100 : 100; z.style.setProperty('--p', a ? ((a.z || 1) - 1) / 3 * 100 + '%' : '0%');
-    cfQ('[data-a=pick]').textContent = a ? tr('Anderes Bild') : tr('Bild wählen');
+    cfQ('[data-a=pick]').textContent = a ? tr('Anderes Bild') : tr('Bild wählen'); cfAdjSync();
 }
 function cfSyncSet() {
     if (!CF.pop || CF.pop.k !== 'set') return;
@@ -489,6 +492,34 @@ function cfPopSyms(b) {
     const cls = CF.c.style === 'ud' ? CFD.CLASSES : CFD.CLASSES_NEW, F = [['alliance', tr('Allianz')], ['horde', tr('Horde')], ['both', tr('Beide')], ['monster', tr('Monster')], ['scourge', tr('Geißel')], ['health', tr('Leben')], ['armor', tr('Rüstung')]];
     cfPopAt(b.getBoundingClientRect(), `<div class="cf-syms">${CFD.DAMAGE.map(d => cfSymBtn(CFD.low(d), cfDmgName(d))).join('')}${F.map(([k, n]) => cfSymBtn(k, n)).join('')}${cls.map(n => cfSymBtn(CFD.low(n), cfClassName(n))).join('')}${[4, 5, 6, 7, 8, 9, 10].map(n => cfSymBtn(String(n), tr('Kosten (Zahl oder X)'))).join('')}</div>`, 'syms');
     cfQ('.cf-pop').onmousedown = e => { if (CF.pop && CF.pop.k === 'syms') e.preventDefault(); };
+}
+// Bild anpassen: drehen, spiegeln, Farben. Steht neben der Karte (hochkant darunter), damit man das Bild dabei sieht
+const cfDeg = v => { v = ((v + 180) % 360 + 360) % 360 - 180; return v === -180 ? 180 : v; };
+const CF_ADJ = { rot: () => tr('Drehung'), hue: () => tr('Farbton'), sat: () => tr('Sättigung'), bri: () => tr('Helligkeit'), con: () => tr('Kontrast'), warm: () => tr('Wärme'), vig: () => tr('Dunkler Rand') };
+function cfPopAdj() {
+    if (CF.pop && CF.pop.k === 'adj') return cfPopClose(); if (!CF.c.art) return;
+    const ib = (a, d, t, s) => `<button class="cf-ic" data-a="${a}" ${d} title="${t}">${s}</button>`;
+    const html = `<div class="cf-adj"><div class="cf-adjtop">${ib('turn', 'data-d="-90"', tr('Nach links drehen'), '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6"/><path d="M4.600 10A8.200 8.200 0 1 1 4 14"/></svg>')}${ib('turn', 'data-d="90"', tr('Nach rechts drehen'), '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4v6h-6"/><path d="M19.400 10A8.200 8.200 0 1 0 20 14"/></svg>')}<span class="cf-sp"></span>${ib('flip', 'data-v="h"', tr('Waagerecht spiegeln'), '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18" stroke-dasharray="2.500 2.500"/><path d="M9 7v10H3zM15 7v10h6z"/></svg>')}${ib('flip', 'data-v="v"', tr('Senkrecht spiegeln'), '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18" stroke-dasharray="2.500 2.500"/><path d="M7 9h10V3zM7 15h10v6z"/></svg>')}</div>`
+        + Object.keys(CF_ADJ).map(k => `<label><span>${CF_ADJ[k]()}</span><input type="range" class="cf-rng" data-adj="${k}" min="${CB.ART[k][0]}" max="${CB.ART[k][1]}" step="1"></label><button data-a="adj0" data-v="${k}" title="${tr('Regler zurücksetzen')}"></button>`).join('') + '</div>';
+    if (matchMedia('(max-aspect-ratio: 1/1)').matches) cfQ('.cf-main').scrollTop = 0;
+    cfPopAt(cfQ('.cf-adjb').getBoundingClientRect(), html, 'adj'); cfAdjSync();
+    const p = cfQ('.cf-pop'), t = cfQ('.cf-tilt').getBoundingClientRect(), w = p.offsetWidth, h = p.offsetHeight;
+    if (innerWidth - t.right > w + 24) { p.style.left = t.right + 14 + 'px'; p.style.top = Math.max(10, Math.min(innerHeight - h - 10, t.bottom - h)) + 'px'; }
+    else p.style.top = Math.max(10, innerHeight - h - 8) + 'px';
+}
+// Beim Ziehen rasten Drehung bei jedem rechten Winkel und die übrigen Regler bei 0 ein; mit den Pfeiltasten geht jeder Wert
+function cfAdjSet(i) {
+    const k = i.dataset.adj, by = k === 'rot' ? 90 : 1000; let v = +i.value; if (i.matches(':active') && Math.abs(v - Math.round(v / by) * by) <= 2) v = Math.round(v / by) * by;
+    cfArtSet({ [k]: v }, { keep: true, quiet: true }); cfAdjSync();
+}
+function cfAdjSync() {
+    const a = cfArtOf(CF.c), b = cfQ('.cf-adjb'); b.disabled = !a; b.classList.toggle('on', !!a && Object.keys(CB.artFx(a)).length > 0);
+    if (!CF.pop || CF.pop.k !== 'adj') return; if (!a) return cfPopClose();
+    cfAll('.cf-pop [data-adj]').forEach(i => {
+        const k = i.dataset.adj, v = a[k] || 0, [lo, hi] = CB.ART[k], p = n => (n - lo) / (hi - lo) * 100 + '%'; i.value = v; i.style.setProperty('--a', p(Math.min(0, v))); i.style.setProperty('--p', p(Math.max(0, v)));
+        const n = i.parentElement.nextElementSibling; n.textContent = (v > 0 && lo ? '+' : v < 0 ? '−' : '') + Math.abs(v) + (k === 'rot' || k === 'hue' ? '°' : ''); n.classList.toggle('on', !!v);
+    });
+    cfQ('.cf-pop [data-v=h]').classList.toggle('on', !!a.flip); cfQ('.cf-pop [data-a=flip][data-v=v]').classList.toggle('on', !!a.flipV);
 }
 // Set, Nummer und Seltenheit: alles, was unten auf der Karte in einer Zeile steht
 function cfPopSet(b) {
@@ -723,7 +754,7 @@ async function cfImport(file) {
         c.classes = (Array.isArray(src.classes) ? src.classes : []).filter(n => CFD.CLASSES_NEW.includes(n));
         const num = (v, lo, hi, f) => typeof v === 'number' && isFinite(v) ? Math.max(lo, Math.min(hi, v)) : f;
         const art = async (a, n) => {
-            if (!a || typeof a !== 'object') return null; const p = { x: num(a.x, -1, 1, 0), y: num(a.y, -1, 1, 0), z: num(a.z, 1, 4, 1) };
+            if (!a || typeof a !== 'object') return null; const p = { x: num(a.x, -1, 1, 0), y: num(a.y, -1, 1, 0), z: num(a.z, 1, 4, 1), ...CB.artFx(a) };
             if (typeof a.data === 'string' && /^data:image\/(webp|png|jpeg);base64,/.test(a.data)) { const id = 'a' + b.id + n, blob = await (await fetch(a.data)).blob(); await cfTx('art', 'readwrite', s => s.put(blob, id)); return { id, ...p }; }
             if (typeof a.src === 'string' && /^cards\/[^:\\]+\.webp(\?v=\d+)?$/.test(a.src) && !a.src.includes('..')) return { src: a.src, ...(Array.isArray(a.crop) && a.crop.length === 4 && a.crop.every(v => num(v, 0, 1, -1) === v) ? { crop: a.crop } : {}), ...p };
             return null;

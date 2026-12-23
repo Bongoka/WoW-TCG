@@ -121,10 +121,10 @@
 .cf-stage.dragging .cf-tilt::after { content: ''; position: absolute; inset: -6px; border-radius: inherit; box-shadow: 0 0 0 3px #ffd77a, 0 0 46px rgba(255, 190, 80, .7); pointer-events: none; }
 .cf-under { position: relative; display: flex; align-items: center; justify-content: center; gap: 14px; width: 100%; } .cf-under .cf-seg { flex: none; }
 .cf-artbar { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.cf-zoom { -webkit-appearance: none; appearance: none; width: clamp(70px, 8vw, 130px); min-width: 50px; height: 34px; margin: 0; background: transparent; cursor: pointer; --p: 0%; } .cf-zoom:disabled { opacity: .3; }
-.cf-zoom::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, #d8b45a var(--p), rgba(255, 255, 255, .16) var(--p)); }
-.cf-zoom::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -7px; border-radius: 50%; border: 0; background: radial-gradient(circle at 35% 30%, #fff1c9, #c99b3f); box-shadow: 0 2px 6px #000; }
-.cf-zoom::-moz-range-track { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .16); } .cf-zoom::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 50%; background: #dcb65f; }
+.cf-rng { -webkit-appearance: none; appearance: none; width: clamp(70px, 8vw, 130px); min-width: 50px; height: 34px; margin: 0; background: transparent; cursor: pointer; --p: 0%; } .cf-rng:disabled { opacity: .3; }
+.cf-rng::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--tr, linear-gradient(90deg, rgba(255, 255, 255, .16) var(--a, 0%), #d8b45a var(--a, 0%) var(--p), rgba(255, 255, 255, .16) var(--p))); }
+.cf-rng::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -7px; border-radius: 50%; border: 0; background: radial-gradient(circle at 35% 30%, #fff1c9, #c99b3f); box-shadow: 0 2px 6px #000; }
+.cf-rng::-moz-range-track { height: 6px; border-radius: 3px; background: var(--tr, rgba(255, 255, 255, .16)); } .cf-rng::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 50%; background: #dcb65f; }
 
 /* Textfelder */
 .cf-f { display: block; min-width: 0; flex: 1; } .cf-f > span { display: block; margin: 0 0 3px 2px; font-size: 12.5px; color: #b39b70; }
@@ -146,6 +146,13 @@
 .cf-menu { display: flex; flex-direction: column; margin: -6px -8px; } .cf-menu button { padding: 10px 14px; border: 0; border-radius: 9px; background: none; color: #ecd9ad; font-size: 14px; font-weight: normal; text-align: left; cursor: pointer; } .cf-menu button:hover { background: rgba(255, 214, 140, .14); }
 .cf-syms { display: grid; grid-template-columns: repeat(9, 38px); gap: 2px; } .cf-syms img { height: 27px; }
 .cf-sets { display: grid; grid-template-columns: repeat(6, 56px); gap: 5px; } .cf-sets button { height: 42px; padding: 0; border: 0; border-radius: 8px; background: rgba(214, 178, 92, .82); cursor: pointer; } .cf-sets button:hover { background: #f0cf7c; }
+/* Bild anpassen */
+.cf-b:disabled { opacity: .3; cursor: default; } .cf-adjb svg { display: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; vertical-align: middle; } .cf-adjb.on { color: #ffd98a; background: rgba(255, 190, 90, .24); }
+.cf-adj { display: grid; grid-template-columns: 1fr 48px; align-items: center; gap: 2px 8px; width: min(310px, calc(100vw - 48px)); }
+.cf-adjtop { grid-column: 1 / -1; display: flex; gap: 6px; margin-bottom: 4px; } .cf-adjtop svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; } .cf-adjtop .on { background: rgba(255, 190, 90, .24); color: #ffe6ae; }
+.cf-adj label { display: grid; grid-template-columns: 92px 1fr; align-items: center; color: #cdb98c; font-size: 14px; } .cf-adj .cf-rng { width: 100%; }
+.cf-adj [data-a=adj0] { min-height: 30px; padding: 0; border: 0; border-radius: 8px; background: none; color: #8f7d59; font: 13px Arial, sans-serif; text-align: right; pointer-events: none; } .cf-adj [data-a=adj0].on { color: #ffe6ae; pointer-events: auto; cursor: pointer; } .cf-adj [data-a=adj0].on:hover { text-decoration: line-through; }
+.cf-rng[data-adj=hue] { --tr: linear-gradient(90deg, #3cc, #36c, #a3c, #c33, #ca3, #3b4, #3cc); } .cf-rng[data-adj=warm] { --tr: linear-gradient(90deg, #4a8fe0, #8b8478, #f0923a); } .cf-rng[data-adj=sat] { --tr: linear-gradient(90deg, #888, #a8765c, #f0502a); }
 
 /* Vorlagen und Meine Karten */
 .cf-over { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; background: rgba(13, 8, 5, .975); opacity: 0; transition: opacity .2s; } .cf-over.in { opacity: 1; }
@@ -180,7 +187,7 @@
 @media (max-height: 560px) { .cf-head { padding: 4px 12px 2px; } .cf-head h1 { font-size: 18px; } .cf-b { min-height: 30px; padding: 4px 12px; } .cf-ic { width: 32px; height: 32px; } }
 /* Handy im Querformat: Karte so groß wie möglich, Bedienung kleiner und immer im Bild */
 @media (max-height: 560px) and (min-aspect-ratio: 1/1) {
-    .cf-stage { --cw: calc((100dvh - 98px) * .714); width: max(var(--cw), 226px); gap: 6px; } .cf-under { flex-wrap: nowrap; gap: 4px; } .cf-under .cf-seg button { min-height: 28px; padding: 2px 9px; font-size: 12px; } .cf-artbar { gap: 2px; } .cf-artbar .cf-b { padding: 4px 9px; font-size: 12px; } .cf-zoom, .cf-artbar [data-a=recentre] { display: none; }
+    .cf-stage { --cw: calc((100dvh - 98px) * .714); width: max(var(--cw), 262px); gap: 6px; } .cf-adjb svg { display: inline; } .cf-adjb span { display: none; } .cf-under { flex-wrap: nowrap; gap: 4px; } .cf-under .cf-seg button { min-height: 28px; padding: 2px 7px; font-size: 12px; } .cf-artbar { gap: 2px; } .cf-artbar .cf-b { padding: 4px 9px; font-size: 12px; } .cf-zoom, .cf-artbar [data-a=recentre] { display: none; }
     .cf-hot.num { width: calc(var(--d) + 48px); } .cf-hot.num > button { width: 26px; height: 26px; margin-top: -13px; font-size: 18px; line-height: 24px; }
     .cf-ext.up:not(.right) { left: 4px; } .cf-bar { left: 0; padding: 2px 6px; transform: none; } .cf-bar button { min-width: 28px; }
 }

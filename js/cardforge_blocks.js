@@ -237,7 +237,7 @@ function cfbState(c) {
     if (T === 'Ability' && !def.lines.length) return { why: tr('Eine Fähigkeit braucht mindestens einen Effekt.') };
     if (bad.length) return { why: tr`Bitte eine Zahl einstellen: ${bad.join(', ')}` };
     if (re) { def.re = re.id; if (idt) def.idt = true; if (keep('frame') && keep('side')) def.factions = re.allowedFactions || []; if (keep('classes')) def.classes = re.allowedClasses || []; }
-    const a = c.art; def.look = { style: c.style, frame: c.frame, side: c.side, sub: c.sub, tag: c.tag, word: c.word, flavor: c.flavor, set: c.set, num: c.num, max: c.max, block: c.block, artist: c.artist, copy: c.copy, rarity: c.rarity, lang: c.lang, rail: c.rail, basic: c.basic, art: a ? { id: a.id, src: a.src, crop: a.crop, x: a.x, y: a.y, z: a.z } : null, ...(re && name !== re.name ? { nm: name } : {}) };
+    const a = c.art; def.look = { style: c.style, frame: c.frame, side: c.side, sub: c.sub, tag: c.tag, word: c.word, flavor: c.flavor, set: c.set, num: c.num, max: c.max, block: c.block, artist: c.artist, copy: c.copy, rarity: c.rarity, lang: c.lang, rail: c.rail, basic: c.basic, art: a ? { id: a.id, src: a.src, crop: a.crop, x: a.x, y: a.y, z: a.z, ...CB.artFx(a) } : null, ...(re && name !== re.name ? { nm: name } : {}) };
     const id = CU.define(def); return id ? { id } : { why: tr('Diese Karte lässt sich so nicht bauen.') };
 }
 // Beschreibung → Karte der Schmiede (Kartenbild im Spiel)

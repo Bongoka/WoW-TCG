@@ -4769,6 +4769,8 @@ function runRuleTests() {
         assert(CARDS[c1].text === 'Choose one: Draw two cards; or destroy target ally.', CARDS[c1].text); for (const m of [0, 1]) { const s = fresh(), a = put(s, 2, 192); res(s, 1, 5); const h = P(s, 1).hand.length, i = hand(s, 1, c1); assert(act(s, { type: 'PLAY_CARD', handIdx: i, mode: m, ...(m ? { targets: [[a.uid]] } : {}) }, 1), 'Wahl nicht spielbar'); autoResolve(s); assert(m ? !P(s, 2).allies.length : P(s, 1).hand.length === h + 2 && P(s, 2).allies.length === 1, 'Eins von beiden ' + m); }
         assert(CB.clean({ name: 'Halt', type: 'Ability', lines: [{ t: 'play', e: [{ e: 'interrupt' }] }] }).instant && !CB.cleanLines([{ t: 'aura', e: [{ e: 'atBoth', n: 2 }] }], 'Ability').length, 'Unterbrechen nur sofort, Träger-Wirkung nur mit Anlegen');
         assert(CB.cleanLine({ t: 'power', x: 'hero', e: [{ e: 'draw', n: 1 }] }, 'Weapon').cost === 0, 'Kosten verändert');
+        // Bildbearbeitung (artFx): Grenzen gelten, Unverändertes ändert die Kennung nicht
+        const la = a => CB.clean({ name: 'Bild', type: 'Ally', look: { art: { id: 'abc', x: 0, y: 0, z: 1, ...a } } }).look.art; assert(JSON.stringify(la({ rot: 0, hue: 0, flip: false })) === JSON.stringify(la({})), 'Bildwerte 0 ändern die Kennung'); { const x = la({ rot: 999, hue: -30, flip: true, sat: 'x' }); assert(x.rot === 180 && x.hue === -30 && x.flip === true && !('sat' in x), 'Bildwerte: ' + JSON.stringify(x)); }
         const pk = CU.pack({ cards: [mage, 17] }); assert(pk.defs[mage] && Object.keys(CARDS).every(k => +k < CU.BASE || !(+k)), 'Deck ohne Beschreibung');
     });
     // ---------------------------------------------------------------- Naxxramas (raid_naxx.js)

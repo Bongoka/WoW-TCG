@@ -440,11 +440,44 @@ const CFD = (() => {
         return { w: s.w, src: symUrl.get(id) };
     }
 
-    // Artwork: füllt sein Fenster, verschiebbar (x, y von −1 bis 1) und zoombar (z ab 1)
+    // Artwork: füllt sein Fenster, verschiebbar (x, y von −1 bis 1), zoombar (z ab 1), drehbar (rot in Grad) und spiegelbar (flip, flipV)
     const artBox = c => isBack(c) || isEA(c) ? [30, 30, 690, 990] : c.style === 'ud' ? [30, 87, 690, 585] : [30, 92, 690, 580];
-    function artRect(c, iw, ih) {
-        const [x, y, w, h] = artBox(c), a = c.art || {}, k = Math.max(w / iw, h / ih) * (a.z || 1), dw = iw * k, dh = ih * k;
-        return [x + (w - dw) / 2 * (1 + (a.x || 0)), y + (h - dh) / 2 * (1 + (a.y || 0)), dw, dh];
+    // Gedreht wird um die Mitte des Fensters; das Bild wächst dabei so weit mit, dass nie eine leere Ecke bleibt.
+    // ow, oh = Überstand entlang der Bildachsen, um so viel lässt es sich verschieben
+    function artFit(c, iw, ih) {
+        const [x, y, w, h] = artBox(c), a = c.art || {}, r = (a.rot || 0) * Math.PI / 180, co = Math.abs(Math.cos(r)), si = Math.abs(Math.sin(r)), bw = w * co + h * si, bh = w * si + h * co;
+        const k = Math.max(bw / iw, bh / ih) * (a.z || 1) * (r ? 1.003 : 1), dw = iw * k, dh = ih * k, ow = dw - bw, oh = dh - bh;
+        return { r, dw, dh, ow, oh, cx: x + w / 2, cy: y + h / 2, ox: -ow / 2 * (a.x || 0), oy: -oh / 2 * (a.y || 0) };
+    }
+    // Farbregler als eine Farbmatrix: Farbton, Sättigung, Wärme, Helligkeit, Kontrast (selbst gerechnet, ctx.filter fehlt in Safari)
+    function artMatrix(a) {
+        if (!['hue', 'sat', 'bri', 'con', 'warm'].some(k => a[k])) return null;
+        const L = [.2126, .7152, .0722], mul = (A, B) => A.map(r => [0, 1, 2].map(j => r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j]));
+        const t = (a.hue || 0) * Math.PI / 180, co = Math.cos(t), si = Math.sin(t), s = 1 + (a.sat || 0) / 100, w = (a.warm || 0) / 100, b = 1 + (a.bri || 0) / 100 * .6, n = a.con || 0, k = 1 + n / 100 * (n > 0 ? 1 : .7);
+        const HUE = [[-.213, -.715, .928], [.143, .140, -.283], [-.787, .715, .072]], gray = [.213, .715, .072];
+        const H = [0, 1, 2].map(i => [0, 1, 2].map(j => gray[j] + co * ((i === j) - gray[j]) + si * HUE[i][j])), S = [0, 1, 2].map(i => [0, 1, 2].map(j => L[j] * (1 - s) + (i === j ? s : 0)));
+        const gain = [1 + .2 * w, 1 + .03 * w, 1 - .26 * w].map(v => v * b * k);
+        return { m: mul(S, H).map((r, i) => r.map(v => v * gain[i])), o: 127.5 * (1 - k) };
+    }
+    let artCv = null;
+    function drawArt(img, q, c, scale) {
+        const a = c.art || {}, f = artFit(c, q[2], q[3]), M = artMatrix(a), [x, y, w, h] = artBox(c);
+        const put = t => { t.save(); t.translate(f.cx, f.cy); t.rotate(f.r); t.translate(f.ox, f.oy); t.scale(a.flip ? -1 : 1, a.flipV ? -1 : 1); t.drawImage(img, ...q, -f.dw / 2, -f.dh / 2, f.dw, f.dh); t.restore(); };
+        if (!M) put(g);
+        else {
+            artCv = artCv || document.createElement('canvas'); const cw = artCv.width = Math.ceil(w * scale), ch = artCv.height = Math.ceil(h * scale), t = artCv.getContext('2d', { willReadFrequently: true });
+            t.imageSmoothingQuality = 'high'; t.setTransform(scale, 0, 0, scale, -x * scale, -y * scale); put(t);
+            try {
+                const D = t.getImageData(0, 0, cw, ch), d = D.data, [[a0, a1, a2], [b0, b1, b2], [c0, c1, c2]] = M.m, o = M.o;
+                for (let i = 0; i < d.length; i += 4) { const R = d[i], G = d[i + 1], B = d[i + 2]; d[i] = a0 * R + a1 * G + a2 * B + o; d[i + 1] = b0 * R + b1 * G + b2 * B + o; d[i + 2] = c0 * R + c1 * G + c2 * B + o; }
+                t.putImageData(D, 0, 0);
+            } catch (e) {}                                                          // index.html direkt geöffnet: Bildpunkte gesperrt, Farben bleiben wie sie sind
+            g.drawImage(artCv, x, y, cw / scale, ch / scale);
+        }
+        if (a.vig) {                                                                // dunkler Rand
+            const R = Math.hypot(w, h) / 2, v = g.createRadialGradient(f.cx, f.cy, R * .38, f.cx, f.cy, R * .98); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, `rgba(0,0,0,${a.vig / 100 * .95})`);
+            g.fillStyle = v; g.fillRect(x, y, w, h);
+        }
     }
     const round = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
 
@@ -475,7 +508,7 @@ const CFD = (() => {
         g.save(); g.beginPath(); g.rect(ax, ay, aw, ah); g.clip();
         if (img && (img.naturalWidth || img.width)) {
             const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, q = cr ? [cr[0] * iw, cr[1] * ih, cr[2] * iw, cr[3] * ih] : [0, 0, iw, ih];
-            g.drawImage(img, ...q, ...artRect(c, q[2], q[3]));
+            drawArt(img, q, c, k);
         } else {                                                                    // noch kein Bild: ruhiger, warmer Verlauf
             const gr = g.createRadialGradient(375, ay + ah * .42, 20, 375, ay + ah * .45, aw * .8); gr.addColorStop(0, '#5a4022'); gr.addColorStop(.55, '#2a1c10'); gr.addColorStop(1, '#0f0a06');
             g.fillStyle = gr; g.fillRect(ax, ay, aw, ah);
@@ -487,7 +520,7 @@ const CFD = (() => {
         return canvas;
     }
     return {
-        W, H, CLASSES, CLASSES_NEW, DAMAGE, RARITY, SETS, FRAMES, EA, autoBold, spots, symSrc, textBox: () => box, RAILS, TYPES, FONT, WORDS, low, fix, two, isBack, isEA, frameFile, artBox, artRect, typeText, typeWord, setKey, railClasses, needs, symbol, load,
+        W, H, CLASSES, CLASSES_NEW, DAMAGE, RARITY, SETS, FRAMES, EA, autoBold, spots, symSrc, textBox: () => box, RAILS, TYPES, FONT, WORDS, low, fix, two, isBack, isEA, frameFile, artBox, artFit, typeText, typeWord, setKey, railClasses, needs, symbol, load,
         // nacheinander zeichnen (gemeinsamer Zeichenkontext)
         draw: (canvas, c, o = {}) => queue = queue.catch(() => {}).then(() => paint(canvas, c, o)),
         preload: () => loadFonts(),

@@ -50,7 +50,12 @@ if (!isMainThread) {
     if (!D.FRAMES[style][type].includes(k.frame)) miss.add('Rahmen ' + style + ' ' + type + ' ' + k.frame);
     for (const f of D.needs(k)) if (!fs.existsSync(path.join(ROOT, 'forge', f + '.webp'))) miss.add(f + '.webp');
   }
-  if (miss.size) { console.error('❌ Kartenschmiede, fehlt in forge/: ' + [...miss].join(', ')); process.exitCode = 1; } }
+  // Gedrehtes Artwork füllt sein Fenster immer ganz, auch am Anschlag
+  for (const view of ['', 'ea']) for (const [iw, ih] of [[1600, 900], [600, 1400], [800, 800]]) for (let rot = -180; rot <= 180; rot += 15) for (const x of [-1, 0, 1]) for (const y of [-1, 1]) {
+    const k = { style: 'ud', type: 'ally', view, art: { x, y, z: 1, rot } }, [bx, by, w, h] = D.artBox(k), f = D.artFit(k, iw, ih), co = Math.cos(f.r), si = Math.sin(f.r);
+    for (const [px, py] of [[bx, by], [bx + w, by], [bx, by + h], [bx + w, by + h]]) { const dx = px - f.cx, dy = py - f.cy; if (Math.abs(dx * co + dy * si - f.ox) > f.dw / 2 + .01 || Math.abs(dy * co - dx * si - f.oy) > f.dh / 2 + .01) miss.add('leere Ecke bei Drehung ' + rot); }
+  }
+  if (miss.size) { console.error('❌ Kartenschmiede (fehlt in forge/ oder zeichnet falsch): ' + [...miss].join(', ')); process.exitCode = 1; } }
 const args = process.argv.slice(2), arg = k => { const i = args.indexOf(k); return i < 0 ? null : args[i + 1]; };
 const nW = Math.max(1, +(arg('--workers') || Math.max(1, os.cpus().length - 2)));
 const src = fs.readFileSync(path.join(ROOT, 'js', 'tests.js'), 'utf8');
