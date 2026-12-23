@@ -98,7 +98,7 @@ function optItems() {
         { tab: 'view', label: tr('Spielfeld-Größe'), desc: tr('Karten und Abstände auf dem Spielfeld.') + ' ' + tr`Jetzt: ${uiZoom()} %` + (uiZoomAuto() ? ' ' + tr('(automatisch passend zum Fenster)') : ''),
           range: [UI_ZOOM_MIN, UI_ZOOM_MAX, ' %'], get: uiZoom, live: v => optApplyZoom(v, false), set: v => { optApplyZoom(v, true); optZoomDesc(); },
           btn2: tr('Am Spielfeld einstellen'), act: () => optBoardTest(), zoomRow: true },
-        { tab: 'view', label: tr('Kartensprache'), desc: tr('Deutsche Namen und Texte auf den Karten, immer auf dem Original-Scan.'), show: () => av.style.scans,
+        { tab: 'view', label: tr('Kartensprache'), desc: tr('Deutsche Namen und Texte auf den Karten (Original-Scan) und deutsche Kartennamen im ganzen Spiel.'), show: () => av.style.scans,
           seg: [['en', 'English'], ['de', 'Deutsch']], get: cardLang, set: setCardLang },
         // Nur anbieten, wenn beide Bildarten da sind (online gibt es nur die Scans)
         { tab: 'view', label: tr('Kartenbilder'), desc: tr('Normal: bearbeitet, mit Extended Art. Scans: fotografierte Originalkarten.'),

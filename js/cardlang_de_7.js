@@ -44,7 +44,7 @@ CARD_LANG.de.sets[7] = `
 41|König des Dschungels|*Andauernd:* Dein Held hat beim Angreifen +1 ANG für jede andere Fähigkeit, die du kontrollierst. Dein Held hat *Katzengestalt*. _(+1 ANG beim Angreifen. Zerstöre diese Karte, wenn du mit einer Waffe zuschlägst oder eine Fähigkeit ausspielst, die nicht Wilder Kampf ist.)_
 42|Zerfleischen|*Andauernd:* Am Beginn deines Zuges fügt dein Held einem gegnerischen Helden deiner Wahl 2 Nahkampfschaden zu. Dein Held hat *Bärengestalt*. _(Hat Beschützer. Zerstöre diese Karte, wenn du mit einer Waffe zuschlägst oder eine Fähigkeit ausspielst, die nicht Wilder Kampf ist.)_
 43|Die natürliche Ordnung|Zerstöre eine Fähigkeit oder Ausrüstung deiner Wahl.
-44|Wilde Wut|*Wilder Kampf-Held erforderlich*¶*Andauernd:* Wenn du eine Wilder Kampf-Fähigkeit ausspielst, kannst du, falls du eine Gestalt kontrollierst, deinen Helden einem Verbündeten deiner Wahl 2 Nahkampfschaden zufügen lassen.
+44|Ungezähmte Wut|*Wilder Kampf-Held erforderlich*¶*Andauernd:* Wenn du eine Wilder Kampf-Fähigkeit ausspielst, kannst du, falls du eine Gestalt kontrollierst, deinen Helden einem Verbündeten deiner Wahl 2 Nahkampfschaden zufügen lassen.
 45|Besudelte Erde|*Verräter-Held erforderlich*¶*Andauernd:* Wenn ein Gegner eine Quest abschließt, fügt dein Held einem Helden deiner Wahl, den er kontrolliert, 3 Naturschaden zu.
 46|Gelassenheit|Dein Held heilt von jedem befreundeten Helden und Verbündeten doppelt X Schaden.
 47|Bogspike|Wenn dieser Verbündete das Spiel betritt, kann er einem Verbündeten deiner Wahl 1 Nahkampfschaden zufügen.
@@ -52,7 +52,7 @@ CARD_LANG.de.sets[7] = `
 49|Fressrausch|*Verräter-Held erforderlich*¶Als zusätzliche Kosten, um dies auszuspielen, zerstöre beliebig viele Verbündete, die du kontrollierst. Ein Begleiter deiner Wahl, den du kontrollierst, hat in diesem Zug +2 ANG für jeden auf diese Weise zerstörten Verbündeten.
 50|Totstellen|Spiele dies nur aus, falls dein Held verteidigt oder das Ziel einer gegnerischen Karte oder eines gegnerischen Effekts ist.¶Unterbrich alle Karten und Effekte, beende dann den Zug.
 51|König Khan|Wenn dieser Verbündete in den Kampf eintritt, fügt er jedem gegnerischen Verbündeten 2 Naturschaden zu.
-52|Pfeilhagel|Dein Held fügt einem Helden oder Verbündeten deiner Wahl Distanzschaden in Höhe von 2 plus der Anzahl der anderen Fähigkeiten zu, die du in diesem Zug ausgespielt hast.
+52|Pfeilregen|Dein Held fügt einem Helden oder Verbündeten deiner Wahl Distanzschaden in Höhe von 2 plus der Anzahl der anderen Fähigkeiten zu, die du in diesem Zug ausgespielt hast.
 53|Spezialisierung auf Distanzwaffen|*Treffsicherheit-Held erforderlich*¶*Andauernd:* Distanzwaffen, die du kontrollierst, haben +2 ANG, und du bezahlst (1) weniger, um mit ihnen zuzuschlagen.
 54|Zur Strecke bringen|*Andauernd:* Am Beginn deines Zuges bestimme einen gegnerischen Helden oder Verbündeten. Verbündete, die du kontrollierst, haben in diesem Zug +3 ANG, solange sie diesen Charakter angreifen.
 55|Schlangenfalle|*Falle* _(Du kannst deinen verteidigenden Helden erschöpfen, anstatt die Kosten dieser Karte zu bezahlen.)_¶Lege X Schlange-Verbündeter-Spielsteine mit 1 Natur-ANG / 1 Gesundheit ins Spiel, wobei X die Kosten des angreifenden Gegners deiner Wahl sind.
@@ -77,14 +77,14 @@ CARD_LANG.de.sets[7] = `
 74|Siegel des Verrats|*Verräter-Held erforderlich*¶*Andauernd:* Wenn ein Verbündeter durch Kampfschaden zerstört wird, den dein Held mit einer Waffe zufügt, lege jenen Verbündeten aus dem Friedhof seines Besitzers unter deiner Kontrolle ins Spiel.¶(2), zerstöre diese Fähigkeit >> Erhalte die Kontrolle über einen Verbündeten deiner Wahl, dem dein Held in diesem Zug Kampfschaden zugefügt hat.
 75|Siegel der Erlösung|*Andauernd:* Wenn dein Held mit einer Waffe Kampfschaden zufügt, lege einen Verbündeten aus deinem Friedhof in deine Hand.¶(1), zerstöre diese Fähigkeit >> Lege einen Verbündeten aus deinem Friedhof in deine Hand.
 76|Zorn des Turalyon|Zerstöre alle Verbündeten, die in diesem Zug angegriffen haben.
-77|Züchtigung|Dein Held fügt einem Helden oder Verbündeten deiner Wahl 2 nicht verhinderbaren Heiligschaden zu, oder 6, falls dein Held unbeschädigt ist.
+77|Kasteiung|Dein Held fügt einem Helden oder Verbündeten deiner Wahl 2 nicht verhinderbaren Heiligschaden zu, oder 6, falls dein Held unbeschädigt ist.
 78|Dunkelheit|*Schatten-Held erforderlich*¶Ein Spieler deiner Wahl wirft seine Hand ab.
 79|Finsternis|*Verräter-Held erforderlich*¶*Andauernd:* Wenn Schaden von einem gegnerischen Helden oder Verbündeten geheilt wird, fügt dein Held jenem Charakter doppelt so viel Schattenschaden zu.
 80|Erleuchtung|*Disziplin-Held erforderlich*¶Du bezahlst (1) weniger, um diese Fähigkeit auszuspielen, für jede Fähigkeit in deinem Friedhof.¶*Andauernd:* Am Beginn deines Zuges gewinnst du das Spiel.
 81|Verblassen|Spiele dies nur aus, falls du einen Verbündeten kontrollierst.¶Dein Held ist in diesem Zug *unangreifbar* und *als Ziel unwählbar*.
 82|Gesichtsschmelze|Ein Spieler deiner Wahl zerstört einen Verbündeten, den er kontrolliert.
 83|Gebet der Besserung|Lege dies an einen befreundeten Verbündeten deiner Wahl an.¶*Andauernd:* Am Beginn deines Zuges heilt dein Held 3 Schaden von dem Verbündeten, an den dies angelegt ist. Wenn der Verbündete, an den dies angelegt ist, zerstört wird, lege diese Fähigkeit aus dem Friedhof ihres Besitzers ins Spiel an einen befreundeten Verbündeten deiner Wahl angelegt.
-84|Erlösung|Dein Held heilt 8 Schaden, die du beliebig auf beliebig viele Helden und/oder Verbündete deiner Wahl aufteilst.
+84|Errettung|Dein Held heilt 8 Schaden, die du beliebig auf beliebig viele Helden und/oder Verbündete deiner Wahl aufteilst.
 85|Schattensilhouetten|Am Ende deines Zuges entferne 6 Schaden von deinem Helden und lege für jeden auf diese Weise entfernten Schaden 1 Schaden auf diesen Verbündeten.
 86|Geistige Beherrschung|*Verräter-Held erforderlich*¶Lege einen Verbündeten deiner Wahl aus dem Friedhof eines Gegners unter deiner Kontrolle ins Spiel.
 87|Klingendrehen|*Kampf-Held erforderlich*¶*Andauernd:* Wenn dein Held einem Verbündeten Kampfschaden zufügt, zerstöre ihn, und sein Beherrscher wirft eine Karte ab.
@@ -122,7 +122,7 @@ CARD_LANG.de.sets[7] = `
 119|Championhaltung|*Andauernd:* Falls dein Held Schaden zufügen würde, fügt er stattdessen so viel Schaden +1 zu. Falls deinem Helden Schaden zugefügt werden würde, verhindere 1 davon.
 120|Ohrenbetäubender Schrei|*Andauernd:* Gegnerische Verbündete haben -3 / -3.
 121|Schildschlag|*Schutz-Held erforderlich*¶Du kannst einen Schild, den du kontrollierst, erschöpfen, anstatt die Kosten dieser Fähigkeit zu bezahlen.¶Dein Held fügt einem Helden oder Verbündeten deiner Wahl 3 Nahkampfschaden zu. Falls du einen Helden als Ziel gewählt hast, kannst du eine Fähigkeit zerstören, die sein Beherrscher kontrolliert.
-122|Zerschmettern|Zerstöre eine Ausrüstung deiner Wahl. Falls du dies tust, fügt dein Held dem Helden ihres Beherrschers Nahkampfschaden in Höhe ihrer Kosten zu.
+122|Zerschlagen|Zerstöre eine Ausrüstung deiner Wahl. Falls du dies tust, fügt dein Held dem Helden ihres Beherrschers Nahkampfschaden in Höhe ihrer Kosten zu.
 123|Plötzlicher Tod|*Verräter-Held erforderlich*¶Zerstöre einen unbeschädigten Verbündeten deiner Wahl.
 124|Griff des Titanen|*Andauernd:* Dein Held hat *Zweihändige Beidhändigkeit*. _(Dein Held hat Beidhändigkeit. Eine oder beide Waffen, die du kontrollierst, können zweihändig sein. Du kannst eine zweihändige Waffe und eine Schildhand-Ausrüstung kontrollieren.)_
 125|Ungezügelter Zorn|*Furor-Held erforderlich*¶*Andauernd:* (1) >> Eine Waffe deiner Wahl, die du kontrollierst, hat in diesem Zug +1 ANG.

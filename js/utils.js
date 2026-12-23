@@ -139,6 +139,10 @@ function haptic(type) { const ms = HAPTIC_MS[type]; if (ms && hapticOn() && hapt
 function shuffleDeck(arr) { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
 // Namen vergleichbar machen: Groß/klein, Apostrophe, Anführungszeichen ("Chipper" Ironbane), Punkte („Junk . . .“), Satzzeichen und Leerzeichen egal
+// Name, wie er auf dem Bildschirm steht (Kartensprache, cardlang.js) – zum Sortieren und Suchen; intern bleibt c.name englisch
+const cardNm = c => typeof CLANG !== 'undefined' && CLANG.on && CLANG.ready && clNames()[c.name] || c.name;
+const cardByNm = (a, b) => cardNm(a).localeCompare(cardNm(b));
+const cardDe = (c, full) => typeof cardDeText === 'function' ? cardDeText(c, full) : '';
 const dbNorm = s => s.toLowerCase().replace(/[’‘`´]/g, "'").replace(/["“”„.…]/g, ' ').replace(/[^a-z0-9äöüß'!?,:-]+/g, ' ').replace(/\s+/g, ' ').trim();
 // Epochen des Spiels für den Filter im Meta-Ordner: 0 = Upper Deck (2006–2010: Heroes of Azeroth bis Icecrown, Raid-Beute
 // Onyxia/Molten Core/Magtheridon/Black Temple/Naxxramas, Arena Grand Melee, Crafted/Badges dieser Blöcke, Starter und Promos),

@@ -31,7 +31,7 @@ CARD_LANG.de.sets[56] = `
 28|Nekrotischer Stoß|Du bezahlst (3) weniger, um diese Fähigkeit auszuspielen, falls in diesem Zug ein gegnerischer Held oder Verbündeter geheilt wurde.¶Dein Held fügt einem Helden oder Verbündeten deiner Wahl 3 Schattenschaden zu.
 29|Verdrehter Todespakt|Als zusätzliche Kosten, um diese Fähigkeit auszuspielen, zerstöre eine Fähigkeit, einen Verbündeten oder eine Ausrüstung, die du kontrollierst.¶Lege einen Ghul-Verbündeter-Spielstein mit 3 Nahkampf-ANG / 3 Gesundheit ins Spiel.
 30|Gunst der Natur|Lege dies an einen befreundeten Verbündeten deiner Wahl an.¶*Andauernd:* Der Verbündete, an den dies angelegt ist, hat *Sturmangriff 2*.¶Wenn der Verbündete, an den dies angelegt ist, zerstört wird, lege zwei Treant-Verbündeter-Spielsteine mit 1 Nahkampf-ANG / 1 Gesundheit ins Spiel.
-31|Wilde Katzengestalt|Ein Verbündeter deiner Wahl hat in diesem Zug *Sturmangriff 2*.¶*Andauernd:* Dein Held hat *Sturmangriff 1*.
+31|Grimmige Katzengestalt|Ein Verbündeter deiner Wahl hat in diesem Zug *Sturmangriff 2*.¶*Andauernd:* Dein Held hat *Sturmangriff 1*.
 32|Lebendige Wurzeln|Lege dies an einen Verbündeten deiner Wahl an.¶*Andauernd:* Der Verbündete, an den dies angelegt ist, kann weder angreifen noch erschöpft werden, es sei denn, sein Beherrscher bezahlt (2).
 34|Tränen der Aessina|Dein Held heilt 2 Schaden von jeweils bis zu zwei Helden und/oder Verbündeten deiner Wahl.
 35|Verdrehter Zorn|Als zusätzliche Kosten, um diese Fähigkeit auszuspielen, zerstöre eine Fähigkeit, einen Verbündeten oder eine Ausrüstung, die du kontrollierst.¶Dein Held fügt einem Helden deiner Wahl 5 Naturschaden zu.

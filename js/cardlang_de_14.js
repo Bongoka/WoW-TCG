@@ -47,7 +47,7 @@ CARD_LANG.de.sets[14] = `
 44|Frostzauberschutz|Dein Held hat in diesem Zug *Frostwiderstand*. _(Verhindere allen Frostschaden, der ihm zugefügt werden würde.)_¶Wenn Schaden, den ein gegnerischer Held oder Verbündeter zufügen würde, auf diese Weise verhindert wird, kann dein Held einem Helden oder Verbündeten deiner Wahl so viel Frostschaden zufügen.
 45|Weißblendung|Dein Held fügt jedem gegnerischen Helden und Verbündeten 3 Frostschaden zu.¶*Andauernd:* Gegnerische Helden und Verbündete können nicht angreifen, es sei denn, ihr Beherrscher bezahlt (1) für jeden Angreifer.
 46|Segen des Templers|Lege dies an einen Helden deiner Wahl an.¶*Andauernd:* Der Held, an den dies angelegt ist, hat *Sturmangriff 3* und *Heilen 3*.
-47|Gezielte Heilung|*Andauernd:* Am Beginn deines Zuges zerstöre diese Fähigkeit. Falls du dies tust, heilt dein Held 5 Schaden von einem Helden oder Verbündeten deiner Wahl, und du ziehst eine Karte.
+47|Bedachte Heilung|*Andauernd:* Am Beginn deines Zuges zerstöre diese Fähigkeit. Falls du dies tust, heilt dein Held 5 Schaden von einem Helden oder Verbündeten deiner Wahl, und du ziehst eine Karte.
 48|Gezielte Vergeltung|*Andauernd:* Am Beginn deines Zuges zerstöre diese Fähigkeit. Falls du dies tust, fügt dein Held jedem gegnerischen Helden und Verbündeten 2 nicht verhinderbaren Heiligschaden zu.
 49|Aura des Frostwiderstands|*Andauernd:* Befreundete Verbündete haben *Frostwiderstand*, solange sie bereit sind. _(Verhindere allen Frostschaden, der ihnen zugefügt werden würde.)_
 50|Abrechnung|*Schutz-Held erforderlich*¶*Andauernd:* Wenn deinem Helden im Zug eines Gegners Kampfschaden zugefügt wird, kannst du eine Karte bereit machen, die du kontrollierst.
@@ -59,7 +59,7 @@ CARD_LANG.de.sets[14] = `
 56|Seele der Macht|*Disziplin-Held erforderlich*¶*Andauernd:* Am Beginn deines Zuges lege eine Hast-Marke darauf. Für jede Hast-Marke bezahlst du (1) weniger, um in jedem Zug deine erste Karte auszuspielen.
 57|Gebet der Willenskraft|*Andauernd:* {a} >> Mache eine Ressource, die du kontrollierst, für jeden Verbündeten bereit, den du kontrollierst.
 58|Gebet der Vitalität|Dein Held heilt allen Schaden von Verbündeten, die du kontrollierst.¶*Andauernd:* Verbündete, die du kontrollierst, haben +1 Gesundheit.
-59|Psychischer Schrei|Lege jeden Verbündeten in die Hand seines Besitzers.
+59|Psychisches Kreischen|Lege jeden Verbündeten in die Hand seines Besitzers.
 60|Schlächter|*Finishing-Move* _(Um dies auszuspielen, entferne X Combos in deinem Friedhof aus dem Spiel, wobei X 5 oder weniger ist.)_¶Bestimme X aus „Fähigkeit“, „Verbündeter“, „Ausrüstung“, „Ort“ und „Quest“. Ein Spieler deiner Wahl zeigt seine Hand vor und wirft von jeder der bestimmten Arten eine Karte ab.
 61|Nahkampf auf engstem Raum|*Kampf-Held erforderlich*¶Jeder Spieler zerstört Ressourcen, die er kontrolliert, bis er drei kontrolliert.
 62|Umleiten|Lege dies an eine Fähigkeit, einen Verbündeten oder eine Ausrüstung deiner Wahl an, die du kontrollierst.¶*Andauernd:* Gegnerische Karten und Effekte müssen, falls möglich, die Karte, an die dies angelegt ist, als Ziel wählen.

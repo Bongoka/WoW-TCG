@@ -55,7 +55,7 @@ CARD_LANG.de.sets[13] = `
 52|Heiliger Furor|Dein Held fügt einem Verbündeten deiner Wahl 3 nicht verhinderbaren Heiligschaden zu. Falls dieser Verbündete tödlichen Schaden hat, zerstöre beliebig viele Fähigkeiten, die an eine Karte angelegt sind, die du kontrollierst.
 53|Lehre des Göttlichen|Du darfst einen Paladin erschöpfen, der kein Held ist, den du kontrollierst, anstatt die Kosten dieser Fähigkeit zu bezahlen. Erschöpfe einen Helden oder Verbündeten deiner Wahl. Er kann im nächsten Bereitmach-Schritt seines Beherrschers nicht bereit gemacht werden. Ziehe eine Karte.
 54|Präsenz des Göttlichen|*Andauernd:* Wenn ein angreifender Verbündeter einem Verbündeten, den du kontrollierst, Schaden zufügt, kannst du jenen Angreifer zerstören.
-55|Siegel der Reinheit|*Andauernd:* Wenn dein Held mit einer Waffe Kampfschaden zufügt, lege eine Reinheits-Marke hinzu. Dein Held hat *Heilen 1* für jede Reinheits-Marke.
+55|Siegel der Heiligkeit|*Andauernd:* Wenn dein Held mit einer Waffe Kampfschaden zufügt, lege eine Reinheits-Marke hinzu. Dein Held hat *Heilen 1* für jede Reinheits-Marke.
 56|Zuflucht|In diesem Zug kann eine Karte deiner Wahl, die kein Held ist, nicht zerstört werden, und falls sie ein Verbündeter ist, verhindere allen Schaden, der ihr zugefügt werden würde.
 57|Unbeugsamer Glaube|*Heilig-Held erforderlich*¶Verhindere allen Schaden, der in diesem Zug zugefügt werden würde.
 58|Demenz|Ein Spieler deiner Wahl legt die obersten zwei Karten seines Decks in seinen Friedhof. Falls es beides Fähigkeiten, beides Verbündete oder beides Ausrüstungen sind, wirft dieser Spieler zwei Karten ab.

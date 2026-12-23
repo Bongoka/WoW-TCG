@@ -76,7 +76,7 @@ CARD_LANG.de.sets[8] = `
 73|Schattenwort: Qual|Lege dies an einen Helden deiner Wahl an.¶*Andauernd:* Am Beginn deines Zuges wirft der Beherrscher des Helden, an den dies angelegt ist, eine Karte ab.
 74|Weh oder Wachs|Bestimme eins: Dein Held fügt einem Verbündeten deiner Wahl 2 nicht verhinderbaren Heiligschaden zu; oder lege dies an einen Verbündeten deiner Wahl an.¶*Andauernd:* Der Verbündete, an den dies angelegt ist, hat +2 Gesundheit.
 75|Drecksarbeit|*Andauernd:* Falls dein Held Schaden außer Kampfschaden zufügen würde, fügt er stattdessen Kampfschaden zu.
-76|Zerlegen|Zerstöre eine erschöpfte Ausrüstung deiner Wahl.
+76|Auseinandernehmen|Zerstöre eine erschöpfte Ausrüstung deiner Wahl.
 77|Finte|Entferne einen Angreifer deiner Wahl aus dem Kampf.
 78|Fechten oder Verseuchen|Bestimme eins: Ein Held deiner Wahl hat in diesem Zug *Verstohlenheit*; oder lege dies an einen Helden oder Verbündeten deiner Wahl an, dem dein Held in diesem Zug Kampfschaden zugefügt hat.¶*Andauernd:* Am Beginn deines Zuges fügt dein Held dem Charakter, an den dies angelegt ist, 1 Naturschaden zu.
 79|K.o.-Schlag|Zerstöre eine Quest deiner Wahl.

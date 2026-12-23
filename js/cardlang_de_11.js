@@ -76,7 +76,7 @@ CARD_LANG.de.sets[11] = `
 73|Hesriana|Wenn dieser Verbündete das Spiel betritt, kannst du einen gegnerischen Verbündeten deiner Wahl aus dem Spiel entfernen, und dieser Verbündete hat die gedruckten Kräfte jener Karte, solange sie aus dem Spiel entfernt bleibt.
 74|Seelenstein|Lege dies an einen Verbündeten deiner Wahl an.¶*Andauernd:* Wenn der Verbündete, an den dies angelegt ist, zerstört wird, kann sein Besitzer ihn aus seinem Friedhof ins Spiel legen.
 75|Bluten|Lege dies an einen Helden oder Verbündeten deiner Wahl an.¶*Andauernd:* Am Beginn deines Zuges zerstöre diese Fähigkeit, falls der Charakter, an den dies angelegt ist, unbeschädigt ist. Andernfalls fügt dein Held ihm 2 Nahkampfschaden zu.
-76|Blutrausch|*Waffen-Held erforderlich*¶*Andauernd:* Helden und Verbündete, die du kontrollierst, haben +1 ANG, solange sie im Kampf mit Helden und Verbündeten mit einer Anlage sind.
+76|Blutraserei|*Waffen-Held erforderlich*¶*Andauernd:* Helden und Verbündete, die du kontrollierst, haben +1 ANG, solange sie im Kampf mit Helden und Verbündeten mit einer Anlage sind.
 77|Kollateralschaden|Lege dies an einen Helden deiner Wahl an.¶*Andauernd:* Am Beginn deines Zuges fügt dein Held jedem Verbündeten in der Gruppe des Helden, an den dies angelegt ist, 1 Nahkampfschaden zu.
 78|Schlüssel zur Waffenkammer|Durchsuche dein Deck nach einer Ausrüstung, zeige sie vor und lege sie in deine Hand.
 79|Überwältigen|*Andauernd:* Gegnerische Karten können in deinem Zug nicht erschöpfen.

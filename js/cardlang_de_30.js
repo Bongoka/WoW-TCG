@@ -43,7 +43,7 @@ CARD_LANG.de.sets[30] = `
 40|Verjüngung|Lege dies an einen Helden deiner Wahl an.¶*Andauernd:* Der Held, an den dies angelegt ist, hat *Heilen 2*. _(Am Beginn deines Zuges kann er 2 Schaden von einem Helden oder Verbündeten deiner Wahl heilen.)_
 41|Wilde Bärengestalt|*Andauernd:* Dein Held hat *Beschützer* und +5 Gesundheit. _(Er kann erschöpft werden, um Verteidiger zu werden, wenn ein gegnerischer Held oder Verbündeter angreift.)_
 43|Aspekt der Wildnis|*Andauernd:* Natur-Verbündete, die du kontrollierst, haben +2 / +2.¶(2) >> Ein Verbündeter deiner Wahl, den du kontrollierst, hat in diesem Zug *Naturwiderstand*.
-44|Sprengfalle|*Falle* _(Du kannst deinen verteidigenden Helden erschöpfen, anstatt die Kosten dieser Karte zu bezahlen.)_¶Zerstöre einen angreifenden Verbündeten deiner Wahl mit Kosten von 4 oder mehr.
+44|Detonationsfalle|*Falle* _(Du kannst deinen verteidigenden Helden erschöpfen, anstatt die Kosten dieser Karte zu bezahlen.)_¶Zerstöre einen angreifenden Verbündeten deiner Wahl mit Kosten von 4 oder mehr.
 45||Einmal pro Zug: Stoße einen Schallstoß aus >> Erschöpfe einen Helden oder Verbündeten deiner Wahl. Dieser Verbündete fügt ihm 1 Naturschaden zu.
 46|Beute aufspüren|Verbündete, die du kontrollierst, haben in diesem Zug *Reichweite*, solange sie mit einem Helden oder Verbündeten deiner Wahl im Kampf sind.¶*Bunkern* _(Sowie dies deine Ressourcenreihe betritt, kannst du es aufgedeckt betreten lassen. Verdecke es dann sofort.)_: Dein Held hat in diesem Zug *Reichweite*.
 47|Leuchtfeuer|Gegnerische Helden und Verbündete verlieren in diesem Zug *Unangreifbar*, *Verstohlenheit* und *Als Ziel unwählbar* und können sie nicht haben.
@@ -52,7 +52,7 @@ CARD_LANG.de.sets[30] = `
 50|Drachkin aufspüren|Ein Verbündeter deiner Wahl hat in diesem Zug -2 ANG, oder -4 ANG, falls er ein Drachkin ist.
 52|Stachel des Flügeldrachen|*Überleben-Held erforderlich*¶Lege dies an einen Verbündeten deiner Wahl an, oder an einen Helden oder Verbündeten deiner Wahl, falls du eine Distanzwaffe kontrollierst.¶*Andauernd:* Der Charakter, an den dies angelegt ist, kann nicht angreifen oder erschöpfen, es sei denn, sein Beherrscher bezahlt (2).
 53|Ewiger Winter|*Frost-Held erforderlich*¶Lege dies an eine Fähigkeit oder Ausrüstung deiner Wahl an.¶*Andauernd:* Die Karte, an die dies angelegt ist, kann nicht zerstört werden.
-54|Auslöschen|*Andauernd:* Wenn diese Fähigkeit das Spiel betritt, kannst du eine Fähigkeit deiner Wahl unterbrechen. Falls deinem Helden magischer Schaden (Arkan, Feuer, Frost, Heilig, Natur oder Schatten) zugefügt werden würde, verhindere 1 davon.
+54|Ersticken|*Andauernd:* Wenn diese Fähigkeit das Spiel betritt, kannst du eine Fähigkeit deiner Wahl unterbrechen. Falls deinem Helden magischer Schaden (Arkan, Feuer, Frost, Heilig, Natur oder Schatten) zugefügt werden würde, verhindere 1 davon.
 56|Frostwelle|Bis zu zwei Verbündete deiner Wahl können in diesem Zug nicht angreifen oder erschöpfen. Ziehe eine Karte.
 57|Frostfeuerblitz|Dein Held fügt einem Verbündeten deiner Wahl 2 nicht verhinderbaren Frostfeuerschaden zu. In diesem Zug kann ein Verbündeter, dem auf diese Weise Schaden zugefügt wurde, nicht angreifen oder erschöpfen und verliert alle Kräfte und kann keine haben. _(Frostfeuerschaden zählt als Frost- und Feuerschaden.)_
 58|Gefrorene Nerven|Lege dies an eine Nichtheld-Karte deiner Wahl an.¶*Andauernd:* Die Karte, an die dies angelegt ist, kann nicht angreifen oder erschöpfen.
@@ -66,7 +66,7 @@ CARD_LANG.de.sets[30] = `
 66|Tadel|Lege einen gegnerischen angreifenden Verbündeten deiner Wahl in die Hand seines Besitzers.
 67|Göttliche Reinigung|Zerstöre beliebig viele Fähigkeiten, die an befreundete Karten angelegt sind.
 69|Buße|*Vergeltung-Held erforderlich*¶Zerstöre eine Fähigkeit, einen Verbündeten oder eine Ausrüstung deiner Wahl, mit der in diesem Zug Schaden zugefügt wurde oder von der in diesem Zug Schaden zugefügt wurde.
-70|Heiliger Schild|Unterbrich eine Fähigkeit deiner Wahl, die eine befreundete Karte als Ziel hat.
+70|Geheiligter Schild|Unterbrich eine Fähigkeit deiner Wahl, die eine befreundete Karte als Ziel hat.
 71|Siegel des Zorns|*Andauernd:* Wenn dein Held mit einer Waffe Kampfschaden zufügt, kann er außerdem einem Helden oder Verbündeten deiner Wahl 2 nicht verhinderbaren Heiligschaden zufügen.
 72|Stasis|Lege dies an eine Ausrüstung deiner Wahl an und erschöpfe sie.¶*Andauernd:* Die Ausrüstung, an die dies angelegt ist, kann während des Bereitmach-Schritts ihres Beherrschers nicht bereit gemacht werden.
 73|Dunkle Erpressung|Ein Spieler deiner Wahl bestimmt einen Verbündeten, den er kontrolliert. Erhalte die Kontrolle über diesen Verbündeten.
@@ -79,7 +79,7 @@ CARD_LANG.de.sets[30] = `
 81|Sickernde Schatten|Lege dies an einen Helden deiner Wahl an.¶*Andauernd:* Am Beginn deines Zuges fügt dein Held dem Helden, an den dies angelegt ist, 2 Schattenschaden zu. Sein Beherrscher legt für jeden auf diese Weise zugefügten Schaden eine Karte von oben von seinem Deck in seinen Friedhof.
 82|Spirituelle Harmonie|Lege einen Verbündeten deiner Wahl aus deinem Friedhof in deine Hand. Falls du dies tust, heilt dein Held Schaden von sich selbst in Höhe der Kosten dieses Verbündeten.
 83|Aggressive Ausnutzung|Dein Held fügt einem erschöpften Helden oder Verbündeten deiner Wahl 4 Nahkampfschaden zu.
-84|Schikanieren|Zerstöre einen Verbündeten oder eine Ausrüstung deiner Wahl mit Kosten von 4 oder weniger.
+84|Drangsalieren|Zerstöre einen Verbündeten oder eine Ausrüstung deiner Wahl mit Kosten von 4 oder weniger.
 85|Ansteckendes Gift|Lege dies an einen Helden oder Verbündeten deiner Wahl an, dem dein Held in diesem Zug Kampfschaden zugefügt hat.¶*Andauernd:* Am Beginn deines Zuges kannst du diese Fähigkeit an einen Helden oder Verbündeten deiner Wahl neu anlegen. Dann fügt dein Held dem Charakter, an den dies angelegt ist, 2 Naturschaden zu.
 86|Benommenheit|Schaue dir die Hand eines Spielers deiner Wahl an und bestimme eine Karte. Er wirft diese Karte ab.¶*Bunkern* _(Sowie dies deine Ressourcenreihe betritt, kannst du es aufgedeckt betreten lassen. Verdecke es dann sofort.)_: Schaue dir die Hand eines Spielers deiner Wahl an.
 87|Auslaugendes Gift|Lege dies an einen Helden oder Verbündeten deiner Wahl an, dem dein Held in diesem Zug Kampfschaden zugefügt hat.¶*Andauernd:* Am Beginn deines Zuges wirft der Beherrscher des Charakters, an den dies angelegt ist, eine Karte ab.

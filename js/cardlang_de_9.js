@@ -47,7 +47,7 @@ CARD_LANG.de.sets[9] = `
 44|Segen der Prüfungen|Lege dies an einen Verbündeten deiner Wahl an. Wenn ihm das nächste Mal in diesem Zug von einem gegnerischen Helden oder Verbündeten Schaden zugefügt werden würde, verhindere diesen Schaden und lege so viele Stärke-Marken darauf.¶*Andauernd:* Der Verbündete, an den dies angelegt ist, hat +1 / +1 für jede Stärke-Marke.
 45|Kreuzfahrerschlag|*Vergeltung-Held erforderlich*¶Dein Held fügt einem Helden oder Verbündeten deiner Wahl Nahkampfschaden in Höhe von 3 plus dem ANG einer Nahkampfwaffe zu, die du kontrollierst. Du kannst ein andauerndes Richturteil oder Siegel aus deinem Friedhof ins Spiel legen.
 46|Inspirierendes Licht|Dein Held heilt 8 Schaden von einem Helden oder Verbündeten deiner Wahl. Ziehe eine Karte.
-47|Buße|Jeder Verbündete fügt sich selbst Heiligschaden in Höhe seines ANG zu.
+47|Sühne|Jeder Verbündete fügt sich selbst Heiligschaden in Höhe seines ANG zu.
 48|Repressalie|Falls in diesem Zug mit einer Fähigkeit oder Ausrüstung deiner Wahl Schaden zugefügt wurde, zerstöre sie.
 49|Siegel der Gerechtigkeit|*Andauernd:* Wenn dein Held mit einer Waffe Kampfschaden zufügt, erschöpfe einen Helden oder Verbündeten deiner Wahl. Er kann im nächsten Bereitmach-Schritt seines Beherrschers nicht bereit gemacht werden.¶(1), zerstöre diese Fähigkeit >> Erschöpfe einen Helden oder Verbündeten deiner Wahl. Er kann im nächsten Bereitmach-Schritt seines Beherrschers nicht bereit gemacht werden.
 50|Siegel der Rechtschaffenheit|*Andauernd:* Nahkampfwaffen, die du kontrollierst, haben +1 ANG.¶Zerstöre diese Fähigkeit >> Dein Held fügt einem Verbündeten deiner Wahl 2 Heiligschaden zu.
@@ -56,7 +56,7 @@ CARD_LANG.de.sets[9] = `
 53|Verärgern|Ein Spieler deiner Wahl wirft für jeden Schatten-Verbündeten, den du kontrollierst, eine Karte ab.
 54|Elend|*Schatten-Held erforderlich*¶*Andauernd:* (X), {a} >> Ein Spieler deiner Wahl legt die obersten X Karten seines Decks in seinen Friedhof.
 55|Vorahnung|Ein Gegner deiner Wahl zeigt seine Hand vor und bestimmt einen Verbündeten darin mit Kosten von X oder weniger. Lege diesen Verbündeten unter deiner Kontrolle ins Spiel.
-56|Schattenwort: Qual|Dein Held fügt einem Verbündeten deiner Wahl 5 Schattenschaden und sich selbst 5 Schattenschaden zu.
+56|Schattenwort: Pein|Dein Held fügt einem Verbündeten deiner Wahl 5 Schattenschaden und sich selbst 5 Schattenschaden zu.
 57|Sublimate|Lege jede gegnerische Fähigkeit und Ausrüstung in die Hand ihres Besitzers.
 58|Vampiric Tendrils|Ein Spieler deiner Wahl wirft zwei Karten ab. Dein Held heilt Schaden von sich selbst in Höhe der kombinierten Kosten dieser Karten.
 59|Deathblow|*Finishing-Move* _(Entferne X Combos in deinem Friedhof aus dem Spiel, um dies auszuspielen, wobei X 5 oder weniger ist.)_¶Dein Held fügt einem Helden oder Verbündeten deiner Wahl 1 plus X Nahkampfschaden zu.
@@ -260,7 +260,7 @@ CARD_LANG.de.sets[9] = `
 257|Darnassus|*Nachtelf-Held erforderlich*¶In deinem Zug: (1), {a} >> Mache einen Nachtelfen deiner Wahl bereit, den du kontrollierst. Er kann in diesem Zug nicht angreifen.
 258|Süderstade|In deinem Zug: (1), {a} >> Wenn ein Allianz-Verbündeter deiner Wahl, den du kontrollierst, in diesem Zug das nächste Mal einem Verbündeten mit geringeren Kosten Schaden zufügt, ziehe eine Karte.
 259|Sturmwind|*Mensch-Held erforderlich*¶Falls du einen Mensch-Verbündeten kontrollierst: {a} >> Du bezahlst (2) weniger, um deinen nächsten Verbündeten in diesem Zug auszuspielen.
-260|Sen'jin|*Troll-Held erforderlich*¶Am Beginn deines Zuges bestimme einen Troll, den du kontrollierst, und er kann 1 Schaden von sich selbst heilen.
+260|Dorf Sen'jin|*Troll-Held erforderlich*¶Am Beginn deines Zuges bestimme einen Troll, den du kontrollierst, und er kann 1 Schaden von sich selbst heilen.
 261|Tarrens Mühle|In deinem Zug: (1), {a} >> Wenn ein Horde-Verbündeter deiner Wahl, den du kontrollierst, in diesem Zug das nächste Mal einem Verbündeten mit höheren Kosten Schaden zufügt, ziehe eine Karte.
 262|Donnerfels|*Tauren-Held erforderlich*¶Tauren, die du kontrollierst, haben +1 Gesundheit.
 263|Geistertürme von Auchindoun|Wenn du eine Karte ziehst, lege eine Gefangenen-Marke darauf.¶{a}, entferne fünf Gefangenen-Marken >> Verdecke eine Ressource deiner Wahl.

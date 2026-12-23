@@ -3495,7 +3495,7 @@ function renderChoiceModal(d) {
         const fill = () => {
             UI.nameQ = inp.value; res.innerHTML = '';
             const q = inp.value.trim().toLowerCase(); if (q.length < 2) return;
-            const hits = d.opts.filter(o => o.nm && !o.known && o.v.toLowerCase().includes(q))
+            const hits = d.opts.filter(o => o.nm && !o.known && (o.v.toLowerCase().includes(q) || cardDe(cardOfRef(o.nm), false).includes(q)))
                 .sort((a, b) => (b.v.toLowerCase().startsWith(q) ? 1 : 0) - (a.v.toLowerCase().startsWith(q) ? 1 : 0)).slice(0, 12);
             hits.forEach(o => { const n = cardNode(cardOfRef(o.nm), 'cm-card'); n.onclick = (ev) => { ev.stopPropagation(); UI.nameQ = ''; pickName(o); }; res.appendChild(n); });
             if (!hits.length) { const x = document.createElement('div'); x.className = 'cm-name-none'; x.textContent = tr('Keine Karte gefunden'); res.appendChild(x); }

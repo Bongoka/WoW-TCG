@@ -335,8 +335,8 @@ function renderDBHeroGrid() {
     specBox.style.display = specBox.children.length ? '' : 'none';
     const heroes = Object.values(CARDS).filter(c => c.type === 'Hero' && !c.isToken && (!cls || hasHeroClass(c, cls)) && (!cls || !spec || c.talent === spec) && (!fac || c.faction === fac)
             && (!fit || fit.has(c.id))
-            && (!q || [c.name, c.talent, c.text, ...heroClasses(c), ...heroClasses(c).map(k => DB_CLASS_DE[k])].some(x => x && String(x).toLowerCase().includes(q))))
-        .sort((a, b) => (a.class || '').localeCompare(b.class || '') || (a.set || 1) - (b.set || 1) || a.name.localeCompare(b.name));
+            && (!q || [c.name, cardDe(c), c.talent, c.text, ...heroClasses(c), ...heroClasses(c).map(k => DB_CLASS_DE[k])].some(x => x && String(x).toLowerCase().includes(q))))
+        .sort((a, b) => (a.class || '').localeCompare(b.class || '') || (a.set || 1) - (b.set || 1) || cardByNm(a, b));
     document.getElementById('db-hp-title').textContent = tr`Held wählen · ${heroes.length} Helden${cls ? ' · ' + (DB_CLASS_DE[cls] || cls) : ''}${cls && spec ? ' · ' + spec : ''}${fit ? tr(' · passend zum Deck') : ''}`;
     if (!heroes.length) grid.insertAdjacentHTML('beforeend', `<div class="db-hp-none">${esc(fit ? tr('Kein Held passt zum Filter und zu den Karten im Deck.') : tr('Kein Held passt zum Filter.'))}</div>`);
     let lastCls = null;
@@ -410,7 +410,7 @@ function renderDBPool() {
         if (own !== 'all') { const k = collN(card.id); if (own === 'have' ? !k : own === 'miss' ? k : k <= 4) return false; }
         if (DBF.cost !== 'all') { const c = card.type === 'Quest' || card.type === 'Location' || isH ? -1 : (card.cost || 0); if (DBF.cost === '7' ? c < 7 : c !== +DBF.cost) return false; }
         if (set !== 'all' && !set.split(',').includes(String(card.set || 1))) return false;
-        if (search && !card.name.toLowerCase().includes(search) && !(card.text || '').toLowerCase().includes(search) && !(card.typeLine || '').toLowerCase().includes(search)) return false;
+        if (search && !card.name.toLowerCase().includes(search) && !(card.text || '').toLowerCase().includes(search) && !(card.typeLine || '').toLowerCase().includes(search) && !cardDe(card).includes(search)) return false;
         return true;
     });
     const ctx = dbCtxShown().filter(f => DBF.ctx[f.k]);
@@ -419,8 +419,8 @@ function renderDBPool() {
     const typeIdx = c => c.type === 'Hero' ? -1 : DB_TYPES.indexOf(dbTypeOf(c));
     const setNum = c => [DB_SET_ORDER[c.set || 1] ?? 999, c.set ? c.num : c.id];   // Set 1 hat keine eigene Nummer: ID = Kartennummer
     list.sort((a, b) => sort === 'set' ? (setNum(a)[0] - setNum(b)[0] || setNum(a)[1] - setNum(b)[1])
-        : sort === 'name' ? a.name.localeCompare(b.name) : sort === 'type' ? (typeIdx(a) - typeIdx(b) || (a.cost || 0) - (b.cost || 0) || a.name.localeCompare(b.name))
-        : ((a.type === 'Quest' || a.type === 'Location' ? 99 : a.cost || 0) - (b.type === 'Quest' || b.type === 'Location' ? 99 : b.cost || 0) || a.name.localeCompare(b.name)));
+        : sort === 'name' ? cardByNm(a, b) : sort === 'type' ? (typeIdx(a) - typeIdx(b) || (a.cost || 0) - (b.cost || 0) || cardByNm(a, b))
+        : ((a.type === 'Quest' || a.type === 'Location' ? 99 : a.cost || 0) - (b.type === 'Quest' || b.type === 'Location' ? 99 : b.cost || 0) || cardByNm(a, b)));
     document.getElementById("db-pool-count").textContent = tr`${list.length} Karten`;
     // Virtuelle Liste: nur die sichtbaren Reihen (plus eine Bildschirmhöhe davor/danach) liegen im DOM, Platzhalter
     // oben/unten halten die volle Höhe – der Scrollbalken stimmt von Anfang an, Bilder außerhalb werden freigegeben
@@ -742,7 +742,7 @@ function dbRenderRows(box, cards, hero, o = {}) {
     const counts = {}; cards.forEach(id => counts[id] = (counts[id] || 0) + 1);
     const edit = o.edit || o.side;
     DB_TYPES.forEach(t => {
-        const ids = Object.keys(counts).map(Number).filter(id => t.is(CARDS[id])).sort((a, b) => (CARDS[a].cost || 0) - (CARDS[b].cost || 0) || CARDS[a].name.localeCompare(CARDS[b].name));
+        const ids = Object.keys(counts).map(Number).filter(id => t.is(CARDS[id])).sort((a, b) => (CARDS[a].cost || 0) - (CARDS[b].cost || 0) || cardByNm(CARDS[a], CARDS[b]));
         if (!ids.length) return;
         const tot = ids.reduce((x, id) => x + counts[id], 0);
         if (!o.side) box.insertAdjacentHTML('beforeend', `<div class="db-group" style="--tc:${t.color}">${t.label}<span>${tot}</span></div>`);   // Sideboard: eine Überschrift, Typen nur nacheinander
@@ -1196,7 +1196,9 @@ function collParseImport(text) {
     const S = collSetNames(), out = { cnt: {}, fill: {}, sets: [], report: [] }, rest = [];
     const byName = {}, bySN = {};
     Object.values(CARDS).forEach(x => { if (x.isToken) return; (byName[dbNorm(x.name)] = byName[dbNorm(x.name)] || []).push(x); bySN[(x.set || 1) + ':' + collNum(x)] = x; });
-    const setOf = s => { s = String(s || '').trim(); return s ? S.find[dbNorm(s.replace(/^set\s+/i, ''))] || S.find[dbNorm(s)] || null : null; };
+    const de = typeof cardDeIndex === 'function' && cardDeIndex(); if (de) for (const k in de) if (!byName[k]) { const l = de[k].flatMap(e => byName[e] || []); if (l.length) byName[k] = l; }   // deutsche Namen
+    const deSet = typeof CARD_LANG !== 'undefined' && CARD_LANG.de.setNamen || {};
+    const setOf = s => { s = String(s || '').trim(); const en = Object.keys(deSet).find(k => dbNorm(deSet[k]) === dbNorm(s.replace(/^set\s+/i, ''))); if (en) s = en; return s ? S.find[dbNorm(s.replace(/^set\s+/i, ''))] || S.find[dbNorm(s)] || null : null; };
     const H = { n: /^(anzahl|anz|count|qty|quantity|menge|stuck|stück|besitz|have|owned|copies|kopien)$/, name: /^(name|karte|kartenname|card|card name)$/,
         set: /^(set|edition|erweiterung)$/, num: /^(nr|nummer|number|no|num|#)$/ };
     let cols = null;
@@ -1209,7 +1211,7 @@ function collParseImport(text) {
             let card = null, n;
             const setKeys = cols && 'set' in cols ? setOf(cells[cols.set]) : null, num = cols && 'num' in cols ? parseInt(cells[cols.num]) : NaN;
             const nm = cols && 'name' in cols ? cells[cols.name] : cells.find(x => byName[dbNorm(x.replace(/\([^)]*\)/g, ' '))]);
-            if (setKeys && !isNaN(num)) for (const s of setKeys) { const x = bySN[s + ':' + num]; if (x && (!nm || dbNorm(x.name) === dbNorm(nm))) { card = x; break; } }
+            if (setKeys && !isNaN(num)) for (const s of setKeys) { const x = bySN[s + ':' + num]; if (x && (!nm || (byName[dbNorm(nm)] || []).includes(x))) { card = x; break; } }
             if (!card && nm) { const l = byName[dbNorm(nm.replace(/\([^)]*\)/g, ' '))] || []; card = (setKeys && l.find(x => setKeys.includes(x.set || 1))) || l[0] || null; }
             if (cols && 'n' in cols) n = parseInt(cells[cols.n]) || 0;
             else { const nums = cells.filter(x => /^\d+$/.test(x)); n = nums.length ? parseInt(nums[nums.length - 1]) : 1; }
@@ -1396,7 +1398,8 @@ function dbParseList(text, heroId, coll = false) {
         const sm = rawName.match(/\(\s*([a-z][a-z ]*?)[\s-]*(\d+)\s*(?:\/\s*\d+)?\s*[a-z]?\s*\)/i);
         if (sm && DB_SET_CODES[sm[1].trim().toLowerCase()]) exact = bySetNum(DB_SET_CODES[sm[1].trim().toLowerCase()], parseInt(sm[2]));
         const name = rawName.replace(/\([^)]*\)/g, ' ').replace(/\s+-\s+(tdp|foo|hoa)$/i, '').trim();
-        const list = byName[dbNorm(name)] || [];
+        const de = !byName[dbNorm(name)] && typeof cardDeIndex === 'function' && cardDeIndex();      // deutsche Namen (cardlang.js), sobald die Texte geladen sind
+        const list = byName[dbNorm(name)] || (de && de[dbNorm(name)] || []).flatMap(k => byName[k] || []);
         if (exact && dbNorm(exact.name) === dbNorm(name)) return [exact];
         return list;
     };
@@ -1444,6 +1447,8 @@ function openDbIO(mode, text) {
         : mode === 'cexport' ? tr('<b>Tabelle</b>: kopieren und in Excel einfügen – jede Angabe landet in einer eigenen Spalte. Die Tabelle (auch geändert) lässt sich mit „Anzahl setzen“ wieder importieren.')
         : tr('Diese Liste kannst du kopieren und später wieder importieren.');
     // Wahlknöpfe über dem Textfeld: Export-Format bzw. Import-Art (Sammlung)
+    // Deutsche Kartennamen für den Import nachladen (auch wenn die Karten englisch sind), dann die Vorschau erneuern
+    if (imp) loadFeature('cardlang').then(() => { if (ta.value) ta.dispatchEvent(new Event('input')); }, () => {});
     let chips = document.getElementById('db-io-fmt');
     if (!chips) { chips = document.createElement('div'); chips.id = 'db-io-fmt'; chips.className = 'db-chips'; ta.before(chips); }
     const opts = mode === 'cexport' ? [['tsv', tr('Tabelle (Excel)')], ['tsvsel', tr('Tabelle: Auswahl links, auch fehlende')], ['list', tr('Liste')]]
@@ -2299,7 +2304,7 @@ function openDeckOverview(opts = {}) {
         let k = KEYS.get(d.id); if (k !== undefined) return k;
         const h = dHero(d), cls = dCls(d);
         k = [d.name, d.by, h ? h.name : d.heroName, h && h.talent, ...cls, ...cls.map(c => DB_CLASS_DE[c]),
-            ...(d.locked ? [d.text] : [...new Set(d.cards || [])].map(id => CARDS[id] && CARDS[id].name))].filter(Boolean).join('\n').toLowerCase();
+            ...(d.locked ? [d.text] : [...new Set(d.cards || [])].flatMap(id => CARDS[id] ? [CARDS[id].name, cardDe(CARDS[id], false)] : [])), h && cardDe(h, false)].filter(Boolean).join('\n').toLowerCase();
         KEYS.set(d.id, k); return k;
     };
     const RECENT_N = 12, rec = deckRecent(), favs = deckFavs();

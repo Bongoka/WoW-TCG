@@ -3,7 +3,7 @@
 const vm = require('vm'), fs = require('fs'), path = require('path'), R = path.join(__dirname, '..');
 const c = vm.createContext({ console, window: {}, localStorage: { getItem() { return null; } } });
 const h = fs.readFileSync(R + '/index.html', 'utf8');
-vm.runInContext([...h.matchAll(/src="(js\/cards\d*\.js)/g)].map(m => fs.readFileSync(R + '/' + m[1], 'utf8')).join('\n;') + ';globalThis.__C=CARDS;' + [...fs.readdirSync(R + '/js')].filter(f => /^cardlang_de(_\d+)?\.js$/.test(f)).sort().map(f => fs.readFileSync(R + '/js/' + f, 'utf8')).join('\n;'), c);
+vm.runInContext([...h.matchAll(/src="(js\/cards\d*\.js)/g)].map(m => fs.readFileSync(R + '/' + m[1], 'utf8')).join('\n;') + ';globalThis.__C=CARDS;' + [...fs.readdirSync(R + '/js')].filter(f => /^cardlang_de(_\d+|_namen)?\.js$/.test(f)).sort().map(f => fs.readFileSync(R + '/js/' + f, 'utf8')).join('\n;'), c);
 const W = { one: 1, two: 2, three: 3, four: 4, ten: 10, eins: 1, zwei: 2, drei: 3, vier: 4, zehn: 10 };
 const sig = (s, de) => { const costs = (s.match(/\((\d+|X)\)/g) || []).sort().join(' '), rest = s.replace(/\((\d+|X)\)/g, ' ');
     const words = de ? /\b(zwei|drei|vier|zehn)\b/g : /\b(two|three|four|ten)\b/g;
@@ -31,5 +31,10 @@ for (const [set, txt] of Object.entries({ 1: L.txt, ...L.sets })) {
     }
     if (process.argv.includes('--offen') || set === '1') { const fehlt = Object.keys(byKey).filter(k => k.startsWith(set + ':') && !seen.has(k.split(':')[1])); if (fehlt.length) { console.log('fehlt:', fehlt.join(' ')); bad += fehlt.length; } }
 }
+// Namen: jede englische Karte ein deutscher Name und umgekehrt (sonst ist der Import deutscher Decklisten nicht eindeutig)
+{ const N = {}, back = {}; for (const l of L.names.trim().split('\n')) { const [a, b] = l.split('|'); N[a] = b; }
+  for (const [set, txt] of Object.entries({ 1: L.txt, ...L.sets })) for (const l of txt.trim().split('\n')) { const [id, d] = l.split('|'), e = byKey[set + ':' + id]; if (!e) continue; const x = d || e.name; if (N[e.name] && N[e.name] !== x) { console.log(`${set}:${id} ${e.name} – Name: „${x}“ und „${N[e.name]}“`); bad++; } N[e.name] = x; }
+  for (const e in N) (back[N[e].toLowerCase()] = back[N[e].toLowerCase()] || []).push(e);
+  for (const d in back) if (back[d].length > 1) { console.log('Name doppelt:', d, '←', back[d].join(' / ')); bad++; } }
 if (miss.size) { console.log('Typwörter ohne Übersetzung:', [...miss].join(', ')); bad += miss.size; }
 console.log(`${n} Karten geprüft, ${bad} Abweichungen`); process.exitCode = bad ? 1 : 0;

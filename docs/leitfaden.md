@@ -12,7 +12,7 @@ CLAUDE.md enthält nur das, was jede Sitzung braucht. Alles Weitere steht hier o
 | Neues Set | `docs/setgen.md` | – |
 | Commit / Push / Deploy | `docs/veroeffentlichen.md`, Abschnitt „Veröffentlichen“ unten | – (`node bin/cfdeploy.js` ist ein lokales Skript) |
 | Cloudflare-Konto (D1, R2, Statistik) | – | Plugin `cloudflare@cloudflare` ist aus: in `~/.claude/settings.json` auf `true` stellen, neue Sitzung |
-| Deutsche Karten | **`docs/kartentexte_deutsch.md` (Wortlaut, Schlüsselwörter, Namen)**, Kopf von `js/cardlang.js` (Ebenen, Maße), Texte `js/cardlang_de*.js` | `node bin/cardlangcheck.js` (Zahlen, Kosten, Stil), `node bin/cardplates.js` (Leerrahmen neu; `--check` sucht Textreste, `--icons` Wert-Icons) |
+| Deutsche Karten | **`docs/kartentexte_deutsch.md` (Wortlaut, Schlüsselwörter, Namen)**, Kopf von `js/cardlang.js` (Ebenen, Maße), Texte `js/cardlang_de*.js`; Namen und Spielbegriffe in der Oberfläche übersetzt ein Beobachter in `js/cardlang.js` (clNamesIn, clWords), Wörter in `js/cardlang_de_namen.js`; intern, im Export und im Detail-Log bleibt alles englisch. Sortieren/Suchen mit `cardNm`/`cardDe` (utils.js) | `node bin/cardlangcheck.js` (Zahlen, Kosten, Stil), `node bin/cardplates.js` (Leerrahmen neu; `--check` sucht Textreste, `--icons` Wert-Icons) |
 | Addon | Abschnitt „WoW-Addon“ unten | – |
 | Bericht/Seite zum Teilen | – | Artifacts (`guide` zuerst) |
 

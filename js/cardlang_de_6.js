@@ -50,7 +50,7 @@ CARD_LANG.de.sets[6] = `
 47|Öl fürs Feuer|*Andauernd:* Zerstöre eine Ressource, die du kontrollierst >> Dein Held fügt einem Verbündeten deiner Wahl 3 Feuerschaden zu.
 48|Magierausbildung|Lege dies an einen befreundeten Verbündeten deiner Wahl an.¶*Andauernd:* Der Verbündete, an den dies angelegt ist, hat „{a} >> Dieser Verbündete fügt jedem gegnerischen Helden und Verbündeten 1 Arkanschaden zu.“
 49|Magmastachel|Dein Held fügt einem Helden oder Verbündeten deiner Wahl 5 Feuerschaden zu.
-50|Netherriss|Unterbrich eine Fähigkeit, einen Verbündeten oder eine Ausrüstung deiner Wahl.
+50|Netherbruch|Unterbrich eine Fähigkeit, einen Verbündeten oder eine Ausrüstung deiner Wahl.
 51|Portal|Durchsuche dein Deck nach einem Verbündeten, zeige ihn vor und lege ihn in deine Hand.
 52|Berührung des Eises|Dein Held fügt einem Helden oder Verbündeten deiner Wahl 1 Frostschaden zu. Falls einem Helden auf diese Weise Schaden zugefügt wird, überspringt sein Beherrscher das nächste Mal, wenn er in diesem Zug eine Karte ziehen würde, das Ziehen dieser Karte stattdessen.
 53|Berührung des Arkanen|Dein Held fügt einem Helden oder Verbündeten deiner Wahl 1 Arkanschaden zu. Ziehe eine Karte für jeden auf diese Weise zugefügten Schaden.
@@ -95,7 +95,7 @@ CARD_LANG.de.sets[6] = `
 92|Erdspaltende Waffe|Lege dies an eine Nahkampfwaffe an, die du kontrollierst.¶*Andauernd:* Die Waffe, an die dies angelegt ist, hat +7 ANG.
 93|Gabe der Erde|Lege eine Karte deiner Wahl aus deinem Friedhof in deine Hand.
 94|Echo der Elemente|*Andauernd:* Wenn dein Held Schaden heilt, fügt er einem gegnerischen Verbündeten deiner Wahl so viel Naturschaden zu.
-95|Zorn der Elemente|Dein Held fügt einem Helden deiner Wahl 3 Naturschaden und einem Verbündeten deiner Wahl 3 Naturschaden zu.
+95|Furor der Elemente|Dein Held fügt einem Helden deiner Wahl 3 Naturschaden und einem Verbündeten deiner Wahl 3 Naturschaden zu.
 96|Manaquell-Totem|*Andauernd:* Am Beginn deines Zuges ziehe eine Karte.¶_(Totems sind im Spiel auch Verbündete und können nicht angreifen.)_
 97|Reinkarnation|*Andauernd:* Falls dein Held zerstört würde, entferne stattdessen diese Fähigkeit aus dem Spiel und entferne allen Schaden bis auf 14 von deinem Helden.
 98|Wachposten-Totem|*Andauernd:* Wenn ein gegnerischer Verbündeter das Spiel betritt, erschöpfe ihn.¶_(Totems sind im Spiel auch Verbündete und können nicht angreifen.)_

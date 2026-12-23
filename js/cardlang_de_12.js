@@ -32,7 +32,7 @@ CARD_LANG.de.sets[12] = `
 29|Erstickender Griff|Unterbrich einen Verbündeten deiner Wahl, der von einem Gegner ausgespielt wird. Falls du dies tust, fügt dein Held dessen Helden Schattenschaden in Höhe der Kosten jenes Verbündeten zu.
 30|Unheilige Präsenz|*Andauernd:* Du bezahlst (1) weniger, um Waffen auszuspielen und mit ihnen zuzuschlagen.
 31|Unheilige Rune|Als zusätzliche Kosten, um dies auszuspielen, entferne einen Verbündeten in deinem Friedhof aus dem Spiel.¶*Andauernd:* {a} >> Du bezahlst (1) weniger, um deine nächste Karte in diesem Zug auszuspielen.
-32|Berserker|*Wilder Kampf-Held erforderlich*¶*Andauernd:* Solange du eine Bärengestalt kontrollierst, kannst du eine Karte ziehen, wenn deinem Helden Kampfschaden zugefügt wird. Solange du eine Katzengestalt kontrollierst, wirft der Beherrscher eine Karte ab, wenn dein Held einem Helden Kampfschaden zufügt.
+32|Raserei des Berserkers|*Wilder Kampf-Held erforderlich*¶*Andauernd:* Solange du eine Bärengestalt kontrollierst, kannst du eine Karte ziehen, wenn deinem Helden Kampfschaden zugefügt wird. Solange du eine Katzengestalt kontrollierst, wirft der Beherrscher eine Karte ab, wenn dein Held einem Helden Kampfschaden zufügt.
 33|Segen des Cenarius|Lege dies an einen Verbündeten deiner Wahl an.¶*Andauernd:* Der Verbündete, an den dies angelegt ist, hat +1 / +1. Wenn der Verbündete, an den dies angelegt ist, zerstört wird, kannst du eine Karte ziehen.
 34|Ruf des Hains|*Andauernd:* Du kannst in jedem Zug eine zusätzliche Ressource legen, falls du in diesem Zug eine Quest gelegt hast.¶*Todesröcheln* _(Wenn diese Fähigkeit deinen Friedhof von irgendwoher betritt):_ Zeige die obersten drei Karten deines Decks vor. Lege eine vorgezeigte Quest in deine Hand und lege den Rest unter dein Deck.
 35|Katzengrazie|*Andauernd:* (2), {a} >> Mache deinen Helden bereit. Dein Held hat *Katzengestalt*. _(+1 ANG beim Angreifen. Zerstöre diese Karte, wenn du mit einer Waffe zuschlägst oder eine Fähigkeit ausspielst, die nicht Wilder Kampf ist.)_
@@ -60,13 +60,13 @@ CARD_LANG.de.sets[12] = `
 57|Verwandlung: Pinguin|Lege dies an einen Verbündeten deiner Wahl an.¶*Andauernd:* Der Verbündete, an den dies angelegt ist, kann nicht angreifen oder beschützen, verliert alle Kräfte und kann keine haben und ist außerdem ein Pinguin.
 58|Schwelender Schlag|*Andauernd:* Zerstöre diese Fähigkeit >> Dein Held fügt einem Verbündeten deiner Wahl 3 Feuerschaden zu.
 59|Segen der Unabhängigkeit|Lege dies an eine befreundete Nicht-Helden-Karte deiner Wahl an.¶*Andauernd:* Die Karte, an die dies angelegt ist, ist *als Ziel unwählbar*.¶*Todesröcheln* _(Wenn diese Fähigkeit deinen Friedhof von irgendwoher betritt):_ Eine befreundete Nicht-Helden-Karte deiner Wahl ist in diesem Zug *als Ziel unwählbar*.
-60|Segen des Lichts|Dein Held heilt 12 Schaden von einem Helden oder Verbündeten deiner Wahl. Ziehe eine Karte.
+60|Wohltat des Lichts|Dein Held heilt 12 Schaden von einem Helden oder Verbündeten deiner Wahl. Ziehe eine Karte.
 61|Göttlicher Sturm|*Vergeltung-Held erforderlich*¶Dein Held fügt jedem gegnerischen Helden und Verbündeten, der in diesem Zug Schaden zugefügt hat, X nicht verhinderbaren Heiligschaden zu, wobei X dem ANG einer Waffe entspricht, die du kontrollierst.
 62|Hammer des Göttlichen|Erschöpfe alle gegnerischen Helden und Verbündeten. Keiner von ihnen kann im nächsten Bereitmach-Schritt seines Beherrschers bereit gemacht werden. Ziehe eine Karte.
 63|Siegel der Göttlichkeit|*Andauernd:* Wenn dein Held mit einer Waffe Kampfschaden zufügt, verhindere allen Schaden, der in diesem Zug einem befreundeten Verbündeten deiner Wahl zugefügt werden würde.
 64|Aura des Schattenwiderstands|*Andauernd:* Befreundete Verbündete haben *Schattenwiderstand*, solange sie bereit sind. _(Verhindere allen Schattenschaden (Schatten), der ihnen zugefügt werden würde.)_
 65|Erstickendes Dekret|Lege dies an eine Fähigkeit oder Waffe deiner Wahl an.¶*Andauernd:* Verhindere allen Schaden, der mit der Karte zugefügt werden würde, an die dies angelegt ist.
-66|Rache des Lichts|Zerstöre einen Todesritter-, Ghoul- oder Untoten-Verbündeten deiner Wahl.
+66|Rachsucht des Lichts|Zerstöre einen Todesritter-, Ghoul- oder Untoten-Verbündeten deiner Wahl.
 67|Rachsüchtiger Stoß|Dein Held fügt einem Verbündeten deiner Wahl 2 nicht verhinderbaren Heiligschaden zu, oder 6, falls jener Verbündete in diesem Zug Schaden zugefügt hat.
 68|Dunkle Buße|Ein Gegner deiner Wahl wirft eine zufällige Karte ab und zerstört einen zufälligen Verbündeten, den er kontrolliert.
 69|Größenwahn|Ein Gegner deiner Wahl legt eine Fähigkeit, einen Verbündeten und eine Ausrüstung, die er kontrolliert, in die Hand ihrer Besitzer.
@@ -74,7 +74,7 @@ CARD_LANG.de.sets[12] = `
 71|Dispersion|*Schatten-Held erforderlich*¶*Andauernd:* Diese Fähigkeit betritt das Spiel mit zwei Unkörperlich-Marken. Verhindere allen Schaden, der deinem Helden zugefügt werden würde. Am Beginn deines Zuges entferne eine Unkörperlich-Marke. Falls keine übrig ist, zerstöre diese Fähigkeit.
 72|Geistessammlung|Erhalte die Kontrolle über beliebig viele gegnerische Verbündete deiner Wahl mit kombinierten Kosten, die kleiner oder gleich der Anzahl der Ressourcen sind, die du kontrollierst.
 73|Machtwort: Heiligtum|Lege dies an einen Verbündeten deiner Wahl an, den du kontrollierst.¶*Andauernd:* Verhindere allen Schaden, der dem Verbündeten, an den dies angelegt ist, zugefügt werden würde.¶*Todesröcheln* _(Wenn diese Fähigkeit deinen Friedhof von irgendwoher betritt):_ Verhindere allen Schaden, der in diesem Zug einem Verbündeten deiner Wahl zugefügt werden würde, den du kontrollierst.
-74|Machtwort: Vitalität|Lege dies an einen Verbündeten deiner Wahl an.¶*Andauernd:* Der Verbündete, an den dies angelegt ist, hat +5 Gesundheit.
+74|Machtwort: Lebenskraft|Lege dies an einen Verbündeten deiner Wahl an.¶*Andauernd:* Der Verbündete, an den dies angelegt ist, hat +5 Gesundheit.
 75|Gebet des Schattenschutzes|Befreundete Helden und Verbündete haben in diesem Zug *Schattenwiderstand*. _(Verhindere allen Schattenschaden (Schatten), der ihnen zugefügt werden würde.)_
 76|Schattenwort: Chaos|Dein Held fügt einem zufälligen gegnerischen Helden oder Verbündeten 4 Schattenschaden zu.
 77|Aggressive Infiltration|Dein Held fügt jedem erschöpften gegnerischen Helden und Verbündeten 3 Nahkampfschaden zu.
@@ -111,12 +111,12 @@ CARD_LANG.de.sets[12] = `
 108|Provozieren|Lege dies an einen Helden deiner Wahl an.¶*Andauernd:* Am Beginn des Zuges des Beherrschers des Helden, an den dies angelegt ist, fügt dein Held ihm 1 Nahkampfschaden zu. In diesem Zug muss ein Held, dem auf diese Weise Schaden zugefügt wurde, angreifen, falls möglich, und kann nur deinen Helden angreifen, falls möglich.
 109|Tollkühnheit|*Andauernd:* Am Beginn deines Zuges lege eine Tollkühnheits-Marke darauf. Falls dein Held Schaden zufügen oder zugefügt bekommen würde, wird stattdessen so viel Schaden +X zugefügt, wobei X die Anzahl der Tollkühnheits-Marken ist.
 110|Rekonstruieren|Lege eine Ausrüstung deiner Wahl aus deinem Friedhof ins Spiel, falls ihre Kosten kleiner oder gleich der Anzahl der Ressourcen sind, die du kontrollierst.
-111|Verwüstung|Bestimme eins oder beides: Zerstöre einen Verbündeten deiner Wahl; oder zerstöre eine Waffe deiner Wahl.
+111|Ruin|Bestimme eins oder beides: Zerstöre einen Verbündeten deiner Wahl; oder zerstöre eine Waffe deiner Wahl.
 112|Schildblock|Du kannst einen Schild, den du kontrollierst, erschöpfen, anstatt die Kosten dieser Karte zu bezahlen. Verhindere allen Schaden, der deinem Helden in diesem Zug zugefügt werden würde.
 113|Tuskarr-Drachen|*Andauernd:* {a}, erschöpfe einen Verbündeten, den du kontrollierst >> Lege die zehnte Karte von oben deines Decks in deine Hand.
 114|Blutiger Griff|Lege dies an eine Waffe deiner Wahl an. *Andauernd:* Wenn diese Fähigkeit das Spiel betritt, bestimme eins: Diese Fähigkeit hat „Die Waffe, an die dies angelegt ist, hat +3 ANG“; oder diese Fähigkeit hat „Du bezahlst (3) weniger, um mit der Waffe zuzuschlagen, an die dies angelegt ist.“
 115|Verkrüppelnder Stoß|*Andauernd:* {a} >> Ein Verbündeter deiner Wahl hat in diesem Zug -3 ANG, solange er mit deinem Helden im Kampf ist.
-116|Froststoß|Ein Held oder Verbündeter deiner Wahl hat in diesem Zug -4 ANG, solange er angreift oder beschützt.
+116|Frostausbruch|Ein Held oder Verbündeter deiner Wahl hat in diesem Zug -4 ANG, solange er angreift oder beschützt.
 117|Elektrisieren|*Andauernd:* {a} >> Bestimme eins: Verbündeter-Spielsteine, die du kontrollierst, haben in diesem Zug +1 ANG; oder ein Verbündeter-Spielstein deiner Wahl, den du kontrollierst, hat in diesem Zug +3 ANG.
 118|Fäulnisgift|Lege dies an einen Helden deiner Wahl an, dem dein Held in diesem Zug Kampfschaden zugefügt hat. *Andauernd:* Am Beginn deines Zuges fügt dein Held dem Helden, an den dies angelegt ist, 1 Naturschaden zu. Wenn auf diese Weise Schaden zugefügt wird, fügt dein Held einem Verbündeten deiner Wahl in der Gruppe des Helden, an den dies angelegt ist, 1 Schattenschaden zu.
 119|Schatten des Todes|*Andauernd:* (1), zerstöre einen Dämon oder Ghul, den du kontrollierst >> Dein Held fügt einem Helden oder Verbündeten deiner Wahl 3 Schattenschaden zu.

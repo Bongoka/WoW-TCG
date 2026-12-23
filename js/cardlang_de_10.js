@@ -38,9 +38,9 @@ CARD_LANG.de.sets[10] = `
 35|Sodbrennen|Dein Held fügt einem Helden oder Verbündeten deiner Wahl 4 Feuerschaden und jedem anderen Helden und Verbündeten in der Gruppe jenes Charakters 1 Feuerschaden zu.
 36|Manarubin|*Andauernd:* (2), zerstöre diese Fähigkeit >> Ziehe Karten, bis du deine maximale Handkartenzahl erreichst.
 37|Kernschmelze|Bestimme eins: Dein Held fügt einem Verbündeten deiner Wahl X Feuerschaden zu; oder zerstöre eine Waffe deiner Wahl mit Kosten X.
-38|Versengen|Dein Held fügt einem Verbündeten deiner Wahl 2 Feuerschaden zu, oder 6, falls jenem Verbündeten in diesem Zug Schaden zugefügt wurde.
+38|Sengen|Dein Held fügt einem Verbündeten deiner Wahl 2 Feuerschaden zu, oder 6, falls jenem Verbündeten in diesem Zug Schaden zugefügt wurde.
 39|Der Geschmack des Arkanen|Dein Held fügt einem Helden oder Verbündeten deiner Wahl 1 Arkanschaden zu. Falls du einen Helden bestimmt hast, kannst du eine Karte unterbrechen, die sein Beherrscher ausspielt, es sei denn, er bezahlt (1) für jeden auf diese Weise zugefügten Schaden.
-40|Sühne|Verhindere allen Schaden, den ein Held oder Verbündeter deiner Wahl in diesem Zug zufügen würde.
+40|Abbitte|Verhindere allen Schaden, den ein Held oder Verbündeter deiner Wahl in diesem Zug zufügen würde.
 41|Göttliche Gunst|*Heilig-Held erforderlich*¶*Andauernd:* {a}, entferne die obersten X Karten deines Decks aus dem Spiel >> Dein Held heilt X Schaden von einem Helden oder Verbündeten deiner Wahl.
 42|Göttliche Gerechtigkeit|Erschöpfe einen bereiten gegnerischen Verbündeten deiner Wahl. Falls du dies tust, kannst du ihn einem zweiten Verbündeten deiner Wahl Nahkampfschaden in Höhe seines ANG zufügen lassen.
 43|Schimmer der Hoffnung|Unterbrich eine Fähigkeit deiner Wahl, die eine Karte, die du kontrollierst, im Spiel als Ziel hat.
@@ -84,7 +84,7 @@ CARD_LANG.de.sets[10] = `
 81|Schildwall|Lege drei Mauer-Rüstungs-Spielsteine mit 1 VRT ins Spiel.
 82|Segen der Himmel|Lege dies an einen Verbündeten deiner Wahl an.¶*Andauernd:* Der Verbündete, an den dies angelegt ist, hat +2 / +2. Wenn der Verbündete, an den dies angelegt ist, zerstört wird, kannst du diese Fähigkeit aus dem Friedhof ihres Besitzers in seine Hand legen.
 83|Kräftiges Gebrüll|Gegnerische Verbündete haben in diesem Zug -5 ANG.
-84|Verschwinden|Dein Held ist in diesem Zug *Unangreifbar*. _(Er kann nicht angegriffen werden.)_
+84|Untertauchen|Dein Held ist in diesem Zug *Unangreifbar*. _(Er kann nicht angegriffen werden.)_
 85|Doppelte Zeit|Mache eine Ausrüstung deiner Wahl bereit.
 86|Optimieren|*Andauernd:* {a} >> Du kannst eine Ressource deiner Wahl bereit machen oder erschöpfen.
 87|Phasenhund|*Verstohlenheit* _(Vor diesem Verbündeten kann nicht beschützt werden.)_

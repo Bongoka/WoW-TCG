@@ -9,7 +9,7 @@ from multiprocessing import Pool
 from PIL import Image,ImageFilter,ImageChops,ImageDraw
 W,H=716,1000; OUT='cardtext/plates/'
 SETS=['azeroth','dark portal','outland','legion','betrayer','illidan','drums','gladiator','honor']
-TYPE=(66,641,660,668); T2A=(60,639,652,661); T2B=(60,666,652,690)          # Held: zwei Zeilen, die feine Linie dazwischen bleibt
+TYPE=(53,641,669,668); T2A=(60,639,652,661); T2B=(60,666,652,690)          # Held: zwei Zeilen, die feine Linie dazwischen bleibt
 N=lambda l,r:(l,36,r,82)
 B=lambda l,r,top=690,bot=921:[(34,top,686,848),(l,848,r,bot)]                      # Ecken mit den gedruckten Wert-Icons bleiben frei
 # Familie: (Typen, Fraktion/Pet/Totem, Leisten, Textfeld)
@@ -25,7 +25,7 @@ FAM.update({
 for k in 'nm': FAM['hero-'+k]=(['Hero'],'Neutral',FAM['hero-a'][2],FAM['hero-a'][3])   # m/q: grünes Textfeld (Monster, Geißel), gemessen in farbe()
 FAM['location']=(['Location'],None,[N(130,616),TYPE],B(34,684))
 # Rahmen ab worldbreaker („n-“): gleiche Lage, andere Leisten. „-i“ = mit Band „Instant“/„Basic“ links in der Typzeile (bleibt stehen)
-TN=(70,642,660,672); TI=(112,642,660,672)
+TN=(60,642,664,672); TI=(112,642,660,672)
 for k in list(FAM):
     t,x,b,box=FAM[k]; nb=[b[0],TN]
     if k.startswith('hero'): box=B(34,592,692)
@@ -101,7 +101,8 @@ def fam(c):                                                                   # 
 if __name__=='__main__':
     cards={(c['dir'],c['num']):c for c in json.load(open(sys.argv[1],encoding='utf8'))}; nur=sys.argv[2] if len(sys.argv)>2 else ''; by={}; alle=[]
     for d in sorted({k[0] for k in cards}):
-        for p in sorted(glob.glob(f'cards/{glob.escape(d)} scans/*.webp')):
+        scans=glob.glob(f'cards/{glob.escape(d)} scans/*.webp')               # Sets ohne Scans (CL_PLAIN in cardlang.js): normales Bild, nur für Helligkeit und Rahmenfarbe
+        for p in sorted(scans or ([] if d.startswith('mists') else glob.glob(f'cards/{glob.escape(d)}/*.webp'))):
             m=re.match(r'.*?-(\d+) (.+?)( \((?:EA|Back)\))?\.webp',os.path.basename(p)); c=m and not m[3] and cards.get((d,int(m[1])))
             if c: alle.append((c,p))
     with Pool(max(2,min(10,os.cpu_count()//2))) as P: F=[x for x in P.imap(farbe,[(c,p) for c,p in alle if c['type'] in('Hero','Ally') and (c['pet'] or c.get('faction') not in('Alliance','Horde'))],chunksize=16) if x[2]]
@@ -111,7 +112,7 @@ if __name__=='__main__':
         if n:=fam(c): by.setdefault(n,[]).append((c,p))
     jobs=[]
     for n,l in by.items():
-        fs=[p for c,p in l if not c['stash'] and (n!='ally-n' or c['dir'] not in('legion','betrayer','illidan'))]        # dort Ruf-Wasserzeichen, Stash: geteiltes Textfeld
+        fs=[p for c,p in l if ' scans/' in p.replace(os.sep,'/') and not c['stash'] and (n!='ally-n' or c['dir'] not in('legion','betrayer','illidan'))]        # dort Ruf-Wasserzeichen, Stash: geteiltes Textfeld
         own=[p for p in fs if 'azeroth' in p]
         if len(own)>=12: fs=own
         if len(fs)<9: print(n,'zu wenige Karten:',len(fs)); continue
