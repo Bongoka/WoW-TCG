@@ -127,6 +127,8 @@ Im Browser: Debug-Menü → **Combo-CPU-Test**. Alle Decks mit Combo-Profil (eig
 
 `node bin/raidsim.js [--raid onyxia] [--n 5] [--raiders 4] [--trace] [--log]` spielt komplette Raids CPU gegen CPU (Raider mit Zufallsdecks einer Fraktion) und meldet Sieger, Stufe, Abstürze und Engine-Schleifen (mit Zustand). `--trace`: Zeit und Lage je Zug. Regeltests des Raids: #208–#212.
 
+`node bin/btcheck.js --seed 1 --n 3 --life 1000 --ki search --budget 250 [--boss 4] [--human raid|boss|all] [--real 1] [--log DATEI] --ms 50000` prüft Black Temple: zählt je Raid-Karte gezogen/gespielt/aufgelöst/liegen gelassen, kontrolliert nach jeder Aktion die Raid-Regeln (Kartenzahl je Deck, Immune, Geister, Threat Level, Council …) und misst, bei welchem Boss die Raider mit normalem Leben gefallen wären (`deadAt`). `--human`: Zufallsmensch mit Sitztausch, `--real 1`: Zeitgrenzen der CPU wie im Browser. Eine JSON-Zeile je Partie; mehrere Läufe mit verschiedenen `--seed` parallel starten.
+
 ## Performance messen (`bin/perfprobe.js`)
 
 Chrome über das DevTools-Protokoll (ohne Zusatzpakete), Szenarien `menu`, `idle` (eigener Zug, keine Eingabe), `watch` (CPU gegen CPU). Bericht je Szenario in `perf-out/` (nicht in Git): Auslastung je Thread, Stil/Layout/Paint (Anzahl, Zeit), teuerste JS-Funktionen, Timer/rAF/Events je Aufrufstelle, DOM-Änderungen je Element, laufende Animationen (Compositor oder Neuzeichnen), neu gezeichnete Elemente.

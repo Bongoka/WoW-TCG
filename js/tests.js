@@ -3459,7 +3459,7 @@ function runRuleTests() {
     });
     test(169, 'Kräfte ohne [Activate] im Text erschöpfen die Karte nicht (14 Scourgewar-Allies); Lord Jorach Ravenholdt erschöpft sein Ziel', () => {
         for (const [id, f] of Object.entries(FX)) { const c = CARDS[id]; if (!c || !f || !Array.isArray(f.powers)) continue;
-            assert(!f.powers.some(pw => pw && pw.act) || /\[Activate\]/.test(c.text || ''), `${c.name}: Kraft erschöpft die Karte ohne [Activate] im Text`); }
+            assert(!f.powers.some(pw => pw && pw.act) || /\[Activate\]/.test((c.text || '') + (c.backText || '')), `${c.name}: Kraft erschöpft die Karte ohne [Activate] im Text`); }
         // "(1), Exhaust a Rogue you control >>> Exhaust target hero or ally." – Jorach ist selbst Rogue und darf sich dafür erschöpfen
         const s = freshH(9, 9); const j = put(s, 1, 11212), o = put(s, 2, ctVanilla(3).id);
         for (let i = 0; i < 3; i++) P(s, 1).resources.push({ card: makeCardInst(ctVanilla(1).id, false, 1), faceUp: false, exhausted: false });
@@ -4721,6 +4721,395 @@ function runRuleTests() {
         // Verdeckte Deckreihenfolge ändert die Wahl nicht, der Zustand bleibt beim Probieren unberührt
         const pickOf = rev => { const s = fresh(); s.humans = [1]; if (rev) P(s, 1).deck.reverse(); s.waitTrig = [trig('Ziehen', 111, draw), trig('Abwerfen', 116, discard)]; const d0 = P(s, 1).deck.join(); const o = trigBestOrder(s, 1, s.waitTrig); assert(P(s, 1).deck.join() === d0 && s.waitTrig.length === 2 && !s.chain.length, 'Probe verändert die Partie'); return o.map(t => t.srcName).join(); };
         assert(pickOf(false) === pickOf(false), 'Wahl nicht wiederholbar'); pickOf(true);
+    });
+    // ---------------------------------------------------------------- Naxxramas (raid_naxx.js)
+    // Raid mit n Raidern (Spieler 1, 3, 4 …; Boss Spieler 2) in Quarter q0 beim Boss id, nach der Starthand (Boss am Zug, Aktionsphase)
+    const nxRaid = (id, n = 3, o = {}) => {
+        const ds = ['alliance_hunter', 'alliance_mage', 'alliance_priest'].map(deck).concat(deck('alliance_mage'), deck('alliance_priest')).slice(0, n);
+        const s = newRaidState('naxx', ds, 0, o.opts || {}); s.real = false; s.raid.leadSeat = 1; s.activePlayer = 2; s.phase = 'start';
+        const q0 = +Object.keys(NX_ORDER).find(k => NX_ORDER[k].includes(id));
+        if (q0 === NX.LAIR) { nxReset(s, NX.CONSTRUCT); s.raid.cleared = [NX.CONSTRUCT]; nxQCard(s, NX.CONSTRUCT).flipped = true; } else nxReset(s, q0);
+        s.raid.events = []; flushBatch(s); process(s); autoResolve(s);
+        const b = P(s, 2);
+        b.allies = b.allies.filter(a => a.id === NX_CAT); b.resources = []; b.hand = []; b.ongoing = []; s.raid.events = [];   // Events aus: nur die Wirkung der Karten zählt
+        if (q0 === NX.LAIR) { nxPutQuarter(s, NX.LAIR); nxNewBoss(s, NX_B.SAPH); if (id === NX_B.KT) EK.nxAdvance(s); } else { s.raid.bossIdx = NX_ORDER[q0].indexOf(id); nxNewBoss(s, id); }
+        s.pids.forEach(i => { const p = P(s, i); if (i !== 2) { p.allies = []; p.hero.damage = 0; p.hand = []; } });
+        flushBatch(s); process(s); autoResolve(s);
+        s.raid.events = []; return s;
+    };
+    const nxGo = s => { flushBatch(s); process(s); autoResolve(s); };
+    const nxTurn = (s, pid) => { let g = 0; do { advanceTurn(s, true); s.raid.events = []; } while (s.activePlayer !== pid && g++ < 12); assert(s.activePlayer === pid, 'Zug nicht erreicht'); };
+    const nxAlly = (s, pid, cost = 2) => { const c = put(s, pid, { 2: 1198, 3: 192, 4: 1193 }[cost]); c.owner = pid; return c; };   // Araelun 1/3, Kor Cindervein 3/3, Valanos 2/5 (ohne Text, [Melee])
+    const nxPlay = (s, id, targets, mode) => { const b = P(s, 2); s.activePlayer = 2; const c = makeCardInst(id, false, 2); b.hand.push(c); while (b.resources.length < 9) b.resources.push({ card: makeCardInst(NX_MAIN_DECK[0], false, 2), faceUp: false, exhausted: false }); b.resources.forEach(r => { r.exhausted = false; });
+        assert(applyAction(s, { type: 'PLAY_CARD', handIdx: b.hand.indexOf(c), targets, mode, actorId: 2 }, true, 2), `${c.name} nicht spielbar`); nxGo(s); return c; };
+    const nxEvent = (s, id, mode, targets) => { const it = { kind: 'card', pl: 2, card: makeCardInst(id, false, 2), mode, targets: targets || [], extra: {} }; s._batch = []; FX[id].resolve(s, it); nxGo(s); };
+    test(458, 'Naxxramas: Aufbau (52 Karten, 20 Events + 5 Kel\'Thuzad-Events), Quarter-Wahl, 7 Karten, Katze, Boss beginnt ohne Karte zu ziehen; Zurücksetzen nach einem Quarter belebt Gefallene (nicht Heroic); Frostwyrm Lair ohne Zurücksetzen', () => {
+        assert(NX_MAIN_DECK.length === 52 && NX_EVENT_DECK.length === 20 && NX_KT_EVENTS.length === 5, 'Deckgrößen falsch');
+        for (let n = 1; n <= 66; n++) assert(CARDS[nxId(n)] && CARDS[nxId(n)].num === n, 'Karte fehlt: ' + n);
+        for (let n = 1; n <= 17; n++) assert(CARDS[nxTk(n)] && CARDS[nxTk(n)].isToken, 'Token fehlt: ' + n);
+        const s = newRaidState('naxx', ['alliance_hunter', 'alliance_mage', 'alliance_priest'].map(deck)); s.real = false; s.humans = [1]; dealOpeningHands(s);
+        assert(s.pids.every(i => !P(s, i).hand.length), 'Karten vor der Quarter-Wahl gezogen');
+        raidBegin(s);
+        assert(s.pending && s.pending.pid === 1 && s.pending.opts.length === 4 && !s.pending.opts.some(o => o.v === NX.LAIR), 'Raid-Leader wählt nicht unter vier Quarters');
+        applyAction(s, { type: 'CHOOSE', v: NX.PLAGUE, actorId: 1 }, true, 1); s.humans = []; autoResolve(s);
+        const b = P(s, 2);
+        assert(b.hero.id === NX_B.NOTH && b.allies.some(a => a.id === NX_CAT) && nxQOn(s, NX.PLAGUE, false), 'Noth, Katze oder Quarter fehlen');
+        assert(s.activePlayer === 2 && s.phase === 'main' && s.raid.events.length === 19 && maxHandSize(s, b) === 7, 'Boss beginnt nicht, kein Event oder falsches Handlimit');
+        assert(s.pids.filter(i => i !== 2).every(i => P(s, i).deck.length + P(s, i).hand.length === s.raid.nxStart[nxSeat(s, i)].cards.length || P(s, i).graveyard.length + P(s, i).removed.length > 0), 'Raider-Decks falsch');
+        // Quarter geschafft: Karte dreht sich, der Raid setzt zurück
+        const win = heroic => { const t = nxRaid(NX_B.LOAT, 3, { opts: { mode: heroic ? 'heroic' : 'normal' } }); lose(t, 4, 'Test'); assert(P(t, 4).out, 'Raider nicht gefallen'); nxAlly(t, 1); P(t, 1).hero.flipped = true; P(t, 1).hero.damage = 9;
+            nxHero(t).damage = 30; const ev = NX_EVENT_DECK.splice(0); try { nxGo(t); } finally { NX_EVENT_DECK.push(...ev); } return t; };   // ohne Events: sonst wirkt nach dem Zurücksetzen gleich das erste
+        const t = win(false);
+        assert(t.raid.cleared.includes(NX.PLAGUE) && nxQOn(t, NX.PLAGUE, true) && t.raid.quarter !== NX.PLAGUE, 'Quarter nicht geschafft');
+        assert(!P(t, 4).out && P(t, 4).hand.length >= 6 && !P(t, 1).allies.length && !P(t, 1).hero.damage && !P(t, 1).hero.flipped, 'Zurücksetzen unvollständig');
+        assert(t.activePlayer === 2 && nxLive(t, NX_ORDER[t.raid.quarter][0]), 'nächstes Quarter beginnt nicht mit seinem ersten Boss');
+        assert(P(win(true), 4).out, 'Heroic Mode: Gefallener wurde wiederbelebt');
+        const h = nxRaid(NX_B.LOAT, 3, { opts: { mode: 'heroic' } }); h.humans = [1]; nxHero(h).damage = 30; flushBatch(h); process(h); for (let g = 0; h.pending && h.pending.kind === 'priority' && g < 20; g++) applyAction(h, { type: 'PASS', actorId: 1 }, true, 1);
+        assert(h.pending && h.pending.opts.length === 3 && !h.pending.opts.some(o => o.v === NX.LAIR), 'Heroic Mode: Frostwyrm Lair vor allen vier Quarters wählbar');
+        assert(RAIDS.naxx.checkMode('heroic', 4) && !RAIDS.naxx.checkMode('heroic', 3), 'Heroic Mode: Raider-Grenze falsch');
+        // Frostwyrm Lair: das Feld bleibt, der Boss mischt den Friedhof ins Deck und zieht auf sieben
+        const l = nxRaid(NX_B.LOAT); const a = nxAlly(l, 1), lb = P(l, 2); l.raid.cleared = [NX.PLAGUE]; nxQCard(l, NX.PLAGUE).flipped = true; lb.graveyard = [makeCardInst(nxId(25), false, 2)]; const dn = lb.deck.length;
+        EK.nxChosen(l, {}, NX.LAIR); nxGo(l);
+        assert(P(l, 1).allies.includes(a) && nxLive(l, NX_B.SAPH) && lb.hand.length === 7 && !lb.graveyard.length && lb.deck.length === dn + 1 - 7, 'Frostwyrm Lair falsch betreten');
+    });
+    test(459, 'Naxxramas: Quarters – Arachnid (Nicht-Kampfschaden −1/+1), Military (Waffen und Rüstung −1/+1), Plague (Allies −1/−1 bzw. +1/+1), Construct (Rage-Zähler drehen den Boss, danach Raider-Helden aufdecken); Boss-Wechsel zerstört alle Tokens', () => {
+        const dmg = (s, combat) => { const h = nxHero(s); h.damage = 0; dealDamage(s, { src: P(s, 1).hero.uid, tgt: h.uid, amt: 3, dt: 'Fire', combat }); nxGo(s); return h.damage; };
+        let s = nxRaid(NX_B.MAEX); assert(dmg(s, false) === 2 && dmg(s, true) === 3, 'Arachnid Quarter: −1 falsch');
+        nxQCard(s, NX.ARACHNID).flipped = true; assert(dmg(s, false) === 4 && dmg(s, true) === 3, 'Arachnid Quarter: +1 falsch');
+        s = nxRaid(NX_B.RAZ); const w = put(s, 1, 313), ar = put(s, 1, 290);
+        assert(weaponAtk(s, w, {}) === w.b.atk - 1 && defOf(s, ar) === ar.b.def - 1, 'Military Quarter: −1 falsch');
+        nxQCard(s, NX.MILITARY).flipped = true; assert(weaponAtk(s, w, {}) === w.b.atk + 1 && defOf(s, ar) === ar.b.def + 1, 'Military Quarter: +1 falsch');
+        s = nxRaid(NX_B.HEIG); const a = nxAlly(s, 1), c = P(s, 2).allies[0];
+        assert(atkOf(s, a) === a.b.atk - 1 && hpOf(s, a) === a.b.hp - 1 && hpOf(s, c) === 1, 'Plague Quarter: −1/−1 falsch');
+        nxQCard(s, NX.PLAGUE).flipped = true; assert(atkOf(s, a) === a.b.atk + 1 && hpOf(s, a) === a.b.hp + 1, 'Plague Quarter: +1/+1 falsch');
+        // Friedhofskraft des Quarters: nur im Zug des Bosses
+        s = nxRaid(NX_B.HEIG); const b = P(s, 2); b.graveyard.push(makeCardInst(nxId(26), false, 2)); s.activePlayer = 2;
+        assert(applyAction(s, { type: 'ACTIVATE', srcUid: nxQCard(s, NX.PLAGUE).uid, key: 'fetch', targets: [], actorId: 2 }, true, 2), 'Quarter-Kraft nicht nutzbar'); nxGo(s);
+        assert(b.hand.some(x => x.id === nxId(26)) && nxQCard(s, NX.PLAGUE).exhausted, 'Decrepit Fever nicht zurück auf der Hand');
+        // Construct Quarter: nach drei Zügen dreht sich der Boss um; beim Boss-Wechsel sind Zähler und Tokens weg
+        s = nxRaid(NX_B.PATCH); const qc = nxQCard(s, NX.CONSTRUCT); qc.counters = { rage: 1 };
+        nxTurn(s, 1); assert(qc.counters.rage === 2 && !nxHero(s).flipped, 'Rage-Zähler fehlt'); nxTurn(s, 2); nxTurn(s, 1); assert(qc.counters.rage === 3 && nxHero(s).flipped, 'Boss dreht sich nicht um');
+        nxToken(s, NX_T.CHOW); nxHero(s).damage = 6; nxGo(s);
+        assert(nxLive(s, NX_B.GROB) && !nxHero(s).damage && !P(s, 2).allies.some(x => x.nxTok) && !qc.counters.rage && P(s, 2).allies.some(x => x.id === NX_CAT), 'Boss-Wechsel: Tokens, Zähler oder Katze falsch');
+        qc.flipped = true; qc.counters = { rage: 3 }; [1, 3, 4].forEach(i => { P(s, i).hero.flipped = true; }); s.activePlayer = 1;
+        assert(canUsePower(s, 2, qc, getPower(s, qc, 'rage')) !== null, 'Boss darf die Raider-Kraft nutzen');
+        assert(applyAction(s, { type: 'ACTIVATE', srcUid: qc.uid, key: 'rage', targets: [], actorId: 1 }, true, 1), 'Rage-Kraft nicht nutzbar'); nxGo(s);
+        assert([1, 3, 4].every(i => !P(s, i).hero.flipped) && qc.counters.rage === 0, 'Raider-Helden nicht aufgedeckt');
+    });
+    test(460, 'Naxxramas: Bosse im Arachnid und Construct Quarter – Anub\'Rekhan, Faerlina (Worshipper), Maexxna (Kräfte weg, Zusatzzug), Grobbulus (Gift), Gluth (Chow, Dezimieren), Thaddius (Immune, gerade/ungerade)', () => {
+        let s = nxRaid(NX_B.ANUB); assert(assaultOf(s, nxHero(s)) === 2, "Anub'Rekhan: Assault"); nxFlip(s, true); nxGo(s);
+        assert(P(s, 2).allies.some(a => a.id === NX_T.CRYPT) && !canAttackNow(s, nxHero(s), P(s, 2)), 'Crypt Guard fehlt oder Rückseite greift an');
+        s = nxRaid(NX_B.FAER); assert(nxTokAll(s, NX_T.WORSH).length === 2, 'Worshipper fehlen'); nxFlip(s, true); nxGo(s); assert(assaultOf(s, nxHero(s)) === 8, 'Faerlina: Assault 8');
+        const wo = nxTokAll(s, NX_T.WORSH)[0]; s.activePlayer = 4; s.lastTurnOf[4] = s.turn;
+        assert(applyAction(s, { type: 'ACTIVATE', srcUid: wo.uid, key: 'gain', targets: [], actorId: 4 }, true, 4), 'Priest übernimmt den Worshipper nicht'); nxGo(s);
+        assert(ctrlOf(s, wo) === 4 && P(s, 4).hero.exhausted, 'Worshipper nicht übernommen'); assert(applyAction(s, { type: 'ACTIVATE', srcUid: wo.uid, key: 'faer', targets: [], actorId: 4 }, true, 4)); nxGo(s);
+        assert(!nxHero(s).flipped && !nxTokAll(s, NX_T.WORSH).includes(wo), 'Faerlina nicht aufgedeckt');
+        s = nxRaid(NX_B.MAEX); const pa = nxAlly(s, 1); addPE(s, 1, { k: 'nxNoPow' }); assert(!active(s, pa) && !active(s, P(s, 1).hero) && active(s, P(s, 3).hero), 'Kräfte nicht weg'); nxFlip(s, true);
+        nxTurn(s, 1); nxTurn(s, 2); const t0 = s.turn; advanceTurn(s, true); assert(s.activePlayer === 2 && s.turn > t0, 'Maexxna: kein Zusatzzug'); advanceTurn(s, true); assert(s.activePlayer === 1, 'Maexxna: endlose Zusatzzüge');
+        s = nxRaid(NX_B.GROB); P(s, 1).hero.counters = { poison: 2 }; EK.nxPoisonDmg(s, { n: 3 }); nxGo(s); assert(P(s, 1).hero.damage === 6 && !P(s, 3).hero.damage, 'Gift-Schaden falsch');
+        nxHero(s).damage = 15; nxGo(s); assert(nxLive(s, NX_B.GLUTH) && !(P(s, 1).hero.counters || {}).poison, 'Gift-Zähler bleiben');
+        nxTurn(s, 1); assert(nxTokAll(s, NX_T.CHOW).length === 1, 'Zombie Chow fehlt'); P(s, 3).hero.damage = 0; nxFlip(s, true); nxGo(s);
+        assert([1, 3, 4].every(i => hpOf(s, P(s, i).hero) - P(s, i).hero.damage === 6), 'Dezimieren falsch'); const d3 = P(s, 3).hero.damage;
+        nxHero(s).damage = 18; nxGo(s); assert(nxLive(s, NX_B.THAD) && P(s, 3).hero.damage === d3 - 15 + 2, 'Gluth besiegt: 15 Schaden nicht entfernt');
+        const h = nxHero(s); assert(nxTokAll(s, NX_T.STAL).length === 1 && nxTokAll(s, NX_T.FEUG).length === 1 && nxImmuneNow(s) && assaultOf(s, h) === 0, 'Thaddius: Immune oder Kräfte falsch');
+        assert(!targetCands(s, 1, { hero: true }).includes(h.uid) && !attackTargets(s, P(s, 1).hero).includes(h), 'Immune: Ziel oder angreifbar'); dealDamage(s, { src: P(s, 1).hero.uid, tgt: h.uid, amt: 5, dt: 'Fire', unprev: true }); nxGo(s); assert(!h.damage, 'Immune: Schaden');
+        destroy(s, nxTokAll(s, NX_T.STAL)[0]); nxGo(s); if (s.activePlayer !== 2) nxTurn(s, 2); else { nxTurn(s, 1); nxTurn(s, 2); } assert(nxTokAll(s, NX_T.STAL).length === 1, 'Feugen holt Stalagg nicht zurück');
+        s.raid.force = true; [...nxTokAll(s, NX_T.STAL), ...nxTokAll(s, NX_T.FEUG)].forEach(x => leavePlay(s, x, 'removed')); s.raid.force = false; nxGo(s); assert(!nxImmuneNow(s) && kwHas(s, h, 'conspicuous') && assaultOf(s, h) === 10, 'Thaddius bleibt Immune');
+        [1, 3, 4].forEach(i => { P(s, i).allies = []; P(s, i).hero.damage = 0; }); nxAlly(s, 1); EK.nxPolarity(s, { pid: 1 }); EK.nxPolarity(s, { pid: 3 }); nxGo(s); assert(h.damage === 10 && !P(s, 1).hero.damage && P(s, 3).hero.damage === 10, 'Polarität: gerade/ungerade falsch');
+    });
+    test(461, 'Naxxramas: Military Quarter – Razuvious (Understudies), Gothik (Spectral/Unrelenting-Seiten, Unrelenting → Spectral, umdrehen), The Four Horsemen (unzerstörbar bis alle tödlichen Schaden haben, 0 ATK, dann nächster Schritt)', () => {
+        let s = nxRaid(NX_B.RAZ); const u = nxTokAll(s, NX_T.UNDER)[0], a = nxAlly(s, 1); s.activePlayer = 1; s.lastTurnOf[1] = s.turn;
+        assert(applyAction(s, { type: 'ACTIVATE', srcUid: u.uid, key: 'gain', targets: [], actorId: 1 }, true, 1), 'Understudy nicht übernehmbar'); nxGo(s);
+        assert(ctrlOf(s, u) === 1 && a.exhausted && nxHero(s).flipped, 'Razuvious dreht sich nicht um'); nxTurn(s, 2);
+        const l = attackTargets(s, nxHero(s)); assert(l.length === 1 && l[0] === u && mustAttack(s, 2).includes(nxHero(s)), 'Razuvious muss die Understudy angreifen');
+        // Gothik mit 3 Raidern: 1 Unrelenting, 3 beides, 4 Spectral; mit 2 Raidern je die Hälfte
+        s = nxRaid(NX_B.GOTH); const side = i => nxSides(s, null, i); assert(side(1) === 'U' && side(3) === 'SU' && side(4) === 'S' && side(2) === 'SU', 'Seiten falsch: ' + [1, 3, 4].map(side));
+        const s2 = nxRaid(NX_B.GOTH, 2); assert(nxSides(s2, null, 1) === 'U' && nxSides(s2, null, 3) === 'S', 'Seiten bei gerader Zahl falsch');
+        const dk = nxTokAll(s, NX_T.UDK); assert(dk.length === 4 && targetCands(s, 1, { ally: true }).includes(dk[0].uid) && !targetCands(s, 4, { ally: true }).includes(dk[0].uid), 'Unrelenting: Ziele falsch');
+        dealDamage(s, { src: P(s, 4).hero.uid, tgt: dk[0].uid, amt: 1, dt: 'Fire' }); nxGo(s); assert(P(s, 2).allies.includes(dk[0]), 'Spectral trifft Unrelenting');
+        dealDamage(s, { src: P(s, 1).hero.uid, tgt: dk[0].uid, amt: 1, dt: 'Fire' }); nxGo(s); assert(!P(s, 2).allies.includes(dk[0]) && nxTokAll(s, NX_T.SDK).length === 1, 'kein Spectral Death Knight');
+        const sd = nxTokAll(s, NX_T.SDK)[0]; assert(!attackTargets(s, P(s, 1).hero).includes(sd) && attackTargets(s, P(s, 4).hero).includes(sd), 'Spectral: Angriffsziele falsch');
+        const pr = nxAlly(s, 1), pr2 = nxAlly(s, 3); [pr, pr2].forEach(x => addTM(x, { k: 'protector' })); s.battle = { att: sd.uid, def: P(s, 4).hero.uid, apid: 2, dpid: 4 }; const pl = protectorsFor(s); s.battle = null; assert(!pl.includes(pr) && pl.includes(pr2), 'Protector der falschen Seite');
+        dealDamage(s, { src: P(s, 3).hero.uid, tgt: sd.uid, amt: 1, dt: 'Fire' }); nxGo(s); assert(nxHero(s).flipped && !s.raid.gothik && !nxImmuneNow(s), 'Gothik dreht sich nicht um');
+        [1, 3, 4].forEach(i => { P(s, i).hero.damage = 0; }); nxHero(s).damage = 6; nxGo(s); assert([1, 3, 4].every(i => P(s, i).hero.damage >= 4) && nxLive(s, NX_B.FOUR), 'Gothiks Tod: 4 Schaden an jedem Helden fehlt');
+        // Horsemen
+        s = nxRaid(NX_B.FOUR); const hs = nxHorses(s); assert(hs.length === 4 && nxImmuneNow(s), 'Horsemen fehlen');
+        hs[0].damage = 10; nxGo(s); assert(P(s, 2).allies.includes(hs[0]) && !destroy(s, hs[0]) && !bounce(s, hs[0]), 'Horseman verlässt das Spiel'); changeControl(s, hs[0], 1); assert(ctrlOf(s, hs[0]) === 2, 'Horseman wechselt die Kontrolle');
+        dealDamage(s, { src: P(s, 1).hero.uid, tgt: hs[1].uid, amt: 10, dt: 'Fire' }); nxGo(s); assert(nxHero(s).flipped && atkOf(s, hs[1]) === 0 && atkOf(s, hs[2]) > 0, 'Rückseite oder 0 ATK falsch'); addTM(hs[1], { k: 'atk', v: 5 }); assert(atkOf(s, hs[1]) === 0, 'Horseman gewinnt ATK');
+        const f0 = hs.filter(x => x.flipped).length; nxTurn(s, 1); nxTurn(s, 2); assert(hs.filter(x => x.flipped).length === f0 + 1, 'Kein Horseman umgedreht');
+        s.raid.cleared = []; hs.forEach(x => { x.damage = 10; }); nxGo(s); assert(s.raid.cleared.includes(NX.MILITARY) && !nxHorses(s).length, 'Military Quarter nicht geschafft');
+    });
+    test(462, 'Naxxramas: Plague Quarter und Frostwyrm Lair – Noth, Heigan (Tanz), Loatheb (Spore, Fungal Creep), Sapphiron (Icebolt, Shelter, 150.000), Kel\'Thuzad (Immune bis neun Allies, eigene Events, 30 Frostschaden und Schutz)', () => {
+        let s = nxRaid(NX_B.NOTH); nxTurn(s, 1); assert(nxTokAll(s, NX_T.WARR).length === 1 && nxHero(s).flipped && hasElusive(s, nxHero(s)), 'Noth: Plagued Warrior oder Rückseite falsch');
+        for (const [id, n] of [[NX_T.CRYPT, 2], [NX_T.CHOW, 5], [NX_T.WARR, 2], [NX_T.CHAMP, 2], [NX_T.GUARD, 2]]) { const t = nxRaid(NX_B.NOTH); for (let i = 0; i < n + 2; i++) nxToken(t, id); assert(nxTokAll(t, id).length === n, 'Token-Vorrat falsch: ' + CARDS[id].name); }
+        s = nxRaid(NX_B.HEIG); P(s, 1).hero.exhausted = true; EK.nxDanceGo(s, { back: false, roll: 5 }); nxGo(s); assert(P(s, 1).hero.damage === 5 && !P(s, 3).hero.damage, 'Heigan vorn: nur Erschöpfte bei ungerade'); EK.nxDanceGo(s, { back: true, roll: 4 }); nxGo(s); assert(P(s, 1).hero.damage === 5 && P(s, 3).hero.damage === 4, 'Heigan hinten: nur Bereite bei gerade');
+        s = nxRaid(NX_B.LOAT); const sp = nxTokAll(s, NX_T.SPORE)[0], a = nxAlly(s, 3, 4); P(s, 1).hero.damage = 5; assert(heal(s, P(s, 1).hero.uid, P(s, 1).hero.uid, 3) === 0, 'Spore: Heilung nicht gesperrt');
+        dealDamage(s, { src: P(s, 1).hero.uid, tgt: sp.uid, amt: 4, dt: 'Fire' }); nxGo(s); const cr = nxMarkOn(s, NX_MARK.CREEP); assert(cr && cr.attachedTo === P(s, 1).hero.uid && !targetCands(s, 3, { ability: true }).includes(cr.uid) && !destroy(s, cr), 'Fungal Creep falsch');
+        dealDamage(s, { src: P(s, 1).hero.uid, tgt: nxHero(s).uid, amt: 1, dt: 'Fire' }); nxGo(s); assert(nxHero(s).damage === 3 && heal(s, P(s, 1).hero.uid, P(s, 1).hero.uid, 1) === 3, 'Fungal Creep: +2 falsch');
+        nxHero(s).damage = 0; nxFlip(s, true); nxTurn(s, 1); assert(!nxMarkOn(s, NX_MARK.CREEP) && nxTokAll(s, NX_T.SPORE).length === 1 && a.damage === 3 && !nxHero(s).flipped, 'Loatheb: Zugende der Rückseite falsch');
+        // Sapphiron: Rückseite – Icebolt, Shelter, Blizzard
+        s = nxRaid(NX_B.SAPH); const h = nxHero(s); assert(atkOf(s, h) === 5, 'Sapphiron: 5 ATK'); exhaust(s, h); nxGo(s); assert([1, 3, 4].reduce((n, i) => n + P(s, i).hero.damage, 0) === 5, 'Sapphiron erschöpft: 5 Schaden fehlen');
+        const x = nxAlly(s, 1), y = nxAlly(s, 3); nxFlip(s, true); assert(!canAttackNow(s, x, P(s, 1)) && cantExhaust(s, x), '[Melee]-Karten nicht gesperrt'); P(s, 1).hand = [makeCardInst(x.id, false, 1)]; s.activePlayer = 1;
+        assert(applyAction(s, { type: 'ACTIVATE', srcUid: h.uid, key: 'shelter', mode: 'hero', targets: [], actorId: 1 }, true, 1), 'Shelter nicht nutzbar'); nxGo(s); assert(P(s, 1).hero.counters.shelter === 1 && !P(s, 1).hand.length && !(x.counters || {}).shelter, 'Shelter-Zähler falsch');
+        nxShelter(s, [P(s, 3).hero]); nxAttachMark(s, NX_MARK.ICE, P(s, 4).hero.uid); assert(!canAttackNow(s, P(s, 4).hero, P(s, 4)) && cantExhaust(s, P(s, 4).hero) && P(s, 4).hero.counters.shelter === 1, 'Icebolt falsch');
+        EK.nxBlizzard(s); nxGo(s); assert(!P(s, 1).allies.includes(x) && !P(s, 3).allies.includes(y) && ![1, 3, 4].some(i => P(s, i).out) && !h.flipped && !P(s, 1).hero.counters.shelter && !nxMarkOn(s, NX_MARK.ICE), 'Blizzard falsch');
+        const hd = h.damage; P(s, 1).hero.damage = 0; dealDamage(s, { src: P(s, 1).hero.uid, tgt: h.uid, amt: 2, dt: 'Fire' }); nxGo(s); assert(h.damage === hd + 2 && P(s, 1).hero.damage === 1, 'Frostwyrm Lair: 1 Frostschaden zurück fehlt');
+        // Kel'Thuzad
+        h.damage = 20; s.raid.events = [nxId(41)]; nxGo(s); const k = nxHero(s); assert(nxLive(s, NX_B.KT) && s.raid.ktIn === 3 && nxImmuneNow(s) && s.raid.events.length === 5 && s.raid.events.every(e => CARDS[e].ktEvent), "Kel'Thuzad: Allies, Immune oder Events falsch");
+        s.raid.events = []; const mine = nxAlly(s, 1, 3); const n0 = P(s, 2).allies.length; EK.nxTake(s, {}, mine.uid); assert(ctrlOf(s, mine) === 2 && P(s, 2).allies.length === n0 + 1, 'Kontrolle nicht übernommen');
+        P(s, 3).graveyard = [makeCardInst(mine.id, false, 3)]; EK.nxSearchDo(s, { z: 'graveyard', pid: 3 }, mine.id); nxGo(s); assert(P(s, 2).allies.filter(c => c.id === mine.id).length === 2 && !P(s, 3).graveyard.length, 'Ally aus dem Friedhof nicht im Spiel');
+        [1, 3, 4].forEach(i => { P(s, i).hero.damage = 0; P(s, i).hero.armors = []; }); k.flipped = true; const w = nxAlly(s, 1); s.activePlayer = 1; assert(applyAction(s, { type: 'ACTIVATE', srcUid: k.uid, key: 'ward', targets: [], actorId: 1 }, true, 1), 'Schutz nicht nutzbar'); nxGo(s); EK.nxFrostbolt(s, { pid: 1 }); nxGo(s); assert(w.exhausted && !P(s, 1).hero.damage, 'Schutz vor 30 Frostschaden fehlt'); EK.nxFrostbolt(s, { pid: 3 }); nxGo(s); assert(P(s, 3).out || P(s, 3).hero.damage >= 25, '30 Frostschaden fehlen');
+        s.raid.ktPool = []; s.raid.ktIn = 9; k.damage = 33; nxGo(s); assert(s.gameOver && s.winnerTeam === 'raid', "Kel'Thuzad besiegt: Raider gewinnen nicht");
+    });
+    test(463, 'Naxxramas: Main Deck – Condemnation, Decrepit Fever, Disrupting Shout, Frostbolt Volley, Harvest Soul, Jagged Knife, Locust Swarm, Meteor, Mortal Wound, Shadow Fissure, Unyielding Pain, Web Wrap', () => {
+        let s = nxRaid(NX_B.NOTH); nxQCard(s, NX.PLAGUE).flipped = true; const a = nxAlly(s, 1, 4), h = i => P(s, i).hero;
+        nxPlay(s, nxId(25), [[h(1).uid], [h(3).uid], []]); assert(h(1).damage === 4 && !h(3).damage, 'Condemnation: X falsch');
+        const fv = nxPlay(s, nxId(26), [[h(1).uid]]); dealDamage(s, { src: a.uid, tgt: nxHero(s).uid, amt: 4, dt: 'Melee' }); nxGo(s); assert(nxHero(s).damage === 1 && !P(s, 2).ongoing.includes(fv), 'Decrepit Fever: −3 oder Zerstören falsch');
+        nxPlay(s, nxId(29)); assert(a.damage === 3 && h(3).damage === 3 && hasTM(s, a, 'cantAttack') && !hasTM(s, nxHero(s), 'cantAttack'), 'Frostbolt Volley falsch');
+        a.damage = 0; const hs = nxPlay(s, nxId(30), [[a.uid]]); assert(ctrlOf(s, a) === 2, 'Harvest Soul: keine Kontrolle'); nxHero(s).damage = 2; assert(applyAction(s, { type: 'ACTIVATE', srcUid: hs.uid, key: 'drain', targets: [], actorId: 2 }, true, 2)); nxGo(s); assert(a.damage === 1 && nxHero(s).damage === 1, 'Harvest Soul: Heilung falsch'); destroy(s, hs); nxGo(s); assert(ctrlOf(s, a) === 1, 'Harvest Soul: Ally nicht zurück');
+        const b = nxAlly(s, 3); nxPlay(s, nxId(31), [[a.uid], [b.uid]], 'ally'); assert(a.exhausted && hasTM(s, a, 'noReady') && !P(s, 3).allies.includes(b), 'Jagged Knife falsch');
+        const c = nxAlly(s, 3); nxPlay(s, nxId(31), [[a.uid], [c.uid]], 'ally'); assert(P(s, 3).allies.includes(c), 'Jagged Knife: zweites Ziel zerstört, obwohl das erste schon erschöpft war');
+        const quest = Object.values(CARDS).find(x => x.type === 'Quest').id; P(s, 1).resources = [{ card: makeCardInst(quest, false, 1), faceUp: true, exhausted: false }]; [3, 4].forEach(i => { P(s, i).resources = [{ card: makeCardInst(quest, false, i), faceUp: false, exhausted: false }]; }); const hn = P(s, 2).hand.length;
+        nxPlay(s, nxId(32)); assert(!P(s, 1).resources[0].faceUp && P(s, 2).hand.length === hn + 1, 'Locust Swarm falsch');
+        [1, 3, 4].forEach(i => { h(i).damage = 0; h(i).armors = []; h(i).weapons = []; P(s, i).ongoing = []; P(s, i).allies = [nxAlly(s, i)]; }); nxPlay(s, nxId(33)); assert(h(1).damage + h(3).damage + h(4).damage === 15 && [1, 3, 4].every(i => (h(i).damage > 0) === !P(s, i).allies.length), 'Meteor falsch');
+        h(1).damage = 0; const mw = nxPlay(s, nxId(34), [[h(1).uid]]); assert(h(1).damage === 3, 'Mortal Wound: 3 Schaden'); mw.counters = { fester: 2 }; h(1).damage = 9; assert(heal(s, h(1).uid, h(1).uid, 5) === 3, 'Mortal Wound: Heilung falsch'); heal(s, h(1).uid, h(1).uid, 50); nxGo(s); assert(!h(1).damage && !P(s, 2).ongoing.includes(mw), 'Mortal Wound bleibt ohne Schaden');
+        const d = nxAlly(s, 1); nxPlay(s, nxId(35), [[], [d.uid], []]); assert(P(s, 1).removed.some(x => x.id === d.id) && !P(s, 1).allies.includes(d), 'Shadow Fissure falsch');
+        const up = nxPlay(s, nxId(36)); up.exhausted = false; assert(applyAction(s, { type: 'ACTIVATE', srcUid: up.uid, key: 'pain', targets: [[nxHero(s).uid]], actorId: 2 }, true, 2), 'Unyielding Pain'); nxGo(s); assert(assaultOf(s, nxHero(s)) === 5 && hasTM(s, nxHero(s), 'nxUnprev'), 'Unyielding Pain falsch');
+        // Web Wrap: sperrt den Charakter, ist wie ein Ally Ziel und Angriffsziel, fällt nach 3 Schaden
+        const e = nxAlly(s, 1), f = nxAlly(s, 3); e.exhausted = false; const ww = nxPlay(s, nxId(37), [[e.uid]]); assert(!canAttackNow(s, e, P(s, 1)) && cantExhaust(s, e) && !active(s, e), 'Web Wrap sperrt nicht');
+        assert(targetCands(s, 3, { ally: true }).includes(ww.uid) && attackTargets(s, f).includes(ww) && !alliesOf(P(s, 2)).includes(ww), 'Web Wrap: kein Ziel/Angriffsziel wie ein Ally');
+        dealDamage(s, { src: f.uid, tgt: ww.uid, amt: 2, dt: 'Melee' }); nxGo(s); assert(P(s, 2).ongoing.includes(ww) && ww.damage === 2, 'Web Wrap: Schaden falsch'); dealDamage(s, { src: f.uid, tgt: ww.uid, amt: 1, dt: 'Melee' }); nxGo(s); assert(!P(s, 2).ongoing.includes(ww) && active(s, e) && P(s, 2).graveyard.some(x => x.id === nxId(37)), 'Web Wrap überlebt tödlichen Schaden');
+        // Disrupting Shout: unterbrochene Karte wird aus dem Spiel entfernt
+        const card = makeCardInst(e.id, false, 1); s.chain = [{ kind: 'card', id: 't', pl: 1, card, targets: [], extra: {} }]; FX[nxId(28)].resolve(s, { pl: 2, targets: [[card.uid]] }); assert(s.chain[0].interrupted && s.chain[0].interruptTo === 'removed', 'Disrupting Shout falsch'); s.chain = [];
+    });
+    test(464, 'Naxxramas: Events – Quarter-Zusätze, Katze, Raid-Leader-Wahl, Punish the Greedy, Tempt Your Fate (Zusatzzug und aussetzen), Debilitating Nausea, Kel\'Thuzad-Events offen in der Ressourcenreihe, Guardian of Icecrown, Tokens', () => {
+        let s = nxRaid(NX_B.PATCH); const h = i => P(s, i).hero, b = P(s, 2);
+        nxEvent(s, nxId(41), undefined, [[nxHero(s).uid]]); assert(assaultOf(s, nxHero(s)) === 16 && hasTM(s, nxHero(s), 'noProtectAtt'), 'Assembled Masses falsch');
+        nxEvent(s, nxId(42), 1); assert(pes(s, 1, 'nxNoPow').length === 1 && !pes(s, 3, 'nxNoPow').length, "Broodmother's Rage falsch"); s.raid.quarter = NX.ARACHNID; nxEvent(s, nxId(42), 1); assert(pes(s, 3, 'nxNoPow').length === 1, "Broodmother's Rage im Arachnid Quarter falsch"); s.raid.quarter = NX.CONSTRUCT;
+        [1, 3, 4].forEach(i => { h(i).damage = 7; }); nxEvent(s, nxId(43)); assert([1, 3, 4].every(i => h(i).damage === 2 && P(s, i).hand.length === 1), "The Cat's Meow mit Katze falsch"); destroy(s, b.allies.find(a => a.id === NX_CAT)); [1, 3, 4].forEach(i => { h(i).armors = []; }); nxEvent(s, nxId(43)); assert([1, 3, 4].every(i => h(i).damage === 7 && !P(s, i).hand.length), "The Cat's Meow ohne Katze falsch"); assert(!b.graveyard.some(c => c.id === NX_CAT), 'Katze im Friedhof');
+        nxEvent(s, nxId(44)); assert([1, 3, 4].every(i => h(i).flipped && h(i).damage === 7), 'The Chill of Undeath falsch');
+        nxEvent(s, nxId(46), 1); assert(playBlocked(s, 1, makeCardInst(nxId(25))) && !playBlocked(s, 3, makeCardInst(nxId(25))), 'Debilitating Nausea falsch'); s.raid.quarter = NX.PLAGUE; nxEvent(s, nxId(46), 3); s.raid.quarter = NX.CONSTRUCT; nxTurn(s, 3); assert(playBlocked(s, 3, makeCardInst(nxId(25))), 'Debilitating Nausea: nächster Zug nicht gesperrt'); nxTurn(s, 4); nxTurn(s, 3); assert(!playBlocked(s, 3, makeCardInst(nxId(25))), 'Debilitating Nausea: Sperre bleibt');
+        P(s, 1).hand = []; P(s, 3).hand = []; P(s, 4).hand = []; EK.nxGift(s, {}, 1); assert(P(s, 1).hand.length === 3 && !P(s, 3).hand.length, 'Fortuitous Gift falsch'); s.activePlayer = 2; addPE(s, 2, { k: 'nxBargain' }); assert(getPlayCost(s, b, makeCardInst(nxId(25)), 0) === 4, 'A Grave Bargain falsch');
+        [1, 3, 4].forEach(i => { h(i).damage = 9; P(s, i).resources = []; }); h(4).damage = 1; const gn = P(s, 1).hand.length; nxEvent(s, nxId(54)); assert(P(s, 1).hand.length === gn - 1 && h(4).damage === 6 && h(3).damage === 9, 'Punish the Greedy falsch');
+        s.raid.xturn = {}; s.skip = {}; EK.nxTempt(s, { order: [2, 1, 3, 4], got: [3, 5, 3, 1] }); assert(s.raid.xturn[nxSeat(s, 1)] === 1 && s.skip[4] === 1 && !s.skip[3], 'Tempt Your Fate falsch');
+        nxTurn(s, 1); const t0 = s.turn; advanceTurn(s, true); assert(s.activePlayer === 1 && s.turn > t0, 'Zusatzzug fehlt'); advanceTurn(s, true); assert(s.activePlayer === 3, 'Zusatzzug endlos'); advanceTurn(s, true); assert(s.activePlayer === 2, 'Spieler 4 setzt nicht aus');
+        P(s, 1).graveyard = [makeCardInst(nxId(25), false, 1)]; nxEvent(s, nxId(56)); assert(!P(s, 1).graveyard.length, 'Shadow of Obliteration falsch'); b.hand = [makeCardInst(nxId(36), false, 2)]; nxEvent(s, nxId(60)); nxHero(s).damage = 3; nxPlay(s, nxId(36)); assert(nxHero(s).damage === 1, 'Unholy Mending falsch');
+        // Kel'Thuzad-Event: über die Event-Phase offen in die Ressourcenreihe, wirkt am Zugende
+        s = nxRaid(NX_B.KT); const kb = P(s, 2); s.activePlayer = 4; kb.resources = []; s.raid.events = [nxId(64)]; advanceTurn(s, true); s.raid.events = [];
+        assert(kb.resources.length === 1 && kb.resources[0].faceUp && kb.resources[0].card.id === nxId(64), "Kel'Thuzad-Event nicht offen"); advanceTurn(s, true); const g = nxTokAll(s, NX_T.GUARD)[0]; assert(g && atkOf(s, g) === 1 && hpOf(s, g) === 1, 'Guardian of Icecrown falsch');
+        const ab = P(s, 2).allies.find(x => x.id === NX_T.ABOM) || nxToken(s, NX_T.ABOM); nxGo(s); const pr = nxAlly(s, 1); addTM(pr, { k: 'protector' }); s.battle = { att: ab.uid, def: P(s, 1).hero.uid, apid: 2, dpid: 1 }; assert(!protectorsFor(s).length, 'Abomination: Schutz möglich'); s.battle = null;
+        const sw = nxTokAll(s, NX_T.WEAV)[0] || nxToken(s, NX_T.WEAV); nxGo(s); dealDamage(s, { src: P(s, 1).hero.uid, tgt: sw.uid, amt: 1, dt: 'Melee' }); nxGo(s); assert(!sw.damage, 'Soul Weaver: Melee Resistance fehlt');
+        const rc = makeCardInst(1198, false, 3); P(s, 3).resources.push({ card: rc, faceUp: false, exhausted: false }); EK.nxWeaverDo(s, {}, rc.uid); assert(P(s, 3).hand.includes(rc) && !P(s, 3).resources.some(r => r.card === rc), 'Soul Weaver: Ressource nicht auf der Hand');
+    });
+    test(465, 'Naxxramas-Läufe 22.12.2026: [Activate] geht nicht, solange die Karte nicht erschöpfen kann (CR 103.2: Kosten nicht zahlbar); Splinter Mind auf einem Horseman ohne Endlosschleife; fällt ein Raider in seiner End-Phase, lösen Zugende-Effekte nicht doppelt aus; Mr. Bigglesworth zählt für die Raider', () => {
+        let s = nxRaid(NX_B.SAPH), k = put(s, 1, 1174); k = P(s, 1).allies[0]; if (!FX[k.id] || !(FX[k.id].powers || []).some(p => p.act)) { P(s, 1).allies = []; k = put(s, 1, Object.values(CARDS).find(c => c.name === 'Korthas Greybeard').id); }
+        k.joinedTurn = 0; s.activePlayer = 1; s.lastTurnOf[1] = s.turn; const pw = getPowers(s, k).find(p => p.act);
+        assert(pw && nxMelee(k) && !cantPayExhaust(s, k), 'Ausgangslage ' + k.name); const free = canUsePower(s, 1, k, pw);
+        nxFlip(s, true); assert(cantPayExhaust(s, k) && canUsePower(s, 1, k, pw) && !getLegalActions(s, 1).some(a => a.type === 'ACTIVATE' && a.srcUid === k.uid), 'Kraft trotz „can\'t exhaust“ nutzbar (vorher: ' + free + ')');
+        s = nxRaid(NX_B.FOUR); const h = nxHorses(s)[0], o = makeCardInst(8053, false, 1); o.attachedTo = h.uid; o.attachTs = 1; P(s, 1).ongoing.push(o); const e0 = console.error; let loops = 0; console.error = (...x) => { if (/ENGINE LOOP/.test(x.join(' '))) loops++; }; try { nxGo(s); } finally { console.error = e0; }
+        assert(!loops && ctrlOf(s, h) === 2, 'Endlosschleife bzw. Horseman übernommen: ' + loops);
+        s = nxRaid(NX_B.KT); s.raid.ktPool = []; nxHero(s).flipped = true; const cq = nxQCard(s, NX.CONSTRUCT); cq.counters = {}; nxTurn(s, 1); P(s, 1).allies = []; P(s, 1).hero.weapons = []; P(s, 1).hero.damage = hpOf(s, P(s, 1).hero) - 1; cq.counters = {};
+        advanceTurn(s, true); assert(P(s, 1).out && (cq.counters.rage || 0) === 1, 'Zugende doppelt ausgelöst: ' + JSON.stringify([P(s, 1).out, cq.counters]));
+        s = nxRaid(NX_B.PATCH); const c1 = cloneState(s), cat = P(c1, 2).allies.find(a => a.id === NX_CAT); assert(cat, 'Katze fehlt'); destroy(c1, cat); assert(nxEval(s, 1) > nxEval(c1, 1) + 5 && nxEval(s, 2) < nxEval(c1, 2), 'Katze ohne Wert');
+    });
+    test(466, 'Naxxramas-CPU: Schaden am Boss zählt für die Raider; einen Boss zu besiegen ist nie schlechter, als ihn mit 1 Leben stehen zu lassen (der nächste Boss mit voller Gesundheit macht den Fortschritt nicht zunichte)', () => {
+        const s = nxRaid(NX_B.SAPH), h = nxHero(s), v = d => { const c = cloneState(s); nxHero(c).damage = d; return c; };
+        assert(nxEval(v(9), 1) - nxEval(v(6), 1) >= 9 && nxEval(v(9), 2) < nxEval(v(6), 2), 'Boss-Schaden zählt nicht');
+        const a = v(hpOf(s, h) - 1), b = v(hpOf(s, h)); process(b); autoResolve(b);
+        assert(b.raid.beaten === a.raid.beaten + 1 && nxDealt(b) > nxDealt(a), 'Sapphiron nicht besiegt: ' + nxHero(b).name);
+        assert(nxEval(b, 1) > nxEval(a, 1) + 30, 'Sieg über den Boss zählt zu wenig: ' + (nxEval(b, 1) - nxEval(a, 1)));
+    });
+    // ---------------------------------------------------------------- Black Temple (raid_bt.js)
+    // Raid mit n Raidern (Spieler 1, 3, 4 …; Boss Spieler 2) bei Boss no; leere Hände, Felder und Event-Decks, Raider 1 am Zug
+    const btRaid = (no, n = 3, opts = {}) => {
+        const s = newRaidState('bt', ['alliance_hunter', 'alliance_mage', 'alliance_priest'].map(deck).slice(0, n), 0, opts); s.real = false;
+        raidBegin(s); s.raid.events = []; s.raid.eventGy = [];
+        if (no > 1) btNewBoss(s, no);
+        s.pids.forEach(i => { const p = P(s, i); p.hand = []; p.resources = []; if (i !== 2) p.allies = []; });
+        btGo(s); return s;
+    };
+    const btGo = s => { flushBatch(s); process(s); autoResolve(s); };
+    const btAlly = (s, pid, cost = 2) => { const c = put(s, pid, { 2: 1198, 3: 192, 4: 1193 }[cost]); c.owner = pid; return c; };   // 1/3, 3/3, 2/5 [Melee], ohne Text
+    const btTurn = (s, pid) => { let g = 0; do advanceTurn(s, true); while (s.activePlayer !== pid && g++ < 8); assert(s.activePlayer === pid, 'Zug nicht erreicht'); };
+    const btHit = (s, u, n, pid = 1) => { dealDamage(s, { src: P(s, pid).hero.uid, tgt: u, amt: n, dt: 'Fire', ability: true }); btGo(s); };
+    const btMana = (s, pid, n) => { const p = P(s, pid); while (p.resources.length < n) p.resources.push({ card: makeCardInst(1198, false, pid), faceUp: false, exhausted: false }); p.resources.forEach(r => { r.exhausted = false; }); };
+    const btEvent = (s, num, mode, targets, extra) => { FX[btId(num)].resolve(s, { kind: 'card', pl: 2, card: makeCardInst(btId(num), false, 2), mode, targets: targets || [], extra: extra || {} }); btGo(s); };
+    const btOn = (s, num) => { const c = makeCardInst(btId(num), false, 2); btEventEnters(s, c); return c; };
+    const btPlay = (s, id, targets, o = {}) => { s.activePlayer = 2; btMana(s, 2, 9); const c = makeCardInst(id, false, 2), h = P(s, 2).hand; h.push(c); assert(applyAction(s, { type: 'PLAY_CARD', handIdx: h.indexOf(c), targets, actorId: 2, ...o }, true, 2), `${c.name} nicht spielbar`); btGo(s); return c; };
+    const btUse = (s, pid, c, key, targets = []) => applyAction(s, { type: 'ACTIVATE', srcUid: c.uid, key, targets, actorId: pid }, true, pid) && (btGo(s), true);
+    test(467, 'Black Temple: Aufbau – 40/28/23/5 Karten, alle 70 Karten und 7 Tokens, der Raider links vom Boss beginnt und zieht, Handlimit 10; Heroic- und Epic-Decks im erlaubten Rahmen', () => {
+        const D = BT_DECKS; assert(D.normal.main.length === 40 && D.normal.minion.length === 28 && D.normal.event.length === 23 && BT_BETRAYER.length === 5, 'Deckgrößen falsch');
+        for (const id of Object.values(BT_AB)) assert(D.normal.main.filter(x => x === id).length === ([22, 23, 24, 25].some(n => btId(n) === id) ? 3 : 2), 'Stückzahl falsch: ' + CARDS[id].name);
+        for (let n = 1; n <= 70; n++) if (!((n >= 11 && n <= 19) || (n >= 29 && n <= 42))) assert(CARDS[btId(n)] && CARDS[btId(n)].num === n, 'Karte fehlt: ' + n);
+        for (let n = 1; n <= 7; n++) assert(CARDS[btTk(n)] && CARDS[btTk(n)].isToken, 'Token fehlt: ' + n);
+        const max = (l, n) => l.every(id => l.filter(x => x === id).length <= n);
+        assert(D.heroic.main.length >= 40 && max(D.heroic.main, 4) && D.heroic.minion.length >= 28 && max(D.heroic.minion, 4) && D.heroic.event.length >= 23 && max(D.heroic.event, 2), 'Heroic-Decks verletzen das Regelheft');
+        for (const k in D) for (const l of Object.values(D[k])) assert(l.every(id => CARDS[id] && FX[id]), 'Karte ohne Daten oder Wirkung in ' + k);
+        assert(RAIDS.bt.checkMode('heroic', 4) && !RAIDS.bt.checkMode('heroic', 3), 'Heroic: Raider-Grenze');
+        const s = newRaidState('bt', ['alliance_hunter', 'alliance_mage', 'alliance_priest'].map(deck)); s.real = false; dealOpeningHands(s); raidBegin(s);
+        assert(s.activePlayer === 1 && P(s, 1).hand.length === 8 && P(s, 2).hand.length === 7 && maxHandSize(s, P(s, 2)) === 10, 'Start falsch');
+        btTurn(s, 2); assert(P(s, 2).hand.length === 8 && P(s, 2).resources.length === 1 && !P(s, 2).resources[0].faceUp && BT_MINION_SET.has(P(s, 2).resources[0].card.id), 'Boss-Zug: Karte oder Minion fehlt');
+    });
+    test(468, 'Black Temple: Naj\'entus (Immune, Spine, Umdrehen nur durch Raider), Boss-Wechsel (Events einzeln auf die Kette, Minions als Allies, nächster Boss mit Events), Threat Level', () => {
+        let s = btRaid(1); const a = btAlly(s, 1), h = btHero(s);
+        btHit(s, h.uid, 9); assert(!h.damage && !targetCands(s, 1, { hero: true, side: 'enemy' }).length && !attackTargets(s, a).includes(h), 'Immune greift nicht');
+        btTurn(s, 2); btTurn(s, 1); const sp = [1, 3, 4].filter(i => btSpine(P(s, i).hero)); assert(sp.length === 1 && P(s, sp[0]).hero.damage === 2, 'Spine-Zähler oder Schaden falsch');
+        P(s, 1).hero.counters = { spine: 1 }; btMana(s, 1, 4); assert(canUsePower(s, 2, h, getPower(s, h, 'spine')) !== null, 'Boss darf die Kraft nutzen');
+        const d0 = P(s, 3).hero.damage; assert(btUse(s, 1, h, 'spine'), 'Kraft nicht nutzbar');
+        assert(a.exhausted && !P(s, 1).hero.exhausted && h.flipped && ![1, 3, 4].some(i => btSpine(P(s, i).hero)) && P(s, 3).hero.damage === d0 + 2, 'Umdrehen falsch');
+        // Boss 1 stirbt: Minions der Ressourcenreihe werden Allies, Supremus bringt ein Event mit
+        s.raid.events = [btId(49), btId(50), btId(44)]; P(s, 2).resources = [3344, 3354].map(id => ({ card: makeCardInst(id, false, 2), faceUp: false, exhausted: false }));
+        btHit(s, h.uid, 5); assert(btLive(s, BT_B.SUP) && P(s, 2).allies.map(c => c.id).sort().join() === '3344,3354' && P(s, 2).resources.length === 1 && P(s, 2).resources[0].card.id === btId(44) && BT_THREAT[s.raid.stage] === 5, 'Boss-Wechsel falsch');
+        btHit(s, P(s, 2).allies.find(c => c.id === 3344).uid, 6); assert(s.raid.minionGy.length === 1 && !P(s, 2).graveyard.length, 'Minion nicht im Minion-Friedhof');
+        const n = P(s, 2).hand.length; btHit(s, btHero(s).uid, 6);
+        assert(btLive(s, BT_B.AKAMA) && P(s, 2).hand.length === n + 2 && s.raid.eventGy.some(c => c.id === btId(44)) && btTokens(s, BT_T.CHAN).length === 6, 'Event 2 (X = 2) oder Shade of Akama falsch');
+        // Threat Level: am Ende des eigenen Zuges auf das Level herunter, der Boss selbst nicht
+        s = btRaid(1); btMana(s, 1, 6); btMana(s, 2, 7); btTurn(s, 3); assert(P(s, 1).resources.length === 4, 'Threat Level: ' + P(s, 1).resources.length); btTurn(s, 1); assert(P(s, 2).resources.length === 8, 'Boss verliert Ressourcen');
+        s = btRaid(8); btMana(s, 1, 12); btTurn(s, 3); assert(P(s, 1).resources.length === 12, 'Boss 8 hat kein Threat Level');
+    });
+    test(469, 'Black Temple: Supremus, Shade of Akama (Channeler, alle Helden fallen), Gurtogg (Allies ohne [Melee], nur der gewählte Held, +15)', () => {
+        let s = btRaid(2); const t = btAlly(s, 1); s.activePlayer = 2; dealDamage(s, { src: btHero(s).uid, tgt: P(s, 1).hero.uid, amt: 2, dt: 'Melee', combat: true }); btGo(s);
+        assert([...partyOf(P(s, 1)), P(s, 3).hero, P(s, 4).hero].reduce((n, c) => n + c.damage, 0) === 4 && P(s, 1).hero.damage === 2, 'Supremus: zweiter Treffer fehlt'); assert(t, '');
+        assert(atkOf(s, btHero(s), { attacking: true }) === 2, 'Supremus: +2 ATK'); btTurn(s, 1); assert(btHero(s).flipped, 'Supremus dreht sich nicht');
+        s = btRaid(3); btTurn(s, 2); assert(btFoeChars(s).reduce((n, c) => n + c.damage, 0) === 6, 'Akama: 6 Schaden für 6 Channeler');
+        [...btTokens(s, BT_T.CHAN)].forEach(c => destroy(s, c)); btGo(s); assert(btSide(s, BT_B.AKAMA, true) && !btImmuneNow(s), 'Akama dreht sich nicht');
+        s.raid.akama = { uid: P(s, 3).hero.uid, turn: s.turn }; assert(atkOf(s, btHero(s), { attacking: true, target: P(s, 3).hero }) === 6 && atkOf(s, btHero(s), { attacking: true, target: P(s, 1).hero }) === 3, 'Akama: ATK');
+        P(s, 3).hero.damage = 99; btGo(s); assert(s.gameOver && s.winnerTeam === 'boss', 'Akama: übrige Helden nicht zerstört');
+        s = btRaid(5); const m = btAlly(s, 1), x = btAlly(s, 3); x.atkType = 'Fire'; btTurn(s, 2); btTurn(s, 1);
+        assert(P(s, 1).allies.includes(m) && !P(s, 3).allies.includes(x) && btHero(s).flipped, 'Gurtogg: falsche Allies zerstört');
+        [1, 3, 4].forEach(i => { P(s, i).hero.damage = 7; }); btTurn(s, 2); const g = [1, 3, 4].filter(i => P(s, i).hero.damage === 2);
+        assert(g.length === 1 && attackTargets(s, btHero(s)).every(c => c === P(s, g[0]).hero) && atkOf(s, btHero(s), { attacking: true }) === 15 && kwHas(s, btHero(s), 'untargetable'), 'Gurtogg: Rückseite falsch');
+    });
+    test(470, 'Black Temple: Teron Gorefiend – Geister (R503.1): keine Ziele, kein Schaden, kein Schutz und keine Modifikatoren über die Grenze, Constructs nur gegen Nicht-Geister; letzter Construct dreht Teron; alle Geister = Boss gewinnt', () => {
+        let s = btRaid(4); const g = btAlly(s, 1), o = btAlly(s, 3); btTurn(s, 2); btTurn(s, 1);
+        assert(btTokens(s, BT_T.CONS).length === 4 && [1, 3, 4].filter(i => btPlGhost(s, i)).length === 1, 'kein Geist oder keine Constructs');
+        s.raid.ghosts = { [s.raidSeat[1]]: 1 }; const h = btHero(s), c = btTokens(s, BT_T.CONS)[0], has = (l, x) => l.includes(x.uid);
+        const mine = targetCands(s, 1, { char: true }), his = targetCands(s, 3, { char: true }), boss = targetCands(s, 2, { char: true });
+        assert(has(mine, c) && has(mine, g) && !has(mine, h) && !has(mine, o), 'Ziele des Geistes falsch'); assert(!has(his, c) && has(his, h) && !has(his, g), 'Ziele des Nicht-Geistes falsch'); assert(!has(boss, g) && has(boss, o) && !has(boss, c), 'Ziele des Bosses falsch');
+        s.activePlayer = 2; assert(attackTargets(s, c).every(d => ctrlOf(s, d) !== 1) && attackTargets(s, h).every(d => ctrlOf(s, d) !== 1), 'Angriff auf Geister'); s.activePlayer = 1;
+        assert(attackTargets(s, g).every(d => d.id === BT_T.CONS) && attackTargets(s, o).every(d => d.id !== BT_T.CONS), 'Angriffsziele der Raider falsch');
+        const dm = (src, tgt) => { const d0 = tgt.damage || 0; dealDamage(s, { src: src.uid, tgt: tgt.uid, amt: 1, dt: 'Melee' }); flushBatch(s); process(s); const r = (tgt.damage || 0) - d0; tgt.damage = d0; return r; };
+        assert(dm(h, g) === 0 && dm(h, o) === 1 && dm(c, g) === 0 && dm(c, o) === 1 && dm(o, g) === 0 && dm(g, h) === 0, 'Schaden über die Grenze');
+        assert(btApart(s, 1, 2) && !gateOk(s, P(s, 3).hero, [g]) && gateOk(s, P(s, 3).hero, [o]), 'Modifikator über die Grenze');
+        [...btTokens(s, BT_T.CONS)].forEach(x => btHit(s, x.uid, 1)); assert(btHero(s).flipped && !s.raid.ghosts, 'Teron dreht sich nicht oder Geister bleiben');
+        s = btRaid(4, 1); btTurn(s, 2); let k = 0; while (!s.gameOver && k++ < 4) advanceTurn(s, true); assert(s.gameOver && s.winnerTeam === 'boss', 'alle Geister: Boss gewinnt nicht');
+        s = btRaid(4); btTurn(s, 2); btTurn(s, 1); s.raid.ghosts = { 2: 1 }; btHero(s).damage = 13; btGo(s); assert(!btTokens(s, BT_T.CONS).length && !s.raid.ghosts && btLive(s, BT_B.GURT), 'Teron besiegt: Constructs oder Geister bleiben');
+    });
+    test(471, 'Black Temple: Reliquary of Souls (Shrine → Suffering → Desire → Anger, ein Boss) und Mother Shahraz', () => {
+        const s = btRaid(6), h = btHero(s), uid = h.uid; assert(btImmuneNow(s) && btTokens(s, BT_T.FRAG).length === 3, 'Shrine falsch');
+        s.raid.events = []; const hand = P(s, 2).hand.length; [...btTokens(s, BT_T.FRAG)].forEach(c => destroy(s, c)); btGo(s);
+        const a = btAlly(s, 1); assert(h.name === 'Essence of Suffering' && P(s, 2).hand.length === hand + 3 && hasProtector(s, a) && hasProtector(s, P(s, 3).hero) && atkOf(s, h, { attacking: true }) === 15, 'Essence of Suffering falsch');
+        h.exhausted = true; P(s, 2).resources = [{ card: makeCardInst(3344, false, 2), faceUp: false, exhausted: false }];
+        btHit(s, h.uid, 12); assert(h.name === 'Essence of Desire' && !h.damage && h.uid === uid && h.exhausted && s.raid.stage === 6 && P(s, 2).resources.length === 1, 'Essence of Desire falsch');
+        const d0 = P(s, 1).hero.damage; btHit(s, h.uid, 3); assert(P(s, 1).hero.damage === d0 + 3, 'Desire schlägt nicht zurück');
+        btHit(s, h.uid, 9); assert(h.name === 'Essence of Anger' && !h.damage && !h.flipped, 'Essence of Anger falsch');
+        P(s, 2).hand = []; btTurn(s, 2); a.damage = 0; const why = [a.tm, P(s, 2).ongoing.map(o => o.name)]; assert((h.counters || {}).anger === 5 && atkOf(s, h, { attacking: true }) === 10, 'Anger-Zähler falsch'); assert(btUse(s, 2, h, 'anger', [[a.uid]]) && a.damage === 1 && h.counters.anger === 4, 'Anger-Kraft falsch: ' + JSON.stringify([a.damage, h.counters, P(s, 1).allies.includes(a), why]));
+        h.damage = 10; btGo(s); assert(btLive(s, BT_B.SHAH) && P(s, 2).allies.some(c => c.id === 3344), 'Boss 6 nicht besiegt');
+        const m = btHero(s); btHit(s, m.uid, 14); assert(!m.flipped, 'Shahraz zu früh'); btHit(s, m.uid, 1); assert(m.flipped && atkOf(s, m, { attacking: true }) === 7, 'Shahraz dreht sich nicht');
+        const x = P(s, 3).hero.damage; s.activePlayer = 2; btMana(s, 2, 1); assert(btUse(s, 2, m, 'shadow') && P(s, 3).hero.damage === x + 1, 'Shahraz: Kraft falsch');
+    });
+    test(472, 'Black Temple: The Illidari Council (gehen erst, wenn alle vier gefallen sind) und The Betrayer (neue Hand, Betrayer Events, Umdrehen, Sieg)', () => {
+        const s = btRaid(8), f = id => P(s, 2).allies.find(c => c.id === id), G0 = f(BT_T.GATH);
+        btHit(s, G0.uid, 8); assert(G0.damage === 1, 'Gathios: alles bis auf 1 verhindern');
+        const o = put(s, 1, 34); btHit(s, f(BT_T.MAL).uid, 5); assert(f(BT_T.MAL) && f(BT_T.MAL).btDown && !destroy(s, f(BT_T.MAL)) && f(BT_T.MAL), 'Council Member verlässt die Party');
+        changeControl(s, f(BT_T.MAL), 1); assert(f(BT_T.MAL), 'Council Member übernommen'); assert(hasProtector(s, G0) && !targetCands(s, 1, { ally: true }).includes(f(BT_T.VERAS).uid), 'Schlüsselwörter der Council Members');
+        s.activePlayer = 2; btMana(s, 2, 4); assert(btUse(s, 2, btHero(s), 'purge') && !P(s, 1).ongoing.includes(o), 'Council-Kraft falsch'); s.activePlayer = 1;
+        const zz = f(BT_T.ZER); btQ(s, 'btZerevorDo', { uid: zz.uid, pid: 2 }); s._batch = []; EK.btZerevorDo(s, { uid: zz.uid, pid: 2 }, 3); btGo(s); assert(P(s, 3).hero.damage === 3, 'Zerevor falsch');
+        P(s, 2).hand = [makeCardInst(BT_AB.EYE, false, 2)]; P(s, 2).resources = [];
+        btHit(s, zz.uid, 4); btHit(s, f(BT_T.VERAS).uid, 2); btHit(s, G0.uid, 1); assert(btLive(s, BT_B.COUNCIL), 'Council zu früh besiegt'); btHit(s, G0.uid, 1);
+        assert(btLive(s, BT_B.BETR) && !P(s, 2).allies.some(c => c.council) && P(s, 2).hand.length === 7 && P(s, 2).graveyard.some(c => c.id === BT_AB.EYE), 'The Betrayer: Hand oder Council falsch');
+        const b = btHero(s); s.raid.betrayer = [btId(70), btId(67)]; [1, 3, 4].forEach(i => btAlly(s, i)); const hp = hpOf(s, P(s, 1).hero); b.damage = 20;
+        btTurn(s, 2); assert(btBetrN(s) === 1 && !P(s, 1).allies.length && hpOf(s, P(s, 1).hero) === hp - 5 && P(s, 2).resources.length === 1, 'Draw Soul oder Betrayer Event Step falsch');
+        b.damage = 20; b.exhausted = false; assert(btUse(s, 2, b, 'heal') && b.damage === 5 && b.exhausted, 'The Betrayer heilt nicht'); btTurn(s, 1); assert(b.flipped, 'The Betrayer dreht sich nicht');
+        b.damage = 50; btGo(s); assert(s.gameOver && s.winnerTeam === 'raid', 'Raider gewinnen nicht');
+    });
+    test(473, 'Black Temple: Events – Kosten ≤ 2, Art zerstören, Würfel, Waffen/Rüstung −2, Falle, Ziehsperre, Held gefallen, gleiche Namen, erschöpft ins Spiel, Minion-Ressource; Betrayer Events', () => {
+        let s = btRaid(2), a = btAlly(s, 1), b = btAlly(s, 3, 4); btEvent(s, 43, 0); assert(!P(s, 1).allies.length && P(s, 3).allies.includes(b), 'Event 1');
+        btEvent(s, 47, 3, [], { kind: 'ally' }); assert(!P(s, 3).allies.length, 'Event 5');
+        s = btRaid(2); a = btAlly(s, 1); b = btAlly(s, 1, 3); EK.btDie(s, { l: [a.uid, b.uid], roll: 4, pid: 2 }); btGo(s); assert(!P(s, 1).allies.includes(a) && P(s, 1).allies.includes(b), 'Event 6: gerade'); a = btAlly(s, 1); EK.btDie(s, { l: [a.uid, b.uid], roll: 3, pid: 2 }); btGo(s); assert(!P(s, 1).allies.length, 'Event 6: ungerade');
+        const w = put(s, 1, 313), ar = put(s, 1, 290), w0 = weaponAtk(s, w, {}), d0 = defOf(s, ar), e8 = btOn(s, 50); assert(weaponAtk(s, w, {}) === Math.max(0, w0 - 2) && defOf(s, ar) === Math.max(0, d0 - 2), 'Event 8'); btToGy(s, e8);
+        btOn(s, 61); P(s, 1).deck.push(1198); const n = P(s, 1).hand.length; drawCards(s, P(s, 1), 2); assert(P(s, 1).hand.length === n, 'Event 19: Ziehen möglich'); EK.btTop(s); assert(P(s, 1).hand.length === n + 1 && P(s, 1).hand[n].id === 1198, 'Event 19: oberste Karte');
+        s = btRaid(2); const tr0 = btOn(s, 60); btMana(s, 1, 5); P(s, 1).hand = [makeCardInst(1198, false, 1), makeCardInst(1198, false, 1)]; const pl = () => { applyAction(s, { type: 'PLAY_CARD', handIdx: 0, targets: [], actorId: 1 }, true, 1); btGo(s); };
+        pl(); assert(!P(s, 1).allies.length && P(s, 1).graveyard.length === 1 && !btFaceUp(s).includes(tr0), 'Event 18: Falle'); pl(); assert(P(s, 1).allies.length === 1, 'Event 18: Falle wirkt zweimal');
+        s = btRaid(2); btOn(s, 62); a = btAlly(s, 1); P(s, 4).hero.damage = 99; btGo(s); assert(!P(s, 1).allies.length && P(s, 4).out, 'Event 20');
+        s = btRaid(2); a = btAlly(s, 1); btAlly(s, 3); b = btAlly(s, 3, 3); btEvent(s, 63, null, [[a.uid]]); assert(!P(s, 1).allies.length && P(s, 3).allies.length === 1 && P(s, 1).removed.length === 1, 'Event 21');
+        btOn(s, 64); const c = makeCardInst(1198, false, 1); putIntoPlay(s, c, 1); assert(c.exhausted, 'Event 22'); const m = makeCardInst(3344, false, 2); putIntoPlay(s, m, 2); assert(!m.exhausted, 'Event 22 trifft den Boss'); btGo(s);
+        const ev = btOn(s, 65), r = P(s, 2).resources.length; s.activePlayer = 2; assert(btUse(s, 2, ev, 'min') && P(s, 2).resources.length === r + 1 && !btFaceUp(s).includes(ev), 'Event 23');
+        s = btRaid(2); P(s, 1).hand = [1198, 192].map(id => makeCardInst(id, false, 1)); btEvent(s, 54); assert(P(s, 1).hand.length === 2 && P(s, 1).graveyard.length === 2, 'Event 12');
+        s = btRaid(9); s.raid.betrayer = []; s.raid.minion = []; a = btAlly(s, 1, 2); b = btAlly(s, 3, 3); btEvent(s, 68, null, [], { n: 3 }); assert(P(s, 1).allies.includes(a) && !P(s, 3).allies.length, 'Flame Crash');
+        btEvent(s, 66, 3); assert(P(s, 3).hero.damage === 5, 'Demonic Fireball'); btEvent(s, 69, null, [[a.uid]]); assert(a.exhausted, 'Shadow Demons'); btTurn(s, 2); btTurn(s, 1); assert(a.exhausted, 'Shadow Demons: Ally wird bereit');
+        s = btRaid(9); s.raid.betrayer = []; [66, 67, 68, 69, 70].forEach(x => btOn(s, x)); [1, 3, 4].forEach(i => { P(s, i).hero.b.hp += 30; }); btTurn(s, 2); assert([1, 3, 4].every(i => P(s, i).hero.damage === 20), 'Flame Crash: 20 Feuerschaden mit fünf Betrayer Events');
+    });
+    test(474, 'Black Temple: Fähigkeiten im Raid – Sinful/Wicked Beam (Klasse/Volk), Aura of Desire/Suffering, Prismatic Shield, Fixate, Parasitic Shadowfiend; Traitor-Karten treffen alle Gegner', () => {
+        let s = btRaid(2); const hs = [1, 3, 4].map(i => P(s, i).hero); btPlay(s, BT_AB.SINFUL, [[hs[0].uid]], { x: 2 });
+        assert(hs[0].damage === 2 && hs.slice(1).every(h => !h.damage), 'Sinful Beam: andere Klassen getroffen'); hs[1].class = hs[0].class; hs.forEach(h => { h.damage = 0; }); btPlay(s, BT_AB.SINFUL, [[hs[0].uid]], { x: 2 }); assert(hs[1].damage === 2 && !hs[2].damage, 'Sinful Beam: gleiche Klasse');
+        const x = btAlly(s, 1), y = btAlly(s, 3); hs.forEach(h => { h.damage = 0; h.race = 'Dwarf'; }); hs[2].race = 'Gnome'; x.race = 'Dwarf'; y.race = 'Gnome'; btPlay(s, BT_AB.WICKED, [[hs[0].uid]], { x: 1 }); assert(hs[0].damage === 1 && hs[1].damage === 1 && x.damage === 1 && !hs[2].damage && !y.damage, 'Wicked Beam');
+        btPlay(s, BT_AB.SUFFER); x.damage = 1; heal(s, x.uid, x.uid, 1); btGo(s); assert(x.damage === 1, 'Aura of Suffering'); const d = btPlay(s, BT_AB.DESIRE); assert(!P(s, 2).ongoing.some(o => o.id === BT_AB.SUFFER) || !P(s, 2).ongoing.includes(d), 'Aura (1) gilt nicht');
+        s = btRaid(2); const de = put(s, 2, BT_AB.DESIRE), v = btAlly(s, 3), eq = put(s, 1, 290); P(s, 2).hand = Array.from({ length: 5 }, () => makeCardInst(BT_AB.EYE, false, 2)); s.activePlayer = 2; assert(btUse(s, 2, de, 'd5') && !P(s, 3).allies.includes(v) && !P(s, 1).hero.armors.includes(eq) && !P(s, 2).hand.length, 'Aura of Desire: fünf Karten');
+        btPlay(s, BT_AB.PRISM); btHit(s, btHero(s).uid, 5); assert(btHero(s).damage === 2, 'Prismatic Shield'); btPlay(s, BT_AB.FIXATE); assert(atkOf(s, btHero(s), { attacking: true }) === 5 && hasTM(s, btHero(s), 'nxUnprev'), 'Fixate');
+        s = btRaid(2); const l = [1, 3, 4].map(i => btAlly(s, i)); btPlay(s, BT_AB.TIDAL, [[l[0].uid]]); assert(![1, 3, 4].some(i => P(s, i).allies.length), 'Tidal Burst trifft nicht alle Gegner');
+        [1, 3, 4].forEach(i => { P(s, i).hand = [makeCardInst(192, false, i)]; P(s, i).hero.damage = 0; }); btPlay(s, BT_AB.CRUSH); assert([1, 3, 4].every(i => !P(s, i).hand.length && P(s, i).hero.damage === CARDS[192].cost), 'Crushing Shadows trifft nicht alle Gegner');
+        const k = putIntoPlay(s, makeCardInst(5213, false, 2), 2); [1, 3, 4].forEach(i => btMana(s, i, 2)); P(s, 2).resources = []; FX[5213].k.steal(s, { pid: 2 }); assert(P(s, 2).resources.length === 6 && !k, "Kael'thas nimmt nicht alle Ressourcen");
+    });
+    test(475, 'Black Temple: übrige Events einzeln – 2, 3, 4, 7, 9, 10, 11, 13, 14, 15, 16, 17 mit genauer Wirkung', () => {
+        const board = () => { const s = btRaid(5); [1, 3, 4].forEach(i => { btAlly(s, i); put(s, i, 290); put(s, i, 34); P(s, i).resources = [{ card: makeCardInst(1198, false, i), faceUp: true, exhausted: false }, { card: makeCardInst(1198, false, i), faceUp: true, exhausted: false }]; P(s, i).graveyard = [makeCardInst(192, false, i)]; }); return s; };
+        const n = (s, f) => [1, 3, 4].map(i => f(P(s, i))).join();
+        let s = board(); btEvent(s, 44); assert(P(s, 2).hand.length === 5, 'Event 2: X = 5'); const m0 = s.raid.minion.length; btEvent(s, 45); assert(s.raid.minion.length === m0 - 2, 'Event 3: zwei Minions');
+        s = board(); btEvent(s, 46); assert(n(s, p => p.resources.filter(r => r.faceUp).length) === '1,1,1', 'Event 4');
+        s = board(); btEvent(s, 51); assert(n(s, p => p.allies.length + p.ongoing.length + p.hero.armors.length) === '2,2,2', 'Event 9');
+        s = board(); EK.btDie(s, { l: [P(s, 1).hero.armors[0].uid, P(s, 3).hero.armors[0].uid], roll: 2, pid: 2 }); btGo(s); assert(n(s, p => p.hero.armors.length) === '0,1,1', 'Event 10');
+        s = board(); EK.btDie(s, { l: [P(s, 1).ongoing[0].uid, P(s, 3).ongoing[0].uid], roll: 5, pid: 2 }); btGo(s); assert(n(s, p => p.ongoing.length) === '0,0,1', 'Event 11');
+        for (const [num, spec] of [[48, 'allies'], [52, 'armors'], [53, 'ongoing']]) { s = board(); const sl = FX[btId(num)].slots(s, 2)[0]; assert(sl.min === 0 && sl.max === 2 && sl.cands.length === 3, `Event ${num - 42}: Ziele (${spec})`); }
+        s = board(); const e7 = btOn(s, 49); s.activePlayer = 2; const c = makeCardInst(BT_AB.CRUSH, false, 2); P(s, 2).hand = [c]; assert(btUse(s, 2, e7, 'less') && e7.exhausted && getPlayCost(s, P(s, 2), c, 0) === 0, 'Event 7: (2) weniger');
+        s = board(); P(s, 2).graveyard = [BT_AB.EYE, BT_AB.EYE, BT_AB.RAGE, BT_AB.FIXATE].map(id => makeCardInst(id, false, 2)); btEvent(s, 55); assert(P(s, 2).hand.length === 2 && new Set(P(s, 2).hand.map(x => x.name)).size === 2 && P(s, 2).graveyard.length === 2, 'Event 13');
+        s = board(); const e14 = btOn(s, 56), a = P(s, 3).allies[0]; s.activePlayer = 2; assert(btUse(s, 2, e14, 'ex', [[a.uid]]) && a.exhausted, 'Event 14');
+        s = board(); btEvent(s, 57); assert(n(s, p => p.graveyard.length + '/' + p.removed.length) === '0/1,0/1,0/1', 'Event 15');
+        const d16 = (x, y) => { const t = board(); [1, 3, 4].forEach(i => { P(t, i).hero.armors = []; }); EK.btDice2(t, { pid: 2, one: x, roll: y }); btGo(t); return [[1, 3, 4].reduce((k, i) => k + P(t, i).hero.damage, 0), [1, 3, 4].reduce((k, i) => k + P(t, i).allies.length, 0)].join(); };
+        assert(d16(2, 4) === '6,3' && d16(3, 4) === '0,3' && d16(4, 4) === '0,2', 'Event 16: ' + [d16(2, 4), d16(3, 4), d16(4, 4)].join(' | '));
+        s = board(); [1, 3, 4].forEach(i => { P(s, i).hero.armors = []; }); btEvent(s, 59); assert(n(s, p => p.hero.damage + '/' + p.allies[0].damage) === '2/2,2/2,2/2', 'Event 17');
+    });
+    test(476, 'Black Temple: alle 14 Minions gegen drei Raider – Eintrittseffekte, Kräfte, Schlüsselwörter, Schadensverhinderung; Minions gehen in den Minion-Friedhof, auch statt auf die Hand', () => {
+        const start = () => { const s = btRaid(5); [1, 3, 4].forEach(i => { btAlly(s, i); put(s, i, 290); }); return s; }, enter = (s, id) => { const c = makeCardInst(id, false, 2); putIntoPlay(s, c, 2); btGo(s); return c; };
+        const heroD = s => [1, 3, 4].reduce((k, i) => k + P(s, i).hero.damage, 0), al = s => [1, 3, 4].reduce((k, i) => k + P(s, i).allies.length, 0);
+        let s = start(); enter(s, 3341); assert(al(s) === 2, 'Ashtongue Battlelord'); const r = enter(s, 3342); assert(hasElusive(s, r) && hasFerocity(s, r) && !hasStealth(s, r), 'Ashtongue Rogue');
+        s = start(); [1, 3, 4].forEach(i => { P(s, i).hero.armors = []; }); enter(s, 3343); assert(heroD(s) === 4, 'Bonechewer Behemoth'); assert(hasProtector(s, enter(s, 3344)), 'Bonechewer Shield Disciple');
+        const cc = enter(s, 3345), tc = enter(s, 3354); btHit(s, cc.uid, 2); assert(!cc.damage, 'Charming Courtesan ≤ 2'); btHit(s, cc.uid, 3); assert(!P(s, 2).allies.includes(cc), 'Charming Courtesan 3'); btHit(s, tc.uid, 9); assert(!tc.damage, 'Temple Concubine ≥ 3'); btHit(s, tc.uid, 2); assert(tc.damage === 2, 'Temple Concubine 2');
+        s = start(); enter(s, 3346); assert(P(s, 2).allies.filter(c => c.isToken).length === 3, 'Coilskar General');
+        s = start(); s.activePlayer = 2; btMana(s, 2, 4); const w = enter(s, 3347); w.joinedTurn = 0; assert(btUse(s, 2, w, 'sac') && al(s) === 0, 'Coilskar Wrangler: jeder Gegner');
+        s = start(); s.activePlayer = 2; btMana(s, 2, 4); const pd = enter(s, 3350); pd.joinedTurn = 0; assert(btUse(s, 2, pd, 'sac') && [1, 3, 4].every(i => !P(s, i).hero.armors.length), 'Priestess of Dementia: jeder Gegner');
+        s = start(); [1, 3, 4].forEach(i => { P(s, i).resources = [{ card: makeCardInst(1198, false, i), faceUp: true, exhausted: false }]; }); enter(s, 3349); assert([1, 3, 4].every(i => !P(s, i).resources[0].faceUp), 'Illidari Blood Lord: jeder Spieler');
+        s = start(); [1, 3, 4].forEach(i => { P(s, i).hero.armors = []; }); enter(s, 3351); assert(heroD(s) + [1, 3, 4].reduce((k, i) => k + P(s, i).allies.reduce((q, c) => q + c.damage, 0), 0) === 6, 'Promenade Sentinel');
+        s = start(); s.activePlayer = 2; btMana(s, 2, 2); P(s, 2).resources.forEach(x => { x.exhausted = true; }); const ar = enter(s, 3348); evt(s, 'attacks', { att: ar.uid, def: P(s, 1).hero.uid }); btGo(s); assert(getReadyRes(P(s, 2)) === 1, 'Illidari Archon');
+        const sp = enter(s, 3352), d0 = heroD(s); [1, 3, 4].forEach(i => { P(s, i).hero.armors = []; }); evt(s, 'attacks', { att: sp.uid, def: P(s, 1).hero.uid }); btGo(s); assert(heroD(s) === d0 + 1, 'Sister of Pain');
+        const sl = enter(s, 3353); ar.damage = 2; evt(s, 'defends', { def: sl.uid, att: P(s, 1).allies[0].uid }); btGo(s); assert(hasProtector(s, sl) && ar.damage + btHero(s).damage === 1, 'Sister of Pleasure');
+        const gy = s.raid.minionGy.length; bounce(s, sl); btGo(s); assert(!P(s, 2).hand.includes(sl) && s.raid.minionGy.length === gy + 1, 'Minion auf die Hand statt zerstört (R504.1a)');
+        changeControl(s, sp, 1); destroy(s, sp); assert(s.raid.minionGy.some(c => c.id === 3352) && !P(s, 1).graveyard.some(c => c.id === 3352), 'übernommener Minion nicht im Minion-Friedhof');
+    });
+    test(477, 'Black Temple: übrige Fähigkeiten – Fel Geyser, Needle Spine, Aura of Anger, Hateful Strike, Fel-Acid Breath, Doom Blossom, Arcing Smash, Eye Blast, Fel Rage, Parasitic Shadowfiend', () => {
+        let s = btRaid(5); put(s, 2, BT_AB.GEYSER); assert([1, 3, 4].every(i => QUEST_TAX.some(f => f(s, i))) && !QUEST_TAX.some(f => f(s, 2)), 'Fel Geyser: nicht jeder Raider');
+        s = btRaid(5); const x = btAlly(s, 1), an = put(s, 2, BT_AB.ANGER); assert(an && atkOf(s, btHero(s), { attacking: true, target: x }) === 5, 'Aura of Anger: unverletzt'); x.damage = 1; assert(atkOf(s, btHero(s), { attacking: true, target: x }) === 6, 'Aura of Anger: verletzt');
+        s = btRaid(5); const one = btAlly(s, 1); btAlly(s, 3); btAlly(s, 3); btPlay(s, BT_AB.HATEFUL, [], { mode: 3 }); assert(P(s, 3).allies.length === 2, 'Hateful Strike: zwei Allies'); btPlay(s, BT_AB.HATEFUL, [], { mode: 1 }); assert(!P(s, 1).allies.includes(one), 'Hateful Strike: genau einer');
+        s = btRaid(5); const l = [1, 2, 3].map(() => btAlly(s, 4, 4)); btAlly(s, 1, 4); btPlay(s, BT_AB.FELACID, [], { mode: 4 }); assert(l.map(c => c.damage).sort().join() === '1,2,3' && !P(s, 1).allies[0].damage, 'Fel-Acid Breath: ' + l.map(c => c.damage));
+        s = btRaid(5); const h = P(s, 3).hero, db = btPlay(s, BT_AB.DOOM, [[h.uid]]); P(s, 2).hand = []; assert(db.attachedTo === h.uid && db.counters.blossom === 3, 'Doom Blossom: Zähler'); s.activePlayer = 2; evt(s, 'startOfTurn', { pid: 2 }); btGo(s); assert(h.damage === 3 && db.counters.blossom === 2, 'Doom Blossom: ' + h.damage);
+        s = btRaid(5); const e = [1, 3, 4].map(i => put(s, i, 290)), w = put(s, 1, 313); btPlay(s, BT_AB.ARCING, [[e[0].uid]]); assert([1, 3, 4].every(i => !P(s, i).hero.armors.length) && P(s, 1).hero.weapons.includes(w), 'Arcing Smash');
+        s = btRaid(5); const eb = put(s, 2, BT_AB.EYE), v = btAlly(s, 1); s.activePlayer = 2; assert(btUse(s, 2, eb, 'eye', [[v.uid]]) && !P(s, 1).allies.length && P(s, 2).graveyard.includes(eb), 'Eye Blast');
+        s = btRaid(5); P(s, 2).hand = [BT_AB.EYE, BT_AB.EYE].map(id => makeCardInst(id, false, 2)); btPlay(s, BT_AB.RAGE, [], { mode: 0 }); assert(P(s, 2).hand.length === 5, 'Fel Rage: drei ziehen'); btPlay(s, BT_AB.RAGE, [], { mode: 1 }); assert(P(s, 2).hand.length === 5, 'Fel Rage: neue Hand');
+        s = btRaid(5); btMana(s, 1, 4); btMana(s, 2, 2); s.humans = [2]; const pl = makeCardInst(1198, false, 1); P(s, 1).hand = [pl]; P(s, 2).hand = [makeCardInst(BT_AB.PARA, false, 2)]; applyAction(s, { type: 'PLAY_CARD', handIdx: 0, targets: [], actorId: 1 }, true, 1);
+        assert(getLegalActions(s, 2).some(a => a.type === 'PLAY_CARD'), 'Parasitic Shadowfiend nicht als Antwort spielbar'); applyAction(s, { type: 'PLAY_CARD', handIdx: 0, targets: [[pl.uid]], actorId: 2 }, true, 2); s.humans = []; btGo(s); assert(P(s, 1).graveyard.includes(pl) && !P(s, 1).allies.length, 'Parasitic Shadowfiend unterbricht nicht');
+        s = btRaid(5); btPlay(s, BT_AB.NEEDLE, [[P(s, 3).hero.uid]]); s.battle = { att: P(s, 3).hero.uid, def: btHero(s).uid, apid: 3, dpid: 2 }; dealDamage(s, { src: P(s, 3).hero.uid, tgt: btHero(s).uid, amt: 4, dt: 'Melee', combat: true }); flushBatch(s); while (s.queue.length) execStep(s, s.queue.shift()); s.battle = null; btGo(s); assert(btHero(s).damage === 4 && P(s, 3).hero.damage === 4, 'Needle Spine: ' + P(s, 3).hero.damage);
+    });
+    test(478, 'Barak the Shamed im Raid: "each player" – alle Gebote zählen, Gleichstand entscheidet der Besitzer; der Boss bietet sich nicht tot; CPU-Raider legen über dem Threat Level keine Ressource zum Verbrennen', () => {
+        const s = btRaid(9); const b = makeCardInst(227, false, 3); P(s, 3).allies.push(b);
+        FX[227].k.settle(s, { uid: b.uid, owner: 3, bids: { 1: 2, 2: 5, 3: 7, 4: 1 } }); btGo(s); assert(P(s, 3).allies.includes(b) && P(s, 3).hero.damage === 7 && !btHero(s).damage, 'Gebot von Spieler 3 zählt nicht');
+        FX[227].k.settle(s, { uid: b.uid, owner: 3, bids: { 1: 2, 2: 3, 3: 1, 4: 6 } }); btGo(s); assert(P(s, 4).allies.includes(b) && P(s, 4).hero.damage === 6, 'Gebot von Spieler 4 zählt nicht');
+        for (let i = 0; i < 6; i++) assert(aiBarakBid(s, b.uid, 3, 2) <= 13, 'Boss bietet zu viel'); assert(aiBarakBid(s, b.uid, 3, 1) === 0, 'Mitspieler überbietet');
+        const t = btRaid(1), p = P(t, 1); btMana(t, 1, 4); p.hand = [1198, 1198, 1198, 1198].map(id => makeCardInst(id, false, 1)); assert(!wantResource(t, p), 'legt über dem Threat Level'); p.resources.pop(); assert(wantResource(t, p) || maxUsefulCost(p) <= 3, 'legt unter dem Threat Level nicht');
+    });
+    test(479, 'Sitztausch (Hotseat/Online) mit offener Kette: der als Modus gewählte Spieler wird mitgetauscht – Hateful Strike und Event 5 treffen weiter denselben Raider', () => {
+        const run = swap => { let s = btRaid(5); btAlly(s, 1); btAlly(s, 3); s.activePlayer = 2; btMana(s, 2, 3); const c = makeCardInst(BT_AB.HATEFUL, false, 2); P(s, 2).hand = [c]; s.humans = [1, 3, 4]; s.stopAll = true; [1, 3, 4].forEach(i => { btMana(s, i, 4); P(s, i).hand = [makeCardInst(105, false, i)]; });
+            const h3 = P(s, 3).hero.uid; assert(applyAction(s, { type: 'PLAY_CARD', handIdx: 0, targets: [], mode: 3, actorId: 2 }, false, 2) && s.chain.length === 1, 'Hateful Strike nicht auf der Kette: ' + s.chain.length);
+            if (swap) s = pidSwap(s, 1, 3); s.humans = []; btGo(s); const p = allPl(s).find(x => x.hero.uid === h3); return p.allies.length + '/' + allPl(s).filter(x => !isBoss(s, x.id)).reduce((n, x) => n + x.allies.length, 0); };
+        assert(run(false) === '0/1' && run(true) === '0/1', 'falscher Spieler getroffen: ' + run(false) + ' und getauscht ' + run(true));
     });
     // Molten Core: Raid mit n Raidern, nach raidBegin (Raider 1 am Zug)
     const mcRaid = (n = 2) => {
@@ -6476,6 +6865,103 @@ function runRuleTests() {
         assert(m.pending && m.pending.k === 'E:strandMullDo' && m.pending.pid === 2, 'erste Frage: ' + JSON.stringify(m.pending && { k: m.pending.k, pid: m.pending.pid }));
         applyAction(m, { type: 'CHOOSE', v: 0, actorId: 2 }, true, 2);
         assert(m.pending && m.pending.k === 'E:strandMullDo' && m.pending.pid === 1, 'zweite Frage an den Verteidiger');
+    });
+    // ---------------------------------------------------------------- Arena Grand Melee (agm.js, docs/arena_grand_melee.md)
+    const agT = (o = {}) => {
+        const H = (cl, f) => Object.values(CARDS).find(c => c.type === 'Hero' && c.class === cl && !c.set && (!f || c.faction === f)), fill = Array(40).fill(ctVanilla(2).id);
+        const s = newAgmState(H(o.c1 || 'Warrior').id, fill, H(o.c2 || 'Priest').id, fill, 1, { noFlip: true, ...o }); s.real = false; s.humans = []; s.turn = 5; s.lastTurnOf = { 1: 5, 2: 4 }; if (!o.deck) s.agm.deck = Array(40).fill(agmId(91));
+        for (const p of [s.p1, s.p2]) { p.hand = []; p.allies = []; for (let i = 0; i < 6; i++) p.resources.push({ card: makeCardInst(ctVanilla(1).id, false, p.id), faceUp: false, exhausted: false }); }
+        return s;
+    };
+    const agAlly = (s, pid, id = ctVanilla(3).id) => { const c = makeCardInst(id, false, pid); c.joinedTurn = 0; P(s, pid).allies.push(c); return c; };
+    const agHand = (s, pid, id) => { const c = makeCardInst(id, false, pid); P(s, pid).hand.push(c); return c; };
+    const agRun = (s, n, pid = 1) => { agmFlip(s, pid, agmId(n)); process(s); autoResolve(s); };
+    const agK = (s, n, k, a, v) => { q(s, { op: 'call', k: `${agmId(n)}:${k}`, a, v }); process(s); autoResolve(s); };
+    const agDmg = (s, tgt, amt, src = null) => { dealDamage(s, { src, tgt: tgt.uid, amt, dt: 'Fire' }); process(s); autoResolve(s); };
+    const agPlay = (s, pid, c) => { const ok = !canPlayCard(s, pid, c); if (ok) { applyAction(s, { type: 'PLAY_CARD', handIdx: P(s, pid).hand.indexOf(c), actorId: pid }, true, pid); autoResolve(s); } return ok; };
+    const agHit = (s, pid, a, d) => { const ok = attackTargets(s, a).includes(d); if (ok) { applyAction(s, { type: 'ATTACK', attackerUid: a.uid, defenderUid: d.uid, actorId: pid }, true, pid); autoResolve(s); } return ok; };
+    const agEvt = Object.values(CARDS).find(c => isPlainAbility(c) && !c.set && c.cost > 0 && FX[c.id] && FX[c.id].slots && c.name === 'Fire Blast') || Object.values(CARDS).find(c => isPlainAbility(c) && !c.set && c.cost === 2 && FX[c.id] && FX[c.id].resolve && !FX[c.id].slots && !FX[c.id].modes);
+    test(450, 'Arena Grand Melee: AGM-Phase zwischen Draw-Step und Aktionsphase (jeder Zug, auch der erste); laufende Karten verdrängen einander, einmalige gehen in den Arena-Friedhof; nicht unterbrechbar; leeres Deck mischt den Friedhof; 84 Karten im Deck', () => {
+        assert(agmDeckIds().length === 84 && Array.from({ length: 114 }, (_, i) => CARDS[agmId(i + 1)]).every(c => c && c.name && c.text), 'Deckgröße ' + agmDeckIds().length);
+        const s = agT({ deck: [5, 91, 84, 8] }); s.agm.started = false; agmFirst(s); autoResolve(s);
+        assert(agmOn(s, 5) && s.agm.deck.length === 3 && s.phase === 'main' && s.activePlayer === 1, 'erster Zug: ' + JSON.stringify(s.agm.play));
+        advanceTurn(s); assert(agmOn(s, 91) && !agmOn(s, 5) && s.agm.gy.includes(agmId(5)) && s.activePlayer === 2 && s.phase === 'main', 'zweite laufende Karte ersetzt die erste');
+        const h = s.p1.hero.damage; advanceTurn(s); assert(s.p1.hero.damage === h + 5 && s.p2.hero.damage === 5 && s.agm.gy.includes(agmId(84)) && agmOn(s, 91), 'einmalige Karte: ' + s.p1.hero.damage);
+        advanceTurn(s); assert(!s.agm.deck.length, 'Deck leer'); advanceTurn(s); assert(s.agm.deck.length + s.agm.gy.length + s.agm.play.length === 4, 'neu gemischt: ' + JSON.stringify(s.agm));
+        const t = agT(); agmFlip(t, 1, agmId(84)); t.chain[0].interrupted = true; process(t); autoResolve(t); assert(t.p1.hero.damage === 5, 'lässt sich nicht unterbrechen');
+    });
+    test(451, 'Arena: Kosten – Battle Preparations (erste Karte gratis), ungerade/gerade Kosten nicht zahlbar (0 ist gerade), Striking Similarity nur für den Aufdecker, Grave Resource (nur aus dem Friedhof)', () => {
+        const rdy = s => getReadyRes(s.p1); let s = agT(); agRun(s, 6); const a = agHand(s, 1, ctVanilla(3).id), b = agHand(s, 1, ctVanilla(2).id);
+        assert(agPlay(s, 1, a) && rdy(s) === 6 && s.p1.allies.includes(a), 'erste Karte gratis'); assert(agPlay(s, 1, b) && rdy(s) === 4, 'zweite kostet: ' + rdy(s));
+        s = agT(); agRun(s, 35); const o = agHand(s, 1, ctVanilla(3).id), e = agHand(s, 1, ctVanilla(2).id); assert(!agPlay(s, 1, o) && agPlay(s, 1, e), 'ungerade gesperrt');
+        s = agT(); agRun(s, 48); const o2 = agHand(s, 1, ctVanilla(3).id), e2 = agHand(s, 1, ctVanilla(2).id); assert(agPlay(s, 1, o2) && !agPlay(s, 1, e2) && !payOk(s.p1, 0), 'gerade und 0 gesperrt');
+        agRun(s, 91); assert(agPlay(s, 1, e2), 'Sperre endet mit der Karte');
+        s = agT(); agRun(s, 97, 1); const c = CARDS[ctVanilla(3).id]; assert(getPlayCost(s, s.p1, c) === 2 && getPlayCost(s, s.p2, c) === 3, 'nur für "you"');
+        s = agT(); agRun(s, 41); const h = agHand(s, 1, ctVanilla(2).id), g = makeCardInst(ctVanilla(3).id, false, 1); s.p1.graveyard.push(g);
+        assert(!agPlay(s, 1, h) && !canPlayFromGy(s, 2, g, 1) && getLegalActions(s, 1).some(x => x.type === 'PLAY_CARD' && x.gyUid === g.uid), 'Friedhof statt Hand');
+    });
+    test(452, 'Arena: Werte – Aura of Fortitude (doppelte Health, beim Verlassen kein Schaden), Curse of Withering, Furious Anger (Julius, keine Schlüsselwörter, +1 ATK je Schlüsselwort), A Demotion in Rank (1 noob damage), Exotic Pet', () => {
+        let s = agT(), a = agAlly(s, 1), hp = a.b.hp; agRun(s, 5); assert(hpOf(s, a) === 2 * hp, 'doppelte Health'); a.damage = hp; agRun(s, 91); assert(s.p1.allies.includes(a) && a.damage === 0 && hpOf(s, a) === hp, 'As leaves play');
+        s = agT(); a = agAlly(s, 1); agRun(s, 21); agDmg(s, a, 1); assert(!s.p1.allies.includes(a) === (2 >= hp) && hpOf(s, s.p1.hero) === s.p1.hero.b.hp, 'Withering Ally');
+        s.p1.hero.damage = 5; assert(hpOf(s, s.p1.hero) === s.p1.hero.b.hp - 5, 'Withering Held');
+        s = agT(); const pr = Object.values(CARDS).find(c => c.type === 'Ally' && c.text === 'Protector' && !c.unique && !c.isToken && !c.set); a = agAlly(s, 1, pr.id); agRun(s, 39);
+        assert(a.name === 'Julius' && !hasProtector(s, a) && atkOf(s, a) === pr.atk + 1, 'Julius: ' + a.name + ' ' + atkOf(s, a)); agRun(s, 91); assert(a.name === pr.name && hasProtector(s, a) && atkOf(s, a) === pr.atk, 'danach wieder normal');
+        s = agT(); agRun(s, 23); agDmg(s, s.p2.hero, 7); assert(s.p2.hero.damage === 1 && (s.p2.hero.tm || []).some(m => m.dt === 'noob'), 'nur 1 noob: ' + s.p2.hero.damage);
+        s = agT(); a = agAlly(s, 1); agK(s, 31, 'go', { pid: 1 }, a.uid); assert(a.isPet && a.limitTags.Pet === 1 && atkOf(s, a) === a.b.atk + 2 && hpOf(s, a) === a.b.hp + 2, 'Pet (1) +2/+2');
+    });
+    test(453, 'Arena: Spiel verlassen – Potion of Temporary Immortality (nichts verlässt das Spiel, auch der Held nicht), Spirit Pact (auf die Hand), Delayed Reinforcements (erst entfernt, dann alle ins Spiel), Reversal of Fate (Verlierer gewinnt)', () => {
+        let s = agT(), a = agAlly(s, 2); agRun(s, 79); agDmg(s, a, 20); s.p2.hero.damage = 99; process(s); destroyResource(s, s.p2.resources[0].card.uid); assert(s.p2.allies.includes(a) && !s.gameOver && s.p2.resources.length === 6, 'bleibt'); s.p2.hero.damage = 0; agRun(s, 91); assert(!s.p2.allies.includes(a), 'stirbt danach');
+        s = agT(); a = agAlly(s, 2); agRun(s, 95); destroy(s, a); destroyResource(s, s.p2.resources[0].card.uid); process(s); assert(s.p2.hand.includes(a) && s.p2.hand.length === 2 && !s.p2.graveyard.length, 'auf die Hand: ' + s.p2.hand.length);
+        s = agT(); agRun(s, 22); const h = agHand(s, 1, ctVanilla(2).id); agPlay(s, 1, h); assert(s.p1.removed.includes(h) && !s.p1.allies.length, 'entfernt'); agRun(s, 91); assert(s.p1.allies.includes(h), 'zurück in die Party');
+        s = agT(); agRun(s, 85); s.p2.hero.damage = 99; process(s); assert(s.gameOver && s.winner === 2, 'Verlierer gewinnt: ' + s.winner);
+        s = agT(); agRun(s, 85); advanceTurn(s); s.p2.hero.damage = 99; process(s); assert(s.gameOver && s.winner === 1, 'nur in diesem Zug');
+    });
+    test(454, 'Arena: Kampf – A Common Enemy (nur der Raid Boss, Health = Arena-Friedhof, besiegt: neue Karte), No Mercy, Polymorph Storm, "A Plague upon Thee!", Welcome Distraction (Helden sabotieren), Divine Trinity', () => {
+        let s = agT(), a = agAlly(s, 1), b = agAlly(s, 2); s.agm.gy = [1, 8, 84].map(agmId); s.agm.deck = [agmId(91)]; agRun(s, 16); let boss = agmBoss(s);
+        assert(boss && hpOf(s, boss) === 3 && atkOf(s, boss) === 1 && attackTargets(s, a).length === 1 && attackTargets(s, a)[0] === boss && attackTargets(s, s.p1.hero)[0] === boss, 'Boss einziges Ziel');
+        assert(targetCands(s, 1, { char: true }).join() === boss.uid && targetCands(s, 1, { ally: true }).includes(b.uid) && targetCands(s, 1, { char: true, side: 'friendly' }).includes(a.uid), 'Pflichtziel');
+        assert(agHit(s, 1, a, boss) && a.damage === 1 && boss.damage === Math.min(99, a.b.atk), 'Kampf mit dem Boss: ' + a.damage + '/' + boss.damage); if (agmOn(s, 16)) agDmg(s, boss, 9);
+        assert(!agmOn(s, 16) && agmOn(s, 91) && !agmBoss(s) && s.agm.gy.includes(agmId(16)) && attackTargets(s, s.p1.hero).includes(b), 'besiegt, neue Karte: ' + JSON.stringify(s.agm.play));
+        s = agT(); a = agAlly(s, 1, ctVanilla(3).id); b = agAlly(s, 2, ctVanilla(2).id); const c = agAlly(s, 2, ctVanilla(3).id); agRun(s, 64); s.p2.hero.damage = 3; assert(attackTargets(s, a).join() === [b].join() && attackTargets(s, a).length === 1 && !attackTargets(s, a).includes(c) && attackTargets(s, s.p1.hero).length === 1, 'No Mercy');
+        s = agT(); agRun(s, 78); assert(!canAttackNow(s, s.p1.hero, s.p1) && getPowers(s, s.p1.hero).every(pw => canUsePower(s, 1, s.p1.hero, pw)), 'Schaf');
+        s = agT(); b = agAlly(s, 2); agRun(s, 73); s.p1.hero.damage = 4; assert(atkOf(s, s.p1.hero, { attacking: true, target: b }) === 4 && atkOf(s, s.p1.hero, { attacking: true, target: s.p2.hero }) === 0, 'Kaninchen');
+        s = agT(); s.agm.deck = [agmId(91)]; agRun(s, 110); const t = sabotageTargets(s, s.p1.hero)[0]; assert(t && t.agmObj === 110, 'Sabotage-Ziel'); applyAction(s, { type: 'ATTACK', attackerUid: s.p1.hero.uid, defenderUid: t.uid, sabotage: true, actorId: 1 }, true, 1); autoResolve(s); assert(agmOn(s, 91) && !agmOn(s, 110), 'sabotiert: ' + JSON.stringify(s.agm.play));
+        s = agT(); a = agAlly(s, 1); agRun(s, 26); const r = Math.random; Math.random = seededRandom(7); try { agHit(s, 1, a, s.p2.hero); } finally { Math.random = r; } assert(!!a.damage + !!s.p2.hero.damage <= 1, 'höchstens einer macht Schaden');
+    });
+    test(455, 'Arena: Verwandlungen – Critter Creation, Protect the Master (Deck als Protector, Schaden = Karten in den Friedhof), Perfect Ally (Tatulla statt eigener Kraft), Legendary Hero, Clothed in Arcana, Mindwipe', () => {
+        let s = agT(); agRun(s, 20); assert(s.p1.allies.length === 6 && s.p1.allies.every(c => c.name === 'Critter' && hasElusive(s, c) && untargetableBy(s, c, 1)), 'Critter: ' + s.p1.allies.length); agDmg(s, s.p1.allies[0], 1); assert(s.p1.resources.length === 5 && s.p1.graveyard.length === 1, 'Critter tot = Ressource weg'); agRun(s, 91); assert(!s.p1.allies.length && s.p1.resources.length === 5, 'danach wieder Ressourcen');
+        s = agT(); agRun(s, 81); const d = s.p2.allies[0], n = s.p2.deck.length; assert(d && hasProtector(s, d) && hpOf(s, d) === n, 'Deck als Ally'); agDmg(s, d, 4); assert(s.p2.deck.length === n - 4 && s.p2.graveyard.length === 4 && !d.damage && s.p2.allies.includes(d), 'Schaden mahlt: ' + s.p2.deck.length); destroy(s, d); bounce(s, d); assert(s.p2.allies.includes(d), 'kann die Party nicht verlassen'); agRun(s, 91); assert(!s.p2.allies.length, 'weg');
+        s = agT(); const pr = Object.values(CARDS).find(c => c.type === 'Ally' && c.text === 'Protector' && !c.unique && !c.isToken && !c.set), w = Object.values(CARDS).find(c => c.type === 'Weapon' && !c.set && !c.isToken); let a = agAlly(s, 1, pr.id); s.p2.hero.weapons.push(makeCardInst(w.id, false, 2)); agRun(s, 72); assert(!hasProtector(s, a) && canAttackNow(s, a, s.p1), 'Kräfte weg, Angriff bleibt'); agPlay(s, 1, agHand(s, 1, ctVanilla(2).id)); assert(!s.p2.hero.weapons.length, 'Tatullas Kraft zerstört die Waffe');
+        s = agT(); a = agAlly(s, 1); const race = a.race; agRun(s, 51); assert(a.race === 'Night Elf' && hasType(a, 'Mohawk') && s.p1.hero.class === 'Mohawk' && !hasHeroClass(s.p1.hero, 'Warrior'), 'Mohawk'); agRun(s, 91); assert(a.race === race && s.p1.hero.class === 'Warrior' && !a.agmRest, 'zurück');
+        s = agT(); agRun(s, 15); const ab = agHand(s, 1, agEvt.id); assert(agPlay(s, 1, ab), 'Fähigkeit spielbar: ' + agEvt.name); assert(s.p1.hero.armors.includes(ab) && defOf(s, ab) === ab.cost && targetCands(s, 2, { ability: true }).includes(ab.uid), 'als Rüstung: ' + defOf(s, ab)); agRun(s, 91); assert(s.p1.graveyard.includes(ab) && ab.type === 'Ability' && !s.p1.hero.armors.length, 'Rüstungen zerstört');
+        s = agT(); const m = agHand(s, 1, agEvt.id), al = agHand(s, 1, pr.id); agRun(s, 59); assert(m.noText && Object.keys(fx(m)).length === 0, 'kein Text'); const dmg = s.p2.hero.damage; agPlay(s, 1, m); assert(s.p2.hero.damage === dmg && s.p1.graveyard.includes(m), 'wirkungslos'); agPlay(s, 1, al); assert(hasProtector(s, al), 'im Spiel wieder mit Text'); advanceTurn(s); assert(!m.noText, 'nur in diesem Zug');
+    });
+    test(456, 'Arena: Finishing Move tauscht alle Karten und den Zug, Master of Disguise wechselt Deck und Helden, Brain Hack, Twisting Nether, Play the Hand You\'re Dealt, Level the Playing Field, Unexpected Gift', () => {
+        let s = agT(), a = agAlly(s, 1), h1 = s.p1.hero.name, h2 = s.p2.hero.name; s.p1.hero.damage = 7; agK(s, 34, 'go', { pid: 1 }, 1);
+        assert(s.p2.hero.name === h1 && s.p1.hero.name === h2 && s.p2.hero.damage === 7 && s.p2.allies.some(c => c.uid === a.uid && c.owner === 2) && s.activePlayer === 2 && s.p1.id === 1 && s.p2.id === 2, 'Plätze getauscht: ' + s.p2.hero.name + ' aktiv ' + s.activePlayer); advanceTurn(s); assert(s.activePlayer === 1 && isIdle(s), 'läuft weiter');
+        const mage = Object.values(CARDS).find(c => c.type === 'Hero' && c.class === 'Mage' && !c.set); s = agT({ alt: { 1: [{ n: 'Zweit', h: mage.id, c: Array(30).fill(ctVanilla(4).id) }] } }); s.p1.hero.damage = 6; agHand(s, 1, ctVanilla(2).id); agHand(s, 1, ctVanilla(2).id); agK(s, 55, 'go', { pid: 1 }, 1);
+        assert(s.p1.hero.id === mage.id && s.p1.hero.damage === 6 && s.p1.hand.length === 2 && s.p1.hand.every(c => c.id === ctVanilla(4).id) && s.p1.deck.length === 28 && s.p1.resources.length === 6, 'neues Deck');
+        s = agT(); const top = s.p2.deck.length; agRun(s, 9); assert(s.p2.deck.length === top - 1 && s.p2.removed.length === 1, 'Brain Hack entfernt'); const free = getLegalActions(s, 1).find(x => x.type === 'PLAY_CARD' && x.gyUid === s.p2.removed[0].uid); assert(free, 'spielbar aus dem Exil'); applyAction(s, free, true, 1); autoResolve(s); assert(s.p1.allies.length === 1 && getReadyRes(s.p1) === 6 && s.p1.allies[0].owner === 2, 'ohne Kosten');
+        s = agT(); s.p2.deck[0] = ctVanilla(4).id; agK(s, 101, 'go', { pid: 1 }, 2); assert(s.p2.deck[s.p2.deck.length - 1] === ctVanilla(4).id && topVisible(s, s.p2, 1) && !topVisible(s, s.p1, 2), 'umgedreht und offen');
+        s = agT(); agAlly(s, 1); agAlly(s, 1); agAlly(s, 2); agRun(s, 74); assert(s.p1.allies.length === 2 && s.p2.allies.length === 1, 'neu verteilt: ' + s.p1.allies.length + '/' + s.p2.allies.length);
+        s = agT(); agAlly(s, 1); agAlly(s, 1); agAlly(s, 2); s.p2.resources.splice(0, 2); agRun(s, 52); assert(s.p1.allies.length === 1 && s.p2.allies.length === 1 && s.p1.resources.length === 4 && s.p2.resources.length === 4, 'angeglichen');
+        s = agT(); a = agAlly(s, 2); agRun(s, 104); const g = s.p1.hand[0]; assert(g && g.type === 'Arena' && canPlayCard(s, 1, g) && !s.agm.gy.length, 'auf der Hand'); applyAction(s, { type: 'ACTIVATE', srcUid: g.uid, key: 'gift', targets: [[a.uid]], actorId: 1 }, true, 1); autoResolve(s); assert(!s.p2.allies.length && !s.p1.hand.length && s.agm.gy.includes(agmId(104)), 'abgeworfen und zerstört');
+    });
+    test(457, 'Arena: übrige Einzelkarten – On Even Ground, Mob Mentality, Murloc Invasion, All Is Forsaken, Explorers\' League, Rule of Thumb, Off With Their Heads!, In Excess, Copycast, Peerless Effort, Practice Makes Perfect, Alternate Ending, Will of the Titans, World Shaper, Shadows and Fiends, Seeing Double', () => {
+        let s = agT(), a; agRun(s, 67); assert(s.p1.hero.damage === 5 + (/Tauren/.test(s.p1.hero.race) ? 1 : 0) && s.p2.hero.damage === 1 + (/Tauren/.test(s.p2.hero.race) ? 1 : 0), 'Even Ground ' + s.p1.hero.damage + '/' + s.p2.hero.damage);
+        s = agT(); const big = ctVanilla(5).id; a = agAlly(s, 1, big); agAlly(s, 2, big); agRun(s, 60); assert(a.damage === 2 && s.p1.hero.damage === 1, 'gleiche Namen: ' + a.damage);
+        s = agT(); agRun(s, 61); assert(s.p1.allies.length === 2 && s.p2.allies.length === 2 && s.p1.graveyard.length === 1, 'Murlocs'); agRun(s, 89); assert(s.p1.allies.length === 4, 'verdoppelt'); agRun(s, 87); assert(s.p1.allies.length === 1, 'alle Unique: ' + s.p1.allies.length);
+        s = agT(); a = agAlly(s, 1); s.p1.graveyard.push(makeCardInst(ctVanilla(2).id, false, 1)); agRun(s, 1); assert(s.p1.removed.includes(a) && s.p1.allies.length === 1, 'Forsaken');
+        const qu = Object.values(CARDS).filter(c => c.type === 'Quest' && !c.set && c.questCost > 0); s = agT(); agRun(s, 49); qu.slice(0, 3).forEach(c => agHand(s, 1, c.id)); for (let i = 0; i < 3; i++) { assert(applyAction(s, { type: 'PLACE_RESOURCE', handIdx: 0, faceUp: true, actorId: 1 }, true, 1) !== false && !s.p1.hand[2 - i], 'Quest ' + (i + 1)); autoResolve(s); } assert(s.p1.resources.length === 9 && !s.placedResource, 'beliebig viele: ' + s.p1.resources.length);
+        s = agT(); a = agAlly(s, 2, big); agRun(s, 66); agDmg(s, a, 1); assert(!s.p2.allies.length, 'Kopf ab');
+        s = agT(); a = agAlly(s, 2); agRun(s, 45); agDmg(s, a, a.b.hp + 3); assert(s.p2.hero.damage === 3, 'Überschuss ' + s.p2.hero.damage);
+        s = agT(); const dr = Object.values(CARDS).find(c => c.type === 'Quest' && !c.set && /^(Pay \(\d\) to complete this quest\. )?Reward: Draw a card\.$/.test(c.text) && c.questCost > 0) || qu.find(c => /Reward: Draw (a card|two cards)\.$/.test(c.text) && !(FX[c.id] || {}).questCond);
+        if (dr) { const qc = makeCardInst(dr.id, false, 1); s.p1.resources.push({ card: qc, faceUp: true, exhausted: true }); agRun(s, 71); s.p1.resources.forEach(r => { r.exhausted = true; }); const i = s.p1.resources.length - 1, h0 = s.p1.hand.length; assert(!checkQuestCondition(s, s.p1, s.p1.resources[i]), 'Peerless ohne Ressourcen'); applyAction(s, { type: 'COMPLETE_QUEST', resIdx: i, actorId: 1 }, true, 1); autoResolve(s); assert(s.p1.hero.exhausted && s.p1.hand.length > h0, 'Held bezahlt');
+            agRun(s, 80); advanceTurn(s); assert(s.p1.resources[i].faceUp, 'Quest wieder offen'); }
+        s = agT(); agRun(s, 5); agRun(s, 111); agRun(s, 91); assert(agmOn(s, 5) && agmOn(s, 91), 'bleibt'); agRun(s, 21); assert(agmOn(s, 5) && agmOn(s, 21) && !agmOn(s, 91), 'übrige wechseln weiter');
+        s = agT(); s.agm.gy = [agmId(84)]; agRun(s, 113); assert(s.p1.hero.damage === 5 && s.agm.gy.length === 2, 'noch einmal: ' + JSON.stringify(s.agm.gy));
+        s = agT(); s.agm.deck = Array(5).fill(agmId(110)); agRun(s, 90); const f = agHand(s, 1, ctVanilla(2).id); agPlay(s, 1, f); assert(canAttackNow(s, f, s.p1), 'Ferocity'); advanceTurn(s); assert(s.p1.hand.includes(f), 'zurück auf die Hand');
+        s = agT(); agRun(s, 18); const n0 = s.p2.hero.damage + s.p1.hand.length, ev = agHand(s, 1, agEvt.id); let copies = 0; const ch0 = copyChainCard; copyChainCard = (...x) => { copies++; return ch0(...x); }; try { agPlay(s, 1, ev); } finally { copyChainCard = ch0; } assert(copies === 1, 'Kopie: ' + copies);
     });
     // ---------------------------------------------------------------- Warsong Gulch (warsong.js)
     const wsgNew = (first = 1) => {

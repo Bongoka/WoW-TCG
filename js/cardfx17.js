@@ -183,8 +183,10 @@ STATE_FIX.push(s => {
 // BLACK TEMPLE RAID (Traitor-Karten)
 // ============================================================================
 // Fel Geyser: "Ongoing: Opposing quests have 'As an additional cost to complete, turn another quest you control face down.'" (engine.js QUEST_TAX)
+// Mehrspieler (Raid, 2 gegen 2): "opposing"/"each opponent" meint alle Gegner; Geister (Black Temple, R503.1c) sind für Nicht-Geister unerreichbar
+const foes17 = (s, pid) => foePids(s, pid).filter(i => !(typeof btApart === 'function' && btApart(s, pid, i)));
 FX[3323] = {};
-QUEST_TAX.push((s, pid) => (getOpponent(s, pid).ongoing || []).some(o => o.id === 3323 && !o.attachedTo && active(s, o)));
+QUEST_TAX.push((s, pid) => foePids(s, pid).flatMap(i => getPlayer(s, i).ongoing || []).some(o => o.id === 3323 && !o.attachedTo && active(s, o)));
 // Needle Spine: "When target hero or ally deals combat damage to your defending hero this turn, your hero also deals that much ranged damage to it."
 FX[3324] = { slots: slotChar(tr('Ziel'), true), resolve: (s, it) => { const u = T(it)[0]; if (u) addPE(s, it.pl, { k: 'needle17', uid: u }); } };
 onEvt('damaged', (s, d) => { if (!d.combat || !(d.amt > 0) || !s.pe) return; for (const m of pes(s, null, 'needle17')) if (m.uid === d.src && d.tgt === heroOf(s, m.pid).uid && s.battle && isDefUid(s, d.tgt))
@@ -192,16 +194,19 @@ onEvt('damaged', (s, d) => { if (!d.combat || !(d.amt > 0) || !s.pe) return; for
 EK.needle17 = (s, a) => { if (findCharacter(s, a.uid)) heroDmg(s, a.pid, a.uid, a.n, 'Ranged', { abilityId: 3324 }); };
 // Tidal Burst: "Your hero deals 3 frost damage to target opposing ally and each other opposing ally with the same cost as that ally."
 FX[3325] = { slots: slotAlly(tr('Gegnerischer Ally'), true, { side: 'enemy' }),
-    resolve: (s, it) => { const t = T1(s, it); if (!t) return; const cost = t.cost || 0; [t, ...alliesOf(foe(s, it.pl)).filter(c => c.uid !== t.uid && ctrlOf(s, c) !== it.pl && (c.cost || 0) === cost)].forEach(c => heroDmg(s, it.pl, c.uid, 3, 'Frost')); } };
+    resolve: (s, it) => { const t = T1(s, it); if (!t) return; const cost = t.cost || 0; [t, ...opposingChars(s, it.pl, true).filter(c => c.uid !== t.uid && (c.cost || 0) === cost)].forEach(c => heroDmg(s, it.pl, c.uid, 3, 'Frost')); } };
 // Aura of Anger: "Ongoing: Heroes and allies you control have +1 ATK while attacking damaged heroes and allies."
 FX[3326] = { aura: { atk: (s, src, sp, c, ctx) => isChar(c) && ctrlOf(s, c) === sp && ctx && ctx.attacking && ctx.target && ctx.target.damage > 0 ? 1 : 0 } };
 // Crushing Shadows: "Each opponent discards a random card, and your hero deals shadow damage to his hero equal to that card's cost."
-FX[3327] = { resolve: (s, it) => { const o = foe(s, it.pl); if (!o.hand.length) return; const c = o.hand[Math.floor(Math.random() * o.hand.length)], n = c.cost || 0;
-    L(s, tr`Crushing Shadows: ${o.hero.name} wirft zufällig ${c.name} ab.`, '', it.pl); EK.discardDo(s, {}, c.uid); if (n > 0) heroDmg(s, it.pl, o.hero.uid, n, 'Shadow'); } };
+FX[3327] = { resolve: (s, it) => foes17(s, it.pl).forEach(i => { const o = me(s, i); if (!o.hand.length) return; const c = o.hand[Math.floor(Math.random() * o.hand.length)], n = c.cost || 0;
+    L(s, tr`Crushing Shadows: ${o.hero.name} wirft zufällig ${c.name} ab.`, '', it.pl); EK.discardDo(s, {}, c.uid); if (n > 0) heroDmg(s, it.pl, o.hero.uid, n, 'Shadow'); }) };
 // Hateful Strike: "If target player controls exactly one ally, destroy it."
-FX[3328] = { modes: playerModes(-3, 3), resolve: (s, it) => { const l = alliesOf(me(s, it.mode)).filter(c => ctrlOf(s, c) === it.mode); if (l.length === 1) destroy(s, l[0]); } };
+// KI: nur Spieler mit genau einem Ally lohnen
+const hateful17 = (s, i) => { const l = alliesOf(getPlayer(s, i)); return l.length === 1 ? 3 + cardValue(s, l[0]) : -1; };
+FX[3328] = { modePrompt: tr('Hateful Strike: Wessen einziger Ally wird zerstört?'), modes: playerModes(-3, hateful17), resolve: (s, it) => { const l = alliesOf(me(s, it.mode)).filter(c => ctrlOf(s, c) === it.mode); if (l.length === 1) destroy(s, l[0]); } };
 // Fel-Acid Breath: "Target opponent chooses three allies he controls, in order. Your hero deals 3, 2, and 1 nature damage to them, respectively."
-FX[3329] = { resolve: (s, it) => q(s, { op: 'trig', id: 3329, k: 'pick', a: { pid: it.pl, o: oppPid(s, it.pl), list: [] } }),
+FX[3329] = { modePrompt: tr('Fel-Acid Breath: Wessen Allies bekommen 3, 2 und 1 Naturschaden?'), modes: (s, pid) => [{ label: tr('Gegner'), v: oppPid(s, pid), plFoe: true, ai: (s2, i) => Math.min(3, alliesOf(getPlayer(s2, i)).length) }],
+    resolve: (s, it) => q(s, { op: 'trig', id: 3329, k: 'pick', a: { pid: it.pl, o: it.mode || oppPid(s, it.pl), list: [] } }),
     k: { pick: (s, a) => { const l = alliesOf(me(s, a.o)).filter(c => ctrlOf(s, c) === a.o && !a.list.includes(c.uid)); if (a.list.length >= 3 || !l.length) { q(s, { op: 'trig', id: 3329, k: 'hit', a }); return; }
             ask(s, { pid: a.o, prompt: tr`Fel-Acid Breath: Welcher eigene Ally erhält ${[3, 2, 1][a.list.length]} Naturschaden?`, src: 'Fel-Acid Breath', opts: l.map(c => ({ label: targetLabel(s, c.uid, a.o), v: c.uid, ai: hpOf(s, c) - c.damage - [3, 2, 1][a.list.length] })), k: '3329:add', a }); },
         add: (s, a, v) => q(s, { op: 'trig', id: 3329, k: 'pick', a: { ...a, list: [...a.list, v] } }),
@@ -213,10 +218,10 @@ FX[3330] = { slots: slotChar(tr('Ziel'), true), resolve: attachTo16, entered: (s
         dec: (s, a) => { const c = findCharacter(s, a.uid); if (!c) return; removeCounter(s, c, 'blossom', 1); if (!((c.counters || {}).blossom > 0)) destroy(s, c); } } };
 // Arcing Smash: "Destroy target opposing equipment and all opposing equipment with the same cost as that equipment."
 FX[3331] = { slots: (s, pid) => [{ label: tr('Gegnerische Ausrüstung'), cands: targetCands(s, pid, { equipment: true, side: 'enemy' }), harm: true }],
-    resolve: (s, it) => { const t = T1(s, it); if (!t) return; const cost = t.cost || 0; [t, ...equipOf16(s, oppPid(s, it.pl)).filter(e => e.uid !== t.uid && (e.cost || 0) === cost)].forEach(e => destroy(s, e)); } };
+    resolve: (s, it) => { const t = T1(s, it); if (!t) return; const cost = t.cost || 0; [t, ...foePids(s, it.pl).flatMap(i => equipOf16(s, i)).filter(e => e.uid !== t.uid && (e.cost || 0) === cost)].forEach(e => destroy(s, e)); } };
 // Ashtongue Battlelord: "Traitor Hero: When this ally enters play, destroy target undamaged opposing ally. <p> Loyal Hero: When this ally enters play, destroy all damaged opposing allies."
 FX[3341] = fxMix(onEnter(3341, 'go'), { k: { go: (s, a) => { if (traitor17(s, a.pid)) mustPick(s, a.pid, tr('Ashtongue Battlelord: unverletzten gegnerischen Ally zerstören'), 'Ashtongue Battlelord', targetCands(s, a.pid, { ally: true, side: 'enemy', filter: c => !(c.damage > 0) }), 'E:optDestroy', a);
-    else alliesOf(foe(s, a.pid)).filter(c => c.damage > 0).forEach(c => destroy(s, c)); } } });
+    else opposingChars(s, a.pid, true).filter(c => c.damage > 0).forEach(c => destroy(s, c)); } } });
 // Ashtongue Rogue: "Traitor Hero: Elusive, Ferocity <p> Loyal Hero: Long-Range, Stealth"
 FX[3342] = { aura: { kw: (s, src, sp, c, k) => c.uid === src.uid && (traitor17(s, sp) ? (k === 'elusive' || k === 'ferocity') : (k === 'longRange' || k === 'stealth')) } };
 // Bonechewer Behemoth: "When this ally enters play, he deals 4 fire damage to target hero."
@@ -231,14 +236,14 @@ FX[3346] = fxMix(onEnter(3346, 'go'), { k: { go: (s, a) => { for (let i = 0; i <
 // Coilskar Wrangler / Priestess of Dementia: "(2), Destroy an ally you control >>> Each opponent destroys an ally / an ability or equipment he controls."
 const sacPow17 = (id, label, kinds) => ({ powers: [{ key: 'sac', label, cost: 2, canUse: (s, pid) => alliesOf(me(s, pid)).some(c => ctrlOf(s, c) === pid) || tr('Kein eigener Ally'),
     payExtra: (s, it) => { const l = alliesOf(me(s, it.pl)).filter(c => ctrlOf(s, c) === it.pl); ask(s, { pid: it.pl, prompt: tr`${CARDS[id].name}: Welchen eigenen Ally zerstören?`, src: CARDS[id].name, opts: l.map(c => ({ label: c.name, v: c.uid, ai: -cardValue(s, c) })), k: 'E:destroyCost12', a: {} }); },
-    resolve: (s, it) => { const o = foe(s, it.pl), l = kinds(s, o).filter(c => ctrlOf(s, c) === o.id); if (l.length) ask(s, { pid: o.id, prompt: tr`${CARDS[id].name}: Welche eigene Karte zerstörst du?`, src: CARDS[id].name, opts: l.map(c => ({ label: c.name, v: c.uid, ai: -cardValue(s, c) })), k: 'E:optDestroy', a: {} }); } }] });
+    resolve: (s, it) => foes17(s, it.pl).forEach(i => { const o = me(s, i), l = kinds(s, o).filter(c => ctrlOf(s, c) === o.id); if (l.length) ask(s, { pid: o.id, prompt: tr`${CARDS[id].name}: Welche eigene Karte zerstörst du?`, src: CARDS[id].name, opts: l.map(c => ({ label: c.name, v: c.uid, ai: -cardValue(s, c) })), k: 'E:optDestroy', a: {} }); }) }] });
 FX[3347] = sacPow17(3347, tr('Eigenen Ally zerstören: Gegner zerstört einen Ally'), (s, o) => alliesOf(o));
 FX[3350] = sacPow17(3350, tr('Eigenen Ally zerstören: Gegner zerstört Fähigkeit oder Ausrüstung'), (s, o) => [...o.ongoing, ...totemsOf(o), ...o.hero.weapons, ...o.hero.armors].filter((c, i, l) => l.indexOf(c) === i));
 // Illidari Archon: "When this ally attacks, you may ready a resource you control."
 FX[3348] = { on: { attacks: (s, c, d, pid) => { if (d.att === c.uid) trig(s, { id: 3348, k: 'go', a: { pid } }); } },
     k: { go: (s, a) => { if (me(s, a.pid).resources.some(r => r.exhausted)) yesNo(s, a.pid, tr('Illidari Archon: eine Ressource bereit machen?'), 'Illidari Archon', '3348:do', a, true); }, do: (s, a, v) => { if (v) tgtResReady(s, a.pid, 1); } } };
 // Illidari Blood Lord: "When this ally enters play, each player turns a face-up resource he controls face down."
-FX[3349] = fxMix(onEnter(3349, 'go'), { k: { go: (s, a) => [a.pid, oppPid(s, a.pid)].forEach(pid => { const l = me(s, pid).resources.filter(r => r.faceUp); if (l.length)
+FX[3349] = fxMix(onEnter(3349, 'go'), { k: { go: (s, a) => turnOrderFrom(s, a.pid).filter(i => !(typeof btApart === 'function' && btApart(s, a.pid, i))).forEach(pid => { const l = me(s, pid).resources.filter(r => r.faceUp); if (l.length)
     ask(s, { pid, prompt: tr('Illidari Blood Lord: Welche eigene offene Ressource verdeckt umdrehen?'), src: 'Illidari Blood Lord', opts: l.map(r => ({ label: r.card.name, v: r.card.uid, ai: 1 })), k: '3349:do', a: {} }); }),
     do: (s, a, v) => { if (v) turnResDown(s, v); } } });
 // Promenade Sentinel: "When this ally enters play, it deals 2 arcane damage to each of up to three target heroes and/or allies."

@@ -854,9 +854,9 @@ const NOALI_FIELDS = ['id', 'name', 'type', 'cost', 'atk', 'hp', 'atkType', 'fac
 function noaliRestore(s, p, c, leaving) { const o = c.noaliOrig6; if (!o) return; for (const k of NOALI_FIELDS) c[k] = o[k]; delete c.noaliOrig6; delete c.allyRes6; delete c.resEx6;
     if (leaving) { const i = p.resources.findIndex(r => r.card === c); if (i >= 0) p.resources.splice(i, 1); } }
 STATE_FIX.push(s => { for (const p of allPl(s)) {
-    const on = p.allies.some(a => a.id === 4189 && active(s, a));
+    const noali = p.allies.some(a => a.id === 4189 && active(s, a)), on = noali || (s.agm && !!agmOn(s, 20));   // Critter Creation (Arena Grand Melee, agm.js): alle verdeckten Ressourcen sind Critter
     for (const r of p.resources) { const c = r.card;
-        if (on && !r.faceUp && !c.allyRes6) { const d = CARDS[4999]; c.noaliOrig6 = Object.fromEntries(NOALI_FIELDS.map(k => [k, c[k]])); for (const k of NOALI_FIELDS) c[k] = k === 'b' ? { atk: 1, hp: 1, def: 0, strike: 0 } : d[k];
+        if (on && !r.faceUp && !c.allyRes6) { const d = CARDS[noali ? 4999 : AGM.CRITTER]; c.noaliOrig6 = Object.fromEntries(NOALI_FIELDS.map(k => [k, c[k]])); for (const k of NOALI_FIELDS) c[k] = k === 'b' ? { atk: 1, hp: 1, def: 0, strike: 0 } : d[k];
             c.allyRes6 = true; c.joinedTurn = s.turn; c.damage = 0; c.exhausted = !!r.exhausted; c.resEx6 = !!r.exhausted; p.allies.push(c); }
         else if (c.allyRes6) {
             if (!on || r.faceUp) { const i = p.allies.indexOf(c); if (i >= 0) p.allies.splice(i, 1); c.damage = 0; noaliRestore(s, p, c, false); continue; }

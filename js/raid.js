@@ -51,10 +51,10 @@ function raidCheckParty(heroIds) {
 // R100.3: Der Boss legt keine Ressourcen
 RES_BLOCK.push((s, pid) => isBoss(s, pid));
 // R100.4: Handlimit des Bosses 10
-HAND_SIZE_MODS.push((s, p) => isBoss(s, p.id) ? 3 : 0);
+HAND_SIZE_MODS.push((s, p) => isBoss(s, p.id) && !raidDef(s).stdHand ? 3 : 0);   // stdHand: Naxxramas – "maximum hand size of seven cards"
 // R101.3c: Deck leer → Friedhof dieses Decks wird ins Deck gemischt (auch wenn Karten den Friedhof nicht verlassen können), ohne Kette
 DECK_REFILL.push((s, p) => {
-    if (!isBoss(s, p.id) || !p.graveyard.length) return false;
+    if (!isBoss(s, p.id) || !p.graveyard.length || raidDef(s).noRefill) return false;   // Naxxramas: "If that happens, the game simply continues."
     p.deck = shuffleDeck(p.graveyard.map(c => deckId(c))); p.graveyard = [];
     L(s, tr('Raid-Deck leer: Der Friedhof wird ins Deck gemischt.'), '', p.id);
     return true;
@@ -110,10 +110,10 @@ TURN_STEP_FX.raidEvent = (s, p) => {
 // Oberste Event-Karte aufdecken und auf die Kette legen; then = Schritte nach dem Auflösen (Aktionsphase bzw. nächstes Event)
 EK.raidEvent = (s, a) => {
     const p = bossP(s);
-    if (!s.raid.events.length && s.raid.eventGy.length) { s.raid.events = shuffleDeck(s.raid.eventGy.map(c => deckId(c))); s.raid.eventGy = []; L(s, tr('Event-Deck leer: Der Event-Friedhof wird ins Deck gemischt.'), '', p.id); }   // R101.3c
+    if (!s.raid.events.length && s.raid.eventGy.length && !raidDef(s).noRefill) { s.raid.events = shuffleDeck(s.raid.eventGy.map(c => deckId(c))); s.raid.eventGy = []; L(s, tr('Event-Deck leer: Der Event-Friedhof wird ins Deck gemischt.'), '', p.id); }   // R101.3c
     if (!s.raid.events.length) { s.queue.unshift(...(a.then || [])); return; }
     const c = makeCardInst(s.raid.events.pop(), false, p.id);
-    L(s, tr`📜 Event: ${c.name}`, 'log-turn', p.id);
+    L(s, tr`📜 Event: ${c.name}`, 'log-turn', p.id); s._logPid = p.id;                     // folgende Zeilen gehören dem Boss, nicht dem letzten Raider
     fxEvent(s, { t: 'raidEvent', id: c.id, uid: c.uid });
     s.chainPrep = { kind: 'card', pl: p.id, card: c, x: null, mode: null, targets: null, extra: {}, firstTarget: null, altPaid: true, raidEvent: true };
     q(s, { op: 'call', k: 'E:prepItem', a: {} });
@@ -127,7 +127,7 @@ EK.raidEventQueued = (s, a) => {
         // Ohne legales Ziel kam das Event nicht auf die Kette: es geht trotzdem verdeckt in die Ressourcenreihe (R201.2a)
         const i = p.hand.findIndex(c => c.uid === a.uid);
         const c = i >= 0 ? p.hand.splice(i, 1)[0] : null;
-        if (c) { resetInst(c); p.resources.push({ card: c, faceUp: false, exhausted: false }); L(s, tr`${c.name}: kein legales Ziel – das Event geht in die Ressourcenreihe.`, '', p.id); }
+        if (c) { resetInst(c); p.resources.push({ card: c, faceUp: !!c.ktEvent, exhausted: false }); L(s, tr`${c.name}: kein legales Ziel – das Event geht in die Ressourcenreihe.`, '', p.id); }
         s.queue.unshift(...a.then); return;
     }
     if (s.win) { s.win.reason = s.win.reason || 'event'; s.win.after = [...(s.win.after || []), ...a.then]; }
@@ -140,7 +140,7 @@ CHAIN_LEAVE.push((s, it, dest) => {
     if (!it.card || !it.card.raidEvent || !s.raid) return false;
     const p = bossP(s); resetInst(it.card);
     if (dest === 'removed') { p.removed.push(it.card); return true; }
-    p.resources.push({ card: it.card, faceUp: false, exhausted: false });
+    p.resources.push({ card: it.card, faceUp: !!it.card.ktEvent, exhausted: false });     // Kel'Thuzad-Events (Naxxramas) kommen offen ins Spiel
     return true;
 });
 // Event-Karten können nur in Event-Deck, Event-Friedhof, Ressourcenreihe, Kette oder aus dem Spiel sein (Regelheft)

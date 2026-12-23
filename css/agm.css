@@ -1,0 +1,12 @@
+/* Arena Grand Melee (js/agmui.js): Arena-Deck und laufende Karten links unter dem gegnerischen Helden (dort liegt nie eine Reihe). Nur einmalige Einblendung (Regel 5). */
+#agm-strip { --aw: min(calc(var(--field-w) * .82), 13vh); position: absolute; left: 10px; bottom: calc(50% + 22px); z-index: 12; display: flex; align-items: flex-end; gap: 7px; pointer-events: none; }
+#agm-strip > * { pointer-events: auto; }
+#agm-strip .agm-deck { order: 9; width: calc(var(--aw) * .36); aspect-ratio: 745 / 1040; border-radius: 6%; position: relative; background: #16130f url("../cards/arena%20scans%20small/ARENA-0%20Back.webp") center / cover no-repeat;
+    box-shadow: 2px 2px 0 #2a2622, 4px 4px 0 #1b1815, 0 6px 12px rgba(0, 0, 0, .6); cursor: default; }
+#agm-strip .agm-deck b { position: absolute; right: -7px; bottom: -7px; min-width: 1.5em; padding: 2px 5px; border-radius: 99px; text-align: center; font: 700 12px/1.3 Georgia, serif; color: #f3e2b5; background: rgba(12, 9, 7, .88); }
+#agm-strip .agm-card { --cw: var(--aw); width: var(--aw); }
+#agm-strip .agm-card.keep { filter: drop-shadow(0 0 6px rgba(255, 170, 70, .8)); }
+#agm-strip .agm-card.new { animation: agm-in .5s cubic-bezier(.2, .9, .3, 1.15) both; }
+@keyframes agm-in { from { opacity: 0; transform: translateX(-30%) scale(.7); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { #agm-strip .agm-card.new { animation: none; } }
+#x-slider.xs-long .xs-head { max-width: 360px; font-size: 13px; line-height: 1.3; letter-spacing: 0; text-transform: none; text-align: center; }

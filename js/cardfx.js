@@ -703,7 +703,13 @@ FX[227] = { aiSkip: (s, pid, c) => !isHuman(s, pid) && !barakAiPlayOk(s, pid, c)
             for (let n = 0; n <= left - 1; n++) opts.push({ label: String(n), v: n, ai: n === bid ? 1 : -Math.abs(n - bid) });
             ask(s, { pid: next, prompt: tr('Barak the Shamed: Wähle geheim eine Zahl. Höchste Zahl erhält Barak und so viel Schaden.'), src: 'Barak the Shamed', opts, k: '227:set', a: { ...a, who: next }, auto: false, noSim: true }); },
         set: (s, a, v) => { a.bids = { ...a.bids, [a.who]: v }; q(s, { op: 'call', k: '227:bid', a }); },
-        settle: (s, a) => { const b1 = a.bids[1], b2 = a.bids[2]; L(s, tr`Barak: Gebote ${me(s, 1).hero.name} ${b1}, ${me(s, 2).hero.name} ${b2}.`);
+        settle: (s, a) => {
+            // Mehrspieler (Raid, 2 gegen 2): "each player" – alle Gebote zählen, bei Gleichstand wählt der Besitzer unter den Höchstbietenden
+            if (s.pids) { const ps = Object.keys(a.bids).map(Number).filter(x => !me(s, x).out), top = Math.max(...ps.map(x => a.bids[x])), win = ps.filter(x => a.bids[x] === top);
+                L(s, tr`Barak: Gebote ${ps.map(x => `${me(s, x).hero.name} ${a.bids[x]}`).join(', ')}.`);
+                if (win.length > 1) { ask(s, { pid: a.owner, prompt: tr('Barak: Gleichstand – wer erhält Barak?'), src: 'Barak', opts: win.map(x => ({ label: me(s, x).hero.name, v: x, heroUid: me(s, x).hero.uid, ai: x === a.owner ? 2 : isFoePid(s, x, a.owner) ? 0 : 1 })), k: '227:give', a: { ...a, amt: top } }); return; }
+                FX[227].k.give(s, { ...a, amt: top }, win[0]); return; }
+            const b1 = a.bids[1], b2 = a.bids[2]; L(s, tr`Barak: Gebote ${me(s, 1).hero.name} ${b1}, ${me(s, 2).hero.name} ${b2}.`);
             fxEvent(s, { t: 'barak', bids: { 1: b1, 2: b2 }, scale: barakScale(s), winner: b1 === b2 ? 0 : b1 > b2 ? 1 : 2 });   // Aufdecken für beide Spieler (ui.js barakFx; online: bids/winner werden je Sicht getauscht)
             if (b1 === b2) { ask(s, { pid: a.owner, prompt: tr('Barak: Gleichstand – wer erhält Barak?'), src: 'Barak', opts: [{ label: tr('Ich'), v: a.owner, ai: 1 }, { label: tr('Gegner'), v: a.owner === 1 ? 2 : 1, ai: 0 }], k: '227:give', a: { ...a, amt: b1 } }); return; }
             FX[227].k.give(s, { ...a, amt: Math.max(b1, b2) }, b1 > b2 ? 1 : 2); },

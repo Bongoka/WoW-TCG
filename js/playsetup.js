@@ -13,10 +13,11 @@ const PS_KEY = 'wow_tcg_play_ui';
 const PLAY_KEY = 'wow_tcg_play_setup';                                                 // 1 gegen 1 (Decks, Spieler/CPU) – wie bisher
 const PS_MODES = ['duel', 'team', 'raid', 'bonus'];   // Raids und Dungeons teilen sich einen Reiter; bonus: Battlegrounds (nur am Gerät)
 const PS_MODE_LABEL = { duel: () => tr('1 gegen 1'), team: () => tr('2 gegen 2'), raid: () => tr('Raid & Dungeon'), bonus: () => tr('Bonus') };
-// Bonus-Modi (1 gegen 1 mit eigenen Regeln): Strand of the Ancients (strand.js), Warsong Gulch (warsong.js) – Wahl in der Mitte statt „VS“
+// Bonus-Modi (1 gegen 1 mit eigenen Regeln): Strand of the Ancients (strand.js), Warsong Gulch (warsong.js), Arena Grand Melee (agm.js) – Wahl in der Mitte statt „VS“
 // art: Ausschnitt der Modus-Karten (backgrounds/bonus, aus cards/strand bzw. cards/warsong) – Kachel und Fenster-Hintergrund
 const PS_BONUS = { strand: { name: 'Strand of the Ancients', art: 'backgrounds/bonus/strand.webp', rules: 'cards/strand scans/STRAND-8 Rules Card.webp', sub: () => tr('Tore stürmen · zwei Runden'), hint: () => tr('Zwei Runden: Jeder greift einmal die Tore an – wer mehr Siegpunkte holt, gewinnt.') },
-    warsong: { name: 'Warsong Gulch', art: 'backgrounds/bonus/warsong.webp', bg: 'backgrounds/bonus/warsong_map.webp', rules: 'cards/warsong scans/WARSONG-3 Rules Card.webp', sub: () => tr('Flaggen erobern · 3 Siegpunkte'), hint: () => tr('Erobere die gegnerische Flagge und halte sie bis zu deinem Zugbeginn – wer zuerst 3 Siegpunkte hat, gewinnt.') } };
+    warsong: { name: 'Warsong Gulch', art: 'backgrounds/bonus/warsong.webp', bg: 'backgrounds/bonus/warsong_map.webp', rules: 'cards/warsong scans/WARSONG-3 Rules Card.webp', sub: () => tr('Flaggen erobern · 3 Siegpunkte'), hint: () => tr('Erobere die gegnerische Flagge und halte sie bis zu deinem Zugbeginn – wer zuerst 3 Siegpunkte hat, gewinnt.') },
+    arena: { name: 'Arena Grand Melee', kind: 'Arena', art: 'backgrounds/bonus/arena.webp', rules: 'cards/arena scans/ARENA-115 Rules Card.webp', sub: () => tr('Jeder Zug · eine Arena-Karte'), hint: () => tr('In jedem Zug deckt der Zugspieler eine Karte des gemeinsamen Arena-Decks auf – sie verändert die Regeln für alle.') } };
 const PS = { el: null, mode: 'duel', raid: 'onyxia', bonus: 'strand', team: null, anim: false, h: [] };
 try {
     const o = JSON.parse(localStorage.getItem(PS_KEY) || 'null');
@@ -386,7 +387,7 @@ function psRenderLocal(board, h, R) {
                 seg: [['human', tr('Spieler')], ['cpu', 'CPU']].map(([v, label]) => ({ label, on: m[ck] === v, h: h(() => setPlaySetup({ [ck]: v })) })) };
         };
         const bonusPick = () => `<span class="ps-bonus">${Object.entries(PS_BONUS).map(([k, b]) => `<span class="ps-bwrap"><button class="ps-bmode ${k}${k === bonus ? ' on' : ''}" data-key="bm-${k}" style="--art:url('${esc(new URL(b.art, location.href).href)}')" data-h="${h(() => { if (PS.bonus !== k) { psClick(); PS.bonus = k; psSave(); psRender(); } })}">`
-            + `<i class="ps-bm-art"></i><i class="ps-bm-shade"></i><span class="ps-bm-t"><small class="ps-bm-k">Battleground</small><b>${esc(b.name)}</b><small>${esc(b.sub())}</small></span></button>`
+            + `<i class="ps-bm-art"></i><i class="ps-bm-shade"></i><span class="ps-bm-t"><small class="ps-bm-k">${b.kind || 'Battleground'}</small><b>${esc(b.name)}</b><small>${esc(b.sub())}</small></span></button>`
             + `<button class="ps-bm-info" data-key="bi-${k}" title="${esc(tr('Regeln ansehen'))}" aria-label="${esc(tr('Regeln ansehen'))}" data-h="${h(() => psRulesCard(k))}">i</button></span>`).join('')}</span>`;
         psMorph(board, psBoard([{ key: 'A', seats: [seat(1)] }, { key: 'B', seats: [seat(2)] }], bonus ? bonusPick() : `<button class="mp-vs" id="ps-vs" data-h="${h(() => PS_VS.toggle())}"></button>`));
         const both = m.c1 === 'human' && m.c2 === 'human', none = m.c1 === 'cpu' && m.c2 === 'cpu';
@@ -414,10 +415,10 @@ function psRenderLocal(board, h, R) {
     // Raid / Dungeon: Boss-Platz gegen die Raider
     RAID_UI.raid = R.id;
     const seats = RAID_UI.seats, lab = { human: tr('Spieler'), cpu: 'CPU', off: tr('Aus') };
-    const DGM = R.dungeon ? dgModesOf(R.id) : DG_MODES, dgm = R.dungeon ? dgModeKey(R.id, RAID_UI.dgMode) : 'novice';
+    const hasModes = R.dungeon || !!R.modes, DGM = hasModes ? dgModesOf(R.id) : DG_MODES, dgm = hasModes ? dgModeKey(R.id, RAID_UI.dgMode) : 'novice';   // modes: Naxxramas (Normal, Heroic)
     const boss = { key: 'boss', boxKey: 'b-' + R.id, cls: 'ps-boss c-' + (R.dungeon ? 'cpu' : RAID_UI.boss), box: raidBoxHTML(R.id, 'big'), name: R.name,
-        sub: R.dungeon ? tr(DGM[dgm].hint || DG_MODE_HINT[dgm]) : R.bossName, boxH: h(psEncPick), boxTitle: tr('Raid oder Dungeon wählen'), nav: psEncNav(h, R),
-        step: R.dungeon ? psDgStep(h, R, dgm, v => { RAID_UI.dgMode = v; raidSave(); psRefresh(); }) : null,
+        sub: hasModes ? tr(DGM[dgm].hint || DG_MODE_HINT[dgm]) : R.bossName, boxH: h(psEncPick), boxTitle: tr('Raid oder Dungeon wählen'), nav: psEncNav(h, R),
+        step: hasModes ? psDgStep(h, R, dgm, v => { RAID_UI.dgMode = v; raidSave(); psRefresh(); }) : null,
         seg: R.dungeon ? null
             : [['human', tr('Spieler')], ['cpu', 'CPU']].map(([v, label]) => ({ label, on: RAID_UI.boss === v, h: h(() => { RAID_UI.boss = v; raidSave(); psRefresh(); }) })) };
     const raider = i => {
@@ -465,10 +466,10 @@ function psRenderRoom(board, h, r, R) {
             if (x.kind === 'cpu' && !x.boss) o.boxH = h(() => openDeckOverview({ title: tr('Deck der CPU'), current: null, pick: dd => { r.seats[i].deck = netDeckMsg(dd); netSyncRoom(); } }));
         }
         // Dungeon: Schwierigkeit am Dungeon-Platz – der Host stellt sie ein, Mitspieler sehen sie (room.dg, NET_MODES.raid.build)
-        if (x.boss && R && R.dungeon) {
+        if (x.boss && R && (R.dungeon || R.modes)) {
             const DGM = dgModesOf(R.id), dg = dgModeKey(R.id, r.dg);
-            o.sub = tr(DGM[dg].hint || DG_MODE_HINT[dg]);
-            o.seg = [];
+            o.sub = (R.dungeon ? '' : (x.kind === 'human' ? x.name : 'CPU') + ' · ') + tr(DGM[dg].hint || DG_MODE_HINT[dg]);
+            if (R.dungeon) o.seg = [];
             o.step = psDgStep(h, R, dg, v => { r.dg = v; RAID_UI.dgMode = v; raidSave(); netAnnounce(); netSyncRoom(); }, !(host && lobby));
         }
         if (lobby && x.kind === 'open' && i !== mine) o.btns.push({ label: tr('Hierher setzen'), cls: 'success', h: h(() => host ? netHostSeat(NET.cid, i) : netSend('host', { t: 'seat', i })) });
@@ -573,7 +574,7 @@ function psStartDuel() {
     const m = playSetup();
     confirmLeaveGame(() => { closePlay(); psTouchDecks(m); document.getElementById('log-area').innerHTML = ''; initGame(m.p || null, m.o || null, { 1: m.c1, 2: m.c2 }); });
 }
-function psStartBonus(mode) {   // 'strand' | 'warsong' (initGame in main.js)
+function psStartBonus(mode) {   // 'strand' | 'warsong' | 'arena' (initGame in main.js)
     const m = playSetup();
     confirmLeaveGame(() => { closePlay(); psTouchDecks(m); document.getElementById('log-area').innerHTML = ''; initGame(m.p || null, m.o || null, { 1: m.c1, 2: m.c2 }, mode); });
 }

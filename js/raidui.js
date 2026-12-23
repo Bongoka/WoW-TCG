@@ -20,7 +20,7 @@ try {
 if (!RAID_UI.seats) RAID_UI.seats = [{ c: 'human', d: '' }, { c: 'cpu', d: '' }, { c: 'cpu', d: '' }, { c: 'off', d: '' }, { c: 'off', d: '' }];   // 3 Raider; „+“ im Spielen-Bildschirm nimmt weitere dazu
 RAID_UI.seats = Array.from({ length: RAID_SEATS }, (_, i) => { const x = RAID_UI.seats[i] || {}; return { c: ['human', 'cpu', 'off'].includes(x.c) ? x.c : 'off', d: x.d || '' }; });
 const raidSave = () => { try { localStorage.setItem('wow_tcg_raid', JSON.stringify({ raid: RAID_UI.raid, seats: RAID_UI.seats, boss: RAID_UI.boss, dgMode: RAID_UI.dgMode })); } catch (e) {} };
-const RAID_TILE_ART = { onyxia: 'raidart/onyxia/Stage 1.webp', mc: 'raidart/mc/Ragnaros.webp' };
+const RAID_TILE_ART = { onyxia: 'raidart/onyxia/Stage 1.webp', mc: 'raidart/mc/Ragnaros.webp', naxx: "raidart/naxx/Kel'Thuzad.webp", bt: 'raidart/bt/The Betrayer.webp' };
 // Raid-/Dungeon-Deck als 3D-Box (Aufbau wie deckBoxHTML in features.js: Front, rechte Seite, Deckel, Schatten). Flächen aus den
 // Box-Bildern zugeschnitten (bin/boxart.js → raidart/box/<id>-front|side|top.webp). Ohne Box-Bild: Platzhalter mit dem Raid-Artwork.
 // Jeder Eintrag in RAIDS hat eine Box, außer er sagt box: false. Fehlt ein Bild (neuer Raid ohne bin/boxart.js), merkt das der
@@ -67,7 +67,7 @@ function raidSeatCheck(raidId, seats) {
     let err = null;
     if (used.length < R.minRaiders) err = tr`Mindestens ${R.minRaiders} Raider.`;
     else if (used.length > R.maxRaiders) err = tr`Höchstens ${R.maxRaiders} Raider.`;
-    else err = raidCheckParty(decks.filter(Boolean).map(d => d.hero));
+    else err = (R.checkMode && R.checkMode(dgModeKey(raidId, RAID_UI.dgMode), used.length)) || raidCheckParty(decks.filter(Boolean).map(d => d.hero));
     return { used, decks, err };
 }
 // Zufalls-Decks: eigene und Turnier-Decks der Fraktion (R100.1), sonst Zufallsdecks eines Helden dieser Fraktion
@@ -104,7 +104,7 @@ function initRaid(raidId, seats) {
     const humanIdx = chk.used.map((x, k) => x.c === 'human' ? k : -1).filter(k => k >= 0);
     const bossHuman = raidBossHuman(raidId);                                          // Mensch spielt den Boss: der Boss wird Spieler 1 (unten) – nie im Dungeon
     hideGameOver();
-    G = newRaidState(raidId, decks, bossHuman ? -1 : humanIdx.length ? humanIdx[0] : 0, R.dungeon ? { mode: dgModeKey(raidId, RAID_UI.dgMode) } : {});
+    G = newRaidState(raidId, decks, bossHuman ? -1 : humanIdx.length ? humanIdx[0] : 0, R.dungeon || R.modes ? { mode: dgModeKey(raidId, RAID_UI.dgMode) } : {});
     const raiders = G.pids.filter(i => i !== G.raid.boss);                             // in Platz-Reihenfolge
     G.real = true; G.humans = [...(bossHuman ? [G.raid.boss] : []), ...humanIdx.map(k => raiders[k])];
     raidArtPreload(raidId); raidMusicReset(); raidMusicPreload(raidId);
@@ -121,13 +121,14 @@ function initRaid(raidId, seats) {
         raidMusic('start');
         raidBegin(G); refreshDisplay(G); render(); playEventAnimations();
         if (G.hotseat) { G.hotseat.go = true; render(); }                             // Hotseat: ab jetzt Zwischenbildschirm bei jedem Wechsel
+        if (R.ownStart) { if (!G.pending) setTimeout(driveCpu, 400); return; }
         if (G.activePlayer === 1 && isIdle(G) && isHuman(G, 1)) { showTurnBanner(tr("Dein Zug!")); return; }
         if (!isHuman(G, G.activePlayer)) { showTurnBanner(tr`${getPlayer(G, G.activePlayer).hero.name} ist am Zug!`); setTimeout(driveCpu, 900); }
     };
     render();
     whenImagesReady(G, start);                                                       // Kartenbilder vorladen (main.js)
     function start() {
-    if (G.spectate) { go(); return; }
+    if (G.spectate || R.ownStart) { go(); return; }                                   // ownStart (Naxxramas): Quarter-Wahl, Starthand und Mulligan stellt der Raid selbst
     // Starthand: jeder Mensch nacheinander (Hotseat: vorher der Zwischenbildschirm), dann beginnt der Raid.
     // Gemerkt werden die Plätze – die Spieler-IDs tauschen bei jedem Wechsel.
     const mull = (left) => {
@@ -189,6 +190,8 @@ const RAID_ART = { onyxia: new Set(['Another Lesson', 'Bellowing Roar', 'Brood o
     'Shattering Scales', 'Tail Swipe', 'Thrash', 'Tooth and Claw', 'Tossed into the Hatchery', 'Wing Buffet', 'Wrath of Onyxia', 'Stage 1', 'Stage 2', 'Stage 3']),
     mc: new Set(['Lucifron', 'Magmadar', 'Gehennas', 'Garr', 'Baron Geddon', 'Golemagg the Incinerator', 'Majordomo Executus', 'Ragnaros', 'Rune of Kress', 'Rune of Blaz', 'Rune of Zeth', 'Rune of Koro',
         'Inspire', 'Tight Quarters', 'BY FIRE BE PURGED', 'DIE, INSECT!', 'Elemental Fire', 'Flames of Sulfuron', 'Flaming Assault', 'Fury of the Firelord', 'Lava Splash', 'Magma Blast', 'NOW FOR YOU, INSECTS!', 'Unstoppable Flame', 'Wrath of Ragnaros']) };
+RAID_ART.naxx = new Set(["Anub'Rekhan", 'Grand Widow Faerlina', 'Maexxna', 'Patchwerk', 'Grobbulus', 'Gluth', 'Thaddius', 'Instructor Razuvious', 'Gothik the Harvester', 'The Four Horsemen', 'Noth the Plaguebringer', 'Heigan the Unclean', 'Loatheb', 'Sapphiron', "Kel'Thuzad"]);
+RAID_ART.bt = new Set(["High Warlord Naj'entus", 'Supremus', 'Shade of Akama', 'Teron Gorefiend', 'Gurtogg Bloodboil', 'Shrine of Lost Souls', 'Mother Shahraz', 'The Illidari Council', 'The Betrayer', 'Demonic Fireball', 'Flame Crash', 'Shadow Demons', 'Flames of Azzinoth', 'Prismatic Shield', 'Fixate']);
 const raidArtUrl = name => { name = String(name || '').replace(/"/g, ''); return G && G.raid && RAID_ART[G.raid.id] && RAID_ART[G.raid.id].has(name) ? encodeURI(`raidart/${G.raid.id}/${name}.webp`) : null; };
 
 // Bühne belegt bis RAID_HOLD.until (ms, performance.now) – die CPU wartet vor ihrer nächsten Entscheidung
@@ -396,6 +399,7 @@ function raidCoinSplash(e) {
 function raidFxScan() {
     if (!G || !G.raid || !G.fxq || !G.fxq.length) return;
     for (const e of G.fxq) {
+        if (e.t === 'nxSay') raidSeq(300, () => raidSpeak(e.text, null));                   // Naxxramas: Spruch beim Umdrehen eines Quarters (Kartentext)
         if (e.t === 'dgCoin') raidSeq(RAID_COIN_MS + 300, () => raidCoinSplash(e));
         if (e.t === 'dgMarked') { DG_MARK_UI.spin = true; raidSeq(e.roll ? DG_MARK_MS : 1200, () => dgMarkSpin(e)); }   // Markierung erst zeigen, wenn die Auswahl dran war
         if (e.t === 'raidEvent') {
@@ -412,7 +416,8 @@ function raidFxScan() {
         else if (e.t === 'play' && isBoss(G, e.pid)) { const c = findCharacter(G, e.uid) || (G.chain || []).map(x => x.card).find(x => x && x.uid === e.uid); if (!RAID_ART_SHOWN.delete(e.uid)) raidArtBg(c && raidArtUrl(c.name)); if (c) raidCardSay(c.name); }
         // Musik: Stufenwechsel / neuer Boss / Ragnaros, teure Karte des Bosses (Kosten + X)
         if (e.t === 'raidStage' && !e.down) { const D = raidDef(G), fin = D && D.dungeon && e.stage >= D.stages;   // Dungeon: letzter Boss
-            raidMusic(e.name ? (e.name === 'Ragnaros' ? 'rag' : fin ? 'final' : 'boss') : 'stage' + e.stage); }
+            raidMusic(e.name ? (e.name === 'Ragnaros' ? 'rag' : e.name === "Kel'Thuzad" || e.name === 'The Betrayer' ? 'final' : fin ? 'final' : raidBossMusic(e)) : 'stage' + e.stage); }
+        { const c = e.t === 'raidEvent' && CARDS[e.id]; if (c && (c.btBetrayer || c.ktEvent)) raidMusic('big'); }   // Betrayer Events (Karten dort kosten fast nie RM_BIG), Kel'Thuzad-Events
         if (e.t === 'play' && isBoss(G, e.pid)) { const it = (G.chain || []).find(x => x.card && x.card.uid === e.uid), c = it ? it.card : findCharacter(G, e.uid);
             if (c && (c.cost || 0) + ((it && it.x) || 0) >= RM_BIG) raidMusic('big'); }
     }
@@ -440,6 +445,31 @@ const RAID_MUSIC = {
         big: [['battlegrounds', 56, 16], ['volcanic', 15, 14], ['molten_core', 60, 16]],
         low: [['volcanic', 101, 18], ['molten_core', 112, 16]],
         win: [['legends', 1, 22]], lose: [['volcanic', 1, 20]],
+    },
+    // Naxxramas: Wrath of the Lich King und die Classic-Stücke der Flügel, keine Burning Crusade. Ausschnitte in music/raid/naxx/ (bin/mp3cut.js naxx,
+    // dort Stück und Stelle; jede Datei beginnt 1 s vor dem Einsatz). Je Quarter eigene Bossmusik (raidBossMusic), Quarters sind frei wählbar
+    naxx: {
+        start: [['naxx/start1', 1, 24], ['naxx/start2', 1, 24]],                                   // Dragonblight, Naxxramas
+        bossConstruct: [['naxx/construct1', 1, 22], ['naxx/construct2', 1, 22], ['naxx/construct3', 1, 22]],   // Abomination Wing (2×), Icecrown Citadel
+        bossArachnid: [['naxx/arachnid1', 1, 22], ['naxx/arachnid2', 1, 22], ['naxx/arachnid3', 1, 22]],       // Spider Wing (2×), Azjol-Nerub
+        bossPlague: [['naxx/plague1', 1, 22], ['naxx/plague2', 1, 22], ['naxx/plague3', 1, 22]],               // Plague Wing (2×), Stratholme
+        bossMilitary: [['naxx/military1', 1, 22], ['naxx/military2', 1, 22], ['naxx/military3', 1, 24]],       // Deathknight Wing (2×), Ebon Hold
+        bossLair: [['naxx/saph1', 1, 24], ['naxx/saph2', 1, 24]],                                  // Sapphiron: Frostwyrm Lair
+        final: [['naxx/kt1', 1, 28], ['naxx/kt2', 1, 28]],                                         // Kel'Thuzad: Frozen Throne
+        big: [['naxx/big1', 1, 16], ['naxx/big2', 1, 16]],                                         // Frozen Throne, Obsidian Sanctum
+        low: [['naxx/low1', 1, 18], ['naxx/low2', 1, 18]],                                         // Frostmourne, Deathknight Wing
+        win: [['naxx/win', 1, 22]], lose: [['naxx/lose', 1, 22]],                                  // Wrath of the Lich King, Invincible
+    },
+    // Black Temple: Burning-Crusade-Soundtrack (Black Temple, Black Temple Illidan, Shadowmoon Valley, The Burning Legion, Lament of the
+    // Highborne), je Passage eine eigene Datei in music/raid/bt/ (bin/mp3cut.js). 'boss2' … 'boss8' = eigenes Stück je Boss
+    bt: {
+        start: [['bt/start1', 1, 24], ['bt/start2', 1, 26]],
+        boss2: [['bt/supremus', 1, 22]], boss3: [['bt/akama', 1, 22]], boss4: [['bt/teron', 1, 24]], boss5: [['bt/gurtogg', 1, 20]],
+        boss6: [['bt/reliquary', 1, 24]], boss7: [['bt/shahraz', 1, 22]], boss8: [['bt/council', 1, 24]],
+        final: [['bt/illidan1', 1, 28], ['bt/illidan2', 1, 28]],                                   // The Betrayer
+        big: [['bt/big1', 1, 16], ['bt/big2', 1, 16]],                                             // teure Karte und jedes Betrayer Event
+        low: [['bt/low1', 1, 18], ['bt/low2', 1, 18]],
+        win: [['bt/win', 1, 22]], lose: [['bt/lose', 1, 22]],
     },
     // Dungeons: 'boss' = Level Up auf den nächsten Boss, 'final' = letzter Boss (Level = stages). Stücke in music/dungeon/
     // (lange auf die genutzten Abschnitte gekürzt). Wailing Caverns nur Classic; die anderen (Boss-Fassungen aus Cataclysm)
@@ -491,9 +521,16 @@ const RM = { cur: null, end: 0, last: null, low: {}, over: false };
 const RM_SRC = {};
 // Ganze Datei als Blob laden: so lässt sich jede Stelle anspringen (der lokale Server kann keine Teil-Anfragen)
 function raidMusicSrc(f) {
-    if (!RM_SRC[f]) { const url = encodeURI(`music/${f.includes('/') ? f : 'raid/' + f}.mp3`);   // 'dungeon/…' liegt in music/dungeon/
+    if (!RM_SRC[f]) { const url = encodeURI(`music/${/^(dungeon|warsong)\//.test(f) ? f : 'raid/' + f}.mp3`);   // nur dungeon/ und warsong/ liegen direkt in music/, der Rest (auch bt/, naxx/) in music/raid/
         RM_SRC[f] = fetch(url).then(r => r.ok ? r.blob() : Promise.reject()).then(b => URL.createObjectURL(b)).catch(() => location.protocol === 'file:' ? url : null); }
     return RM_SRC[f];
+}
+// Anlass beim neuen Boss: Black Temple 'boss<Nr>'; Naxxramas nach dem Quarter des Bosses (dort ist stage nur die Zahl der besiegten Bosse + 1); sonst 'boss'
+function raidBossMusic(e) {
+    const M = RAID_MUSIC[G.raid.id] || {};
+    if (G.raid.id === 'naxx') { const q = Object.keys(NX_ORDER).find(k => NX_ORDER[k].some(id => CARDS[id].name === e.name));
+        return { [NX.CONSTRUCT]: 'bossConstruct', [NX.ARACHNID]: 'bossArachnid', [NX.PLAGUE]: 'bossPlague', [NX.MILITARY]: 'bossMilitary', [NX.LAIR]: 'bossLair' }[q] || 'boss'; }
+    return M['boss' + e.stage] ? 'boss' + e.stage : 'boss';
 }
 function raidMusicPreload(id) {
     const files = [...new Set(Object.values(RAID_MUSIC[id] || {}).flat().map(p => p[0]))];
@@ -514,7 +551,7 @@ function raidMusicFade(me, sec) {
 async function raidMusic(kind) {
     if (!G || !G.raid || !G.real || typeof sfx === 'undefined' || sfx.muted) return;
     const list = (RAID_MUSIC[G.raid.id] || {})[kind]; if (!list || !list.length) return;
-    const lvl = RM_LVL[kind] || 1, busy = RM.cur;
+    const lvl = RM_LVL[kind] || (/^boss/.test(kind) ? 2 : 1), busy = RM.cur;
     if (busy && lvl <= busy.lvl) return;                                                          // es läuft schon Musik: verfällt
     if (!busy && lvl === 1 && performance.now() - RM.end < RM_GAP) return;                        // Nebenanlass kurz nach einem Stück: Ruhe
     const pool = list.length > 1 ? list.filter(p => p !== RM.last) : list, p = pool[Math.floor(Math.random() * pool.length)];
@@ -604,6 +641,32 @@ const RAID_VOICE = {
         "Golemagg the Incinerator": { mute: true, greet: [tr("*Der Boden bebt unter schweren Schritten*")], attack: [tr("*holt mit glühenden Fäusten aus*")], hurt: [tr("*brüllt*")] },
         "Ragnaros": { greet: [tr("Wer wagt es, mich aus dem Schlaf zu reißen?")], turn: [tr("Kniet vor dem Feuerfürsten!"), tr("Mein Feuer verzehrt alles!")], think: [tr("Insekten … überall Insekten.")], attack: [tr("Spürt meinen Zorn!"), tr("Brennt, Insekten!")], hurt: [tr("Ihr nährt nur meine Flammen!")], low: [tr("Ich bin ewig – mein Feuer erlischt nie!")], win: [tr("Zu Asche verbrannt, wie alle vor euch.")], lose: [tr("Das … ist nicht … das Ende …")] },
     },
+};
+RAID_VOICE.naxx = {
+    "_": { greet: [tr("Frisches Material für die Geißel!")], turn: [tr("Naxxramas wächst mit jedem Gefallenen.")], attack: [tr("Dient im Tod!")], hurt: [tr("Der Tod ist kein Hindernis.")], win: [tr("Erhebt euch und dient dem Lichkönig!")], lose: [tr("Der Lichkönig … wird euch … finden.")] },
+    "Patchwerk": { greet: [tr("Flickwerk will spielen!")], attack: [tr("Flickwerk haut drauf!")] },
+    "Instructor Razuvious": { greet: [tr("Das Training ist vorbei. Zeigt, was ihr könnt!")], attack: [tr("Haltung! Ihr kämpft wie Rekruten!")] },
+    "Gothik the Harvester": { greet: [tr("Ihr sucht den Tod? Er wartet auf beiden Seiten.")] },
+    "Grand Widow Faerlina": { greet: [tr("Auf die Knie, im Namen des Meisters!")] },
+    "Heigan the Unclean": { greet: [tr("Tanzt, meine Kleinen! Tanzt!")] },
+    "Kel'Thuzad": { greet: [tr("Ihr steht vor dem Herrn von Naxxramas.")], turn: [tr("Eure Seelen gehören mir.")], attack: [tr("Spürt die Kälte des Grabes!")], low: [tr("Meister … schickt mir Beistand!")] },
+    "Maexxna": { mute: true, greet: [tr("*Unzählige Beine klicken über den Stein*")] },
+    "Gluth": { mute: true, greet: [tr("*knurrt und schnappt nach Fleisch*")] },
+    "Grobbulus": { mute: true, greet: [tr("*Gift tropft zischend auf den Boden*")] },
+    "Loatheb": { mute: true, greet: [tr("*Sporen steigen aus dem Moder*")] },
+    "Sapphiron": { mute: true, greet: [tr("*Eisiger Atem fegt durch die Halle*")], attack: [tr("*schlägt mit knöchernen Schwingen*")] },
+};
+RAID_VOICE.bt = {
+    "_": { greet: [tr("Niemand verlässt den Schwarzen Tempel lebend!")], turn: [tr("Für Meister Illidan!")], attack: [tr("Der Tempel fordert euer Blut!")], hurt: [tr("Das werdet ihr bereuen!")], win: [tr("Der Meister wird zufrieden sein.")], lose: [tr("Der Meister … wartet … auf euch.")] },
+    "High Warlord Naj'entus": { greet: [tr("Meine Stacheln werden euch durchbohren!")], attack: [tr("Spürt die Macht der Tiefe!")] },
+    "Shade of Akama": { mute: true, greet: [tr("*Ein ruheloser Schatten erhebt sich*")] },
+    "Supremus": { mute: true, greet: [tr("*Der Boden glüht unter gewaltigen Schritten*")], attack: [tr("*holt mit steinernen Fäusten aus*")] },
+    "Teron Gorefiend": { greet: [tr("Der Tod ist erst der Anfang eurer Qualen.")], attack: [tr("Eure Seele gehört mir!")] },
+    "Gurtogg Bloodboil": { greet: [tr("Gurtogg zerquetscht euch alle!")], attack: [tr("Blut! Mehr Blut!")] },
+    "Shrine of Lost Souls": { mute: true, greet: [tr("*Tausend verlorene Stimmen flüstern*")] },
+    "Mother Shahraz": { greet: [tr("Kommt ihr zum Geschäft … oder zum Vergnügen?")], attack: [tr("Tut das weh?")] },
+    "The Illidari Council": { greet: [tr("Ihr stört den Rat. Darauf steht der Tod.")] },
+    "The Betrayer": { greet: ["You are not prepared!"], turn: [tr("Zehntausend Jahre habe ich gewartet. Ihr haltet keine zehn Minuten durch.")], attack: [tr("Brennt in meinem Hass!")], hurt: [tr("Ist das alles, was ihr könnt?")], low: [tr("Ihr wisst nicht, was ihr entfesselt!")], win: [tr("Ihr wart nicht vorbereitet.")], lose: [tr("Die Jägerin … ist nichts … ohne die Jagd …")] },
 };
 const RAID_CARD_LINES = {
     onyxia: {
@@ -883,7 +946,7 @@ const raidMini = (c, k) => `<i class="rs-mc ${k}${c.exhausted ? ' ex' : ''}" tit
 function raidPanelNew(pid, side) {
     const el = document.createElement('div'); el.className = 'rs-pl ' + side; el.dataset.pid = pid;
     el.innerHTML = `<div class="rs-ring"></div><div class="rs-in"><div class="rs-field"><div class="rs-left"></div><div class="rs-right"></div></div>
-        <div class="rs-hp"><div class="rs-hp-trail"></div><div class="rs-hp-fill"></div></div><b class="rs-num"></b><div class="rs-flash"></div></div><i class="rs-mark">🎯 MARKED</i>`;
+        <div class="rs-hp"><div class="rs-hp-trail"></div><div class="rs-hp-fill"></div></div><b class="rs-num"></b><div class="rs-flash"></div></div><i class="rs-mark">🎯 MARKED</i><i class="rs-side"></i>`;
     el.onclick = () => {
         const p = +el.dataset.pid;
         if (raidSoftWait() && G.pending.pid === p) { hotseatHandoff(tr('kann reagieren'), null, p); return; }   // weiches Reaktionsfenster: zu ihm wechseln
@@ -903,6 +966,11 @@ function raidPanelUpdate(el) {
     set('low', !p.out && r <= 0.3); set('crit', !p.out && cur <= 5);
     // MARKED: im Zug des Dungeons bleibt die Tafel des markierten Helden rot markiert (nicht, solange das Licht noch springt)
     set('dg-marked', !DG_MARK_UI.spin && G.raid && raidDef(G).dungeon && G.raid.marked === pid && G.activePlayer === G.raid.boss && !p.out && !G.gameOver);
+    // Gothik (Naxxramas): welche Seite der Raider ist – nur gleiche Seiten können miteinander interagieren
+    const gs = G.raid && G.raid.gothik && side === 'bot' && !p.out ? nxSides(G, null, pid) : '', gt = { S: 'Spectral', U: 'Unrelenting', SU: 'Spectral + Unrelenting' }[gs] || '';
+    const gh = G.raid && G.raid.ghosts && side === 'bot' && !p.out && btPlGhost(G, pid);   // Black Temple: Geist (Teron Gorefiend) – Geister und Nicht-Geister können nicht miteinander interagieren
+    if (gh) { const n = el.querySelector('.rs-side'); if (n) { n.textContent = tr('👻 Geist'); n.className = 'rs-side on s'; } }
+    else { const n = el.querySelector('.rs-side'); if (n && n.textContent !== gt) { n.textContent = gt; n.className = 'rs-side' + (gs ? ' on ' + gs.toLowerCase() : ''); } }
     el.style.setProperty('--cc', RAID_CLASS_COL[p.className] || '#8a6a2c');
     const icon = typeof CLASS_ICONS !== 'undefined' && CLASS_ICONS[p.className];
     el.style.setProperty('--icon', icon ? `url("${new URL(encodeURI(icon), location.href).href}")` : 'none');   // absolut: sonst gilt der Pfad relativ zu css/

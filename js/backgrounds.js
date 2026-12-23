@@ -41,7 +41,7 @@ const BG_FILES = [
 ];
 // gen: Nummer der letzten Anforderung – nur deren Bild wird gesetzt (sonst gewann beim Start das zuletzt geladene Bild: der zufällige
 // Hintergrund überschrieb den festen von Warsong Gulch oder Onyxia, wenn er später fertig lud)
-const MATCH_BG = { layer: null, files: BG_FILES.slice(), gen: 0 };
+const MATCH_BG = { layer: null, files: BG_FILES.slice(), gen: 0, bad: new Set() };   // bad: feste Bilder, die nicht geladen werden konnten
 
 function initMatchBackground() {
     if (MATCH_BG.layer) return;
@@ -81,12 +81,25 @@ function pickMatchBackground() {
     tryNext(pool.length);   // alle probieren: online (GitHub Pages) liegt nur eine kleine Auswahl der Liste
 }
 // Fester Hintergrund ohne Zufallsausschnitt: Bildmitte genau in der Bildschirmmitte (Warsong Gulch: Karte des Battlegrounds)
-function setMatchBackgroundFixed(url) {
+// fade: vom bisherigen Bild kurz überblenden (Strand of the Ancients: Tor zerstört)
+function setMatchBackgroundFixed(url, fade = false) {
     initMatchBackground();
     const img = new Image(), gen = ++MATCH_BG.gen;
-    img.onload = () => { if (gen !== MATCH_BG.gen) return; const l = MATCH_BG.layer; l.style.transform = 'none'; l.style.transformOrigin = '50% 50%'; l.style.backgroundImage = `url("${url}")`; l.parentNode.classList.add('on'); mbgSyncAct(); };
-    img.onerror = () => { if (gen === MATCH_BG.gen) pickMatchBackground(); };
+    img.onload = () => { if (gen !== MATCH_BG.gen) return; if (fade) mbgFadeOld(); const l = MATCH_BG.layer; l.style.transform = 'none'; l.style.transformOrigin = '50% 50%'; l.style.backgroundImage = `url("${url}")`; l.parentNode.classList.add('on'); mbgSyncAct(); };
+    img.onerror = () => { MATCH_BG.bad.add(url); if (gen === MATCH_BG.gen) pickMatchBackground(); };
     img.src = url;
+}
+// Kopien der drei Ebenen mit dem alten Bild liegen kurz darüber und blenden aus (nur opacity, danach entfernt – Regel 5)
+function mbgFadeOld() {
+    const wrap = MATCH_BG.layer.parentNode;
+    if (!wrap.classList.contains('on') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const old = [...wrap.querySelectorAll('.mbg-layer, .mbg-act')], last = old[old.length - 1];
+    const copies = old.map(e => { const c = e.cloneNode(false), o = +getComputedStyle(e).opacity; return { c, o }; }).filter(x => x.o > 0);
+    last.after(...copies.map(x => x.c));
+    for (const { c, o } of copies) {
+        c.className += ' mbg-old'; c.style.transition = 'none';
+        c.animate([{ opacity: o }, { opacity: 0 }], { duration: 1100, easing: 'ease-in-out', fill: 'forwards' }).finished.catch(() => {}).then(() => c.remove());
+    }
 }
 // Hintergrund aus einer festen Auswahl (Roguelike: Bilder passend zum Akt). Fehlt ein Bild, wird ein anderes probiert.
 function pickMatchBackgroundFrom(files) {
@@ -101,7 +114,7 @@ function pickMatchBackgroundFrom(files) {
 // Raid und 2 gegen 2 (G.pids) haben eigene Hintergründe (raidBgSync) – dort nicht.
 function mbgSyncAct() {
     const l = MATCH_BG.layer; if (!l) return;
-    l.parentNode.querySelectorAll('.mbg-act').forEach(a => { a.style.backgroundImage = l.style.backgroundImage; a.style.transform = l.style.transform; a.style.transformOrigin = l.style.transformOrigin; });
+    l.parentNode.querySelectorAll('.mbg-act:not(.mbg-old)').forEach(a => { a.style.backgroundImage = l.style.backgroundImage; a.style.transform = l.style.transform; a.style.transformOrigin = l.style.transformOrigin; });
 }
 function mbgTurn() {
     const wrap = document.getElementById('match-bg'); if (!wrap) return;

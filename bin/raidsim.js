@@ -44,7 +44,7 @@ for (let g = 0; g < N; g++) {
         const t0 = Date.now();
         while (!s.gameOver && s.turn < 200 && guard++ < 20000 && Date.now() - t0 < MAXMS) {
             const pid = s.activePlayer; let steps = 0; const tt = Date.now();
-            while (!s.gameOver && steps < 30 && guard++ < 20000) {
+            while (!s.gameOver && steps < 30 && guard++ < 20000 && s.activePlayer === pid) {   // Naxxramas: nach einem Quarter beginnt der Boss
                 if (s.pending) { autoResolve(s); continue; }
                 if (!isIdle(s)) { process(s); autoResolve(s); if (!isIdle(s)) break; }
                 const dec = KI === 'search' ? searchBestAction(s, pid, 'normal') : fastAiAction(s, pid);
@@ -55,6 +55,7 @@ for (let g = 0; g < N; g++) {
             if (args.includes('--trace')) console.log(`  Zug ${s.turn} Spieler ${pid}: ${Date.now() - tt} ms, ${steps} Aktionen, Allies ${s.pids.map(i => getPlayer(s, i).allies.length).join('/')}, Hand ${s.pids.map(i => getPlayer(s, i).hand.length).join('/')}, Onyxia ${s.p2.hero.damage}/${hpOf(s, s.p2.hero)} St.${s.raid.stage}`);
             for (const i of s.pids) if (!outAt[i] && getPlayer(s, i).out) outAt[i] = s.turn;
             if (s.gameOver) break;
+            if (s.activePlayer !== pid) continue;
             const t = s.turn;
             if (!applyAction(s, { type: 'END_TURN', actorId: pid }, true, pid)) {
                 const forced = getAttackActions(s, pid)[0];
@@ -69,7 +70,7 @@ for (let g = 0; g < N; g++) {
         const alive = s.pids.filter(i => !isBoss(s, i) && !getPlayer(s, i).out).length;
         rows.push({ g, seed: SEED ? +SEED + g : null, w, turn: s.turn, stage: s.raid.stage, alive, outOrder: s.pids.filter(i => !isBoss(s, i) && getPlayer(s, i).out).sort((a, b) => (outAt[a] || 999) - (outAt[b] || 999)).map(i => getPlayer(s, i).className), outTurns: Object.values(outAt).sort((a, b) => a - b) });
         if (JSONOUT) fs.writeFileSync(JSONOUT, JSON.stringify(rows));
-        console.log(`Spiel ${g + 1}: ${fac}, Sieger ${w}, Zug ${s.turn}, Stufe ${s.raid.stage}, Onyxia ${hpOf(s, s.p2.hero) - s.p2.hero.damage} Leben, Raider übrig ${alive}/${NR}`);
+        console.log(`Spiel ${g + 1}: ${fac}, Sieger ${w}, Zug ${s.turn}, Stufe ${s.raid.stage}, Onyxia ${hpOf(s, s.p2.hero) - s.p2.hero.damage} Leben, Raider übrig ${alive}/${NR}${s.raid.id === 'naxx' ? `, ${CARDS[s.raid.quarter] ? CARDS[s.raid.quarter].name : '-'} / ${bossP(s).hero.name}, Bosse ${s.raid.beaten}, Quarters ${s.raid.cleared.length}` : ''}`);
     } catch (e) { crashes++; console.log(`Spiel ${g + 1}: ABSTURZ ${e.stack.split('\n').slice(0, 6).join(' | ')}`); }
 }
 console.log(`\nRaid ${raidId}: ${N} Spiele, Raider ${wins.raid || 0}, Boss ${wins.boss || 0}, offen ${wins.none || 0}, Abstürze ${crashes}, Ø Züge ${(totalTurns / Math.max(1, N - crashes)).toFixed(1)}`);

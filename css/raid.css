@@ -277,6 +277,10 @@ body.cam-cut-bot .bottom-row > *, body.cam-cut-bot #bot-allies > *, body.cam-cut
 .rs-pl.top .rs-mark { bottom: auto; top: calc(100% - 3px); }
 .rs-pl.dg-marked { filter: none; opacity: 1; z-index: 3; }
 .rs-pl.dg-marked .rs-mark { opacity: 1; scale: 1; }
+/* Gothik (Naxxramas): Seite des Raiders über seiner Tafel – reine Schrift, kein Kasten */
+.rs-side { position: absolute; left: 50%; bottom: calc(100% + 1px); translate: -50% 0; z-index: 4; pointer-events: none; white-space: nowrap; opacity: 0; font: 700 10px/1.2 Georgia, serif; font-style: normal; letter-spacing: .3px; text-shadow: 0 1px 2px #000, 0 0 6px #000; transition: opacity .3s; }
+.rs-side.on { opacity: 1; }
+.rs-side.s { color: #8fe3ff; } .rs-side.u { color: #ffb199; } .rs-side.su { color: #d9c2ff; }
 .rs-pl.dg-marked .rs-in { box-shadow: inset 0 0 0 2px #ff4a3a, inset 0 0 14px rgba(255, 40, 20, .45), 0 0 14px 2px rgba(255, 40, 20, .65), 0 3px 10px rgba(0, 0, 0, .65);
     animation: dgMarkPulse 1.6s ease-in-out infinite; }
 .rs-pl.viewed.dg-marked::after { background: #ffb3a8; box-shadow: 0 0 8px 2px rgba(255, 90, 70, .85); }

@@ -2,6 +2,7 @@
 // Vorderseite, rechte Seite und Deckel je Raid/Dungeon → raidart/box/<id>-front|side|top.webp
 // Dungeon-Boxen: Faltbogen (Rücken | Seite | Front | Seite, darüber der Deckel). Raid-Boxen: Umschlag (Rückseite | Rücken | Front),
 // der Deckel ist dort ein abgedunkelter Streifen vom oberen Rand der Front (der Umschlag hat keinen eigenen).
+// Naxxramas (naxx-*) stammt nicht aus einem Box-Bild: Key-Art und Logo aus dem Warcraft-Wiki (Naxxramas_TCG_key_art.jpg, Naxxramas_TCG_logo.png), von Hand montiert.
 // Aufruf: node bin/boxart.js   (braucht bin/imagemagick/magick.exe)
 const { execFileSync } = require('child_process');
 const fs = require('fs'), path = require('path');

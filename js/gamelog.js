@@ -90,7 +90,7 @@ function deckPing(deck) {
 function dlHeader(s) {
     const pl = allPl(s), ver = (typeof document !== 'undefined' && document.querySelector) ? ((document.querySelector('script[src*="engine.js"]') || {}).src || '').replace(/^.*\?v=/, '') : '';
     const mode = s.raid ? 'raid' : s.rl ? 'roguelike' : s.online ? 'online' : s.hotseat ? 'hotseat' : s.spectate ? 'cpu-vs-cpu' : (s.humans || []).length ? 'vs-cpu' : 'sim';
-    const lines = [`WoW TCG detailed log · ${new Date().toISOString()} · build ${ver || '?'} · mode ${mode}${s.strand ? ' (strand)' : ''}${s.warsong ? ' (warsong)' : ''}`,
+    const lines = [`WoW TCG detailed log · ${new Date().toISOString()} · build ${ver || '?'} · mode ${mode}${s.strand ? ' (strand)' : ''}${s.wsg ? ' (warsong)' : ''}${s.agm ? ' (arena)' : ''}`,
         `lang ${typeof LANG !== 'undefined' ? LANG : '?'} · difficulty ${typeof cpuDifficulty === 'function' ? cpuDifficulty() : '?'} · humans [${(s.humans || []).join(',')}] · start player ${DL_PL(s.activePlayer)}`];   // vorläufig: ausgelost wird erst nach dem Austeilen (dlHead setzt den echten ein)
     for (const p of pl) {
         const ctl = (s.humans || []).includes(p.id) ? 'human' : 'CPU', per = p.aiPlan && p.aiPlan.persona ? ` persona ${p.aiPlan.persona}` : '';

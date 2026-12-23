@@ -1,0 +1,247 @@
+WoW TCG OCR - Black Temple Raid (70 Karten, Regel- und Flavortext von den Kartenbildern abgelesen; wowtcgportal.com enthält 68 Vorderseiten, #4 und #10 fehlen; die 10 Boss-Rückseiten und die fehlenden Vorderseiten aus dem Google-Drive-Ordner der Black-Temple-Scans ergänzt; Texte nach wowtcgportal.com, wowcards.info und Scans)
+High Warlord Naj'entus (Black Temple Raid-1R)
+Boss Hero 1 — Naga Traitor, Threat 4
+Immune (Can't be attacked, damaged, or targeted.) <p> At the end of your turn, put a spine counter on target opposing hero, and Naj'entus deals 2 melee damage to it. <p> (2), Exhaust a hero or ally in your party with no spine counters >>> Remove all spine counters from all characters and flip Naj'entus. Only an opponent can use this power, and only on his turn.
+Rückseite (5 Health): When Naj'entus flips to this side, he deals 2 frost damage to each opposing hero. <p> Naj'entus has +2 ATK while attacking.
+Supremus (Black Temple Raid-2R)
+Boss Hero 2 — Abyssal Demon Traitor, 1 Event, Threat 5, 6 Health
+Supremus has +2 ATK while attacking. <p> When Supremus deals combat damage to a hero or ally, he may also deal that much melee damage to another target hero or ally. <p> At the end of your turn, flip Supremus.
+Rückseite: At the start of your turn, choose a random opponent, and Supremus deals 2 fire damage to each hero and ally in his party. <p> At the end of your turn, flip Supremus.
+Shade of Akama (Black Temple Raid-3R)
+Boss Hero 3 — Broken Traitor, 2 Events, Threat 6
+Immune (Can't be attacked, damaged, or targeted.) <p> At the start of your turn, Shade of Akama deals 1 melee damage to target opposing hero or ally for each Ashtongue Channeler in your party. <p> When the last Ashtongue Channeler leaves your party, flip Shade of Akama.
+Rückseite (7 Health): Shade of Akama has +3 ATK while attacking. <p> At the start of your turn, choose an opposing hero. Shade of Akama has an additional +3 ATK while attacking that hero this turn. When that hero is destroyed this turn, destroy all opposing heroes.
+Teron Gorefiend (Black Temple Raid-4R)
+Boss Hero 4 — Undead Death Knight Traitor, 2 Events, Threat 7, 13 Health
+Teron has +4 ATK while attacking. <p> At the end of your turn, put four Shadowy Constructs into play and choose a non-ghost opponent. That player becomes a ghost until Teron flips or is destroyed. <p> When the last Shadowy Construct leaves your party, flip Teron. <p> At the start of your turn, you win the game if all opponents are ghosts. (See ghost rules.)
+Rückseite: Teron has +2 ATK while attacking. <p> At the end of your turn, choose a random opponent, and Teron deals 1 shadow damage to each hero and ally in that opponent's party for each of your resources.
+Gurtogg Bloodboil (Black Temple Raid-5R)
+Boss Hero 5 — Mutated Fel Orc Traitor, 3 Events, Threat 8, 15 Health
+Gurtogg has +5 ATK while attacking. <p> At the end of your turn, destroy up to five non-[Melee] allies and flip Gurtogg.
+Rückseite: Untargetable <p> At the start of your turn, choose a random opposing hero, and it heals 5 damage from itself. Gurtogg can attack only that hero and has +15 ATK while attacking this turn. <p> At the end of your turn, flip Gurtogg.
+Shrine of Lost Souls (Black Temple Raid-6R)
+Boss Hero 6 — Shrine Traitor, 3 Events, Threat 9
+Immune (Can't be attacked, damaged, or targeted.) <p> When the last Soul Fragment leaves your party, flip Shrine of Lost Souls.
+Rückseite (Essence of Suffering, 10 Health): Essence of Suffering has +15 ATK while attacking. <p> Opposing heroes and allies are protectors. <p> If Essence of Suffering would be destroyed, swap it with Essence of Desire instead. (This is not a new hero.)
+Essence of Anger - Essence of Desire (Black Temple Raid-7R)
+Boss Hero 6 — Essence Traitor, Threat 9, 10 Health
+At the start of your turn, put five anger counters on Essence of Anger. <p> Essence of Anger has +X ATK while attacking, where X is 5 plus the number of anger counters. <p> Remove an anger counter >>> Essence of Anger deals 1 melee damage to target ally.
+Rückseite (Essence of Desire): Essence of Desire has +5 ATK while attacking. <p> When Essence of Desire is dealt damage, it deals that much melee damage to its source. <p> If Essence of Desire would be destroyed, remove all damage from it and flip it instead.
+Mother Shahraz (Black Temple Raid-8R)
+Boss Hero 7 — Shivan Demon Traitor, 3 Events, Threat 10, 20 Health
+Shahraz has +4 ATK while attacking. <p> When Shahraz deals combat damage to a hero or ally, she also deals that much melee damage to each of up to two other target heroes and/or allies. <p> When Shahraz is dealt damage, flip her if she has 15 or more damage.
+Rückseite: Shahraz has +7 ATK while attacking. <p> (1) >>> Shahraz deals 1 shadow damage to each opposing hero and ally.
+The Illidari Council (Black Temple Raid-9R)
+Boss Hero 8 — Council Traitor, 4 Events
+Immune (Can't be attacked, damaged, or targeted.) <p> Council Members can't leave your party. <p> When the last Council Member is dealt fatal damage, flip The Illidari Council and remove all four Council Members from the game. <p> (4) >>> Destroy all opposing abilities.
+Rückseite: When The Illidari Council flips to this side, destroy it and say, "YOU ARE NOT PREPARED!"
+The Betrayer (Black Temple Raid-10R)
+Boss Hero 9 — Night Elf Demon Demonhunter Traitor, 5 Events, 50 Health
+The Betrayer has +10 ATK while attacking. <p> [Activate] >>> The Betrayer heals 15 damage from itself. <p> At the end of your turn, flip The Betrayer.
+Rückseite: The Betrayer has +10 ATK while attacking. <p> [Activate] >>> The Betrayer deals 3 shadow damage to each opposing hero and ally. <p> At the end of your turn, flip The Betrayer.
+Fel Geyser, 2 (Black Temple Raid-11U)
+Ability — Traitor
+Traitor Hero Required <p> Ongoing: Opposing quests have "As an additional cost to complete, turn another one of your quests face down."
+Flavor: Gurtogg Bloodboil's taste for destruction has a way of erupting onto his foes.
+Needle Spine, 1 (Black Temple Raid-12U)
+Instant Ability — Traitor
+Traitor Hero Required <p> When target hero or ally deals combat damage to your defending hero this turn, your hero also deals that much ranged damage to it.
+Flavor: "My patience has run out! Die! Die!"
+Tidal Burst, 1 (Black Temple Raid-13U)
+Ability — Traitor
+Traitor Hero Required <p> Your hero deals 3 frost damage to target opposing ally and each other opposing ally with the same cost as that ally.
+Flavor: "Feel the wrath of the deep!"
+Aura of Anger, 1 (Black Temple Raid-14U)
+Ability — Traitor
+Traitor Hero Required <p> Ongoing: Heroes and allies in your party have +1 ATK while attacking damaged heroes and allies.
+Flavor: "My soul longs for vengeance." — Illidan Stormrage
+Crushing Shadows, 2 (Black Temple Raid-15U)
+Ability — Traitor
+Traitor Hero Required <p> Each opponent discards a random card, and your hero deals shadow damage to his hero equal to that card's cost.
+Flavor: Its darkness can strangle heroes and suffocate hope.
+Hateful Strike, 2 (Black Temple Raid-16U)
+Instant Ability — Combo Traitor
+Traitor Hero Required <p> If target player has exactly one ally in his party, destroy it.
+Flavor: A strike borne of malice and executed with hatred.
+Fel-Acid Breath, 2 (Black Temple Raid-17U)
+Ability — Traitor
+Traitor Hero Required <p> Target opponent chooses three allies in his party, in order. Your hero deals 3, 2, and 1 nature damage to them, respectively.
+Doom Blossom, 1 (Black Temple Raid-18U)
+Instant Ability — Traitor
+Traitor Hero Required <p> Attach to target hero or ally, and put three blossom counters on Doom Blossom. <p> Ongoing: At the start of your turn, your hero deals 1 shadow damage to attached character for each blossom counter, and then you remove one. If none remain, destroy Doom Blossom.
+Arcing Smash, 2 (Black Temple Raid-19U)
+Ability — Traitor
+Traitor Hero Required <p> Destroy target opposing equipment and all opposing equipment with the same cost as that equipment.
+Flavor: "When helms are cracked, skulls aren't far behind." — Codex of Defense
+Aura of Desire, 1 (Black Temple Raid-20U)
+Ability — Black Temple, Aura (1)
+Ongoing: [Activate], Discard a card >>> Your hero deals 2 shadow damage to target ally. <p> [Activate], Discard two cards >>> Destroy target ability or equipment. <p> [Activate], Discard five cards >>> Destroy all opposing abilities, allies, and equipment.
+Aura of Suffering, 2 (Black Temple Raid-21U)
+Ability — Black Temple, Aura (1)
+Ongoing: Opposing heroes and allies can't be healed.
+Flavor: "Pain and suffering are all that await you." — Essence of Suffering
+Eye Blast, 1 (Black Temple Raid-22U)
+Ability — Black Temple
+Ongoing: Destroy Eye Blast >>> Destroy target ability, ally, or equipment.
+Flavor: "Witness your destruction!"
+Fel Rage, 2 (Black Temple Raid-23U)
+Instant Ability — Black Temple
+Choose one: Draw three cards; or discard your hand and draw five cards.
+Fixate, 1 (Black Temple Raid-24U)
+Instant Ability — Black Temple
+Your hero has +3 ATK, and combat damage that it would deal is unpreventable this turn.
+Flavor: Misery loves company.
+Parasitic Shadowfiend, 1 (Black Temple Raid-25U)
+Instant Ability — Black Temple
+Interrupt target ability, ally, or equipment card.
+Flavor: "Is this it, mortals? Is this all the fury you can muster?" — Illidan Stormrage
+Prismatic Shield, 1 (Black Temple Raid-26U)
+Instant Ability — Black Temple
+This turn, if a hero or ally in your party would be dealt damage, prevent 3 of it.
+Flavor: "I'm not impressed."
+Sinful Beam, X (Black Temple Raid-27U)
+Ability — Black Temple
+Your hero deals X shadow damage to target opposing hero or ally and each other opposing hero and ally with the same class as that character.
+Flavor: "You play, you pay."
+Wicked Beam, X (Black Temple Raid-28U)
+Ability — Black Temple
+Your hero deals X shadow damage to target opposing hero or ally and each other opposing hero and ally with the same race as that character.
+Flavor: "Naughty, naughty . . ."
+Ashtongue Battlelord, 6 (Black Temple Raid-29C)
+Ally — Broken Warrior, 3 [Melee] / 2 Health
+Traitor Hero: When Ashtongue Battlelord enters play, destroy target undamaged opposing ally. <p> Loyal Hero: When Ashtongue Battlelord enters play, destroy all damaged opposing allies.
+Ashtongue Rogue, 4 (Black Temple Raid-30C)
+Ally — Broken Rogue, 3 [Melee] / 1 Health
+Traitor Hero: Elusive, Ferocity <p> Loyal Hero: Long-Range, Stealth
+Flavor: "We'll see where my tribe's loyalties lie once we make our move." — Akama
+Bonechewer Behemoth, 5 (Black Temple Raid-31C)
+Ally — Fel Orc Warrior Traitor, 4 [Melee] / 3 Health
+Traitor Hero Required <p> When Bonechewer Behemoth enters play, he deals 4 fire damage to target hero.
+Flavor: Brimstone and fire follow in his wake.
+Bonechewer Shield Disciple, 4 (Black Temple Raid-32C)
+Ally — Fel Orc Warrior Traitor, 2 [Melee] / 6 Health
+Traitor Hero Required <p> Protector
+Flavor: "Glory to the Fel Horde!"
+Charming Courtesan, 4 (Black Temple Raid-33C)
+Ally — Human Traitor, 3 [Melee] / 2 Health
+Traitor Hero Required <p> If Charming Courtesan would be dealt 2 or less damage, prevent it.
+Flavor: "That which you desire lies this way, hero."
+Coilskar General, 6 (Black Temple Raid-34C)
+Ally — Naga Warrior Traitor, 3 [Melee] / 3 Health
+Traitor Hero Required <p> When Coilskar General enters play, put three Naga ally tokens into play with 1 [Melee] ATK / 1 health.
+Coilskar Wrangler, 3 (Black Temple Raid-35C)
+Ally — Naga Traitor, 2 [Nature] / 2 Health
+Traitor Hero Required <p> (2), Destroy an ally in your party >>> Each opponent destroys an ally in his party.
+Flavor: His pets are ill-treated and ill-tempered.
+Illidari Archon, 3 (Black Temple Raid-36C)
+Ally — Blood Elf Priest Traitor, 2 [Shadow] / 4 Health
+Traitor Hero Required <p> When Illidari Archon attacks, you may ready one of your resources.
+Flavor: Their souls are committed to the darkest of purposes.
+Illidari Blood Lord, 2 (Black Temple Raid-37C)
+Ally — Blood Elf Paladin Traitor, 2 [Melee] / 1 Health
+Traitor Hero Required <p> When Illidari Blood Lord enters play, each player turns one of his face-up resources face down.
+Flavor: "This world belongs to the Illidari."
+Priestess of Dementia, 4 (Black Temple Raid-38C)
+Ally — Shivan Demon Traitor, 4 [Melee] / 2 Health
+Traitor Hero Required <p> (2), Destroy an ally in your party >>> Each opponent destroys an ability or equipment he controls.
+Flavor: She spreads the Betrayer's madness to every corner of the Black Temple.
+Promenade Sentinel, 7 (Black Temple Raid-39C)
+Ally — Mechanical Traitor, 5 [Arcane] / 3 Health
+Traitor Hero Required <p> When Promenade Sentinel enters play, it deals 2 arcane damage to each of up to three target heroes and/or allies.
+Flavor: "Unauthorized entry detected. Engaging annihilation protocol."
+Sister of Pain, 1 (Black Temple Raid-40C)
+Ally — Demon Traitor, 1 [Shadow] / 2 Health
+Traitor Hero Required <p> When Sister of Pain attacks, she deals 1 shadow damage to target opposing hero.
+Flavor: "Pain is inevitable, but the suffering is optional."
+Sister of Pleasure, 1 (Black Temple Raid-41C)
+Ally — Demon Traitor, 1 [Holy] / 2 Health
+Traitor Hero Required <p> Protector <p> When Sister of Pleasure defends, she heals 1 damage from target hero or ally.
+Flavor: When it comes to the needs of Illidan's troops, Mother Shahraz knows best.
+Temple Concubine, 4 (Black Temple Raid-42C)
+Ally — Blood Elf Traitor, 2 [Melee] / 3 Health
+Traitor Hero Required <p> If Temple Concubine would be dealt 3 or more damage, prevent it.
+Flavor: "Business . . . or pleasure?"
+You Are Not Prepared! (Black Temple Raid-43U)
+Event 1
+Choose one: Destroy all opposing abilities, allies, and equipment with cost 2 or less; or destroy all opposing abilities, allies, and equipment with cost 6 or more.
+You Are Not Prepared! (Black Temple Raid-44U)
+Event 2
+Draw X cards, where X is the current Boss number.
+You Are Not Prepared! (Black Temple Raid-45U)
+Event 3
+Put the top two cards of the Minion deck into play face up.
+You Are Not Prepared! (Black Temple Raid-46U)
+Event 4
+Each opponent turns one of his face-up resources face down.
+You Are Not Prepared! (Black Temple Raid-47U)
+Event 5
+Choose "ability," "ally," or "equipment." Target player destroys all cards of that kind he controls.
+You Are Not Prepared! (Black Temple Raid-48U)
+Event 6
+Target up to two opposing allies. Roll a die. If it's even, destroy the first of them. If it's odd, destroy both of them.
+You Are Not Prepared! (Black Temple Raid-49U)
+Event 7
+Ongoing: [Activate] >>> You pay (2) less to play your next ability this turn.
+You Are Not Prepared! (Black Temple Raid-50U)
+Event 8
+Ongoing: Each opposing weapon has -2 ATK. <p> Each opposing armor has -2 DEF.
+You Are Not Prepared! (Black Temple Raid-51U)
+Event 9
+Each opponent destroys an ability, ally, or equipment he controls.
+You Are Not Prepared! (Black Temple Raid-52U)
+Event 10
+Target up to two opposing equipment. Roll a die. If it's even, destroy the first of them. If it's odd, destroy both of them.
+You Are Not Prepared! (Black Temple Raid-53U)
+Event 11
+Target up to two opposing abilities. Roll a die. If it's even, destroy the first of them. If it's odd, destroy both of them.
+You Are Not Prepared! (Black Temple Raid-54U)
+Event 12
+Each opponent discards his hand, then draws a card for each card discarded this way.
+You Are Not Prepared! (Black Temple Raid-55U)
+Event 13
+Put up to two ability cards with different names from your graveyard into hand.
+You Are Not Prepared! (Black Temple Raid-56U)
+Event 14
+Ongoing: [Activate] >>> Exhaust target ally.
+You Are Not Prepared! (Black Temple Raid-57U)
+Event 15
+Remove all cards in opposing graveyards from the game.
+You Are Not Prepared! (Black Temple Raid-58U)
+Event 16
+Roll two dice. If you roll 6 or less, your hero deals that much melee damage to an opposing hero. If you roll 8 or more, your hero deals that much melee damage to an opposing ally.
+You Are Not Prepared! (Black Temple Raid-59U)
+Event 17
+Your hero deals 2 melee damage to each opposing hero and ally.
+You Are Not Prepared! (Black Temple Raid-60U)
+Event 18
+You may destroy target ability, ally, or equipment. <p> Ongoing: When an opponent plays an ability, ally, or equipment, interrupt it and destroy this event.
+You Are Not Prepared! (Black Temple Raid-61U)
+Event 19
+Ongoing: Opponents can't draw cards. <p> At the start of your turn, each opponent puts the top card of his deck into hand.
+You Are Not Prepared! (Black Temple Raid-62U)
+Event 20
+Ongoing: When any hero is destroyed, destroy target ability, ally, or equipment.
+You Are Not Prepared! (Black Temple Raid-63U)
+Event 21
+Target an opposing ability, ally, or equipment. Remove all opposing cards in play with the same name as that card from the game.
+You Are Not Prepared! (Black Temple Raid-64U)
+Event 22
+Ongoing: Opposing cards enter play exhausted.
+You Are Not Prepared! (Black Temple Raid-65U)
+Event 23
+Ongoing: Destroy this event >>> Put the top card of the Minion deck into your resource row face down and ready.
+Demonic Fireball (Black Temple Raid-66U)
+Betrayer Event 1
+Choose an opponent, and he chooses one: The Betrayer deals 5 fire damage to that player's hero; or The Betrayer deals 15 fire damage to a raiding hero of that player's choice. <p> Ongoing: (2) >>> The Betrayer deals 1 fire damage to target opposing hero.
+Draw Soul (Black Temple Raid-67U)
+Betrayer Event 2
+Each opponent destroys an ally in his party. <p> Ongoing: Opposing heroes have -5 health.
+Flame Crash (Black Temple Raid-68U)
+Betrayer Event 3
+Choose a number greater than 0, and destroy all opposing cards in play with that cost. <p> Ongoing: At the start of your turn, if you control five Betrayer events, The Betrayer deals 20 fire damage to each opposing hero.
+Shadow Demons (Black Temple Raid-69U)
+Betrayer Event 4
+Exhaust up to four target heroes and/or allies, and each of them can't ready during its controller's next ready step. <p> Ongoing: (3), [Activate] >>> You may put a Traitor ally card from your graveyard or collection into play.
+Flames of Azzinoth (Black Temple Raid-70U)
+Betrayer Event 5
+The Betrayer deals 5 fire damage to each of two target opposing heroes and/or allies. <p> Ongoing: [Activate] >>> Draw a card.

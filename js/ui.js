@@ -77,8 +77,11 @@ function handPlayable(card) {
     if (!canMain() && !canInstant()) return false;
     return !canPlayCard(softState(), 1, card);
 }
+// Gegnerische Karte, deren Kräfte der Spieler gerade nutzen darf (Effortless Strength, agm.js; "Any player"/"Any raider: …" auf
+// Raid-Karten: pw.anyPlayer – vorher ließen sie sich nicht anklicken, z. B. Magmadar umdrehen)
+const foePowerOk = c => !isMine(c.uid) && getPowers(G, c).some(pw => pw.anyPlayer || OPP_POWER.some(f => f(G, 1, c, pw)));
 function usablePowers(c) {
-    if (!G || UI.busy || G.gameOver || !isMine(c.uid)) return [];
+    if (!G || UI.busy || G.gameOver || !(isMine(c.uid) || foePowerOk(c))) return [];
     if (!canMain() && !canInstant()) return [];
     const s = softState();
     return getPowers(G, c).filter(pw => !canUsePower(s, 1, c, pw));
@@ -196,12 +199,14 @@ function openGraveyard(player) {
 }
 
 // Offene Location: Turm unten rechts (über dem gedruckten) mit den Zählern und der Kapazität (CR 306.3), z. B. 2 / 5
-function locCapBadge(node, c) {
+// o: andere Obergrenze und Titel (Strand-Karten: Schutt / Stärke, strandui.js strandBadge)
+function locCapBadge(node, c, o = {}) {
     const face = node.querySelector('.card-visual'); if (!face) return;
     const n = Object.entries(c.counters || {}).filter(([k]) => k !== 'atk1' && k !== 'def').reduce((a, [, v]) => a + (v || 0), 0);
-    const b = document.createElement('div'); b.className = 'loc-cap' + (c.capacity !== undefined && n >= c.capacity ? ' full' : '');
-    b.title = tr`Zähler: ${n} von ${c.capacity !== undefined ? c.capacity : '∞'}`;
-    b.innerHTML = `<img src="Bottom Icons/Location Capacity.png" alt=""><span>${n}${c.capacity !== undefined ? `<small>/${c.capacity}</small>` : ''}</span>`;
+    const cap = o.cap !== undefined ? o.cap : c.capacity;
+    const b = document.createElement('div'); b.className = 'loc-cap' + (cap !== undefined && n >= cap ? ' full' : '');
+    b.title = o.title || tr`Zähler: ${n} von ${cap !== undefined ? cap : '∞'}`;
+    b.innerHTML = `<img src="Bottom Icons/Location Capacity.png" alt=""><span>${n}${cap !== undefined ? `<small>/${cap}</small>` : ''}</span>`;
     face.appendChild(b);
 }
 // Karte außerhalb von Hand/Friedhof spielen (oberste Deckkarte 'deck:<Spieler>' oder Ressource, engine.js zonePlayables): Menüeintrag
@@ -1541,7 +1546,7 @@ function revealFx(e) {
     const toward = (el, t) => { const r = el.getBoundingClientRect(); return `translate(${t.left + t.width / 2 - (r.left + r.width / 2)}px, ${t.top + t.height / 2 - (r.top + r.height / 2)}px) scale(${Math.max(0.15, Math.min(0.45, t.width / r.width))})`; };
     nodes.forEach((el, i) => el.animate([{ transform: `${toward(el, from)} rotateY(90deg)`, opacity: 0.3 }, { transform: 'none', opacity: 1 }],
         { duration: REVEAL_IN, delay: i * 70, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }));
-    const tOut = REVEAL_IN + ids.length * 70 + REVEAL_HOLD;
+    const tOut = REVEAL_IN + ids.length * 70 + REVEAL_HOLD + (e.hold || 0);           // hold: länger zum Lesen (Arena-Karten)
     setTimeout(() => {                                                                     // danach zur Hand (aufgedeckt und genommen) bzw. zurück zur Ablage/zum Deck
         const hand = e.to === 'hand' && document.getElementById(mine ? 'bot-hand' : 'top-hand'), hr = hand && hand.getBoundingClientRect();
         const dest = hr && hr.width ? hr : from;
@@ -1858,7 +1863,7 @@ function decorateInPlay(node, c) {
     node.dataset.uid = uid;
     markProtector(node, c);
     markStatuses(node, c);                                                                // Stun 💫, Sperren, Schilde …
-    const mine = isMine(uid);
+    const mine = isMine(uid) || foePowerOk(c);
     const choices = choiceUids();
     const pend = myPending('choose');
     // 1) Offene Entscheidung: wählbare Karten leuchten
@@ -2182,7 +2187,7 @@ function cardStatuses(c) {
             if (ready) { add('stealth', grantedKw(c, 'stealth')); add('longRange', grantedKw(c, 'longRange')); }
             if (ready && own && c.type === 'Ally' && !(c.joinedTurn !== undefined && c.joinedTurn < turnStartOf(G, pid))) add('ferocity', grantedKw(c, 'ferocity'));   // nur solange sie sonst noch schliefe
     } else if (!tmDur(c, 'invincible')) { const ut = tmDur(c, 'untargetable'); add('untargetable', ut); if (!ut) add('spellshield', tmDur(c, 'spellshield')); }
-    if (!c.wsgFlag) add('indestructible', tmDur(c, 'indestructible') || (!printedKw(c, 'indestructible') && isIndestructible(G, c) ? 'perm' : null));   // Warsong-Flaggen: Spielregel, kein Symbol
+    if (!c.wsgFlag && !c.agmObj && !agmDeckAlly(c)) add('indestructible', tmDur(c, 'indestructible') || (!printedKw(c, 'indestructible') && isIndestructible(G, c) ? 'perm' : null));   // Warsong-Flaggen: Spielregel, kein Symbol
     } catch (e) {}
     return out;
 }
@@ -2259,6 +2264,7 @@ function renderBattlefield(p, containerId, isOpponent) {
         const slot = document.createElement("div"); slot.className = "bf-slot" + (ally.exhausted ? " ex" : "");
         const node = createCardDOM(ally, true);
         if (isAsleep(ally, p.id)) node.classList.add('sleeping');
+        if (ally.strandCard && !ally.wsgFlag && typeof strandBadge === 'function') strandBadge(node, ally);
         decorateInPlay(node, ally);
         slot.appendChild(node); allyZone.appendChild(slot);
     });
@@ -3675,7 +3681,8 @@ function xsDraw() {
             else if (e.key === 'Enter' && !XS.follow) xsConfirm(); });
     }
     const n = XS.vals.length - 1;
-    el.querySelector('.xs-head').textContent = XS.src;
+    { const d = myPending('choose'), agm = d && CARDS[d.srcId] && CARDS[d.srcId].type === 'Arena';                // Arena-Karten: ganzer Satz, sonst wäre unklar, was die Zahl bewirkt
+      el.querySelector('.xs-head').textContent = agm ? d.prompt : XS.src; el.classList.toggle('xs-long', !!agm); }
     const plain = /^(X\s*=\s*)?#$/.test(XS.tpl || '#');
     el.querySelector('.xs-lbl').textContent = XS.barak ? tr('Geheime Zahl') : /^X/.test(XS.tpl || '') || !plain ? (plain ? 'X' : '') : tr('Zahl');
     el.classList.toggle('xs-txt', !plain && !XS.barak);

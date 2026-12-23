@@ -41,7 +41,7 @@
         // Stats nur zeichnen, wenn opts.stats nicht false ist (Booster setzt es auf false)
         if (opts.stats !== undefined ? opts.stats : isField) {
             const statsBar = el('div', 'cfx-stats-bar');
-            if (card.type === 'Ally' || card.type === 'Hero' || card.isTotem) {
+            if (card.type === 'Ally' || card.type === 'Hero' || card.isTotem || card.agmBoss) {
                 const finalAtk = (card.atk || 0) + (card.tempAtkBonus || 0);
                 const atkIcon = (typeof getDamageIcon === 'function') ? getDamageIcon(card) : 'Melee.png';
                 const atkEl = el('div', 'cfx-stat-badge lean');
@@ -101,7 +101,7 @@
         }
         // opts.imgSrc: fest vorgegebenes Bild (Bild-Test-Szene)
         // Bildqualität (Einstellung je Bereich): Karten im Spiel / Handkarten; Zoom- und Booster-Modi wählen selbst
-        const mode = opts.imageMode || 'ea';
+        const mode = opts.imageMode || (card.flipped && (card.horseman || card.nxQuarter) ? 'back' : 'ea');   // Naxxramas: umgedrehte Horsemen und Quarters zeigen ihre Rückseite
         const q = opts.imgQ || ((mode === 'ea' || mode === 'back') && typeof imgQ === 'function' ? imgQ(isField ? 'field' : 'hand') : undefined);
         const cands = opts.imgSrc ? [opts.imgSrc] : (typeof getImageCandidates === 'function') ? getImageCandidates(card.id, mode, q) : [`AZEROTH-${card.id}-EA.png`];
         const imgKey = card.id + '|' + cands[0];

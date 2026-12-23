@@ -70,17 +70,18 @@ const NET_MODES = {
         seats: opt => { const R = RAIDS[opt] || Object.values(RAIDS)[0]; return [{ team: 'boss', boss: true, label: R.bossName }, ...Array.from({ length: R.maxRaiders }, () => ({ team: 'raid' }))]; },
         defaults: (opt, i) => { const R = RAIDS[opt] || Object.values(RAIDS)[0]; return i === 0 ? 'cpu' : i <= R.recRaiders ? 'open' : 'off'; },
         hostSeat: 1,
-        check: (seats, opt) => {
+        check: (seats, opt, room) => {
             const R = RAIDS[opt]; if (!R) return tr('Unbekannter Raid');
             const raiders = seats.filter(x => !x.boss && x.kind !== 'off');
             if (R.noHumanBoss && seats.some(x => x.boss && x.kind !== 'cpu')) return tr('Der Dungeon spielt sich selbst – sein Platz bleibt CPU.');
             if (raiders.length < R.minRaiders) return tr`Mindestens ${R.minRaiders} Raider.`;
             if (raiders.length > R.maxRaiders) return tr`Höchstens ${R.maxRaiders} Raider.`;
+            const why = R.checkMode && R.checkMode(dgModeKey(opt, room && room.dg), raiders.length); if (why) return why;   // Naxxramas Heroic: höchstens drei Raider
             return raidCheckParty(raiders.map(x => x.deck && x.deck.hero).filter(Boolean));   // R100.1
         },
         build: (decks, me, opt, seats, room) => {                                     // room.dg: Schwierigkeit eines Dungeons (Lobby des Hosts)
             const R = RAIDS[opt], idx = seats.map((x, i) => i).filter(i => !seats[i].boss && seats[i].kind !== 'off');
-            const s = newRaidState(opt, idx.map(i => decks[i]), seats[me].boss ? -1 : idx.indexOf(me), R.dungeon ? { mode: dgModeKey(opt, room && room.dg) } : {});
+            const s = newRaidState(opt, idx.map(i => decks[i]), seats[me].boss ? -1 : idx.indexOf(me), R.dungeon || R.modes ? { mode: dgModeKey(opt, room && room.dg) } : {});
             const pidOf = seats.map(() => 0);
             seats.forEach((x, i) => { if (x.boss) pidOf[i] = s.raid.boss; });
             for (const k of Object.keys(s.raidSeat)) pidOf[idx[s.raidSeat[k] - 1]] = +k;
@@ -138,7 +139,8 @@ function netRedact(s, viewer) {
         if (p.removed) p.removed = p.removed.map(c => c && c.faceDown17 ? hide(c) : c);
         if (p.runes) p.runes = p.runes.map(r => r.faceUp ? r : { ...hide(r), exhausted: r.exhausted });
     }
-    if (s.raid) for (const k of ['events', 'runeDeck', 'minion']) if (Array.isArray(s.raid[k])) s.raid[k] = s.raid[k].map(x => typeof x === 'number' ? 0 : x);
+    if (s.raid && s.raid.nxStart) s.raid.nxStart = {};                                       // Naxxramas: Start-Decks der Raider bleiben beim Host
+    if (s.raid) for (const k of ['events', 'runeDeck', 'minion', 'ktPool', 'betrayer']) if (Array.isArray(s.raid[k])) s.raid[k] = s.raid[k].map(x => typeof x === 'number' ? 0 : x);
     // Offene Entscheidung eines anderen Teams: nur, dass er entscheidet (ohne Optionen – sie können seine Karten zeigen)
     if (s.pending && s.pending.pid && !sees(s.pending.pid)) {
         const d = {}; for (const k in s.pending) { const v = s.pending[k]; if (v === null || typeof v !== 'object') d[k] = v; }
@@ -324,7 +326,7 @@ function netNewRoom(mode, raid) {
     const M = NET_MODES[mode], tpl = M.seats(raid), hs = M.hostSeat || 0, d = netMyDeck();
     const seats = tpl.map((t, i) => ({ ...t, kind: i === hs ? 'human' : (M.defaults ? M.defaults(raid, i) : 'open'), cid: i === hs ? NET.cid : null,
         name: i === hs ? netName() : '', deck: i === hs ? netDeckMsg(d) : null, ready: i === hs }));
-    const dg = mode === 'raid' && RAIDS[raid] && RAIDS[raid].dungeon && typeof RAID_UI !== 'undefined' ? dgModeKey(raid, RAID_UI.dgMode) : null;   // Dungeon: Schwierigkeit (wie am Gerät gemerkt)
+    const dg = mode === 'raid' && RAIDS[raid] && (RAIDS[raid].dungeon || RAIDS[raid].modes) && typeof RAID_UI !== 'undefined' ? dgModeKey(raid, RAID_UI.dgMode) : null;   // Dungeon: Schwierigkeit (wie am Gerät gemerkt)
     return { code: NET.code, mode, raid: mode === 'raid' ? raid : null, dg, status: 'lobby', seats };
 }
 // Modus wechseln (nur in der Lobby): Mitspieler behalten ihre Decks und rutschen auf freie Plätze
@@ -492,7 +494,7 @@ function netStartProblem() {
     const notReady = r.seats.find(x => x.kind === 'human' && x.cid !== NET.cid && (!x.ready || !x.deck));
     if (notReady) return tr`${notReady.name} ist noch nicht bereit.`;
     const fake = r.seats.map(x => x.cid === NET.cid ? { ...x, deck: netDeckMsg(netMyDeck()) } : x);
-    return M.check ? M.check(fake, r.raid) : null;
+    return M.check ? M.check(fake, r.raid, r) : null;
 }
 // Alle Menschen haben ihre Starthand: Beginn des Modus (Raid: erster Boss-Zug, R200.4)
 function netCheckBegin() {
@@ -763,37 +765,7 @@ function netModes(s, pid, a) {
     return f.modes(s, pid, c, { x: a.x }).map((m, i) => (m.v !== undefined ? m.v : i));
 }
 function netModeIdx(s, pid, a) { const ms = netModes(s, pid, a); return ms ? ms.findIndex(v => sameV(v, a.mode)) : -1; }
-// Spieler-IDs tauschen: Spieler 1 ⇄ 2 in allen Feldern, die eine Spieler-ID tragen
-// NET_PID_KEYS: Wert ist eine Spieler-ID (auch Listen davon, z. B. order: [1, 2]); nur die Werte 1 und 2 werden getauscht
-const NET_PID_KEYS = new Set(['aggr', 'pid', 'lhBy', 'prio', 'actorId', 'srcPl', 'pl', 'owner', 'by', 'opp', 'first', 'wantedBy', 'onTurnOf', 'chooser', 'apid', 'dpid', 'activePlayer', 'winner', 'firstPid',
-    'resolvingPl', '_logPid', 'pids', 'lastTurnPid9', 'sp', 'tp', 'tpid', 'hpid', 'spid', 'wasCtrl', 'from', 'to', 'ctrl', 'who', 'o', 'horrid', 'reveal', 'alashon8', 'mcFrom', 'helwenFrom', 'vunFrom13', 'order',
-    'boss', 'raid']);   // Raid: s.raid.boss, s.teamLead.raid/.boss (s.raid selbst ist ein Objekt und wird normal durchlaufen)
-// NET_PID_MAPS: Schlüssel ist eine Spieler-ID ("1"/"2") oder beginnt damit ("1:ally", "2:hero_1" …)
-const NET_PID_MAPS = new Set(['vp', 'gates', 'decks', 'lastTurnOf', 'mstats', 'firstTurnOf', 'halion15', 'widow15', 'urn15', 'skip', 'netReady', 'chosen', 'bids',
-    'abil9', 'allyDmg12', 'died11', 'disc9', 'gyIn17', 'healed13', 'heroAtk17', 'heroDmg13', 'heroHit10', 'heroHurtBy11', 'holy13', 'left13', 'q9', 'questRes12', 'sh12', 'shHero12', 'nature',
-    'cd9', 'demon9', 'played14', 'dtBy20', 'declined', 'pkgPass', 'stopAllP', 'team', 'raidSeat', 'netSeats', 'focus']);
-// NET_PID_VALS: Werte der Karte (uid → Spieler-ID bzw. Liste von Spieler-IDs), teamLead (Team → Spieler-ID); NET_PID_PREFIX: Text, der mit "Spieler-ID:" beginnt
-const NET_PID_VALS = new Set(['enslave', 'heroHit', 'teamLead']);
-const NET_PID_PREFIX = new Set(['ctx']);
-function netMirror(st) { return pidSwap(st, 1, 2); }
-// Spieler a ⇄ b tauschen (Online-Gast und Hotseat: 1 ⇄ 2; Raid-Hotseat und Online-Mehrspieler: 1 ⇄ der Spieler, der sieht/handelt).
-// Zweimal getauscht = Original. Spieler-Optionen einer offenen Wahl (pl/plSelf/plFoe aus expandPlayerOpts) tragen die Spieler-ID auch in v.
-function pidSwap(st, a, b) {
-    const sw = v => v === a ? b : v === b ? a : v;
-    const swKey = k => { const m = /^(\d+)(:.*)?$/.exec(k); return m ? sw(+m[1]) + (m[2] || '') : k; };
-    const walk = (v, key) => {
-        if (v === null || typeof v !== 'object') return NET_PID_KEYS.has(key) ? sw(v) : NET_PID_PREFIX.has(key) && typeof v === 'string' ? swKey(v) : v;
-        if (Array.isArray(v)) return v.map(x => walk(x, NET_PID_KEYS.has(key) ? key : null));
-        const o = {};
-        for (const k in v) o[k] = NET_PID_VALS.has(key) ? walk(v[k], 'pid') : walk(v[k], k);
-        if ((v.plSelf || v.plFoe || (v.pl !== undefined && v.heroUid !== undefined)) && typeof v.v === 'number') o.v = sw(v.v);
-        if (NET_PID_MAPS.has(key)) { const r = {}; for (const k in o) r[swKey(k)] = o[k]; return r; }
-        return o;
-    };
-    const m = walk(st, null);
-    const pa = m['p' + b], pb = m['p' + a]; m['p' + a] = pa; m['p' + b] = pb; pa.id = a; pb.id = b;
-    return m;
-}
+// Spieler-IDs tauschen (pidSwap, netMirror, NET_PID_*): state.js
 
 // Mitspieler: Mulligan-Wahl nur merken – ausführen tut ihn der Host (das eigene Deck ist in der Sicht verdeckt).
 // netAwaitMull: die gemerkte Wahl gleich schicken und auf die neue Hand vom Host warten, damit die Mulligan-Animation

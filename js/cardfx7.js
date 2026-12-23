@@ -91,7 +91,7 @@ FX[5034] = { powers: [flipPow(tr('Hand abwerfen, Gegner wirft genauso viele ab')
 // Vor'na the Wretched: am Ende dieses Zugs zerstört der Zugspieler seine Allies, die weder angegriffen haben noch ins Spiel kamen
 const idleAllies = (s, p) => alliesOf(p).filter(a => a.type === 'Ally' && a.attackedTurn !== s.turn && a.joinedTurn !== s.turn);
 FX[5035] = { powers: [flipPow(tr('Zugende: untätige Allies des Zugspielers zerstören'), 3, { resolve: (s, it) => addPE(s, it.pl, { k: 'vorna' }) })] };
-onEvt('endOfTurn', (s, d) => { [1, 2].forEach(pid => { if (pes(s, pid, 'vorna').length) pushTrig(s, pid, 5035, [{ op: 'trig', id: 5035, k: 'go', a: { pid: d.pid } }]); }); });
+onEvt('endOfTurn', (s, d) => { livePids(s).forEach(pid => { if (pes(s, pid, 'vorna').length) pushTrig(s, pid, 5035, [{ op: 'trig', id: 5035, k: 'go', a: { pid: d.pid } }]); }); });
 FX[5035].k = { go: (s, a) => idleAllies(s, me(s, a.pid)).forEach(x => destroy(s, x)) };
 FX[5036] = { powers: [flipPow(tr('Eigenen Ally zerstören: Form aus dem Friedhof auf die Hand'), 2, { canUse: (s, pid) => friendAllies(s, pid).some(a => a.type === 'Ally') || tr('Kein eigener Ally'),
     slots: (s, pid) => [{ label: tr('Form in deinem Friedhof'), cands: gyCands(s, pid, c => !!(c.limitTags && c.limitTags.Form)), harm: false }],
@@ -448,7 +448,7 @@ FX[5211] = { entered: (s, c) => { c.counters = { ...(c.counters || {}), mono: 3 
     aura: { kw: (s, src, sp, c, k) => k === 'cantAttack' && c.uid === src.uid && ((src.counters || {}).mono || 0) > 0 },
     powers: [millSay('m1', 1, 'Lowly? Nobody refers to the mighty Millhouse Manastorm as lowly!'), millSay('m2', 2, 'Ice, Ice, Baby!'), millSay('m3', 3, "I'm gonna light you up, sweet cheeks!")] };
 FX[5213] = { on: { endOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 5213, k: 'steal', a: { pid } }); } },
-    k: { steal: (s, a) => { const o = foe(s, a.pid), p = me(s, a.pid); const ready = o.resources.filter(r => !r.exhausted); ready.forEach(r => { o.resources.splice(o.resources.indexOf(r), 1); p.resources.push(r); }); if (ready.length) L(s, tr`Kael'thas übernimmt ${ready.length} Ressourcen.`, '', a.pid); } } };
+    k: { steal: (s, a) => { const p = me(s, a.pid); let n = 0; foePids(s, a.pid).forEach(i => { const o = me(s, i); if (RES_PROTECT.some(f => f(s, i))) return; const ready = o.resources.filter(r => !r.exhausted); ready.forEach(r => { o.resources.splice(o.resources.indexOf(r), 1); p.resources.push(r); n++; }); }); if (n) L(s, tr`Kael'thas übernimmt ${n} Ressourcen.`, '', a.pid); } } };
 FX[5214] = { on: { died: (s, c, d, pid) => { if (d.snap.wasCtrl === pid && d.snap.name === 'Sunseeker Astromage' && d.snap.uid !== c.uid) trig(s, { k: 'draw', a: { pid, n: 1 } }); } } };
 FX[5215] = { on: { endOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 5215, k: 'tok', a: { pid } }); }, startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 5215, k: 'eat', a: { pid, uid: c.uid } }); } },
     k: { tok: (s, a) => makeToken(s, 9604, a.pid), eat: (s, a) => { const d = alliesOf(me(s, a.pid)).find(x => x.id === 9604); const c = findCharacter(s, a.uid); if (!d || !c) return; destroy(s, d); if (!isInPlayZone((locate(s, d.uid) || {}).zone)) addTM(c, { k: 'atk', v: 5, turn: s.turn }); } } };

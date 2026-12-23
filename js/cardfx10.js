@@ -52,7 +52,8 @@ STATE_FIX.push(s => { let ch = false;
         const w = win[o.attachedTo]; if (!w || (o.attachTs || 0) > (w.o.attachTs || 0)) win[o.attachedTo] = { o, pid: p.id }; }
     for (const [tu, w] of Object.entries(win)) { const t = findCharacter(s, tu); if (!t) continue;
         const tp = ctrlOf(s, t); if (tp === w.pid) { if (t.ctrlBy10) { t.ctrlBy10.src = w.o.uid; t.ctrlBy10.to = w.pid; } continue; }
-        t.ctrlBy10 = { src: w.o.uid, from: t.ctrlBy10 ? t.ctrlBy10.from : tp, to: w.pid }; if (isEquip(t)) moveEquip(s, t, w.pid); else changeControl(s, t, w.pid); ch = true; }
+        t.ctrlBy10 = { src: w.o.uid, from: t.ctrlBy10 ? t.ctrlBy10.from : tp, to: w.pid }; if (isEquip(t)) moveEquip(s, t, w.pid); else changeControl(s, t, w.pid);
+        if (ctrlOf(s, t) === w.pid) ch = true; else delete t.ctrlBy10; }                    // Kontrolle kann nicht wechseln (The Four Horsemen, Web Wrap „like an ally“): nicht endlos neu versuchen
     for (const p of allPl(s)) for (const t of [...p.allies, ...p.hero.weapons, ...p.hero.armors]) { const m = t.ctrlBy10; if (!m) continue; const o = findCharacter(s, m.src);
         if (o && o.attachedTo === t.uid && active(s, o) && ctrlOf(s, o) === m.to) continue; delete t.ctrlBy10; if (ctrlOf(s, t) === m.to && m.from !== m.to) { if (isEquip(t)) moveEquip(s, t, m.from); else changeControl(s, t, m.from); ch = true; } }
     return ch; });

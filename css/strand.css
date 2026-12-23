@@ -5,3 +5,12 @@
 #strand-strip .ss-time { display: flex; align-items: center; gap: 4px; }
 #strand-strip .ss-time i { font-style: normal; font-size: .85em; }
 #strand-strip .ss-time.low { color: #ffb38a; }
+/* Schutt / Stärke auf Strand-Karten (strandui.js strandBadge): im Bild über der Namenszeile – unten verdeckt die angehobene Hand die eigenen Karten */
+.loc-cap.rubble { width: 42cqw; right: 5cqw; bottom: 47cqw; }
+.loc-cap.rubble img { filter: brightness(.5) saturate(1.2); }
+.loc-cap.rubble span { font-size: 21cqw; }
+.loc-cap.rubble small { font-size: 14cqw; color: #fff3d6; }
+.loc-cap.rubble.has span { color: #ffb14a; }
+.loc-cap.rubble.bump { transform-origin: 60% 70%; animation: rubbleBump .7s cubic-bezier(.2, .9, .3, 1) both; }
+@keyframes rubbleBump { 0% { transform: scale(1); } 28% { transform: scale(1.55); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .loc-cap.rubble.bump { animation: none; } }

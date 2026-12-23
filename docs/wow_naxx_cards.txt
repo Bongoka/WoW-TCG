@@ -1,0 +1,497 @@
+NAXXRAMAS RAID DECK – Kartentexte (66 Karten, 17 Tokens), 22.12.2026
+Quelle: Karten-Scans aus dem Google Drive des Nutzers, abgeglichen mit den Texten im wowtcgportal (dort von Hand abgetippt, mit Fehlern:
+z. B. fehlt bei Heigans Rueckseite "ready", die Rueckseiten von Faerlina, Maexxna und Patchwerk ganz). Erzeugt aus js/raid_naxx.js.
+
+1 / 66  The Arachnid Quarter
+Location
+If a raiding hero or ally would deal non-combat damage, it deals that much -1 instead.
+On your turn: [Activate] -> Put a Web Wrap from your graveyard into your hand.
+When a Boss is destroyed, destroy all Naxxramas tokens.
+When Maexxna is destroyed, flip this card.
+RUECKSEITE:
+When this card flips to this side, say "Who dares violate the sanctity of my domain? Be warned, all who trespass here are doomed!"
+If a raiding hero or ally would deal non-combat damage, it deals that much +1 instead.
+
+2 / 66  Anub'Rekhan
+Boss Hero—Crypt Lord – 6 Health
+Assault 2
+At the start of your turn, Anub'Rekhan deals 2 melee damage to a random raiding hero.
+On your turn: (3) -> Flip Anub'Rekhan face down.
+RUECKSEITE:
+When Anub'Rekhan flips to this side, put a Crypt Guard into play.
+Anub'Rekhan can't attack.
+When a hero or ally deals combat damage to Anub'Rekhan, he deals 2 nature damage to that character.
+At the start of your turn, flip Anub'Rekhan.
+
+3 / 66  Grand Widow Faerlina
+Boss Hero—Human Widow, Naxxramas Worshipper: 2 – 9 Health
+Assault 5
+At the start of your turn, Faerlina deals 3 fire damage to each raiding hero.
+On your turn: (6) -> Flip Faerlina face down.
+RUECKSEITE:
+Assault 8
+(2) -> Ready Faerlina.
+
+4 / 66  Maexxna
+Boss Hero—Giant Spider – 18 Health
+Assault 8
+At the start of your turn, heroes and allies in target raider's party lose and can't have powers this turn.
+On your turn: (9) -> Flip Maexxna face down.
+RUECKSEITE:
+Assault 12
+At the start of your turn, if you didn't take the last turn, take an extra turn after this one.
+
+5 / 66  The Construct Quarter
+Location
+At the end of your turn, if the Boss is face up and not Immune, add a rage counter. Then, if there are three or more, flip the Boss.
+On your turn: [Activate] -> Put a Mortal Wound from your graveyard into your hand.
+When a Boss is destroyed, remove all rage counters and destroy all Naxxramas tokens.
+When Thaddius is destroyed, flip this card.
+RUECKSEITE:
+When this card flips to this side, say "Fools, you think yourselves triumphant? You have only taken one step closer to the abyss!"
+At the end of the raid leader's turn, add a rage counter if there are less than three.
+Any raider: Remove three rage counters -> Turn all raiding heroes face up.
+
+6 / 66  Patchwerk
+Boss Hero—Abomination – 6 Health
+Conspicuous, Assault 10
+RUECKSEITE:
+Conspicuous, Assault 12
+At the start of your turn, you may destroy target ally.
+
+7 / 66  Grobbulus
+Boss Hero—Flesh Giant – 15 Health
+Conspicuous, Assault 7
+At the start of your turn, put a poison counter on a random raiding hero. Then, Grobbulus deals 3 nature damage to each hero for each poison counter on it.
+When Grobbulus is destroyed, remove all poison counters from play.
+RUECKSEITE:
+Conspicuous, Assault 10
+At the end of your turn, Grobbulus deals 10 nature damage to each hero for each poison counter on it.
+When Grobbulus is destroyed, remove all poison counters from play.
+
+8 / 66  Gluth
+Boss Hero—Plague-dog – 18 Health
+Conspicuous, Assault 6
+At the start of each raider's turn, put a Zombie Chow into play.
+On your turn: Destroy a Zombie Chow -> Gluth heals 3 damage from himself.
+RUECKSEITE:
+Conspicuous, Assault 6
+When Gluth flips to this side, put damage on each raiding hero until it has damage equal to its [Health] -6.
+When Gluth is destroyed, remove 15 damage from each raiding hero.
+
+9 / 66  Thaddius
+Boss Hero—Flesh Titan, Stalagg and Feugen: 1 – 50 Health
+While Stalagg or Feugen is in play, Thaddius has Immune and loses and can't have other powers.
+Conspicuous, Assault 10
+At the start of each raider's turn, Thaddius deals 10 nature damage to his hero if that raider controls an odd number of characters. Otherwise, his hero deals 10 nature damage to Thaddius.
+RUECKSEITE:
+Conspicuous, Assault 15
+At the start of your turn, Thaddius deals 10 nature damage to each opposing hero and ally.
+
+10 / 66  The Military Quarter
+Location
+Weapons have -1 ATK.
+Armor have -1 [DEF].
+On your turn: [Activate] -> Put a Harvest Soul from your graveyard into your hand.
+When a Boss is destroyed, destroy all Naxxramas tokens.
+When The Four Horsemen is destroyed, flip this card.
+RUECKSEITE:
+When this card flips to this side, say "I grow tired of these games. Proceed, and I will banish your souls to oblivion!"
+Weapons have +1 ATK.
+Armor have +1 [DEF].
+
+11 / 66  Instructor Razuvious
+Boss Hero—Human Death Knight, Death Knight Understudy: 2 – 6 Health
+Assault 4
+When a Death Knight Understudy leaves your control, flip Razuvious face down.
+RUECKSEITE:
+Assault 10
+Razuvious must attack if able and can attack only a Death Knight Understudy if able.
+
+12 / 66  Gothik the Harvester
+Boss Hero—Human Necromancer, Unrelenting Death Knight: 4 – 6 Health
+Immune
+When Gothik enters play, see Gothik rules.
+Once per game: At the start of your turn, put two Unrelenting Riders into play.
+When the last Spectral ally leaves your control, flip Gothik.
+RUECKSEITE:
+On your turn: [Activate] -> Gothik deals 4 shadow damage to target ally.
+When Gothik is destroyed, he deals 4 shadow damage to each raiding hero.
+
+13 / 66  The Four Horsemen
+Boss Hero—Horsemen, Horseman: 4
+Immune
+At the start of your turn, the raid leader flips a Horseman face down.
+Each Horseman can't leave play unless all four have fatal damage.
+When a Horseman is dealt fatal damage, flip this card face down.
+RUECKSEITE:
+Immune
+At the start of your turn, the raid leader flips a Horseman face down.
+Each Horseman can't leave play unless all four have fatal damage.
+Each Horseman has 0 ATK and can't gain ATK while it has fatal damage.
+When all four Horsemen leave play, destroy this card.
+
+14 / 66  Thane Korth'azz
+Ally Token—Dwarf Death Knight Horseman – 5 Melee / 10
+At the end of your turn, the raid leader chooses a raiding ally. This ally deals 5 fire damage to it.
+RUECKSEITE:
+At the end of your turn, this ally deals 5 fire damage to each raiding ally.
+
+15 / 66  Lady Blaumeux
+Ally Token—Human Death Knight Horseman – 3 Shadow / 10
+Long-Range
+At the end of your turn, the raid leader chooses a raiding ability or equipment. Remove it from the game.
+RUECKSEITE:
+Long-Range
+At the end of your turn, remove all raiding abilities and equipment from the game.
+
+16 / 66  Baron Rivendare
+Ally Token—Human Death Knight Horseman – 5 Melee / 10
+At the end of your turn, the raid leader chooses a raider. That raider discards a random card.
+RUECKSEITE:
+At the end of your turn, each raider discards a random card.
+
+17 / 66  Sir Zeliek
+Ally Token—Human Death Knight Horseman – 3 Holy / 10
+Long-Range
+At the end of your turn, the raid leader chooses a raiding hero. This ally deals 5 unpreventable holy damage to it.
+RUECKSEITE:
+Long-Range
+At the end of your turn, this ally deals 5 unpreventable holy damage to each raiding hero.
+
+18 / 66  The Plague Quarter
+Location
+Raiding allies have -1 / -1.
+On your turn: [Activate] -> Put a Decrepit Fever from your graveyard into your hand.
+When a Boss is destroyed, destroy all Naxxramas tokens.
+When Loatheb is destroyed, flip this card.
+RUECKSEITE:
+When this card flips to this side, say "You have no idea what horrors lie ahead. You have seen nothing! The frozen heart of Naxxramas awaits you!"
+Raiding allies have +1 / +1.
+
+19 / 66  Noth the Plaguebringer
+Boss Hero—Human Necromancer – 4 Health
+Assault 3
+At the end of your turn, put a Plagued Warrior into play and flip Noth.
+RUECKSEITE:
+Elusive
+Noth can't attack.
+At the end of your turn, put a Plagued Champion into play and flip Noth.
+
+20 / 66  Heigan the Unclean
+Boss Hero—Human Necromancer – 8 Health
+Assault 5
+At the start of your turn, roll a die. If you roll odds, Heigan deals that much nature damage to each exhausted raiding hero and ally.
+At the end of your turn, flip Heigan.
+RUECKSEITE:
+Heigan can't attack.
+When a hero or ally deals combat damage to Heigan, he deals 3 nature damage to that character.
+At the start of your turn, roll a die. If you roll evens, Heigan deals that much nature damage to each ready raiding hero and ally.
+At the end of your turn, flip Heigan.
+
+21 / 66  Loatheb
+Boss Hero—Bog Beast, Spore: 1 – 30 Health
+Assault 8
+At the end of your turn, Loatheb deals 3 shadow damage to each raiding hero. Flip Loatheb.
+RUECKSEITE:
+Assault 8
+At the end of your turn, Loatheb deals 3 shadow damage to each raiding ally. Destroy Fungal Creep, put Spore into play, and flip Loatheb.
+
+22 / 66  Frostwyrm Lair
+Location
+When raiders enter Frostwyrm Lair, the Boss player shuffles his graveyard into his deck, then draws cards until he has seven.
+[Activate] -> Draw a card.
+When Sapphiron is dealt damage, he deals 1 frost damage to its source.
+When Sapphiron is destroyed, flip this card.
+RUECKSEITE:
+When this card flips to this side, put three random Kel'Thuzad allies into play.
+At the start of each player's turn, put three random Kel'Thuzad allies into play.
+Kel'Thuzad has Immune until nine Kel'Thuzad allies have entered play.
+[Activate] -> Draw a card.
+
+23 / 66  Sapphiron
+Boss Hero—Frost Wyrm – 20 Health
+When Sapphiron exhausts, he deals 5 melee damage to target raiding hero.
+At the end of your turn, Sapphiron deals 5 shadow damage to a random raiding hero and heals 1 damage from himself for each damage dealt this way. Flip Sapphiron.
+RUECKSEITE:
+[Melee] cards can't attack or exhaust.
+At the start of your turn, Sapphiron deals 5 frost damage to a random raiding hero, and then attach Icebolt to it.
+Any raider: Discard a card -> Put a shelter counter on your hero or each ally you control.
+
+24 / 66  Kel'Thuzad
+Boss Hero—Lich – 33 Health
+When Kel'Thuzad loses Immune, gain control of up to one target raiding ally. Then, search a raiding deck, graveyard, hand, and removed from game zone for up to one ally each and put them into play.
+At the end of your turn, flip Kel'Thuzad.
+RUECKSEITE:
+At the end of each raider's turn, Kel'Thuzad deals 30 frost damage to his hero.
+Any raider: Exhaust a [Melee] card you control -> This turn, prevent all damage that would be dealt to your hero this way.
+
+25 / 66  Condemnation (5)
+Ability—Naxxramas
+Target up to one hero or ally each raider controls. The Boss deals X unpreventable holy damage to each target, where X is the highest cost among cards in that target's party.
+
+26 / 66  Decrepit Fever (2)
+Ability—Naxxramas
+Attach to target raiding hero.
+Ongoing: If a hero or ally in attached hero's party would deal damage, it deals that much -3 instead.
+When a hero or ally in attached hero's party deals damage, destroy this ability.
+
+27 / 66  Detonate Mana (5)
+Ability—Naxxramas
+Target raider discards three random cards. The Boss deals 2 shadow damage to that raider's hero for each card discarded this way.
+
+28 / 66  Disrupting Shout (2)
+Instant Ability—Naxxramas
+Interrupt target card. If you do, remove it from the game.
+
+29 / 66  Frostbolt Volley (3)
+Instant Ability—Naxxramas
+The Boss deals 3 frost damage to each raiding hero and ally. A character dealt damage this way can't attack this turn.
+
+30 / 66  Harvest Soul (4)
+Ability—Naxxramas
+Attach to target raiding ally.
+Ongoing: You control attached ally.
+Put 1 damage on attached ally -> The Boss heals 1 damage from itself.
+
+31 / 66  Jagged Knife (3)
+Instant Ability—Naxxramas
+Target two raiding abilities, two raiding allies, or two raiding equipment. Exhaust the first. If you do, it can't ready during its controller's next ready step, and destroy the second.
+
+32 / 66  Locust Swarm (3)
+Ability—Naxxramas
+Each raider turns a resource he controls face down. Draw a card for each resource turned this way.
+
+33 / 66  Meteor (5)
+Ability—Naxxramas
+The Boss deals 15 fire damage, divided as the raid leader chooses, to any number of raiding heroes. When a hero is dealt damage this way, its controller destroys an ability, ally, or equipment he controls.
+
+34 / 66  Mortal Wound (2)
+Ability—Naxxramas
+Attach to target raiding hero, and the Boss deals 3 melee damage to it.
+Ongoing: At the end of your turn, add a fester counter.
+If attached hero would be healed, it is healed that much -1 for each fester counter instead.
+When all damage is healed from attached hero, destroy this ability.
+
+35 / 66  Shadow Fissure (6)
+Ability—Naxxramas
+Target up to one raiding ability, up to one raiding ally, and up to one raiding equipment. Remove them from the game.
+
+36 / 66  Unyielding Pain (1)
+Ability—Naxxramas
+Ongoing: [Activate] -> This turn, target hero or ally you control has Assault 2, and combat damage that it would deal is unpreventable.
+
+37 / 66  Web Wrap (2)
+Ability—Naxxramas – 3 Health
+Attach to target raiding hero or ally.
+Ongoing: At the start of your turn, the Boss deals 3 nature damage to attached character.
+Attached character can't attack or exhaust, and loses and can't have powers.
+This ability can be attacked or targeted like an ally.
+
+38 / 66  Fungal Creep
+Loatheb's Mark Token
+Ongoing: If a hero or ally in attached hero's party would deal or heal damage, it deals or heals that much +2 instead.
+When Loatheb is destroyed, destroy Fungal Creep.
+
+39 / 66  Icebolt
+Sapphiron's Mark Token
+Ongoing: When Icebolt attaches to a hero, put a shelter counter on that hero and each ally in its party.
+Attached hero can't attack, exhaust, or be dealt damage.
+At the end of your turn, destroy Icebolt, and then Sapphiron deals 150,000 unpreventable frost damage to each raiding hero and ally without a shelter counter. Remove all shelter counters from play and flip Sapphiron.
+
+40 / 66  Frost Blast
+Kel'Thuzad's Mark Token
+Ongoing: Attached hero can't attack, exhaust, or be dealt damage.
+At the start of your turn, destroy Frost Blast, and then Kel'Thuzad deals 10 frost damage to attached hero.
+
+41 / 66  Assembled Masses
+Naxxramas Event 1
+Target hero or ally you control has Assault 3 this turn.
+If you're in the Construct Quarter, it has an additional Assault 3 and can't be protected against this turn.
+
+42 / 66  Broodmother's Rage
+Naxxramas Event 2
+Target a raider. Heroes and allies he controls lose and can't have powers this turn.
+If you're in the Arachnid Quarter, all raiding heroes and allies lose and can't have powers this turn.
+
+43 / 66  The Cat's Meow
+Naxxramas Event 3
+If Mr. Bigglesworth is in play, he heals 5 damage from each raiding hero, and each raider draws a card.
+Otherwise, the Boss deals 5 meowlee damage to each raiding hero, and each raider discards a card.
+
+44 / 66  The Chill of Undeath
+Naxxramas Event 4
+Turn all raiding heroes face down.
+If you're in Frostwyrm Lair, the Boss deals 5 frost damage to each raiding hero.
+
+45 / 66  Debacle
+Naxxramas Event 5
+The raid leader turns three raiding resources face down.
+
+46 / 66  Debilitating Nausea
+Naxxramas Event 6
+Target raider can't play cards this turn.
+If you're in the Plague Quarter, he also can't play cards on his next turn.
+
+47 / 66  Fortuitous Gift
+Naxxramas Event 7
+The raid leader chooses one: He draws three cards; or each raider draws a card.
+
+48 / 66  Frigid Hopelessness
+Naxxramas Event 8
+The raid leader chooses one: The Boss deals 9 frost damage to the raid leader's hero; or it deals 3 frost damage to each raiding hero.
+
+49 / 66  A Grave Bargain
+Naxxramas Event 9
+You pay (1) less to play cards this turn.
+
+50 / 66  Hastened Preparation
+Naxxramas Event 10
+The raid leader chooses one: He readies all of his resources; or each raider readies two of his resources.
+
+51 / 66  Ice-Cold Refreshment
+Naxxramas Event 11
+Draw three cards.
+
+52 / 66  Inevitable Failure
+Naxxramas Event 12
+Look at target raider's hand and choose a card. He discards that card.
+
+53 / 66  Premature Departure
+Naxxramas Event 13
+The raid leader destroys a raiding ability, ally, and equipment.
+
+54 / 66  Punish the Greedy
+Naxxramas Event 14
+The raider with the most cards in hand discards one. The raider with the most face-up resources turns one face down. The Boss deals 5 frost damage to the raiding hero with the least damage.
+The Boss player decides any ties.
+
+55 / 66  Ruthless Precision
+Naxxramas Event 15
+Destroy target raiding equipment.
+If you're in the Military Quarter, the Boss deals melee damage to that equipment's controller's hero equal to its cost.
+
+56 / 66  Shadow of Obliteration
+Naxxramas Event 16
+Remove all cards in raiding graveyards from the game.
+
+57 / 66  Shadowy Intrusion
+Naxxramas Event 17
+The raid leader chooses one: He discards three cards; or each raider discards a card.
+
+58 / 66  Tempt Your Fate
+Naxxramas Event 18
+Each player rolls a die. Each raider who rolls higher than the Boss player takes an extra turn after that raider's next turn. Each raider who rolls lower than the Boss player skips his next turn.
+
+59 / 66  Timely Respite
+Naxxramas Event 19
+The raid leader chooses one: His hero heals 6 damage from itself; or each raiding hero heals 2 damage from itself.
+
+60 / 66  Unholy Mending
+Naxxramas Event 20
+When you play an ability this turn, the Boss heals 2 damage from target hero or ally you control.
+
+61 / 66  Kel'Thuzad's Blast
+Kel'Thuzad Event 1
+Ongoing: At the end of your turn, Kel'Thuzad deals 5 frost damage to a random raiding hero, and then attach Frost Blast to it.
+
+62 / 66  Kel'Thuzad's Detonation
+Kel'Thuzad Event 2
+Ongoing: At the end of your turn, each raider destroys three resources he controls.
+
+63 / 66  Kel'Thuzad's Fissure
+Kel'Thuzad Event 3
+Ongoing: At the end of your turn, target up to one raiding ability, up to one raiding ally, and up to one raiding equipment. Remove them from the game.
+
+64 / 66  Kel'Thuzad's Guardians
+Kel'Thuzad Event 4
+Ongoing: At the end of your turn, put a Guardian of Icecrown into play.
+
+65 / 66  Kel'Thuzad's Volley
+Kel'Thuzad Event 5
+Ongoing: At the end of your turn, Kel'Thuzad deals 3 frost damage to each raiding hero and ally.
+
+66 / 66  Mr. Bigglesworth
+Ally—Cat – 0 Melee / 1
+This ally can't attack.
+When this ally is destroyed, say "No!!! A curse upon you, interlopers! The armies of the Lich King will hunt you down. You will not escape your fate . . ."
+
+TOKEN 1 / 17  Crypt Guard
+Ally Token—Crypt Fiend – 4 Melee / 4
+When this ally enters play, you may search your deck for a Web Wrap and put it into play attached to target raiding hero or ally.
+
+TOKEN 2 / 17  Naxxramas Worshipper
+Ally Token—Human Worshipper – 1 Fire / 5
+Any raider: Exhaust a Priest you control -> Gain control of this ally.
+Any raider who controls this ally: Destroy this ally -> Flip Faerlina face up.
+
+TOKEN 3 / 17  Zombie Chow
+Ally Token—Zombie – 3 Melee / 3
+Any raider: Exhaust a Death Knight, Hunter, Paladin, Shaman, or Warrior you control -> Exhaust this ally.
+
+TOKEN 4 / 17  Stalagg
+Ally Token—Wight – 0 Melee / 10
+Conspicuous, Assault 5
+When this ally enters play, raiding heroes and allies have -5 ATK this turn.
+At the start of the Boss player's turn, if Feugen is not in play, he puts him into play.
+
+TOKEN 5 / 17  Feugen
+Ally Token—Wight – 0 Melee / 10
+Conspicuous, Assault 5
+When this ally enters play, he deals 2 shadow damage to each raiding hero and ally.
+At the start of the Boss player's turn, if Stalagg is not in play, he puts him into play.
+
+TOKEN 6 / 17  Death Knight Understudy
+Ally Token—Human Death Knight – 1 Melee / 15
+Any raider: Exhaust a non-token ally you control -> Gain control of this ally.
+
+TOKEN 7 / 17  Unrelenting Death Knight
+Ally Token—Human Death Knight – 2 Melee / 1
+When this ally leaves play, the Boss player puts a Spectral Death Knight into play.
+
+TOKEN 8 / 17  Unrelenting Rider
+Ally Token—Human Death Knight – 2 Melee / 2
+Ferocity
+When this ally leaves play, the Boss player puts a Spectral Rider into play.
+
+TOKEN 9 / 17  Spectral Death Knight
+Ally Token—Spectral Death Knight – 2 Melee / 1
+When this ally deals combat damage to a hero or ally, he also deals 1 melee damage to each other hero and ally in that character's party.
+
+TOKEN 10 / 17  Spectral Rider
+Ally Token—Spectral Death Knight – 2 Melee / 2
+Ferocity
+When this ally is dealt damage, he deals 1 shadow damage to its source.
+
+TOKEN 11 / 17  Plagued Champion
+Ally Token—Skeleton – 1 Shadow / 1
+Protector
+
+TOKEN 12 / 17  Plagued Warrior
+Ally Token—Skeleton – 1 Melee / 1
+When this ally deals combat damage to a hero, he also deals that much melee damage to each other raiding hero.
+
+TOKEN 13 / 17  Spore
+Ally Token—Spore – 0 Melee / 4
+This ally can't attack.
+Raiding heroes and allies can't be healed.
+When this ally is dealt fatal damage by a hero or ally, attach Fungal Creep to that character's controller's hero.
+
+TOKEN 14 / 17  Soul Weaver
+Ally Token—Banshee, Kel'Thuzad – 2 Shadow / 2
+Melee Resistance
+When this ally enters play, put target non-hero raiding card into its owner's hand.
+
+TOKEN 15 / 17  Unstoppable Abomination
+Ally Token—Abomination, Kel'Thuzad – 4 Melee / 4
+This ally can't be protected against.
+Damage that this ally would deal is unpreventable.
+
+TOKEN 16 / 17  Soldier of the Frozen Wastes
+Ally Token—Skeleton, Kel'Thuzad – 3 Melee / 1
+When this ally enters play, draw a card.
+
+TOKEN 17 / 17  Guardian of Icecrown
+Ally Token—Crypt Lord – 0 Melee / 0
+Protector
+This ally has +1 / +1 for each face-up Event in play.

@@ -12,6 +12,7 @@ function evaluateState(s, pid) { return readScope(s, () => evaluateStateNow(s, p
 // der Besitzer), nie über dem eigenen – wer weniger Wert davon hat, bietet sein Limit und lässt den anderen teuer bezahlen.
 var AI_BARAK_EXP = 2, AI_BARAK_SWING = 0.5;
 function aiBarakBid(s, uid, owner, pid) {
+    if (s.pids && pid !== owner && !isFoePid(s, pid, owner)) return 0;                      // Mitspieler überbieten einander nicht
     const foeId = getOpponent(s, pid).id;
     const cap = x => { const h = getPlayer(s, x).hero; return Math.max(0, hpOf(s, h) - h.damage - 1); };   // kein Limit (Kartentext), nur nicht tot bieten
     const withBarak = to => { const c = cloneState(s); c._aiSim = true; c._batch = []; const b = findCharacter(c, uid); if (b && ctrlOf(c, b) !== to) changeControl(c, b, to); return c; };
@@ -34,6 +35,7 @@ function aiBarakBid(s, uid, owner, pid) {
     if (typeof aiLethalNext === 'function' && aiLethalNext(s, foeId, b ? Math.max(0, atkOf(s, b)) : 0)) bid = Math.max(bid, Math.round(cap(pid) * (0.6 + Math.random() * 0.4)));
     // Mehr als der Gegner überhaupt bieten kann, ist verschenkt (Gleichstand: der Besitzer wählt)
     bid = Math.min(bid, cap(foeId) + (owner === pid ? 0 : 1));
+    if (typeof isBoss === 'function' && isBoss(s, pid)) bid = Math.min(bid, Math.floor(cap(pid) / 4));   // Raid-Boss: sein Leben ist das Ziel aller Raider – The Betrayer bot 23 von 41 und fiel daran
     return Math.max(0, Math.min(bid, cap(pid)));
 }
 // Wird diese erschöpfte Karte im nächsten Ready-Schritt ihres Controllers bereit? (CR 501.1a; dieselben Sperren wie engine.js turn 'ready':
@@ -75,6 +77,7 @@ function evaluateStateNow(s, pid) {
     const myHp = left(me.hero) + reserve(me), oppHp = left(opp.hero) + reserve(opp);
     // Warsong Gulch (warsong.js): ein Heldentod kostet nur die Siegpunkte (Held wird geheilt) – Lebens-Posten zählen je nach Siegpunkten
     const wsgOn = !!(s.wsg && !s.wsg.done && typeof wsgHpF === 'function'), hfMe = wsgOn ? wsgHpF(s, pid) : 1, hfOpp = wsgOn ? wsgHpF(s, opp.id) : 1;
+    if (s.agm && agmTf(s, 'fate')) { if (myHp <= 0 && !isIndestructible(s, me.hero)) return AI_WIN; if (oppHp <= 0 && !isIndestructible(s, opp.hero)) return AI_LOSS; }   // Reversal of Fate (agm.js): wer verlieren würde, gewinnt
     if (myHp <= 0 && !isIndestructible(s, me.hero) && !wsgOn) return AI_LOSS;   // Spirit of Redemption (Set wrathgate): 0 Leben, aber nicht zerstörbar
     if (oppHp <= 0 && !isIndestructible(s, opp.hero) && !wsgOn) return AI_WIN;
     // Sicher bevorstehende Zerstörung (A Final Sacrifice): eigener Held = verloren, Ally zählt schon nicht mehr
@@ -262,6 +265,9 @@ function evaluateStateNow(s, pid) {
     if (!aiOld(pid, 'cold')) score += aiColdTerm(s, pid, myHp, oppHp);
     const cpf = aiComboOf(s, pid); if (cpf) score += aiComboBoardValue(s, pid, cpf) + aiComboHandValue(s, pid, cpf);   // Combo: Motoren im Spiel (Kalecgos, Cerrik …), Payoff-Fortschritt auf der Hand
     if (s.strand && typeof strandEval === 'function') score += strandEval(s, pid);
+    if (s.agm) score += agmEval(s);                                                        // Arena Grand Melee: Raid Boss, Sabotage-Ziel (agm.js)
+    if (s.raid && s.raid.id === 'naxx') score += nxEval(s, pid);                           // Naxxramas: Quarters, Boss-Mechaniken (raid_naxx.js)
+    if (s.raid && s.raid.id === 'bt') score += btEval(s, pid);                             // Black Temple: Boss-Mechaniken, Threat Level (raid_bt.js)
     if (wsgOn) score += wsgEval(s, pid);                                                   // Warsong Gulch: Siegpunkte, Flaggenträger (warsong.js)       // Strand of the Ancients: Siegpunkte, Schutt, Zeit (strand.js)
     // Raid: Mitspieler (gleiches Team) zählen mit – Leben, Allies, Ausscheiden. Ohne diesen Posten traf die Raider-KI
     // Mitspieler mit verteiltem Schaden ohne Abzug (Gok Stormhammer, Cleave) und half ihnen nie (Heilung, Schutz)
@@ -694,6 +700,10 @@ function maxUsefulCost(p) {
 // für die teuerste Karte, die noch kommen kann (mit etwas Reserve für zwei Karten pro Zug bei voller Hand).
 function wantResource(s, p) {
     const R = p.resources.length, need = maxUsefulCost(p);
+    // Threat Level (Black Temple, R504.2a): was darüber liegt, muss am Zugende zerstört werden – nur legen, wenn eine Handkarte genau diese
+    // eine Ressource noch braucht. Vorher verbrannten die CPU-Raider so jede Runde eine Handkarte
+    const thr = typeof btThreatOf === 'function' ? btThreatOf(s, p.id) : 0;
+    if (thr && R >= thr) { const rdy = getReadyRes(p); return p.hand.length > 2 && p.hand.some(c => c.type !== 'Quest' && c.type !== 'Location' && !c.xCost && (c.cost || 0) >= 4 && getPlayCost(s, p, c, 0) === rdy + 1 && !playBlocked(s, p.id, c)); }
     // Combo-Payoff auf der Hand (Kalecgos): ab AI_COMBO_RES Ressourcen ist jede Karte seiner Art mehr wert als eine Ressource (je Karte (3)
     // weniger) – dann nur noch Karten legen, die er nicht braucht (zweiter Kalecgos, Karten anderer Art)
     const cpf = aiComboOf(s, p.id), pay = cpf && p.hand.find(c => cpf.roles[c.id] && cpf.roles[c.id].selfRed);
@@ -881,6 +891,7 @@ function aiDeterminize(c, pid, seed) {
     c._fair = pid;
     const rnd = aiRng(seed), r0 = Math.random; Math.random = rnd;   // makeCardInst würfelt uid/Folie: nicht den Zufall der Partie verbrauchen
     try {
+        if (c.agm) agmShuffleHidden(c, rnd);                                              // Arena-Deck: Reihenfolge ist für alle verdeckt
         for (const p of allPl(c)) {
             if (p.id === pid) { const a = p.deck; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } continue; }
             if (p.out || teamOf(c, p.id) === teamOf(c, pid)) continue;
@@ -1115,7 +1126,7 @@ function aiStateSig(s, skipUid, noPay) {
     // knappe Signatur sonst übersähe – die Schutt-Kraft von Helden/Allies galt dadurch als wirkungslos und wurde nie genutzt.
     const strandCard = c => c.uid === skipUid ? '' : `${c.id}:${c.exhausted ? 1 : 0}:${JSON.stringify(c.counters || {})}:${c.claimedBy || ''}`;
     const side = p => [p.hero, ...p.allies, ...p.hero.weapons, ...p.hero.armors, ...(p.ongoing || [])].map(card).join(',') + `|s${(p.strand || []).map(strandCard).join('.')}` + `|h${p.hand.length}|d${p.deck.length}|r${p.resources.length}|f${p.resources.filter(r => r.faceUp).map(r => r.card.id + (r.exhausted && !noPay ? 'x' : '')).join('.')}|${p.hero.flipped ? 'F' : ''}`;
-    return allPl(s).map(side).join('#') + '#' + (s.pe || []).filter(m => m.k !== 'playedCard').length + '#' + (s.gameOver ? 1 : 0) + '#' + (s.battle ? s.battle.att + '>' + s.battle.def : '');   // Kampf: "aus dem Kampf entfernen" ist eine Wirkung
+    return allPl(s).map(side).join('#') + '#' + (s.pe || []).filter(m => m.k !== 'playedCard').length + '#' + (s.gameOver ? 1 : 0) + '#' + (s.battle ? s.battle.att + '>' + s.battle.def : '') + (s.agm ? agmSig(s) : '');   // Kampf: "aus dem Kampf entfernen" ist eine Wirkung
 }
 // Sofort-Verbündete (Instant Ally: Tristan Rapidstrike, Bhenn Checks-the-Sky, Katoka Dreadblade …) sind wie Sofort-Fähigkeiten
 // mit Körper: ihr Effekt wirkt vor allem im Zug des Gegners (abfangen, erschöpfen vor dem Angriff, Schaden). Im eigenen Zug spielt

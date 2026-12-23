@@ -60,6 +60,11 @@ for (const id of Object.getOwnPropertyNames(ctx.CARDS)) { const cd = ctx.CARDS[i
     }
     if (!any) noImg.push(base);
 }
+// Naxxramas: Kartendaten stehen in raid_naxx.js (oben nicht geladen), es gibt keine Scans, und auch Tokens, Quarters und Horsemen haben eigene Bilder bzw. Rückseiten: ganzer Ordner
+for (const d of ['naxxramas raid', 'naxxramas raid small']) if (fs.existsSync('cards/' + d)) {
+    for (const f of fs.readdirSync('cards/' + d)) if (f.endsWith('.webp')) put(`cards/${d}/${f}`);
+    dirs.add(d);
+}
 // Zusatzbilder in hochgeladenen Kartenordnern ohne Kartennamen (z. B. "Rune Back.webp" der Molten-Core-Runen)
 const prefixes = Object.values(ctx.SET_IMG).map(s => s[1] + '-'), extra = [];
 for (const d of dirs) if (!/ scans( small)?$/.test(d))
