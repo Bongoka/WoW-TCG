@@ -850,14 +850,14 @@ function portal26(s, pid, limit, src) { const p = me(s, pid); const n = Math.min
     if (deckRevealed(s, pid, ids, src, { k: 'E:portal26b', a: { pid, limit, src } })) return;
     EK.portal26b(s, { pid, limit, src, ids }); }
 EK.portal26b = (s, a) => { const { pid, limit, src } = a, ids = a.ids;
-    const ok = ids.map((id, i) => ({ id, i })).filter(x => isAllyCard(CARDS[x.id]) && isDemon26(CARDS[x.id]) && (CARDS[x.id].cost || 0) < limit);
+    const ok = ids.map((id, i) => ({ id, i })).filter(x => isAllyCard(CARDS[x.id]) && isDemon26(CARDS[x.id]) && (cdOf(x).cost || 0) < limit);
     if (!ok.length) { putBottom(s, pid, ids); return; }
-    ask(s, { pid, prompt: tr`${src}: Demon-Ally ins Spiel bringen?`, src, opts: [...ok.map(x => ({ label: CARDS[x.id].name, v: x.i + 1, card: x.id, ai: (CARDS[x.id].cost || 0) + 1 })), { label: tr('Keinen'), v: 0, ai: 0 }], k: 'E:portal26', a: { pid, ids, limit, src, multi: portalMod26(s, pid, 'portalMulti'), taken: [] } }); };
+    ask(s, { pid, prompt: tr`${src}: Demon-Ally ins Spiel bringen?`, src, opts: [...ok.map(x => ({ label: CARDS[x.id].name, v: x.i + 1, card: x.id, ai: (cdOf(x).cost || 0) + 1 })), { label: tr('Keinen'), v: 0, ai: 0 }], k: 'E:portal26', a: { pid, ids, limit, src, multi: portalMod26(s, pid, 'portalMulti'), taken: [] } }); };
 EK.portal26 = (s, a, v) => {
     const taken = [...(a.taken || [])]; if (v) taken.push(v - 1);
     if (v && a.multi) {   // Mal'Ganis: "you may choose any number of cards and put them into play instead"
-        const ok = a.ids.map((id, i) => ({ id, i })).filter(x => !taken.includes(x.i) && isAllyCard(CARDS[x.id]) && isDemon26(CARDS[x.id]) && (CARDS[x.id].cost || 0) < a.limit);
-        if (ok.length) { ask(s, { pid: a.pid, prompt: tr`${a.src}: weiteren Demon-Ally ins Spiel bringen?`, src: a.src, opts: [...ok.map(x => ({ label: CARDS[x.id].name, v: x.i + 1, card: x.id, ai: (CARDS[x.id].cost || 0) + 1 })), { label: tr('Keinen'), v: 0, ai: 0 }], k: 'E:portal26', a: { ...a, taken } }); return; }
+        const ok = a.ids.map((id, i) => ({ id, i })).filter(x => !taken.includes(x.i) && isAllyCard(CARDS[x.id]) && isDemon26(CARDS[x.id]) && (cdOf(x).cost || 0) < a.limit);
+        if (ok.length) { ask(s, { pid: a.pid, prompt: tr`${a.src}: weiteren Demon-Ally ins Spiel bringen?`, src: a.src, opts: [...ok.map(x => ({ label: CARDS[x.id].name, v: x.i + 1, card: x.id, ai: (cdOf(x).cost || 0) + 1 })), { label: tr('Keinen'), v: 0, ai: 0 }], k: 'E:portal26', a: { ...a, taken } }); return; }
     }
     taken.forEach(i => putIntoPlay(s, makeCardInst(a.ids[i], false, a.pid), a.pid));
     putBottom(s, a.pid, a.ids.filter((x, i) => !taken.includes(i))); };
@@ -911,7 +911,7 @@ EK.revealPick26b = (s, a) => { const { pid, src } = a, ids = a.ids;
     const ok = ids.map((id, i) => ({ id, i })).filter(x => { const k = okIds.indexOf(x.id); if (k < 0) return false; okIds.splice(k, 1); return true; });
     if (!ok.length) { putBottom(s, pid, ids); return; }
     if (ok.length === 1) { EK.revealPick26(s, { pid, ids }, ok[0].i + 1); return; }
-    ask(s, { pid, prompt: tr`${src}: Karte auf die Hand nehmen`, src, opts: ok.map(x => ({ label: CARDS[x.id].name, v: x.i + 1, card: x.id, ai: CARDS[x.id].cost || 0 })), k: 'E:revealPick26', a: { pid, ids } }); };
+    ask(s, { pid, prompt: tr`${src}: Karte auf die Hand nehmen`, src, opts: ok.map(x => ({ label: CARDS[x.id].name, v: x.i + 1, card: x.id, ai: cdOf(x).cost || 0 })), k: 'E:revealPick26', a: { pid, ids } }); };
 EK.revealPick26 = (s, a, v) => { const ids = [...a.ids]; const id = ids.splice(v - 1, 1)[0]; me(s, a.pid).hand.push(makeCardInst(id, false, a.pid)); putBottom(s, a.pid, ids); };
 // Dark Portal Hearthstone: [Basic] [Activate] >>> eigenen Ziel-Ally auf die Hand seines Besitzers
 FX[25174] = { powers: [actPow('dph', tr('Eigenen Ally auf die Hand'), { basic: true, slots: slotAlly(tr('Eigener Ziel-Ally'), false, { side: 'friendly' }), resolve: (s, it) => { const t = T1(s, it); if (t) bounce(s, t); } })] };

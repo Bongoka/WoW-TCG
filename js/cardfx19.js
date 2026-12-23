@@ -132,7 +132,7 @@ FX[18028] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, 
 // High Inquisitor Whitemane: "When Whitemane attacks, you may put target ally from your graveyard on top of your deck. She heals damage from your hero equal to the cost of that ally."
 FX[18029] = { on: { attacks: (s, c, d, pid) => { if (d.att === c.uid) trig(s, { id: 18029, k: 'go', a: { pid, uid: c.uid } }); } },
     k: { go: (s, a) => mayPick(s, a.pid, tr('High Inquisitor Whitemane: Ally aus dem Friedhof oben aufs Deck?'), 'High Inquisitor Whitemane', gyCands(s, a.pid, c => isAllyCard(CARDS[c.id])), '18029:do', a, u => (CARDS[(locate(s, u) || {}).c.id] || {}).cost || 0),
-        do: (s, a, v) => { const l = v && gyCard(s, v); if (!l || gyLocked(s, l.pid)) return; const p = me(s, l.pid), cost = CARDS[l.c.id].cost || 0;
+        do: (s, a, v) => { const l = v && gyCard(s, v); if (!l || gyLocked(s, l.pid)) return; const p = me(s, l.pid), cost = cdOf(l.c).cost || 0;
             p.graveyard.splice(p.graveyard.indexOf(l.c), 1); resetInst(l.c); me(s, a.pid).deck.push(deckId(l.c)); L(s, tr`${l.c.name} kommt oben auf das Deck.`, '', a.pid);
             if (cost > 0 && findCharacter(s, a.uid)) heal(s, a.uid, heroOf(s, a.pid).uid, cost); } } };
 // Lord Godfrey: "At the start of your turn, put two 3/3 Ghoul ally tokens into play. <p> At the end of your turn, Godfrey deals 1 shadow damage to target opposing hero or ally for each Ghoul you control."

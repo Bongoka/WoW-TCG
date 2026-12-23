@@ -80,6 +80,8 @@ function imgFailed(url) { if (url) IMG_BAD.add(imgKey404(url)); }
 window.addEventListener('error', e => { const t = e.target; if (t && t.tagName === 'IMG' && t.src) imgFailed(t.src); }, true);
 // q: Qualitätsstufe ('small' | 'norm' | 'big'); ohne Angabe die Einstellung des Bereichs (Zoom-Modi: Zoom, sonst Handkarten)
 function getImageCandidates(id, mode = 'ea', q) {
+    if (cuIsFree(id)) return [cuFreeImg(id)];
+    if (CU.is(id)) { const own = cuImg(id), l = CU.isOwn(id) ? ['data:,'] : getImageCandidates(CARDS[id].upgradedFrom, mode, q); return own ? [own, ...l] : l; }   // angepasste Karte: eigenes Bild (customcards_ui.js)
     const all = imageCandidatesAll(id, mode, q), ok = all.filter(u => !IMG_BAD.has(imgKey404(u)));
     return ok.length ? ok : all.slice(-1);
 }
@@ -115,7 +117,7 @@ function hrHas(dir, num, kind) {
 // back: Heldenrückseite (Zoom zeigt sie neben der Vorderseite)
 const langScan = id => typeof cardLangScan === 'function' && cardLangScan(id);              // übersetzte Karten gibt es nur als Scan (cardlang.js)
 function hrCandidates(id, variant = imgHr(), back = false) {
-    if (langScan(id)) return [];
+    if (CU.is(id) || cuIsFree(id) || langScan(id)) return [];
     const cd = CARDS[id];
     if (variant === 'off' || !cd || cd.isToken || TOKEN_IMG[id]) return [];
     const si = SET_IMG[cd.set || 1]; if (!si) return [];
@@ -286,6 +288,7 @@ window.addEventListener('pagehide', () => { if (G && G === SAVE.g && !G.gameOver
 function resumeLastMatch() {
     let d = null; try { d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {}
     if (!d || d.v !== 1 || !d.s || d.s.gameOver || !d.s.p1 || !d.s.p2) return false;
+    CU.state(d.s);
     if (!CARDS[d.s.p1.hero && d.s.p1.hero.id] || !CARDS[d.s.p2.hero && d.s.p2.hero.id]) { clearSavedMatch(); return false; }
     if (typeof mmHide === 'function') mmHide();
     hideGameOver(); UNDO.stack = [];
@@ -320,7 +323,7 @@ const IS_DEV = location.protocol === 'file:' || ['localhost', '127.0.0.1', '[::1
 // Decks für Zufalls-Matches: eigene + Turnier-Decks; nur falls keine da sind, die Start-Decks
 function randomDeckPool() {
     let list = []; try { list = JSON.parse(localStorage.getItem('wow_tcg_custom_decks') || '[]'); } catch (e) {}
-    list = list.filter(d => d && CARDS[d.hero] && d.cards && d.cards.length);
+    list = list.filter(d => d && CARDS[d.hero] && d.cards && d.cards.length && !CU.inDeck(d));   // Zufall nie mit angepassten Karten
     return list.length ? list : GAME_DECKS;
 }
 function pickDeck(key) {
@@ -328,7 +331,7 @@ function pickDeck(key) {
     if (!d && key && String(key).startsWith('custom_')) {
         try { d = JSON.parse(localStorage.getItem('wow_tcg_custom_decks') || '[]').find(x => x.id === key); } catch (e) {}
     }
-    return d;
+    return CU.deck(d);
 }
 let _lastDecks = null;   // für "Nochmal" auf dem Endbildschirm: [Deck 1, Deck 2, Steuerung]
 // Steuerung je Platz: { 1: 'human' | 'cpu', 2: 'human' | 'cpu' } (Hauptmenü „Spielen“, mainmenu.js)
@@ -346,7 +349,7 @@ function preloadMatchImages(s) {
     const walk = (o, out, d) => {
         if (!o || typeof o !== 'object' || d > 4) return;
         if (Array.isArray(o)) { for (const x of o) walk(x, out, d + 1); return; }
-        if (o.id != null && CARDS[o.id]) out.push(o.id);
+        if (o.id != null && CARDS[o.id]) out.push(o.cu || o.id);
         for (const v of Object.values(o)) if (v && typeof v === 'object') walk(v, out, d + 1);
     };
     for (const pid of s.pids || [1, 2]) { const p = getPlayer(s, pid); if (!p) continue; walk(p.hero, first, 0); walk(p.hand, first, 0); walk(p, rest, 0); }
@@ -357,7 +360,8 @@ function preloadMatchImages(s) {
         bar.innerHTML = `<small>${esc(tr('Kartenbilder werden geladen …'))}</small><i><b></b></i>`;
         document.body.appendChild(bar); upd();
     }, 300);
-    const done = preloadCardImages([...first, ...rest], (n, tot) => { pct = tot ? Math.round(100 * n / tot) : 100; upd(); });
+    const load = () => preloadCardImages([...first, ...rest], (n, tot) => { pct = tot ? Math.round(100 * n / tot) : 100; upd(); });
+    const cu = allPl(s).flatMap(p => p.cu || []), done = cu.length ? cuPrepare(cu).then(load) : load();   // angepasste Karten zuerst malen
     return Promise.race([done, new Promise(r => setTimeout(r, 25000))]).then(() => { clearTimeout(t); if (bar) bar.remove(); });
 }
 // fn erst, wenn die Bilder da sind – und nur, wenn die Partie dann noch läuft (nicht inzwischen eine andere gestartet)
@@ -1103,6 +1107,7 @@ function bootGame() {
 // Gleiche Versionsnummer wie main.js (Cache). Jede Datei läuft als eigene kurze Aufgabe – die Seite bleibt bedienbar.
 const LAZY_JS = {
     roguelike: ['roguelike_data', 'roguelike', 'roguelike_debug'],   // Hauptmenü „Roguelike“ (mainmenu.js); der KI-Worker lädt roguelike_data selbst
+    forge: ['cardforge_breaks', 'cardforge_draw', 'cardforge_tpl', 'cardforge', 'cardforge_blocks'],                            // Hauptmenü „Kartenschmiede“ (eigene Karten bauen; css/cardforge.css lädt cardforge.js)
     changelog: ['changelog'],                                          // Hauptmenü „Neuigkeiten“
     cardlang: ['cardtext', 'cardlang_de', 'cardlang_tone', 'cardlang_de_2', 'cardlang_de_3', 'cardlang_de_6', 'cardlang_de_7', 'cardlang_de_8', 'cardlang_de_9', 'cardlang_de_10', 'cardlang_de_11', 'cardlang_de_12', 'cardlang_de_13', 'cardlang_de_14', 'cardlang_de_30', 'cardlang_de_55', 'cardlang_de_56', 'cardlang_de_57', 'cardlang_de_58', 'cardlang_de_59', 'cardlang_de_60', 'cardlang_de_61', 'cardlang_de_94', 'cardlang_de_0', 'cardlang_de_namen'],   // Optionen → Darstellung „Kartensprache“ (cardlang.js)
     tests: ['tests'],                                                  // Seitenleiste „Tests“
@@ -1138,7 +1143,7 @@ document.addEventListener('visibilitychange', wakeUpdate);
 // Liegt ein deckendes Vollbild-Fenster über dem Spielfeld (Hauptmenü, Deck-Builder, Deck-Übersicht, Booster, Simulation,
 // Roguelike), wird das Spielfeld unsichtbar geschaltet. Sonst zeichnet der Browser das verdeckte Brett weiter mit: auf dem
 // Tablet (hohe Pixeldichte) reichte dann der Grafikspeicher nicht und Karten im Fenster blieben leer (Chrome: "tile memory limits exceeded").
-const COVER_IDS = ['main-menu', 'deck-builder-modal', 'deck-overview-modal', 'booster-modal', 'sim-modal', 'rl-root'];   // je ID statt querySelectorAll mit Liste: die lief über den ganzen DOM (Tablet bis 10 ms, 4× je Sekunde)
+const COVER_IDS = ['main-menu', 'deck-builder-modal', 'deck-overview-modal', 'booster-modal', 'sim-modal', 'rl-root', 'forge'];   // je ID statt querySelectorAll mit Liste: die lief über den ganzen DOM (Tablet bis 10 ms, 4× je Sekunde)
 setInterval(() => {
     const arena = document.getElementById('arena'); if (!arena) return;
     const covered = COVER_IDS.map(id => document.getElementById(id)).filter(Boolean).some(e => {

@@ -221,7 +221,7 @@ FX[3310] = { powers: [{ key: 'zhar', label: tr('Held erschöpfen, 3 Fähigkeiten
 const allyClass15 = c => c.allyClass || (CARDS[c.id] && CARDS[c.id].allyClass) || '';
 FX[3311] = { reward: (s, pid) => { const n = new Set(alliesOf(me(s, pid)).map(allyClass15).filter(Boolean)).size; if (n) drawCards(s, me(s, pid), n); } };
 // The Fall of the Betrayer: "Pay (2) to complete this quest. <p> Reward: If target opposing hero's printed [Health] is more than your hero's, draw a card."
-const printedHp15 = h => (CARDS[h.id] && CARDS[h.id].hp) || h.hp || 0;
+const printedHp15 = h => (CARDS[h.id] && cdOf(h).hp) || h.hp || 0;
 FX[3312] = { reward: (s, pid) => { if (printedHp15(foe(s, pid).hero) > printedHp15(me(s, pid).hero)) drawCards(s, me(s, pid), 1); } };
 
 // ============================================================================
@@ -314,7 +314,7 @@ FX[3426] = { aura: { assault: (s, src, sp, c) => c.uid === heroOf(s, sp).uid && 
 const urnCands15 = (s, pid) => [...(me(s, pid).ongoing || []), ...totemsOf(me(s, pid)), ...me(s, pid).hero.weapons, ...me(s, pid).hero.armors].filter((c, i, a) => a.indexOf(c) === i).map(c => c.uid);
 FX[3427] = { powers: [actPow('urn', tr('Fähigkeit/Ausrüstung (Kosten X) zerstören: Ally (Kosten ≤ X) aus dem Friedhof'), { myTurn: true, canUse: (s, pid) => urnCands15(s, pid).length > 0 || tr('Keine eigene Fähigkeit oder Ausrüstung'),
     payExtra: (s, it) => mustPick(s, it.pl, tr('Urn of Lost Memories: Welche eigene Fähigkeit oder Ausrüstung zerstören?'), 'Urn of Lost Memories', urnCands15(s, it.pl), '3427:pay', { it: true }, u => (findCharacter(s, u) || {}).cost || 0),
-    resolve: (s, it) => { const x = (s.urn15 || {})[it.pl]; const l = gyCands(s, it.pl, c => isAllyCard(CARDS[c.id]) && (CARDS[c.id].cost || 0) <= (x || 0)); if (l.length) mustPick(s, it.pl, tr`Urn of Lost Memories: Ally mit Kosten ${x} oder weniger ins Spiel`, 'Urn of Lost Memories', l, '3427:go', { pid: it.pl }, u => gyCard(s, u).c.cost || 0); } })],
+    resolve: (s, it) => { const x = (s.urn15 || {})[it.pl]; const l = gyCands(s, it.pl, c => isAllyCard(CARDS[c.id]) && (cdOf(c).cost || 0) <= (x || 0)); if (l.length) mustPick(s, it.pl, tr`Urn of Lost Memories: Ally mit Kosten ${x} oder weniger ins Spiel`, 'Urn of Lost Memories', l, '3427:go', { pid: it.pl }, u => gyCard(s, u).c.cost || 0); } })],
     k: { pay: (s, a, u) => { const c = findCharacter(s, u); if (c) { const pid = ctrlOf(s, c); s.urn15 = { ...(s.urn15 || {}), [pid]: c.cost || 0 }; destroy(s, c, { cause: 'cost' }); } finishPrep(s); },
         go: (s, a, u) => { if (u) fromGyToPlay(s, u, a.pid); } } };
 // Arrowsong: "When you strike with this weapon, your hero has Long-Range this combat. <p> When you draw a card, add a verse counter.

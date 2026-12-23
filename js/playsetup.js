@@ -578,13 +578,15 @@ function psHost() { if (PS.mode === 'bonus') { PS.mode = 'duel'; psSave(); } net
     netModeSave(psNetSel()); netHost(); }
 // Deck-Übersicht „Zuletzt“: die Decks der menschlichen Spieler als gespielt merken (deckRecentTouch, features.js)
 function psTouchDecks(m) { if (typeof deckRecentTouch !== 'function') return; if (m.c1 !== 'cpu' && m.p) deckRecentTouch(m.p); if (m.c2 === 'human' && m.o) deckRecentTouch(m.o); }
+// Decks, die gegen den Menschen spielen (beide Menschen bzw. nur Zuschauen: beide): angepasste Karten vorher ansagen (customcards_ui.js)
+const psFoes = m => (m.c1 === m.c2 ? [m.p, m.o] : m.c1 === 'human' ? [m.o] : [m.p]).map(k => k && pickDeck(k));
 function psStartDuel() {
     const m = playSetup();
-    confirmLeaveGame(() => { closePlay(); psTouchDecks(m); document.getElementById('log-area').innerHTML = ''; initGame(m.p || null, m.o || null, { 1: m.c1, 2: m.c2 }); });
+    cuAsk(psFoes(m), () => confirmLeaveGame(() => { closePlay(); psTouchDecks(m); document.getElementById('log-area').innerHTML = ''; initGame(m.p || null, m.o || null, { 1: m.c1, 2: m.c2 }); }));
 }
 function psStartBonus(mode) {   // 'strand' | 'warsong' | 'arena' (initGame in main.js)
     const m = playSetup();
-    confirmLeaveGame(() => { closePlay(); psTouchDecks(m); document.getElementById('log-area').innerHTML = ''; initGame(m.p || null, m.o || null, { 1: m.c1, 2: m.c2 }, mode); });
+    cuAsk(psFoes(m), () => confirmLeaveGame(() => { closePlay(); psTouchDecks(m); document.getElementById('log-area').innerHTML = ''; initGame(m.p || null, m.o || null, { 1: m.c1, 2: m.c2 }, mode); }));
 }
 function psStartRaid() {
     const id = psEnc(); RAID_UI.raid = id; raidSave();
@@ -592,8 +594,9 @@ function psStartRaid() {
     confirmLeaveGame(() => { closePlay(); document.getElementById('log-area').innerHTML = ''; initRaid(id, RAID_UI.seats.map(x => ({ ...x }))); });
 }
 function psStartTeam() { const two = [...psTeamOn(0), ...psTeamOn(1)].map(i => PS.team[i]);
-    if (two.length === 2) { confirmLeaveGame(() => { closePlay(); document.getElementById('log-area').innerHTML = ''; initGame(two[0].d || null, two[1].d || null, { 1: two[0].c, 2: two[1].c }); }); return; }   // 1 gegen 1
-    confirmLeaveGame(() => { closePlay(); document.getElementById('log-area').innerHTML = ''; initTeam(PS.team.map(x => ({ ...x }))); }); }
+    if (two.length === 2) { cuAsk(two.filter(x => x.c === 'cpu').map(x => x.d && pickDeck(x.d)), () => confirmLeaveGame(() => { closePlay(); document.getElementById('log-area').innerHTML = ''; initGame(two[0].d || null, two[1].d || null, { 1: two[0].c, 2: two[1].c }); })); return; }   // 1 gegen 1
+    const me = PS.team.findIndex(x => x.c === 'human') % 2, many = new Set(PS.team.flatMap((x, i) => x.c === 'human' ? [i % 2] : [])).size !== 1;   // Gegner: das andere Team
+    cuAsk(PS.team.filter((x, i) => x.c !== 'off' && (many || i % 2 !== me)).map(x => x.d && pickDeck(x.d)), () => confirmLeaveGame(() => { closePlay(); document.getElementById('log-area').innerHTML = ''; initTeam(PS.team.map(x => ({ ...x }))); })); }
 
 // ---------------------------------------------------------------- Teams am Gerät (1–5 je Seite, auch ungleich)
 // Plätze in Sitzreihenfolge A, B, A, B (newTeamState, online.js). Der erste Mensch wird Spieler 1 (unten); mehrere Menschen

@@ -7,7 +7,7 @@ function runRuleTests() {
     // Im Browser erzwungene CPU-Stile (Debug-Menü „Tests“) gelten nicht für die Tests – am Ende zurück
     const prevPersona = { 1: AI_PERSONA_FORCE[1], 2: AI_PERSONA_FORCE[2] }; AI_PERSONA_FORCE[1] = AI_PERSONA_FORCE[2] = null;
     const assert = (cond, msg) => { if (!cond) throw new Error(msg); };
-    // RULE_TEST_OPTS (nur bin/ruletests.js, parallel): nums = Testnummern dieses Workers, cardIds = sein Anteil der Karten für #89/#90
+    // RULE_TEST_OPTS (nur bin/ruletests.js, parallel): nums = Testnummern dieses Workers, cardIds = sein Anteil der Karten für #89/#90/#92
     const OPTS = typeof RULE_TEST_OPTS !== 'undefined' ? RULE_TEST_OPTS : null;
     const test = (num, name, fn) => { if (OPTS && OPTS.nums && !OPTS.nums.includes(num)) return; const t0 = Date.now();
         try { fn(); results.push({ num, name, ok: true, msg: 'OK', ms: Date.now() - t0 }); } catch (e) { results.push({ num, name, ok: false, msg: e.message, ms: Date.now() - t0 }); } };
@@ -764,7 +764,7 @@ function runRuleTests() {
     });
     test(92, 'Englisch: alle Texte von Engine und Karten haben eine Übersetzung (I18N_EN)', () => {
         LANG = 'en'; I18N_MISS.clear();
-        try { runCardTests(); simulateOneGame(deck('alliance_mage'), deck('horde_warrior')); } finally { LANG = 'de'; }
+        try { runCardTests(OPTS && OPTS.cardIds); simulateOneGame(deck('alliance_mage'), deck('horde_warrior')); } finally { LANG = 'de'; }
         const miss = [...I18N_MISS].filter(k => /[äöüÄÖÜß]|\b(der|die|das|und|nicht|kein|mit|für|auf|ist|wird|Zug|Karte|Ziel|Wähle|Schaden)\b/.test(k));
         assert(!miss.length, `${miss.length} ohne Übersetzung: ` + miss.slice(0, 6).join(' · '));
     });
@@ -4721,6 +4721,55 @@ function runRuleTests() {
         // Verdeckte Deckreihenfolge ändert die Wahl nicht, der Zustand bleibt beim Probieren unberührt
         const pickOf = rev => { const s = fresh(); s.humans = [1]; if (rev) P(s, 1).deck.reverse(); s.waitTrig = [trig('Ziehen', 111, draw), trig('Abwerfen', 116, discard)]; const d0 = P(s, 1).deck.join(); const o = trigBestOrder(s, 1, s.waitTrig); assert(P(s, 1).deck.join() === d0 && s.waitTrig.length === 2 && !s.chain.length, 'Probe verändert die Partie'); return o.map(t => t.srcName).join(); };
         assert(pickOf(false) === pickOf(false), 'Wahl nicht wiederholbar'); pickOf(true);
+    });
+    test(460, 'Angepasste Karten (customcards.js): Kennung hin und zurück, Original unberührt, nicht in Listen über alle Karten; Kosten, Werte und Schlüsselwörter der Kopie gelten im Spiel, auch nach der Rückkehr auf die Hand', () => {
+        const by = n => Object.values(CARDS).find(c => c.name === n && !c.isToken), ryn = by('Ryn Dreamstrider'), before = JSON.stringify(ryn), n0 = Object.keys(CARDS).length;
+        for (const c of Object.values(CARDS)) if (CU.can(c)) {
+            assert(CU.encode(c.id, {}) === c.id, `${c.name}: unverändert ergibt eine Kopie`);
+            const id = CU.encode(c.id, { cost: c.cost ? c.cost - 1 : 1 }), d = CU.decode(id); assert(d && d.base === c.id && d.p.cost === (c.cost ? c.cost - 1 : 1), `${c.name}: Kennung nicht umkehrbar`);
+        }
+        const id = CU.encode(ryn.id, { cost: 1, atk: 5, hp: 6, elusive: false, ferocity: true, assault: 2 }); assert(CU.make(id), 'nicht gebaut');
+        assert(JSON.stringify(ryn) === before && Object.keys(CARDS).length === n0 && !Object.values(CARDS).some(c => c.cu), 'Original verändert oder Kopie in den Listen');
+        assert(/^Ferocity, Assault 2 \[Activate\]/.test(CARDS[id].text), 'Text: ' + CARDS[id].text); assert(!CU.make(id + 2 ** 49) && !CU.make(CU.BASE + 1), 'ungültige Kennung angenommen');
+        const s = fresh(), p = P(s, 1), c = makeCardInst(id, false, 1); assert(c.id === ryn.id && c.cu === id && c.cost === 1, 'Karte im Spiel'); c.joinedTurn = s.turn; p.allies.push(c);
+        assert(hasFerocity(s, c) && !hasElusive(s, c) && hpOf(s, c) === 6 && atkOf(s, c) === 7, `Werte: ${atkOf(s, c)}/${hpOf(s, c)}`);   // Sturmangriff 2 im eigenen Zug
+        const o = makeCardInst(ryn.id, false, 1); p.allies.push(o); assert(hasElusive(s, o) && !hasFerocity(s, o) && atkOf(s, o) === 2, 'Original im Spiel verändert');
+        assert(deckId(c) === id && cloneState(s).p1.allies.find(x => x.cu).cuKw.ferocity === true, 'Kopie verliert die Anpassung');
+        const st = newGameState(ryn.id && deck('alliance_mage').hero, [...deck('alliance_mage').cards, id], deck('alliance_priest').hero, deck('alliance_priest').cards);
+        assert(st.p1.cu[0] === id && !st.p2.cu, 'Zustand kennt die Kennungen nicht'); assert(CU.inDeck({ cards: [id] }) && !CU.inDeck(deck('alliance_mage')), 'Deck-Prüfung');
+    });
+    test(461, 'Baustein-Karten (cardblocks.js): Text englisch und deutsch, gleiche Wirkung wie die nachgebaute Originalkarte, Dauerwirkung, Auslöser; Kennung gehört zur Beschreibung, fremde Beschreibungen werden bereinigt, keine Endlos-Kombinationen', () => {
+        const cast = (s, id, targets) => assert(act(s, { type: 'PLAY_CARD', handIdx: hand(s, 1, id), ...(targets ? { targets } : {}) }, 1), CARDS[id].name + ' nicht spielbar');
+        const mk = d => { const id = CU.define({ cost: 2, atk: 2, hp: 3, atkType: 'Fire', ...d }); assert(id && CU.make(id), 'nicht gebaut: ' + d.name); return id; };
+        const bolt = mk({ name: 'Testblitz', type: 'Ability', lines: [{ t: 'play', e: [{ e: 'dmg', n: 2, dt: 'Fire', tg: 'any' }] }] });
+        assert(CARDS[bolt].text === CARDS[52].text, 'Text: ' + CARDS[bolt].text); assert(CB.text(CU.def(bolt), true) === 'Dein Held fügt einem Helden oder Verbündeten deiner Wahl 2 Feuerschaden zu.', CB.text(CU.def(bolt), true));
+        for (const id of [52, bolt]) { const s = fresh('alliance_mage'), a = put(s, 2, 214); res(s, 1, 5); cast(s, id, [[a.uid]]); assert(!P(s, 2).allies.length, CARDS[id].name + ' wirkt anders'); }
+        const mage = mk({ name: 'Testmagier', type: 'Ally', types: 'Human', cls: 'Mage', kw: { ferocity: true }, lines: [{ t: 'enter', e: [{ e: 'draw', n: 2 }] }, { t: 'aura', e: [{ e: 'allyAtk', n: 1 }] }, { t: 'died', e: [{ e: 'healHero', n: 3 }] }] });
+        const s = fresh(), o = put(s, 1, 214), h = P(s, 1).hand.length; res(s, 1, 5); P(s, 1).hero.damage = 5; cast(s, mage); const m = P(s, 1).allies.find(x => x.id === mage);
+        assert(m && hasFerocity(s, m) && P(s, 1).hand.length === h + 2, 'Auslöser beim Betreten'); assert(atkOf(s, o) === 3 && atkOf(s, m) === 2, 'Dauerwirkung'); destroy(s, m); process(s); autoResolve(s); assert(P(s, 1).hero.damage === 2 && atkOf(s, o) === 2, 'Auslöser beim Zerstören');
+        const d = CU.def(mage); assert(CU.define(d, mage) === mage && !CU.define({ ...d, atk: 9 }, mage), 'Kennung passt nicht zur Beschreibung');
+        assert(!/[<>"]/.test(CB.clean({ name: '<img src=x onerror="1">Bob', type: 'Ally' }).name) && CB.clean({ name: 'Bob', type: 'Ally', atk: 999, lines: [{ t: 'enter', e: [{ e: 'eval' }] }] }).atk === 30, 'nicht bereinigt');
+        assert(!CB.cleanLine({ t: 'allyEnters', e: [{ e: 'token' }] }, 'Ally') && !CB.cleanLine({ t: 'attacks', e: [{ e: 'ready' }] }, 'Ally') && CB.cleanLine({ t: 'power', act: true, e: [{ e: 'ready' }] }, 'Ally').cost === 1, 'Endlos-Kombination erlaubt');
+        // „Target player“ (CR 402): Spieler wird beim Ausspielen bzw. Auslösen gewählt; gleiche Wirkung wie Innervate, Mental Anguish, Unwelcome Visitor
+        const ab = (name, ...e) => mk({ name, type: 'Ability', lines: [{ t: 'play', e }] }), castP = (id, who) => { const s = fresh(); put(s, 2, 214); res(s, 1, 9); const h = [0, P(s, 1).hand.length, P(s, 2).hand.length], i = hand(s, 1, id); assert(act(s, { type: 'PLAY_CARD', handIdx: i, mode: who }, 1), CARDS[id].name + ' nicht spielbar'); autoResolve(s); return [P(s, 1).hand.length - h[1], P(s, 2).hand.length - h[2], P(s, 2).allies.length].join(); };
+        for (const [orig, id] of [[23, ab('Testanregen', { e: 'draw', n: 3, pl: 'target' })], [4073, ab('Testqual', { e: 'discard', n: 2, pl: 'target' })], [1152, ab('Testgast', { e: 'edict', what: 'ally', pl: 'target' })]]) { assert(CARDS[id].text === CARDS[orig].text, 'Text: ' + CARDS[id].text); for (const who of [1, 2]) assert(castP(id, who) === castP(orig, who), `${CARDS[orig].name}: Spieler ${who} anders als das Original`); }
+        const same = ab('Testtausch', { e: 'discard', n: 1, pl: 'target' }, { e: 'draw', n: 2, pl: 'that' }); assert(castP(same, 2) === '0,1,1' && CARDS[same].text === 'Target player discards a card. That player draws two cards.', 'derselbe Spieler: ' + castP(same, 2));
+        assert(!('pl' in CB.cleanLine({ t: 'play', e: [{ e: 'draw', n: 1, pl: 'you' }] }, 'Ability').e[0]), 'Vorgabe ändert die Kennung älterer Karten'); assert(CB.cleanLines([{ t: 'play', e: [{ e: 'draw', pl: 'target' }] }, { t: 'play', e: [{ e: 'discard', pl: 'target' }] }], 'Ability')[1].e[0].pl === undefined, 'zwei Spieler-Ziele');
+        // Geänderte Originalkarte (re): behält Namen, Volk, Klasse und Unique, zählt beim Kopien-Limit mit dem Original; falscher Kartentyp wird abgelehnt
+        const uq = Object.values(CARDS).find(c => c.type === 'Ally' && c.unique && !c.isToken && c.text), rb = mk({ name: 'egal', re: uq.id, idt: true, type: 'Ally', lines: [{ t: 'enter', e: [{ e: 'draw', n: 5 }] }] });
+        assert(CARDS[rb].name === uq.name && CARDS[rb].unique && CARDS[rb].race === uq.race && baseCardId(rb) === uq.id && !CU.isNew(rb) && CU.isNew(mage) && /draw five cards/.test(CARDS[rb].text), 'geänderte Originalkarte'); assert(!CU.define({ name: 'x', re: 23, type: 'Ally' }), 'falscher Kartentyp');
+        // Zweiter Satz Bausteine: Anlegen mit Schaden am Zugbeginn, Eins von beiden, „darfst du“, weitere Kosten, Voraussetzung, Unterbrechen
+        const bl = d => { const x = CB.clean({ name: 'Text', type: 'Ability', ...d }); return [CB.text(x), CB.text(x, true)]; }, is = (d, en, de) => { const t = bl(d); assert(t[0] === en && t[1] === de, t.join(' / ')); };
+        is({ lines: [{ t: 'attach', e: [{ e: 'attach', tg: 'any', n: 4, dt: 'Fire' }] }, { t: 'turnStart', e: [{ e: 'dmg', n: 1, dt: 'Fire', tg: 'attached' }] }] }, CARDS[53].text.replace(/\s+/g, ' '), 'Lege dies an einen Helden oder Verbündeten deiner Wahl an, und dein Held fügt ihm 4 Feuerschaden zu. **Andauernd:** Am Beginn deines Zuges fügt dein Held dem Charakter, an den dies angelegt ist, 1 Feuerschaden zu.');
+        is({ type: 'Ally', lines: [{ t: 'req', e: [{ e: 'req', rq: 'rTauren' }] }, { t: 'enter', may: true, e: [{ e: 'discard', n: 1, pl: 'you' }, { e: 'draw', n: 2 }] }] }, 'Tauren Hero Required When this ally enters play, you may discard a card. If you do, draw two cards.', '**Tauren-Held erforderlich** Wenn dieser Verbündete das Spiel betritt, kannst du eine Karte abwerfen. Falls du dies tust, ziehe zwei Karten.');
+        is({ type: 'Ally', lines: [{ t: 'power', w: 'once', cost: 1, x: 'sacAlly', e: [{ e: 'atk', n: 2, tg: 'self' }] }] }, 'Once per turn: (1), Destroy another ally you control >>> This ally has +2 ATK this turn.', 'Einmal pro Zug: (1), zerstöre einen anderen Verbündeten, den du kontrollierst >>> Dieser Verbündete hat in diesem Zug +2 ANG.');
+        const fb = mk({ name: 'Testfeuerball', type: 'Ability', lines: [{ t: 'attach', e: [{ e: 'attach', tg: 'any', n: 2, dt: 'Fire' }] }, { t: 'aura', e: [{ e: 'atBoth', n: -1 }] }] });
+        { const s = fresh('alliance_mage'), a = put(s, 2, 1193); res(s, 1, 5); const v = atkOf(s, a); cast(s, fb, [[a.uid]]); assert(a.damage === 2 && atkOf(s, a) === v - 1 && P(s, 1).ongoing.some(c => c.id === fb && c.attachedTo === a.uid), 'Anlegen: ' + a.damage + '/' + atkOf(s, a)); }
+        const c1 = mk({ name: 'Testwahl', type: 'Ability', lines: [{ t: 'choose', e: [{ e: 'draw', n: 2 }, { e: 'destroy', tg: 'ally' }] }] });
+        assert(CARDS[c1].text === 'Choose one: Draw two cards; or destroy target ally.', CARDS[c1].text); for (const m of [0, 1]) { const s = fresh(), a = put(s, 2, 192); res(s, 1, 5); const h = P(s, 1).hand.length, i = hand(s, 1, c1); assert(act(s, { type: 'PLAY_CARD', handIdx: i, mode: m, ...(m ? { targets: [[a.uid]] } : {}) }, 1), 'Wahl nicht spielbar'); autoResolve(s); assert(m ? !P(s, 2).allies.length : P(s, 1).hand.length === h + 2 && P(s, 2).allies.length === 1, 'Eins von beiden ' + m); }
+        assert(CB.clean({ name: 'Halt', type: 'Ability', lines: [{ t: 'play', e: [{ e: 'interrupt' }] }] }).instant && !CB.cleanLines([{ t: 'aura', e: [{ e: 'atBoth', n: 2 }] }], 'Ability').length, 'Unterbrechen nur sofort, Träger-Wirkung nur mit Anlegen');
+        assert(CB.cleanLine({ t: 'power', x: 'hero', e: [{ e: 'draw', n: 1 }] }, 'Weapon').cost === 0, 'Kosten verändert');
+        const pk = CU.pack({ cards: [mage, 17] }); assert(pk.defs[mage] && Object.keys(CARDS).every(k => +k < CU.BASE || !(+k)), 'Deck ohne Beschreibung');
     });
     // ---------------------------------------------------------------- Naxxramas (raid_naxx.js)
     // Raid mit n Raidern (Spieler 1, 3, 4 …; Boss Spieler 2) in Quarter q0 beim Boss id, nach der Starthand (Boss am Zug, Aktionsphase)

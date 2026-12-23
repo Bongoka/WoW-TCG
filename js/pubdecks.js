@@ -279,6 +279,7 @@ function pubCheck(extraErr) {
     return errs.length === 0;
 }
 function pubOpen() {
+    if (currentDeckBuilder.cards.some(CU.is) || currentDeckBuilder.side.some(CU.is)) { dbFlash(tr('Decks mit angepassten Karten lassen sich nicht veröffentlichen.')); return; }
     const m = pubModal(), hero = dbHero(), own = pubOwnOf(currentDeckBuilder.id), pd = own && PUB.list && PUB.list.find(d => d.pid === own[0]);
     delete m.dataset.busy; delete m.dataset.sure;
     const cur = (currentDeckBuilder.name || '').trim(), sugg = hero ? pubSuggestName(hero.id, currentDeckBuilder.cards) : '';

@@ -79,7 +79,7 @@ function mendList0(s, c) {
     if (NO_ASSAULT_MEND.length && NO_ASSAULT_MEND.some(f => f(s, c))) return [];
     const out = [];
     if (!c || !active(s, c)) return out;
-    const d = CARDS[c.id]; if (d && d.mend) out.push(d.mend);
+    const d = cdOf(c); if (d && d.mend) out.push(d.mend);
     const f = FX[c.id]; if (f && f.mendN) { const n = f.mendN(s, c); if (n > 0) out.push(n); }
     for (const e of auraSrcs(s)) { const g = FX[e.fx || e.c.id].aura.mend; if (!g) continue; const r = g(s, e.c, e.pid, c); if (Array.isArray(r)) out.push(...r.filter(n => n > 0)); else if (r > 0) out.push(r); }
     tms(s, c, 'mend').forEach(m => out.push(m.v));
@@ -111,7 +111,7 @@ function assaultOf(s, c) {
 function assaultOf0(s, c) {
     if (NO_ASSAULT_MEND.length && NO_ASSAULT_MEND.some(f => f(s, c))) return 0;
     if (!c || !active(s, c)) return 0;
-    let n = (CARDS[c.id] && CARDS[c.id].assault) || 0;
+    let n = (CARDS[c.id] && cdOf(c).assault) || 0;
     if (c.cookie19) for (const id of c.cookie19) n += (CARDS[id] && CARDS[id].assault) || 0;
     if (c.hes11 && hesrianaOk(s, c)) n += (CARDS[c.hes11.id] && CARDS[c.hes11.id].assault) || 0;   // Hesriana (Set honor)   // "Captain" Cookie (Set dungeon treasure)
     const f = FX[c.id]; if (f && f.assaultN) n += f.assaultN(s, c) || 0;
@@ -693,7 +693,7 @@ FX[11170] = {};
 NO_POWERS.push((s, c) => { if (c.id === 11170 || !allPl(s).some(p => p.allies.some(a => a.id === 11170))) return false; const pid = ctrlOf(s, c); if (!pid) return false; const isW = (c.type === 'Hero' ? hasHeroClass(c, 'Warrior') : isClassAlly(c, 'Warrior')) || (c.allowedClasses || []).includes('Warrior'); return isW && foe(s, pid).allies.some(a => a.id === 11170 && !polymorphed(s, a)); });
 FX[11171] = { aura: { assault: (s, src, sp, c) => isGhoul(c) && ctrlOf(s, c) === sp ? 2 : 0 } };
 FX[11172] = attackIfOutnumbered;
-FX[11175] = { aura: { assault: (s, src, sp, c) => isAllyLike(c) && !c.isTotem && ctrlOf(s, c) === sp ? (CARDS[c.id].atk || 0) : 0 } };
+FX[11175] = { aura: { assault: (s, src, sp, c) => isAllyLike(c) && !c.isTotem && ctrlOf(s, c) === sp ? (cdOf(c).atk || 0) : 0 } };
 FX[11176] = attackIfOutnumbered;
 FX[11177] = fxMix(mountFx(11177, 'go'), { k: { go: (s, a) => mayPick(s, a.pid, tr('Great Kodo: Ziel-Karte erschöpfen?'), 'Great Kodo', targetCands(s, a.pid, { char: true, ability: true, equipment: true }).filter(u => !findCharacter(s, u).exhausted), 'E:optExhaust', a) } });
 FX[11178] = { on: { healed: (s, c, d, pid) => { if (d.healer === c.uid && d.amt > 0) trig(s, { id: 11178, k: 'go', a: { pid } }); } },

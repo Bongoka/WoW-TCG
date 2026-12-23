@@ -595,12 +595,12 @@ EK.nxShadows = (s) => { mayPick(s, s.raid.boss, tr("Kel'Thuzad: Welchen Ally üb
 EK.nxTake = (s, a, v) => { const c = v && findCharacter(s, v); if (c) changeControl(s, c, s.raid.boss); };
 const NX_ZONE = { deck: () => tr('Deck'), graveyard: () => tr('Friedhof'), hand: () => tr('Hand'), removed: () => tr('aus dem Spiel entfernte Karten') };
 const nxZoneAllies = (s, pid, z) => { const p = getPlayer(s, pid); return z === 'deck' ? p.deck.map((id, i) => ({ i, id })).filter(x => isAllyCard(CARDS[x.id])) : p[z].map((c, i) => ({ i, id: c.id, c })).filter(x => x.c && isAllyCard(x.c) && !x.c.isToken); };
-const nxBest = (s, pid, z) => Math.max(-1, ...nxZoneAllies(s, pid, z).map(x => 2 + (CARDS[x.id].cost || 0)));
+const nxBest = (s, pid, z) => Math.max(-1, ...nxZoneAllies(s, pid, z).map(x => 2 + (cdOf(x).cost || 0)));
 EK.nxSearch = (s, a) => { const z = a.zones[0]; if (!z) return; s._hidden = true;
     ask(s, { pid: s.raid.boss, prompt: tr`Kel'Thuzad: Wen durchsuchen (${NX_ZONE[z]()})?`, src: "Kel'Thuzad", opts: [...nxRaiderOpts(s, i => nxBest(s, i, z)), { label: tr('Keinen'), v: 0, ai: 0 }], k: 'E:nxSearchIn', a: { z }, auto: false });
     q(s, { op: 'call', k: 'E:nxSearch', a: { zones: a.zones.slice(1) } }); };             // danach die nächste Zone
 EK.nxSearchIn = (s, a, v) => { if (!v) return; const l = nxZoneAllies(s, v, a.z), seen = new Set(); 
-    const opts = l.filter(x => !seen.has(x.id) && seen.add(x.id)).map(x => ({ label: CARDS[x.id].name, v: x.id, card: x.id, ai: 2 + (CARDS[x.id].cost || 0) }));
+    const opts = l.filter(x => !seen.has(x.id) && seen.add(x.id)).map(x => ({ label: CARDS[x.id].name, v: x.id, card: x.id, ai: 2 + (cdOf(x).cost || 0) }));
     ask(s, { pid: s.raid.boss, prompt: tr`Kel'Thuzad: Welcher Ally kommt unter deiner Kontrolle ins Spiel?`, src: "Kel'Thuzad", show: l.map(x => x.id), opts: [...opts, { label: tr('Keinen'), v: 0, ai: 0 }], k: 'E:nxSearchDo', a: { z: a.z, pid: v }, auto: false }); };
 EK.nxSearchDo = (s, a, v) => { const p = getPlayer(s, a.pid); let c = null;
     if (v) { if (a.z === 'deck') { const i = p.deck.indexOf(v); if (i >= 0) { p.deck.splice(i, 1); c = makeCardInst(v, false, p.deckOwner || p.id); } } else { const i = p[a.z].findIndex(x => x.id === v); if (i >= 0) c = p[a.z].splice(i, 1)[0]; } }

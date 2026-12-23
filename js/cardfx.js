@@ -97,7 +97,7 @@ EK.lookPick = (s, a) => {
     p.looking = ids;
     const costOk = c => (a.minCost === undefined || (c.cost || 0) >= a.minCost) && (a.maxCost === undefined || (c.cost || 0) <= a.maxCost);
     const ok = ids.map((id, i) => ({ id, i })).filter(x => costOk(CARDS[x.id]) && (!a.pred || (PRED[a.pred] && PRED[a.pred](CARDS[x.id], a))) && (!a.type || (a.type === 'Equipment' ? ['Weapon', 'Armor', 'Item'].includes(CARDS[x.id].type) : CARDS[x.id].type === a.type)));
-    const opts = ok.map(x => ({ label: CARDS[x.id].name, v: x.i, card: x.id, ai: (CARDS[x.id].cost || 0) + 1 }));
+    const opts = ok.map(x => ({ label: CARDS[x.id].name, v: x.i, card: x.id, ai: (cdOf(x).cost || 0) + 1 }));
     // Anzeige (nur echte Partie, ui.js lookFx): alle angesehenen Karten, unpassende ausgegraut. Wählt der Mensch zwischen mehreren,
     // kommt das Ereignis jetzt (danach das Auswahlfenster mit allen Karten), sonst erst in lookPickDo mit der genommenen Karte.
     const chooser = a.chooser || a.pid, seen = a.reveal || (!s.online && (isHuman(s, a.pid) || isHuman(s, chooser)));   // nur angesehen: online nicht an den Gegner schicken

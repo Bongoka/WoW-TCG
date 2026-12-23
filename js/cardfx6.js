@@ -801,7 +801,7 @@ FX[4303] = { reward: (s, pid) => { const p = me(s, pid); const n = Math.min(4, p
             const cands = a.ids.map((id, i) => ({ id, i })).filter(x => isK(x.id)); const rest = { ...a, kinds: a.kinds.slice(1) };
             if (!cands.length) { q(s, { op: 'call', k: '4303:pick', a: rest }); return; }
             if (cands.length === 1) { FX[4303].k.take(s, rest, cands[0].i); return; }
-            ask(s, { pid: a.pid, prompt: tr`The Formation of Felbane: Welche Karte (${kind}) auf die Hand?`, src: 'The Formation of Felbane', opts: cands.map(x => ({ label: CARDS[x.id].name, v: x.i, card: x.id, ai: CARDS[x.id].cost || 0 })), k: '4303:take', a: rest }); },
+            ask(s, { pid: a.pid, prompt: tr`The Formation of Felbane: Welche Karte (${kind}) auf die Hand?`, src: 'The Formation of Felbane', opts: cands.map(x => ({ label: CARDS[x.id].name, v: x.i, card: x.id, ai: cdOf(x).cost || 0 })), k: '4303:take', a: rest }); },
         take: (s, a, i) => { const id = a.ids[i]; const ids = a.ids.filter((_, j) => j !== i); me(s, a.pid).hand.push(makeCardInst(id, false, a.pid)); L(s, tr`${me(s, a.pid).hero.name} nimmt ${CARDS[id].name} auf die Hand.`); q(s, { op: 'call', k: '4303:pick', a: { ...a, ids } }); } } };
 FX[4305] = { questCond: (s, pid) => playedThisTurn(s, pid, c => c.type === 'Ally') ? null : tr('Du musst diesen Zug einen Ally gespielt haben'), reward: Qd(1) };
 FX[4306] = { reward: (s, pid) => { const p = me(s, pid); if (!p.graveyard.length || gyLocked(s, pid)) return; fromGyToHand(s, p.graveyard[Math.floor(Math.random() * p.graveyard.length)].uid); } };

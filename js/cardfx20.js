@@ -543,7 +543,7 @@ FX[19030] = { aura: { kw: (s, src, sp, c, k) => k === 'protector' && heroIs20(s,
 // Brutal Bear Form: "Ongoing: Your hero has Protector. <p> Allies you control have Assault 1."
 FX[19031] = { aura: { kw: (s, src, sp, c, k) => k === 'protector' && heroIs20(s, sp, c), assault: (s, src, sp, c) => isAllyLike(c) && ctrlOf(s, c) === sp ? 1 : 0 } };
 // Unleash Elements: "Put a copy of each token ally you control into play." (Kopie = gleiche Werte wie beim Erzeugen, CR 404.2)
-FX[19086] = { resolve: (s, it) => ownAllies20(s, it.pl, c => !!c.isToken).forEach(c => makeToken(s, c.id, it.pl, c.b && CARDS[c.id] && (c.b.atk !== CARDS[c.id].atk || c.b.hp !== CARDS[c.id].hp) ? { atk: c.b.atk, hp: c.b.hp, b: { atk: c.b.atk, hp: c.b.hp } } : {})) };
+FX[19086] = { resolve: (s, it) => ownAllies20(s, it.pl, c => !!c.isToken).forEach(c => makeToken(s, c.id, it.pl, c.b && CARDS[c.id] && (c.b.atk !== cdOf(c).atk || c.b.hp !== cdOf(c).hp) ? { atk: c.b.atk, hp: c.b.hp, b: { atk: c.b.atk, hp: c.b.hp } } : {})) };
 // Shadow Dance: "Your hero has Assault 2 and Stealth this turn. <p> Ongoing: When you play a [Rogue] ability, your hero has Assault 2 and Stealth this turn."
 const dance20 = (s, pid) => { const h = heroOf(s, pid); addTM(h, { k: 'assault', v: 2, turn: s.turn }); addTM(h, { k: 'stealth', turn: s.turn }); };
 FX[19076] = { resolve: (s, it) => dance20(s, it.pl),

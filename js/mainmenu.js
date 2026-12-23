@@ -20,6 +20,7 @@ function mmBuild() {
                     <button class="mm-btn mm-primary" data-a="quick"><span>${tr('Spielen')}</span></button>
                     <button class="mm-btn mm-rl" data-a="roguelike"><span>${tr('Roguelike')}</span></button>
                     <div class="mm-sep"></div>
+                    <button class="mm-btn" data-a="forge"><span>${tr('Kartenschmiede')}</span></button>
                     <button class="mm-btn" data-a="learn"><span>${tr('Regeln lernen')}</span></button>
                     <button class="mm-btn mm-faq" data-a="faq"><span>FAQ</span></button>
                 </nav>
@@ -116,6 +117,7 @@ function mmAction(btn, a, e) {
         faq: () => clOpenFaq(),
         news: () => mmOpenNews(),
         roguelike: () => { mmHide(); loadFeature('roguelike').then(() => RL.openClassSelect()).catch(e => { console.error(e); openMainMenu(); }); },   // roguelike*.js erst jetzt (main.js loadFeature)
+        forge: () => loadFeature('forge').then(() => openForge()).catch(e => console.error(e)),       // cardforge*.js erst jetzt
         decks: () => openDeckOverview(),
         booster: () => { MM.el.querySelector('.mm-boosters').classList.add('burst'); setTimeout(() => { MM.el.querySelector('.mm-boosters').classList.remove('burst'); bModal().style.display = "flex"; boosterPicker(); }, 260); },
     }[a];
@@ -137,7 +139,7 @@ function mmCloseOptions() {
 const NEWS_KEY = 'wow_tcg_news_seen';
 // Datum des neuesten Highlights (CHANGELOG.top[0][0]) für den Punkt am Neuigkeiten-Knopf – changelog.js lädt erst beim Klick.
 // Muss zu js/changelog.js passen (bin/ruletests.js prüft das)
-const NEWS_LAST = '2026-12-22';
+const NEWS_LAST = '2026-12-23';
 // Rechtlicher Hinweis (Tab „Rechtliches“): bewusst nur Englisch (Wunsch des Nutzers). Markenzeilen nach den
 // Blizzard Trademark Usage Guidelines (blizzard.com/legal/38fd0408-8431-469a-99bc-2cd9eb9462c8).
 const LEGAL_NOTICE = [

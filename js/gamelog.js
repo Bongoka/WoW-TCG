@@ -56,7 +56,7 @@ function wowPing(data) {
 }
 function dlModeName(s) { return s.raid ? 'Raid' : s.rl ? 'Roguelike' : s.online ? 'Online' : s.hotseat ? 'Hotseat' : !(s.humans || []).length ? 'CPU vs CPU' : 'gegen CPU'; }
 function dlPing(s) {
-    if (!s.real || s.online && s.spectate) return;
+    if (!s.real || s.online && s.spectate || allPl(s).some(p => p.cu)) return;            // Partien mit angepassten Karten zählen nicht
     const mode = dlModeName(s);
     try { wowPing({ kind: 'game', mode, heroes: allPl(s).map(p => p.hero.name + ((s.humans || []).includes(p.id) ? ' (Mensch)' : '')), lang: typeof LANG !== 'undefined' ? LANG : '' }); } catch (e) {}
 }
@@ -80,7 +80,7 @@ function dlUpload(g, bug) {
 const PING_DECKS = {};   // je Deck höchstens alle 10 Minuten melden (Speichern passiert oft)
 function deckPing(deck) {
     try {
-        if (!deck || Date.now() - (PING_DECKS[deck.id] || 0) < 600000) return;
+        if (!deck || CU.inDeck(deck) || Date.now() - (PING_DECKS[deck.id] || 0) < 600000) return;
         PING_DECKS[deck.id] = Date.now();
         const n = {}; deck.cards.forEach(id => n[id] = (n[id] || 0) + 1);
         const cards = Object.keys(n).map(id => `${n[id]}x ${(CARDS[id] || {}).name || id}`).sort((a, b) => a.slice(a.indexOf(' ')).localeCompare(b.slice(b.indexOf(' '))));

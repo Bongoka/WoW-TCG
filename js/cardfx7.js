@@ -82,7 +82,7 @@ FX[5029] = { powers: [flipPow(tr('3 Natur an gegnerisches Ziel, der Gegner antwo
         hit: (s, a, v) => { if (v) heroDmg(s, a.opp, v, 3, 'Nature', { ability: false }); } } };
 FX[5030] = { powers: [flipPow(tr('Kampfschaden an und von gegnerischem Ally verdoppeln'), 1, { slots: slotAlly(tr('Gegnerischer Ally'), true, { side: 'enemy' }),
     resolve: (s, it) => { const t = T(it)[0]; if (t) addPE(s, it.pl, { k: 'dmgMod', mod: 'lelora', uid: t }); } })] };
-FX[5031] = { powers: [flipPow(tr('Ally mit Protector zerstören'), 2, { myTurn: true, slots: slotAlly(tr('Ally mit Protector'), true, { filter: c => c.protector || CARDS[c.id].protector }),
+FX[5031] = { powers: [flipPow(tr('Ally mit Protector zerstören'), 2, { myTurn: true, slots: slotAlly(tr('Ally mit Protector'), true, { filter: c => c.protector || cdOf(c).protector }),
     resolve: (s, it) => { const t = T1(s, it); if (t && hasProtector(s, t)) destroy(s, t); } })] };
 FX[5032] = { powers: [flipPow(tr('Fähigkeit aus gegnerischem Friedhof spielbar'), 3, { slots: (s, pid) => [{ label: tr('Fähigkeit im gegnerischen Friedhof'), cands: foe(s, pid).graveyard.filter(c => c.type === 'Ability').map(c => c.uid), harm: false }],
     resolve: (s, it) => { const u = T(it)[0]; if (u) addPE(s, it.pl, { k: 'gyPlayUid', uid: u }); } })] };
@@ -489,7 +489,7 @@ FX[5233] = { powers: [{ key: 'silverhand', label: tr('Kampfschaden des angreifen
 FX[5234] = { powers: [{ key: 'wizardry', label: tr('Fähigkeit abwerfen: Ziel-Ally zerstören'), cost: 1, act: true, slots: slotAlly(tr('Ziel-Ally'), true), canUse: (s, pid) => me(s, pid).hand.some(c => c.type === 'Ability') || tr('Keine Fähigkeit auf der Hand'),
     payExtra: (s, it) => mustPick(s, it.pl, tr('Blade of Wizardry: Welche Fähigkeit abwerfen?'), 'Blade of Wizardry', me(s, it.pl).hand.filter(c => c.type === 'Ability').map(c => c.uid), '5234:pay', {}, () => 0),
     resolve: (s, it) => { const t = T1(s, it); if (t) destroy(s, t); } }], k: { pay: (s, a, v) => { EK.discardDo(s, {}, v); finishPrep(s); } } };
-FX[5235] = { powers: [{ key: 'bloodskull', label: tr('Zerstören: Ally mit Protector zerstören'), cost: 1, selfCost: selfDestroyThen, slots: slotAlly(tr('Ally mit Protector'), true, { filter: c => c.protector || CARDS[c.id].protector }), resolve: (s, it) => { const t = T1(s, it); if (t) destroy(s, t); } }] };
+FX[5235] = { powers: [{ key: 'bloodskull', label: tr('Zerstören: Ally mit Protector zerstören'), cost: 1, selfCost: selfDestroyThen, slots: slotAlly(tr('Ally mit Protector'), true, { filter: c => c.protector || cdOf(c).protector }), resolve: (s, it) => { const t = T1(s, it); if (t) destroy(s, t); } }] };
 FX[5236] = { on: { died: (s, c, d, pid) => { if (d.snap.wasCtrl && d.snap.wasCtrl !== pid && isAllyCard(CARDS[d.snap.id])) trig(s, { k: 'mayPayDraw', a: { pid, cost: 1, src: 'Essence Gatherer' } }); } } };
 FX[5239] = { on: { cardPlayed: (s, c, d, pid) => { if (d.pid === pid && (d.card.type === 'Armor' || d.card.type === 'Weapon')) trig(s, { id: 5239, k: 'go', a: { pid, uid: c.uid } }); } }, k: { go: (s, a) => { readyCard(s, findCharacter(s, a.uid)); readyCard(s, heroOf(s, a.pid)); } } };
 FX[5240] = { powers: [{ key: 'shadowstaff', label: tr('Zerstören: Gegner gibt dir einen Ally'), cost: 2, selfCost: selfDestroyThen,
@@ -526,7 +526,7 @@ FX[5253] = { reward: (s, pid) => FX[5253].k.go(s, { pid }), k: { go: (s, a) => {
             if (deckRevealed(s, pid, ids, "Kim'jael Indeed!", { k: '5253:go', a })) return; }
         const names = new Set([p.hero, ...p.allies, ...p.hero.weapons, ...p.hero.armors, ...(p.ongoing || [])].map(c => c.name)); const ok = ids.map((id, i) => ({ id, i })).filter(x => names.has(CARDS[x.id].name));
         if (!ok.length) { putBottom(s, pid, ids); return; } p.looking = ids;
-        ask(s, { pid, prompt: tr("Kim'jael Indeed!: Welche Karte auf die Hand?"), src: "Kim'jael Indeed!", opts: ok.map(x => ({ label: CARDS[x.id].name, v: x.i, card: x.id, ai: CARDS[x.id].cost || 0 })), k: 'E:lookPickDo', a: { pid, reveal: true } }); } } };
+        ask(s, { pid, prompt: tr("Kim'jael Indeed!: Welche Karte auf die Hand?"), src: "Kim'jael Indeed!", opts: ok.map(x => ({ label: CARDS[x.id].name, v: x.i, card: x.id, ai: cdOf(x).cost || 0 })), k: 'E:lookPickDo', a: { pid, reveal: true } }); } } };
 FX[5254] = { questCond: (s, pid) => alliesOf(me(s, pid)).some(a => (a.cost || 0) >= 5) ? null : tr('Braucht einen Ally mit Kosten 5 oder mehr'), reward: Qd(3) };
 FX[5255] = { reward: (s, pid) => { const n = Math.floor(me(s, pid).resources.length / 5); if (n) drawCards(s, me(s, pid), n); } };
 FX[5256] = { questCond: (s, pid) => s.activePlayer === pid ? null : tr('Nur in deinem Zug'), reward: (s, pid) => makeToken(s, 9605, pid) };

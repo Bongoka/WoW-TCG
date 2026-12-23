@@ -508,7 +508,7 @@ FX[14099] = { enterTrig: (s, c, pid) => trig(s, { id: 14099, k: 'go', a: { pid, 
 FX[14100] = { slots: slotChar(tr('Ziel'), true), resolve: (s, it) => { const t = T1(s, it); if (t) heroDmg(s, it.pl, t.uid, 3 + 3 * equipInParty16(s, t).length, 'Nature'); } };
 // Spiritual Return: "Put target [Fire], [Frost], or [Nature] ally from your graveyard into play if its cost is less than or equal to the number of resources you control. That ally enters play with damage equal to its [Health] -1."
 FX[14101] = { slots: (s, pid) => [{ label: tr('Feuer-, Frost- oder Natur-Ally im Friedhof'), cands: gyCands(s, pid, c => isAllyCard(CARDS[c.id]) && ['Fire', 'Frost', 'Nature'].includes(CARDS[c.id].atkType)), harm: false, ai: u => gyCard(s, u).c.cost || 0 }],
-    resolve: (s, it) => { const l = gyCard(s, T(it)[0]); if (!l || (l.c.cost || 0) > me(s, it.pl).resources.length) return; const uid = l.c.uid, hp = Math.max(1, CARDS[l.c.id].hp || 1); fromGyToPlay(s, uid, it.pl, { damage: hp - 1 }); } };
+    resolve: (s, it) => { const l = gyCard(s, T(it)[0]); if (!l || (l.c.cost || 0) > me(s, it.pl).resources.length) return; const uid = l.c.uid, hp = Math.max(1, cdOf(l.c).hp || 1); fromGyToPlay(s, uid, it.pl, { damage: hp - 1 }); } };
 // Thunderstrike Weapon: "Attach to target equipment you control. Ongoing: When attached equipment exhausts, you may pay (1). If you do, your hero deals 1 nature damage to target hero or ally."
 FX[14102] = { slots: (s, pid) => [{ label: tr('Eigene Ausrüstung'), cands: targetCands(s, pid, { equipment: true, side: 'friendly' }), harm: false }], resolve: attachTo16,
     on: { exhausted: (s, c, d, pid) => { if (c.attachedTo && d.uid === c.attachedTo) trig(s, { id: 14102, k: 'go', a: { pid } }); } },

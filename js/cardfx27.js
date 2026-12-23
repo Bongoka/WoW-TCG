@@ -225,7 +225,7 @@ FX[26028] = { on: onStart27(26028), k: { sot: (s, a) => foePids(s, a.pid).filter
 // Nether Vision: oberste fünf ansehen, einen Ally aufdecken und auf die Hand, Rest unter das Deck
 FX[26029] = { resolve: (s, it) => { const p = me(s, it.pl), n = Math.min(5, p.deck.length); if (!n) return; const ids = p.deck.splice(p.deck.length - n, n).reverse(); s._hidden = true;
         const ok = ids.map((id, i) => ({ id, i })).filter(x => isAllyCard(CARDS[x.id])); if (!ok.length) { putBottom(s, it.pl, ids); return; }
-        ask(s, { pid: it.pl, prompt: tr('Nether Vision: Ally aufdecken und auf die Hand nehmen'), src: 'Nether Vision', opts: ok.map(x => ({ label: CARDS[x.id].name, v: x.i + 1, card: x.id, ai: CARDS[x.id].cost || 0 })), k: '26029:do', a: { pid: it.pl, ids } }); },
+        ask(s, { pid: it.pl, prompt: tr('Nether Vision: Ally aufdecken und auf die Hand nehmen'), src: 'Nether Vision', opts: ok.map(x => ({ label: CARDS[x.id].name, v: x.i + 1, card: x.id, ai: cdOf(x).cost || 0 })), k: '26029:do', a: { pid: it.pl, ids } }); },
     k: { do: (s, a, v) => { const ids = [...a.ids]; const id = ids.splice((v || 1) - 1, 1)[0]; L(s, tr`👁 Nether Vision: ${CARDS[id].name}`, '', a.pid); fxReveal(s, a.pid, id, 'Nether Vision');
             if (deckRevealed(s, a.pid, [id], 'Nether Vision', { k: '26029:put', a: { pid: a.pid, rest: ids } })) return; FX[26029].k.put(s, { pid: a.pid, rest: ids, ids: [id] }); },   // aufgedeckt: Warp
         put: (s, a) => { a.ids.forEach(id => me(s, a.pid).hand.push(makeCardInst(id, false, a.pid))); putBottom(s, a.pid, a.rest); } } };

@@ -280,7 +280,7 @@ FX[22010] = { slots: (s, pid) => [{ label: tr('Bis zu zwei Allies'), cands: targ
 // Ferocious Cat Form: dein Held hat Assault 1 je eigenem Monster-Helden und -Ally
 FX[22011] = { aura: { assault: (s, src, sp, c) => c.uid === heroOf(s, sp).uid ? ownMonsters22(s, sp).length : 0 } };
 // Malfurion's Gift: Ally (Kosten ≤ eigene Ressourcen) aus dem Friedhof ins Spiel und daran anhängen; +2/+2; verlässt die Fähigkeit das Spiel → angehängten Ally zerstören
-FX[22012] = { slots: (s, pid) => [{ label: tr('Ally im eigenen Friedhof'), cands: gyCands(s, pid, c => isAllyCard(CARDS[c.id]) && (CARDS[c.id].cost || 0) <= resCount22(s, pid)), harm: false, ai: u => ((gyCard(s, u) || {}).c || {}).cost || 0 }],
+FX[22012] = { slots: (s, pid) => [{ label: tr('Ally im eigenen Friedhof'), cands: gyCands(s, pid, c => isAllyCard(CARDS[c.id]) && (cdOf(c).cost || 0) <= resCount22(s, pid)), harm: false, ai: u => ((gyCard(s, u) || {}).c || {}).cost || 0 }],
     resolve: (s, it) => { const u = T(it)[0]; if (!u || !gyCard(s, u) || (CARDS[gyCard(s, u).c.id].cost || 0) > resCount22(s, it.pl)) return; fromGyToPlay(s, u, it.pl); const c = findCharacter(s, u); if (c && isAllyLike(c)) it.attachTo = c.uid; },
     aura: attachAura(2, 2), leave: (s, snap) => { if (snap.attachedTo) pushTrig(s, snap.wasCtrl, 22012, [{ op: 'trig', id: 22012, k: 'gone', a: { t: snap.attachedTo } }]); },
     k: { gone: (s, a) => { const t = findCharacter(s, a.t); if (t) destroy(s, t); } } };
@@ -581,7 +581,7 @@ FX[22122] = { on: { entersPlay: (s, c, d, pid) => { if (d.pid !== pid) return; c
 // Tristani the Sunblade: Stealth (Daten); Kampfschaden an gegnerischem Helden → zufällige Handkarte aufdecken; Nahkampf in Höhe ihrer Kosten, außer der Controller wirft sie ab
 FX[22123] = { on: { dmg: (s, c, d, pid) => { if (d.src === c.uid && d.combat && foeHeroHit22(s, pid, d)) trig(s, { id: 22123, k: 'go', a: { pid, uid: c.uid, opp: d.tpid } }); } },
     k: { go: (s, a) => { const o = me(s, a.opp); if (!o || !o.hand.length) return; const c = o.hand[Math.floor(Math.random() * o.hand.length)]; L(s, tr`👁 ${o.hero.name} deckt auf: ${c.name}`, '', a.pid); fxReveal(s, a.opp, c.id, 'Tristani the Sunblade');
-            const n = CARDS[c.id].cost || 0; ask(s, { pid: a.opp, prompt: tr`Tristani: ${c.name} abwerfen oder ${n} Nahkampfschaden nehmen?`, src: 'Tristani the Sunblade', opts: [{ label: tr`${c.name} abwerfen`, v: 1, ai: n - cardHandValue(s, o, c) }, { label: tr`${n} Schaden nehmen`, v: 0, ai: 0 }], k: '22123:do', a: { ...a, card: c.uid, n } }); },
+            const n = cdOf(c).cost || 0; ask(s, { pid: a.opp, prompt: tr`Tristani: ${c.name} abwerfen oder ${n} Nahkampfschaden nehmen?`, src: 'Tristani the Sunblade', opts: [{ label: tr`${c.name} abwerfen`, v: 1, ai: n - cardHandValue(s, o, c) }, { label: tr`${n} Schaden nehmen`, v: 0, ai: 0 }], k: '22123:do', a: { ...a, card: c.uid, n } }); },
         do: (s, a, v) => { if (v) { EK.discardDo(s, {}, a.card); return; } if (a.n > 0 && findCharacter(s, a.uid) && me(s, a.opp)) dealDamage(s, { src: a.uid, srcPl: a.pid, tgt: heroOf(s, a.opp).uid, amt: a.n, dt: 'Melee' }); } } };
 // Vor'zun: beim Eintritt Ziel-Ally Long-Range in diesem Zug
 FX[22126] = fxMix(onEnter(22126, 'go'), { k: { go: (s, a) => mustPick(s, a.pid, tr("Vor'zun: Ziel-Ally erhält Long-Range"), "Vor'zun", targetCands(s, a.pid, { ally: true }), '22126:do', a, u => { const c = findCharacter(s, u); return c && ctrlOf(s, c) === a.pid ? 2 : -2; }),

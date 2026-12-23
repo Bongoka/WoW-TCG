@@ -279,7 +279,7 @@ FX[15001] = { on: { damaged: (s, c, d, pid) => { const a = findCharacter(s, d.sr
         do: (s, a, v) => { const p = me(s, a.pid), c = v && p.hand.find(x => x.uid === v); if (!c) return; p.hand.splice(p.hand.indexOf(c), 1); evt(s, 'handLeft', { pid: a.pid, uid: c.uid }); putIntoPlay(s, c, a.pid); } } };
 // Sylvanas, Lady of Undercity: "Long-Range <p> When this ally deals fatal damage to a defending ally, you may put target [Horde] ally with cost less than or equal to that defending ally's cost from your graveyard into play."
 FX[15002] = { on: { dmg: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); if (d.src === c.uid && d.fatal && d.amt > 0 && t && isAllyLike(t) && s.battle && isDefUid(s, t.uid)) trig(s, { id: 15002, k: 'go', a: { pid, n: t.cost || 0 } }); } },
-    k: { go: (s, a) => mayPick(s, a.pid, tr('Sylvanas: Horde-Ally aus dem Friedhof ins Spiel?'), 'Sylvanas, Lady of Undercity', gyCands(s, a.pid, c => isAllyCard(CARDS[c.id]) && (CARDS[c.id].allowedFactions || []).includes('Horde') && (CARDS[c.id].cost || 0) <= a.n), '15002:do', a, u => gyCard(s, u).c.cost || 0),
+    k: { go: (s, a) => mayPick(s, a.pid, tr('Sylvanas: Horde-Ally aus dem Friedhof ins Spiel?'), 'Sylvanas, Lady of Undercity', gyCands(s, a.pid, c => isAllyCard(CARDS[c.id]) && (CARDS[c.id].allowedFactions || []).includes('Horde') && (cdOf(c).cost || 0) <= a.n), '15002:do', a, u => gyCard(s, u).c.cost || 0),
         do: (s, a, v) => { if (v) fromGyToPlay(s, v, a.pid); } } };
 // "Reveal the top two cards of your deck. Put all revealed <X> into your hand and the rest on the bottom of your deck."
 const reveal2_17 = (fxId, pred) => ({ reward: (s, pid) => { const p = me(s, pid), n = Math.min(2, p.deck.length); if (!n) return; const ids = p.deck.splice(p.deck.length - n, n).reverse();
@@ -437,7 +437,7 @@ FX[16081] = { enterCounters: { eye: 2 }, aura: { watk: (s, src, sp, w) => w.uid 
     on: { strike: (s, c, d, pid) => { if (d.weapon === c.uid && d.pid === pid) trig(s, { id: 16081, k: 'go', a: { pid, uid: c.uid } }); } },
     k: { go: (s, a) => { const p = me(s, a.pid); if (!p.deck.length) return; const id = p.deck[p.deck.length - 1]; L(s, tr`👁 ${p.hero.name} deckt auf: ${CARDS[id].name}`, '', a.pid); fxReveal(s, a.pid, id, 'Red Rider Air Rifle', 'reveal', { to: 'deck' });
             if (deckRevealedTop(s, a.pid, 1, 'Red Rider Air Rifle', { k: '16081:chk', a: { ...a, id } })) return; FX[16081].k.chk(s, { ...a, id }); },
-        chk: (s, a) => { if ((CARDS[a.id].cost || 0) % 2 === 1) { const w = findCharacter(s, a.uid); if (w) removeCounter(s, w, 'eye', 1); } } } };   // Kosten der aufgedeckten Karte (auch nach Warp)
+        chk: (s, a) => { if ((cdOf(a).cost || 0) % 2 === 1) { const w = findCharacter(s, a.uid); if (w) removeCounter(s, w, 'eye', 1); } } } };   // Kosten der aufgedeckten Karte (auch nach Warp)
 // Kwee Q. Peddlefeet: "Long-Range <p> When this ally deals combat damage to an ally while attacking, gain control of that ally while this ally remains under your control."
 FX[16082] = { on: { dmg: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); if (d.src === c.uid && d.combat && d.amt > 0 && t && isAllyLike(t) && s.battle && s.battle.att === c.uid) trig(s, { id: 16082, k: 'go', a: { pid, uid: c.uid, t: t.uid } }); } },
     k: { go: (s, a) => { const t = findCharacter(s, a.t), c = findCharacter(s, a.uid); if (!t || !c || ctrlOf(s, c) !== a.pid || ctrlOf(s, t) === a.pid) return; const from = ctrlOf(s, t); changeControl(s, t, a.pid); t.kwee17 = { src: c.uid, ctrl: a.pid, from }; } } };

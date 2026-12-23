@@ -35,8 +35,12 @@ function makeCardInst(cardId, forceMask = false, ownerPid) {
     // Roguelike-Aufwertung: Im Spiel ist die Karte weiterhin die Originalkarte (ID für Kartenregeln, Uniqueness,
     // Death Rattle …); die Aufwertung bleibt in den kopierten Werten und in rlUp (für die Rückkehr ins Deck, deckId).
     if (d.upgradedFrom && CARDS[d.upgradedFrom]) { inst.rlUp = cardId; inst.id = d.upgradedFrom; inst.name = CARDS[d.upgradedFrom].name; }
+    if (d.cu) inst.cu = cardId;                                                          // angepasste Karte (customcards.js): Kosten, Werte und Schlüsselwörter der Kopie
     return applyRandomDamage(inst, forceMask);
 }
+
+// Gedruckte Werte einer Karte im Spiel: bei angepassten Karten die der Kopie statt des Originals (dessen ID sie trägt)
+function cdOf(c) { return (c && c.cu && CARDS[c.cu]) || CARDS[c.id]; }
 
 function createPlayerState(id, heroId, deckList) {
     const hero = CARDS[heroId];
@@ -45,8 +49,9 @@ function createPlayerState(id, heroId, deckList) {
         b: { atk: 0, hp: hero.hp || 0, def: 0, strike: 0 } });
     // Pandaren-Helden (Set mists): der Held gilt als die Fraktion seines Decks ("either [Alliance] or [Horde] cards"); ohne Fraktionskarten neutral
     if (hero.factionChoice && typeof deckFactionOf === 'function') { const f = deckFactionOf(deckList); if (f.length === 1) heroInst.faction = f[0]; }
+    const cu = typeof CU !== 'undefined' ? [...new Set(deckList.filter(CU.is))] : [];       // angepasste Karten im Deck (für Worker und Spielstand)
     return {
-        id, hero: heroInst,
+        id, hero: heroInst, ...(cu.length ? { cu, ...(CU.defsOf(cu) ? { cuDefs: CU.defsOf(cu) } : {}) } : {}),
         deck: shuffleDeck(deckList), hand: [], allies: [], resources: [], graveyard: [], ongoing: [], removed: [],
         className: hero.class || 'Neutral', faction: heroInst.faction || 'Neutral', talent: hero.talent || null,
         maxHandSize: 7, mulliganed: false,
@@ -70,7 +75,7 @@ function newGameState(heroId1, deck1, heroId2, deck2) {
 // Kopie für KI-Suche: niemals echt, niemand ist Mensch
 // Statische Kartenlisten (aus CARDS) werden geteilt statt kopiert – sie dürfen nie verändert werden.
 // Sonst reines JSON ohne Mehrfach-Referenzen (Ausnahme Noali, siehe cloneState): eine einfache Tiefenkopie ist gleichwertig zu structuredClone, aber deutlich schneller.
-const CLONE_SHARED = { nxStart: 1, limitTags: 1, allowedClasses: 1, allowedFactions: 1, subtypes: 1, allyTypes: 1 };
+const CLONE_SHARED = { nxStart: 1, cuKw: 1, cu: 1, cuDefs: 1, limitTags: 1, allowedClasses: 1, allowedFactions: 1, subtypes: 1, allyTypes: 1 };
 function deepCopy(v) {
     if (v === null || typeof v !== 'object') return v;
     if (Array.isArray(v)) { const n = v.length, a = new Array(n); for (let i = 0; i < n; i++) a[i] = deepCopy(v[i]); return a; }

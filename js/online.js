@@ -232,10 +232,11 @@ function netName() {
 function netCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 5; i++) s += A[Math.floor(Math.random() * A.length)]; return s; }
 function netDeckList() {
     let custom = []; try { custom = JSON.parse(localStorage.getItem('wow_tcg_custom_decks') || '[]'); } catch (e) {}
-    custom = custom.filter(d => d && CARDS[d.hero] && d.cards && d.cards.length);
+    custom = custom.filter(d => d && CARDS[d.hero] && d.cards && d.cards.length && !CU.inDeck(d));   // angepasste Karten sind online gesperrt
     return custom.length ? custom : GAME_DECKS;                                        // Start-Decks nur, falls es gar keine eigenen gibt
 }
 function netPickDeck(id) { return netDeckList().find(d => d.id === id) || null; }
+const netDeckIn = d => d && !CU.inDeck(d) ? d : null;                                   // Deck eines Mitspielers: angepasste Karten werden nicht angenommen
 const netDeckMsg = d => d ? { name: d.name, hero: d.hero, cards: d.cards } : null;
 function netMyDeck() {
     if (!NET.me.deck || !netPickDeck(NET.me.deck)) { let k = null; try { k = localStorage.getItem(NET_DECK_KEY); } catch (e) {} const l = netDeckList(); NET.me.deck = netPickDeck(k) ? k : (l[0] && l[0].id); }
@@ -358,7 +359,7 @@ function netHostMsg(m) {
     switch (m.t) {
         case 'join': return netHostJoin(cid, m);
         case 'leave': return netHostLeave(cid);
-        case 'deck': { const i = netSeatOfCid(cid); mem.deck = m.deck || null; if (i >= 0 && NET.room.status === 'lobby') { NET.room.seats[i].deck = mem.deck; NET.room.seats[i].ready = false; netSyncRoom(); } return; }
+        case 'deck': { const i = netSeatOfCid(cid); mem.deck = netDeckIn(m.deck); if (i >= 0 && NET.room.status === 'lobby') { NET.room.seats[i].deck = mem.deck; NET.room.seats[i].ready = false; netSyncRoom(); } return; }
         case 'ready': { const i = netSeatOfCid(cid); if (i >= 0 && NET.room.status === 'lobby') { NET.room.seats[i].ready = !!m.on && !!NET.room.seats[i].deck; netSyncRoom(); } return; }
         case 'seat': return netHostSeat(cid, m.i);
         case 'unseat': return netHostUnseat(cid);
@@ -369,7 +370,7 @@ function netHostMsg(m) {
     }
 }
 function netHostJoin(cid, m) {
-    const mem = NET.members[cid]; mem.deck = m.deck || null;
+    const mem = NET.members[cid]; mem.deck = netDeckIn(m.deck);
     const r = NET.room;
     let i = r.seats.findIndex(x => x.cid === cid && x.kind === 'human');
     // Zurück nach einem Abbruch: den eigenen Platz wiederbekommen (auch wenn ihn inzwischen die CPU spielt)

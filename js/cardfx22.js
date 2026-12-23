@@ -441,7 +441,7 @@ FX[21020] = flip22(tr('X Karten aufdecken, einen Dämon auf die Hand'), 'X', {
 FX[21020].k = { pick: (s, a) => { const it = { pl: a.pid }, p = me(s, a.pid), ids = a.ids;   // a.ids: nach Warp übrige Karten
         const dem = ids.map((id, i) => ({ id, i })).filter(o => isAllyCard(CARDS[o.id]) && hasType(CARDS[o.id], 'Demon'));
         if (!dem.length) { p.deck.unshift(...ids.slice().reverse()); return; }
-        s.jindal22 = ids; ask(s, { pid: it.pl, prompt: tr("Voidbringer Jindal'an: Welchen Dämon auf die Hand?"), src: "Voidbringer Jindal'an", opts: dem.map(o => ({ label: CARDS[o.id].name, v: o.i, card: o.id, ai: CARDS[o.id].cost || 0 })), k: '21020:take', a: { pid: it.pl } }); },
+        s.jindal22 = ids; ask(s, { pid: it.pl, prompt: tr("Voidbringer Jindal'an: Welchen Dämon auf die Hand?"), src: "Voidbringer Jindal'an", opts: dem.map(o => ({ label: CARDS[o.id].name, v: o.i, card: o.id, ai: cdOf(o).cost || 0 })), k: '21020:take', a: { pid: it.pl } }); },
     take: (s, a, i) => { const p = me(s, a.pid), ids = s.jindal22 || []; delete s.jindal22; const id = ids[i]; if (id) p.hand.push(makeCardInst(id, false, a.pid)); const rest = ids.filter((x, j) => j !== i); p.deck.unshift(...rest.reverse()); } };
 for (let id = 21001; id <= 21020; id++) delete CARD_ISSUES[id];
 
@@ -1202,7 +1202,7 @@ FX[21230] = bottle22(21230, 'Death Knight', tr('Ziel-Ally -2 Health'), { slots: 
 FX[21231] = bottle22(21231, 'Shaman', tr('Ziel bereit machen'), { slots: slotChar(tr('Ziel-Held oder -Ally'), false), go: (s, pid, u) => { const t = u && findCharacter(s, u); if (t) readyCard(s, t); } });
 FX[21232] = bottle22(21232, 'Mage', tr('Zwei ziehen, eine abwerfen'), { go: (s, pid) => { drawCards(s, me(s, pid), 2); q(s, { op: 'call', k: 'E:discard', a: { pid, n: 1, src: 'Bottled Knowledge' } }); } });
 FX[21233] = bottle22(21233, 'Druid', tr('1/1 Treant'), { go: (s, pid) => tok22(s, pid, 'treant') });
-FX[21234] = bottle22(21234, 'Paladin', tr('Ally mit Kosten ≤ 2 aus dem Friedhof ins Spiel'), { slots: (s, pid) => [{ label: tr('Ally (Kosten ≤ 2) im eigenen Friedhof'), cands: gyCands(s, pid, c => isAllyCard(CARDS[c.id]) && (CARDS[c.id].cost || 0) <= 2), harm: false, ai: u => ((gyCard(s, u) || {}).c || {}).cost || 0 }],
+FX[21234] = bottle22(21234, 'Paladin', tr('Ally mit Kosten ≤ 2 aus dem Friedhof ins Spiel'), { slots: (s, pid) => [{ label: tr('Ally (Kosten ≤ 2) im eigenen Friedhof'), cands: gyCands(s, pid, c => isAllyCard(CARDS[c.id]) && (cdOf(c).cost || 0) <= 2), harm: false, ai: u => ((gyCard(s, u) || {}).c || {}).cost || 0 }],
     go: (s, pid, u) => { if (u && gyCard(s, u)) fromGyToPlay(s, u, pid); } });
 FX[21235] = bottle22(21235, 'Priest', tr('Ziel-Gegner wirft ab'), { go: (s, pid) => pickOpp22(s, pid, 'Bottled Mind', 'E:bottleMind22', { pid }) });
 EK.bottleMind22 = (s, a, v) => { if (v) q(s, { op: 'call', k: 'E:discard', a: { pid: v, n: 1, src: 'Bottled Mind' } }); };

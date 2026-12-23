@@ -25,7 +25,7 @@
         wrap.dataset.uid = card.uid;
         if (card.exhausted) wrap.classList.add('is-exhausted');
         const seed = hashStr(String(card.uid || card.id || card.name || 'x'));
-        wrap._cfx = { uid: card.uid, seed, cardId: card.id, previewMode: opts.previewMode || null };   // previewMode 'ea': Vorschau mit Extended Art
+        wrap._cfx = { uid: card.uid, seed, cardId: card.cu || card.id, previewMode: opts.previewMode || null };   // previewMode 'ea': Vorschau mit Extended Art
         const rot = el('div', 'cfx-rot');
         const tilt = el('div', 'cfx-tilt');
         const face = el('div', 'card-visual');
@@ -103,8 +103,8 @@
         // Bildqualität (Einstellung je Bereich): Karten im Spiel / Handkarten; Zoom- und Booster-Modi wählen selbst
         const mode = opts.imageMode || (card.flipped && (card.horseman || card.nxQuarter) ? 'back' : 'ea');   // Naxxramas: umgedrehte Horsemen und Quarters zeigen ihre Rückseite
         const q = opts.imgQ || ((mode === 'ea' || mode === 'back') && typeof imgQ === 'function' ? imgQ(isField ? 'field' : 'hand') : undefined);
-        const cands = opts.imgSrc ? [opts.imgSrc] : (typeof getImageCandidates === 'function') ? getImageCandidates(card.id, mode, q) : [`AZEROTH-${card.id}-EA.png`];
-        const imgKey = card.id + '|' + cands[0];
+        const cands = opts.imgSrc ? [opts.imgSrc] : (typeof getImageCandidates === 'function') ? getImageCandidates(card.cu || card.id, mode, q) : [`AZEROTH-${card.id}-EA.png`];
+        const imgKey = (card.cu || card.id) + '|' + cands[0];
         const img = new Image();
         img.className = 'card-image-layer';
         img.alt = card.name || '';
@@ -138,7 +138,7 @@
         // nur wenn wirklich das EA-Bild geladen ist und keine Wertleiste (Spielfeld) daneben steht. Zeigt den aktuellen Wert.
         if (EA_NO_DEF.has(card.upgradedFrom || card.id) && !face.querySelector('.cfx-stats-bar')) {
             const dp = el('div', 'cfx-def-print'); dp.innerHTML = `<span>${card.def || 0}</span>`; dp.title = 'DEF';
-            const base = CARDS[card.upgradedFrom || card.id];
+            const base = CARDS[card.cu || card.upgradedFrom || card.id];
             if (base && (card.def || 0) > (base.def || 0)) dp.classList.add('up'); else if (base && (card.def || 0) < (base.def || 0)) dp.classList.add('down');
             face.appendChild(dp);
             const markEa = () => face.classList.toggle('def-ea', /\(EA\)|%28EA%29/.test(img.src));
@@ -149,6 +149,11 @@
             const iss = el('div', 'cfx-issue'); iss.textContent = '⚠'; iss.title = tr('Nicht vollständig umgesetzt: ') + tr(CARD_ISSUES[card.id]);
             face.appendChild(iss);
         }
+
+        // Angepasste Karte (customcards.js): Plakette und Kennung für das nachgereichte Bild
+        if (card.cu && typeof cuBadge === 'function') { face.dataset.cu = card.cu; face.appendChild(cuBadge(card.cu)); const done = () => face.classList.toggle('cu-done', /^blob:/.test(img.src)); done(); img.addEventListener('load', done); }
+
+        if (card.free && typeof cuFreeBadge === 'function') { face.dataset.cu = card.id; face.appendChild(cuFreeBadge()); }
 
         // Treasure Cards (Raid-Loot: TREASURE_SETS in cards15.js) sind immer Foil – feste Foil-Art je Karte, damit sie beim Neuzeichnen nicht wechselt
         const treasure = TREASURE_SETS.has(card.set) && !card.isToken;
@@ -350,9 +355,10 @@
         const k = ensureKw();
         const list = typeof cardKeywords === 'function' ? cardKeywords(meta.uid, meta.cardId) : [];
         const issue = typeof CARD_ISSUES !== 'undefined' && (CARD_ISSUES[meta.cardId] && tr(CARD_ISSUES[meta.cardId]));
-        k.innerHTML = (issue ? tr`<div class="kw-box kw-issue"><div class="kw-name">⚠ Nicht vollständig umgesetzt</div><div class="kw-text">${escH(issue)}</div></div>` : '')
+        const cu = typeof CU !== 'undefined' && CU.is(meta.cardId) ? `<div class="kw-box"><div class="kw-name">${escH(CU.isNew(meta.cardId) ? tr('Eigene Karte') : tr('Angepasste Karte'))}</div><div class="kw-text">${escH(CU.isNew(meta.cardId) ? tr('Selbst gebaut, kein Original.') : cuDiffText(meta.cardId))}</div></div>` : '';
+        k.innerHTML = cu + (issue ? tr`<div class="kw-box kw-issue"><div class="kw-name">⚠ Nicht vollständig umgesetzt</div><div class="kw-text">${escH(issue)}</div></div>` : '')
             + list.map(kw => `<div class="kw-box"><div class="kw-name">${escH(kw.name)}</div><div class="kw-text">${escH(kw.text)}</div></div>`).join('');
-        k.style.display = list.length || issue ? 'flex' : 'none';
+        k.style.display = list.length || issue || cu ? 'flex' : 'none';
     }
     function placeKeywords(x, y, W, previewRightOfCard) {
         const k = document.getElementById('kw-boxes'); if (!k || k.style.display === 'none') return;

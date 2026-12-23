@@ -35,8 +35,8 @@ const DB_CLASSES = ['Druid', 'Hunter', 'Mage', 'Paladin', 'Priest', 'Rogue', 'Sh
 const DB_CLASS_DE = { Druid: tr('Druide'), Hunter: tr('Jäger'), Mage: tr('Magier'), Paladin: 'Paladin', Priest: tr('Priester'), Rogue: tr('Schurke'), Shaman: tr('Schamane'), Warlock: tr('Hexenmeister'), Warrior: tr('Krieger'), 'Death Knight': tr('Todesritter') };
 // Karte für eine Klasse spielbar (ohne Held: Fraktion/Talent noch offen)
 const dbClassOk = (c, cls) => !c.allowedClasses || !c.allowedClasses.length || c.allowedClasses.includes(cls);
-function loadCustomDecks() { try { return JSON.parse(localStorage.getItem(DB_KEY) || '[]'); } catch (e) { return []; } }
-function saveCustomDecks(list) { deckDedup(list); try { localStorage.setItem(DB_KEY, JSON.stringify(list)); return true; } catch (e) { alert(tr('Speichern fehlgeschlagen: ') + e.message); return false; } }
+function loadCustomDecks() { try { return JSON.parse(localStorage.getItem(DB_KEY) || '[]').map(CU.deck); } catch (e) { return []; } }
+function saveCustomDecks(list) { deckDedup(list); try { localStorage.setItem(DB_KEY, JSON.stringify(list.map(d => CU.inDeck(d) ? CU.pack(d) : d))); return true; } catch (e) { alert(tr('Speichern fehlgeschlagen: ') + e.message); return false; } }
 // Deck-Übersicht: „Zuletzt“ (gespielt, erstellt, geändert – Zeitstempel je Deck-ID) und Favoriten (im Deck-Builder mit ☆ markiert)
 const DECK_RECENT_KEY = 'wow_tcg_deck_recent', DECK_FAV_KEY = 'wow_tcg_deck_favs', DECK_TAB_KEY = 'wow_tcg_deck_tab';
 let DOV_POP_INIT = false;   // Deck-Übersicht: Klick neben das Filter-Pop-up schließt es (einmal angemeldet)
@@ -98,6 +98,8 @@ function dbDeckSpec(hero) {
 }
 const dbLegal = (card, hero = dbHero(), spec = dbDeckSpec(hero)) => !!hero && cardMatchesPlayer(card, hero) && talentReqOk(card, hero) && (!spec || !cardTalentSpec(card) || cardTalentSpec(card) === spec);
 const dbMax = card => card.unlimited ? Infinity : 4;
+// Kopien samt angepasster Fassungen: derselbe Kartenname, also zusammen höchstens 4 (CR 100.2b)
+const dbCountAll = id => currentDeckBuilder.cards.filter(x => baseCardId(x) === baseCardId(id)).length;
 const dbCount = id => currentDeckBuilder.cards.filter(x => x === id).length;
 // Set-Auswahl, kompakt: Hauptsets einzeln, kleine Sets zusammengefasst (Filter und Sortierung „Set“ folgen dieser Reihenfolge).
 // value: interne Set-Nummer(n) CARDS[id].set. Sets in CARDS, die hier fehlen, hängt dbSetOptions einzeln an – so fehlt nie ein Set.
@@ -133,6 +135,7 @@ function dbSetOptions(heroes = false) {
         const n = String(v).split(',').reduce((a, k) => a + (count[k] || 0), 0); if (!n) return;
         const o = document.createElement('option'); o.value = String(v); o.className = 'set-' + cls; o.textContent = `${name} (${n})`; sel.appendChild(o);
     });
+    const nCu = heroes ? 0 : CU.list().length + cuFreeN(); if (nCu) { const o = document.createElement('option'); o.value = 'cu'; o.textContent = tr`Angepasste Karten (${nCu})`; sel.insertBefore(o, sel.options[1] || null); }
     sel.value = cur; if (sel.value !== cur) sel.value = 'all';
 }
 // Zusatzfilter je nach Typ – erscheinen nur, wenn der Typ gewählt ist (Waffen-/Rüstungsfilter erst mit Art Waffe/Rüstung).
@@ -209,6 +212,7 @@ function openDeckBuilder(deck = null, asCopy = false) {
     if (modal.style.display !== 'flex') DB_RET = DO_TO_DB ? 'ov' : null;
     DO_TO_DB = false;
     modal.style.display = "flex";
+    CUI.free = null; dbSetOptions(DBC.on);                                                                   // neue angepasste Karten aus der Kartenschmiede
     dbLayoutApply();
     collSetMode(false, true);
     // Neues Deck: weder Klasse noch Held gewählt – alle Karten sichtbar
@@ -400,8 +404,9 @@ function renderDBPool() {
     const poolBox = document.getElementById("db-pool-cards"); poolBox.innerHTML = "";
     dbNeutralSync();
     const spec = dbDeckSpec(hero);
-    const base = Object.values(CARDS).filter(card => {
+    const base = [...Object.values(CARDS), ...(DBC.on ? [] : CU.cards())].filter(card => {
         if (card.isToken) return false;
+        if (set === 'cu' ? !card.cu : set !== 'all' && card.own) return false;
         const isH = card.type === 'Hero';   // Helden nur in der Sammlung (Typ „Alle“ oder „Helden“)
         if (isH ? !(DBC.on && (DBF.type === 'All' || DBF.type === 'Hero')) : DBF.type === 'Hero') return false;
         if (!DBF.neutralAb && card.type === 'Ability' && !(card.allowedClasses || []).length) return false;   // neutrale Fähigkeiten
@@ -409,10 +414,14 @@ function renderDBPool() {
         if (!isH && DBF.type !== 'All' && DBF.type !== 'Hero' && dbTypeOf(card).k !== DBF.type) return false;
         if (own !== 'all') { const k = collN(card.id); if (own === 'have' ? !k : own === 'miss' ? k : k <= 4) return false; }
         if (DBF.cost !== 'all') { const c = card.type === 'Quest' || card.type === 'Location' || isH ? -1 : (card.cost || 0); if (DBF.cost === '7' ? c < 7 : c !== +DBF.cost) return false; }
-        if (set !== 'all' && !set.split(',').includes(String(card.set || 1))) return false;
+        if (set !== 'all' && set !== 'cu' && !set.split(',').includes(String(card.set || 1))) return false;
         if (search && !card.name.toLowerCase().includes(search) && !(card.text || '').toLowerCase().includes(search) && !(card.typeLine || '').toLowerCase().includes(search) && !cardDe(card).includes(search)) return false;
         return true;
     });
+    if (set === 'cu' && !DBC.on && cuFreeN()) {                                            // freie Karten aus der Kartenschmiede: nur ansehen (⚠)
+        if (!CUI.free) cuFreeLoad().then(() => { if (document.getElementById('db-set-filter').value === 'cu') renderDBPool(); }, () => {});
+        else base.push(...CUI.free.filter(c => (DBF.type === 'All' || (DBF.type !== 'Hero' && dbTypeOf(c) && dbTypeOf(c).k === DBF.type)) && (DBF.cost === 'all' || (DBF.cost === '7' ? c.cost >= 7 : c.cost === +DBF.cost)) && (!search || (c.name + ' ' + c.text).toLowerCase().includes(search))));
+    }
     const ctx = dbCtxShown().filter(f => DBF.ctx[f.k]);
     const list = ctx.length ? base.filter(c => ctx.every(f => dbCtxHit(f, c, DBF.ctx[f.k]))) : base;
     renderDBCtx(base);
@@ -552,11 +561,12 @@ function dbPoolTile(card) {
         tile.appendChild(node);
         const badge = document.createElement('div'); badge.className = 'db-tile-count'; tile.appendChild(badge);
         tile.onclick = (e) => {
+            if (card.free) { showToast(tr('Diese Karte hat freien Text: nur zum Ansehen und Drucken, nicht spielbar.'), false, 3000); return; }
             if (!DBC.on) { DB_TABLE.src = DB_TABLE.on ? tile : null; dbAdd(card.id); DB_TABLE.src = null; }
             else if (!e.target.closest('.db-coll-minus')) collAdd(card.id, e.shiftKey ? 4 : 1);
         };
         // Maus: Karte aufs Deck ziehen (Tisch-Stapel oder Liste). Touch nicht – dort ist Gedrückthalten die Zoom-Karte
-        if (!DB_COARSE) tile.draggable = true;
+        if (!DB_COARSE && !card.free) tile.draggable = true;
         tile.ondragstart = (e) => { if (DBC.on) { e.preventDefault(); return; } e.dataTransfer.setData('text/x-db-card', card.id); e.dataTransfer.effectAllowed = 'copy'; tile.classList.remove('tilt'); };
         // Rechtsklick entfernt; auf Touch ist Gedrückthalten die Zoom-Karte (renderer.js) – dort nichts entfernen
         tile.onpointerdown = (e) => { tile._touch = e.pointerType === 'touch'; };
@@ -618,7 +628,7 @@ function dbUpdateTile(id) {
 }
 function dbAdd(id) {
     const card = CARDS[id];
-    if (dbCount(id) >= dbMax(card)) { dbFlash(tr`Maximal 4 Kopien von „${card.name}“`); return; }
+    if (dbCountAll(id) >= dbMax(card)) { dbFlash(tr`Maximal 4 Kopien von „${card.name}“`); return; }
     const rep = card.reputation && currentDeckBuilder.cards.map(x => CARDS[x] && CARDS[x].reputation).find(r => r && r !== card.reputation);
     if (rep) { dbFlash(tr`${card.name}: Ein Deck darf keine Karten mit ${rep}-Reputation und ${card.reputation}-Reputation mischen`); return; }   // CR 100.2d
     { const h = dbHero(), f = card.allowedFactions && card.allowedFactions.length === 1 ? card.allowedFactions[0] : null;   // "either [Alliance] or [Horde] cards" (Set icecrown)
@@ -749,7 +759,7 @@ function dbRenderRows(box, cards, hero, o = {}) {
         ids.forEach(id => {
             const c = CARDS[id]; const row = document.createElement('div');
             row.className = 'db-row' + (o.side ? ' side' : '') + (!hero || dbLegal(c, hero) ? '' : ' illegal') + (id === o.highlightId ? ' pulse' : ''); row.dataset.id = id;
-            row.innerHTML = `<span class="db-row-cost">${c.type === 'Quest' ? 'Q' : c.type === 'Location' ? 'L' : (c.cost || 0) + (c.xCost ? '+X' : '')}</span><span class="db-row-name">${CARD_ISSUES[id] ? `<span class="db-issue" title="${tr('Nicht vollständig umgesetzt: ')}${esc(tr(CARD_ISSUES[id]))}">⚠</span> ` : ''}${esc(c.name)}</span>`
+            row.innerHTML = `<span class="db-row-cost">${c.type === 'Quest' ? 'Q' : c.type === 'Location' ? 'L' : (c.cost || 0) + (c.xCost ? '+X' : '')}</span><span class="db-row-name">${CARD_ISSUES[id] ? `<span class="db-issue" title="${tr('Nicht vollständig umgesetzt: ')}${esc(tr(CARD_ISSUES[id]))}">⚠</span> ` : ''}${esc(c.name)}${c.cu ? ` <i class="db-row-cu${CU.isNew(id) ? ' own' : ''}" title="${esc(tr('Angepasst'))}: ${esc(cuDiffText(id))}">✎</i>` : ''}</span>`
                 + (o.edit ? `<button class="db-row-btn db-row-s" data-a="s" title="${tr('Ins Sideboard legen')}">S</button><button class="db-row-btn" data-a="-">−</button><span class="db-row-n">${counts[id]}</span><button class="db-row-btn" data-a="+">+</button>`
                     : o.side ? `<span></span><span></span><span></span><button class="db-row-btn db-row-s" data-a="m" title="${tr('Zurück ins Deck')}">M</button>`
                     : `<span></span><span class="db-row-n">${counts[id]}</span><span></span>`);
@@ -767,7 +777,7 @@ function dbRenderRows(box, cards, hero, o = {}) {
                 else {
                     row.querySelector('[data-a="s"]').onclick = (e) => { e.stopPropagation(); dbToSide(id); };
                     row.querySelector('[data-a="-"]').onclick = (e) => { e.stopPropagation(); dbRemove(id); };
-                    plus.disabled = counts[id] >= dbMax(c);                                // 4 Kopien: + grau und ohne Wirkung
+                    plus.disabled = dbCountAll(id) >= dbMax(c);                                // 4 Kopien: + grau und ohne Wirkung
                     plus.onclick = (e) => { e.stopPropagation(); dbAdd(id); };
                 }
                 // Touch: Antippen der Zeile zeigt die Zoom-Karte sofort (bis zur nächsten Berührung). mouseenter kommt auf Touch
@@ -1360,7 +1370,8 @@ function dbExportText() {
     const hero = dbHero(); const counts = {}; currentDeckBuilder.cards.forEach(id => counts[id] = (counts[id] || 0) + 1);
     const lines = [`# ${currentDeckBuilder.name || 'Deck'}`, `Hero: ${hero ? hero.name : ''}`, ''];
     DB_TYPES.forEach(t => { const ids = Object.keys(counts).map(Number).filter(id => t.is(CARDS[id])).sort((a, b) => (CARDS[a].cost || 0) - (CARDS[b].cost || 0) || CARDS[a].name.localeCompare(CARDS[b].name));
-        if (!ids.length) return; lines.push(`# ${t.label}`); ids.forEach(id => lines.push(`${counts[id]} ${CARDS[id].name}`)); lines.push(''); });
+        if (!ids.length) return; lines.push(`# ${t.label}`); ids.forEach(id => lines.push(`${counts[id]} ${CARDS[id].name}${CU.is(id) ? ` [CU:${id}]` : ''}`)); lines.push(''); });
+    const defs = CU.defsOf(currentDeckBuilder.cards); if (defs) for (const id in defs) lines.push(`# CU:${id} ${btoa(unescape(encodeURIComponent(JSON.stringify(defs[id]))))}`);   // Baustein-Karten: Beschreibung mitgeben
     return lines.join('\n').trim() + '\n';
 }
 const DB_SET_CODES = { 'darkmoon faire': 29, 'winter veil': 28, 'feast of winter veil': 28, 'bc crafted': 22, 'burning crusade crafted': 22, crafted: 22, 'gladiator crafted': 23, 'gladiators crafted': 23, 'blood of gladiators crafted': 23, 'honor crafted': 24, 'fields of honor crafted': 24, 'scourgewar crafted': 25, 'wrathgate crafted': 26, 'icecrown crafted': 27, 'death knight starter': 20, 'death knight starter set': 20, knight: 20, 'drums crafted': 21, 'drums of war crafted': 21, 'grand melee': 15, 'arena grand melee': 15, melee: 15, magtheridon: 16, "magtheridon's lair": 16, 'black temple': 17, naxxramas: 18, naxx: 18, citadel: 19, 'icecrown citadel': 19, icecrown: 14, ic: 14, wrathgate: 13, wg: 13, scourgewar: 12, sw: 12, honor: 11, 'fields of honor': 11, foh: 11, gladiator: 10, gladiators: 10, 'blood of gladiators': 10, bog: 10, drums: 9, 'drums of war': 9, dow: 9, illidan: 8, 'hunt for illidan': 8, 'the hunt for illidan': 8, thfi: 8, betrayer: 7, 'servants of the betrayer': 7, sotb: 7, legion: 6, 'march of the legion': 6, motl: 6, azeroth: 1, 'heroes of azeroth': 1, hoa: 1, 'dark portal': 2, darkportal: 2, 'through the dark portal': 2, tdp: 2, outland: 3, 'fires of outland': 3, foo: 3, onyxia: 4, "onyxia's lair": 4, 'molten core': 5, moltencore: 5 };
@@ -1388,6 +1399,7 @@ function dbNameIndex() {
 }
 function dbNameOk() { DB_NAME_IDX.ok = true; setTimeout(() => { if (DB_NAME_IDX) DB_NAME_IDX.ok = false; }, 0); }   // Karten kommen nie mitten in einer Aufgabe dazu
 function dbParseList(text, heroId, coll = false) {
+    for (const m of String(text).matchAll(/^#\s*CU:(\d{16})\s+([\w+/=]+)\s*$/gm)) try { CU.learn({ [m[1]]: JSON.parse(decodeURIComponent(escape(atob(m[2])))) }); } catch (e) {}
     const byName = dbNameIndex();
     const bySetNum = (set, num) => Object.values(CARDS).find(c => (c.set || 1) === set && (c.set ? c.num : c.id) === num && !c.isToken);
     const out = { heroId, name: null, cards: [], report: [] };
@@ -1411,7 +1423,7 @@ function dbParseList(text, heroId, coll = false) {
         if (hm) { if (hm[2].trim()) { const h = lookup(hm[2]).find(c => c.type === 'Hero'); if (h) { out.heroId = h.id; heroFound = true; } else out.report.push({ bad: true, msg: tr`Held „${hm[2].trim()}“ nicht gefunden` }); } else wantHero = true; continue; }
         const m = line.match(/^(\d+)\s*(?:[x×](?=\s)|\*)?\s*(.+)$/i);   // „4x Name“, aber „4 Xanata“ bleibt Xanata
         const n = m ? parseInt(m[1]) : 1, rawName = m ? m[2] : line;
-        const cands = lookup(rawName);
+        const cu = /\[CU:(\d{16})\]/.exec(rawName), cands = cu && CU.make(+cu[1]) ? [CARDS[+cu[1]]] : lookup(rawName);   // angepasste Karte: die Kennung hinter dem Namen
         if (!cands.length) { if (m && !/^\d+$/.test(rawName.trim())) out.report.push({ bad: true, msg: tr`„${rawName.replace(/\([^)]*\)/g, '').trim()}“ nicht gefunden` }); continue; }
         const hero = cands.find(c => c.type === 'Hero');
         // Zeile ohne Zahl kann der Held sein – ebenso "1 Heldenname", solange noch kein Held feststeht (Listen von Deck-Seiten)
@@ -1426,7 +1438,7 @@ function dbParseList(text, heroId, coll = false) {
     const res = [];
     out.cards.forEach(({ n, cands, name }) => {
         const c = cands.find(x => hero && dbLegal(x, hero)) || cands[0];
-        const have = res.filter(x => x === c.id).length; const room = c.unlimited || coll ? n : Math.max(0, 4 - have);
+        const have = res.filter(x => baseCardId(x) === baseCardId(c.id)).length; const room = c.unlimited || coll ? n : Math.max(0, 4 - have);
         if (room < n) out.report.push({ bad: true, msg: tr`„${c.name}“: nur 4 Kopien erlaubt (${n} angegeben)` });
         if (hero && !coll && !dbLegal(c, hero)) out.report.push({ bad: true, msg: tr`„${c.name}“ passt nicht zu ${hero.name}` });
         for (let i = 0; i < Math.min(n, room); i++) res.push(c.id);
@@ -1947,7 +1959,9 @@ function deckBoxHTML(deck, size = '') {                                      // 
     }
     const icon = CLASS_ICONS[cls] || '';
     const top = deckTopInfo(deck);   // beste Decks der Rangliste: kleines Siegel in Gold/Silber/Bronze (dezent, ohne Animation)
-    const seal = top ? `<i class="dbox-best ${top.tier}">★</i>` : '';
+    const cuK = CU.inDeck(deck) ? [...(deck.cards || []), ...(deck.side || [])].filter(CU.is).map(id => !!CU.isNew(id)) : [];   // derselbe Stempel wie auf den Karten (customcards_ui.js)
+    const cu = cuK.length ? `<span class="dbox-cu" title="${esc(tr('Dieses Deck enthält angepasste Karten.'))}">${[false, true].filter(k => cuK.includes(k)).map(k => `<i class="cu-stamp${k ? ' own' : ''}">${CU_STAMP(k).t}</i>`).join('')}</span>` : '';
+    const seal = cu ? cu : top ? `<i class="dbox-best ${top.tier}">★</i>` : '';
     // 3D-Box: Front (Klappe mit Klassen-Medaillon, Bildfenster, Kartenzahl, Glanz), rechte Seite, Deckel; darunter der Schatten
     return `<div class="dbox ${esc(fac)}${mini ? ' mini' : size === 'big' ? ' big' : ''}${top ? ' best' : ''}"><div class="dbox-3d">`
         + `<div class="dbox-f dbox-front"><div class="dbox-art"${img ? ` data-img="${esc(img)}"` : ''} style='background-image:${imgs}; ${pos}'></div>`
@@ -2964,7 +2978,7 @@ function deckTopInfo(d) {
 // Alle Decks des Felds: eigene (ohne übernommene Turnier-Decks) und alle spielbaren Turnier-Listen.
 // Doppelte IDs (gleiche ID, andere Liste – kommt in alten Deck-Listen vor) nur einmal, sonst wäre das Deck jedes Mal „neu“.
 function drAllDecks() {
-    const own = loadCustomDecks().filter(d => d && CARDS[d.hero] && d.cards && d.cards.length && !isTourneyDeck(d));
+    const own = loadCustomDecks().filter(d => d && CARDS[d.hero] && d.cards && d.cards.length && !isTourneyDeck(d) && !CU.inDeck(d));   // angepasste Karten: nicht in der Rangliste
     const seen = new Set();
     return [...own, ...tourneySimDecks()].filter(simDeckOk).filter(d => { const k = drKey(d) || d.id; if (seen.has(k)) return false; seen.add(k); return true; });
 }

@@ -265,3 +265,14 @@
     color: #fff; font: 800 max(10px, 9cqw)/1.15 Georgia, serif; font-style: normal; text-align: center; }
 .st-ico i { font-size: max(9px, 7cqw); background: none; text-shadow: 0 0 1cqw #000; }
 .attached-card .card-status { display: none; }
+/* Angepasste und eigene Karten (customcards_ui.js CU_STAMP): Stempel in der Set-Zeile. Er steckt im Kartenbild; dieser hier gilt nur, solange es noch gemalt wird */
+.cfx-cu { position: absolute; left: 52%; bottom: 3.2%; z-index: 5; padding: .25em .6em; border-radius: .25em; background: #5a2f8c; box-shadow: 0 0 0 .08em #fff; color: #fff; font: 700 calc(var(--cw, 120px) * .027)/1 Arial, sans-serif; letter-spacing: .06em; white-space: nowrap; transform: rotate(-2.6deg); pointer-events: none; } .cfx-cu.own { background: #0b6455; } .cu-done > .cfx-cu { display: none; }
+.db-row-cu { margin-left: 5px; font: normal 12px/1 Georgia, serif; color: #b496d2; } .db-row-cu.own { color: #7cc4b0; }
+/* Deck-Box mit solchen Karten: derselbe Stempel unten im Bildfenster, über dem Plättchen mit der Spezialisierung */
+@font-face { font-family: 'Card Set'; src: url('../forge/fonts/set.ttf') format('truetype'); font-display: swap; }
+.dbox-cu { position: absolute; left: 0; right: 0; bottom: 17%; display: flex; flex-direction: column; align-items: center; gap: calc(var(--w) * .035); pointer-events: none; }
+.cu-stamp { padding: .24em .5em .2em; border-radius: .22em; background: #5a2f8c; box-shadow: 0 0 0 .09em #fff, inset 0 0 0 .1em #5a2f8c, inset 0 0 0 .16em rgba(255, 255, 255, .85), 0 .12em .5em rgba(0, 0, 0, .7); color: #fff; font: normal calc(var(--w) * .125)/1 "Card Set", Arial, sans-serif; letter-spacing: .06em; white-space: nowrap; transform: rotate(-4deg); } .cu-stamp.own { background: #0b6455; box-shadow: 0 0 0 .09em #fff, inset 0 0 0 .1em #0b6455, inset 0 0 0 .16em rgba(255, 255, 255, .85), 0 .12em .5em rgba(0, 0, 0, .7); }
+.dbox.mini .dbox-cu { bottom: 12%; gap: 2px; } .dbox.mini .cu-stamp { width: 13px; height: 4px; padding: 0; border-radius: 1px; box-shadow: 0 0 0 1px #fff; font-size: 0; }
+.cu-list { margin-top: 12px; font-size: 14px; line-height: 1.6; } .cu-diff { color: #c3a8de; }
+/* Karte mit freiem Text: fettes Warndreieck, nur im Spiel (nie auf dem gespeicherten Bild) */
+.cfx-free { position: absolute; left: 50%; top: 34%; z-index: 6; transform: translate(-50%, -50%); font: calc(var(--cw, 120px) * .42)/1 Georgia, serif; color: #ffcf2e; text-shadow: 0 0 3px #000, 0 0 9px #000, 0 3px 14px #000; pointer-events: none; }

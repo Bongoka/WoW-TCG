@@ -1153,7 +1153,7 @@ FX[37110] = { modes: (s, pid) => [{ label: tr('2 Nahkampfschaden an Ally'), v: '
 FX[37112] = { slots: slotAlly(tr('Welcher gegnerische Ally bekommt -2 Health?'), true, { side: 'enemy' }), resolve: (s, it) => { const t = T(it)[0] && findCharacter(s, T(it)[0]); if (t) addTM(t, { k: 'hp', v: -2, turn: s.turn }); addTM(heroOf(s, it.pl), { k: 'assault', v: 2, turn: s.turn }); } };
 FX[37080] = { enterTrig: (s, c, pid) => trig(s, { id: 37080, k: 'go', a: { pid } }), k: { go: (s, a) => rediscover(s, a.pid) },
     powers: [actPow('mist', tr('Ziehe eine Karte'), { resolve: (s, it) => drawCards(s, me(s, it.pl), 1) })] };
-FX[37103] = { slots: (s, pid) => [{ label: tr('Welche Statue oder welches Totem kommt ins Spiel? (optional)'), cands: gyCands(s, pid, c => (CARDS[c.id].totem || /\b(Statue|Totem)\b/.test((OCR[c.id] || [])[0] || '')) && (CARDS[c.id].cost || 0) <= me(s, pid).resources.length), harm: false, min: 0, max: 1 }],
+FX[37103] = { slots: (s, pid) => [{ label: tr('Welche Statue oder welches Totem kommt ins Spiel? (optional)'), cands: gyCands(s, pid, c => (CARDS[c.id].totem || /\b(Statue|Totem)\b/.test((OCR[c.id] || [])[0] || '')) && (cdOf(c).cost || 0) <= me(s, pid).resources.length), harm: false, min: 0, max: 1 }],
     resolve: (s, it) => { const u = T(it)[0]; if (u && gyCard(s, u)) fromGyToPlay(s, u, it.pl); rediscover(s, it.pl); } };
 
 // ---- Paket 14: Fähigkeiten (Talente, Gifte, Anhänge)
@@ -1324,8 +1324,8 @@ FX[37239] = { enter: etbTrig36(37239), k: { go: (s, a) => { const n = monsterN36
 FX[37244] = { on: { defends: (s, c, d, pid) => { if (d.def === c.uid) trig(s, { id: 37244, k: 'go', a: { pid, uid: c.uid } }); } },
     k: { go: (s, a) => { const tops = allPl(s).filter(p => p.deck.length).map(p => ({ pid: p.id, id: p.deck[p.deck.length - 1] })); if (!tops.length) return;
         L(s, tr`Thrall of Vanity: aufgedeckt ${tops.map(t => CARDS[t.id].name).join(', ')}`, '', a.pid); tops.forEach(t => fxReveal(s, t.pid, t.id, 'Thrall of Vanity', 'reveal', { to: 'deck' }));
-        const mine = tops.find(t => t.pid === a.pid); if (!mine) return; const mc = CARDS[mine.id].cost || 0;
-        if (tops.every(t => t.pid === a.pid || (CARDS[t.id].cost || 0) < mc) && s.battle && isDefUid(s, a.uid)) removeFromCombat(s, a.uid); } } };
+        const mine = tops.find(t => t.pid === a.pid); if (!mine) return; const mc = cdOf(mine).cost || 0;
+        if (tops.every(t => t.pid === a.pid || (cdOf(t).cost || 0) < mc) && s.battle && isDefUid(s, a.uid)) removeFromCombat(s, a.uid); } } };
 // Zandalari Demoniac: beim Eintreten die Kräfte eines Dämonen-Allys übernehmen (wie Skullchewer: cookie19)
 FX[37256] = { asEnters: (s, it) => { const l = allPl(s).flatMap(p => alliesOf(p)).filter(c => c.uid !== it.card.uid && hasType(c, 'Demon'));
         if (!l.length) { q(s, { op: 'call', k: 'E:asEntered', a: { it } }); return; }

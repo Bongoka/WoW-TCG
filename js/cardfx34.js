@@ -195,7 +195,7 @@ FX[33045] = { on: { cardPlayed: (s, c, d, pid) => { if (d.pid === pid && d.card 
             L(s, tr`👁 Feedback: ${p.hero.name} deckt auf: ${CARDS[id].name}`, '', a.pid); fxReveal(s, a.pid, id, 'Feedback');
             if (deckRevealed(s, a.pid, [id], 'Feedback', { k: '33045:after', a: { ...a, id } })) return; FX[33045].k.after(s, { ...a, id, ids: [id] }); },
         after: (s, a) => { if (!a.ids.length) return; const p = me(s, a.pid); p.deck.push(a.id);   // bleibt oben, bis entschieden
-            if ((CARDS[a.id].cost || 0) !== a.cost) return;
+            if ((cdOf(a).cost || 0) !== a.cost) return;
             yesNo(s, a.pid, tr`Feedback: ${CARDS[a.id].name} auf die Hand nehmen?`, 'Feedback', '33045:take', a, true); },
         take: (s, a, v) => { const p = me(s, a.pid); if (!v || p.deck[p.deck.length - 1] !== a.id) return; p.deck.pop(); p.hand.push(makeCardInst(a.id, false, a.pid)); L(s, tr`Feedback: ${CARDS[a.id].name} kommt auf die Hand.`, '', a.pid); } } };
 // Soulbond: "Attach to target Demon ally. Ongoing: If your hero would be dealt damage, it's dealt to attached ally instead."
@@ -290,7 +290,7 @@ FX[33020] = { enterTrig: (s, c, pid) => trig(s, { id: 33020, k: 'rev', a: { pid 
             if (deckRevealed(s, a.pid, ids, 'Unleash the Beasts', { k: '33020:pick', a: { pid: a.pid, taken: [] } })) return; FX[33020].k.pick(s, { pid: a.pid, ids, taken: [] }); },
         pick: (s, a) => { const ok = a.ids.map((id, i) => ({ id, i })).filter(x => !a.taken.includes(x.i) && petBeast34(CARDS[x.id]));
             if (!ok.length) { FX[33020].k.done(s, a); return; }
-            ask(s, { pid: a.pid, prompt: tr('Unleash the Beasts: Pet/Beast-Ally ins Spiel bringen?'), src: 'Unleash the Beasts', opts: [...ok.map(x => ({ label: CARDS[x.id].name, v: x.i + 1, card: x.id, ai: (CARDS[x.id].cost || 0) + 1 })), { label: tr('Keinen weiteren'), v: 0, ai: 0 }], k: '33020:take', a }); },
+            ask(s, { pid: a.pid, prompt: tr('Unleash the Beasts: Pet/Beast-Ally ins Spiel bringen?'), src: 'Unleash the Beasts', opts: [...ok.map(x => ({ label: CARDS[x.id].name, v: x.i + 1, card: x.id, ai: (cdOf(x).cost || 0) + 1 })), { label: tr('Keinen weiteren'), v: 0, ai: 0 }], k: '33020:take', a }); },
         take: (s, a, v) => { if (!v) { FX[33020].k.done(s, a); return; } FX[33020].k.pick(s, { ...a, taken: [...a.taken, v - 1] }); },
         done: (s, a) => { a.taken.forEach(i => putIntoPlay(s, makeCardInst(a.ids[i], false, a.pid), a.pid)); putBottom(s, a.pid, a.ids.filter((x, i) => !a.taken.includes(i))); } } };
 // Splintered Thought: "Remove the top X cards of target opponent's deck from the game. You may put an ally with cost X or less removed this way into play under your control."

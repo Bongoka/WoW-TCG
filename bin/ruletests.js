@@ -5,13 +5,13 @@
 //   node bin/ruletests.js --full     Voller Test: alle Tests, alle Karten (alle paar Tage und nach großen Änderungen)
 //   weitere Optionen: --workers N, --times (langsamste Tests), --only 89,90 (nur diese, vollständig)
 // Jeder Worker lädt die Spieldateien einmal und holt sich Aufgaben aus einer Warteschlange:
-// einzelne Testnummern bzw. Kartenanteile der großen Kartentests #89/#90 (RULE_TEST_OPTS in tests.js).
+// einzelne Testnummern bzw. Kartenanteile der großen Kartentests #89/#90/#92 (RULE_TEST_OPTS in tests.js).
 // Ausgabe wie im Ein-Thread-Lauf: "bestanden/gesamt", danach FAIL-Zeilen.
 const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
 const fs = require('fs'), path = require('path'), os = require('os');
 const ROOT = path.join(__dirname, '..');
-const FILES = ['i18n_en','i18n','utils', 'gamelog', 'cards','cards2','cards3','cards4','cards5','cards6','cards7','cards8','cards9','cards10','cards11','cards12','cards13','cards14','cards15','cards16','cards17','cards18', 'cards19','cards20', 'cards21','cards22', 'cards23','cards24','cards25', 'cards26', 'cards27', 'cards28', 'cards29', 'cards30', 'cards31', 'cards32', 'cards33', 'cards34','cards35', 'cards36','decks','state','engine','cardfx','cardfx2','cardfx3','cardfx4','cardfx5','cardfx6','cardfx7','cardfx8','cardfx9','cardfx10','cardfx11','cardfx12','cardfx13','cardfx14','cardfx15','cardfx16','cardfx17', 'cardfx19','cardfx20', 'cardfx21', 'cardfx22', 'cardfx23', 'cardfx24', 'cardfx25', 'cardfx26', 'cardfx27', 'cardfx28', 'cardfx29', 'cardfx30', 'cardfx31', 'cardfx32', 'cardfx33', 'cardfx34', 'cardfx35', 'cardfx36', 'raid', 'raid_mc', 'dungeon', 'raid_naxx', 'raid_bt', 'dungeon_sfk', 'dungeon_sm', 'dungeon_wc', 'dungeon_scholo', 'strand','warsong','agm','ai','matchresult','simcore','puzzles','coach','online','metadecks','starterdecks','tests'];   // online: Spiegelung für den Gast (Regeltest #101 u. a.)
-const CARD_TESTS = [89, 90];
+const FILES = ['i18n_en','i18n','utils', 'gamelog', 'cards','cards2','cards3','cards4','cards5','cards6','cards7','cards8','cards9','cards10','cards11','cards12','cards13','cards14','cards15','cards16','cards17','cards18', 'cards19','cards20', 'cards21','cards22', 'cards23','cards24','cards25', 'cards26', 'cards27', 'cards28', 'cards29', 'cards30', 'cards31', 'cards32', 'cards33', 'cards34','cards35', 'cards36','decks','cardblocks', 'customcards', 'state','engine','cardfx','cardfx2','cardfx3','cardfx4','cardfx5','cardfx6','cardfx7','cardfx8','cardfx9','cardfx10','cardfx11','cardfx12','cardfx13','cardfx14','cardfx15','cardfx16','cardfx17', 'cardfx19','cardfx20', 'cardfx21', 'cardfx22', 'cardfx23', 'cardfx24', 'cardfx25', 'cardfx26', 'cardfx27', 'cardfx28', 'cardfx29', 'cardfx30', 'cardfx31', 'cardfx32', 'cardfx33', 'cardfx34', 'cardfx35', 'cardfx36', 'raid', 'raid_mc', 'dungeon', 'raid_naxx', 'raid_bt', 'dungeon_sfk', 'dungeon_sm', 'dungeon_wc', 'dungeon_scholo', 'strand','warsong','agm','ai','matchresult','simcore','puzzles','coach','online','metadecks','starterdecks','tests'];   // online: Spiegelung für den Gast (Regeltest #101 u. a.)
+const CARD_TESTS = [89, 90, 92];   // gehen alle Karten durch, laufen deshalb in Teilen auf allen Workern
 
 if (!isMainThread) {
     // Achtung: die Engine definiert eine globale Funktion "process" – Worker-API vorher sichern
@@ -40,6 +40,17 @@ if (!isMainThread) {
 // Deutsche Kartentexte: gleiche Kosten, Zahlen und Symbole wie im englischen Text
 { const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'cardlangcheck.js')], { encoding: 'utf8' });
   if (r.status) { console.error('❌ js/cardlang_de.js:\n' + r.stdout + r.stderr); process.exitCode = 1; } }
+// Kartenschmiede: jeder wählbare Rahmen und jedes Symbol hat seine Datei in forge/, jede Kombination übersteht CFD.fix
+{ const vm = require('vm'), el = { getContext: () => ({ measureText: t => ({ width: t.length * 90 }) }) };
+  const c = vm.createContext({ console, document: { createElement: () => el, fonts: { add() {} } }, Path2D: class {}, Image: class {}, FontFace: class {} });
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js', 'cardforge_draw.js'), 'utf8') + ';globalThis.CFD = CFD;', c);
+  const D = c.CFD, miss = new Set(), sym = [...D.DAMAGE, ...D.CLASSES_NEW, 'act', '->', 'basic', '3', 'X', 'health', 'armor', 'alliance', 'horde', 'both', 'monster', 'scourge'].map(x => '[' + x + ']').join(' ');
+  for (const style of ['ud', 'cz']) for (const type of D.TYPES) for (const frame of [...D.FRAMES[style][type], 'quatsch']) for (const view of ['', 'ea', 'back']) for (const rail of D.RAILS[style]) for (const set of ['', ...D.SETS]) {
+    const k = D.fix({ style, type, frame, view, rail, classes: [...(style === 'ud' ? D.CLASSES : D.CLASSES_NEW)], cost: '1', atk: '1', atkType: 'Chaos', hp: '1', armor: '', strike: '2', cap: '3', set, text: sym });
+    if (!D.FRAMES[style][type].includes(k.frame)) miss.add('Rahmen ' + style + ' ' + type + ' ' + k.frame);
+    for (const f of D.needs(k)) if (!fs.existsSync(path.join(ROOT, 'forge', f + '.webp'))) miss.add(f + '.webp');
+  }
+  if (miss.size) { console.error('❌ Kartenschmiede, fehlt in forge/: ' + [...miss].join(', ')); process.exitCode = 1; } }
 const args = process.argv.slice(2), arg = k => { const i = args.indexOf(k); return i < 0 ? null : args[i + 1]; };
 const nW = Math.max(1, +(arg('--workers') || Math.max(1, os.cpus().length - 2)));
 const src = fs.readFileSync(path.join(ROOT, 'js', 'tests.js'), 'utf8');
@@ -55,7 +66,7 @@ const SAMPLE = 8, sampleOff = Math.floor(Date.now() / 864e5) % SAMPLE;
 
 // Aufgaben: lange Einzeltests zuerst (laufen sonst am Ende allein), dann die Kartentests in Teilen, dann der Rest
 const parts = nW * 3, queue = [];
-for (const n of SLOW) if (nums.includes(n)) queue.push({ nums: [n] });
+for (const n of SLOW) if (nums.includes(n) && !CARD_TESTS.includes(n)) queue.push({ nums: [n] });
 for (const n of CARD_TESTS) if (nums.includes(n)) for (let k = 0; k < parts; k++) queue.push({ nums: [n], chunk: [k, parts], sample: !full && n === 89 ? [sampleOff, SAMPLE] : undefined });
 for (const n of nums) if (!CARD_TESTS.includes(n) && !SLOW.includes(n)) queue.push({ nums: [n] });
 const total = queue.length, t0 = Date.now(), out = [];

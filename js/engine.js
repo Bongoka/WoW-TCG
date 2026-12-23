@@ -48,7 +48,7 @@ function fx(c) { return c && !c.noText ? (FX[c.id] || {}) : {}; }   // noText: K
 // und merken sich die Aufwertung in c.rlUp (siehe makeCardInst). Im Deck steht dagegen die Aufwertungs-ID –
 // wer eine Karte ins Deck zurücklegt, nimmt deckId(c), sonst ginge die Aufwertung verloren.
 function deckId(c) { return (c && c.rlUp) || (c && c.id); }
-function baseCardId(id) { const d = CARDS[id]; return (d && d.upgradedFrom) || id; }   // Deck-ID → ID der Originalkarte
+function baseCardId(id) { const d = CARDS[id]; return (d && (d.upgradedFrom || d.reOf)) || id; }   // Deck-ID → ID der Originalkarte
 // "from your collection" (CR-Glossar: Karten, die der Spieler besitzt): sonst alle Karten des Spiels;
 // ein Roguelike-Gegner besitzt nur die Karten, die er mitbringt (seine Deckliste, s.rl.foeOwn)
 function collectionOf(s, pid, ids) {
@@ -191,7 +191,7 @@ function auraSrcs(s) {
     return auraSrcsNow(s);
 }
 function auraSrcsNow(s) {
-    if (!AURA_IDS) AURA_IDS = new Set(Object.keys(FX).filter(id => FX[id] && FX[id].aura).map(Number));
+    if (!AURA_IDS) AURA_IDS = new Set([...Object.keys(FX).filter(id => FX[id] && FX[id].aura).map(Number), ...(typeof CU !== 'undefined' ? CU.auras() : [])]);   // CU: Baustein-Karten stehen nicht aufzählbar in FX
     const out = [];
     for (const p of allPl(s)) {
         if (AURA_IDS.has(p.hero.id) && (!p.hero.flipped || FX[p.hero.id].backAura) && active(s, p.hero)) out.push({ c: p.hero, pid: p.id });
@@ -213,7 +213,7 @@ function auraAny(s, hook, ...args) { for (const e of auraSrcs(s)) { const f = FX
 // spellshield, longRange, cantAttack, cantProtect, indestructible, unprevCombat
 // Gedruckte Keywords stehen in den Kartendaten (bzw. c.kw bei Tokens "with Ferocity" o. Ä.) – nicht in den
 // Anzeige-Feldern c.protector/c.elusive/c.ferocity, die refreshDisplay jedes Mal neu berechnet.
-function printedKw(c, k) { return !!c && ((c.kw && c.kw[k]) || (CARDS[c.id] && !!CARDS[c.id][k]) || (!!c.cookie19 && c.cookie19.some(id => CARDS[id] && !!CARDS[id][k]))); }   // Cookie: Schlüsselwörter der entfernten Murlocs
+function printedKw(c, k) { return !!c && ((c.kw && c.kw[k]) || (CARDS[c.id] && !!cdOf(c)[k]) || (!!c.cookie19 && c.cookie19.some(id => CARDS[id] && !!CARDS[id][k]))); }   // Cookie: Schlüsselwörter der entfernten Murlocs
 const KW_GAIN = [];   // (s, c, k) => true: c hat das Schlüsselwort ohne Karte im Spiel (Detect Prey, Set worldbreaker)
 const kwGain = (s, c, k) => KW_GAIN.length > 0 && KW_GAIN.some(f => f(s, c, k));
 const KW_LOSE = [];   // (s, c, k) => true: c verliert Elusive/Stealth/Long-Range/Untargetable ohne Karte im Spiel (Flare, Set worldbreaker)
@@ -3064,7 +3064,7 @@ EK.prepItemPower = (s) => {
     }
     if (pw.modes && (it.mode === undefined || it.mode === null)) {
         const opts = modeOpts(s, p.id, pw, src, it).map((m, i) => ({ label: m.label, v: m.v !== undefined ? m.v : i, ai: m.ai, pl: m.pl, heroUid: m.heroUid }));
-        ask(s, { pid: p.id, prompt: tr`${src.name}: Wähle`, src: src.name, opts, k: 'E:prepPowerSet', cancel: true, a: { key: 'mode' }, keep: opts.length > 1 });
+        ask(s, { pid: p.id, prompt: pw.modePrompt || tr`${src.name}: Wähle`, src: src.name, opts, k: 'E:prepPowerSet', cancel: true, a: { key: 'mode' }, keep: opts.length > 1 });
         return;
     }
     const slots = targetSlots(s, p.id, pw, src, it);

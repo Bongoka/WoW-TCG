@@ -602,7 +602,7 @@ const scourgeAlly = (s, c) => !!c && isAllyLike(c) && ((CARDS[c.id] && CARDS[c.i
 FX[12215] = { ...exhaustQuest(12215, 7), reward: (s, pid) => drawCards(s, me(s, pid), 2) };
 FX[12216] = { reward: (s, pid) => { const p = me(s, pid); if (!p.deck.length) return; const id = p.deck.pop(); L(s, tr`👁 ${p.hero.name} deckt auf und nimmt: ${CARDS[id].name}`, '', pid); fxReveal(s, pid, id, 'A Tale of Valor', 'reveal', { to: 'hand' });
         if (deckRevealed(s, pid, [id], 'A Tale of Valor', { k: '12216:put', a: { pid, id } })) return; FX[12216].k.put(s, { pid, id, ids: [id] }); },
-    k: { put: (s, a) => { const p = me(s, a.pid); if (a.ids.length) p.hand.push(makeCardInst(a.id, false, a.pid)); const n = CARDS[a.id].cost || 0; if (n) heroHeal(s, a.pid, p.hero.uid, n); } } };   // Kosten der aufgedeckten Karte (auch nach Warp)
+    k: { put: (s, a) => { const p = me(s, a.pid); if (a.ids.length) p.hand.push(makeCardInst(a.id, false, a.pid)); const n = cdOf(a).cost || 0; if (n) heroHeal(s, a.pid, p.hero.uid, n); } } };   // Kosten der aufgedeckten Karte (auch nach Warp)
 FX[12217] = { ...exhaustQuest(12217, 4), reward: (s, pid) => drawCards(s, me(s, pid), 1) };
 
 // ============================================================================

@@ -314,7 +314,7 @@ FX[24009] = { aura: { ...heroKw23('protector'), hp: (s, src, sp, c) => c.uid ===
 FX[24010] = { powers: [actPow('euphoria', tr('Oberste Karte aufdecken (bliss counter)'), { basic: true,
         resolve: (s, it, src) => { const p = me(s, it.pl); if (!p.deck.length) return; const id = p.deck[p.deck.length - 1]; L(s, tr`👁 Euphoria: ${CARDS[id].name}`, '', it.pl); fxReveal(s, it.pl, id, 'Euphoria');
             const a = { uid: (src || {}).uid || it.src, id }; if (deckRevealedTop(s, it.pl, 1, 'Euphoria', { k: '24010:chk', a })) return; FX[24010].k.chk(s, a); } })],
-    k: { chk: (s, a) => { const c = findCharacter(s, a.uid); if (c && (CARDS[a.id].cost || 0) >= 4) addCounter(s, c, 'bliss', 1); } },   // Kosten der aufgedeckten Karte (auch nach Warp)
+    k: { chk: (s, a) => { const c = findCharacter(s, a.uid); if (c && (cdOf(a).cost || 0) >= 4) addCounter(s, c, 'bliss', 1); } },   // Kosten der aufgedeckten Karte (auch nach Warp)
     aura: { cost: (s, src, sp, pid) => pid === sp && ((src.counters || {}).bliss || 0) >= 3 ? -4 : 0 } };
 // Lions, Tigers, and Bears
 FX[24011] = { resolve: (s, it) => { tok25(s, it.pl, 'lion'); tok25(s, it.pl, 'tiger'); tok25(s, it.pl, 'bear'); } };
