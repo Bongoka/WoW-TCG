@@ -209,11 +209,11 @@ FX[13059] = { resolve: (s, it) => allPl(s).flatMap(p => alliesOf(p)).forEach(c =
 const KIND5 = [...KIND3, { label: tr('Location'), v: 'location' }, { label: tr('Quest'), v: 'quest' }];
 const kindOf14 = (c, k) => k === 'location' ? c.type === 'Location' : k === 'quest' ? c.type === 'Quest' : kindOf12(c, k);
 FX[13060] = { xRange: (s, pid) => ({ min: 0, max: Math.min(5, combosInGy(s, pid).length) }), addCost: (s, it) => removeCombos(s, it), modes: playerModes(-3, 3),
-    resolve: (s, it) => { const x = it.x || 0; if (!x) return; pickN(s, it.pl, tr`Butcher: ${x} Kartenarten wählen`, 'Butcher', [], 0, '13060:x', {}); q(s, { op: 'trig', id: 13060, k: 'kinds', a: { pid: it.pl, t: it.mode, x, list: [] } }); },
-    k: { x: () => {}, kinds: (s, a) => { if (a.list.length >= a.x) { q(s, { op: 'trig', id: 13060, k: 'go', a }); return; } const opts = KIND5.filter(o => !a.list.includes(o.v)).map(o => ({ ...o, ai: me(s, a.t).hand.filter(c => kindOf14(c, o.v)).length }));
+    resolve: (s, it) => { const x = it.x || 0; if (!x) return; pickN(s, it.pl, tr`Butcher: ${x} Kartenarten wählen`, 'Butcher', [], 0, '13060:x', {}); q(s, { op: 'trig', id: 13060, k: 'kinds', a: { pid: it.pl, tpid: it.mode, x, list: [] } }); },
+    k: { x: () => {}, kinds: (s, a) => { if (a.list.length >= a.x) { q(s, { op: 'trig', id: 13060, k: 'go', a }); return; } const opts = KIND5.filter(o => !a.list.includes(o.v)).map(o => ({ ...o, ai: me(s, a.tpid).hand.filter(c => kindOf14(c, o.v)).length }));
             ask(s, { pid: a.pid, prompt: tr`Butcher: Kartenart wählen (${a.list.length + 1}/${a.x})`, src: 'Butcher', opts, k: '13060:pick', a }); },
         pick: (s, a, v) => q(s, { op: 'trig', id: 13060, k: 'kinds', a: { ...a, list: [...a.list, v] } }),
-        go: (s, a) => { const p = me(s, a.t); L(s, tr`${p.hero.name} zeigt seine Hand: ${p.hand.map(c => c.name).join(', ') || '–'}`, '', a.pid); a.list.forEach(k => { const l = p.hand.filter(c => kindOf14(c, k)); if (l.length) ask(s, { pid: a.t, prompt: tr`Butcher: Karte (${k}) abwerfen`, src: 'Butcher', opts: l.map(c => ({ label: c.name, v: c.uid, card: c.id, ai: -cardHandValue(s, p, c) })), k: '11257:take', a: {} }); }); } } };
+        go: (s, a) => { const p = me(s, a.tpid); L(s, tr`${p.hero.name} zeigt seine Hand: ${p.hand.map(c => c.name).join(', ') || '–'}`, '', a.pid); a.list.forEach(k => { const l = p.hand.filter(c => kindOf14(c, k)); if (l.length) ask(s, { pid: a.tpid, prompt: tr`Butcher: Karte (${k}) abwerfen`, src: 'Butcher', opts: l.map(c => ({ label: c.name, v: c.uid, card: c.id, ai: -cardHandValue(s, p, c) })), k: '11257:take', a: {} }); }); } } };
 FX[13061] = { resolve: (s, it) => { for (const p of [me(s, it.pl), foe(s, it.pl)]) { const n = p.resources.length - 3; if (n > 0) pickN(s, p.id, tr`Close Quarters Combat: ${n} eigene Ressourcen zerstören`, 'Close Quarters Combat', p.resources.map(r => r.card.uid), n, '13061:d', {}); } },
     k: { d: (s, a, list) => (list || []).forEach(u => destroyResource(s, u)) } };
 FX[13062] = { slots: (s, pid) => [{ label: tr('Eigene Fähigkeit, Ally oder Ausrüstung'), cands: targetCands(s, pid, { ally: true, ability: true, equipment: true, filter: c => ctrlOf(s, c) === pid }), harm: false }],
@@ -368,8 +368,8 @@ FX[13112] = fxMix({ on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) tr
 EK.fansalRev14 = (s, b) => { const a = { pid: b.pid, tops: b.tops, i: b.i };
     if (b.ids) { if (!b.ids.length) a.tops = a.tops.map((t, j) => j === b.i ? { ...t, gone: true } : t); a.i++; }
     for (; a.i < a.tops.length; a.i++) if (deckRevealedTop(s, a.tops[a.i].pid, 1, 'Pathfinder Fansal', { k: 'E:fansalRev14', a })) return;
-    a.tops.filter(t => !t.gone).forEach(t => yesNo(s, a.pid, tr`Pathfinder Fansal: ${CARDS[t.id].name} in den Friedhof legen?`, 'Pathfinder Fansal', 'E:fansal14', { t: t.pid, id: t.id }, t.pid !== a.pid)); };
-EK.fansal14 = (s, a, v) => { const p = me(s, a.t); if (v && p.deck.length && p.deck[p.deck.length - 1] === a.id) millN(s, a.t, 1); };
+    a.tops.filter(t => !t.gone).forEach(t => yesNo(s, a.pid, tr`Pathfinder Fansal: ${CARDS[t.id].name} in den Friedhof legen?`, 'Pathfinder Fansal', 'E:fansal14', { tpid: t.pid, id: t.id }, t.pid !== a.pid)); };
+EK.fansal14 = (s, a, v) => { const p = me(s, a.tpid); if (v && p.deck.length && p.deck[p.deck.length - 1] === a.id) millN(s, a.tpid, 1); };
 INSTANT_EXTRA.push((s, p, card) => p.hand.includes(card) && (isClassCardData(card, 'Mage') || (card.allowedClasses || []).includes('Mage') || (card.type === 'Master Hero' && hasHeroClass(card, 'Mage'))) && alliesOf(p).some(a => a.id === 13115 && active(s, a)));
 FX[13116] = fxMix(mountFx(13116, 'go'), { k: { go: (s, a) => addPE(s, a.pid, { k: 'palomino14', v: 1 }) } });
 COST_MODS.push((s, pid, card) => isAllyCard(card) && (card.allowedFactions || []).includes('Alliance') ? -pes(s, pid, 'palomino14').filter(m => !m.used).reduce((n, m) => n + m.v, 0) : 0);
@@ -457,7 +457,7 @@ FX[13156] = { on: { damaged: (s, c, d, pid) => { if (d.tgt === c.uid && d.amt > 
 FX[13157] = deathRattle((s, a) => { const l = alliesOf(me(s, a.pid)).filter(c => c.unlimited && isScourge14(s, c)); if (!l.length) return; mayPick(s, a.pid, tr('Shade of Arugal: Unlimited-Scourge-Ally zerstören, um zurückzukehren?'), 'Shade of Arugal', l.map(c => c.uid), '13157:do', a, () => 1); });
 FX[13157].k.do = (s, a, v) => { const c = v && findCharacter(s, v); if (c && destroy(s, c) && gyCard(s, a.uid)) fromGyToPlay(s, a.uid, a.pid); };
 FX[13158] = { on: { startOfTurn: (s, c, d, pid) => trig(s, { id: 13158, k: 'go', a: { pid, uid: c.uid } }) },
-    k: { go: (s, a) => { const opts = allPl(s).filter(p => p.graveyard.length >= 5 && !gyLocked(s, p.id)).map(p => ({ label: tr`Friedhof von ${p.hero.name}`, v: p.id, ai: p.id === a.pid ? 1 : 2 })); if (!opts.length) return;
+    k: { go: (s, a) => { const opts = allPl(s).filter(p => p.graveyard.length >= 5 && !gyLocked(s, p.id)).map(p => ({ label: tr`Friedhof von ${p.hero.name}`, v: p.id, plV: 1, ai: p.id === a.pid ? 1 : 2 })); if (!opts.length) return;
             ask(s, { pid: a.pid, prompt: tr('Sindragosa: fünf Karten aus einem Friedhof entfernen?'), src: 'Sindragosa, the Frost Queen', opts: [...opts, { label: tr('Nein'), v: 0, ai: 0 }], k: '13158:rm', a, auto: false }); },
         rm: (s, a, v) => { if (!v) return; pickN(s, a.pid, tr('Sindragosa: fünf Karten entfernen'), 'Sindragosa, the Frost Queen', me(s, v).graveyard.map(c => c.uid), 5, '13158:pay', a); },
         pay: (s, a, list) => { if ((list || []).length < 5) return; list.forEach(u => gyRemove(s, u)); mustPick(s, a.pid, tr('Sindragosa: 5 Frostschaden'), 'Sindragosa, the Frost Queen', targetCands(s, a.pid, { char: true }), '13158:hit', a); },

@@ -818,7 +818,7 @@ FX[25151] = { on: onStart26(25151),
         play: (s, a, v) => { if (!v) return; const p = me(s, a.pid); if (!p.deck.length || p.deck[p.deck.length - 1] !== a.id) return; const c = makeCardInst(p.deck.pop(), false, a.pid); playImmediately(s, a.pid, c, { free: true, fromDeck: true }); } } };
 // Ravenous Furbolg: greift er an, legt ein Ziel-Spieler die oberste Karte seines Decks in den Friedhof
 FX[25152] = { on: { attacks: (s, c, d, pid) => { if (d.att === c.uid) trig(s, { id: 25152, k: 'ask', a: { pid } }); } },
-    k: { ask: (s, a) => ask(s, { pid: a.pid, prompt: tr('Ravenous Furbolg: Welcher Spieler?'), src: 'Ravenous Furbolg', opts: livePids(s).map(i => ({ label: me(s, i).hero.name, v: i, ai: isFoePid(s, a.pid, i) ? 2 : 0, plFoe: isFoePid(s, a.pid, i), plSelf: i === a.pid })), k: '25152:do', a }),
+    k: { ask: (s, a) => ask(s, { pid: a.pid, prompt: tr('Ravenous Furbolg: Welcher Spieler?'), src: 'Ravenous Furbolg', opts: livePids(s).map(i => ({ label: me(s, i).hero.name, v: i, plV: 1, ai: isFoePid(s, a.pid, i) ? 2 : 0, plFoe: isFoePid(s, a.pid, i), plSelf: i === a.pid })), k: '25152:do', a }),
         do: (s, a, v) => { if (v) millN(s, v, 1); } } };
 // Shade of Aran: beim Eintreten und zu Beginn deines Zuges darfst du einen anderen Ally wählen – Aran hat bis zum Beginn deines nächsten Zuges alle Kräfte dieses Allys
 // (Kräfte wie bei "Captain" Cookie über c.cookie19: Schlüsselwörter, Dauereffekte, Auslöser, Kräfte)
@@ -1030,7 +1030,7 @@ FX[25197] = { questCond: basicQ26, reward: (s, pid) => { const p = me(s, pid), n
         ask(s, { pid, prompt: tr("The Master's Touch: Karte auf die Hand"), src: "The Master's Touch", opts: ids.map((id, i) => ({ label: CARDS[id].name, v: i + 1, card: id, ai: CARDS[id].cost || 0 })), k: '25197:do', a: { pid, ids } }); },
         do: (s, a, v) => { const ids = [...a.ids], p = me(s, a.pid); const h = ids.splice((v || 1) - 1, 1)[0]; p.hand.push(makeCardInst(h, false, a.pid)); for (const id of ids) p.graveyard.push(makeCardInst(id, false, a.pid)); } } };
 // Medivh's Journal: Hand eines Ziel-Spielers ansehen
-FX[25198] = { reward: (s, pid) => ask(s, { pid, prompt: tr("Medivh's Journal: Wessen Hand ansehen?"), src: "Medivh's Journal", opts: livePids(s).map(i => ({ label: me(s, i).hero.name, v: i, ai: i === pid ? 0 : 1, plFoe: isFoePid(s, pid, i), plSelf: i === pid })), k: '25198:do', a: { pid } }),
+FX[25198] = { reward: (s, pid) => ask(s, { pid, prompt: tr("Medivh's Journal: Wessen Hand ansehen?"), src: "Medivh's Journal", opts: livePids(s).map(i => ({ label: me(s, i).hero.name, v: i, plV: 1, ai: i === pid ? 0 : 1, plFoe: isFoePid(s, pid, i), plSelf: i === pid })), k: '25198:do', a: { pid } }),
     k: { do: (s, a, v) => { if (v && v !== a.pid) showHand(s, a.pid, v, "Medivh's Journal"); } } };
 // The Opening of the Dark Portal: Rasse wählen, oberste vier aufdecken, einen Ally der Rasse auf die Hand, Rest unter das Deck
 FX[25199] = { reward: (s, pid) => ask(s, { pid, prompt: tr('The Opening of the Dark Portal: Rasse wählen'), src: 'The Opening of the Dark Portal',

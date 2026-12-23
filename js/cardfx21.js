@@ -319,7 +319,7 @@ delete CARD_ISSUES[20110];
 
 // Stargazer Ronal: "When this ally is destroyed, you may shuffle target player's graveyard into his deck."
 FX[20124] = { leave: onDestroyed(20124),
-    k: { died: (s, a) => { const opts = allPl(s).map(p => ({ label: p.id === a.pid ? tr('Du selbst') : p.hero.name, v: p.id, ai: p.id === a.pid ? 1 : 0 })); opts.push({ label: tr('Nein'), v: 0, ai: 0 }); ask(s, { pid: a.pid, prompt: tr('Stargazer Ronal: Friedhof eines Spielers ins Deck mischen?'), src: 'Stargazer Ronal', opts, k: '20124:do', a, auto: false }); },
+    k: { died: (s, a) => { const opts = allPl(s).map(p => ({ label: p.id === a.pid ? tr('Du selbst') : p.hero.name, v: p.id, plV: 1, ai: p.id === a.pid ? 1 : 0 })); opts.push({ label: tr('Nein'), v: 0, ai: 0 }); ask(s, { pid: a.pid, prompt: tr('Stargazer Ronal: Friedhof eines Spielers ins Deck mischen?'), src: 'Stargazer Ronal', opts, k: '20124:do', a, auto: false }); },
          do: (s, a, v) => { if (!v) return; const p = me(s, v); if (gyLocked(s, v)) return; const ids = p.graveyard.map(c => deckId(c)); p.deck = shuffleDeck(p.deck.concat(ids)); p.graveyard = []; L(s, tr`${p.hero.name} mischt seinen Friedhof in sein Deck.`, '', p.id); } } };
 delete CARD_ISSUES[20124];
 
@@ -724,7 +724,7 @@ FX[20071] = favor21(20071, (s, a) => {
     if (opps.length <= 1) {
         const o = opps[0]; if (o != null) q(s, { op: 'call', k: 'E:discard', a: { pid: o, n: 1, src: 'Favor of Mischief' } });
     } else {
-        ask(s, { pid: a.pid, prompt: tr('Favor of Mischief: Welcher Gegner wirft ab?'), src: 'Favor of Mischief', opts: opps.map(o => ({ label: me(s, o).hero.name, v: o, ai: partyOf(me(s, o)).length })), k: '20071:opp', a: {} });
+        ask(s, { pid: a.pid, prompt: tr('Favor of Mischief: Welcher Gegner wirft ab?'), src: 'Favor of Mischief', opts: opps.map(o => ({ label: me(s, o).hero.name, v: o, plV: 1, ai: partyOf(me(s, o)).length })), k: '20071:opp', a: {} });
     }
 });
 FX[20071].k.opp = (s, a, v) => { if (v != null) q(s, { op: 'call', k: 'E:discard', a: { pid: v, n: 1, src: 'Favor of Mischief' } }); };

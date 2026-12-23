@@ -179,7 +179,7 @@ FX[26016] = { slots: (s, pid) => [{ label: tr('Ziel-Rüstung'), cands: targetCan
 const MW27 = { ability: c => c.type === 'Ability', ally: c => isAllyCard(c), equipment: c => isEquip(c) };
 const rndDiscard27 = (s, pid) => { const p = me(s, pid); if (!p.hand.length) return null; const c = p.hand[Math.floor(Math.random() * p.hand.length)]; const id = c.id; EK.discardDo(s, {}, c.uid); return (locate(s, c.uid) || {}).zone === 'hand' ? null : CARDS[id] || c; };
 FX[26017] = { modes: () => [{ label: tr('„ability“'), v: 'ability', ai: 1 }, { label: tr('„ally“'), v: 'ally', ai: 1.2 }, { label: tr('„equipment“'), v: 'equipment', ai: 0.8 }],
-    resolve: (s, it) => ask(s, { pid: it.pl, prompt: tr('Mind Wipe: Ziel-Spieler'), src: 'Mind Wipe', opts: livePids(s).map(i => ({ label: me(s, i).hero.name, v: i, ai: isFoePid(s, it.pl, i) ? 2 : 0, plFoe: isFoePid(s, it.pl, i), plSelf: i === it.pl })), k: '26017:do', a: { pid: it.pl, m: it.mode } }),
+    resolve: (s, it) => ask(s, { pid: it.pl, prompt: tr('Mind Wipe: Ziel-Spieler'), src: 'Mind Wipe', opts: livePids(s).map(i => ({ label: me(s, i).hero.name, v: i, plV: 1, ai: isFoePid(s, it.pl, i) ? 2 : 0, plFoe: isFoePid(s, it.pl, i), plSelf: i === it.pl })), k: '26017:do', a: { pid: it.pl, m: it.mode } }),
     k: { do: (s, a, v) => { if (!v) return; const c = rndDiscard27(s, v); const f = MW27[a.m] || MW27.ally; if (c && f(c)) rndDiscard27(s, v); } } };
 // Persuasive Resurrection: zu deinem Zugbeginn darfst du einen Ziel-Ally aus einem gegnerischen Friedhof unter deiner Kontrolle ins Spiel bringen
 FX[26018] = { on: onStart27(26018), k: { sot: (s, a) => { const l = foePids(s, a.pid).flatMap(i => gyLocked(s, i) ? [] : gyCands(s, i, c => isAllyCard(CARDS[c.id] || c)));
@@ -196,7 +196,7 @@ FX[26020] = { powers: [actPow('ag1', tr('Ziel-Ally: Stealth'), { slots: slotAlly
 const rogueAbHand27 = (s, pid, card) => me(s, pid).hand.filter(c => c.uid !== (card && card.uid) && (CARDS[c.id] || c).type === 'Ability' && ((CARDS[c.id] || c).allowedClasses || []).includes('Rogue'));
 FX[26021] = { alt: { label: tr('[Rogue]-Fähigkeit abwerfen statt zu bezahlen'), ai: -2, can: (s, pid, card) => rogueAbHand27(s, pid, card).length > 0,
         pay: (s, it) => { const l = rogueAbHand27(s, it.pl, it.card); ask(s, { pid: it.pl, prompt: tr('Helplessness: [Rogue]-Fähigkeit abwerfen'), src: 'Helplessness', opts: l.map(c => ({ label: c.name, v: c.uid, card: c.id, ai: -(c.cost || 0) })), k: '26021:alt', a: {} }); } },
-    resolve: (s, it) => ask(s, { pid: it.pl, prompt: tr('Helplessness: Ziel-Spieler'), src: 'Helplessness', opts: livePids(s).map(i => ({ label: me(s, i).hero.name, v: i, ai: isFoePid(s, it.pl, i) ? 2 : 0, plFoe: isFoePid(s, it.pl, i), plSelf: i === it.pl })), k: '26021:who', a: { pid: it.pl } }),
+    resolve: (s, it) => ask(s, { pid: it.pl, prompt: tr('Helplessness: Ziel-Spieler'), src: 'Helplessness', opts: livePids(s).map(i => ({ label: me(s, i).hero.name, v: i, plV: 1, ai: isFoePid(s, it.pl, i) ? 2 : 0, plFoe: isFoePid(s, it.pl, i), plSelf: i === it.pl })), k: '26021:who', a: { pid: it.pl } }),
     k: { alt: (s, a, v) => { if (v) EK.discardDo(s, {}, v); altDone(s); },
         who: (s, a, v) => { const p = v && me(s, v); if (!p || !p.hand.length) return; if (v !== a.pid) showHand(s, a.pid, v, 'Helplessness');
             ask(s, { pid: a.pid, prompt: tr('Helplessness: Karte wählen, die abgeworfen wird'), src: 'Helplessness', opts: p.hand.map(c => ({ label: c.name, v: c.uid, card: c.id, ai: (c.cost || 0) * (isFoePid(s, a.pid, v) ? 1 : -1) })), k: '26021:do', a }); },

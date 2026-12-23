@@ -121,7 +121,7 @@ FX[29104] = { on: { startOfTurn: (s, c, d, pid) => trig(s, { id: 29104, k: 'sot'
         play: (s, a, v) => { const p = me(s, a.who); if (!v || !p.deck.length || p.deck[p.deck.length - 1] !== a.id) return; const c = makeCardInst(p.deck.pop(), false, a.who); playImmediately(s, a.who, c, { free: true, fromDeck: true }); },
         shuf: (s, a, v) => { if (v) { shuffleInPlace(me(s, v)); L(s, tr`${me(s, v).hero.name} mischt sein Deck.`, '', a.pid); } } },
     powers: [actPow('puzzle', tr('Deck eines Ziel-Spielers mischen'), { resolve: (s, it) => ask(s, { pid: it.pl, prompt: tr('Puzzle Box: Wessen Deck mischen?'), src: 'Puzzle Box of Yogg-Saron',
-        opts: livePids(s).map(i => ({ label: me(s, i).hero.name, v: i, ai: 1, plFoe: isFoePid(s, it.pl, i), plSelf: i === it.pl })), k: '29104:shuf', a: { pid: it.pl } }) })] };
+        opts: livePids(s).map(i => ({ label: me(s, i).hero.name, v: i, plV: 1, ai: 1, plFoe: isFoePid(s, it.pl, i), plSelf: i === it.pl })), k: '29104:shuf', a: { pid: it.pl } }) })] };
 TOP_VISIBLE.push(s => allPl(s).some(p => p.hero.armors.some(c => c.id === 29104 && active(s, c))));
 // Wisp Amulet: wird ein eigener Nicht-Token-Ally zerstört, 0/1-Wisp; eigene Wisps haben Harmonize
 FX[29105] = { on: { died: (s, c, d, pid) => { const sn = d.snap; if (sn && !sn.isToken && sn.wasCtrl === pid && isAllyCard(CARDS[sn.id] || {})) trig(s, { id: 29105, k: 'go', a: { pid } }); } }, k: { go: (s, a) => makeToken(s, 29601, a.pid) },

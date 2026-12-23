@@ -310,7 +310,7 @@ evFx(6, { resolve: (s, it) => q(s, { op: 'call', k: '17106:ask', a: { pid: it.pl
             q(s, { op: 'call', k: '17106:ask', a: { pid: a.pid, list: a.list.slice(1) } }); } } });
 // Chink in Her Armor: "Opponents may destroy target ability of their choice."
 evFx(7, { resolve: (s, it) => { const who = raidChooser(s); if (who) mayPick(s, who, tr('Chink in Her Armor: Fähigkeit zerstören?'), 'Chink in Her Armor', targetCands(s, who, { ability: true }), 'E:optDestroy', {}); } });
-evFx(8, { modes: (s, pid) => livePids(s).map(i => ({ label: getPlayer(s, i).hero.name, v: i, ai: isFoePid(s, pid, i) ? 1 + partyOf(getPlayer(s, i)).length : -5 })),
+evFx(8, { modes: (s, pid) => livePids(s).map(i => ({ label: getPlayer(s, i).hero.name, v: i, plV: 1, ai: isFoePid(s, pid, i) ? 1 + partyOf(getPlayer(s, i)).length : -5 })),
     resolve: (s, it) => { const o = getPlayer(s, it.mode); if (o && !o.out) partyOf(o).forEach(c => bossDmg(s, c.uid, 1, 'Melee')); } });
 evFx(9, { slots: slotAlly(tr('Ziel-Ally (darf zerstört werden)'), true),
     resolve: (s, it) => { const t = T1(s, it); if (t) yesNo(s, it.pl, tr`Down the Gullet: ${t.name} zerstören?`, 'Down the Gullet', 'E:raidMayDestroy', { uid: t.uid }, true); } });
@@ -362,13 +362,13 @@ evFx(25, { slots: (s, pid) => [{ label: tr('Ziel-Fähigkeit (darf zerstört werd
     resolve: (s, it) => { const t = T1(s, it); if (t) yesNo(s, it.pl, tr`Searing Flames: ${t.name} zerstören?`, 'Searing Flames', 'E:raidMayDestroy', { uid: t.uid }, true); } });
 evFx(26, { resolve: (s, it) => turnOrder(s).forEach(i => { const p = getPlayer(s, i); const n = maxHandSize(s, p) - p.hand.length; if (n > 0) drawCards(s, p, n); }) });
 evFx(27, { resolve: (s, it) => { const who = raidChooser(s);
-        ask(s, { pid: who, prompt: tr('Seize the Moment: Welcher Spieler macht alle seine Karten bereit?'), src: 'Seize the Moment', opts: livePids(s).map(i => ({ label: getPlayer(s, i).hero.name, v: i, ai: isBoss(s, i) ? -10 : getPlayer(s, i).resources.filter(r => r.exhausted).length + allyAndHeroExh(s, i) })), k: '17127:go', a: {} }); },
+        ask(s, { pid: who, prompt: tr('Seize the Moment: Welcher Spieler macht alle seine Karten bereit?'), src: 'Seize the Moment', opts: livePids(s).map(i => ({ label: getPlayer(s, i).hero.name, v: i, plV: 1, ai: isBoss(s, i) ? -10 : getPlayer(s, i).resources.filter(r => r.exhausted).length + allyAndHeroExh(s, i) })), k: '17127:go', a: {} }); },
     k: { go: (s, a, v) => { const p = getPlayer(s, v); [p.hero, ...p.allies, ...p.hero.weapons, ...p.hero.armors, ...p.ongoing].forEach(c => { if (c.exhausted) readyCard(s, c); }); p.resources.forEach(r => { r.exhausted = false; }); L(s, tr`Seize the Moment: ${p.hero.name} macht alle Karten bereit.`, '', v); } } });
 const allyAndHeroExh = (s, i) => partyOf(getPlayer(s, i)).filter(c => c.exhausted).length;
 evFx(28, { slots: (s, pid) => [{ label: tr('Fähigkeit, Ally oder Ausrüstung (darf zerstört werden)'), cands: targetCands(s, pid, { ally: true, ability: true, equipment: true }), harm: true }],
     resolve: (s, it) => { const t = T1(s, it); if (t) yesNo(s, it.pl, tr`Smoke and Ash: ${t.name} zerstören?`, 'Smoke and Ash', 'E:raidMayDestroy', { uid: t.uid }, true); } });
 evFx(29, { resolve: (s, it) => { const who = raidChooser(s);
-        ask(s, { pid: who, prompt: tr('Take Cover: Wessen Party ist in diesem Zug vor allem Schaden geschützt?'), src: 'Take Cover', opts: livePids(s).map(i => ({ label: getPlayer(s, i).hero.name, v: i, ai: isBoss(s, i) ? -10 : 10 - (hpOf(s, getPlayer(s, i).hero) - getPlayer(s, i).hero.damage) / 5 })), k: '17129:go', a: {} }); },
+        ask(s, { pid: who, prompt: tr('Take Cover: Wessen Party ist in diesem Zug vor allem Schaden geschützt?'), src: 'Take Cover', opts: livePids(s).map(i => ({ label: getPlayer(s, i).hero.name, v: i, plV: 1, ai: isBoss(s, i) ? -10 : 10 - (hpOf(s, getPlayer(s, i).hero) - getPlayer(s, i).hero.damage) / 5 })), k: '17129:go', a: {} }); },
     k: { go: (s, a, v) => { addPE(s, v, { k: 'takeCover' }); L(s, tr`Take Cover: Schaden an ${getPlayer(s, v).hero.name}s Party wird in diesem Zug verhindert.`, '', v); } } });
 evFx(30, { resolve: (s, it) => oppAllies(s, it.pl).forEach(a => exhaust(s, a)) });
 EK.raidMayDestroy = (s, a, v) => { if (v) destroyIn(s, a.uid); };

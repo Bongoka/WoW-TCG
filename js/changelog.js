@@ -111,6 +111,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-23', [
+            ["Online: Karten der neueren Sets wirken beim Mitspieler jetzt sofort richtig. Bisher prüfte sein Bildschirm z. B. „in diesem Zug wurde dein Ally zerstört“ oder „ein Gegner hat eine Quest abgeschlossen“ beim falschen Spieler. Aufgedeckte Karten des Hosts sieht jetzt auch der Mitspieler. Auswahlen wie „Welcher Spieler?“ (Rampaging Furbolg, Harpy Matriarch …) stimmen auch zu zweit an einem Gerät und nach einem Host-Wechsel.",
+             "Online: cards from the newer sets now work correctly for the guest right away. Until now their screen checked things like “your ally was destroyed this turn” or “an opponent completed a quest” for the wrong player. The guest now also sees cards the host reveals. Choices like “Which player?” (Rampaging Furbolg, Harpy Matriarch …) are also right with two players on one device and after a host change."],
             ["Neue Kamera „alle Spieler“ für Teams, Raid und Dungeon: Alle Spieler liegen gleichzeitig auf dem Feld, beide Teams genau gegenüber, der Raid-Boss in einem kleineren Streifen oben. Neben jedem Helden stehen Mana, Ressourcen, Hand, Deck und Friedhof.",
              "New “all players” camera for teams, raids and dungeons: all players are on the board at the same time, both teams facing each other, the raid boss in a smaller strip at the top. Next to each hero you see mana, resources, hand, deck and graveyard."],
             ["Teams bis 5 gegen 5: Im Spielen-Bildschirm heißt „2 gegen 2“ jetzt „Teams“. Mit „+“ und „Aus“ stellst du 1 bis 5 Plätze je Seite ein, auch ungleich wie 1 gegen 5 (nur am Gerät, online bleibt 2 gegen 2).",

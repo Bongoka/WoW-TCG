@@ -723,7 +723,7 @@ FX[24138] = { enter: (s, c, pid) => { if (bloodrush25(s, pid)) trig(s, { id: 241
 FX[24140] = { enter: (s, c, pid) => trig(s, { id: 24140, k: 'go', a: { pid } }), k: { go: (s, a) => tok25(s, a.pid, 'orc') } };
 // Orox Darkhorn: Tribe – darfst die oberste Karte des Decks eines Ziel-Spielers aus dem Spiel entfernen
 FX[24141] = tribe25(24141, (s, a) => ask(s, { pid: a.pid, prompt: tr('Orox Darkhorn: oberste Karte welches Spielers entfernen?'), src: 'Orox Darkhorn',
-    opts: [...allPl(s).filter(p => !p.out && p.deck.length).map(p => ({ label: p.id === a.pid ? tr('Du selbst') : p.hero.name, v: p.id, ai: p.id === a.pid ? -1 : 1 })), { label: tr('Keinen'), v: 0, ai: 0 }], k: '24141:do', a }));
+    opts: [...allPl(s).filter(p => !p.out && p.deck.length).map(p => ({ label: p.id === a.pid ? tr('Du selbst') : p.hero.name, v: p.id, plV: 1, ai: p.id === a.pid ? -1 : 1 })), { label: tr('Keinen'), v: 0, ai: 0 }], k: '24141:do', a }));
 FX[24141].k.do = (s, a, v) => { const p = v && me(s, v); if (!p || !p.deck.length) return; const x = makeCardInst(p.deck.pop(), false, v); (p.removed = p.removed || []).push(x); L(s, tr`Orox Darkhorn: ${x.name} aus dem Spiel entfernt.`, '', a.pid); };
 // Razor Hill Assassin: Eintritt → eigener Ziel-Ally hat Assault 2 und Stealth
 FX[24142] = { enter: (s, c, pid) => trig(s, { id: 24142, k: 'go', a: { pid } }),
@@ -785,7 +785,7 @@ DMG_FINAL.push((s, o, t, src, amt) => { if (!t || t.id !== 24158 || !(amt > 0)) 
 EK.vorgo25 = (s, a) => { const c = findCharacter(s, a.uid); if (c && !((c.counters || {}).pp1 > 0)) destroy(s, c); };
 // Xarantaur: +1 / +1 je Karte in allen Händen; zu Beginn jedes Spielerzuges zieht dieser Spieler eine Karte
 const xar25 = (s, src, sp, c) => c.uid === src.uid ? allPl(s).reduce((n, p) => n + p.hand.length, 0) : 0;
-FX[24159] = { aura: { atk: xar25, hp: xar25 }, on: { startOfTurn: (s, c, d, pid) => trig(s, { id: 24159, k: 'go', a: { p: d.pid } }) }, k: { go: (s, a) => { const p = me(s, a.p); if (p && !p.out) drawCards(s, p, 1); } } };
+FX[24159] = { aura: { atk: xar25, hp: xar25 }, on: { startOfTurn: (s, c, d, pid) => trig(s, { id: 24159, k: 'go', a: { tpid: d.pid } }) }, k: { go: (s, a) => { const p = me(s, a.tpid); if (p && !p.out) drawCards(s, p, 1); } } };
 // Zarim Redskull: Bloodrush – Eintritt → gegnerischen Ziel-Ally erschöpfen, kann im nächsten Bereitmachen nicht bereit werden
 FX[24160] = { enter: (s, c, pid) => { if (bloodrush25(s, pid)) trig(s, { id: 24160, k: 'go', a: { pid } }); },
     k: { go: (s, a) => { if (bloodrush25(s, a.pid)) mustPick(s, a.pid, tr('Zarim Redskull: gegnerischen Ally erschöpfen'), 'Zarim Redskull', targetCands(s, a.pid, { ally: true, side: 'enemy' }), '24160:do', a, u => findCharacter(s, u).exhausted ? 0 : 2); },
@@ -926,7 +926,7 @@ FX[24193] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, 
             const c = findCharacter(s, a.uid); if (c && findCharacter(s, v)) dealDamage(s, { src: c.uid, tgt: v, amt: 10, dt: 'Shadow' }); } } };
 // Rampaging Furbolg: Eintritt → oberste zwei Karten des Decks eines Ziel-Spielers in seinen Friedhof
 FX[24194] = { enter: (s, c, pid) => trig(s, { id: 24194, k: 'go', a: { pid } }),
-    k: { go: (s, a) => ask(s, { pid: a.pid, prompt: tr('Rampaging Furbolg: Ziel-Spieler'), src: 'Rampaging Furbolg', opts: allPl(s).filter(p => !p.out).map(p => ({ label: p.id === a.pid ? tr('Du selbst') : p.hero.name, v: p.id, ai: p.id === a.pid ? 0 : 1 })), k: '24194:do', a }),
+    k: { go: (s, a) => ask(s, { pid: a.pid, prompt: tr('Rampaging Furbolg: Ziel-Spieler'), src: 'Rampaging Furbolg', opts: allPl(s).filter(p => !p.out).map(p => ({ label: p.id === a.pid ? tr('Du selbst') : p.hero.name, v: p.id, plV: 1, ai: p.id === a.pid ? 0 : 1 })), k: '24194:do', a }),
         do: (s, a, v) => { if (v) millN(s, v, 2); } } };
 // Scheming Dreadlord: Elusive; Assault 3, solange ein gegnerischer Held 15+ Schaden hat
 FX[24195] = { aura: { assault: (s, src, sp, c) => c.uid === src.uid && foePids(s, sp).some(i => (heroOf(s, i).damage || 0) >= 15) ? 3 : 0 } };

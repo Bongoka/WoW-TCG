@@ -148,10 +148,10 @@ EK.pulse15 = (s, a) => { const p = me(s, a.owner); const i = p.removed.findIndex
 // Eredar Wand of Obliteration: "When your hero deals shadow damage to an opponent's hero, you may destroy an ability, ally, or equipment you control.
 // If you do, that opponent destroys an ability, ally, or equipment he controls."
 const ownAAE15 = (s, pid) => [...(me(s, pid).ongoing || []), ...alliesOf(me(s, pid)), ...me(s, pid).hero.weapons, ...me(s, pid).hero.armors].map(c => c.uid);
-FX[3219] = { on: { dmg: (s, c, d, pid) => { if (!dtHas(d, 'Shadow') || d.amt <= 0 || d.src !== heroOf(s, pid).uid) return; const t = findCharacter(s, d.tgt); if (t && t.type === 'Hero' && ctrlOf(s, t) !== pid) trig(s, { id: 3219, k: 'ask', a: { pid, op: ctrlOf(s, t) } }); } },
+FX[3219] = { on: { dmg: (s, c, d, pid) => { if (!dtHas(d, 'Shadow') || d.amt <= 0 || d.src !== heroOf(s, pid).uid) return; const t = findCharacter(s, d.tgt); if (t && t.type === 'Hero' && ctrlOf(s, t) !== pid) trig(s, { id: 3219, k: 'ask', a: { pid, opp: ctrlOf(s, t) } }); } },
     k: { ask: (s, a) => mayPick(s, a.pid, tr('Eredar Wand of Obliteration: Eigene Fähigkeit, Ally oder Ausrüstung zerstören?'), 'Eredar Wand of Obliteration', ownAAE15(s, a.pid), '3219:go', a, u => { const c = findCharacter(s, u); return c && c.isToken ? 1 : -2; }),
         go: (s, a, u) => { const c = u && findCharacter(s, u); if (!c) return; destroy(s, c); const l0 = locate(s, u); if (l0 && isInPlayZone(l0.zone)) return;
-            const l = ownAAE15(s, a.op); if (l.length) mustPick(s, a.op, tr('Eredar Wand of Obliteration: Welche eigene Fähigkeit, welchen Ally oder welche Ausrüstung zerstörst du?'), 'Eredar Wand of Obliteration', l, '3219:opp', a, x => { const c2 = findCharacter(s, x); return c2 ? -(c2.cost || 0) : 0; }); },
+            const l = ownAAE15(s, a.opp); if (l.length) mustPick(s, a.opp, tr('Eredar Wand of Obliteration: Welche eigene Fähigkeit, welchen Ally oder welche Ausrüstung zerstörst du?'), 'Eredar Wand of Obliteration', l, '3219:opp', a, x => { const c2 = findCharacter(s, x); return c2 ? -(c2.cost || 0) : 0; }); },
         opp: (s, a, u) => { const c = findCharacter(s, u); if (c) destroy(s, c); } } };
 // Glaive of the Pit: "Opposing heroes have -5 [Health]."
 FX[3220] = { aura: { hp: (s, src, sp, c) => c.type === 'Hero' && ctrlOf(s, c) && ctrlOf(s, c) !== sp ? -5 : 0 } };
@@ -181,7 +181,7 @@ FX[3302] = { powers: [actPow('vision', tr('Ziel-Ressource verdeckt umdrehen (nac
 FX[3303] = { powers: [{ key: 'karabor', label: tr('Zu einem anderen befreundeten Spieler wechseln'), myTurn: true, selfCost: selfRemoveCost,
     canUse: (s, pid) => friendPids(s, pid).length > 1 || tr('Kein anderer befreundeter Spieler'),
     resolve: (s, it) => { const others = friendPids(s, it.pl).filter(i => i !== it.pl); if (!others.length || !s.pids) return;
-        ask(s, { pid: it.pl, prompt: tr('Blessed Medallion of Karabor: Rechts neben welchen Spieler?'), src: 'Blessed Medallion of Karabor', opts: others.map(i => ({ label: me(s, i).hero.name, v: i, ai: 1 })), k: '3303:go', a: { pid: it.pl } }); } }],
+        ask(s, { pid: it.pl, prompt: tr('Blessed Medallion of Karabor: Rechts neben welchen Spieler?'), src: 'Blessed Medallion of Karabor', opts: others.map(i => ({ label: me(s, i).hero.name, v: i, plV: 1, ai: 1 })), k: '3303:go', a: { pid: it.pl } }); } }],
     k: { go: (s, a, v) => { if (!s.pids || v === a.pid) return; const l = s.pids.filter(i => i !== a.pid); l.splice(l.indexOf(v), 0, a.pid); s.pids = l; L(s, tr`Blessed Medallion of Karabor: ${me(s, v).hero.name} ist als Nächstes am Zug.`, '', a.pid); } } };
 // Memento of Tyrande: "When a non-token ally is destroyed, its controller may put a 1 [Holy] / 1 [Health] Spirit ally token into play."
 FX[3304] = { on: { destroyed: (s, c, d, pid) => { const sn = d.snap; if (!sn || sn.isToken || !isAllyCard(CARDS[sn.id]) || !(sn.type === 'Ally' || sn.isTotem)) return; trig(s, { id: 3304, k: 'ask', a: { pid: sn.wasCtrl || sn.owner } }); } },
@@ -853,7 +853,7 @@ FX[3987] = { powers: [{ key: 'cookie', label: tr('Zerstören: Jeder Held heilt 7
 // Mistletoe: "You and another friendly player each exhaust your heroes >>> You and that player each draw a card." – 1 gegen 1 gibt es keinen befreundeten Spieler
 FX[3988] = { powers: [{ key: 'mistle', label: tr('Mit einem befreundeten Spieler: beide ziehen'), cost: 0,
     canUse: (s, pid) => (!heroOf(s, pid).exhausted && friendPids(s, pid).some(i => i !== pid && !heroOf(s, i).exhausted && !cantExhaust(s, heroOf(s, i)))) || tr('Kein anderer befreundeter Spieler mit bereitem Helden'),
-    payExtra: (s, it) => { const o = friendPids(s, it.pl).filter(i => i !== it.pl && !heroOf(s, i).exhausted); ask(s, { pid: it.pl, prompt: tr('Mistletoe: Mit welchem Spieler?'), src: 'Mistletoe', opts: o.map(i => ({ label: me(s, i).hero.name, v: i, ai: 1 })), k: '3988:pay', a: {} }); },
+    payExtra: (s, it) => { const o = friendPids(s, it.pl).filter(i => i !== it.pl && !heroOf(s, i).exhausted); ask(s, { pid: it.pl, prompt: tr('Mistletoe: Mit welchem Spieler?'), src: 'Mistletoe', opts: o.map(i => ({ label: me(s, i).hero.name, v: i, plV: 1, ai: 1 })), k: '3988:pay', a: {} }); },
     resolve: (s, it) => { drawCards(s, me(s, it.pl), 1); if (it.extra && it.extra.with) drawCards(s, me(s, it.extra.with), 1); } }],
     k: { pay: (s, a, v) => { const it = s.chainPrep; exhaust(s, heroOf(s, it.pl)); exhaust(s, heroOf(s, v)); it.extra = { ...(it.extra || {}), with: v }; q(s, { op: 'call', k: 'E:finishPrep', a: {} }); } } };
 // The Reason for the Season: "On your turn: Pay (3) to complete this quest. <p> Reward: Draw a card. If it's December, draw another card." (Monat des echten Datums)

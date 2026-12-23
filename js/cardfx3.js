@@ -483,9 +483,9 @@ FX[2209] = { aura: { strike: (s, src, sp, pid) => pid === sp ? -me(s, sp).hero.w
 FX[2210] = { powers: [{ key: 'burst', label: tr('Auf die Hand: nächste Karte (2) billiger'), cost: 1, selfCost: (s, it, src) => leavePlay(s, src, 'hand', { destroyed: false }), resolve: (s, it) => addPE(s, it.pl, { k: 'nextCardLess', v: 2 }), aiSkip: () => true }] };
 FX[2211] = { powers: [{ key: 'choker', label: tr('Oberste Karte eines Decks aufdecken'), act: true, modes: playerModes(0, 1),
     resolve: (s, it) => { const p = me(s, it.mode); if (!p.deck.length) return; const id = p.deck[p.deck.length - 1]; L(s, tr`👁 Oberste Karte von ${p.hero.name}: ${CARDS[id].name}`); fxReveal(s, p.id, id, 'Choker of Fluid Thought', 'reveal', { skip: it.pl, to: 'deck' });
-        const a = { pl: it.pl, t: it.mode }; if (deckRevealedTop(s, p.id, 1, 'Choker of Fluid Thought', { k: '2211:ask', a })) return; FX[2211].k.ask(s, { ...a, ids: [id] }); } }],
+        const a = { pl: it.pl, tpid: it.mode }; if (deckRevealedTop(s, p.id, 1, 'Choker of Fluid Thought', { k: '2211:ask', a })) return; FX[2211].k.ask(s, { ...a, ids: [id] }); } }],
     k: { ask: (s, a) => { const id = a.ids[0]; if (!id) return;   // nach Warp nicht mehr im Deck
-            ask(s, { pid: a.pl, prompt: tr`Choker of Fluid Thought: ${CARDS[id].name} aus dem Spiel entfernen?`, src: 'Choker of Fluid Thought', show: [id], opts: [{ label: tr('Entfernen'), v: 1, ai: a.t === a.pl ? -1 : 1 }, { label: tr('Liegen lassen'), v: 0, ai: 0 }], k: '2211:do', a: { pid: a.t }, auto: false }); },
+            ask(s, { pid: a.pl, prompt: tr`Choker of Fluid Thought: ${CARDS[id].name} aus dem Spiel entfernen?`, src: 'Choker of Fluid Thought', show: [id], opts: [{ label: tr('Entfernen'), v: 1, ai: a.tpid === a.pl ? -1 : 1 }, { label: tr('Liegen lassen'), v: 0, ai: 0 }], k: '2211:do', a: { pid: a.tpid }, auto: false }); },
         do: (s, a, v) => { const p = me(s, a.pid); if (v && p.deck.length) { p.removed.push(makeCardInst(p.deck.pop(), false, p.id)); L(s, tr('Die Karte wird aus dem Spiel entfernt.')); } } } };
 FX[2212] = { powers: [{ key: 'band', label: tr('Fähigkeit abwerfen: 2 Feuerschaden'), act: true, cost: 1, slots: slotChar(tr('Ziel'), true),
     canUse: (s, pid) => me(s, pid).hand.some(c => c.type === 'Ability') || tr('Keine Fähigkeit auf der Hand'),

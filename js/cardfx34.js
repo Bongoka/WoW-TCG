@@ -217,7 +217,7 @@ const anubGy34 = (s, src) => allPl(s).filter(p => !gyLocked(s, p.id) && p.gravey
 FX[33121] = { powers: [{ key: 'anub', label: tr('Sechs Karten eines Friedhofs entfernen: zurück ins Spiel'), cost: 2, basic: true, fromGy: true,
         canUse: (s, pid, src) => anubGy34(s, src).length > 0 || tr('Kein Friedhof mit sechs anderen Karten'),
         payExtra: (s, it) => { const l = anubGy34(s, findCharacter(s, it.src) || { uid: it.src });
-            ask(s, { pid: it.pl, prompt: tr("Anub'arak: aus welchem Friedhof sechs Karten entfernen?"), src: "Anub'arak, The Traitor King", opts: l.map(p => ({ label: p.hero.name, v: p.id, ai: p.id === it.pl ? 0 : 1 })), k: '33121:gy', a: { src: it.src, n: 6 } }); } }],
+            ask(s, { pid: it.pl, prompt: tr("Anub'arak: aus welchem Friedhof sechs Karten entfernen?"), src: "Anub'arak, The Traitor King", opts: l.map(p => ({ label: p.hero.name, v: p.id, plV: 1, ai: p.id === it.pl ? 0 : 1 })), k: '33121:gy', a: { src: it.src, n: 6 } }); } }],
     k: { gy: (s, a, v) => FX[33121].k.pick(s, { ...a, gpid: v }),
         pick: (s, a) => { if (a.n <= 0) { finishPrep(s); return; } const p = me(s, a.gpid), l = p.graveyard.filter(c => c.uid !== a.src); if (!l.length) { finishPrep(s); return; }
             ask(s, { pid: s.chainPrep.pl, prompt: tr`Anub'arak: Karte aus dem Friedhof entfernen (noch ${a.n})`, src: "Anub'arak, The Traitor King", opts: l.map(c => ({ label: c.name, v: c.uid, card: c.id, ai: s.chainPrep.pl === a.gpid ? -(c.cost || 0) : (c.cost || 0) })), k: '33121:rm', a }); },
@@ -879,7 +879,7 @@ FX[33135] = { on: { startOfTurn: (s, c, d, pid) => { if (foePids(s, pid).include
 
 // Furbolg Champion
 FX[33136] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 33136, k: 'ask', a: { pid, uid: c.uid } }); } },
-  k: { ask: (s, a) => { if (!findCharacter(s, a.uid)) return; const cands = allPl(s).filter(p => p.deck.length > 0).map(p => p.id); if (!cands.length) return; const opts = [{ label: tr('Nein'), v: 0, ai: 0 }, ...cands.map(pid => ({ label: me(s, pid).hero.name, v: pid, ai: foePids(s, a.pid).includes(pid) ? 2 : 0 }))]; ask(s, { pid: a.pid, prompt: tr('Furbolg Champion: Oberste 2 Karten vom Deck eines Spielers in den Friedhof legen?'), src: 'Furbolg Champion', opts, k: '33136:do', a }); },
+  k: { ask: (s, a) => { if (!findCharacter(s, a.uid)) return; const cands = allPl(s).filter(p => p.deck.length > 0).map(p => p.id); if (!cands.length) return; const opts = [{ label: tr('Nein'), v: 0, ai: 0 }, ...cands.map(pid => ({ label: me(s, pid).hero.name, v: pid, plV: 1, ai: foePids(s, a.pid).includes(pid) ? 2 : 0 }))]; ask(s, { pid: a.pid, prompt: tr('Furbolg Champion: Oberste 2 Karten vom Deck eines Spielers in den Friedhof legen?'), src: 'Furbolg Champion', opts, k: '33136:do', a }); },
     do: (s, a, v) => { if (!v) return; const p = getPlayer(s, v); if (!p) return; for (let i = 0; i < 2 && p.deck.length; i++) { const id = p.deck.pop(); p.graveyard.push(makeCardInst(id, false, v)); } } } };
 
 // Furbolg Spiritbinder

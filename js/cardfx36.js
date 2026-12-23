@@ -796,7 +796,7 @@ FX[37212] = { enter: etbTrig36(37212), k: { go: (s, a) => ask(s, { pid: a.pid, p
         else mustPick(s, a.pid, tr('Welcher Held bekommt 4 Fernkampfschaden?'), 'Dook Ookem', targetCands(s, a.pid, { hero: true }), '37212:b', a, u => ctrlOf(s, findCharacter(s, u)) === a.pid ? -5 : 5); },
     b: (s, a, u) => { if (u && onField36(s, a.uid)) dealDamage(s, { src: a.uid, tgt: u, amt: 4, dt: 'Ranged', ability: true }); } } };
 // Garden Thief Hopalong: Ins Spiel → Ziel-Spieler wirft eine Karte ab, du ziehst eine
-FX[37215] = { enter: etbTrig36(37215), k: { go: (s, a) => ask(s, { pid: a.pid, prompt: tr('Wer wirft eine Karte ab?'), src: 'Garden Thief Hopalong', opts: livePids(s).map(i => ({ label: me(s, i).hero.name, v: i, ai: isFoePid(s, a.pid, i) ? 2 : 0, plFoe: isFoePid(s, a.pid, i), plSelf: i === a.pid })), k: '37215:do', a }),
+FX[37215] = { enter: etbTrig36(37215), k: { go: (s, a) => ask(s, { pid: a.pid, prompt: tr('Wer wirft eine Karte ab?'), src: 'Garden Thief Hopalong', opts: livePids(s).map(i => ({ label: me(s, i).hero.name, v: i, plV: 1, ai: isFoePid(s, a.pid, i) ? 2 : 0, plFoe: isFoePid(s, a.pid, i), plSelf: i === a.pid })), k: '37215:do', a }),
     do: (s, a, v) => { if (v) q(s, { op: 'call', k: 'E:discard', a: { pid: v, n: 1, src: 'Garden Thief Hopalong' } }); q(s, { op: 'call', k: 'E:drawOne', a: { pid: a.pid } }); } } };
 // Grand Empress Shek'zeer: andere eigene Mantid-Allies +1/+1 je kontrolliertem Sha; am Ende deines Zuges drei 1/1 Mantid-Tokens
 const shaN36 = (s, pid) => [heroOf(s, pid), ...alliesOf(me(s, pid))].filter(c => hasType(c, 'Sha')).length;

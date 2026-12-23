@@ -45,7 +45,7 @@ FX[18009] = classEnter19(18009, 'Rogue', {
 // Stargaze: "… target player draws a card."
 FX[18010] = classEnter19(18010, 'Druid', {
     go: (s, a) => ask(s, { pid: a.pid, prompt: tr('Stargaze: Welcher Spieler zieht eine Karte?'), src: 'Stargaze', k: '18010:do', a,
-        opts: livePids(s).map(i => ({ label: me(s, i).hero.name + (i === a.pid ? tr(' (du)') : ''), v: i, ai: isFriendPid(s, a.pid, i) ? (i === a.pid ? 3 : 2) : -1 })) }),
+        opts: livePids(s).map(i => ({ label: me(s, i).hero.name + (i === a.pid ? tr(' (du)') : ''), v: i, plV: 1, ai: isFriendPid(s, a.pid, i) ? (i === a.pid ? 3 : 2) : -1 })) }),
     do: (s, a, v) => { if (v) drawCards(s, me(s, v), 1); } });
 
 // ---------------------------------------------------------------- Allies
@@ -58,7 +58,7 @@ FX[18012].k.ask = (s, a) => { const c = findCharacter(s, a.uid); if (c && c.exha
 // If it's a weapon, you may put it into play under your control."
 FX[18013] = { on: { endOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 18013, k: 'go', a: { pid } }); } },
     k: { go: (s, a) => { const l = foePids(s, a.pid); if (l.length === 1) { q(s, { op: 'call', k: '18013:rev', a, v: l[0] }); return; }
-            ask(s, { pid: a.pid, prompt: tr('Lieutenant Horatio Laine: Welcher Gegner deckt auf?'), src: 'Lieutenant Horatio Laine', k: '18013:rev', a, opts: l.map(i => ({ label: me(s, i).hero.name, v: i, ai: me(s, i).deck.length })) }); },
+            ask(s, { pid: a.pid, prompt: tr('Lieutenant Horatio Laine: Welcher Gegner deckt auf?'), src: 'Lieutenant Horatio Laine', k: '18013:rev', a, opts: l.map(i => ({ label: me(s, i).hero.name, v: i, plV: 1, ai: me(s, i).deck.length })) }); },
         rev: (s, a, v) => { const o = v && me(s, v); if (!o || !o.deck.length) return; const id = o.deck[o.deck.length - 1], cd = CARDS[id]; if (!cd) return;
             L(s, tr`👁 ${o.hero.name} deckt auf: ${cd.name}`, '', a.pid); fxReveal(s, o.id, id, 'Lieutenant Horatio Laine', isAllyCard(cd) ? 'removed' : 'reveal');
             if (deckRevealedTop(s, o.id, 1, 'Lieutenant Horatio Laine', { k: '18013:chk', a: { pid: a.pid, o: o.id } })) return; FX[18013].k.chk(s, { pid: a.pid, o: o.id, ids: [id] }); },
@@ -75,7 +75,7 @@ FX[18015] = { assaultN: (s, c) => { const pid = ctrlOf(s, c); return pid ? frien
 // Stormwind Investigator: "When this ally enters play, you may look at the top card of target player's deck. You may put that card into his graveyard."
 FX[18016] = fxMix(onEnter(18016, 'go'), { k: {
     go: (s, a) => ask(s, { pid: a.pid, prompt: tr('Stormwind Investigator: Oberste Karte welches Spielers?'), src: 'Stormwind Investigator', k: '18016:look', a,
-        opts: livePids(s).map(i => ({ label: me(s, i).hero.name + (i === a.pid ? tr(' (du)') : ''), v: i, ai: isFriendPid(s, a.pid, i) ? 0 : 1 })) }),
+        opts: livePids(s).map(i => ({ label: me(s, i).hero.name + (i === a.pid ? tr(' (du)') : ''), v: i, plV: 1, ai: isFriendPid(s, a.pid, i) ? 0 : 1 })) }),
     look: (s, a, v) => { const p = v && me(s, v); if (!p || !p.deck.length) return; const cd = CARDS[p.deck[p.deck.length - 1]]; if (!cd) return;
         const mine = isFriendPid(s, a.pid, v), good = (cd.cost || 0) >= 3;
         ask(s, { pid: a.pid, prompt: tr`Stormwind Investigator: Oberste Karte von ${p.hero.name}: ${cd.name} – in den Friedhof legen?`, src: 'Stormwind Investigator', k: '18016:mill', a: { pid: a.pid, t: v }, auto: false, card: cd.id,
@@ -239,7 +239,7 @@ FX[18050] = { powers: [{ key: 'righteous', label: tr('Schaden des Ziels in diese
 FX[18051] = { on: { strike: (s, c, d, pid) => { if (d.weapon === c.uid && d.pid === pid) trig(s, { id: 18051, k: 'go', a: { pid, uid: c.uid } }); } },
     k: { go: (s, a) => { const l = foePids(s, a.pid).filter(i => me(s, i).deck.length); if (!l.length) return;
             ask(s, { pid: a.pid, prompt: tr('Meteor Shard: Oberste Karte eines Gegners aufdecken?'), src: 'Meteor Shard', k: '18051:rev', a, auto: false,
-                opts: [...l.map(i => ({ label: me(s, i).hero.name, v: i, ai: 1 })), { label: tr('Nein'), v: 0, ai: 0 }] }); },
+                opts: [...l.map(i => ({ label: me(s, i).hero.name, v: i, plV: 1, ai: 1 })), { label: tr('Nein'), v: 0, ai: 0 }] }); },
         rev: (s, a, v) => { const o = v && me(s, v); if (!o || !o.deck.length) return; const cd = CARDS[o.deck[o.deck.length - 1]]; if (!cd) return;
             L(s, tr`👁 ${o.hero.name} deckt auf: ${cd.name}`, '', a.pid); fxReveal(s, o.id, cd.id, 'Meteor Shard', 'reveal', { to: 'deck' });
             if (deckRevealedTop(s, o.id, 1, 'Meteor Shard', { k: '18051:chk', a: { ...a, id: cd.id } })) return; FX[18051].k.chk(s, { ...a, id: cd.id }); },

@@ -7,11 +7,13 @@
 //   node bin/nete2e.js raid onyxia|mc  Raid (Boss CPU, 3 Menschen + CPU-Raider)
 //   Zusätze: --drop (Anna trennt, CPU übernimmt, Anna kommt zurück), --spec (Zuschauerin übernimmt einen CPU-Platz),
 //            --hostdrop (Host weg, Anna übernimmt die Partie)
+//            --new (Zufallsdecks aus den Sets ab Elements, Karten-IDs ab 19001), --random (Zufallsdecks aller Sets), --seed N
 // Geprüft: gleicher Endstand bei allen, keine verdeckten Karten in den empfangenen Sichten (LECK), keine Fehler.
 const ARGV = process.argv.slice(2);
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.join(__dirname, '..');
-const FILES = ['i18n_en','i18n','utils', 'gamelog', 'cards','cards2','cards3','cards4','cards5','cards6','cards7','cards8','cards9','cards10','cards11','cards12','cards13','cards14','cards15','cards16','cards17','cards18', 'cards19','decks','cardblocks', 'customcards', 'state','engine','cardfx','cardfx2','cardfx3','cardfx4','cardfx5','cardfx6','cardfx7','cardfx8','cardfx9','cardfx10','cardfx11','cardfx12','cardfx13','cardfx14','cardfx15','cardfx16','cardfx17', 'cardfx19','raid','raid_mc','dungeon', 'raid_naxx', 'raid_bt', 'dungeon_sfk', 'dungeon_sm', 'dungeon_wc', 'dungeon_scholo', 'strand','warsong','ai','matchresult','simcore'];
+// Dateiliste aus bin/ruletests.js (alle Sets), ohne Tests und online.js (kommt nach den Platzhaltern der Oberfläche)
+const FILES = eval(fs.readFileSync(path.join(__dirname, 'ruletests.js'), 'utf8').match(/const FILES = (\[[^\]]*\])/)[1]).filter(f => !['puzzles', 'coach', 'online', 'metadecks', 'starterdecks', 'tests'].includes(f));
 const SRC = FILES.map(f => [f, fs.readFileSync(path.join(ROOT, 'js', f + '.js'), 'utf8')]);
 const ONLINE = fs.readFileSync(path.join(ROOT, 'js', 'online.js'), 'utf8');
 const STUB = `
@@ -22,11 +24,21 @@ function addLog(m) { LOGS.push(m); }
 function render() {}
 function playEventAnimations() { if (G) G.fxq = []; }
 function showToast(m) { TOASTS.push(String(m)); }
-function hideGameOver() {} function showTurnBanner() {} function whenImagesReady(s, f) { setTimeout(f, 5); }
+function openPlay() {} function hideGameOver() {} function showTurnBanner() {} function whenImagesReady(s, f) { setTimeout(f, 5); }
 function openDecisionModal(t, p, btns) { setTimeout(() => btns[0].action(), 10); }
 function mulliganMode() { return 'standard'; } function prioManual() { return false; }
 function openHsMulligan(f) { f(); }
-function randomDeckPool() { return GAME_DECKS; }
+function randomDeckPool() { return NETDECKS || GAME_DECKS; }
+// Zufallsdecks (--new/--random): eigenes Deck über die Deckliste des Spielers, CPU-Plätze über randomDeckPool
+var NETDECKS = null;
+function netTestDecks(minId, fac) {
+  const all = legalCardsFor; if (minId) legalCardsFor = h => all(h).filter(id => id >= minId);
+  try {
+    const hs = Object.values(CARDS).filter(c => c.type === 'Hero' && !c.isToken && !c.masterHero && (!fac || c.faction === fac) && (!minId || c.id >= minId) && legalCardsFor(c.id).length >= 40);
+    NETDECKS = [0, 1, 2].map(i => ({ ...randomLegalDeck(hs[Math.floor(Math.random() * hs.length)].id), id: 'custom_net' + i }));
+  } finally { legalCardsFor = all; }
+  localStorage.setItem('wow_tcg_custom_decks', JSON.stringify(NETDECKS));
+}
 function fakeEl() { const t = { style: { setProperty() {} }, dataset: {}, classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } } };
   return new Proxy(t, { get(o, k) { if (k in o) return o[k]; if (k === 'querySelectorAll') return () => []; if (['querySelector','appendChild','append','remove','replaceWith','addEventListener','insertBefore','animate','setAttribute','prepend'].includes(k)) return () => fakeEl(); if (['firstChild','lastChild','firstElementChild','parentNode'].includes(k)) return fakeEl(); return undefined; }, set(o, k, v) { o[k] = v; return true; } }); }
 var document = { getElementById: id => id === 'decision-modal' || id === 'log-area' ? fakeEl() : null, createElement: () => fakeEl(), body: fakeEl(), head: fakeEl(), querySelectorAll: () => [], querySelector: () => null, addEventListener() {} };
@@ -104,7 +116,9 @@ const leaks = c => c.run(`NET.role === 'guest' && G && !G.gameOver ? JSON.string
 async function main() {
     const sc = ARGV[0] || 'team';
     const H = client('Host'), A = client('Anna'), B = client('Ben');
-    const all = [H, A, B];
+    const all = [H, A, B], seed = ARGV.includes('--seed') ? +ARGV[ARGV.indexOf('--seed') + 1] : 0;
+    if (seed) all.forEach((c, i) => c.run(`Math.random = seededRandom(${seed * 10 + i})`));
+    if (ARGV.includes('--new') || ARGV.includes('--random')) for (const c of all) c.run(`netTestDecks(${ARGV.includes('--new') ? 19001 : 0}, ${sc === 'raid' ? "'Horde'" : 'null'})`);
     H.run(`netModeSave(${JSON.stringify(sc === 'raid' ? { mode: 'raid', raid: ARGV[1] || 'onyxia' } : sc === 'duel' ? { mode: 'duel', raid: 'onyxia' } : { mode: 'team', raid: 'onyxia' })}); netHost();`);
     await until(() => H.run('netRoomUp()'), 5000, 'Host verbunden');
     const code = H.run('NET.code');

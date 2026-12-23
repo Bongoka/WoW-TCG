@@ -666,7 +666,7 @@ onEvt('startOfTurn', (s, d) => { const p = me(s, d.pid); if (!p || p.firstTurn23
 FX[22163].k = { reveal: (s, a) => yesNo(s, a.pid, tr('Gronn Skullcracker aus der Starthand aufdecken (+3 ATK in deinem ersten Zug)?'), 'Gronn Skullcracker', '22163:do', a, true),
     do: (s, a, v) => { const p = me(s, a.pid); if (!v || !p.hand.some(c => c.id === 22163)) return; fxReveal(s, a.pid, 22163, 'Gronn Skullcracker'); addTM(p.hero, { k: 'atk', v: 3, turn: s.turn }); } };
 // Harpy Matriarch: Empower Monster: Ziel-Spieler wählt eine eigene Fähigkeit und zerstört sie
-FX[22164] = empower22(22164, 'Monster', (s, a) => ask(s, { pid: a.pid, prompt: tr('Harpy Matriarch: Ziel-Spieler'), src: 'Harpy Matriarch', opts: allPl(s).filter(p => !p.out).map(p => ({ label: p.hero.name, v: p.id, ai: isFoePid(s, a.pid, p.id) ? 3 : -3 })), k: '22164:pl', a }));
+FX[22164] = empower22(22164, 'Monster', (s, a) => ask(s, { pid: a.pid, prompt: tr('Harpy Matriarch: Ziel-Spieler'), src: 'Harpy Matriarch', opts: allPl(s).filter(p => !p.out).map(p => ({ label: p.hero.name, v: p.id, plV: 1, ai: isFoePid(s, a.pid, p.id) ? 3 : -3 })), k: '22164:pl', a }));
 FX[22164].k.pl = (s, a, v) => { const l = (me(s, v).ongoing || []).filter(o => o.type === 'Ability' && ctrlOf(s, o) === v); if (!l.length || !empowerOk22(s, a.pid, 'Monster', a.uid)) return;
     mustPick(s, v, tr('Harpy Matriarch: eine eigene Fähigkeit zerstören'), 'Harpy Matriarch', l.map(c => c.uid), '22164:do', a, u => -cardValue(s, findCharacter(s, u))); };
 FX[22164].k.do = (s, a, v) => { const c = v && findCharacter(s, v); if (c) destroy(s, c); };

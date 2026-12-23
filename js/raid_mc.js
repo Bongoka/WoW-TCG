@@ -233,7 +233,7 @@ FX[17303] = { on: { endOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { 
          back: (s, a) => { oppAllies(s, a.pid).forEach(x => bossDmg(s, x.uid, 1, 'Fire')); q(s, { op: 'call', k: 'E:mcFlip', a: {} }); } } };
 FX[17304] = { powers: [{ key: 'garr', label: tr('Firesworn zerstören: 2 Feuerschaden an jedem Charakter einer Gegner-Party'), cost: 1,   // Garr (Rückseite)
         canUse: (s, pid, src) => !src.flipped ? tr('Nur auf der Rückseite') : me(s, pid).allies.some(a => a.id === 17401) || tr('Kein Firesworn'),
-        modes: (s, pid) => foePids(s, pid).map(i => ({ label: me(s, i).hero.name, v: i, ai: partyOf(me(s, i)).length })),
+        modes: (s, pid) => foePids(s, pid).map(i => ({ label: me(s, i).hero.name, v: i, plV: 1, ai: partyOf(me(s, i)).length })),
         resolve: (s, it) => { const f = me(s, it.pl).allies.filter(a => a.id === 17401); if (!f.length) return;
             mustPick(s, it.pl, tr('Garr: Welchen Firesworn zerstören?'), 'Garr', f.map(a => a.uid), 'E:mcGarrBlast', { pid: it.pl, opp: it.mode }, () => 1); } }] };
 EK.mcGarrBlast = (s, a, v) => { const f = findCharacter(s, v); if (!f || !destroy(s, f)) return; const o = getPlayer(s, a.opp); if (o && !o.out) partyOf(o).forEach(c => dealDamage(s, { src: f.uid, tgt: c.uid, amt: 2, dt: 'Fire' })); };
@@ -294,7 +294,7 @@ onEvt('startOfTurn', (s, d) => { if (s.raid && s.raid.id === 'mc' && d.pid === s
 EK.mcKress = (s) => rollD6(s, 'Rune of Kress', 'E:mcKressGo', {});
 EK.mcKressGo = (s, a) => { const r = a.roll, b = s.raid.boss; L(s, tr`Rune of Kress: gewürfelt ${r}.`, '', b);
     if (r === 1) return;
-    if (r <= 3) { ask(s, { pid: b, prompt: tr('Rune of Kress: 1 Feuerschaden an jedem Charakter welcher Party?'), src: 'Rune of Kress', opts: livePids(s).map(i => ({ label: getPlayer(s, i).hero.name, v: i, ai: isFoePid(s, b, i) ? partyOf(getPlayer(s, i)).length : -5 })), k: 'E:mcKressParty', a: {} }); return; }
+    if (r <= 3) { ask(s, { pid: b, prompt: tr('Rune of Kress: 1 Feuerschaden an jedem Charakter welcher Party?'), src: 'Rune of Kress', opts: livePids(s).map(i => ({ label: getPlayer(s, i).hero.name, v: i, plV: 1, ai: isFoePid(s, b, i) ? partyOf(getPlayer(s, i)).length : -5 })), k: 'E:mcKressParty', a: {} }); return; }
     if (r <= 5) { mustPick(s, b, tr('Rune of Kress: 3 Feuerschaden an gegnerischem Helden oder Ally'), 'Rune of Kress', [...oppHeroes(s, b), ...oppAllies(s, b)].map(c => c.uid), 'E:mcFire3', { pid: b }); return; }
     for (const i of foePids(s, b)) { const al = alliesOf(getPlayer(s, i)); if (al.length) mustPick(s, i, tr('Rune of Kress: Einen deiner Allies auf die Hand nehmen'), 'Rune of Kress', al.map(c => c.uid), 'E:mcBounce', {}, u => -cardValue(s, findCharacter(s, u))); } };
 EK.mcKressParty = (s, a, v) => { const p = getPlayer(s, v); if (p && !p.out) partyOf(p).forEach(c => bossDmg(s, c.uid, 1, 'Fire')); };
@@ -312,7 +312,7 @@ EK.mcMazj = (s, a) => interruptUid(s, a.uid);
 
 // ---------------------------------------------------------------- Main Deck
 const mcSlotOppChar = (label) => (s, pid) => [{ label, cands: targetCands(s, pid, { char: true, side: 'enemy' }), harm: true }];
-const mcFoeModes = (s, pid) => foePids(s, pid).map(i => ({ label: me(s, i).hero.name, v: i, ai: partyOf(me(s, i)).length + me(s, i).hero.weapons.length }));
+const mcFoeModes = (s, pid) => foePids(s, pid).map(i => ({ label: me(s, i).hero.name, v: i, plV: 1, ai: partyOf(me(s, i)).length + me(s, i).hero.weapons.length }));
 FX[17318] = { resolve: (s, it) => {   // Ashes to Ashes
     for (const i of foePids(s, it.pl)) { const al = alliesOf(me(s, i)); if (!al.length) continue; const who = mcIs(s, MC.MAJORDOMO) ? it.pl : i;
         mustPick(s, who, tr('Ashes to Ashes: Ally aus dem Spiel entfernen'), 'Ashes to Ashes', al.map(c => c.uid), 'E:mcRfg', {}, u => who === it.pl ? cardValue(s, findCharacter(s, u)) : -cardValue(s, findCharacter(s, u))); } } };
@@ -354,7 +354,7 @@ FX[17333] = { enter: (s, c, pid) => trig(s, { id: 17333, k: 'roll', a: { pid, ui
     k: { roll: (s, a) => rollD6(s, 'Ancient Core Hound', '17333:go', a),
          go: (s, a) => { const r = a.roll; L(s, tr`Ancient Core Hound: gewürfelt ${r}.`, '', a.pid);
             if (r <= 2) { foePids(s, a.pid).forEach(i => alliesOf(me(s, i)).forEach(x => exhaust(s, x))); return; }
-            if (r <= 4) { ask(s, { pid: a.pid, prompt: tr('Ancient Core Hound: 2 Feuerschaden an jedem Ally welcher Party?'), src: 'Ancient Core Hound', opts: livePids(s).map(i => ({ label: me(s, i).hero.name, v: i, ai: isFoePid(s, a.pid, i) ? alliesOf(me(s, i)).length : -5 })), k: '17333:party', a }); return; }
+            if (r <= 4) { ask(s, { pid: a.pid, prompt: tr('Ancient Core Hound: 2 Feuerschaden an jedem Ally welcher Party?'), src: 'Ancient Core Hound', opts: livePids(s).map(i => ({ label: me(s, i).hero.name, v: i, plV: 1, ai: isFoePid(s, a.pid, i) ? alliesOf(me(s, i)).length : -5 })), k: '17333:party', a }); return; }
             const l = targetCands(s, a.pid, { ally: true, side: 'enemy' }).filter(u => !mcUnit(findCharacter(s, u))); if (l.length) mustPick(s, a.pid, tr('Ancient Core Hound: Gegnerischen Ally auf die Hand'), 'Ancient Core Hound', l, 'E:mcBounce', a); },
          party: (s, a, v) => { const o = me(s, v); if (o && !o.out && findCharacter(s, a.uid)) alliesOf(o).forEach(x => dealDamage(s, { src: a.uid, tgt: x.uid, amt: 2, dt: 'Fire' })); } } };
 FX[17334] = { enter: (s, c, pid) => makeToken(s, 17409, pid) };   // Firelord
@@ -398,7 +398,7 @@ FX[17346] = { noInterrupt: true, resolve: (s, it) => [...oppHeroes(s, it.pl), ..
 FX[17347] = { slots: (s, pid) => [{ label: tr('Fähigkeit, Ally oder Ausrüstung'), cands: targetCands(s, pid, { ally: true, ability: true, equipment: true }), harm: true }],   // Hammer of Ragnaros
     resolve: (s, it) => { const t = T1(s, it); if (!t) return; const who = ctrlOf(s, t); if (!destroy(s, t) || !who) return; const o = me(s, who);
         const l = [...o.ongoing.filter(x => ctrlOf(s, x) === who), ...o.allies, ...o.hero.weapons, ...o.hero.armors].map(c => c.uid); if (l.length) mustPick(s, who, tr('Hammer of Ragnaros: Eine weitere eigene Fähigkeit, Ally oder Ausrüstung zerstören'), 'Hammer of Ragnaros', l, 'E:raidMayDestroy2', {}, u => -cardValue(s, findCharacter(s, u))); } };
-FX[17348] = { modes: (s, pid) => livePids(s).map(i => ({ label: me(s, i).hero.name, v: i, ai: isFoePid(s, pid, i) ? partyOf(me(s, i)).length : -5 })),   // Lava Splash
+FX[17348] = { modes: (s, pid) => livePids(s).map(i => ({ label: me(s, i).hero.name, v: i, plV: 1, ai: isFoePid(s, pid, i) ? partyOf(me(s, i)).length : -5 })),   // Lava Splash
     resolve: (s, it) => { const o = me(s, it.mode), n = mcRuneN(s); if (o && !o.out && n) partyOf(o).forEach(c => bossDmg(s, c.uid, n, 'Fire')); } };
 FX[17349] = { on: { endOfTurn: (s, c, d, pid) => { if (isFoePid(s, d.pid, pid) && mcIs(s, MC.RAGNAROS) && !mcSubmerged(s) && s.raid.ragHitTurn !== s.turn) trig(s, { id: 17349, k: 'go', a: { opp: d.pid } }); } },   // Magma Blast
     k: { go: (s, a) => { const o = getPlayer(s, a.opp), n = mcRuneN(s); if (o && !o.out && n) bossDmg(s, o.hero.uid, n, 'Fire'); } } };

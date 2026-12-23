@@ -5894,6 +5894,24 @@ function runRuleTests() {
                 assert(fs.existsSync(`raidart/box/${R.id}-${f}.webp`), `${R.id}: Box-Bild raidart/box/${R.id}-${f}.webp fehlt (bin/boxart.js) – oder box: false setzen`);
         }
     });
+    // Online/Hotseat/Host-Wechsel: Merkfelder und Spieler-Auswahlen der Sets ab Elements tauschen mit (NET_PID_* in state.js; bin/netmirror.js)
+    if (typeof pidSwap === 'function') test(481, 'Seitentausch: Merkfelder je Spieler (Sets ab Elements), Spieler-Auswahl ohne Helden-Klick und Aufdecken (skip) gehören danach dem richtigen Spieler', () => {
+        const s = fresh('alliance_mage', 'alliance_hunter');
+        for (const k of ['allyDied19', 'died23', 'allyDied34', 'eq22', 'eqp22', 'kor22']) s[k] = { 2: s.turn };
+        s.qup36 = { turn: s.turn, 2: true }; s.mercy21 = { turn: s.turn, pids: { 2: true } }; s.maw21 = { turn: s.turn, allies: { 2: { x: true } } };
+        s.hdmg22 = { turn: s.turn, by: { 2: 3 } }; s.strk23 = { id: 'b', n: { 2: 1 } }; s.ysh36 = { c_x: 2 };
+        s.fxq = [{ t: 'reveal', pid: 2, skip: 1, ids: [] }];
+        const m = pidSwap(s, 1, 2);
+        for (const k of ['allyDied19', 'died23', 'allyDied34', 'eq22', 'eqp22', 'kor22']) assert(m[k][1] === s.turn && m[k][2] === undefined, k + ' nicht getauscht');
+        assert(m.qup36[1] && !m.qup36[2] && m.qup36.turn === s.turn && m.mercy21.pids[1] && m.maw21.allies[1].x && m.hdmg22.by[1] === 3 && m.strk23.n[1] === 1 && m.ysh36.c_x === 1, 'Merkfeld nicht getauscht');
+        assert(m.fxq[0].skip === 2 && m.fxq[0].pid === 1, 'Aufgedeckte Karte: falscher Spieler sieht sie nicht');
+        assert(JSON.stringify(pidSwap(m, 1, 2)) === JSON.stringify(s), 'Zweimal getauscht ≠ Original');
+        // Rampaging Furbolg (24194) „Ziel-Spieler“: der Wert der Option bleibt derselbe Spieler
+        const w = fresh('alliance_mage', 'alliance_hunter'); w.humans = [1, 2]; FX[24194].k.go(w, { pid: 1 }); process(w);
+        assert(w.pending && w.pending.k === '24194:do', 'Keine Auswahl');
+        const name = (x, v) => getPlayer(x, v).hero.uid, x = pidSwap(w, 1, 2);
+        w.pending.opts.forEach((o, i) => assert(name(w, o.v) === name(x, x.pending.opts[i].v), 'Option zeigt nach dem Tausch auf den anderen Spieler'));
+    });
     // Online: jeder bekommt seine eigene Sicht (online.js netViewFor/netRedact) – nichts Verdecktes im Datenstrom
     if (typeof netViewFor === 'function') test(241, 'Online: eigene Sicht je Spieler – fremde Hand, verdeckte Ressourcen, Deck-Reihenfolge und fremde Wahl verdeckt; Zuschauer ohne Hand; Wahl über die Position', () => {
         const s = fresh('alliance_mage', 'alliance_hunter'); res(s, 2, 2); hand(s, 2, 33); res(s, 1, 1);

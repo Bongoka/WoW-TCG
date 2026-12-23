@@ -85,7 +85,7 @@ tw28(27006, front28(tr('Umdrehen: zwei 1/1-Treants'), 3, { resolve: (s, it) => t
     { label: tr('Heilt X an sich und eigenen Allies'), cost: 'X', xRange: () => ({ min: 0, max: 30 }),
         resolve: (s, it, src) => { const h = hero28(s, it, src), n = it.x || 0; if (n <= 0) return; [h, ...ownAllies20(s, it.pl)].forEach(c => heal(s, h.uid, c.uid, n)); } });
 // 27007 Medivh the Corrupted
-tw28(27007, front28(tr('Umdrehen: Hand eines Ziel-Spielers ansehen'), 1, { resolve: (s, it) => ask(s, { pid: it.pl, prompt: tr('Medivh: Wessen Hand ansehen?'), src: 'Medivh the Corrupted', opts: livePids(s).map(i => ({ label: me(s, i).hero.name, v: i, ai: i === it.pl ? 0 : 1, plFoe: isFoePid(s, it.pl, i), plSelf: i === it.pl })), k: '27007:see', a: { pid: it.pl } }) }),
+tw28(27007, front28(tr('Umdrehen: Hand eines Ziel-Spielers ansehen'), 1, { resolve: (s, it) => ask(s, { pid: it.pl, prompt: tr('Medivh: Wessen Hand ansehen?'), src: 'Medivh the Corrupted', opts: livePids(s).map(i => ({ label: me(s, i).hero.name, v: i, plV: 1, ai: i === it.pl ? 0 : 1, plFoe: isFoePid(s, it.pl, i), plSelf: i === it.pl })), k: '27007:see', a: { pid: it.pl } }) }),
     { label: tr('Ally aus dem Deck suchen'), cost: 6, resolve: (s, it) => q(s, { op: 'call', k: 'E:search26', a: { pid: it.pl, src: 'Medivh the Corrupted', filter: 'ally' } }) });
 FX[27007].k = { see: (s, a, v) => { if (v && v !== a.pid) showHand(s, a.pid, v, 'Medivh the Corrupted'); } };
 // 27008 Sylvanas Windrunner

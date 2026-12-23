@@ -669,7 +669,7 @@ FX[4253] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, {
     k: { go: (s, a) => { const ps = turnOrder(s), mx = Math.max(...ps.map(i => getPlayer(s, i).resources.length)); if (!mx) return;
             const top = ps.filter(i => getPlayer(s, i).resources.length === mx);
             if (top.length === 1) { q(s, { op: 'call', k: 'E:eachPick', a: { kind: 'resource', src: 'Sironas', order: [top[0]], picks: [] } }); return; }
-            if (s.pids) { ask(s, { pid: a.pid, prompt: tr('Sironas: Welcher Spieler zerstört eine Ressource?'), src: 'Sironas', opts: top.map(i => ({ label: getPlayer(s, i).hero.name, v: i, ai: isFoePid(s, a.pid, i) ? 1 : 0 })), k: '4253:do', a }); return; }
+            if (s.pids) { ask(s, { pid: a.pid, prompt: tr('Sironas: Welcher Spieler zerstört eine Ressource?'), src: 'Sironas', opts: top.map(i => ({ label: getPlayer(s, i).hero.name, v: i, plV: 1, ai: isFoePid(s, a.pid, i) ? 1 : 0 })), k: '4253:do', a }); return; }
             ask(s, { pid: a.pid, prompt: tr('Sironas: Welcher Spieler zerstört eine Ressource?'), src: 'Sironas', opts: [{ label: tr('Du selbst'), v: a.pid, plSelf: true, ai: -1 }, { label: tr('Gegner'), v: foe(s, a.pid).id, plFoe: true, ai: 1 }], k: '4253:do', a, auto: false }); },
         do: (s, a, v) => q(s, { op: 'call', k: 'E:eachPick', a: { kind: 'resource', src: 'Sironas', order: [v], picks: [] } }) } };
 FX[4254] = { aura: { atk: (s, src, sp, c) => c.uid !== src.uid && isDemonS7(s, c) ? 2 : 0 } };

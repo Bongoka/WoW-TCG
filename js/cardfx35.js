@@ -24,7 +24,7 @@ const tok35 = (s, pid, kind, n = 1) => { for (let i = 0; i < n; i++) makeToken(s
 const sot35 = id => ({ startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id, k: 'sot', a: { pid, uid: c.uid } }); } });
 const ownAlly35 = (s, sp, c) => isAllyLike(c) && ctrlOf(s, c) === sp;
 const foeAlly35 = (s, sp, c) => { if (!isAllyLike(c)) return false; const p = ctrlOf(s, c); return !!p && isFoePid(s, sp, p); };
-const playerOpts35 = (s, pid, foesOnly) => livePids(s).filter(i => !foesOnly || isFoePid(s, pid, i)).map(i => ({ label: me(s, i).hero.name, v: i, ai: isFoePid(s, pid, i) ? 2 : 0, plFoe: isFoePid(s, pid, i), plSelf: i === pid }));
+const playerOpts35 = (s, pid, foesOnly) => livePids(s).filter(i => !foesOnly || isFoePid(s, pid, i)).map(i => ({ label: me(s, i).hero.name, v: i, plV: 1, ai: isFoePid(s, pid, i) ? 2 : 0, plFoe: isFoePid(s, pid, i), plSelf: i === pid }));
 // Karte aus dem Friedhof aus dem Spiel entfernen; liefert die Karte (oder null)
 const gyRfg35 = (s, uid) => { const l = gyCard(s, uid); if (!l || gyLocked(s, l.pid)) return null; const p = me(s, l.pid); p.graveyard.splice(p.graveyard.indexOf(l.c), 1); (p.removed = p.removed || []).push(l.c); return l.c; };
 // "+1 [DEF] counter" = Zähler 'def' (defOf), "+1 ATK counter" auf Waffen = 'atk1' (weaponAtk)
