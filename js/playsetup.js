@@ -12,7 +12,7 @@
 const PS_KEY = 'wow_tcg_play_ui';
 const PLAY_KEY = 'wow_tcg_play_setup';                                                 // 1 gegen 1 (Decks, Spieler/CPU) – wie bisher
 const PS_MODES = ['duel', 'team', 'raid', 'bonus'];   // Raids und Dungeons teilen sich einen Reiter; bonus: Battlegrounds (nur am Gerät)
-const PS_MODE_LABEL = { duel: () => tr('1 gegen 1'), team: () => tr('2 gegen 2'), raid: () => tr('Raid & Dungeon'), bonus: () => tr('Bonus') };
+const PS_MODE_LABEL = { duel: () => tr('1 gegen 1'), team: () => tr('Teams'), raid: () => tr('Raid & Dungeon'), bonus: () => tr('Bonus') };
 // Bonus-Modi (1 gegen 1 mit eigenen Regeln): Strand of the Ancients (strand.js), Warsong Gulch (warsong.js), Arena Grand Melee (agm.js) – Wahl in der Mitte statt „VS“
 // art: Ausschnitt der Modus-Karten (backgrounds/bonus, aus cards/strand bzw. cards/warsong) – Kachel und Fenster-Hintergrund
 const PS_BONUS = { strand: { name: 'Strand of the Ancients', art: 'backgrounds/bonus/strand.webp', rules: 'cards/strand scans/STRAND-8 Rules Card.webp', sub: () => tr('Tore stürmen · zwei Runden'), hint: () => tr('Zwei Runden: Jeder greift einmal die Tore an – wer mehr Siegpunkte holt, gewinnt.') },
@@ -30,7 +30,11 @@ try {
         if (Array.isArray(o.team)) PS.team = o.team;
     } else if (typeof RAID_UI !== 'undefined' && RAIDS[RAID_UI.raid]) PS.raid = RAID_UI.raid;   // alte Raid-Einstellung übernehmen
 } catch (e) {}
-PS.team = Array.from({ length: 4 }, (_, i) => { const x = (PS.team || [])[i] || {}; return { c: x.c === 'human' || (i === 0 && x.c !== 'cpu') ? 'human' : 'cpu', d: x.d || '' }; });
+// Teams am Gerät: bis zu 5 je Seite, gerade Plätze = Team A, ungerade = Team B; ohne Einstellung 2 gegen 2, die übrigen Plätze sind aus
+const PS_TEAM_MAX = 5;
+PS.team = Array.from({ length: PS_TEAM_MAX * 2 }, (_, i) => { const x = (PS.team || [])[i] || {}; return { c: ['human', 'cpu', 'off'].includes(x.c) ? x.c : i === 0 ? 'human' : i < 4 ? 'cpu' : 'off', d: x.d || '' }; });
+for (const k of [0, 1]) if (!PS.team.some((x, i) => i % 2 === k && x.c !== 'off')) PS.team[k].c = 'cpu';           // je Seite mindestens einer
+const psTeamOn = k => PS.team.map((x, i) => i).filter(i => i % 2 === k && PS.team[i].c !== 'off');
 const psSave = () => { try { localStorage.setItem(PS_KEY, JSON.stringify({ mode: PS.mode, raid: PS.raid, bonus: PS.bonus, team: PS.team })); } catch (e) {} };
 const psClick = () => { if (typeof sfx !== 'undefined') sfx.play('click'); };
 
@@ -319,7 +323,7 @@ function psRender() {
     const board = el.querySelector('.ps-board'), connecting = NET.role && !NET.room;
     let foot;
     psFlip(board, () => {
-        psSetN(board, 0);                                                               // Standard je Modus (css), Raid setzt es selbst
+        board.classList.remove('ps-stack'); psSetN(board, 0);                                                               // Standard je Modus (css), Raid setzt es selbst
         if (connecting) { psMorph(board, `<div class="ps-wait">${esc(tr`Verbinde mit Lobby ${NET.code} …`)}</div>`); foot = { go: tr('Beitreten'), dis: true }; }
         else if (room) foot = psRenderRoom(board, h, room, R);
         else foot = psRenderLocal(board, h, R);
@@ -354,7 +358,7 @@ function psSeat(x, k) {
 }
 // Seiten mit „VS“ dazwischen; groups = [{ title, cls, seats: [x …], add: HTML am Ende (z. B. „+“ für einen weiteren Raid-Platz) }]
 // „+“-Knopf: nächsten ausgeschalteten Raid-Platz wieder dazunehmen (Handler-Nr. h)
-const psAddBtn = h => `<button class="ps-add" data-key="add" data-h="${h}" title="${esc(tr('Platz hinzufügen'))}">+</button>`;
+const psAddBtn = (h, key = 'add') => `<button class="ps-add" data-key="${key}" data-h="${h}" title="${esc(tr('Platz hinzufügen'))}">+</button>`;
 // Plätze nebeneinander (für die Boxgröße, css/play.css --n): Raid mit Boss, sichtbaren Raidern und ggf. „+“
 const psSetN = (board, n) => { if (n) board.style.setProperty('--n', n.toFixed(2)); else board.style.removeProperty('--n'); };
 function psBoard(groups, vs) {
@@ -401,13 +405,17 @@ function psRenderLocal(board, h, R) {
             const x = s[i], d = x.d ? pickDeck(x.d) : null;
             return { key: 't' + i, boxKey: d ? d.id : 'rnd', cls: 'c-' + x.c, box: psDeckBox(d), name: d ? d.name : tr('Zufall'), sub: psHero(d),
                 boxH: h(() => openDeckOverview({ title: tr`Deck für Platz ${i + 1}`, random: true, current: x.d, pick: deck => { x.d = deck ? deck.id : ''; psSave(); psRefresh(); } })),
-                seg: [['human', tr('Spieler')], ['cpu', 'CPU']].map(([v, label]) => ({ label, on: x.c === v, h: h(() => { x.c = v; psSave(); psRefresh(); }) })) };
+                seg: [['human', tr('Spieler')], ['cpu', 'CPU'], ...(psTeamOn(i % 2).length > 1 ? [['off', tr('Aus')]] : [])].map(([v, label]) => ({ label, on: x.c === v, h: h(() => { x.c = v; psSave(); psRefresh(); }) })) };
         };
-        psMorph(board, psBoard([{ key: 'A', seats: [seat(0), seat(2)] }, { key: 'B', seats: [seat(1), seat(3)] }]));   // Teams = die beiden Seiten um das VS
+        // Teams = die beiden Seiten um das VS; „+“ nimmt einen Platz dazu (als CPU), „Aus“ nimmt ihn weg. Ab 4 auf einer Seite stehen die Teams untereinander
+        const on = [psTeamOn(0), psTeamOn(1)], big = Math.max(on[0].length, on[1].length), stack = big > 3;
+        const add = k => { const f = s.findIndex((x, i) => i % 2 === k && x.c === 'off'); return f < 0 ? '' : psAddBtn(h(() => { s[f].c = 'cpu'; psSave(); psRefresh(); }), 'add' + k); };
+        psSetN(board, (stack ? big : on[0].length + on[1].length) + 0.85); board.classList.toggle('ps-stack', stack);
+        psMorph(board, psBoard([{ key: 'A', seats: on[0].map(seat), add: add(0) }, { key: 'B', seats: on[1].map(seat), add: add(1) }]));
         // Mehrere Spieler am Gerät (Hotseat): Teamkameraden wechseln per Kamera, zwischen den Teams kommt der Zwischenbildschirm
-        const hum = [0, 1, 2, 3].filter(i => s[i].c === 'human'), inA = hum.filter(i => i % 2 === 0).length, inB = hum.length - inA;
+        const hum = s.map((x, i) => i).filter(i => s[i].c === 'human'), inA = hum.filter(i => i % 2 === 0).length, inB = hum.length - inA;
         const status = !hum.length ? tr('Nur CPU: zum Zuschauen.')
-            : hum.length === 1 ? tr('Du und ein CPU-Partner gegen zwei CPU-Gegner.')
+            : hum.length === 1 ? tr`${on[hum[0] % 2].length} gegen ${on[1 - hum[0] % 2].length}: Du und die CPU.`
             : inA && inB ? tr`Hotseat: ${hum.length} Spieler wechseln sich an diesem Gerät ab – vor jedem Wechsel zum anderen Team ein Zwischenbildschirm.`
             : tr`Hotseat: ${hum.length} Spieler wechseln sich an diesem Gerät ab – die Kamera fährt jeweils zu dem, der dran ist.`;
         return { status, go: tr('Spiel starten'), fn: psStartTeam };
@@ -583,13 +591,21 @@ function psStartRaid() {
     if (raidSeatCheck(id, RAID_UI.seats).err) return;
     confirmLeaveGame(() => { closePlay(); document.getElementById('log-area').innerHTML = ''; initRaid(id, RAID_UI.seats.map(x => ({ ...x }))); });
 }
-function psStartTeam() { confirmLeaveGame(() => { closePlay(); document.getElementById('log-area').innerHTML = ''; initTeam(PS.team.map(x => ({ ...x }))); }); }
+function psStartTeam() { const two = [...psTeamOn(0), ...psTeamOn(1)].map(i => PS.team[i]);
+    if (two.length === 2) { confirmLeaveGame(() => { closePlay(); document.getElementById('log-area').innerHTML = ''; initGame(two[0].d || null, two[1].d || null, { 1: two[0].c, 2: two[1].c }); }); return; }   // 1 gegen 1
+    confirmLeaveGame(() => { closePlay(); document.getElementById('log-area').innerHTML = ''; initTeam(PS.team.map(x => ({ ...x }))); }); }
 
-// ---------------------------------------------------------------- 2 gegen 2 am Gerät
+// ---------------------------------------------------------------- Teams am Gerät (1–5 je Seite, auch ungleich)
 // Plätze in Sitzreihenfolge A, B, A, B (newTeamState, online.js). Der erste Mensch wird Spieler 1 (unten); mehrere Menschen
 // spielen per Hotseat wie im Raid (G.hotseat, hotseatSwap in main.js: wer handelt, sitzt unten; G.raidSeat = Platz je Spieler-ID).
 // Teamkameraden wechseln per Kamera, zwischen Gegnern kommt der Zwischenbildschirm (hotseatCoop). Ohne Menschen: zuschauen.
-function initTeam(seats) {
+// Sitzreihenfolge: belegte Plätze beider Teams gleichmäßig gemischt (2 gegen 2: A, B, A, B; 1 gegen 5: der eine sitzt in der Mitte der anderen)
+function teamSeats(seats) {
+    const l = [0, 1].map(k => seats.filter((x, i) => i % 2 === k && x.c !== 'off'));
+    return l.flatMap((a, k) => a.map((x, i) => ({ ...x, t: k ? 'B' : 'A', k: (i + 0.5) / a.length + k * 1e-6 }))).sort((x, y) => x.k - y.k);
+}
+function initTeam(all) {
+    const seats = teamSeats(all);
     if (typeof mmHide === 'function') mmHide();
     if (typeof netLeaveGame === 'function') netLeaveGame();
     if (typeof tutStop === 'function') tutStop();
@@ -605,10 +621,10 @@ function initTeam(seats) {
     }
     const humanIdx = seats.map((x, i) => x.c === 'human' ? i : -1).filter(i => i >= 0);
     hideGameOver();
-    const t = newTeamState(decks, ['A', 'B', 'A', 'B'], humanIdx.length ? humanIdx[0] : 0);
+    const t = newTeamState(decks, seats.map(x => x.t), humanIdx.length ? humanIdx[0] : 0);
     G = t.s;
     G.real = true; G.humans = humanIdx.map(i => t.pidOf[i]);
-    G.raidSeat = {}; t.pidOf.forEach((pid, i) => { G.raidSeat[pid] = i + 1; });          // Platz 1–4 je Spieler-ID (Hotseat-Bildschirm, Ergebnis)
+    G.raidSeat = {}; t.pidOf.forEach((pid, i) => { G.raidSeat[pid] = i + 1; });          // Platz (Zugreihenfolge) je Spieler-ID (Hotseat-Bildschirm, Ergebnis)
     if (G.humans.length > 1) G.hotseat = { seat: G.raidSeat[1] };
     if (!G.humans.length) G.spectate = true;
     UI.reset(); UI.handOrder = null;

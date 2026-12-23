@@ -129,6 +129,10 @@ Im Browser: Debug-Menü → **Combo-CPU-Test**. Alle Decks mit Combo-Profil (eig
 
 `node bin/btcheck.js --seed 1 --n 3 --life 1000 --ki search --budget 250 [--boss 4] [--human raid|boss|all] [--real 1] [--log DATEI] --ms 50000` prüft Black Temple: zählt je Raid-Karte gezogen/gespielt/aufgelöst/liegen gelassen, kontrolliert nach jeder Aktion die Raid-Regeln (Kartenzahl je Deck, Immune, Geister, Threat Level, Council …) und misst, bei welchem Boss die Raider mit normalem Leben gefallen wären (`deadAt`). `--human`: Zufallsmensch mit Sitztausch, `--real 1`: Zeitgrenzen der CPU wie im Browser. Eine JSON-Zeile je Partie; mehrere Läufe mit verschiedenen `--seed` parallel starten.
 
+## Team-Simulation (`bin/teamsim.js`)
+
+`node bin/teamsim.js --teams 5v5 [--n 3] [--seed 1] [--ki fast|random|search] [--life 8] [--game] [--check]` spielt Team-Partien in beliebiger Besetzung (1–5 je Seite) CPU gegen CPU und meldet Abstürze, Zustandsfehler und Denkzeiten. Schnell für ganze Partien: `--ki random --life 8 --check`; Denkzeit wie im Spiel: `--ki search --game`.
+
 ## Performance messen (`bin/perfprobe.js`)
 
 Chrome über das DevTools-Protokoll (ohne Zusatzpakete), Szenarien `menu`, `idle` (eigener Zug, keine Eingabe), `watch` (CPU gegen CPU). Bericht je Szenario in `perf-out/` (nicht in Git): Auslastung je Thread, Stil/Layout/Paint (Anzahl, Zeit), teuerste JS-Funktionen, Timer/rAF/Events je Aufrufstelle, DOM-Änderungen je Element, laufende Animationen (Compositor oder Neuzeichnen), neu gezeichnete Elemente.

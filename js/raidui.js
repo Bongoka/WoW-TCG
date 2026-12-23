@@ -1027,6 +1027,8 @@ function renderRaidStrip() {
         });
     }
     bar.querySelectorAll('.rs-pl').forEach(raidPanelUpdate);
+    // Viele Spieler (bis 5 gegen 5): Leiste verkleinern, damit sie zwischen Zuganzeige und Zugknopf passt
+    const free = innerWidth - 2 * 215, bw = bar.offsetWidth; bar.style.transform = bw > free ? `translate(-50%, -50%) scale(${Math.max(0.5, free / bw).toFixed(3)})` : '';
     raidBgSync(sd);
 }
 // ---------------------------------------------------------------- Letztes Event offen in der Ressourcenreihe des Bosses

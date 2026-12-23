@@ -1757,7 +1757,7 @@ function respondHoldBonus(s, pid, a) {
 function respondTurnOptions(s, pid, acts, sigFilter, vShort0) {
     if (!acts.length) return [];
     // Zeitgrenze für das ganze Fenster (große Felder: im Browser dauerte eine Abfrage 4,5 s); gilt ab hier, inkl. Vorausschau
-    const t0 = performance.now(), budget = isHuman(s, pid) ? RESPOND_BUDGET_MS : 300; let work = 0;
+    const t0 = performance.now(), budget = isHuman(s, pid) ? RESPOND_BUDGET_MS : 300 * (typeof AI_TIME !== 'undefined' ? AI_TIME.k : 1); let work = 0;
     const late = () => RESPOND_COUNT ? work >= RESPOND_SIM_WORK || performance.now() - t0 > budget * RESPOND_SIM_BRAKE : performance.now() - t0 > budget;
     const play = (...a) => { work++; return respondPlayout(...a); };
     // Echte Partie und Simulation gleich (Simulationen dürfen langsamer sein – die CPU soll dort genauso spielen wie im Spiel)
@@ -1845,9 +1845,12 @@ function respondPlayout(c, pid, onHalt, rec, plan) {
     // spielte einer den ganzen Boss-Zug mit 11 Allies aus (10 s je Fenster statt 0,3). Danach beendet der Gegner seinen Zug; plan.cut: auch die
     // Varianten, die diesem Plan folgen, enden dort – so vergleicht die KI weiter Gleiches mit Gleichem.
     const t0 = performance.now(), slow = () => !!c.pids && !RESPOND_COUNT && performance.now() - t0 > RESPOND_PLAY_MS;
+    // Notbremse: danach laufen nur noch die Zugwechsel bis zum eigenen Zug, bei vielen Spielern (5 gegen 5) mit vollen Feldern trotzdem bis zu 23 s
+    const stuck = () => !!c.pids && !RESPOND_COUNT && performance.now() - t0 > RESPOND_PLAY_MS * 4;
     try {
         _respondHalt = onHalt ? { s: c, pid } : null;
         while (!c.gameOver && guard++ < 400) {
+            if (stuck()) return null;
             if (c.pending) {
                 const d = c.pending; c.pending = null;
                 if (d.halt) { const h = _respondHalt; _respondHalt = null; if (rec) c.rpIdx = rec.length; onHalt(c); _respondHalt = h; passPriority(c); }

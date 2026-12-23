@@ -590,9 +590,24 @@ function endTurn() {
 // während des CPU-Zugs überspringt die restlichen Pausen dieses Zugs.
 const CPU_SPEED_KEY = 'wow_tcg_cpu_speed';
 function cpuSpeed() { try { return localStorage.getItem(CPU_SPEED_KEY) === 'fast' ? 'fast' : 'normal'; } catch (e) { return 'normal'; } }
+// Zusätzliche Stufen nur im Debug-Menü rechts (gemerkt, Standard aus): p = Pausen, a = Dauer der Karten- und Pfeil-Animationen im CPU-Zug,
+// t = Denkzeit der CPU (weniger = etwas schwächer). Aus: es gilt nur das CPU-Tempo aus den Optionen
+const CPU_BOOST_KEY = 'wow_tcg_cpu_boost';
+const CPU_BOOST = { fast: { p: 0.25, a: 0.5, t: 0.5 }, turbo: { p: 0.08, a: 0.3, t: 0.25 }, max: { p: 0, a: 0.12, t: 0.1 } };
+function cpuBoost() { try { return CPU_BOOST[localStorage.getItem(CPU_BOOST_KEY)] || null; } catch (e) { return null; } }
+const cpuAnim = () => { const b = _cpuRunning && !(G && G.online) && cpuBoost(); return b ? b.a : 1; };
+const cpuThinkK = () => { const b = !(G && G.online) && cpuBoost(); return b ? b.t : 1; };
+function cpuBoostUi() {
+    const el = document.getElementById('side-boost'); if (!el) return;
+    let cur = ''; try { cur = localStorage.getItem(CPU_BOOST_KEY) || ''; } catch (e) {} if (!CPU_BOOST[cur]) cur = '';
+    el.title = tr('Noch schnellere CPU-Züge: kürzere Pausen und Animationen, und die CPU denkt kürzer (spielt dadurch etwas schwächer). Aus: Tempo wie in den Optionen.');
+    el.innerHTML = `<span>${esc(tr('CPU-Tempo'))}</span><div>${[['', tr('Aus')], ['fast', tr('Schneller')], ['turbo', 'Turbo'], ['max', 'Blitz']].map(([v, l]) => `<button data-v="${v}" class="${v === cur ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>`;
+    el.querySelectorAll('button').forEach(b => { b.onclick = () => { try { b.dataset.v ? localStorage.setItem(CPU_BOOST_KEY, b.dataset.v) : localStorage.removeItem(CPU_BOOST_KEY); } catch (e) {} cpuBoostUi(); }; });
+}
 const CPU_SKIP = { on: false, wake: new Set() };
 function cpuSleep(ms) {
     if (CPU_SKIP.on) return menuPauseGate();
+    const bo = !(G && G.online) && cpuBoost(); if (bo) ms = ms * bo.p / (cpuSpeed() === 'fast' ? 0.35 : 1);   // Stufen des Debug-Menüs ersetzen das Tempo der Optionen
     return new Promise(r => { const t = setTimeout(() => { CPU_SKIP.wake.delete(w); r(); }, ms * (cpuSpeed() === 'fast' ? 0.35 : 1)); const w = () => { clearTimeout(t); r(); }; CPU_SKIP.wake.add(w); }).then(menuPauseGate);
 }
 // Hauptmenü offen: die CPU wartet, bis es wieder zu ist (mainmenu.js mmGamePaused; online keine Pause)
@@ -623,6 +638,7 @@ function cpuAsyncRespond(s) { return s === G && (!s.online || netCpuHere()) && c
 function cpuWorkerUsable() { return !CPU_WORKER.broken && typeof Worker !== 'undefined'; }
 const CPU_WORKER_TIMEOUT = 15000, CPU_DECIDE_TIMEOUT = 12000;   // ms; Entscheidungen sind in der KI auf 3,5 s (Zug: 10 s) begrenzt
 function cpuWorkerCall(s, msg, sync, fast) {
+    const sync0 = sync; sync = () => { AI_TIME.k = cpuThinkK(); try { return sync0(); } finally { AI_TIME.k = 1; } };
     if (!cpuWorkerUsable()) return Promise.resolve(sync());
     if (!CPU_WORKER.w) {
         try {
@@ -645,7 +661,7 @@ function cpuWorkerCall(s, msg, sync, fast) {
             resolve(d);
         }, fast ? CPU_DECIDE_TIMEOUT : CPU_WORKER_TIMEOUT);
         CPU_WORKER.wait.set(id, done);
-        CPU_WORKER.w.postMessage({ ...msg, state: msg.state || cloneState(s), id, lang: LANG });
+        CPU_WORKER.w.postMessage({ ...msg, think: cpuThinkK(), state: msg.state || cloneState(s), id, lang: LANG });
     });
 }
 // Offene Antwort-Vorausschauen (s.pending 'think') der Reihe nach im Hintergrund rechnen, dann läuft die Partie dort weiter, wo
@@ -776,6 +792,7 @@ async function driveCpu() {
                 updateCpuStatus(true, tr("CPU beendet Zug."));
                 if (typeof dlog === 'function') dlog(G, 'ai', `CPU P${pid} ends turn (${steps >= 25 ? 'step limit 25' : 'no action better than passing'})${dec && dec.alts ? '\n' + dec.alts.map(a => `      ${a.s.toFixed(2).padStart(9)} (now ${a.now.toFixed(2)})  ${DL_EN(a.d)}`).join('\n') : ''}`, { pid });
                 await cpuSleep(400);
+                if (G !== g0 || gen !== WATCHDOG.gen) break;                                // inzwischen neues Spiel: nicht dessen Zug beenden
                 if (!applyAction(G, { type: 'END_TURN', actorId: pid }, false, pid)) {
                     // Zugende abgelehnt (Pflichtangriff, CR 600.2): sonst fragte die CPU endlos neu und das Spiel hing
                     const forced = getAttackActions(G, pid)[0];
@@ -798,8 +815,9 @@ async function driveCpu() {
             const quick = dec.action.type === 'ATTACK' && !dec.action.sabotage && foesIdle(G, pid, dec.action);
             if (played) { show = await showcaseCpuCard(played, dec.action.handIdx, pid); await cpuSleep(950); }
             else if (!quick) await cpuSleep(rush ? 250 : 500);
-            if (quick) await flashArrow(dec.action.attackerUid, dec.action.defenderUid, 260);
-            else if (dec.action.type === 'ATTACK') { await flashArrow(dec.action.attackerUid, dec.action.defenderUid); await animateAttack(dec.action.attackerUid, dec.action.defenderUid); }
+            if (quick) await flashArrow(dec.action.attackerUid, dec.action.defenderUid, 260 * cpuAnim());
+            else if (dec.action.type === 'ATTACK') { await flashArrow(dec.action.attackerUid, dec.action.defenderUid, 650 * cpuAnim()); await animateAttack(dec.action.attackerUid, dec.action.defenderUid); }
+            if (G !== g0 || gen !== WATCHDOG.gen) { if (show) show.remove(); break; }        // während der Animation neu gestartet: Aktion gehört zur alten Partie
             rush = quick;
             const dmgBefore = G.p2.hero.damage;
             // Aktion wirkt nicht (abgelehnt): ignorieren; nach drei Fehlschlägen im Zug beendet die CPU ihn (sonst bis zu 25 Denkrunden)
@@ -984,6 +1002,7 @@ function bootGame() {
     document.getElementById("btn-test-setup").onclick = loadQuickTest;
     document.getElementById("btn-run-tests").onclick = () => loadFeature('tests').then(runAutomatedTests);   // tests.js erst beim Klick
     document.getElementById("btn-auto-turn").onclick = autoPlayMyTurn;
+    cpuBoostUi();
     document.getElementById("btn-draw").onclick = () => { if (!G.pending) { drawCards(G, G.p1, 1); process(G); refreshDisplay(G); render(); } };
     document.getElementById("btn-spawn-card").onclick = debugSpawnCard;
     document.getElementById("btn-zoom-tune").onclick = openZoomTune;

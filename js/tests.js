@@ -7477,6 +7477,20 @@ function runRuleTests() {
         AI_COMBO_RUN[1] = { turn: s.turn, steps: plans[0].path, i: 0, gain: 1 }; hand(s, 1, 7093);
         assert(!aiComboContinue(s, 1, getLegalActions(s, 1)) && !AI_COMBO_RUN[1], 'Plan trotz anderer Hand fortgesetzt');
     });
+    test(480, 'Teams bis 5 gegen 5 und ungleich (1 gegen 5, 2 gegen 5): jeder ist je Runde einmal am Zug, Ausgeschiedene werden übersprungen, ein Team verliert erst, wenn alle seine Helden gefallen sind', () => {
+        const keys = ['alliance_mage', 'horde_warrior', 'alliance_hunter', 'horde_shaman'];
+        for (const [a, b] of [[3, 3], [4, 4], [5, 5], [1, 5], [2, 5]]) {
+            const teams = [...Array(a).fill('A'), ...Array(b).fill('B')], n = a + b, nm = a + ' gegen ' + b;
+            const { s } = newTeamState(teams.map((_, i) => deck(keys[i % 4])), teams, 0); s.real = false; s.humans = [];
+            assert(new Set(s.pids).size === n && s.pids.every(i => getPlayer(s, i).id === i), nm + ': Spieler ' + s.pids);
+            assert(foePids(s, 1).length === b && friendPids(s, 1).length === a, nm + ': Teams falsch');
+            const round = p0 => { const seen = []; let p = p0; do { seen.push(p); p = nextPid(s, p); } while (p !== p0 && seen.length < 20); return seen; };
+            assert(round(1).length === n, nm + ': Runde ' + round(1));
+            const foes = foePids(s, 1), kill = i => { const h = getPlayer(s, i).hero; h.damage = hpOf(s, h); stateBased(s); };
+            foes.slice(0, -1).forEach((i, k) => { kill(i); assert(getPlayer(s, i).out && !s.gameOver, nm + ': nach ' + (k + 1) + ' Gefallenen'); assert(!round(1).includes(i), nm + ': Ausgeschiedener am Zug'); });
+            kill(foes[b - 1]); assert(s.gameOver && s.winnerTeam === 'A', nm + ': Team A gewinnt nicht');
+        }
+    });
     test(410, 'Meta-Deck-Simulation 18.12.2026: Corki\'s Ransom zahlt die gesenkten Questkosten (Great Elekk: (1) weniger) – vorher abschließbar, aber fest (2) bezahlt, Abbruch ohne Wirkung, die CPU wiederholte es endlos', () => {
         const s = fresh(); const p = P(s, 1); p.resources = [];
         p.resources.push({ card: makeCardInst(deck('alliance_hunter').cards[0], false, 1), faceUp: false, exhausted: false });

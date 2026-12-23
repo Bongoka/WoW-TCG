@@ -1,0 +1,113 @@
+/* Mehrspieler-Brett (Test, js/mpboard.js): alle Spieler aller Teams gleichzeitig auf dem Spielfeld.
+   Ruhige, einheitliche Tafeln (dunkles Glas, dünner Rand); Farbe nur als Akzent: Klassenfarbe am Namen und als feine Linie oben,
+   Gold = am Zug, Blau = wählbare Karten darin, Grün = Ablage beim Ziehen / kann reagieren, Rot = MARKED. */
+/* Kamera-Knopf: Reiter am rechten Rand direkt unter dem Menü-Reiter (#side-tab), liegt über dem Feld und verschiebt nichts */
+#btn-mpb { position: fixed; top: 52px; right: 0; z-index: 1998; display: flex; align-items: center; justify-content: center; width: 35px; height: 34px; padding: 0;
+    border-radius: 6px 0 0 6px; border-right: none; color: var(--gold-light); background: linear-gradient(180deg, #2a2118, #120d09); opacity: .85; }
+#btn-mpb:hover { opacity: 1; border-color: var(--gold); }
+#btn-mpb svg { width: 19px; height: 19px; pointer-events: none; }
+/* Kompakte Karten an/aus: gleicher Reiter darunter, nur bei dieser Kamera */
+#btn-mpc { position: fixed; top: 94px; right: 0; z-index: 1998; display: flex; align-items: center; justify-content: center; width: 35px; height: 34px; padding: 0;
+    border-radius: 6px 0 0 6px; border-right: none; color: #b9a77f; background: linear-gradient(180deg, #2a2118, #120d09); opacity: .85; }
+#btn-mpc:hover { opacity: 1; border-color: var(--gold); } #btn-mpc svg { width: 19px; height: 19px; pointer-events: none; }
+#btn-mpc.on { color: #ffe2a0; border-color: #ffcf6b; background: linear-gradient(180deg, #6b4e16, #3a2a0c); opacity: 1; }
+body.side-open #btn-mpc { opacity: 0; pointer-events: none; }
+@media (hover: none) { #btn-mpc { top: 122px; width: 54px; height: 48px; } #btn-mpc svg { width: 25px; height: 25px; } }
+body.side-open #btn-mpb { opacity: 0; pointer-events: none; }
+@media (hover: none) { #btn-mpb { top: 66px; width: 54px; height: 48px; opacity: .95; } #btn-mpb svg { width: 25px; height: 25px; } }
+
+body.mpb-on #top-dock, body.mpb-on #bot-dock, body.mpb-on #top-allies, body.mpb-on #bot-allies,
+body.mpb-on #raid-strip, body.mpb-on #match-bg .mbg-near { display: none !important; }
+body.mpb-on #turn-indicator { top: var(--mpb-mid, 50%); }
+
+/* Zugknöpfe im Mittelstreifen zwischen den Teams, nebeneinander: sie liegen auf keinem Spielfeld */
+body.mpb-on #turn-controls { top: var(--mpb-mid, 50%); flex-direction: row; align-items: center; }
+/* Gegnerhand weiter aus dem Bild: 48 statt 68 px sichtbar (mpbLayout rechnet damit) */
+body.mpb-on .opp-hand-tray { top: calc(-176px * var(--ui-scale, 1)); }
+body.mpb-on #big-end-turn { top: var(--mpb-mid, 50%); }
+body.mpb-on #aim-banner.flat { top: var(--mpb-mid-vp, 50%); }
+body.mpb-on #pending-panel { top: 8px; transform: none; max-height: calc(var(--mpb-mid-vp, 50vh) - 20px); }   /* Kette/Entscheidung oben links (frei, seit der Friedhofsstapel fehlt), nicht auf den Spalten */
+/* Friedhofsstapel weg (Knopf in der Tafel) */
+body.mpb-on .player-row > .deck-zone { display: none !important; }
+/* Ressourcen und Quests als kleine echte Karten in der Helden-Leiste der Tafel (Ablagen umgehängt, js/mpboard.js mpbTray) */
+.mpb-rs { position: absolute; z-index: 3; pointer-events: auto; border-radius: 8px; }
+.mpb-rs > .resource-tray { position: absolute; left: 0; top: 0; margin: 0; min-width: 0 !important; min-height: 0 !important; transform: scale(var(--rk, .3)); transform-origin: 0 0; }
+.mpb-rs.r > .resource-tray { left: auto; right: 0; transform-origin: 100% 0; }
+.mpb-rs .res-card img { box-shadow: 0 2px 6px rgba(0, 0, 0, .7); }
+body.res-drag .mpb-pl.me .mpb-rs { outline: 2px dashed rgba(74, 222, 128, .85); outline-offset: 4px; background: rgba(34, 197, 94, .12); }
+body.res-drag .mpb-pl.me .mpb-rs:has(.res-hot) { outline-style: solid; background: rgba(34, 197, 94, .22); box-shadow: 0 0 18px rgba(34, 197, 94, .4); }
+.mpb-rs #bot-resource-tray.dropzone-active::before { display: none; }
+
+/* Licht je Spieler (js/mpboard.js mpbSpots): dasselbe Hintergrundbild schärfer und farbiger, nur am Platz des Spielers, weicher Rand */
+#match-bg .mbg-spot { position: absolute; inset: 0; pointer-events: none; opacity: 1; transition: opacity .45s ease-out;
+    -webkit-mask: linear-gradient(90deg, transparent, #000 var(--f), #000 calc(100% - var(--f)), transparent) var(--x) var(--y) / var(--w) var(--h) no-repeat,
+                  linear-gradient(180deg, transparent, #000 var(--f), #000 calc(100% - var(--f)), transparent) var(--x) var(--y) / var(--w) var(--h) no-repeat;
+    -webkit-mask-composite: source-in;
+    mask: linear-gradient(90deg, transparent, #000 var(--f), #000 calc(100% - var(--f)), transparent) var(--x) var(--y) / var(--w) var(--h) no-repeat,
+          linear-gradient(180deg, transparent, #000 var(--f), #000 calc(100% - var(--f)), transparent) var(--x) var(--y) / var(--w) var(--h) no-repeat;
+    mask-composite: intersect; }
+#match-bg .mbg-spot > i { position: absolute; inset: 0; background: center / cover no-repeat; filter: blur(1px) saturate(.5) brightness(.36); transition: filter .45s ease-out; }
+#match-bg .mbg-spot.me > i { filter: blur(.5px) saturate(.6) brightness(.42); }
+#match-bg .mbg-spot.active > i { filter: saturate(1.12) brightness(.88) contrast(1.06); }
+/* Grundebene im Brett-Modus noch ruhiger: das Licht je Spieler trägt die Gliederung */
+body.mpb-on #match-bg .mbg-layer { filter: blur(3px) saturate(.25) brightness(.24); }
+#match-bg .mbg-spot.out { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { #match-bg .mbg-spot { transition: none; } }
+
+#mp-board { position: absolute; z-index: 5; pointer-events: none; }
+.mpb-side { position: absolute; left: 0; right: 0; }
+
+/* ---- Tafel ---- */
+.mpb-pl { position: absolute; top: 0; pointer-events: auto; border-radius: 12px; transition: opacity .3s, filter .3s; }
+/* Keine Kästen: die Tafel ist unsichtbar, ihren Platz zeigt das Licht im Hintergrund (mpbSpots). Nur kurze Zustände zeichnen einen Rand:
+   Ablage beim Ziehen (grün gestrichelt), kann reagieren (grün), MARKED (rot). */
+.mpb-bg { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; transition: box-shadow .3s, background-color .3s; }
+.mpb-pl.react .mpb-bg { box-shadow: inset 0 0 0 1.5px rgba(143, 227, 122, .8), 0 0 18px rgba(130, 230, 110, .25); }
+.mpb-pl.react .mpb-info { cursor: pointer; }
+.mpb-pl.marked .mpb-bg { box-shadow: inset 0 0 0 2px rgba(255, 74, 58, .85), 0 0 22px rgba(255, 60, 40, .4); }
+.mpb-pl.dropzone-active .mpb-bg { outline: 2px dashed rgba(107, 227, 143, .85); outline-offset: -6px; background-color: rgba(60, 160, 90, .12); }
+.mpb-pl.out { opacity: .4; filter: grayscale(.85); }
+/* Trennlinie zwischen Allies und Ausrüstung (schmale Spalten) */
+.mpb-sep { position: absolute; height: 1px; pointer-events: none; background: linear-gradient(90deg, transparent, rgba(214, 180, 110, .28), transparent); }
+
+/* ---- Held ---- */
+.mpb-hero { position: absolute; z-index: 2; }
+.mpb-hero .card-wrapper { --cw: var(--mw, 80px); }
+.mpb-hero.hero-with-hp { --hb: var(--mw, 80px); }
+.mpb-hero .hp-num { font-size: calc(var(--hb) * .085 + 2px); }
+/* ---- Karten und Werte ---- */
+.mpb-field { position: absolute; inset: 0; }
+/* Karten im Brett: normale Karten (5:7), Größe je Band aus mpbLayout (--mw) */
+#mp-board .bf-slot { width: var(--mw, 80px); height: calc(var(--mw, 80px) * 1.4); }
+#mp-board .bf-slot > .card-wrapper { --cw: var(--mw, 80px); }
+body.compact-field #mp-board .bf-slot { height: var(--mw, 80px); }
+body.compact-field #mp-board .bf-slot > .card-wrapper { margin-top: 0; }
+.mpb-chip { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: #b9ab8e; font: 600 12px / 1 system-ui, sans-serif; white-space: nowrap; }
+.mpb-chip svg { width: 13px; height: 13px; flex: none; color: #9d8a64; }
+.mpb-chip b { font-weight: 700; color: #efe3c8; font-variant-numeric: tabular-nums; }
+.mpb-chip small { font-size: 10px; font-weight: 600; color: #8f8368; margin-left: 1px; }
+
+/* Werte-Zeile: Mana-Juwel wie in der alten Kamera, allein in der Zeile (--m = Größe, js mpbInfo) */
+.mpb-info { position: absolute; z-index: 3; display: flex; align-items: center; gap: calc(10px * var(--m, 1)); pointer-events: none; }
+.mpb-info > * { pointer-events: auto; flex: none; }
+.mpb-info.r { flex-direction: row-reverse; }
+.mpb-mana { zoom: var(--m, 1); }
+.mpb-mana .mana-badge { position: static; padding: 5px; }
+.mpb-info.r .mana-badge { flex-direction: row-reverse; } .mpb-info.r .mana-txt { align-items: flex-end; }
+.mpb-info.tight { gap: 4px; } .mpb-info.tight .mana-txt b { display: none; }
+.mpb-gyb { display: inline-flex; align-items: center; position: relative; gap: 2px; height: 18px; padding: 0 5px 0 3px; border-radius: 4px; cursor: pointer; white-space: nowrap;
+    border: 1px solid rgba(214, 180, 110, .5); color: #f0e0b4; font: 700 12px / 1 Georgia, serif; background: linear-gradient(180deg, #3a2f20, #1d1710);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, .6); transition: transform .12s, border-color .15s, filter .15s; }
+.mpb-gyb svg { width: 14px; height: 14px; color: #d8bf86; }
+.mpb-gyb small { font-size: 10px; color: #a8987a; }
+.mpb-gyb:hover:not(:disabled) { border-color: #f0cf7e; filter: brightness(1.2); }
+.mpb-gyb:active:not(:disabled) { transform: translateY(1px); }
+.mpb-gyb:disabled { cursor: default; opacity: .4; }
+.mpb-gyb.can-act { border-color: #ffd34d; box-shadow: 0 0 10px rgba(255, 210, 80, .6); }
+.mpb-gyb::after { content: ''; position: absolute; inset: -6px; }                  /* größere Trefferfläche als sichtbar (Finger) */
+/* Hand, Deck und Friedhof-Knopf: klein unter der Heldenkarte */
+.mpb-cnt { position: absolute; z-index: 2; display: flex; justify-content: center; align-items: center; gap: 7px; width: max-content; }
+.mpb-cnt .mpb-chip { gap: 3px; font-size: 11px; color: #8f8368; } .mpb-cnt .mpb-chip b { color: #cbbd9e; font-weight: 600; } .mpb-cnt .mpb-chip svg { width: 11px; height: 11px; color: #8a7b5a; }
+.mpb-you { position: absolute; left: calc(var(--mw, 80px) / 2); top: -11px; transform: translateX(-50%); z-index: 21; padding: 1px 6px; border-radius: 4px; pointer-events: none;
+    background: #e7c77e; color: #1a120a; font: 800 9px / 1.3 system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; box-shadow: 0 1px 4px rgba(0, 0, 0, .7); font-style: normal; }
+

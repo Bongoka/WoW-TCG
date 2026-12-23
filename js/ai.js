@@ -805,6 +805,7 @@ let _aiDeadline = Infinity;
 // CPU für den Rest des Zuges mit der schnellen Simulations-KI (fastAiAction, ohne Vorausschau) – lieber etwas schwächer als lange warten.
 // Das Combo-Labor zählt nicht mit (einmal je Deckliste, im Browser schon beim Spielstart im Hintergrund gerechnet).
 const AI_TURN_MS = 8500, AI_DECIDE_MS = 3500, AI_COMBO_MIN_MS = 400;
+const AI_TIME = { k: 1 };   // Anteil der Denkzeit (Debug-Menü „CPU-Tempo“, main.js cpuBoost): 1 = normal, kleiner = kürzer und etwas schwächer
 // Wird die Zeit knapp (unter AI_ONEWORLD_MS übrig), rechnet die Vorausschau nur noch mit einer geschätzten Gegnerhand statt mehreren
 // Welten (Nutzer 20.12.2026: die Welten brachten wenig Siegrate, kosten aber je Kandidat das Doppelte)
 const AI_ONEWORLD_MS = 2000;   // 8,5 s: Luft für die schnellen Entscheidungen danach (Ziel: ≤ 10 s je Zug)
@@ -1213,10 +1214,10 @@ function searchBestAction(state, playerId, difficulty = 'normal') {
     if (state) aiComboLabApply(state, playerId);                                                  // Labor außerhalb des Zeitlimits
     const t0 = performance.now(), key = state && state.logId ? state.logId + '|' + state.turn + '|' + playerId : null;
     if (!key || AI_TURN.key !== key) { AI_TURN.key = key; AI_TURN.used = 0; }
-    if (AI_TURN.used >= AI_TURN_MS) {                                                             // Zug aufgebraucht: schnelle KI
+    if (AI_TURN.used >= AI_TURN_MS * AI_TIME.k) {                                                             // Zug aufgebraucht: schnelle KI
         try { return fastAiAction(state, playerId, 15); } finally { AI_TURN.used += performance.now() - t0; }
     }
-    _aiHardEnd = t0 + Math.max(0, Math.min(AI_DECIDE_MS, AI_TURN_MS - AI_TURN.used)); _aiTurnDepth++;
+    _aiHardEnd = t0 + Math.max(0, Math.min(AI_DECIDE_MS * AI_TIME.k, AI_TURN_MS * AI_TIME.k - AI_TURN.used)); _aiTurnDepth++;
     try { return searchBestActionFair(state, playerId, difficulty); }
     finally { _aiTurnDepth--; _aiHardEnd = Infinity; AI_TURN.used += performance.now() - t0; }
 }
@@ -1230,7 +1231,7 @@ function searchBestActionCore(state, playerId, difficulty = 'normal') {
     if (legal.length === 0) return null;
     const legal0 = legal;
     const oppPid = getOpponent(state, playerId).id;
-    _aiDeadline = aiDl(Math.min(AI_BUDGET[difficulty] || 1200, aiHardLeft() * 0.35));
+    _aiDeadline = aiDl(Math.min((AI_BUDGET[difficulty] || 1200) * AI_TIME.k, aiHardLeft() * 0.35));
     // Ressource zuerst und nach eigener Regel (ob überhaupt und welche Karte) – nicht über die Bewertung
     if (difficulty !== 'easy') {
         const ra = chooseResourceAction(state, playerId, legal);

@@ -251,6 +251,11 @@
 .ps-main { container-type: size; }
 .ps-board { --n: 2.7; --bh: clamp(64px, min(calc((100cqh - 112px) / 1.2), calc(100cqw / var(--n) - 30px)), 300px); }
 .ps[data-mode=team] .ps-board { --n: 4.15; }
+/* Teams mit 4 oder 5 Plätzen: untereinander, jede Seite bekommt die halbe Höhe */
+.ps[data-mode=team] .ps-board.ps-stack { --bh: clamp(58px, min(calc((50cqh - 128px) / 1.2), calc(100cqw / var(--n) - 30px)), 300px); }
+.ps[data-mode=team] .ps-stack .ps-sides { flex-direction: column; align-items: center; gap: 2px; }
+.ps[data-mode=team] .ps-stack .ps-vs-t { font-size: 20px; }
+.ps[data-mode=team] .ps-stack .ps-seat { flex: 0 0 auto; width: clamp(112px, 17cqw, 150px); }
 .ps[data-mode=raid] .ps-board { --n: 6.2; }
 .ps .ps-board .ps-seat { width: calc(var(--bh) * 1.02 + 8px); min-width: 112px; max-width: none; flex: 0 0 auto; padding: 0 4px; }
 .ps .ps-board .ps-seat .dbox.big { --h: var(--bh); --w: calc(var(--bh) * .73); --d: calc(var(--bh) * .27); }

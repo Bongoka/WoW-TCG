@@ -31,6 +31,7 @@ self.onmessage = (e) => {
     const { id, state, pid, difficulty, lang } = e.data;
     try {
         LANG = lang || LANG;
+        AI_TIME.k = e.data.think || 1;                                                     // kürzere Denkzeit (Debug-Menü „CPU-Tempo“)
         // Antwort-Vorausschau einer CPU im Prioritätsfenster (engine.js priorityStep → s.pending 'think'): dieselbe respondOptions
         // wie sonst im Hauptthread, auf dem Zustand vor dem Anhalten (Menschen bleiben Menschen, Spielstile wie in der echten Partie)
         // Combo-Labor (ai.js aiComboLabApply): beim Spielstart die eigene Deckliste prüfen, während der Mensch über den Mulligan nachdenkt;

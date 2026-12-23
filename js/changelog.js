@@ -108,6 +108,18 @@ const CHANGELOG = {
                        'First version: Heroes of Azeroth against the CPU'],
     ],
     days: [
+        ['2026-12-23', [
+            ["Neue Kamera „alle Spieler“ für Teams, Raid und Dungeon: Alle Spieler liegen gleichzeitig auf dem Feld, beide Teams genau gegenüber, der Raid-Boss in einem kleineren Streifen oben. Neben jedem Helden stehen Mana, Ressourcen, Hand, Deck und Friedhof.",
+             "New “all players” camera for teams, raids and dungeons: all players are on the board at the same time, both teams facing each other, the raid boss in a smaller strip at the top. Next to each hero you see mana, resources, hand, deck and graveyard."],
+            ["Teams bis 5 gegen 5: Im Spielen-Bildschirm heißt „2 gegen 2“ jetzt „Teams“. Mit „+“ und „Aus“ stellst du 1 bis 5 Plätze je Seite ein, auch ungleich wie 1 gegen 5 (nur am Gerät, online bleibt 2 gegen 2).",
+             "Teams up to 5 vs 5: “2 vs 2” in the Play screen is now “Teams”. Use “+” and “Off” to set 1 to 5 seats per side, uneven ones like 1 vs 5 too (on this device only, online stays 2 vs 2)."],
+            ["Die neue Kamera ist Standard bei allen Partien ab 3 Spielern. Der Kamera-Knopf rechts oben schaltet zur bisherigen Ansicht, deine Wahl bleibt gemerkt.",
+             "The new camera is the default for all games with 3 or more players. The camera button at the top right switches to the previous view, and your choice is remembered."],
+            ["Kompakte Karten für die Mehrspieler-Kamera: Der neue Knopf unter dem Kamera-Knopf zeigt auf dem Feld nur das Artwork. So passt mehr aufs Feld, gerade im 5 gegen 5.",
+             "Compact cards for the multiplayer camera: the new button below the camera button shows only the artwork on the board. More fits on screen, especially in 5 vs 5."],
+            ["Neuer Lebensbalken in allen Modi: direkt an der Heldenkarte, oben das maximale Leben, unten der Lebenstropfen mit dem aktuellen. Er bleibt auch bei einem erschöpften Helden aufrecht lesbar.",
+             "New health bar in all modes: right next to the hero card, maximum health at the top, the health drop with the current value at the bottom. It stays upright and readable even when the hero is exhausted."],
+        ]],
         ['2026-12-22', [
             ["Raids mit den echten Stückzahlen aus der Box: In Black Temple liegen Eye Blast, Fel Rage, Fixate und Parasitic Shadowfiend je 3× im Main Deck, alle anderen Fähigkeiten 2×. In Naxxramas ist der Token-Vorrat begrenzt: 5 Zombie Chow, je 2 Crypt Guard, Plagued Warrior, Plagued Champion und Guardian of Icecrown.",
              "Raids with the real card counts from the box: in Black Temple the Main deck has 3 copies each of Eye Blast, Fel Rage, Fixate and Parasitic Shadowfiend and 2 of every other ability. In Naxxramas the token supply is limited: 5 Zombie Chow and 2 each of Crypt Guard, Plagued Warrior, Plagued Champion and Guardian of Icecrown."],

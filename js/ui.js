@@ -351,7 +351,7 @@ function manaBadge(player) {
     const cur = getReadyRes(player), tot = player.resources.length;
     const el = document.createElement('div'); el.className = 'mana-badge' + (cur === 0 ? ' empty' : '');
     el.title = tr`${cur} von ${tot} Ressourcen verfügbar`;
-    el.innerHTML = tr`<div class="mana-gem"><span>${cur}</span></div><div class="mana-txt"><b>verfügbar</b><small>von ${tot}</small></div>`;
+    el.innerHTML = tr`<div class="mana-gem"><span>${cur}</span></div><div class="mana-txt"><b>Mana</b><small>von ${tot}</small></div>`;
     const prev = MANA_SHOWN[player.id];
     MANA_SHOWN[player.id] = cur;
     if (prev !== undefined && prev !== cur) {
@@ -1055,7 +1055,7 @@ async function showcaseCpuCard(card, handIdx, pid = 2) {
         { transform: `translate(${dx}px, ${dy}px) scale(${Math.max(0.2, from.width / gr.width)}) rotateY(90deg)`, opacity: 0.3 },
         { transform: 'translate(0,0) scale(1.06) rotateY(0deg)', opacity: 1, offset: 0.75 },
         { transform: 'none', opacity: 1 }
-    ], { duration: 520, easing: 'cubic-bezier(.2,.8,.2,1)' }).finished;
+    ], { duration: 520 * cpuAnim(), easing: 'cubic-bezier(.2,.8,.2,1)' }).finished;
     return ghost;
 }
 // Gegnerkarte, die nicht über driveCpu kam: kurz groß zeigen, dann an ihren Platz fliegen lassen
@@ -1077,10 +1077,10 @@ async function landShowcase(ghost, uid) {
         const r = target.getBoundingClientRect();
         const dx = r.left + r.width / 2 - (gr.left + gr.width / 2), dy = r.top + r.height / 2 - (gr.top + gr.height / 2);
         await ghost.animate([{ transform: 'none' }, { transform: `translate(${dx}px, ${dy}px) scale(${r.width / gr.width})` }],
-            { duration: 420, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' }).finished;
+            { duration: 420 * cpuAnim(), easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' }).finished;
         target.style.opacity = '';
     } else {
-        await ghost.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(.6)', opacity: 0 }], { duration: 350, fill: 'forwards' }).finished;
+        await ghost.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(.6)', opacity: 0 }], { duration: 350 * cpuAnim(), fill: 'forwards' }).finished;
     }
     ghost.remove();
 }
@@ -1694,7 +1694,7 @@ function searchMissFx(e) {
 // Gemeinsamer Ablauf: Karte groß in die Mitte, Leuchten über dem Textfeld ab glowTop (% der Kartenhöhe), umdrehen, zurück.
 // o.ms: Gesamtdauer; o.glowNode: eigenes Element, das statt des Standard-Leuchtens aufleuchtet (Quest-Belohnung)
 function flipShowAnim(node, r, uid, from, to, glowTop, o = {}) {
-    const T = FLIP_AT, MS = o.ms || FLIP_MS;
+    const T = FLIP_AT, MS = (o.ms || FLIP_MS) * cpuAnim();
     // Karte gleich in Endgröße in der Mitte aufbauen (--cw passend) und vom Platz aus hochskalieren – beim Hochskalieren
     // einer kleinen Karte würden Rahmen und Ränder dick
     const sc = Math.min(2.6, (innerHeight * 0.5) / r.height), W = r.width * sc, H = r.height * sc;
@@ -2067,15 +2067,16 @@ function renderHeroCard(p, containerId) {
     showHeroForms(h, p);
     if (UI.flipHide === p.hero.uid) h.style.visibility = 'hidden';                     // fliegt gerade als Flip-Animation
     if (UI.heroFallen && UI.heroFallen.g === G && UI.heroFallen.uid === p.hero.uid) h.style.visibility = 'hidden';   // zerbrochen (heroDeathAnim)
+    const drop = h.querySelector('.hp-badge');                                         // Lebenstropfen sitzt am Balken (bleibt beim Erschöpfen aufrecht lesbar)
     box.appendChild(h);
-    box.appendChild(heroHpBar(p));
+    box.appendChild(heroHpBar(p, drop));
 }
 
 // ---------------------------------------------------------------- Lebensbalken neben dem Helden
-// Senkrechter Balken: aktuelles Leben / maximales Leben. Schaden: Balken sinkt, ein heller Rest folgt verzögert;
+// Schmaler senkrechter Balken direkt an der Karte: oben das maximale Leben, unten der Lebenstropfen mit dem aktuellen. Schaden: Balken sinkt, ein heller Rest folgt verzögert;
 // Heilung: grünes Aufleuchten. Wenig Leben: rot und pulsierend (ab 30 %), kritisch (≤ 5) stärker.
 const HP_PREV = {};
-function heroHpBar(p) {
+function heroHpBar(p, badge) {
     const max = Math.max(1, hpOf(G, p.hero)), cur = Math.max(0, max - (p.hero.damage || 0));
     const r = Math.min(1, cur / max), prev = HP_PREV[p.id] !== undefined ? HP_PREV[p.id] : r;
     HP_PREV[p.id] = r;
@@ -2088,11 +2089,15 @@ function heroHpBar(p) {
     const fill = document.createElement('div'); fill.className = 'hp-fill';
     trail.style.height = fill.style.height = (prev * 100) + '%';
     track.append(trail, fill);
-    // Aktuelles Leben steht groß auf der Heldenkarte (wie bei Allies, auch negativ bei Schaden über den Tod hinaus) –
-    // am Balken daher nur das Maximum, damit die Zahl nicht doppelt erscheint
-    const txt = document.createElement('div'); txt.className = 'hp-num'; txt.innerHTML = `<span>${max}</span>`;
+    const txt = document.createElement('div'); txt.className = 'hp-num'; txt.textContent = max;
+    const drop = document.createElement('div'); drop.className = 'hp-drop';
+    if (badge) {                                                                           // Tropfen von der Karte an den Balken; auf der Karte bleibt ein leerer über dem gedruckten Wert (sichtbar nur, wenn sie quer liegt)
+        const blank = badge.cloneNode(true); blank.removeAttribute('id'); blank.classList.add('blank'); const n = blank.querySelector('span'); if (n) n.remove();
+        badge.replaceWith(blank); drop.appendChild(badge);
+        if (badge.classList.contains('split')) { badge.classList.remove('split'); badge.classList.add('debuffed'); badge.querySelector('span').textContent = max - (p.hero.damage || 0); }   // das Maximum steht oben am Balken
+    }
     const tw = document.createElement('div'); tw.className = 'hp-tw'; tw.append(track);   // Hülle: Schein bei wenig Leben als eigene Ebene (style.css)
-    bar.append(tw, txt);
+    bar.append(txt, tw, drop);
     if (prev !== r) {
         requestAnimationFrame(() => requestAnimationFrame(() => {
             fill.style.height = (r * 100) + '%';
