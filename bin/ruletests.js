@@ -43,12 +43,25 @@ if (!isMainThread) {
 // Kartenschmiede: jeder wählbare Rahmen und jedes Symbol hat seine Datei in forge/, jede Kombination übersteht CFD.fix
 { const vm = require('vm'), el = { getContext: () => ({ measureText: t => ({ width: t.length * 90 }) }) };
   const c = vm.createContext({ console, document: { createElement: () => el, fonts: { add() {} } }, Path2D: class {}, Image: class {}, FontFace: class {} });
-  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js', 'cardforge_draw.js'), 'utf8') + ';globalThis.CFD = CFD;', c);
+  c.Uint8Array = Uint8Array; c.TextEncoder = TextEncoder;
+  vm.runInContext(['cardforge_draw', 'cardforge_print'].map(f => fs.readFileSync(path.join(ROOT, 'js', f + '.js'), 'utf8')).join('\n') + ';globalThis.CFD = CFD; globalThis.cpPdf = cpPdf;', c);
   const D = c.CFD, miss = new Set(), sym = [...D.DAMAGE, ...D.CLASSES_NEW, 'act', '->', 'basic', '3', 'X', 'health', 'armor', 'alliance', 'horde', 'both', 'monster', 'scourge'].map(x => '[' + x + ']').join(' ');
   for (const style of ['ud', 'cz']) for (const type of D.TYPES) for (const frame of [...D.FRAMES[style][type], 'quatsch']) for (const view of ['', 'ea', 'back']) for (const rail of D.RAILS[style]) for (const set of ['', ...D.SETS]) {
     const k = D.fix({ style, type, frame, view, rail, classes: [...(style === 'ud' ? D.CLASSES : D.CLASSES_NEW)], cost: '1', atk: '1', atkType: 'Chaos', hp: '1', armor: '', strike: '2', cap: '3', set, text: sym });
     if (!D.FRAMES[style][type].includes(k.frame)) miss.add('Rahmen ' + style + ' ' + type + ' ' + k.frame);
     for (const f of D.needs(k)) if (!fs.existsSync(path.join(ROOT, 'forge', f + '.webp'))) miss.add(f + '.webp');
+  }
+  // Kartenrand, Embleme, Wasserzeichen: Dateien da, Unpassendes fällt weg
+  for (const style of ['ud', 'cz']) for (const type of D.TYPES) for (const frame of D.FRAMES[style][type]) for (const e of [...Object.keys(D.RAID), ...Object.keys(D.DUNGEON), 'quatsch']) {
+    const k = D.fix({ style, type, frame, view: '', rail: 10, classes: [], cost: '', atk: '', hp: '1', armor: '', strike: '', cap: '', set: 'X', text: '', edge: e, emblem: e, mark: e });
+    if (k.edge || k.emblem && !D.emblems(k).includes(k.emblem) || k.mark && !D.marks(k).includes(k.mark) || e === 'quatsch' && (k.emblem || k.mark)) miss.add('Emblem ' + [style, type, frame, e]);
+    for (const f of D.needs(k)) if (!fs.existsSync(path.join(ROOT, 'forge', f + '.webp'))) miss.add(f + '.webp');
+  }
+  // Druckbogen: Verweistabelle des PDFs zeigt genau auf jedes Objekt, neun Karten je Seite
+  for (const paper of ['a4', 'letter']) for (const n of [1, 9, 10, 28]) {
+    const t = Buffer.from(c.cpPdf([1, 2].map(x => ({ data: new Uint8Array(50 * x).fill(65), w: 3, h: 4 })), Array.from({ length: n }, (_, i) => i % 2), paper, true)).toString('latin1');
+    const xref = +/startxref\n(\d+)/.exec(t)[1], L = [...t.slice(xref).matchAll(/^(\d{10}) 00000 n $/gm)].map(m => +m[1]);
+    if (!t.startsWith('xref', xref) || L.some((at, i) => !t.startsWith(`${i + 1} 0 obj`, at)) || +/\/Count (\d+)/.exec(t)[1] !== Math.ceil(n / 9) || (t.match(/ Do Q/g) || []).length !== n) miss.add('Druckbogen ' + paper + ' ' + n);
   }
   // Gedrehtes Artwork füllt sein Fenster immer ganz, auch am Anschlag
   for (const view of ['', 'ea']) for (const [iw, ih] of [[1600, 900], [600, 1400], [800, 800]]) for (let rot = -180; rot <= 180; rot += 15) for (const x of [-1, 0, 1]) for (const y of [-1, 1]) {

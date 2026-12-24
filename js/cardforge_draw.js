@@ -19,17 +19,24 @@ const CFD = (() => {
     const low = s => s.toLowerCase().replace(/ /g, '');
 
     // ---------------------------------------------------------------- Rahmen: je Stil und Typ die Fraktionen
+    // cz 'g' = Steinrahmen der Dungeon-Decks (aus rund 120 Scans gemittelt; Ring links oben trägt Emblem oder Kosten)
     // ea: Rahmen der Extended Art (fehlt = keine), back: Heldenrückseite
     const FRAMES = {
         ud: {
             hero: ['a', 'h', 'n', 's', 'm', 'ta', 'th'], master: [''], ally: ['a', 'h', 'n', 'b', 's', 'd', 'y', 'ra', 'rh'],
             ability: [''], equip: [''], quest: ['', 'd', 'y'], location: [''],
         },
-        cz: { hero: ['a', 'h', 'n', 'b', 'm', 's'], master: [''], ally: ['a', 'h', 'n', 'b', 'm', 's'], ability: [''], equip: [''], quest: [''], location: [''] },
+        cz: { hero: ['a', 'h', 'n', 'b', 'm', 's', 'g'], master: [''], ally: ['a', 'h', 'n', 'b', 'm', 's', 'g'], ability: ['', 'g'], equip: ['', 'g'], quest: [''], location: [''] },
     };
     const EA = { ud: ['ally', 'ability', 'equip', 'quest', 'location'], cz: ['ally', 'ability', 'equip'] };
     // Seitenleiste der Ausrüstung: Zahl der Klassen (0 = ohne)
     const RAILS = { ud: [9, 10, 0], cz: [10, 12, 0] };
+    // Embleme: [x, y, Breite, Höhe] in Karteneinheiten. RAID sitzt oben rechts in der Ecke (alter Stil), DUNGEON im Steinring (Held: im Banner)
+    const RAID = { ony: [610, 30, 113, 107], mc: [589, 30, 135, 105], mag: [587, 30, 137, 108], naxx: [599, 30, 120, 114] };
+    const DUNGEON = { dm: [69, 59, 74, 72], sm: [70, 62, 74, 80], sk: [72, 66, 68, 70], boss: [55, 51, 99, 99] };
+    // Wasserzeichen im Textfeld (Raid-Beute, Dungeon-Decks)
+    const MARKS = { ony: [278, 753, 200, 189], mc: [274, 755, 209, 186], mag: [251, 751, 254, 191], naxx: [277, 752, 201, 191], dm: [253, 727, 248, 215], sm: [253, 732, 248, 229], sk: [253, 751, 248, 193] };
+    const GOLD = '#a17c22';                                                       // Kartenrand der Raid- und Dungeon-Decks
     const TYPES = ['hero', 'master', 'ally', 'ability', 'equip', 'quest', 'location'];
 
     // ---------------------------------------------------------------- Maße
@@ -38,13 +45,13 @@ const CFD = (() => {
             'hero-a': [166.5, 73, 36, 410], 'hero-h': [166.5, 73, 36, 410], 'hero-ta': [172.5, 73, 36, 405], 'hero-th': [172.5, 73, 36, 405], 'hero-m': [175, 73, 36, 410], 'hero-n': [221, 73, 36.6, 365], 'hero-s': [221, 73, 36.6, 365],
             'ally-a': [205, 73, 37.5, 442], 'ally-h': [205, 73, 37.5, 442], 'ally-ra': [205, 73, 37.5, 442], 'ally-rh': [205, 73, 37.5, 442], 'ally-n': [228, 73, 37.5, 420], 'ally-b': [228, 73, 37.5, 350], 'ally-s': [221, 73, 37.5, 426], 'ally-d': [201, 73, 37.5, 442], 'ally-y': [201, 73, 37.5, 442] },
         cz: { ability: [191, 74, 37.6, 450], equip: [188.5, 74, 37.2, 455], quest: [154.5, 74, 37.4, 480], location: [154.5, 74, 37.4, 480], master: [191, 80, 37, 460],
-            hero: [181, 74, 36.6, 400], ally: [205, 74, 37.5, 440], 'ally-n': [228, 74, 37.5, 420], 'ally-b': [228, 74, 37.5, 340] },
+            hero: [181, 74, 36.6, 400], 'hero-g': [188, 74, 36.6, 400], ally: [205, 74, 37.5, 440], 'ally-n': [228, 74, 37.5, 420], 'ally-b': [228, 74, 37.5, 340] },
     };
     // Mitte der Kostenziffer
     const COST = {
         ud: { ability: [101, 87], equip: [102, 81], master: [101, 90], 'ally-a': [128, 79], 'ally-h': [102, 81.5], 'ally-n': [101.5, 85], 'ally-b': [101.5, 85], 'ally-s': [102, 87], 'ally-d': [103, 87], 'ally-y': [103, 87], 'ally-ra': [102, 87], 'ally-rh': [102, 87],
             'ea-ability': [80, 782], 'ea-equip': [76, 785], 'ea-ally-a': [105.5, 781.5], 'ea-ally-h': [85, 783], 'ea-ally-n': [83, 783], 'ea-ally-b': [84, 785], 'ea-ally-s': [83, 787], 'ea-ally-d': [85, 785], 'ea-ally-y': [86, 786] },
-        cz: { ability: [101, 88.5], equip: [101, 84], master: [99.5, 99], 'ally-a': [127.5, 79.5], 'ally-h': [101.5, 83.5], 'ally-n': [103, 87], 'ally-b': [103, 87], 'ally-m': [102, 92], 'ally-s': [102, 92],
+        cz: { ability: [101, 88.5], equip: [101, 84], master: [99.5, 99], 'ally-a': [127.5, 79.5], 'ally-h': [101.5, 83.5], 'ally-n': [103, 87], 'ally-b': [103, 87], 'ally-m': [102, 92], 'ally-s': [102, 92], 'ally-g': [104, 100], 'ability-g': [104, 100], 'equip-g': [104, 100],
             'ea-ability': [80.5, 640], 'ea-equip': [84, 644], 'ea-ally-a': [103, 775], 'ea-ally-h': [83, 775], 'ea-ally-n': [84, 781], 'ea-ally-b': [84, 781], 'ea-ally-m': [83, 779], 'ea-ally-s': [83, 779] },
     };
     // Extended Art: Name (Mitte), Typzeile (links, Grundlinie), Textfeld (oben)
@@ -221,8 +228,8 @@ const CFD = (() => {
 
     // ---------------------------------------------------------------- Typzeile: Wörter in der Sprache der Karte
     const WORDS = {
-        en: { hero: 'Hero', master: 'Master Hero', ally: 'Ally', ability: 'Ability', equip: 'Equipment', quest: 'Quest', location: 'Location', join: (a, b) => a + ' ' + b, instant: 'Instant', scourge: 'Scourge', monster: 'Monster', arena: 'Arena', art: 'Art by' },
-        de: { hero: 'Held', master: 'Meister-Held', ally: 'Verbündeter', ability: 'Fähigkeit', equip: 'Ausrüstung', quest: 'Quest', location: 'Ort', join: (a, b) => a + '-' + b, instant: 'Sofort', scourge: 'Geißel', monster: 'Monster', arena: 'Arena', art: 'Illustration' },
+        en: { hero: 'Hero', master: 'Master Hero', ally: 'Ally', ability: 'Ability', equip: 'Equipment', quest: 'Quest', location: 'Location', join: (a, b) => a + ' ' + b, instant: 'Instant', scourge: 'Scourge', monster: 'Monster', arena: 'Arena', dungeon: 'Dungeon', art: 'Art by' },
+        de: { hero: 'Held', master: 'Meister-Held', ally: 'Verbündeter', ability: 'Fähigkeit', equip: 'Ausrüstung', quest: 'Quest', location: 'Ort', join: (a, b) => a + '-' + b, instant: 'Sofort', scourge: 'Geißel', monster: 'Monster', arena: 'Arena', dungeon: 'Dungeon', art: 'Illustration' },
     };
     // Typwort (links in der Typzeile): eigenes Wort (Feld word, z. B. „Token Ally“) oder automatisch
     function typeWord(c) {
@@ -231,6 +238,7 @@ const CFD = (() => {
         if (c.type === 'equip' && c.style === 'ud') return c.sub ? '' : t;        // alte Karten: nur „Weapon — Dagger“
         if (['hero', 'ally', 'master'].includes(c.type) && c.frame === 's') t = T.join(T.scourge, t);
         if (c.style === 'cz' && ['hero', 'ally'].includes(c.type) && c.frame === 'm') t = T.join(T.monster, t);
+        if (isStone(c) && c.type !== 'equip') t = T.join(T.dungeon, t);
         if (c.type === 'ally' && /^r/.test(c.frame)) t = T.join(T.arena, t);
         if (c.instant && c.style === 'ud' && ['ability', 'ally', 'master'].includes(c.type)) t = T.join(T.instant, t);
         return t;
@@ -245,25 +253,34 @@ const CFD = (() => {
     const two = c => c.style === 'ud' && c.type === 'hero' && /^(a|h|ta|th)$/.test(c.frame);   // Helden mit zwei Typzeilen
     const isBack = c => c.type === 'hero' && c.view === 'back';
     const isEA = c => c.view === 'ea' && EA[c.style].includes(c.type);
+    const isStone = c => c.style === 'cz' && c.frame === 'g';
+    // Welche Embleme passen auf diese Karte? (alter Stil: nur wo die Ecke rechts oben frei ist)
+    const emblems = c => isBack(c) || isEA(c) ? [] : isStone(c) ? Object.keys(DUNGEON) : c.style === 'ud' && (['ability', 'quest', 'location', 'master'].includes(c.type) || c.type === 'ally' && /^[ns]$/.test(c.frame)) ? Object.keys(RAID) : [];
+    const marks = c => c.type === 'master' || isBack(c) || isEA(c) ? [] : Object.keys(MARKS);
     const isTotem = c => /totem/i.test([c.sub, c.tag].join(' ')) || /Ability Ally/.test(c.word || '');
     // Gültige Werte erzwingen (Wechsel von Stil oder Typ)
     function fix(c) {
         const f = FRAMES[c.style][c.type];
-        if (!f.includes(c.frame)) c.frame = f.includes(c.frame0) ? c.frame0 : { ta: 'a', th: 'h', ra: 'a', rh: 'h', d: 'n', y: 'n', m: 'n', b: 'n' }[c.frame] && f.includes({ ta: 'a', th: 'h', ra: 'a', rh: 'h', d: 'n', y: 'n', m: 'n', b: 'n' }[c.frame]) ? { ta: 'a', th: 'h', ra: 'a', rh: 'h', d: 'n', y: 'n', m: 'n', b: 'n' }[c.frame] : f[0];
+        const near = { ta: 'a', th: 'h', ra: 'a', rh: 'h', d: 'n', y: 'n', m: 'n', b: 'n', g: 'n' }[c.frame];
+        if (!f.includes(c.frame)) c.frame = f.includes(c.frame0) ? c.frame0 : near && f.includes(near) ? near : f[0];
         if (f.length > 1 && c.frame) c.frame0 = c.frame;
         if (c.view === 'back' && c.type !== 'hero') c.view = '';
         if (c.view === 'ea' && !EA[c.style].includes(c.type)) c.view = '';
         // Zahlen, die es bei dieser Kartenart nicht gibt: Leben und Angriff bei Fähigkeiten nur auf Totems, Angriff bei Ausrüstung nur auf Waffen
         if (c.type === 'ability' && !isTotem(c)) c.atk = c.hp = ''; if (c.type === 'equip' && c.strike === '' && c.hp === '') c.atk = '';
+        if (c.edge !== 'g') c.edge = '';
+        const all = { ...c, view: '' };                                            // Emblem und Wasserzeichen bleiben beim Wechsel zu Extended Art oder Rückseite gemerkt
+        if (!emblems(all).includes(c.emblem)) c.emblem = ''; if (!marks(all).includes(c.mark)) c.mark = '';
+        if (isStone(c) && c.type === 'equip') c.rail = 0;                          // Dungeon-Ausrüstung hat keine Klassenleiste
         if (!RAILS[c.style].includes(c.rail)) c.rail = RAILS[c.style][c.classes.includes('Death Knight') ? 1 : 0];
         return c;
     }
     const base = f => f.replace(/^r/, '');
     function frameFile(c) {
-        const s = c.style + '/', f = c.style === 'cz' && c.frame === 'b' ? 'n' : c.frame;
+        const s = c.style + '/', f = c.style === 'cz' && (c.frame === 'b' || c.frame === 'g' && (isBack(c) || isEA(c))) ? 'n' : c.frame;
         if (isBack(c)) return s + 'back-' + f;
         if (isEA(c)) return s + 'ea-' + c.type + (c.type === 'ally' ? '-' + base(f) : '');
-        if (c.type === 'equip') return s + 'equip' + c.rail;
+        if (c.type === 'equip') return s + 'equip' + (isStone(c) ? '-g' : c.rail);
         return s + c.type + (f ? '-' + f : '');
     }
     const statR = c => c.type === 'equip' ? (c.strike !== '' ? ['strike', c.strike] : c.armor !== '' ? ['armor', c.armor] : c.hp !== '' ? ['health', c.hp] : null) : c.type === 'location' ? (c.cap !== '' ? ['capacity', c.cap] : null) : c.type === 'quest' ? null : c.hp !== '' ? ['health', c.hp] : null;
@@ -283,6 +300,7 @@ const CFD = (() => {
         } else c.classes.forEach(x => L.push(classIcon(c, x)));
         if (c.style === 'cz') { L.push('cz/instant', 'cz/basic', 'cz/instant-border', 'cz/banner-a', 'cz/banner-h', 'cz/banner-m', 'cz/banner-s', 'cz/hero-flag-b', 'cz/back-flag-b'); if (c.type === 'master') L.push('cz/master-cost'); }
         else L.push('ud/banner-a', 'ud/banner-h', 'cz/banner-m', 'cz/banner-s', 'ud/back-health');
+        if (emblems(c).includes(c.emblem)) L.push('emb/' + c.emblem); if (marks(c).includes(c.mark)) L.push('wm/' + c.mark); if (isStone(c)) L.push('set/_skull');
         for (const m of (c.text || '').matchAll(/\[([^\]\n]{1,14})\]/g)) { const s = symbol(m[1], c.style); if (s && s.img) L.push(s.img); }
         return [...new Set(L)];
     }
@@ -292,6 +310,23 @@ const CFD = (() => {
         if (f === 'a' || f === 'h') c.style === 'ud' ? put(d + f, x, y) : put(d + f, 650, y, 65, 80);
         else if (f === 'b') { if (c.style === 'ud') { put(d + 'a', x - 54, y); put(d + 'h', x, y); } else { put(d + 'a', 598, y, 65, 80); put(d + 'h', 650, y, 65, 80); } }
         else if (f === 'm' || f === 's') put('cz/banner-' + f, 650, y, 65, 80);
+    }
+    // Emblem: im Steinring nur, solange dort keine Kosten stehen; Rückgabe: Breite, um die der Name kürzer wird
+    function emblem(c) {
+        if (!emblems(c).includes(c.emblem)) return 0;
+        const name = 'emb/' + c.emblem;
+        if (RAID[c.emblem]) { put(name, ...RAID[c.emblem]); return 636 - RAID[c.emblem][0] + 4; }
+        const [x, y, w, h] = DUNGEON[c.emblem], k = 1.07;
+        if (c.type === 'hero') { const z = c.emblem === 'boss' ? .84 : k; put(name, 94.5 + (x + w / 2 - 104) * z - w * z / 2, 109 + (y + h / 2 - 102) * z - h * z / 2, w * z, h * z); }
+        else if (c.cost === '') put(name, x, y);
+        return 0;
+    }
+    // Wasserzeichen: Raid in eigener Farbe; Dungeon als reine Form, die den Papierton der Kartenart annimmt (gemessen)
+    const MARK_INK = { ally: '#cf9400', hero: '#b03b00', equip: '#a6a6a6', '': '#bf9ea6' }; let markCv = null;
+    function mark(c) {
+        const i = marks(c).includes(c.mark) && ready.get('wm/' + c.mark); if (!i) return; let src = i;
+        if (DUNGEON[c.mark]) { src = markCv = markCv || document.createElement('canvas'); src.width = i.width; src.height = i.height; const t = src.getContext('2d'); t.drawImage(i, 0, 0); t.globalCompositeOperation = 'source-in'; t.fillStyle = MARK_INK[c.type] || MARK_INK['']; t.fillRect(0, 0, i.width, i.height); }
+        g.save(); g.globalCompositeOperation = 'multiply'; g.drawImage(src, ...MARKS[c.mark]); g.restore();
     }
     function classRow(c, x, y, size, step) { [...c.classes].sort().reverse().forEach((n, i) => centre(classIcon(c, n), x - i * step, y, CLASSES.includes(n) && c.style === 'ud' ? size : size * .9)); }
     function stat(kind, value, side, small) {
@@ -311,9 +346,10 @@ const CFD = (() => {
         const dark = c.style === 'cz', ink = { Epic: '#623a8c', Rare: '#2654a4', Uncommon: '#007a3d', Common: '#fff' }[c.rarity], rim = c.rarity === 'Common' ? '#000' : '#fff';
         const set = (c.set || '').trim(), sep = !dark && /^(AZEROTH|DARK PORTAL)$/i.test(set) ? '/' : ' / ', s = [set.toUpperCase(), c.num ? c.num + (c.max ? sep + c.max : '') : ''].filter(Boolean).join(' ');
         const col = RARITY.indexOf(c.rarity), k = setKey(c), sym = !dark && k ? 'set/' + low(k) : c.block || (dark && s) ? 'set/_block' : '';
-        let w = 0;
+        let w = 0; const skull = isStone(c) && !c.block && s && ready.get('set/_skull');               // Dungeon-Decks: Totenkopf statt Blockzeichen
         if (s) w = label(s, 376, 1008, 20, 215, 'right', { font: 'set', ink, rim, stroke: 1.4 });
-        const i = sym && ready.get(sym);
+        if (skull) g.drawImage(skull, 376 - w - 5 - 34, 982, 34, 34);
+        const i = !skull && sym && ready.get(sym);
         if (i) {
             const iw = i.width / 4, kx = sym === 'set/_block' ? 1 : .529, x = 376 - w - 7 - iw * kx;
             g.drawImage(i, iw * col, 0, iw, i.height, x, 1000 - i.height * kx / 2, iw * kx, i.height * kx);
@@ -327,10 +363,11 @@ const CFD = (() => {
 
     function front(c) {
         const s = c.style, key = c.type + (c.frame ? '-' + (c.frame) : ''), N = NAME[s][key] || NAME[s][c.type], ink = c.type === 'master' ? '#fff' : '#111', paper = c.type === 'master' ? '#111' : '#fff';
-        put(frameFile(c), 30, 30, 690, 990);
-        // Ecke rechts oben: Klassen oder Banner
-        let off = 0;
-        if (c.type === 'hero') {
+        put(frameFile(c), 30, 30, 690, 990); mark(c);
+        // Ecke rechts oben: Emblem, Klassen oder Banner
+        let off = emblem(c);
+        if (off) { /* das Raid-Emblem belegt die Ecke */ }
+        else if (c.type === 'hero') {
             if (s === 'cz' && c.frame === 'b') put('cz/hero-flag-b', 35, 29);
             if (c.classes.length > 1) { classRow(c, 679, 68, 76, 68); off = 68 * (c.classes.length - 2); } else c.classes.forEach(n => centre(classIcon(c, n), 647, s === 'ud' ? 90 : 97, s === 'ud' ? (CLASSES.includes(n) ? 120 : 112) : 118));
         } else if (c.type === 'equip') {
@@ -344,7 +381,7 @@ const CFD = (() => {
         else if (c.classes.length) { classRow(c, 679, 68, s === 'ud' ? 76 : 73, s === 'ud' ? 68 : 71); off = 70 * (c.classes.length - 1); }
         else if (c.side) { banner(c); off = c.side === 'b' ? 54 : 0; }
         if (s === 'cz' && c.type === 'master') put('cz/master-cost', 30, 29, 132, 137);
-        label(c.name, N[0], N[1], N[2], N[3] - off);
+        label(c.name, N[0], N[1], N[2], N[3] - off + (c.type === 'hero' && isStone(c) && !c.classes.length ? 95 : 0));
         const cc = COST[s][key] || COST[s][c.type]; if (cc && c.cost !== '') number(c.cost, cc[0], cc[1], s === 'cz' && c.type === 'master' ? 58 : 55);
         // Typzeile
         const plate = s === 'cz' && ['ability', 'ally', 'equip', 'master'].includes(c.type) && (c.instant ? 'cz/instant' : c.basic ? 'cz/basic' : '');
@@ -502,7 +539,8 @@ const CFD = (() => {
         await loadFonts(); await Promise.all(needs(c).map(load));
         const px = Math.round(o.px || W), k = px / W; const ph = Math.round(px * H / W); if (canvas.width !== px || canvas.height !== ph) { canvas.width = px; canvas.height = ph; }
         hide = H0; g = canvas.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, W, H); g.imageSmoothingQuality = 'high';
-        g.save(); round(0, 0, W, H, 40); g.clip(); g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+        g.save(); round(0, 0, W, H, 40); g.clip(); g.fillStyle = c.edge === 'g' ? GOLD : '#000'; g.fillRect(0, 0, W, H);
+        if (c.edge === 'g' && !isStone(c)) { round(21, 21, 708, 1008, 43); g.fillStyle = '#050201'; g.fill(); }      // Raid-Decks: dünne schwarze Linie im Goldrand, Dungeon-Decks ohne
         g.save(); round(30, 30, 690, 990, 34); g.clip();
         const [ax, ay, aw, ah] = artBox(c), img = o.art, cr = c.art && c.art.crop;
         g.save(); g.beginPath(); g.rect(ax, ay, aw, ah); g.clip();
@@ -520,7 +558,7 @@ const CFD = (() => {
         return canvas;
     }
     return {
-        W, H, CLASSES, CLASSES_NEW, DAMAGE, RARITY, SETS, FRAMES, EA, autoBold, spots, symSrc, textBox: () => box, RAILS, TYPES, FONT, WORDS, low, fix, two, isBack, isEA, frameFile, artBox, artFit, typeText, typeWord, setKey, railClasses, needs, symbol, load,
+        W, H, GOLD, RAID, DUNGEON, MARKS, emblems, marks, isStone, CLASSES, CLASSES_NEW, DAMAGE, RARITY, SETS, FRAMES, EA, autoBold, spots, symSrc, textBox: () => box, RAILS, TYPES, FONT, WORDS, low, fix, two, isBack, isEA, frameFile, artBox, artFit, typeText, typeWord, setKey, railClasses, needs, symbol, load,
         // nacheinander zeichnen (gemeinsamer Zeichenkontext)
         draw: (canvas, c, o = {}) => queue = queue.catch(() => {}).then(() => paint(canvas, c, o)),
         preload: () => loadFonts(),

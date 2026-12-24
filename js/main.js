@@ -1107,7 +1107,7 @@ function bootGame() {
 // Gleiche Versionsnummer wie main.js (Cache). Jede Datei läuft als eigene kurze Aufgabe – die Seite bleibt bedienbar.
 const LAZY_JS = {
     roguelike: ['roguelike_data', 'roguelike', 'roguelike_debug'],   // Hauptmenü „Roguelike“ (mainmenu.js); der KI-Worker lädt roguelike_data selbst
-    forge: ['cardforge_breaks', 'cardforge_draw', 'cardforge_tpl', 'cardforge', 'cardforge_blocks'],                            // Hauptmenü „Kartenschmiede“ (eigene Karten bauen; css/cardforge.css lädt cardforge.js)
+    forge: ['cardforge_breaks', 'cardforge_draw', 'cardforge_tpl', 'cardforge', 'cardforge_print', 'cardforge_blocks'],                            // Hauptmenü „Kartenschmiede“ (eigene Karten bauen; css/cardforge.css lädt cardforge.js)
     changelog: ['changelog'],                                          // Hauptmenü „Neuigkeiten“
     cardlang: ['cardtext', 'cardlang_de', 'cardlang_tone', 'cardlang_de_2', 'cardlang_de_3', 'cardlang_de_6', 'cardlang_de_7', 'cardlang_de_8', 'cardlang_de_9', 'cardlang_de_10', 'cardlang_de_11', 'cardlang_de_12', 'cardlang_de_13', 'cardlang_de_14', 'cardlang_de_30', 'cardlang_de_55', 'cardlang_de_56', 'cardlang_de_57', 'cardlang_de_58', 'cardlang_de_59', 'cardlang_de_60', 'cardlang_de_61', 'cardlang_de_94', 'cardlang_de_0', 'cardlang_de_namen'],   // Optionen → Darstellung „Kartensprache“ (cardlang.js)
     tests: ['tests'],                                                  // Seitenleiste „Tests“

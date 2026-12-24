@@ -110,6 +110,14 @@ const CHANGELOG = {
                        'First version: Heroes of Azeroth against the CPU'],
     ],
     days: [
+        ['2026-12-24', [
+            ["Kartenschmiede: goldener Kartenrand wie bei den Raid- und Dungeon-Decks, der Steinrahmen der Dungeon-Decks (Held, Verbündeter, Fähigkeit, Ausrüstung; Stil Cryptozoic), Raid- und Dungeon-Embleme und Wasserzeichen im Textfeld. Vorlagen aus Onyxia, Molten Core, Magtheridon und Naxxramas bringen ihr Wasserzeichen gleich mit",
+             "Card Forge: golden card border as on the raid and dungeon decks, the stone frame of the dungeon decks (hero, ally, ability, equipment; Cryptozoic style), raid and dungeon emblems and watermarks in the text box. Templates from Onyxia, Molten Core, Magtheridon and Naxxramas come with their watermark"],
+            ["Kartenschmiede auf dem Tablet: Die Knöpfe unter der Karte lagen je nach Fenstergröße über der Sprachwahl und ließen sich nicht antippen – jetzt passt sich die Leiste dem Platz an",
+             "Card Forge on tablets: at some window sizes the buttons below the card covered the language switch and could not be tapped – the bar now adapts to the available space"],
+            ["Kartenschmiede → Meine Karten: Druckbogen als PDF (neun Karten je Seite in Originalgröße, A4 oder Letter, mit Schnittmarken und Heldenrückseiten) und „Alle sichern“ – die ganze Sammlung samt Bildern in einer Datei, „Datei öffnen“ holt sie zurück",
+             "Card Forge → My cards: print sheet as a PDF (nine cards per page at original size, A4 or Letter, with crop marks and hero backs) and “Back up all” – your whole collection with its images in one file, “Open file” brings it back"],
+        ]],
         ['2026-12-23', [
             ["Online: Karten der neueren Sets wirken beim Mitspieler jetzt sofort richtig. Bisher prüfte sein Bildschirm z. B. „in diesem Zug wurde dein Ally zerstört“ oder „ein Gegner hat eine Quest abgeschlossen“ beim falschen Spieler. Aufgedeckte Karten des Hosts sieht jetzt auch der Mitspieler. Auswahlen wie „Welcher Spieler?“ (Rampaging Furbolg, Harpy Matriarch …) stimmen auch zu zweit an einem Gerät und nach einem Host-Wechsel.",
              "Online: cards from the newer sets now work correctly for the guest right away. Until now their screen checked things like “your ally was destroyed this turn” or “an opponent completed a quest” for the wrong player. The guest now also sees cards the host reveals. Choices like “Which player?” (Rampaging Furbolg, Harpy Matriarch …) are also right with two players on one device and after a host change."],

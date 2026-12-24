@@ -228,7 +228,7 @@ function cfbState(c) {
     if (re && !cfRebalanced(c, re)) return { same: true };
     if (T === 'Ability' && c.hp !== '') return { why: tr('Totems mit eigenen Effekten gehen im Spiel noch nicht.') };
     const O = re && c.orig, keep = k => !!O && JSON.stringify(c[k] || '') === JSON.stringify(O[k] || ''), idt = keep('sub') && keep('tag');
-    if (c.type === 'ally' && !(keep('frame') && idt) && !['a', 'h', 'n', 'b'].includes(c.frame)) return { why: tr('Im Spiel gehen nur die Rahmen Allianz, Horde und Neutral.') };
+    if (c.type === 'ally' && !(keep('frame') && idt) && !['a', 'h', 'n', 'b', 'g'].includes(c.frame)) return { why: tr('Im Spiel gehen nur die Rahmen Allianz, Horde, Neutral und Dungeon.') };
     const side = c.type === 'ally' ? c.frame : c.side, w = cfbWords(c.sub), eq = c.type === 'equip';
     const def = { name, type: T, cost: int('cost', tr('Kosten'), 0, 20), instant: c.instant, factions: { a: ['Alliance'], h: ['Horde'], b: ['Alliance', 'Horde'] }[side] || [], classes: c.classes, kw: cfbKw(c), lines: cfbLines(c), atkType: c.atkType };
     if (T === 'Ally') Object.assign(def, { atk: int('atk', tr('Angriff'), 0, 30), hp: int('hp', tr('Leben'), 1, 40), types: w.types, cls: w.cls });
@@ -237,7 +237,7 @@ function cfbState(c) {
     if (T === 'Ability' && !def.lines.length) return { why: tr('Eine Fähigkeit braucht mindestens einen Effekt.') };
     if (bad.length) return { why: tr`Bitte eine Zahl einstellen: ${bad.join(', ')}` };
     if (re) { def.re = re.id; if (idt) def.idt = true; if (keep('frame') && keep('side')) def.factions = re.allowedFactions || []; if (keep('classes')) def.classes = re.allowedClasses || []; }
-    const a = c.art; def.look = { style: c.style, frame: c.frame, side: c.side, sub: c.sub, tag: c.tag, word: c.word, flavor: c.flavor, set: c.set, num: c.num, max: c.max, block: c.block, artist: c.artist, copy: c.copy, rarity: c.rarity, lang: c.lang, rail: c.rail, basic: c.basic, art: a ? { id: a.id, src: a.src, crop: a.crop, x: a.x, y: a.y, z: a.z, ...CB.artFx(a) } : null, ...(re && name !== re.name ? { nm: name } : {}) };
+    const a = c.art; def.look = { style: c.style, frame: c.frame, side: c.side, sub: c.sub, tag: c.tag, word: c.word, flavor: c.flavor, set: c.set, num: c.num, max: c.max, block: c.block, artist: c.artist, copy: c.copy, rarity: c.rarity, lang: c.lang, rail: c.rail, basic: c.basic, edge: c.edge, emblem: c.emblem, mark: c.mark, art: a ? { id: a.id, src: a.src, crop: a.crop, x: a.x, y: a.y, z: a.z, ...CB.artFx(a) } : null, ...(re && name !== re.name ? { nm: name } : {}) };
     const id = CU.define(def); return id ? { id } : { why: tr('Diese Karte lässt sich so nicht bauen.') };
 }
 // Beschreibung → Karte der Schmiede (Kartenbild im Spiel)

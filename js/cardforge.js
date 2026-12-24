@@ -8,7 +8,7 @@
 // Karte (reines JSON): style, type, frame, view ('' | 'ea' | 'back'), name, cost, atk, atkType, hp, armor, strike, cap, classes, side (Banner),
 //   sub/tag (Typzeile links/rechts), sub2/tag2 (zweite Zeile bei Helden), text/textB (Vorder-/Rückseite), flavor, set, num, max, block, rarity,
 //   base/tpl/kw/play (Kopie einer Originalkarte: ID, unveränderte Vorlage, Schlüsselwörter, Kennung im Spiel – customcards.js),
-//   artist, copy, lang, rail, instant, basic (Schild der neuen Karten), word (eigenes Typwort), art { id | src, crop, x, y, z, rot, flip, flipV, hue, sat, bri, con, warm, vig, full }
+//   artist, copy, lang, rail, instant, basic (Schild der neuen Karten), edge ('' schwarz | 'g' gold), emblem, mark (Wasserzeichen), word (eigenes Typwort), art { id | src, crop, x, y, z, rot, flip, flipV, hue, sat, bri, con, warm, vig, full }
 // ============================================================================
 const FORGE_DRAFT = 'wow_tcg_forge_last';
 const CF = { el: null, c: null, undo: [], redo: [], snap: '', imgs: new Map(), db: null, paintT: 0, saveT: 0, pop: null, list: [] };
@@ -19,7 +19,7 @@ const cfClick = () => { if (typeof sfx !== 'undefined') sfx.play('click'); };
 const CF_LANG = 'wow_tcg_forge_lang';
 const cfLang = () => { let v = ''; try { v = localStorage.getItem(CF_LANG); } catch (e) {} return v === 'de' || v === 'en' ? v : LANG === 'de' || (typeof CLANG !== 'undefined' && CLANG.on) ? 'de' : 'en'; };
 const cfBlank = () => ({ id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), style: 'ud', type: 'ally', frame: 'a', view: '', name: '', cost: '3', atk: '3', atkType: 'Melee', hp: '3', armor: '', strike: '', cap: '',
-    classes: [], side: '', sub: '', tag: '', sub2: '', tag2: '', text: '', textB: '', flavor: '', set: '', num: '', max: '', block: '', rarity: 'Common', artist: '', copy: '', lang: cfLang(), rail: 10, instant: false, basic: false, word: '', art: null, mt: 0 });
+    classes: [], side: '', sub: '', tag: '', sub2: '', tag2: '', text: '', textB: '', flavor: '', set: '', num: '', max: '', block: '', rarity: 'Common', artist: '', copy: '', lang: cfLang(), rail: 10, instant: false, basic: false, edge: '', emblem: '', mark: '', word: '', art: null, mt: 0 });
 // Übliche Startwerte je Kartentyp
 const CF_NONE = { cost: '', atk: '', hp: '', armor: '', strike: '', cap: '' };
 const CF_START = { hero: { ...CF_NONE, hp: '28' }, master: { ...CF_NONE, cost: '10', atk: '4', hp: '30' }, ally: { ...CF_NONE, cost: '3', atk: '3', hp: '3' }, ability: { ...CF_NONE, cost: '2' }, equip: { ...CF_NONE, cost: '3', atk: '2', strike: '2' }, quest: CF_NONE, location: CF_NONE };
@@ -82,7 +82,8 @@ async function cfTakeFile(file) {
 function cfSet(patch, o = {}) {
     // Sprache oder Kartentyp gewechselt: der Text aus dem Baukasten wird neu geschrieben, eigener Text bleibt
     const follow = !('text' in patch) && ['lang', 'type', 'strike', 'armor', 'hp'].some(k => k in patch) && !cfPlayBase(CF.c) && CF.c.text.trim() && cfbSynced(CF.c);
-    Object.assign(CF.c, patch); CFD.fix(CF.c); if (follow) CF.c.text = cfbText(CF.c);
+    Object.assign(CF.c, patch); if (patch.cost && CFD.isStone(CF.c) && CF.c.type !== 'hero') CF.c.emblem = '';      // Steinring: entweder Kosten oder Emblem
+    CFD.fix(CF.c); if (follow) CF.c.text = cfbText(CF.c);
     cfChanged(o.quiet);
     if (!o.keep) cfSync();
 }
@@ -116,7 +117,8 @@ function cfPaint() {
 // ---------------------------------------------------------------- Namen in der Oberfläche
 const cfTypeName = t => ({ hero: tr('Held'), master: tr('Meisterheld'), ally: tr('Verbündeter'), ability: tr('Fähigkeit'), equip: tr('Ausrüstung'), quest: tr('Quest'), location: tr('Ort') }[t]);
 const cfFrameName = (c, f) => f === 'n' && c.style === 'ud' && c.type === 'hero' ? tr('Argentumkreuzzug') : f === 'm' && c.style === 'ud' ? tr('Dämonen')
-    : { a: tr('Allianz'), h: tr('Horde'), n: tr('Neutral'), b: tr('Allianz und Horde'), s: tr('Geißel'), m: tr('Monster'), d: tr('Aldor'), y: tr('Seher'), ra: tr('Arena (Allianz)'), rh: tr('Arena (Horde)'), ta: tr('Verräter (Allianz)'), th: tr('Verräter (Horde)'), '': tr('Normal') }[f];
+    : { a: tr('Allianz'), h: tr('Horde'), n: tr('Neutral'), b: tr('Allianz und Horde'), s: tr('Geißel'), m: tr('Monster'), d: tr('Aldor'), y: tr('Seher'), ra: tr('Arena (Allianz)'), rh: tr('Arena (Horde)'), g: 'Dungeon', ta: tr('Verräter (Allianz)'), th: tr('Verräter (Horde)'), '': tr('Normal') }[f];
+const cfSignName = k => ({ ony: "Onyxia's Lair", mc: 'Molten Core', mag: "Magtheridon's Lair", naxx: 'Naxxramas', dm: 'The Deadmines', sm: 'Scarlet Monastery', sk: 'Shadowfang Keep', boss: 'Boss' })[k];
 const cfClassName = n => n === 'Monk' ? tr('Mönch') : n === 'Demon Hunter' ? tr('Dämonenjäger') : DB_CLASS_DE[n] || n;
 const cfDmgName = n => ({ Melee: tr('Nahkampf'), Ranged: tr('Distanz'), Arcane: tr('Arkan'), Fire: tr('Feuer'), Frost: tr('Frost'), Holy: tr('Heilig'), Nature: tr('Natur'), Shadow: tr('Schatten'), Chaos: tr('Chaos') }[n]);
 const cfRarName = n => ({ Common: tr('Gewöhnlich'), Uncommon: tr('Ungewöhnlich'), Rare: tr('Selten'), Epic: tr('Episch') }[n]);
@@ -141,9 +143,12 @@ function cfBuild() {
             <div class="cf-seg" data-seg="style"><button data-v="ud">Upper Deck<small>${tr('Block 1–4')}</small></button><button data-v="cz">Cryptozoic<small>${tr('ab Block 5')}</small></button></div>
             <div class="cf-types"></div>
             <div class="cf-g cf-frames-g"><h2>${tr('Rahmen')}</h2><div class="cf-frames"></div></div>
+            <div class="cf-g cf-edge-g"><h2>${tr('Kartenrand')}</h2><div class="cf-seg small" data-seg="edge"><button data-v=""><i class="cf-dot"></i>${tr('Schwarz')}</button><button data-v="g"><i class="cf-dot gold"></i>${tr('Gold')}</button></div></div>
             <div class="cf-g cf-kind-g"><h2>${tr('Ausrüstungsart')}</h2><div class="cf-seg small" data-seg="kind"></div></div>
             <div class="cf-g cf-class-g"><h2>${tr('Klasse')}</h2><div class="cf-classes"></div><div class="cf-seg small" data-seg="rail"></div></div>
             <div class="cf-g cf-side-g"><h2>${tr('Banner')}</h2><div class="cf-seg small" data-seg="side"></div></div>
+            <div class="cf-g cf-emb-g"><h2>${tr('Emblem')}</h2><div class="cf-signs"></div></div>
+            <div class="cf-g cf-mark-g"><h2>${tr('Wasserzeichen')}</h2><div class="cf-signs"></div></div>
         </section>
         <section class="cf-stage">
             <div class="cf-tilt"><canvas class="cf-canvas" width="750" height="1050"></canvas><div class="cf-hots"></div><div class="cf-drop"><b></b><i></i></div><div class="cf-gloss"></div><div class="cf-warn" hidden>⚠</div><div class="cf-edit"></div></div>
@@ -156,7 +161,8 @@ function cfBuild() {
                 <button class="cf-ic" data-a="more" title="${tr('Mehr')}">⋯</button><button class="cf-go" data-a="png">${tr('Als Bild speichern')}</button></div>
         </section>
     </main>
-    <aside class="cf-over" hidden><header><h2></h2><input class="cf-find" type="search" placeholder="${tr('Karte suchen …')}"><span class="cf-sp"></span><button class="cf-b" data-a="import">${tr('Datei öffnen')}</button><button class="cf-ic" data-a="over-close" title="${tr('Schließen')}">×</button></header><nav class="cf-cats"></nav><div class="cf-grid"></div></aside>
+    <aside class="cf-over" hidden><header><h2></h2><input class="cf-find" type="search" placeholder="${tr('Karte suchen …')}"><span class="cf-sp"></span><button class="cf-b" data-m="print" data-a="mine">‹ ${tr('Meine Karten')}</button><button class="cf-b" data-m="mine" data-a="print">${tr('Druckbogen')}</button><button class="cf-b" data-m="mine" data-a="backup" title="${tr('Alle eigenen Karten samt Bildern in einer Datei')}">${tr('Alle sichern')}</button><button class="cf-b" data-m="mine" data-a="import">${tr('Datei öffnen')}</button><button class="cf-ic" data-a="over-close" title="${tr('Schließen')}">×</button></header><nav class="cf-cats"></nav><div class="cf-grid"></div>
+        <footer class="cp-bar"><div class="cf-seg small" data-seg="paper"><button data-v="a4">A4</button><button data-v="letter">Letter</button></div><button class="cf-tog" data-a="cpmarks">${tr('Schnittmarken')}</button><button class="cf-tog" data-a="cpbacks">${tr('Heldenrückseiten')}</button><button class="cf-tog cp-clear" data-a="cpclear"></button><span class="cf-sp"></span><span class="cp-sum"></span><button class="cf-go" data-a="cpgo">${tr('PDF speichern')}</button></footer></aside>
     <div class="cf-pop" hidden></div>
     <input type="file" class="cf-file" accept="image/*" hidden><input type="file" class="cf-json" accept=".json,application/json" hidden>`;
     document.body.appendChild(el); CF.el = el; cfWire(); return el;
@@ -238,6 +244,7 @@ function cfZoom(z) { if (!CF.c.art) return; z = Math.max(1, Math.min(4, z)); cfA
 // ---------------------------------------------------------------- Aktionen
 function cfSeg(k, v) {
     cfClick(); const c = CF.c;
+    if (k === 'paper') { CP.paper = v; cpSync(); return; }
     if (k === 'rail') v = +v;
     if (k === 'lang') { try { localStorage.setItem(CF_LANG, v); } catch (e) {} cfLangTo(v); return; }
     if (k === 'kind') { const n = c.strike || c.armor || '1'; cfSet({ strike: '', armor: '', hp: '', ...(v === 'item' ? {} : { [v]: n }), atk: v === 'strike' ? c.atk || '1' : '' }); return; }
@@ -254,8 +261,11 @@ function cfAction(a, b) {
         // Spiegeln kippt genau das, was gerade zu sehen ist: Drehung und Lage gehen mit
         adj: () => cfPopAdj(), adj0: () => cfArtSet({ [b.dataset.v]: 0 }), turn: () => cfArtSet({ rot: cfDeg((cfArtOf(CF.c).rot || 0) + +b.dataset.d) }),
         flip: () => { const a = cfArtOf(CF.c), v = b.dataset.v === 'v'; cfArtSet({ rot: cfDeg(-(a.rot || 0)), ...(v ? { flipV: !a.flipV, y: -(a.y || 0) } : { flip: !a.flip, x: -(a.x || 0) }) }); },
-        png: () => cfPng(), more: () => cfPopMenu(b, [[tr('Bild kopieren'), cfCopy], ...(CF.c.type === 'hero' ? [[tr('Beide Seiten als Bild'), () => cfPng(true)]] : []), [tr('Als Datei zum Weitergeben'), cfExport], [tr('Datei öffnen'), () => cfQ('.cf-json').click()]]),
-        type: () => { if (b.dataset.v !== CF.c.type) cfSet({ type: b.dataset.v, view: '', word: '', ...CF_START[b.dataset.v] }); }, frame: () => cfSet({ frame: b.dataset.v }),
+        png: () => cfPng(), more: () => cfPopMenu(b, [[tr('Bild kopieren'), cfCopy], ...(CF.c.type === 'hero' ? [[tr('Beide Seiten als Bild'), () => cfPng(true)]] : []), [tr('Druckbogen (PDF)'), () => cpOpen(true)], [tr('Als Datei zum Weitergeben'), cfExport], [tr('Datei öffnen'), () => cfQ('.cf-json').click()]]),
+        type: () => { if (b.dataset.v !== CF.c.type) cfSet({ type: b.dataset.v, view: '', word: '', ...CF_START[b.dataset.v] }); }, frame: () => cfFrameTo(b.dataset.v),
+        // Emblem im Steinring: dort steht sonst die Kostenzahl
+        emb: () => cfSet({ emblem: b.dataset.v, ...(b.dataset.v && CFD.isStone(CF.c) && CF.c.type !== 'hero' ? { cost: '' } : {}) }), mark: () => cfSet({ mark: b.dataset.v }),
+        print: () => cpOpen(), backup: cpBackup, cpgo: cpGo, cpmarks: () => { CP.marks = !CP.marks; cpSync(); }, cpbacks: () => { CP.backs = !CP.backs; cpSync(); }, cpclear: () => { if (CP.busy) return; if (cpCount()) CP.n.clear(); else CP.all.forEach(c => CP.n.set(c.id, 1)); cpSync(); },
         cls: () => { const n = b.dataset.v, one = ['hero'].includes(CF.c.type), L = CF.c.classes; cfSet({ classes: L.includes(n) ? L.filter(x => x !== n) : one && L.length > 1 ? [L[1], n] : [...L, n] }); },
         clsall: () => { const all = CFD.railClasses(CF.c); cfSet({ classes: CF.c.classes.length >= all.length ? [] : [...all] }); },
         rar: () => cfSet({ rarity: b.dataset.v }), instant: () => cfSet({ instant: !CF.c.instant, basic: false }), basic: () => cfSet({ basic: !CF.c.basic, instant: false }), dmg: () => { cfSet({ atkType: b.dataset.v, atk: CF.c.atk === '' ? '1' : CF.c.atk }); }, costx: () => cfSet({ cost: CF.c.cost === 'X' ? '1' : 'X' }),
@@ -264,6 +274,11 @@ function cfAction(a, b) {
         fmt: () => cfFmt(b.dataset.v), kw: () => cfPlayKw(b.dataset.v, !(CF.c.kw || {})[b.dataset.v]), kwn: () => cfPlayKw(b.dataset.v, Math.max(0, Math.min(CU.LIMIT[b.dataset.v], ((CF.c.kw || {})[b.dataset.v] || 0) + +b.dataset.d))),
         detach: cfbDetach, play: cfPlayAdd, unplay: () => { CU.drop(CF.c.play); cfPlaySync(); showToast(tr('Aus der Kartenauswahl genommen. Decks, die sie schon enthalten, behalten sie.'), false, 3600); },
     }[a] || (() => { if (/^b(add2?|del|flag|text|n)$/.test(a)) cfbAction(a, b); }))();
+}
+// Rahmen wechseln: Dungeon-Karten haben gedruckt immer Goldrand und keine Klassenleiste; beim Verlassen geht beides zurück
+function cfFrameTo(f) {
+    const c = CF.c, was = CFD.isStone(c), now = c.style === 'cz' && f === 'g', eq = c.type === 'equip';
+    cfSet({ frame: f, ...(was === now ? {} : now ? { edge: 'g', ...(eq ? { classes: [] } : {}) } : { edge: '', ...(eq ? { rail: 10, classes: [...CFD.CLASSES] } : {}) }) });
 }
 // Wert ändern: Zahl hoch/runter, unter 0 = leer („–“)
 function cfStepVal(k, d) {
@@ -274,7 +289,7 @@ function cfStepVal(k, d) {
 function cfSync() {
     const c = CF.c, el = CF.el, on = (s, v) => el.querySelectorAll(s + ' button').forEach(b => b.classList.toggle('on', b.dataset.v === String(v)));
     el.dataset.type = c.type; el.dataset.style = c.style; el.classList.toggle('two', CFD.two(c));
-    on('[data-seg=style]', c.style); on('[data-seg=lang]', c.lang);
+    on('[data-seg=edge]', c.edge); on('[data-seg=style]', c.style); on('[data-seg=lang]', c.lang);
     cfQ('.cf-types').innerHTML = CFD.TYPES.map(t => `<button data-a="type" data-v="${t}" class="${t === c.type ? 'on' : ''}"><i style='${cfCorner(c.style, t, CFD.FRAMES[c.style][t].includes(c.frame) ? c.frame : CFD.FRAMES[c.style][t][0])}'></i><span>${cfTypeName(t)}</span></button>`).join('');
     const F = CFD.FRAMES[c.style][c.type]; cfQ('.cf-frames-g').hidden = F.length < 2;
     cfQ('.cf-frames').innerHTML = F.map(f => `<button data-a="frame" data-v="${f}" title="${esc(cfFrameName(c, f))}" class="${f === c.frame ? 'on' : ''}"><i style='${cfCorner(c.style, c.type, f)}'></i>${f === 'b' && c.style === 'cz' ? '<em>½</em>' : ''}</button>`).join('') + `<span class="cf-fname">${esc(cfFrameName(c, c.frame))}</span>`;
@@ -286,6 +301,8 @@ function cfSync() {
     const rail = cfQ('[data-seg=rail]'); rail.hidden = !eq; rail.innerHTML = eq ? CFD.RAILS[c.style].map(r => `<button data-v="${r}" class="${r === c.rail ? 'on' : ''}">${r ? tr`${r} Klassen` : tr('Ohne Leiste')}</button>`).join('') : '';
     const bn = !['hero', 'master'].includes(c.type) && !(c.type === 'ally' && c.frame !== 'n' && c.frame !== 'm') && !(c.classes.length && !eq);
     cfQ('.cf-side-g').hidden = !bn; cfQ('[data-seg=side]').innerHTML = bn ? [['', tr('Keins')], ['a', tr('Allianz')], ['h', tr('Horde')], ['b', tr('Beide')], ['m', tr('Monster')]].map(([v, n]) => `<button data-v="${v}" class="${v === (c.side || '') ? 'on' : ''}">${n}</button>`).join('') : '';
+    const sign = (box, a, dir, L, v, name) => { const g = cfQ(box); g.hidden = !L.length; g.querySelector('.cf-signs').innerHTML = L.length ? [''].concat(L).map(k => `<button data-a="${a}" data-v="${k}" title="${esc(k ? name(k) : tr('Keins'))}" aria-label="${esc(k ? name(k) : tr('Keins'))}" class="${k === v ? 'on' : ''}">${k ? `<img src="forge/${dir}/${k}.webp" alt="" draggable="false">` : '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M6.500 17.500l11-11"/></svg>'}</button>`).join('') : ''; };
+    sign('.cf-emb-g', 'emb', 'emb', CFD.emblems(c), c.emblem, cfSignName); sign('.cf-mark-g', 'mark', 'wm', CFD.marks(c), c.mark, cfSignName);
     const V = cfQ('[data-seg=view]'), views = c.type === 'hero' ? [['', tr('Vorderseite')], ['back', tr('Rückseite')]] : CFD.EA[c.style].includes(c.type) ? [['', tr('Normal')], ['ea', 'Extended Art']] : [];
     V.hidden = !views.length; V.innerHTML = views.map(([v, n]) => `<button data-v="${v}" class="${v === c.view ? 'on' : ''}">${n}</button>`).join('');
     cfSyncSet(); cfPlaySync();
@@ -314,7 +331,7 @@ function cfHot() {
         const from = c[R] ? end - Math.min(q.w, w(c[R], q.size) + 30) : Math.min(end - 44, Math.max(q.x, l.x + w(CFD.typeText(c), l.size) + 18)); q.w = end - from; q.x = from; l.w = from - l.x - 14; tight = !c[R] && q.w < 120;
     }
     if (tight) hint[R] = S.T[R].w < 60 ? '' : ' ';
-    const sig = JSON.stringify([S, c.atkType, CF_NUM.map(k => c[k] === ''), c.cost === 'X', c.instant, c.basic, Object.keys(hint).map(k => !(k === 'text' ? cfView(c).text : c[k])), CF.edit, c.lang, !!c.art, c.frame, c.side, c.classes, c.rail]);
+    const sig = JSON.stringify([S, c.atkType, CF_NUM.map(k => c[k] === ''), c.cost === 'X', c.instant, c.basic, Object.keys(hint).map(k => !(k === 'text' ? cfView(c).text : c[k])), CF.edit, c.lang, !!c.art, c.frame, c.side, c.classes, c.rail, c.emblem]);
     if (sig === CF.hotSig) return cfDropSync(); CF.hotSig = sig;
     const open = (box.querySelector('.cf-hot.open') || { dataset: {} }).dataset.h, icon = (a, v, n, src, on) => `<button data-a="${a}" data-v="${v}" title="${esc(n)}" class="${on ? 'on' : ''}"><img src="${src}" alt="" draggable="false"></button>`;
     const ext = k => k === 'atk' ? CFD.DAMAGE.map(d => icon('dmg', d, cfDmgName(d), `forge/txt/${CFD.low(d)}.webp`, d === c.atkType)).join('')
@@ -335,8 +352,10 @@ function cfHot() {
     const A = CFD.artBox(c), z = (k, x, y, w, hh, n = '', to = '') => `<div class="cf-hot zone" data-h="${k}" data-to="${to}" title="${esc(n)}" style="left:${P(x / CFD.W)};top:${P(y / CFD.H)};width:${P(w / CFD.W)};height:${P(hh / CFD.H)}"><i class="cf-glow"></i></div>`;
     h = z('art', A[0] + 6, A[1] + 26, A[2] - 12, (back || CFD.isEA(c) ? 640 : A[3]) - 34) + h;
     if (!back && !CFD.isEA(c)) {
-        const n = c.classes.length;
-        if (t === 'equip' && c.rail) h += z('look', 638, 126, 76, 510, tr('Klasse'), '.cf-class-g');
+        const n = c.classes.length, em = CFD.emblems(c).includes(c.emblem) && CFD.RAID[c.emblem];
+        if (em) h += z('look', em[0], em[1], 714 - em[0], em[3], tr('Emblem'), '.cf-emb-g');
+        else if (CFD.isStone(c) && t === 'hero') { h += z('look', 40, 34, 108, 160, tr('Emblem'), '.cf-emb-g'); if (n) h += z('look', 592, 36, 112, 112, tr('Klasse'), '.cf-class-g'); }
+        else if (t === 'equip' && c.rail) h += z('look', 638, 126, 76, 510, tr('Klasse'), '.cf-class-g');
         else if (n && t !== 'equip' && t !== 'ally') h += t === 'hero' && n === 1 ? z('look', 592, 36, 112, 112, tr('Klasse'), '.cf-class-g') : z('look', 642 - 70 * (n - 1), 32, 74 + 70 * (n - 1), 74, tr('Klasse'), '.cf-class-g');
         else if (t === 'ally' && /^(a|h|ra|rh|b)$/.test(c.frame)) h += z('look', c.frame === 'b' ? 598 : 652, 32, c.frame === 'b' ? 116 : 62, 78, tr('Rahmen'), '.cf-frames-g');
         else if (t !== 'ally' && c.side) h += z('look', c.side === 'b' ? 598 : 652, 32, c.side === 'b' ? 116 : 62, 78, tr('Banner'), '.cf-side-g');
@@ -532,13 +551,14 @@ function cfPopSet(b) {
 // ---------------------------------------------------------------- Vorlagen (alle Karten des Spiels) und eigene Sammlung
 function cfOver(mode) {
     CF.mode = mode; const o = cfQ('.cf-over'); o.hidden = false; void o.offsetWidth; o.classList.add('in'); o.dataset.mode = mode;
-    o.querySelector('h2').textContent = mode === 'tpl' ? tr('Vorlage wählen') : tr('Meine Karten'); const f = cfQ('.cf-find'); f.value = ''; CF.cat = '';
+    o.querySelector('h2').textContent = mode === 'tpl' ? tr('Vorlage wählen') : mode === 'print' ? tr('Druckbogen') : tr('Meine Karten'); const f = cfQ('.cf-find'); f.value = ''; CF.cat = '';
     cfList(); if (matchMedia('(hover: hover)').matches) f.focus();
 }
 function cfOverClose() { const o = cfQ('.cf-over'); o.classList.remove('in'); o.hidden = true; }
 async function cfList() {
     if (CF.io) { CF.io.disconnect(); CF.io = null; }
     const q = cfQ('.cf-find').value.trim().toLowerCase(), g = cfQ('.cf-grid'), mode = CF.mode;
+    if (mode === 'print') { cpList(q); return; }
     if (mode === 'mine') {
         const all = await cfAllCards(), L = all.filter(c => !q || (c.name + ' ' + c.sub + ' ' + c.text).toLowerCase().includes(q));
         g.innerHTML = L.map(c => `<div class="cf-item" data-id="${c.id}"><button class="cf-open">${c.thumb ? `<img src="${c.thumb}" alt="" draggable="false">` : '<i></i>'}</button><b>${cfFree(c) ? `<i class="cf-tri" title="${tr('Nur zum Ansehen und Drucken')}">⚠</i> ` : ''}${esc(c.name || tr('Ohne Namen'))}</b><span><button data-d="copy">${tr('Kopie')}</button><button data-d="del">${tr('Löschen')}</button></span></div>`).join('')
@@ -717,6 +737,7 @@ async function cfCardOf(cd, lang = typeof CLANG !== 'undefined' && CLANG.on ? 'd
         const suf = t === 'hero' ? ' (Back)' : ' (EA)', crop = t === 'hero' ? [.05, .04, .9, rear ? .7 : .8] : [.05, .04, .9, t === 'ability' || eq ? .62 : .67]; c.art.full = { src: c.art.src, crop: [.06, .125, .88, .49], x: 0, y: 0, z: 1 };
         if (t === 'hero' || CFD.EA[c.style].includes(t)) for (const s0 of cfSrcs(cd, [' big', '', ' scans'])) { const src = s0.replace(/\.webp/, encodeURI(suf) + '.webp'); if (await cfLoadImg(src)) { c.art.full = { src, crop, x: 0, y: -1, z: 1 }; break; } }
     }
+    if (t !== 'master') c.mark = { ONYXIA: 'ony', 'MOLTEN CORE': 'mc', MAGTHERIDON: 'mag', NAXXRAMAS: 'naxx' }[c.set] || '';      // Raid-Beute: Wasserzeichen wie gedruckt
     c.tpl = { text: c.text, lang: c.lang };
     return c;
 }
@@ -740,29 +761,36 @@ async function cfCopy() {
 }
 // Weitergeben: eine Datei mit allem, auch dem eigenen Artwork
 async function cfExport() {
-    const c = JSON.parse(JSON.stringify(CF.c)); delete c.thumb;
-    for (const x of [c.art, c.art && c.art.full]) if (x && x.id) { const b = await cfTx('art', 'readonly', s => s.get(x.id)); if (b) { x.data = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); }); delete x.id; } }
+    const c = await cfPack(CF.c);
     cfDownload(new Blob([JSON.stringify({ wowtcgCard: 1, card: c })], { type: 'application/json' }), cfFileName(c) + '.json'); showToast(tr('Datei gespeichert – andere öffnen sie mit „Datei öffnen“.'), false, 3600);
 }
+// Karte aus einer Datei: nur bekannte Felder mit dem richtigen Typ übernehmen, bekommt eine neue Kennung
+async function cfReadCard(src) {
+    if (!src || typeof src !== 'object') throw new Error('Format');
+    const b = cfBlank(), c = { ...b };
+    for (const k in b) if (k !== 'id' && k !== 'art' && typeof src[k] === typeof b[k]) c[k] = typeof src[k] === 'string' ? src[k].slice(0, 4000) : src[k];
+    if (!CFD.FRAMES[c.style]) c.style = 'ud'; if (!CFD.TYPES.includes(c.type)) c.type = 'ally'; if (!['', 'ea', 'back'].includes(c.view)) c.view = ''; if (!CFD.RARITY.includes(c.rarity)) c.rarity = 'Common'; if (!CFD.DAMAGE.includes(c.atkType)) c.atkType = 'Melee';
+    c.classes = (Array.isArray(src.classes) ? src.classes : []).filter(n => CFD.CLASSES_NEW.includes(n));
+    const num = (v, lo, hi, f) => typeof v === 'number' && isFinite(v) ? Math.max(lo, Math.min(hi, v)) : f;
+    const art = async (a, n) => {
+        if (!a || typeof a !== 'object') return null; const p = { x: num(a.x, -1, 1, 0), y: num(a.y, -1, 1, 0), z: num(a.z, 1, 4, 1), ...CB.artFx(a) };
+        if (typeof a.data === 'string' && /^data:image\/(webp|png|jpeg);base64,/.test(a.data)) { const id = 'a' + b.id + n, blob = await (await fetch(a.data)).blob(); await cfTx('art', 'readwrite', s => s.put(blob, id)); return { id, ...p }; }
+        if (typeof a.src === 'string' && /^cards\/[^:\\]+\.webp(\?v=\d+)?$/.test(a.src) && !a.src.includes('..')) return { src: a.src, ...(Array.isArray(a.crop) && a.crop.length === 4 && a.crop.every(v => num(v, 0, 1, -1) === v) ? { crop: a.crop } : {}), ...p };
+        return null;
+    };
+    // Spielbares mitnehmen: Baustein-Zeilen bzw. das Original, von dem die Kopie stammt
+    if (src.kw && typeof src.kw === 'object') { c.kw = {}; for (const k of CU.KW) if (src.kw[k]) c.kw[k] = true; for (const k of CU.NUM) c.kw[k] = Math.max(0, Math.min(CU.LIMIT[k], Math.round(+src.kw[k]) || 0)); }
+    if (CU.can(CARDS[src.base]) && c.kw) { const t = await cfTemplate(CARDS[src.base], c.lang); c.base = c.from = t.base; c.tpl = t.tpl; } else if (Array.isArray(src.blocks)) c.blocks = src.blocks.slice(0, CB.MAX_LINES).map(l => CB.cleanLine(l, cfbType(c))).filter(Boolean);
+    c.art = await art(src.art, ''); const full = c.art && await art(src.art.full, 'f'); if (full) c.art.full = full;
+    return c;
+}
+// Einzelne Karte öffnen oder eine ganze Sicherung (cpBackup) einlesen
 async function cfImport(file) {
     if (!file) return;
     try {
-        const d = JSON.parse(await file.text()), src = d && d.wowtcgCard && d.card; if (!src || typeof src !== 'object') throw new Error('Format');
-        const b = cfBlank(), c = { ...b };                                                                // nur bekannte Felder mit dem richtigen Typ übernehmen
-        for (const k in b) if (k !== 'id' && k !== 'art' && typeof src[k] === typeof b[k]) c[k] = typeof src[k] === 'string' ? src[k].slice(0, 4000) : src[k];
-        if (!CFD.FRAMES[c.style]) c.style = 'ud'; if (!CFD.TYPES.includes(c.type)) c.type = 'ally'; if (!['', 'ea', 'back'].includes(c.view)) c.view = ''; if (!CFD.RARITY.includes(c.rarity)) c.rarity = 'Common'; if (!CFD.DAMAGE.includes(c.atkType)) c.atkType = 'Melee';
-        c.classes = (Array.isArray(src.classes) ? src.classes : []).filter(n => CFD.CLASSES_NEW.includes(n));
-        const num = (v, lo, hi, f) => typeof v === 'number' && isFinite(v) ? Math.max(lo, Math.min(hi, v)) : f;
-        const art = async (a, n) => {
-            if (!a || typeof a !== 'object') return null; const p = { x: num(a.x, -1, 1, 0), y: num(a.y, -1, 1, 0), z: num(a.z, 1, 4, 1), ...CB.artFx(a) };
-            if (typeof a.data === 'string' && /^data:image\/(webp|png|jpeg);base64,/.test(a.data)) { const id = 'a' + b.id + n, blob = await (await fetch(a.data)).blob(); await cfTx('art', 'readwrite', s => s.put(blob, id)); return { id, ...p }; }
-            if (typeof a.src === 'string' && /^cards\/[^:\\]+\.webp(\?v=\d+)?$/.test(a.src) && !a.src.includes('..')) return { src: a.src, ...(Array.isArray(a.crop) && a.crop.length === 4 && a.crop.every(v => num(v, 0, 1, -1) === v) ? { crop: a.crop } : {}), ...p };
-            return null;
-        };
-        // Spielbares mitnehmen: Baustein-Zeilen bzw. das Original, von dem die Kopie stammt
-        if (src.kw && typeof src.kw === 'object') { c.kw = {}; for (const k of CU.KW) if (src.kw[k]) c.kw[k] = true; for (const k of CU.NUM) c.kw[k] = Math.max(0, Math.min(CU.LIMIT[k], Math.round(+src.kw[k]) || 0)); }
-        if (CU.can(CARDS[src.base]) && c.kw) { const t = await cfTemplate(CARDS[src.base]); c.base = c.from = t.base; c.tpl = t.tpl; } else if (Array.isArray(src.blocks)) c.blocks = src.blocks.slice(0, CB.MAX_LINES).map(l => CB.cleanLine(l, cfbType(c))).filter(Boolean);
-        c.art = await art(src.art, ''); const full = c.art && await art(src.art.full, 'f'); if (full) c.art.full = full;
+        const d = JSON.parse(await file.text());
+        if (d && d.wowtcgCards && Array.isArray(d.cards)) { cfOver('mine'); await cpRestore(d.cards); if (CF.mode === 'mine') cfList(); return; }
+        const c = await cfReadCard(d && d.wowtcgCard && d.card);
         cfOverClose(); await cfSave(); await cfUse(c); cfSave(); showToast(tr('Karte geöffnet'), false);
     } catch (e) { console.warn(e); showToast(tr('Das ist keine Karten-Datei.')); }
 }

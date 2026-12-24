@@ -257,13 +257,15 @@ const CB = (() => {
         const at = out.find(l => l.t === 'attach'), h = at && hostOf(at.e[0].tg), bad = e => e.tg === 'attached' || (A[e.e] || {}).att;
         return out.map(l => { const e = l.e.filter(x => at || l.t === 'attach' || !bad(x)); e.forEach(x => { if (bad(x)) x.h = h; }); return e.length ? { ...l, e } : null; }).filter(Boolean); }
     const LOOK = { style: ['ud', 'cz'], rarity: ['Common', 'Uncommon', 'Rare', 'Epic'], lang: ['en', 'de'] };
+    // Kartenrand, Emblem, Wasserzeichen: stehen nur in der Kennung, wenn sie gesetzt sind (alte Kennungen bleiben gleich)
+    const LOOK_X = { edge: ['g'], emblem: ['ony', 'mc', 'mag', 'naxx', 'dm', 'sm', 'sk', 'boss'], mark: ['ony', 'mc', 'mag', 'naxx', 'dm', 'sm', 'sk'] };
     // Bildbearbeitung der Kartenschmiede (Grenzen je Wert, 0 = unverändert); nur Geändertes bleibt stehen, damit alte Kennungen gleich bleiben
     const ART = { rot: [-180, 180], hue: [-180, 180], sat: [-100, 100], bri: [-100, 100], con: [-100, 100], warm: [-100, 100], vig: [0, 100] };
     function artFx(a) { const o = {}; for (const k in ART) { const v = Number.isFinite(a && a[k]) ? Math.max(ART[k][0], Math.min(ART[k][1], Math.round(a[k]))) : 0; if (v) o[k] = v; } for (const k of ['flip', 'flipV']) if (a && a[k] === true) o[k] = true; return o; }
     function cleanLook(l) {
         l = l && typeof l === 'object' ? l : {}; const o = {}; for (const k in LOOK) o[k] = oneOf(l[k], LOOK[k]);
         for (const [k, n] of [['frame', 2], ['side', 1], ['sub', 60], ['tag', 40], ['word', 30], ['flavor', 240], ['set', 30], ['num', 6], ['max', 6], ['block', 3], ['artist', 50], ['copy', 50]]) o[k] = k === 'flavor' ? String(l[k] || '').replace(/[<>]/g, '').slice(0, n) : words(l[k], n);
-        o.rail = int(l.rail, 0, 12, 10); o.basic = !!l.basic; const a = l.art, f = v => Number.isFinite(+v) ? +(+v).toFixed(4) : 0;
+        o.rail = int(l.rail, 0, 12, 10); o.basic = !!l.basic; for (const k in LOOK_X) if (LOOK_X[k].includes(l[k])) o[k] = l[k]; const a = l.art, f = v => Number.isFinite(+v) ? +(+v).toFixed(4) : 0;
         o.art = a && (typeof a.id === 'string' && /^a[\w-]{1,60}$/.test(a.id) || typeof a.src === 'string' && /^cards\/[^:\\"<>]+\.webp(\?v=\d+)?$/.test(a.src) && !a.src.includes('..')) ? { ...(a.id ? { id: a.id } : { src: a.src }), ...(Array.isArray(a.crop) && a.crop.length === 4 ? { crop: a.crop.map(f) } : {}), x: f(a.x), y: f(a.y), z: Math.max(1, Math.min(4, f(a.z) || 1)), ...artFx(a) } : null;
         return o;
     }
