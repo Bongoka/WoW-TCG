@@ -5162,6 +5162,15 @@ function runRuleTests() {
             if (swap) s = pidSwap(s, 1, 3); s.humans = []; btGo(s); const p = allPl(s).find(x => x.hero.uid === h3); return p.allies.length + '/' + allPl(s).filter(x => !isBoss(s, x.id)).reduce((n, x) => n + x.allies.length, 0); };
         assert(run(false) === '0/1' && run(true) === '0/1', 'falscher Spieler getroffen: ' + run(false) + ' und getauscht ' + run(true));
     });
+    if (typeof RAID_RULES !== 'undefined') test(500, 'Regelkarten (raidrules.js): jeder Raid und Dungeon hat eine, alle Texte zweisprachig', () => {
+        const bad = Object.keys(RAIDS).filter(id => !RAID_RULES[id]).map(id => id + ': kein Eintrag');
+        const walk = (x, w) => {
+            if (Array.isArray(x) && x.length === 2 && x.every(y => typeof y === 'string')) { if (!x[0].trim() || !x[1].trim()) bad.push(w + ': leerer Text'); return; }
+            if (x && typeof x === 'object') Object.values(x).forEach(y => walk(y, w));
+        };
+        Object.entries(RAID_RULES).forEach(([id, x]) => walk(x, id));
+        assert(!bad.length, bad.join(' · '));
+    });
     // Molten Core: Raid mit n Raidern, nach raidBegin (Raider 1 am Zug)
     const mcRaid = (n = 2) => {
         const ds = ['alliance_hunter', 'alliance_mage', 'alliance_priest'].map(deck).slice(0, n);

@@ -38,6 +38,7 @@ const psTeamOn = k => PS.team.map((x, i) => i).filter(i => i % 2 === k && PS.tea
 const psSave = () => { try { localStorage.setItem(PS_KEY, JSON.stringify({ mode: PS.mode, raid: PS.raid, bonus: PS.bonus, team: PS.team })); } catch (e) {} };
 const psClick = () => { if (typeof sfx !== 'undefined') sfx.play('click'); };
 
+// Regelkarten (Info-Knopf): Bonus-Modi zeigen die gedruckte Karte, Raids und Dungeons eine eigene im selben Pergament-Stil (psRaidRules)
 // Regelkarte eines Bonus-Modus groß zeigen (Info-Knopf auf der Kachel); Klick oder Esc schließt
 function psRulesCard(k) {
     const b = PS_BONUS[k]; if (!b || !b.rules) return;
@@ -49,6 +50,28 @@ function psRulesCard(k) {
     el.addEventListener('click', () => { psClick(); close(); });
     document.addEventListener('keydown', key, true);
     document.body.appendChild(el);
+}
+// Regelkarte eines Raids oder Dungeons (Info-Knopf am Boss-Platz und in der Auswahl): Texte in raidrules.js (lädt erst hier), nur Regeln, keine Spoiler.
+// Klick daneben, × oder Esc schließt
+function psRaidRules(id) {
+    const R = RAIDS[id]; if (!R) return;
+    loadFeature('raidrules').then(() => {
+        const D = RAID_RULES[id]; if (!D) return;
+        document.querySelectorAll('.ps-rules').forEach(o => o.remove());
+        const e = x => esc(x[LANG === 'de' ? 0 : 1]);
+        const rows = l => l.map(x => `<li><b>${e(x[0])}</b><span>${e(x[1])}</span></li>`).join('');
+        const track = l => '<ol class="rr-track">' + [1, 2, 3, 4].map(n => `<li><i>${n}</i><b>Level ${n}</b></li>${l[n - 1] ? `<li class="to"><span>${e(l[n - 1])}</span></li>` : ''}`).join('') + '</ol>';
+        const el = document.createElement('div'); el.className = 'ps-rules rr';
+        el.innerHTML = `<div class="rr-card" role="dialog" aria-modal="true" aria-label="${esc(R.name)} – ${esc(tr('Regeln'))}"><button class="rr-x" title="${esc(tr('Schließen'))}" aria-label="${esc(tr('Schließen'))}">×</button>`
+            + `<h2>${esc(R.name)}</h2><p class="rr-goal">${e(D.goal)}</p><div class="rr-body" tabindex="0">`
+            + D.sec.map(s => `<h3>${e(s.h)}</h3>` + (s.steps ? `<ol class="rr-steps n${s.steps.length}">${rows(s.steps)}</ol>` : s.track ? track(s.track) : `<ul class="rr-rules">${rows(s.rules)}</ul>`)).join('') + '</div></div>';
+        const close = () => { document.removeEventListener('keydown', key, true); el.classList.add('out'); setTimeout(() => el.remove(), 180); };
+        const key = ev => { if (ev.key === 'Escape') { ev.stopPropagation(); ev.preventDefault(); close(); } };
+        el.addEventListener('click', ev => { if (ev.target === el || ev.target.closest('.rr-x')) { psClick(); close(); } });
+        document.addEventListener('keydown', key, true);
+        document.body.appendChild(el);
+        el.querySelector('.rr-body').focus({ preventScroll: true });                        // Pfeiltasten scrollen
+    }).catch(() => {});
 }
 // Alle Begegnungen und die gewählte: erst die Dungeons, dann die Raids, jeweils nach RAIDS[id].order, bei Gleichstand nach Namen.
 // Neue Einträge ordnen sich damit von selbst ein (ohne order: ans Ende ihrer Gruppe).
@@ -342,6 +365,7 @@ function psRender() {
 // x = { key, cls, head, box, boxKey, boxH (Klick-Handler-Nr.), name, sub, tag, seg: [{label, on, h, dis, title}], btns: [{label, cls, h}] }
 // key: derselbe Platz bleibt beim Umschalten erhalten (psMorph); boxKey: neue Box (mit Einblenden) nur bei anderem Deck/Boss
 // nav: { prev, next, prevT, nextT } – Pfeile links/rechts der Box (Raid/Dungeon blättern, psEncNav)
+// info: Handler-Nr. des Info-Knopfs „i“ (Regelkarte, psRaidRules)
 // step: { label, title, prev, next, prevT, nextT, dis } – „‹ Stufe ›“ unter der Box (Dungeon-Schwierigkeit, psDgStep)
 function psSeat(x, k) {
     const bk = esc(String(x.boxKey || '-'));
@@ -349,7 +373,7 @@ function psSeat(x, k) {
     const box = x.boxH !== undefined ? `<button class="mp-deckbox ps-deck" data-key="${bk}" data-h="${x.boxH}" title="${esc(x.boxTitle || tr('Deck wählen'))}">${inner}</button>`
         : `<div class="mp-deckbox ps-deck" data-key="${bk}">${inner}</div>`;
     return `<div class="ps-seat ${x.cls || ''}" data-key="${esc(x.key || 'k' + k)}" style="--k:${k}">
-        ${x.head ? `<b class="ps-head-n">${esc(x.head)}</b>` : ''}${x.nav ? `<div class="ps-pick"><button class="ps-arr prev" data-h="${x.nav.prev}" title="${esc(x.nav.prevT)}" aria-label="${esc(x.nav.prevT)}"><i></i></button>${box}<button class="ps-arr next" data-h="${x.nav.next}" title="${esc(x.nav.nextT)}" aria-label="${esc(x.nav.nextT)}"><i></i></button></div>` : box}
+        ${x.info !== undefined ? `<button class="ps-bm-info" data-key="info" title="${esc(tr('Regeln ansehen'))}" aria-label="${esc(tr('Regeln ansehen'))}" data-h="${x.info}">i</button>` : ''}${x.head ? `<b class="ps-head-n">${esc(x.head)}</b>` : ''}${x.nav ? `<div class="ps-pick"><button class="ps-arr prev" data-h="${x.nav.prev}" title="${esc(x.nav.prevT)}" aria-label="${esc(x.nav.prevT)}"><i></i></button>${box}<button class="ps-arr next" data-h="${x.nav.next}" title="${esc(x.nav.nextT)}" aria-label="${esc(x.nav.nextT)}"><i></i></button></div>` : box}
         <span class="ps-name-d">${esc(x.name || '')}</span><small class="ps-sub">${x.tag || esc(x.sub || '')}</small>
         ${x.step ? `<span class="ps-step${x.step.dis ? ' dis' : ''}">${x.step.dis ? '' : `<button class="ps-sarr prev" data-h="${x.step.prev}" title="${esc(x.step.prevT)}" aria-label="${esc(x.step.prevT)}"><i></i></button>`}`
             + `<b title="${esc(x.step.title)}">${esc(x.step.label)}</b>${x.step.dis ? '' : `<button class="ps-sarr next" data-h="${x.step.next}" title="${esc(x.step.nextT)}" aria-label="${esc(x.step.nextT)}"><i></i></button>`}</span>` : ''}
@@ -425,7 +449,7 @@ function psRenderLocal(board, h, R) {
     const seats = RAID_UI.seats, lab = { human: tr('Spieler'), cpu: 'CPU', off: tr('Aus') };
     const hasModes = R.dungeon || !!R.modes, DGM = hasModes ? dgModesOf(R.id) : DG_MODES, dgm = hasModes ? dgModeKey(R.id, RAID_UI.dgMode) : 'novice';   // modes: Naxxramas (Normal, Heroic)
     const boss = { key: 'boss', boxKey: 'b-' + R.id, cls: 'ps-boss c-' + (R.dungeon ? 'cpu' : RAID_UI.boss), box: raidBoxHTML(R.id, 'big'), name: R.name,
-        sub: hasModes ? tr(DGM[dgm].hint || DG_MODE_HINT[dgm]) : R.bossName, boxH: h(psEncPick), boxTitle: tr('Raid oder Dungeon wählen'), nav: psEncNav(h, R),
+        sub: hasModes ? tr(DGM[dgm].hint || DG_MODE_HINT[dgm]) : R.bossName, boxH: h(psEncPick), boxTitle: tr('Raid oder Dungeon wählen'), nav: psEncNav(h, R), info: h(() => psRaidRules(R.id)),
         step: hasModes ? psDgStep(h, R, dgm, v => { RAID_UI.dgMode = v; raidSave(); psRefresh(); }) : null,
         seg: R.dungeon ? null
             : [['human', tr('Spieler')], ['cpu', 'CPU']].map(([v, label]) => ({ label, on: RAID_UI.boss === v, h: h(() => { RAID_UI.boss = v; raidSave(); psRefresh(); }) })) };
@@ -462,6 +486,7 @@ function psRenderRoom(board, h, r, R) {
             box: x.boss ? raidBoxHTML(r.raid, 'big') : x.kind === 'off' ? '<div class="dbox-special ps-empty">+</div>' : psDeckBox(d),
             name: x.boss ? (R ? R.name : x.label || 'Boss') : d ? d.name || '' : x.kind === 'cpu' ? tr('Zufallsdeck') : x.kind === 'open' ? tr('Frei') : tr('Aus'),
             sub: x.boss ? (x.kind === 'human' ? x.name : 'CPU') : psHero(d), seg: [], btns: [], crest: r.mode === 'duel' ? psCrest(d) : null };
+        if (x.boss && R) o.info = h(() => psRaidRules(R.id));                              // Regelkarte: für alle in der Lobby
         if (x.boss && R && host && lobby) { o.boxH = h(psEncPick); o.boxTitle = tr('Raid oder Dungeon wählen'); o.nav = psEncNav(h, R); }   // Host wählt die Begegnung über die Box
         if (x.kind === 'human' && !x.boss) o.tag = x.away ? `<em class="away">${tr('getrennt')}</em>` : lobby && i !== mine ? `<em class="${x.ready ? 'on' : ''}">${x.ready ? tr('✓ bereit') : tr('nicht bereit')}</em>` : null;
         if (i === mine && lobby && !x.boss) o.boxH = h(() => openDeckOverview({ title: tr('Dein Deck'), current: NET.me.deck, pick: dd => {
@@ -532,8 +557,8 @@ function psEncPick() {
     }
     const cur = psEnc(), l = psEncs();
     let k = 0;
-    const tile = x => `<button class="rsu-raid${x.id === cur ? ' on' : ''}" data-id="${esc(x.id)}" style="--i:${k++}" title="${esc(x.intro ? tr(x.intro) : '')}">`
-        + `${raidBoxHTML(x.id, 'big')}<b>${esc(x.name)}</b></button>`;   // nur der Name (Boss steht am Platz)
+    const tile = x => `<span class="ps-encw"><button class="rsu-raid${x.id === cur ? ' on' : ''}" data-id="${esc(x.id)}" style="--i:${k++}" title="${esc(x.intro ? tr(x.intro) : '')}">`
+        + `${raidBoxHTML(x.id, 'big')}<b>${esc(x.name)}</b></button></span>`;   // nur der Name; Regelkarte (i) nur am Boss-Platz
     const grp = (title, xs) => xs.length ? `<div class="ps-encgrp"><div class="ps-encgrp-h">${title}</div><div class="ps-encgrp-l">${xs.map(tile).join('')}</div></div>` : '';
     p.innerHTML = `<div class="ps-encpick-in"><button class="ps-encpick-x" title="${tr('Schließen')}">×</button><div class="ps-encpick-h">${tr('Raid oder Dungeon wählen')}</div>`
         + `<div class="ps-encgrps">${grp(tr('Dungeons'), l.filter(x => x.dungeon))}${grp(tr('Raids'), l.filter(x => !x.dungeon))}</div></div>`;
@@ -542,7 +567,7 @@ function psEncPick() {
     const inner = p.firstElementChild, tw = parseFloat(getComputedStyle(p).getPropertyValue('--tw')) || 158;
     if (l.length * tw + (p.querySelectorAll('.ps-encgrp').length - 1) * 37 > inner.clientWidth - 8) p.classList.add('stack');
     void p.offsetWidth; p.classList.add('in');
-    PS.pickEsc = e => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); psEncPickClose(); } };
+    PS.pickEsc = e => { if (e.key === 'Escape' && !document.querySelector('.ps-rules')) { e.stopPropagation(); e.preventDefault(); psEncPickClose(); } };
     document.addEventListener('keydown', PS.pickEsc, true);
 }
 function psEncPickClose() {

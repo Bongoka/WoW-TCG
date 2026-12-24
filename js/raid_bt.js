@@ -145,7 +145,7 @@ const btLeft = h => Math.max(0, (h.hp || 0) - (h.damage || 0));
 RAIDS.bt = {
     id: 'bt', name: 'Black Temple', bossName: 'The Betrayer', order: 2.5, stages: 9, stageDraw: false, eventPhase: false, afterDraw: 'btAfterDraw', bossMulligan: true,
     bg: 'Darkmoon Faire Illidan 2009.webp', minRaiders: 1, maxRaiders: 5, recRaiders: 3,
-    intro: "Neun Bosse von High Warlord Naj'entus bis zu Illidan, dem Betrayer – ohne Pause dazwischen: Jeder besiegte Boss deckt seine Events auf und lässt seine Minions als Allies frei. Threat Level: Mehr Ressourcen als erlaubt musst du am Zugende zerstören. Heroic: stärkere Boss-Decks, höchstens drei Raider. Epic: weder fair noch ausgewogen.",
+    intro: 'Raid gegen eine Reihe von Bossen, ohne Pause dazwischen. Threat Level: Mehr Ressourcen als erlaubt musst du am Zugende zerstören. Heroic: stärkere Boss-Decks, höchstens drei Raider. Epic: weder fair noch ausgewogen.',
     modes: { normal: { label: 'Normal', hint: 'Decks wie in der Box' }, heroic: { label: 'Heroic', hint: 'Stärkere Boss-Decks, höchstens drei Raider' }, epic: { label: 'Epic', hint: "Lady Vashj und Kael'thas als Minions" } },
     checkMode: (mode, n) => mode === 'heroic' && n > 3 ? tr('Heroic Mode: höchstens drei Raider.') : null,
     bossHero: () => BT_B.NAJ,

@@ -97,7 +97,7 @@ const dgModeKey = (id, k) => dgModesOf(id)[k] ? k : Object.keys(dgModesOf(id))[0
 RAIDS.deadmines = {
     id: 'deadmines', name: 'The Deadmines', bossName: 'Vanessa VanCleef', dungeon: true, order: 2, stages: 4, stageDraw: false, eventPhase: false, afterDraw: 'dgLevel',
     bg: 'Continental Championship Edwin VanCleef 2012.webp', minRaiders: 1, maxRaiders: 5, recRaiders: 3, bossMulligan: false, noHumanBoss: true,
-    intro: 'Dungeon: Es gibt keinen Boss-Spieler – die Deadmines spielen sich selbst. Jeden Dungeon-Zug wird ein Held zufällig MARKIERT, der Dungeon deckt Karten auf und führt sie aus, dann greifen Cookie (später Vanessa VanCleef) und seine Allies den markierten Helden an. Boss-Allies schützen den Dungeon-Helden vor Angriffen.',
+    intro: 'Dungeon ohne Boss-Spieler: Er spielt sich selbst. Jeden Dungeon-Zug wird ein Held zufällig MARKIERT, der Dungeon deckt Karten auf, führt sie aus und greift den markierten Helden an. Boss-Allies schützen den Dungeon-Helden vor Angriffen.',
     bossHero: st => dgId(Math.min(4, st || 1)),
     get mainDeck() { return DEADMINES_DECK; },
     setup(s) {

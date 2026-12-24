@@ -89,7 +89,7 @@ for (let n = 5; n <= 36; n++) for (let i = 0; i < (SC_COUNTS[n] || 1); i++) SC_D
 RAIDS.scholo = {
     ...RAIDS.deadmines,
     id: 'scholo', name: 'Scholomance', bossName: 'Darkmaster Gandling', order: 5, bg: 'Heroes of Azeroth.webp', lockGy: true,
-    intro: 'Dungeon: Es gibt keinen Boss-Spieler – die Scholomance spielt sich selbst. Jeden Dungeon-Zug wird ein Held zufällig MARKIERT, der Dungeon deckt Karten auf und führt sie aus, dann greifen Darkmaster Gandling und seine Schüler den markierten Helden an. Boss-Allies schützen den Dungeon-Helden vor Angriffen. Dungeon-Deck und -Friedhof sind für die Raider tabu.',
+    intro: 'Dungeon ohne Boss-Spieler: Er spielt sich selbst. Jeden Dungeon-Zug wird ein Held zufällig MARKIERT, der Dungeon deckt Karten auf, führt sie aus und greift den markierten Helden an. Boss-Allies schützen den Dungeon-Helden vor Angriffen. Dungeon-Deck und -Friedhof sind für die Raider tabu.',
     bossHero: st => scId(Math.min(4, st || 1)),
     get mainDeck() { return SC_DECK; },
     // Schwierigkeit (Regeln des Custom-Dungeons, wie Wailing Caverns)

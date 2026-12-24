@@ -93,7 +93,7 @@ for (let n = 5; n <= 40; n++) for (let i = 0; i < (WC_COUNTS[n] || 1); i++) WC_D
 RAIDS.wc = {
     ...RAIDS.deadmines,
     id: 'wc', name: 'Wailing Caverns', bossName: 'Lord Serpentis', order: 1, bg: 'Heroes of Azeroth.webp', lockGy: true,
-    intro: 'Dungeon: Es gibt keinen Boss-Spieler – die Höhlen des Wehklagens spielen sich selbst. Jeden Dungeon-Zug wird ein Held zufällig MARKIERT, der Dungeon deckt Karten auf und führt sie aus, dann greifen Lord Serpentis (später Mutanus der Verschlinger) und seine Allies den markierten Helden an. Boss-Allies schützen den Dungeon-Helden vor Angriffen. Dungeon-Deck und -Friedhof sind für die Raider tabu.',
+    intro: 'Dungeon ohne Boss-Spieler: Er spielt sich selbst. Jeden Dungeon-Zug wird ein Held zufällig MARKIERT, der Dungeon deckt Karten auf, führt sie aus und greift den markierten Helden an. Boss-Allies schützen den Dungeon-Helden vor Angriffen. Dungeon-Deck und -Friedhof sind für die Raider tabu.',
     bossHero: st => wcId(Math.min(4, st || 1)),
     get mainDeck() { return WC_DECK; },
     // Schwierigkeit (Regeln des Custom-Dungeons); gleiche Schlüssel wie DG_MODES, damit die gewählte Stufe zwischen Dungeons erhalten bleibt

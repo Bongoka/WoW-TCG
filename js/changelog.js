@@ -111,6 +111,8 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-24', [
+            ["Regeln für alle Raids und Dungeons im Spiel: Das „i“ an der Box unter Spielen → Raid & Dungeon (und in der Auswahl) erklärt kurz, wie man ihn spielt: Ziel, Ablauf, Sonderregeln und Schwierigkeit, ohne Spoiler",
+             "Rules for all raids and dungeons in the game: the “i” on the box under Play → Raid & Dungeon (and in the selection) briefly explains how to play it: goal, turn order, special rules and difficulty, without spoilers"],
             ["Kartenschmiede: goldener Kartenrand wie bei den Raid- und Dungeon-Decks, der Steinrahmen der Dungeon-Decks (Held, Verbündeter, Fähigkeit, Ausrüstung; Stil Cryptozoic), Raid- und Dungeon-Embleme und Wasserzeichen im Textfeld. Vorlagen aus Onyxia, Molten Core, Magtheridon und Naxxramas bringen ihr Wasserzeichen gleich mit",
              "Card Forge: golden card border as on the raid and dungeon decks, the stone frame of the dungeon decks (hero, ally, ability, equipment; Cryptozoic style), raid and dungeon emblems and watermarks in the text box. Templates from Onyxia, Molten Core, Magtheridon and Naxxramas come with their watermark"],
             ["Kartenschmiede auf dem Tablet: Die Knöpfe unter der Karte lagen je nach Fenstergröße über der Sprachwahl und ließen sich nicht antippen – jetzt passt sich die Leiste dem Platz an",

@@ -29,7 +29,7 @@ const MC_MAJ_ALLY = 4, MC_MAJ_STAGE = 25;
 RAIDS.mc = {
     id: 'mc', name: 'Molten Core', bossName: 'Ragnaros', order: 2, stages: 1, stageDraw: false, eventPhase: false, afterDraw: 'mcNewBoss',
     bg: 'Fires of Outlands.webp', minRaiders: 1, maxRaiders: 5, recRaiders: 4,
-    intro: 'Kämpft euch durch den Geschmolzenen Kern: Lucifron, drei zufällige Rune-Bosse und Majordomo Executus – dann erwacht Ragnaros. Jeder besiegte Boss lässt seine Minions als Allies frei, die Runen bezahlen seine Kosten.',
+    intro: 'Raid gegen mehrere Bosse nacheinander. Jeder besiegte Boss lässt seine Minions als Allies frei.',
     bossHero: () => MC.LUCIFRON,
     get mainDeck() { return MC_MAIN_DECK; },
     // R300: Main/Minion mischen, drei zufällige Runen (Full Clear: alle) nach Boss-Nummer, Lucifron mit zwei Flamewaker Protectors

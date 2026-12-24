@@ -353,3 +353,37 @@
 .ps-rules figcaption { margin-top: 10px; color: #f3e2b5; font: 700 15px/1.2 Georgia, serif; text-shadow: 0 2px 4px #000; }
 @keyframes ps-rules-in { from { opacity: 0; } }
 @keyframes ps-rules-card { from { transform: scale(.8) translateY(20px); opacity: 0; } }
+/* Raid/Dungeon: Info-Knopf am Boss-Platz und eigene Regelkarte (psRaidRules, raidrules.js) auf dem Pergament der gedruckten Regelkarten */
+.ps-seat.ps-boss { position: relative; }
+.ps-seat.ps-boss > .ps-bm-info { top: 0; right: 40px; z-index: 4; }
+.ps-encw { position: relative; display: block; flex: 0 0 var(--tw); width: var(--tw); }
+.ps-rules.rr { cursor: default; }
+.rr-card { position: relative; box-sizing: border-box; display: flex; flex-direction: column; width: min(1200px, 96vw); max-height: 96vh; padding: 58px 66px 60px;
+    border: 0 solid transparent; border-image: url('../backgrounds/bonus/rules_parchment.webp') 100 84 100 84 fill / 74px 62px 74px 62px stretch; border-radius: 22px;
+    color: #2b1c10; font: 17px/1.33 Georgia, 'Times New Roman', serif; filter: drop-shadow(0 18px 34px rgba(0, 0, 0, .75)); animation: ps-rules-card .32s cubic-bezier(.2, .9, .3, 1.15) both; }
+.rr-card h2 { margin: 0; text-align: center; font: 700 29px/1.1 Georgia, serif; font-variant: small-caps; letter-spacing: 3px; color: #3d1c0e; text-shadow: 0 0 7px #fbe9a6, 0 0 3px #fbe9a6; }
+.rr-goal { margin: 4px 0 10px; text-align: center; font-style: italic; color: #4d3420; }
+.rr-x { position: absolute; top: 48px; right: 56px; z-index: 2; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: none; color: #5b3a20; font: 26px/34px Georgia, serif; cursor: pointer; }
+.rr-x:hover { background: rgba(92, 45, 15, .16); color: #2b1c10; }
+.rr-x:focus-visible { outline: 2px solid #8e2a12; outline-offset: -2px; }
+.rr-body { flex: 0 1 auto; min-height: 0; margin: 0 -12px; padding: 0 12px 4px; overflow-y: auto; outline: 0; scrollbar-width: thin; scrollbar-color: rgba(92, 52, 20, .5) transparent; }
+.rr-body ul, .rr-body ol { margin: 0; padding: 0; list-style: none; }
+.rr-body h3 { margin: 12px 0 6px; padding-bottom: 3px; border-bottom: 1px solid rgba(92, 52, 20, .4); font: 700 19px/1.2 Georgia, serif; font-variant: small-caps; letter-spacing: 1px; color: #3d1c0e; } .rr-body h3:first-child { margin-top: 4px; }
+.rr-rules { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 30px; }
+.rr-rules b, .rr-steps b { display: block; color: #7a1d0c; font-weight: 700; }
+.rr-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0 22px; counter-reset: rr; } .rr-steps.n3 { grid-template-columns: repeat(3, 1fr); }
+.rr-steps li { counter-increment: rr; position: relative; padding-left: 40px; }
+.rr-steps li::before { content: counter(rr); position: absolute; left: 0; top: 1px; }
+.rr-steps li::before, .rr-track i { width: 30px; height: 30px; border-radius: 50%; background: #8e2a12; box-shadow: 0 0 0 1.5px #f0d596, 0 2px 5px rgba(40, 20, 5, .5); color: #fff2cf; font: 700 16px/30px Georgia, serif; text-align: center; }
+.rr-track { display: flex; align-items: flex-start; }
+.rr-track li { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; } .rr-track b { margin-top: 5px; color: #7a1d0c; }
+.rr-track .to { position: relative; flex: 1 1 0; min-width: 0; padding: 18px 12px 0; text-align: center; font-size: 15px; line-height: 1.25; color: #4d3420; }
+.rr-track .to::before { content: ''; position: absolute; left: 0; right: 8px; top: 14px; height: 2px; background: #8a5a2c; }
+.rr-track .to::after { content: ''; position: absolute; right: 0; top: 10px; border: 5px solid transparent; border-left: 8px solid #8a5a2c; border-right: 0; }
+@media (max-width: 960px) { .rr-rules { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 700px) {
+    .rr-card { padding: 42px 34px 44px; font-size: 15px; border-image-width: 50px 40px; }
+    .rr-card h2 { font-size: 22px; letter-spacing: 1.5px; padding: 0 30px; } .rr-x { top: 32px; right: 26px; }
+    .rr-rules, .rr-steps, .rr-steps.n3 { grid-template-columns: 1fr; gap: 10px; } .rr-track .to { font-size: 12px; padding: 18px 4px 0; } }
+@media (max-height: 560px) { .rr-card { padding: 34px 54px 36px; max-height: 98vh; font-size: 14px; border-image-width: 46px 46px; } .rr-card h2 { font-size: 20px; } .rr-goal { margin: 0 0 4px; } .rr-x { top: 26px; right: 42px; } .rr-body h3 { margin: 12px 0 6px; font-size: 16px; } }
+@media (prefers-reduced-motion: reduce) { .rr-card { animation: none; } }

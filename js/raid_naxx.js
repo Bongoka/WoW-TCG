@@ -187,7 +187,7 @@ const nxAbils = s => oppAbilities(s, s.raid.boss);
 RAIDS.naxx = {
     id: 'naxx', name: 'Naxxramas', bossName: "Kel'Thuzad", order: 3, stages: 1, stageDraw: false, eventPhase: true, ownStart: true, stdHand: true, noRefill: true, bossMulligan: true,
     bg: 'Naxxramas Raid Deck.webp', minRaiders: 1, maxRaiders: 5, recRaiders: 3,
-    intro: "Vier Quarters mit dreizehn Bossen in frei wählbarer Reihenfolge: Jedes besiegte Quarter stärkt den Raid, dann geht es mit frischen Decks weiter – oder direkt in Frostwyrm Lair zu Sapphiron und Kel'Thuzad. Heroic: höchstens drei Raider, alle vier Quarters sind Pflicht, Gefallene stehen nicht wieder auf.",
+    intro: 'Raid in mehreren Abschnitten (Quarters), deren Reihenfolge ihr frei wählt. Jedes besiegte Quarter stärkt den Raid, dann geht es mit frischen Decks weiter. Heroic: höchstens drei Raider, alle Quarters sind Pflicht, Gefallene stehen nicht wieder auf.',
     modes: { normal: { label: 'Normal', hint: 'Quarters frei wählbar' }, heroic: { label: 'Heroic', hint: 'Alle Quarters, keine Wiederbelebung' } },
     checkMode: (mode, n) => mode === 'heroic' && n > 3 ? tr('Heroic Mode: höchstens drei Raider.') : null,
     bossHero: () => NX_B.KT,
