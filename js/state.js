@@ -49,7 +49,7 @@ function createPlayerState(id, heroId, deckList) {
         b: { atk: 0, hp: hero.hp || 0, def: 0, strike: 0 } });
     // Pandaren-Helden (Set mists): der Held gilt als die Fraktion seines Decks ("either [Alliance] or [Horde] cards"); ohne Fraktionskarten neutral
     if (hero.factionChoice && typeof deckFactionOf === 'function') { const f = deckFactionOf(deckList); if (f.length === 1) heroInst.faction = f[0]; }
-    const cu = typeof CU !== 'undefined' ? [...new Set(deckList.filter(CU.is))] : [];       // angepasste Karten im Deck (für Worker und Spielstand)
+    const cu = typeof CU !== 'undefined' ? [...new Set([heroId, ...deckList].filter(CU.is))] : [];   // angepasste Karten im Deck (für Worker und Spielstand)
     return {
         id, hero: heroInst, ...(cu.length ? { cu, ...(CU.defsOf(cu) ? { cuDefs: CU.defsOf(cu) } : {}) } : {}),
         deck: shuffleDeck(deckList), hand: [], allies: [], resources: [], graveyard: [], ongoing: [], removed: [],

@@ -110,6 +110,10 @@ const CHANGELOG = {
                        'First version: Heroes of Azeroth against the CPU'],
     ],
     days: [
+        ['2026-12-25', [
+            ["Kartenschmiede: Eigene Helden, Quests und Orte sind jetzt spielbar. Helden mit Umdrehen und eigener Rückseite, Quests mit Bedingung, weiteren Kosten und Belohnung, Orte mit Kräften, Dauerwirkungen und Eroberungs-Marken. Der Held steht im Deck-Builder bei der Heldenwahl",
+             "Card Forge: your own heroes, quests and locations are now playable. Heroes with a flip power and their own back, quests with a condition, extra costs and a reward, locations with powers, lasting effects and capture counters. The hero appears in the hero selection of the deck builder"]
+        ]],
         ['2026-12-24', [
             ["Regeln für alle Raids und Dungeons im Spiel: Das „i“ an der Box unter Spielen → Raid & Dungeon (und in der Auswahl) erklärt kurz, wie man ihn spielt: Ziel, Ablauf, Sonderregeln und Schwierigkeit, ohne Spoiler",
              "Rules for all raids and dungeons in the game: the “i” on the box under Play → Raid & Dungeon (and in the selection) briefly explains how to play it: goal, turn order, special rules and difficulty, without spoilers"],

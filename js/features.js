@@ -135,7 +135,7 @@ function dbSetOptions(heroes = false) {
         const n = String(v).split(',').reduce((a, k) => a + (count[k] || 0), 0); if (!n) return;
         const o = document.createElement('option'); o.value = String(v); o.className = 'set-' + cls; o.textContent = `${name} (${n})`; sel.appendChild(o);
     });
-    const nCu = heroes ? 0 : CU.list().length + cuFreeN(); if (nCu) { const o = document.createElement('option'); o.value = 'cu'; o.textContent = tr`Angepasste Karten (${nCu})`; sel.insertBefore(o, sel.options[1] || null); }
+    const nCu = heroes ? 0 : CU.cards().filter(c => c.type !== 'Hero').length + cuFreeN(); if (nCu) { const o = document.createElement('option'); o.value = 'cu'; o.textContent = tr`Angepasste Karten (${nCu})`; sel.insertBefore(o, sel.options[1] || null); }
     sel.value = cur; if (sel.value !== cur) sel.value = 'all';
 }
 // Zusatzfilter je nach Typ – erscheinen nur, wenn der Typ gewählt ist (Waffen-/Rüstungsfilter erst mit Art Waffe/Rüstung).
@@ -285,7 +285,7 @@ function dbFittingHeroes() {
     const ids = [...new Set(currentDeckBuilder.cards)].filter(id => CARDS[id]); if (!ids.length) return null;
     const keep = currentDeckBuilder.heroId, fit = new Set();
     try {
-        for (const h of Object.values(CARDS)) {
+        for (const h of [...Object.values(CARDS), ...CU.cards()]) {
             if (h.type !== 'Hero' || h.isToken) continue;
             currentDeckBuilder.heroId = h.id;   // dbDeckSpec/dbLegal lesen den Helden des Builders
             if (!talentMixErr(h, currentDeckBuilder.cards) && ids.every(id => dbLegal(CARDS[id], h))) fit.add(h.id);
@@ -337,10 +337,10 @@ function renderDBHeroGrid() {
         });
     }
     specBox.style.display = specBox.children.length ? '' : 'none';
-    const heroes = Object.values(CARDS).filter(c => c.type === 'Hero' && !c.isToken && (!cls || hasHeroClass(c, cls)) && (!cls || !spec || c.talent === spec) && (!fac || c.faction === fac)
+    const heroes = [...Object.values(CARDS), ...CU.cards()].filter(c => c.type === 'Hero' && !c.isToken && (!cls || hasHeroClass(c, cls)) && (!cls || !spec || c.talent === spec) && (!fac || c.faction === fac)
             && (!fit || fit.has(c.id))
             && (!q || [c.name, cardDe(c), c.talent, c.text, ...heroClasses(c), ...heroClasses(c).map(k => DB_CLASS_DE[k])].some(x => x && String(x).toLowerCase().includes(q))))
-        .sort((a, b) => (a.class || '').localeCompare(b.class || '') || (a.set || 1) - (b.set || 1) || cardByNm(a, b));
+        .sort((a, b) => (a.class || '').localeCompare(b.class || '') || !!b.own - !!a.own || (a.set || 1) - (b.set || 1) || cardByNm(a, b));
     document.getElementById('db-hp-title').textContent = tr`Held wählen · ${heroes.length} Helden${cls ? ' · ' + (DB_CLASS_DE[cls] || cls) : ''}${cls && spec ? ' · ' + spec : ''}${fit ? tr(' · passend zum Deck') : ''}`;
     if (!heroes.length) grid.insertAdjacentHTML('beforeend', `<div class="db-hp-none">${esc(fit ? tr('Kein Held passt zum Filter und zu den Karten im Deck.') : tr('Kein Held passt zum Filter.'))}</div>`);
     let lastCls = null;
@@ -1368,10 +1368,10 @@ document.getElementById('db-own-chips').addEventListener('click', (e) => {
 // --- IMPORT / EXPORT als Textliste: "4 Weeble" (Anzahl Leerzeichen Name), optional "Hero: Name" ---
 function dbExportText() {
     const hero = dbHero(); const counts = {}; currentDeckBuilder.cards.forEach(id => counts[id] = (counts[id] || 0) + 1);
-    const lines = [`# ${currentDeckBuilder.name || 'Deck'}`, `Hero: ${hero ? hero.name : ''}`, ''];
+    const lines = [`# ${currentDeckBuilder.name || 'Deck'}`, `Hero: ${hero ? hero.name + (CU.is(hero.id) ? ` [CU:${hero.id}]` : '') : ''}`, ''];
     DB_TYPES.forEach(t => { const ids = Object.keys(counts).map(Number).filter(id => t.is(CARDS[id])).sort((a, b) => (CARDS[a].cost || 0) - (CARDS[b].cost || 0) || CARDS[a].name.localeCompare(CARDS[b].name));
         if (!ids.length) return; lines.push(`# ${t.label}`); ids.forEach(id => lines.push(`${counts[id]} ${CARDS[id].name}${CU.is(id) ? ` [CU:${id}]` : ''}`)); lines.push(''); });
-    const defs = CU.defsOf(currentDeckBuilder.cards); if (defs) for (const id in defs) lines.push(`# CU:${id} ${btoa(unescape(encodeURIComponent(JSON.stringify(defs[id]))))}`);   // Baustein-Karten: Beschreibung mitgeben
+    const defs = CU.defsOf([currentDeckBuilder.heroId, ...currentDeckBuilder.cards]); if (defs) for (const id in defs) lines.push(`# CU:${id} ${btoa(unescape(encodeURIComponent(JSON.stringify(defs[id]))))}`);   // Baustein-Karten: Beschreibung mitgeben
     return lines.join('\n').trim() + '\n';
 }
 const DB_SET_CODES = { 'darkmoon faire': 29, 'winter veil': 28, 'feast of winter veil': 28, 'bc crafted': 22, 'burning crusade crafted': 22, crafted: 22, 'gladiator crafted': 23, 'gladiators crafted': 23, 'blood of gladiators crafted': 23, 'honor crafted': 24, 'fields of honor crafted': 24, 'scourgewar crafted': 25, 'wrathgate crafted': 26, 'icecrown crafted': 27, 'death knight starter': 20, 'death knight starter set': 20, knight: 20, 'drums crafted': 21, 'drums of war crafted': 21, 'grand melee': 15, 'arena grand melee': 15, melee: 15, magtheridon: 16, "magtheridon's lair": 16, 'black temple': 17, naxxramas: 18, naxx: 18, citadel: 19, 'icecrown citadel': 19, icecrown: 14, ic: 14, wrathgate: 13, wg: 13, scourgewar: 12, sw: 12, honor: 11, 'fields of honor': 11, foh: 11, gladiator: 10, gladiators: 10, 'blood of gladiators': 10, bog: 10, drums: 9, 'drums of war': 9, dow: 9, illidan: 8, 'hunt for illidan': 8, 'the hunt for illidan': 8, thfi: 8, betrayer: 7, 'servants of the betrayer': 7, sotb: 7, legion: 6, 'march of the legion': 6, motl: 6, azeroth: 1, 'heroes of azeroth': 1, hoa: 1, 'dark portal': 2, darkportal: 2, 'through the dark portal': 2, tdp: 2, outland: 3, 'fires of outland': 3, foo: 3, onyxia: 4, "onyxia's lair": 4, 'molten core': 5, moltencore: 5 };
@@ -1420,7 +1420,7 @@ function dbParseList(text, heroId, coll = false) {
         const nm = line.match(/^(name|deck|deckname)\s*:\s*(.+)$/i);
         if (nm) { out.name = nm[2].trim(); continue; }
         const hm = line.match(/^(hero|held)\s*:?\s*(.*)$/i);
-        if (hm) { if (hm[2].trim()) { const h = lookup(hm[2]).find(c => c.type === 'Hero'); if (h) { out.heroId = h.id; heroFound = true; } else out.report.push({ bad: true, msg: tr`Held „${hm[2].trim()}“ nicht gefunden` }); } else wantHero = true; continue; }
+        if (hm) { if (hm[2].trim()) { const own = /\[CU:(\d{16})\]/.exec(hm[2]), h = own && CU.make(+own[1]) ? CARDS[+own[1]] : lookup(hm[2].replace(/\s*\[CU:\d+\]/, '')).find(c => c.type === 'Hero'); if (h) { out.heroId = h.id; heroFound = true; } else out.report.push({ bad: true, msg: tr`Held „${hm[2].trim()}“ nicht gefunden` }); } else wantHero = true; continue; }
         const m = line.match(/^(\d+)\s*(?:[x×](?=\s)|\*)?\s*(.+)$/i);   // „4x Name“, aber „4 Xanata“ bleibt Xanata
         const n = m ? parseInt(m[1]) : 1, rawName = m ? m[2] : line;
         const cu = /\[CU:(\d{16})\]/.exec(rawName), cands = cu && CU.make(+cu[1]) ? [CARDS[+cu[1]]] : lookup(rawName);   // angepasste Karte: die Kennung hinter dem Namen
@@ -1946,7 +1946,7 @@ function deckBoxHTML(deck, size = '') {                                      // 
     const hero = CARDS[deck.hero], cls = deck.class || (hero && hero.class) || '', fac = (deck.faction || (hero && hero.faction) || 'neutral').toLowerCase();
     // Heldenbild (klein, ohne Extended Art) im Bildfenster der Front, auf das Gesicht gezoomt (Ausschnitt wie beim Coach-Avatar, COACH_FACE)
     const ck = hero && `${hero.id}|${imgQ('hand')}|${useScans()}`;                  // je Held und Bild-Einstellung einmal (fehlende überspringt dboxImg)
-    const cand = hero && (DBOX_CAND[ck] = DBOX_CAND[ck] || getImageCandidates(hero.id, 'ea').filter(u => !/\(EA\)\./.test(u)));
+    const cand = hero && (CU.is(hero.id) ? getImageCandidates(hero.id, 'ea') : DBOX_CAND[ck] = DBOX_CAND[ck] || getImageCandidates(hero.id, 'ea').filter(u => !/\(EA\)\./.test(u)));
     const img = cand ? dboxImg(cand) : '';
     const imgs = img ? dboxUrl(img) : '';
     let pos = 'background-size: cover; background-position: center 25%';
@@ -1959,12 +1959,12 @@ function deckBoxHTML(deck, size = '') {                                      // 
     }
     const icon = CLASS_ICONS[cls] || '';
     const top = deckTopInfo(deck);   // beste Decks der Rangliste: kleines Siegel in Gold/Silber/Bronze (dezent, ohne Animation)
-    const cuK = CU.inDeck(deck) ? [...(deck.cards || []), ...(deck.side || [])].filter(CU.is).map(id => !!CU.isNew(id)) : [];   // derselbe Stempel wie auf den Karten (customcards_ui.js)
+    const cuK = CU.inDeck(deck) ? CU.ids(deck).map(id => !!CU.isNew(id)) : [];   // derselbe Stempel wie auf den Karten (customcards_ui.js)
     const cu = cuK.length ? `<span class="dbox-cu" title="${esc(tr('Dieses Deck enthält angepasste Karten.'))}">${[false, true].filter(k => cuK.includes(k)).map(k => `<i class="cu-stamp${k ? ' own' : ''}">${CU_STAMP(k).t}</i>`).join('')}</span>` : '';
     const seal = cu ? cu : top ? `<i class="dbox-best ${top.tier}">★</i>` : '';
     // 3D-Box: Front (Klappe mit Klassen-Medaillon, Bildfenster, Kartenzahl, Glanz), rechte Seite, Deckel; darunter der Schatten
     return `<div class="dbox ${esc(fac)}${mini ? ' mini' : size === 'big' ? ' big' : ''}${top ? ' best' : ''}"><div class="dbox-3d">`
-        + `<div class="dbox-f dbox-front"><div class="dbox-art"${img ? ` data-img="${esc(img)}"` : ''} style='background-image:${imgs}; ${pos}'></div>`
+        + `<div class="dbox-f dbox-front"><div class="dbox-art"${hero && CU.is(hero.id) ? ` data-cu-hero="${hero.id}"` : ''}${img ? ` data-img="${esc(img)}"` : ''} style='background-image:${imgs}; ${pos}'></div>`
         + `<div class="dbox-flap">${mini || !icon ? '' : `<span class="dbox-medal"><img src="${icon}" alt=""></span>`}</div>`
         + (mini || !hero || !hero.talent ? '' : `<span class="dbox-n">${esc(hero.talent)}</span>`) + seal + `<i class="dbox-gloss"></i></div>`   // Plättchen: Spezialisierung des Helden (z. B. Elemental)
         + `<div class="dbox-f dbox-side"></div><div class="dbox-f dbox-top">${mini || !icon ? '' : `<img src="${icon}" alt="">`}</div>`

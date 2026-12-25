@@ -4773,6 +4773,30 @@ function runRuleTests() {
         const la = a => CB.clean({ name: 'Bild', type: 'Ally', look: { art: { id: 'abc', x: 0, y: 0, z: 1, ...a } } }).look.art; assert(JSON.stringify(la({ rot: 0, hue: 0, flip: false })) === JSON.stringify(la({})), 'Bildwerte 0 ändern die Kennung'); { const x = la({ rot: 999, hue: -30, flip: true, sat: 'x' }); assert(x.rot === 180 && x.hue === -30 && x.flip === true && !('sat' in x), 'Bildwerte: ' + JSON.stringify(x)); }
         const pk = CU.pack({ cards: [mage, 17] }); assert(pk.defs[mage] && Object.keys(CARDS).every(k => +k < CU.BASE || !(+k)), 'Deck ohne Beschreibung');
     });
+    test(511, 'Baustein-Helden, -Quests und -Orte: Text wie gedruckt, Umdrehen nur einmal, Vorder- und Rückseite gelten nur auf ihrer Seite, Bedingung, weitere Kosten und Belohnung, Eroberungs-Marken bis zur Kapazität; Held reist mit Deck und Zustand', () => {
+        const mk = d => { const id = CU.define(d); assert(id && CU.make(id), 'nicht gebaut: ' + d.name); return id; }, go = s => { flushBatch(s); process(s); autoResolve(s); };
+        const hero = mk({ name: 'Boris Testheld', type: 'Hero', hp: 31, cls: 'Mage', types: 'Human', talent: 'Fire', prof: ['Mining'], factions: ['Alliance'], lines: [{ t: 'flip', cost: 2, w: 'my', e: [{ e: 'draw', n: 2 }] }, { t: 'aura', e: [{ e: 'allyAtk', n: 1 }] }, { t: 'aura', b: true, e: [{ e: 'allyHp', n: 2 }] }, { t: 'power', cost: 1, b: true, e: [{ e: 'dmg', n: 1, dt: 'Fire', tg: 'hero' }] }] });
+        assert(CARDS[hero].text === '[Front]: On your turn: (2), Flip Boris >>> Draw two cards. Allies you control have +1 ATK. [Back]: Allies you control have +2 [Health]. (1) >>> Boris deals 1 fire damage to target hero.', CARDS[hero].text);
+        assert(CARDS[hero].typeLine === 'Hero—Human Mage (Fire), Mining, 31 Health' && profsOf(CARDS[hero]).join() === 'Mining', CARDS[hero].typeLine);
+        const dk = { hero, cards: deck('alliance_mage').cards }, pk = CU.pack(dk); assert(CU.inDeck(dk) && pk.defs[hero], 'Held fehlt im gepackten Deck');
+        const s = newGameState(hero, dk.cards, deck('alliance_priest').hero, deck('alliance_priest').cards), p = P(s, 1), a = put(s, 1, 214); res(s, 1, 9);
+        assert(p.cu.includes(hero) && p.cuDefs[hero] && hpOf(s, p.hero) === 31 && p.className === 'Mage' && p.faction === 'Alliance', 'Held im Zustand'); const at = a.b.atk, hp = a.b.hp;
+        assert(atkOf(s, a) === at + 1 && hpOf(s, a) === hp, 'Vorderseite'); const back = getPowers(s, p.hero).find(x => x.key !== 'flip'), front = getPower(s, p.hero, 'flip'); assert(canUsePower(s, 1, p.hero, back) && !canUsePower(s, 1, p.hero, front), 'Kräfte der Vorderseite');
+        const h = p.hand.length; assert(act(s, { type: 'ACTIVATE', srcUid: p.hero.uid, key: 'flip', targets: [] }, 1), 'Umdrehen'); go(s);
+        assert(p.hero.flipped && p.hand.length === h + 2 && atkOf(s, a) === at && hpOf(s, a) === hp + 2, 'Rückseite'); assert(canUsePower(s, 1, p.hero, front) && !canUsePower(s, 1, p.hero, back), 'Kräfte der Rückseite');
+        // Quest: gleiche Texte wie Counterattack! und The Defias Brotherhood; Bedingung, Kosten und Belohnung
+        const Qu = (l, name = 'Testquest') => mk({ name, type: 'Quest', lines: [{ t: 'reward', ...l }] });
+        assert(CARDS[Qu({ cost: 3, w: 'foeAllies', e: [{ e: 'draw', n: 2 }] })].text === CARDS[343].text && CARDS[Qu({ cost: 1, w: 'ally4', e: [{ e: 'draw', n: 2 }] })].text === CARDS[340].text, 'Questtext');
+        const quest = Qu({ cost: 2, w: 'ally', x: 'sacAlly', e: [{ e: 'draw', n: 1 }, { e: 'healHero', n: 3 }] }), s2 = fresh(), q2 = P(s2, 1); res(s2, 1, 4); const r = { card: makeCardInst(quest, false, 1), faceUp: true, exhausted: false }; q2.resources.push(r); q2.hero.damage = 5;
+        const done = () => act(s2, { type: 'COMPLETE_QUEST', resIdx: q2.resources.indexOf(r) }, 1); assert(checkQuestCondition(s2, q2, r), 'Bedingung fehlt'); put(s2, 1, 214); assert(!checkQuestCondition(s2, q2, r), 'Bedingung erfüllt: ' + checkQuestCondition(s2, q2, r));
+        const h2 = q2.hand.length; assert(done(), 'nicht abgeschlossen'); go(s2); assert(!r.faceUp && !q2.allies.length && q2.hand.length === h2 + 1 && q2.hero.damage === 2 && q2.resources.filter(x => x.exhausted).length === 2, 'Kosten oder Belohnung falsch');
+        // Ort: Marken sammeln (höchstens die Kapazität) und ausgeben
+        const loc = mk({ name: 'Testort', type: 'Location', types: 'Objective', cap: 2, lines: [{ t: 'foeDied', e: [{ e: 'charge', n: 1 }] }, { t: 'power', act: true, x: 'charge', xn: 2, e: [{ e: 'draw', n: 1 }] }] });
+        const s3 = fresh(), p3 = P(s3, 1), lr = { card: makeCardInst(loc, false, 1), faceUp: true, exhausted: false }; p3.resources.push(lr); const pw = () => canUsePower(s3, 1, lr.card, getPowers(s3, lr.card)[0]);
+        assert(pw(), 'Kraft ohne Marken nutzbar'); for (let i = 0; i < 3; i++) { destroy(s3, put(s3, 2, 214)); go(s3); } assert(lr.card.counters.capture === 2 && !pw(), 'Marken: ' + lr.card.counters.capture);
+        const h3 = p3.hand.length; assert(act(s3, { type: 'ACTIVATE', srcUid: lr.card.uid, key: getPowers(s3, lr.card)[0].key, targets: [] }, 1), 'Ort-Kraft'); go(s3); assert(p3.hand.length === h3 + 1 && !lr.card.counters.capture && lr.exhausted, 'Ort-Kraft wirkt nicht');
+        assert(!CB.clean({ name: 'Ohne Klasse', type: 'Hero' }) && !CB.clean({ name: 'Leer', type: 'Quest', lines: [] }) && !CB.cleanLines([{ t: 'turnStart', b: true, e: [{ e: 'draw' }] }], 'Hero')[0].b, 'Prüfung');
+    });
     // ---------------------------------------------------------------- Naxxramas (raid_naxx.js)
     // Raid mit n Raidern (Spieler 1, 3, 4 …; Boss Spieler 2) in Quarter q0 beim Boss id, nach der Starthand (Boss am Zug, Aktionsphase)
     const nxRaid = (id, n = 3, o = {}) => {

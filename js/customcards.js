@@ -3,7 +3,7 @@
 // Das Original wird nie verändert. Alles, was die Kopie ausmacht, steckt in ihrer Kennung – eine Zahl ab 2^50:
 //   Original (17 Bit) · Kosten (5) · Wert 1 (7) · Wert 2 (7) · Schlüsselwörter (6) · Assault (4) · Mend (4)
 // Deshalb brauchen Worker, Simulation, Spielstand und Deck-Abgleich nichts außer der Kennung (CU.ensure baut die Karte daraus).
-// Neue Karten aus Bausteinen (cardblocks.js) haben Kennungen ab 2^51: Prüfsumme ihrer Beschreibung (def). Die Beschreibung reist mit dem Deck
+// Neue Karten aus Bausteinen (cardblocks.js), auch Helden (deck.hero), Quests und Orte, haben Kennungen ab 2^51: Prüfsumme ihrer Beschreibung (def). Die Beschreibung reist mit dem Deck
 // (deck.defs) und dem Spieler (p.cuDefs); eine Kennung gilt nur, wenn sie zur Beschreibung passt.
 // In CARDS/FX stehen die Kopien NICHT aufzählbar: Nachschlagen geht überall, Booster, Zufall, Tests und Listen über alle Karten sehen sie nie.
 // Im Spiel trägt die Karte die ID des Originals (makeCardInst: upgradedFrom), damit alle Kartenregeln greifen; c.cu merkt sich die Kopie.
@@ -117,14 +117,15 @@ const CU = (() => {
     // Decks (gespeichert oder von einem anderen Gerät): Karten bereitstellen, unlesbare Kennungen herausnehmen
     function deck(d) {
         if (!d || !Array.isArray(d.cards)) return d; if (d.defs) learn(d.defs);
+        if (is(d.hero)) make(d.hero);                                                       // eigener Held
         for (const k of ['cards', 'side']) if (Array.isArray(d[k]) && d[k].some(is) && !ensure(d[k])) d[k] = d[k].filter(x => !is(x) || CARDS[x]);
         return d;
     }
-    const inDeck = d => !!d && [...(d.cards || []), ...(d.side || [])].some(is);
+    const ids = d => [d.hero, ...(d.cards || []), ...(d.side || [])].filter(is), inDeck = d => !!d && ids(d).length > 0;
     // Spielzustand (Worker, gespeicherte Partie): jeder Spieler trägt die Kennungen seines Decks in p.cu (createPlayerState)
     const state = s => { for (const k in s) if (/^p\d+$/.test(k) && s[k] && s[k].cu) { learn(s[k].cuDefs); ensure(s[k].cu); } };
     // Deck zum Speichern oder Weitergeben: Beschreibungen seiner Baustein-Karten anhängen
-    const pack = d => { if (d.defs) learn(d.defs); const { defs, ...r } = d, x = defsOf([...(d.cards || []), ...(d.side || [])]); return x ? { ...r, defs: x } : r; };
+    const pack = d => { if (d.defs) learn(d.defs); const { defs, ...r } = d, x = defsOf(ids(d)); return x ? { ...r, defs: x } : r; };
 
     // ---------------------------------------------------------------- Meine angepassten Karten (localStorage), neueste zuerst
     function list() { let l = []; try { l = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) {} return (Array.isArray(l) ? l : []).filter(id => is(id) && make(id)); }
@@ -132,5 +133,5 @@ const CU = (() => {
     const keep = f => { const o = stored(); f(o); try { localStorage.setItem(KEY_DEFS, JSON.stringify(o)); return true; } catch (e) { return false; } };
     const add = (id, old) => make(id) && (!isOwn(id) || keep(o => { if (old !== id) delete o[old]; o[id] = def(id); })) && save([id, ...list().filter(x => x !== id && x !== old)]);
     const drop = id => { def(id); const ok = save(list().filter(x => x !== id)); if (isOwn(id)) keep(o => { delete o[id]; }); return ok; };
-    return { BASE, OWN, isOwn, isNew, define, def, learn, defsOf, auras, pack, KEY, KW, NUM, EN, DE, LIMIT, is, can, props, slots, encode, decode, lead, locked, text, diff, make, ensure, deck, inDeck, state, list, add, drop, cards: () => list().map(id => CARDS[id]) };
+    return { BASE, OWN, isOwn, isNew, define, def, learn, defsOf, auras, pack, ids, KEY, KW, NUM, EN, DE, LIMIT, is, can, props, slots, encode, decode, lead, locked, text, diff, make, ensure, deck, inDeck, state, list, add, drop, cards: () => list().map(id => CARDS[id]) };
 })();

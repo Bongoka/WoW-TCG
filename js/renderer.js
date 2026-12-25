@@ -151,7 +151,7 @@
         }
 
         // Angepasste Karte (customcards.js): Plakette und Kennung für das nachgereichte Bild
-        if (card.cu && typeof cuBadge === 'function') { face.dataset.cu = card.cu; face.appendChild(cuBadge(card.cu)); const done = () => face.classList.toggle('cu-done', /^blob:/.test(img.src)); done(); img.addEventListener('load', done); }
+        if (card.cu && typeof cuBadge === 'function') { face.dataset.cu = card.cu; if (mode === 'back') face.dataset.cuBack = 1; face.appendChild(cuBadge(card.cu)); const done = () => face.classList.toggle('cu-done', /^blob:/.test(img.src)); done(); img.addEventListener('load', done); }
 
         if (card.free && typeof cuFreeBadge === 'function') { face.dataset.cu = card.id; face.appendChild(cuFreeBadge()); }
 
@@ -320,6 +320,7 @@
         if (!b) { b = el('div', 'cfx-back'); b.appendChild(el('img')); pv.appendChild(b); }
         const img = b.firstChild, list = bor ? getImageCandidates(bor, 'full', imgQ('zoom')).concat(getImageCandidates(bor, 'ea'))
             : getImageCandidates(id, 'back', imgQ('zoom')).filter(u => /%20\(Back\)\.\w+(\?|$)/.test(u));
+        if (!bor && typeof CU !== 'undefined' && CU.is(id)) { const u = cuImg(id, true); if (u) list.push(u); }                        // eigener Held (customcards_ui.js)
         if (typeof hrCandidates === 'function') list.unshift(...(bor ? hrCandidates(bor) : hrCandidates(id, undefined, true)));
         if (!list.length) { b.hidden = true; pv._back = false; return; }
         let k = 0;

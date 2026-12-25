@@ -81,9 +81,9 @@ async function cfTakeFile(file) {
 // ---------------------------------------------------------------- Karte ändern: zeichnen, merken, sichern
 function cfSet(patch, o = {}) {
     // Sprache oder Kartentyp gewechselt: der Text aus dem Baukasten wird neu geschrieben, eigener Text bleibt
-    const follow = !('text' in patch) && ['lang', 'type', 'strike', 'armor', 'hp'].some(k => k in patch) && !cfPlayBase(CF.c) && CF.c.text.trim() && cfbSynced(CF.c);
+    const follow = !('text' in patch) && ['lang', 'type', 'strike', 'armor', 'hp', ...(CF.c.type === 'hero' ? ['name'] : [])].some(k => k in patch) && !cfPlayBase(CF.c) && (CF.c.text + CF.c.textB).trim() && cfbSynced(CF.c);
     Object.assign(CF.c, patch); if (patch.cost && CFD.isStone(CF.c) && CF.c.type !== 'hero') CF.c.emblem = '';      // Steinring: entweder Kosten oder Emblem
-    CFD.fix(CF.c); if (follow) CF.c.text = cfbText(CF.c);
+    CFD.fix(CF.c); if (follow) Object.assign(CF.c, cfbTexts(CF.c));
     cfChanged(o.quiet);
     if (!o.keep) cfSync();
 }
@@ -441,7 +441,7 @@ function cfEdit(k) {
     }
     cfPaint();
 }
-function cfEditEnd(next) { if (!CF.edit) return; const own = CF.edit === 'text' && !CFD.isBack(CF.c); CF.edit = null; if (own) cfbFinish(); if (own) cfSync(); CF.hotSig = ''; cfQ('.cf-edit').innerHTML = ''; if (!next) { cfMark(); cfPaint(); } }
+function cfEditEnd(next) { if (!CF.edit) return; const own = CF.edit === 'text'; CF.edit = null; if (own) cfbFinish(); if (own) cfSync(); CF.hotSig = ''; cfQ('.cf-edit').innerHTML = ''; if (!next) { cfMark(); cfPaint(); } }
 // Eingabefeld auf die Stelle legen, an der sonst der Text gezeichnet wird
 function cfEditPlace() {
     const k = CF.edit, c = CF.c, i = cfQ('.cf-line, .cf-rich'); if (!i) return; const u = cfQ('.cf-canvas').clientWidth / CFD.W, px = v => (v * u).toFixed(2) + 'px';
@@ -655,7 +655,7 @@ function cfPlaySync() {
     const c = CF.c, box = cfQ('.cf-play'), b = cfPlayBase(c), s = b ? cfPlayState(c) : cfbState(c); if (CF.testing) return;
     let h = `<h2>${b ? tr('Im Spiel benutzen') : tr('Baukasten')}</h2>`; if (b) { if (b.type === 'Ally') h += cfKwHtml(c.kw, c.lang, CU.locked(b)); } else h += cfbHtml(c);
     const inGame = s.id && CU.list().includes(s.id);
-    if (!s.off) h += `<p class="${s.live ? 'ok' : s.why ? 'no' : inGame ? 'ok' : ''}">${s.why ? esc(s.why) : s.same ? tr('Noch wie das Original. Ändere Kosten, Werte oder Schlüsselwörter – das Original bleibt dabei unberührt.') : inGame ? '✓ ' + (b ? tr('Im Spiel. Du findest sie im Deck-Builder neben dem Original.') : tr('Im Spiel. Du findest sie im Deck-Builder unter „Angepasste Karten“.')) : b ? esc(cuDiffText(s.id)) : tr('Fertig zum Spielen.')}</p>`;
+    if (!s.off) h += `<p class="${s.live ? 'ok' : s.why ? 'no' : inGame ? 'ok' : ''}">${s.why ? esc(s.why) : s.same ? tr('Noch wie das Original. Ändere Kosten, Werte oder Schlüsselwörter – das Original bleibt dabei unberührt.') : inGame ? '✓ ' + (b ? tr('Im Spiel. Du findest sie im Deck-Builder neben dem Original.') : c.type === 'hero' ? tr('Im Spiel. Du findest ihn im Deck-Builder bei der Heldenwahl.') : tr('Im Spiel. Du findest sie im Deck-Builder unter „Angepasste Karten“.')) : b ? esc(cuDiffText(s.id)) : tr('Fertig zum Spielen.')}</p>`;
     h += `<div class="cf-playbtns">${s.free ? `<button class="cf-b" data-a="btext">${s.guess ? tr('Ja, übernehmen') : tr('Text aus den Bausteinen schreiben')}</button>` : inGame ? `<button class="cf-b" data-a="unplay">${tr('Aus dem Spiel nehmen')}</button>` : s.id ? `<button class="cf-go" data-a="play">${c.play ? tr('Änderung übernehmen') : tr('Ins Spiel übernehmen')}</button>` : ''}${b && !inGame ? `<button class="cf-b" data-a="detach" title="${tr('Name, Bild und Werte bleiben. Mit einem neuen Namen wird daraus eine ganz neue Karte.')}">${cfbParse(c) || cfbParse(c, c.tpl.text) ? tr('Effekte bearbeiten') : tr('Effekte neu bauen')}</button>` : ''}</div>`;
     const foc = document.activeElement, key = foc && box.contains(foc) && foc.dataset.bl !== undefined ? `[data-bl="${foc.dataset.bl}"][data-bk="${foc.dataset.bk}"]` : ''; box.innerHTML = h; if (key) { const f = box.querySelector(key); if (f) f.focus(); }
     const warn = cfQ('.cf-warn'); warn.hidden = !(cfWorth(c) && (s.off || s.free)); warn.title = s.why || '';

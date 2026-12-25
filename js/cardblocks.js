@@ -1,5 +1,7 @@
 // ============================================================================
 // BAUSTEIN-KARTEN: neue Karten aus fertigen Auslösern und Effekten (Kartenschmiede). DOM-frei, läuft auch in den Workern.
+//   Helden: hp, cls/cls2, talent, types, prof, kind, factions; Zeile 'flip' (umdrehen), b: true = Zeile der Rückseite. „¤“ steht intern für den Namen des Helden.
+//   Quests: eine Zeile 'reward' { cost, w (Bedingung), x/xn (weitere Kosten), e (Belohnung) }. Orte: cap (Kapazität), Kräfte, Auslöser, Dauerwirkungen.
 //   Karte (def): { v, name, type, cost, atk, atkType, hp, strike, def, instant, twoHanded, factions, classes, types, cls, slot, kw, lines, look }
 //   lines: [{ t: Auslöser, cost, act, sac, w (Zeitpunkt), x, xn (weitere Kosten; nur Kraft), may („du darfst“), k (Klasse), e: [{ e: Effekt, n, dt, tg, who, kw, tok, what, pl (Spieler), c (Kosten bis), m (bis zu m Ziele), u (nicht verhinderbar), all, rc, rq, ex, h (Träger) }] }]
 // CB.clean prüft und vereinheitlicht eine def (auch fremde: Namen ohne HTML, nur bekannte Bausteine, feste Grenzen), CB.text schreibt den
@@ -125,7 +127,8 @@ const CB = (() => {
         selfDmg: { n: [1, 10, 2], en: e => ({ v: 'put', r: `${e.n} damage on your hero` }), de: e => ({ v: 'lege', r: `${e.n} Schaden auf deinen Helden` }) },
         topRes: { en: () => ({ v: 'put', r: 'the top card of your deck into your resource row face down and exhausted' }), de: () => ({ v: 'lege', r: 'die oberste Karte deines Decks verdeckt und erschöpft in deine Ressourcenreihe' }) },
         heroLR: { en: () => ({ s: 'your hero', v: 'has', r: 'Long-Range this combat' }), de: () => ({ s: 'dein Held', v: 'hat', r: 'in diesem Kampf **Reichweite**' }) },
-        die: { en: (e, x) => ({ v: 'destroy', r: x.self }), de: (e, x) => ({ v: 'zerstöre', r: x.selfA }) },
+        charge: { on: 'Location', n: [1, 5, 1], en: e => ({ v: 'add', r: `${num(e.n) || cards(e.n).split(' ')[0]} capture counter${e.n > 1 ? 's' : ''}` }), de: e => ({ v: 'lege', r: `${num(e.n, 1) || cards(e.n, 1).split(' ')[0]} Eroberungs-Marke${e.n > 1 ? 'n' : ''} darauf` }) },
+        die: { no: ['Hero', 'Location', 'Quest'], en: (e, x) => ({ v: 'destroy', r: x.self }), de: (e, x) => ({ v: 'zerstöre', r: x.selfA }) },
     };
     // Anlegen (eigene Zeile, nur Fähigkeiten): wählt den Träger; die Wirkung steht in weiteren Zeilen
     const AT = { attach: { tg: ['ally', 'any', 'ownAlly', 'foeAlly', 'hero', 'foeHero'], ex: 1, n: [0, 10, 0], dt: 1, en: e => `Attach to ${tgt(e, 0)}${e.ex ? ' and exhaust it' : e.n ? `, and your hero deals ${e.n} ${e.dt.toLowerCase()} damage to it` : ''}`,
@@ -140,7 +143,7 @@ const CB = (() => {
         allyHp: { n: [1, 4, 1], en: (e, o) => `${o ? 'Other allies' : 'Allies'} you control have +${e.n} [Health]`, de: (e, o) => `${o ? 'Andere Verbündete' : 'Verbündete'}, die du kontrollierst, haben +${e.n} Gesundheit`, aura: { hp: (e, own) => (s, src, sp, c) => own(s, src, sp, c) ? e.n : 0 } },
         allyAss: { n: [1, 5, 1], en: (e, o) => `${o ? 'Other allies' : 'Allies'} you control have Assault ${e.n}`, de: (e, o) => `${o ? 'Andere Verbündete' : 'Verbündete'}, die du kontrollierst, haben **Sturmangriff ${e.n}**`, aura: { assault: (e, own) => (s, src, sp, c) => own(s, src, sp, c) ? e.n : 0 } },
         resist: { on: 'Ally', dt: ['Arcane', 'Fire', 'Frost', 'Nature', 'Shadow'], en: e => `${e.dt} Resistance`, de: e => `**${DMG_DE[e.dt]}widerstand**`, end: '', fx: e => resist(e.dt) },
-        entersEx: { self: 1, en: (e, o, t) => `This ${t.toLowerCase()} enters play exhausted`, de: (e, o, t) => `${cap(SELF[t][1])} betritt das Spiel erschöpft`, fx: () => ({ entersExhausted: true }) },
+        entersEx: { self: 1, no: ['Hero', 'Location'], en: (e, o, t) => `This ${t.toLowerCase()} enters play exhausted`, de: (e, o, t) => `${cap(SELF[t][1])} betritt das Spiel erschöpft`, fx: () => ({ entersExhausted: true }) },
         allyKw: { kw: ['ferocity', 'protector', 'elusive', 'stealth', 'longRange'], en: (e, o) => `${o ? 'Other allies' : 'Allies'} you control have ${KW[e.kw][0]}`, de: (e, o) => `${o ? 'Andere Verbündete' : 'Verbündete'}, die du kontrollierst, haben **${kwN(e.kw)[1]}**`, aura: { kw: (e, own) => (s, src, sp, c, k) => k === e.kw && own(s, src, sp, c) } },
         foeAtk: { n: [1, 4, 1], en: e => `Opposing allies have -${e.n} ATK`, de: e => `Gegnerische Verbündete haben -${e.n} ANG`, aura: { atk: e => (s, src, sp, c) => { const o = isAllyLike(c) && ctrlOf(s, c); return o && isFoePid(s, sp, o) ? -e.n : 0; } } },
         heroHp: { n: [1, 20, 5], en: e => `Your hero has +${e.n} [Health]`, de: e => `Dein Held hat +${e.n} Gesundheit`, aura: { hp: e => (s, src, sp, c) => c.type === 'Hero' && ctrlOf(s, c) === sp ? e.n : 0 } },
@@ -167,13 +170,13 @@ const CB = (() => {
         atNoReady: { att: 1, harm: true, en: e => `${cap(HOST[e.h][0])} can't ready during its controller's ready step`, de: e => `${cap(HOST[e.h][3])} kann im Bereitmach-Schritt seines Beherrschers nicht bereit gemacht werden`, aura: { noReady: () => (s, src, sp, c) => c.uid === src.attachedTo } },
     };
     // ---------------------------------------------------------------- Auslöser. on: Kartentypen, self: Subjekt ist die Karte selbst (deutsch danach „er“)
-    const SELF = { Ally: ['this ally', 'dieser Verbündete', 'diesen Verbündeten'], Weapon: ['this weapon', 'diese Waffe', 'diese Waffe'], Armor: ['this armor', 'diese Rüstung', 'diese Rüstung'], Item: ['this item', 'dieser Gegenstand', 'diesen Gegenstand'], Ability: ['this ability', 'diese Fähigkeit', 'diese Fähigkeit'] };
+    const SELF = { Ally: ['this ally', 'dieser Verbündete', 'diesen Verbündeten'], Weapon: ['this weapon', 'diese Waffe', 'diese Waffe'], Armor: ['this armor', 'diese Rüstung', 'diese Rüstung'], Item: ['this item', 'dieser Gegenstand', 'diesen Gegenstand'], Ability: ['this ability', 'diese Fähigkeit', 'diese Fähigkeit'], Hero: ['¤', '¤', '¤'], Quest: ['this quest', 'diese Quest', 'diese Quest'], Location: ['this location', 'dieser Ort', 'diesen Ort'] };
     const Tr = {
         play: { on: ['Ability'] },
         enter: { on: ['Ally', 'Weapon', 'Armor', 'Item'], self: 1, en: t => `When ${SELF[t][0]} enters play,`, de: t => `Wenn ${SELF[t][1]} das Spiel betritt,` },
         died: { on: ['Ally'], self: 1, en: () => 'When this ally is destroyed,', de: () => 'Wenn dieser Verbündete zerstört wird,' },
         attacks: { on: ['Ally'], self: 1, en: () => 'When this ally attacks,', de: () => 'Wenn dieser Verbündete angreift,', ev: ['attacks', (s, c, d) => d.att === c.uid] },
-        defends: { on: ['Ally'], self: 1, en: () => 'When this ally defends,', de: () => 'Wenn dieser Verbündete verteidigt,', ev: ['defends', (s, c, d) => d.def === c.uid] },
+        defends: { on: ['Ally', 'Hero'], self: 1, en: t => `When ${SELF[t][0]} defends,`, de: t => `Wenn ${SELF[t][1]} verteidigt,`, ev: ['defends', (s, c, d) => d.def === c.uid] },
         hitHero: { on: ['Ally'], self: 1, en: () => 'When this ally deals combat damage to an opposing hero,', de: () => 'Wenn dieser Verbündete einem gegnerischen Helden Kampfschaden zufügt,', ev: ['dmg', (s, c, d, pid) => d.combat && d.amt > 0 && d.src === c.uid && foePids(s, pid).some(i => heroOf(s, i).uid === d.tgt)] },
         weaponHit: { on: ['Weapon'], en: () => 'When your hero deals combat damage with this weapon,', de: () => 'Wenn dein Held mit dieser Waffe Kampfschaden zufügt,', hero: 1, ev: ['dmg', (s, c, d, pid) => d.combat && d.amt > 0 && d.src === heroOf(s, pid).uid && cbStruck(s, c, d)] },
         turnStart: { on: ['Ally', 'Ability', 'Weapon', 'Armor', 'Item'], en: () => 'At the start of your turn,', de: () => 'Am Beginn deines Zuges', ev: ['startOfTurn', (s, c, d, pid) => d.pid === pid] },
@@ -183,7 +186,7 @@ const CB = (() => {
         strike: { on: ['Weapon'], hero: 1, en: () => 'When you strike with this weapon,', de: () => 'Wenn du mit dieser Waffe zuschlägst,', ev: ['strike', (s, c, d) => d.weapon === c.uid] },
         heroAttacks: { on: ['Ally', 'Ability', 'Weapon', 'Armor', 'Item'], en: () => 'When your hero attacks,', de: () => 'Wenn dein Held angreift,', ev: ['attacks', (s, c, d, pid) => d.att === heroOf(s, pid).uid] },
         heroHit: { on: ['Ally', 'Ability', 'Weapon', 'Armor', 'Item'], en: () => 'When your hero deals combat damage with a weapon,', de: () => 'Wenn dein Held mit einer Waffe Kampfschaden zufügt,', ev: ['dmg', (s, c, d, pid) => d.combat && d.amt > 0 && d.src === heroOf(s, pid).uid && (d.weapons || []).length > 0] },
-        damaged: { on: ['Ally'], en: () => 'When this ally is dealt damage,', de: () => 'Wenn diesem Verbündeten Schaden zugefügt wird,', ev: ['damaged', (s, c, d) => d.tgt === c.uid && d.amt > 0] },
+        damaged: { on: ['Ally', 'Hero'], en: t => `When ${SELF[t][0]} is dealt damage,`, de: t => `Wenn ${t === 'Hero' ? '¤' : 'diesem Verbündeten'} Schaden zugefügt wird,`, ev: ['damaged', (s, c, d) => d.tgt === c.uid && d.amt > 0] },
         readied: { on: ['Ally'], self: 1, en: () => 'When this ally readies,', de: () => 'Wenn dieser Verbündete bereit gemacht wird,', ev: ['readied', (s, c, d) => d.uid === c.uid] },
         leaves: { on: ['Ally'], self: 1, en: () => 'When this ally leaves play,', de: () => 'Wenn dieser Verbündete das Spiel verlässt,' },
         ownDied: { on: ['Ally', 'Ability', 'Weapon', 'Armor', 'Item'], en: t => `When ${t === 'Ally' ? 'another' : 'an'} ally you control is destroyed,`, de: t => `Wenn ein ${t === 'Ally' ? 'anderer ' : ''}Verbündeter, den du kontrollierst, zerstört wird,`, ev: ['died', (s, c, d, pid) => d.snap.wasCtrl === pid && d.snap.uid !== c.uid && isAllyCard(CARDS[d.snap.id])] },
@@ -197,14 +200,25 @@ const CB = (() => {
         attach: { on: ['Ability'], tab: AT }, choose: { on: ['Ability'] }, cost: { on: ['Ally', 'Ability', 'Weapon', 'Armor', 'Item'], tab: AC }, req: { on: ['Ally', 'Ability', 'Weapon', 'Armor', 'Item'], tab: RQ },
         power: { on: ['Ally', 'Weapon', 'Armor', 'Item', 'Ability'] },
         aura: { tab: A, on: ['Ally', 'Ability', 'Weapon', 'Armor', 'Item'] },
+        flip: { on: ['Hero'] }, reward: { on: ['Quest'] },
     };
+    for (const k of ['turnStart', 'turnEnd', 'eachStart', 'eachEnd', 'ability', 'clsAbility', 'allyEnters', 'ownDied', 'foeDied', 'foeEnters', 'heroAttacks', 'heroHit', 'quest', 'power', 'aura']) Tr[k].on.push('Hero', 'Location');
+    Tr.placed.on.push('Hero'); Tr.req.on.push('Quest', 'Location');
+    // Gilt ein Baustein (Effekt, Dauerwirkung, Kosten) für diesen Kartentyp?
+    const onOk = (d, type) => !(d.on && d.on !== type) && !(d.no || []).includes(type);
+    // Auf der Karte eines Helden steht sein Name statt „dein Held“ (¤, eingesetzt in fill)
+    const heroize = (t, type) => type === 'Hero' && t ? t.replace(/\byour hero\b/gi, '¤').replace(/(?<!\p{L})dein(?:en|em)? Held(?:en)?(?!\p{L})/giu, '¤') : t;
+    // Rufname: „Boris Brightbeard“ → Boris, „Lady Jaina Proudmoore“ → Lady Jaina
+    const short = n => { const w = words(n, 50).split(/[ ,]+/).filter(Boolean); return w.length ? w.slice(0, /^(Lady|Lord|King|Queen|Prince|Princess|Captain|High|Grand|The|Der|Die|Das|König|Königin|Prinz|Prinzessin|Hauptmann|Sir)$/i.test(w[0]) && w[1] ? 2 : 1).join(' ') : ''; };
+    const fill = (t, name, de) => { const s = short(name || ''); return s ? t.replace(/¤/g, s) : t.replace(/(^|[.:] |>>> |\n)¤/g, de ? '$1Dieser Held' : '$1This hero').replace(/¤/g, de ? 'dieser Held' : 'this hero'); };
     const cbStruck = (s, c, d) => (d.weapons || []).includes(c.uid) || d.weapon === c.uid;
     const MAX_LINES = 4, MAX_EFF = 2, ONGOING = t => !['play', 'attach', 'req', 'choose', 'cost'].includes(t);
-    const tab = t => Tr[t].tab || E, TRIG = t => !['play', 'power', 'attach', 'req', 'aura', 'choose', 'cost'].includes(t);
+    const tab = t => Tr[t].tab || E, TRIG = t => !['play', 'power', 'attach', 'req', 'aura', 'choose', 'cost', 'flip', 'reward'].includes(t);
+    const MAIN = t => ['play', 'power', 'choose', 'flip', 'reward'].includes(t);                // Effekte in der Grundform („Draw a card.“)
     // Kombinationen, die sich selbst immer wieder auslösen: Spielsteine, die Spielsteine bringen; Angreifer, die sich nach jedem Angriff bereit machen
     const LOOP = { allyEnters: ['token'], attacks: ['ready'], hitHero: ['ready'], weaponHit: ['ready'], strike: ['ready', 'readyHero'], heroAttacks: ['ready', 'readyHero'], heroHit: ['ready', 'readyHero'], readied: ['ready'], ownDied: ['raise'], leaves: ['raise', 'bounce'], died: ['raise'], foeEnters: [], placed: [] };
     const SELF_ONLY = ['die'], PLAY_ONLY = ['interrupt'], SLOT_ONLY = ['dmgUp'];
-    const effOk = (k, line, type) => E[k] && !(LOOP[line] || []).includes(k) && !(PLAY_ONLY.includes(k) && !['play', 'power'].includes(line)) && (k !== 'heroLR' || line === 'strike') && !(line === 'choose' && ['exAll', 'peek', 'take'].includes(k)) && !(SLOT_ONLY.includes(k) && !['play', 'power', 'choose'].includes(line)) && !(SELF_ONLY.includes(k) && ['play', 'choose', 'died', 'leaves', 'power'].includes(line)) && !(E[k].tg && E[k].tg[0] === 'self' && type !== 'Ally' && E[k].tg.length < 2);
+    const effOk = (k, line, type) => E[k] && onOk(E[k], type) && !(k === 'charge' && !TRIG(line)) && !(k === 'selfDmg' && line === 'damaged') && !(LOOP[line] || []).includes(k) && !(PLAY_ONLY.includes(k) && !['play', 'power', 'flip'].includes(line)) && (k !== 'heroLR' || line === 'strike') && !(line === 'choose' && ['exAll', 'peek', 'take'].includes(k)) && !(SLOT_ONLY.includes(k) && !['play', 'power', 'choose', 'flip'].includes(line)) && !(SELF_ONLY.includes(k) && ['play', 'choose', 'died', 'leaves', 'power'].includes(line)) && !(E[k].tg && E[k].tg[0] === 'self' && type !== 'Ally' && E[k].tg.length < 2);
 
     // Weitere Kosten einer Kraft. xn: Zahl; pw: Felder der Kraft (dieselben Helfer wie bei den Originalkarten)
     const ownPick = (id, i, filt, prompt) => ({ canUse: (s, pid, src) => alliesOf(me(s, pid)).some(a => filt(s, a, src)) || tr('Kein passender Verbündeter'),
@@ -214,11 +228,29 @@ const CB = (() => {
         disc: { en: () => 'Discard a card', de: () => 'wirf eine Karte ab', pw: id => ({ canUse: handN, payExtra: discardCost(id) }) },
         sacAlly: { en: t => `Destroy ${t === 'Ally' ? 'another' : 'an'} ally you control`, de: t => `zerstöre einen ${t === 'Ally' ? 'anderen ' : ''}Verbündeten, den du kontrollierst`, pw: (id, i) => ownPick(id, i, (s, a, src) => a.uid !== src.uid, () => tr('Welchen eigenen Verbündeten zerstören?')), pay: (s, c) => destroy(s, c, { cause: 'cost' }) },
         exAlly: { en: () => 'Exhaust an ally you control', de: () => 'erschöpfe einen Verbündeten, den du kontrollierst', pw: (id, i) => ownPick(id, i, (s, a) => !a.exhausted && !cantExhaust(s, a), () => tr('Welchen eigenen Verbündeten erschöpfen?')), pay: (s, c) => exhaust(s, c) },
-        rem: { self: 1, en: t => `Remove ${SELF[t][0]} from the game`, de: t => `entferne ${SELF[t][2]} aus dem Spiel`, pw: () => ({ selfCost: selfRemoveCost }) },
+        rem: { self: 1, no: ['Hero', 'Location', 'Quest'], en: t => `Remove ${SELF[t][0]} from the game`, de: t => `entferne ${SELF[t][2]} aus dem Spiel`, pw: () => ({ selfCost: selfRemoveCost }) },
         hand: { self: 1, on: 'Ally', en: () => "Put this ally into its owner's hand", de: () => 'lege diesen Verbündeten in die Hand seines Besitzers', pw: () => ({ selfCost: (s, it, src) => bounce(s, src) }) },
         dmgSelf: { on: 'Ally', n: [1, 9, 1], en: (t, n) => `Put ${n} damage on this ally`, de: (t, n) => `lege ${n} Schaden auf diesen Verbündeten`, pw: (id, i, n) => ({ selfCost: (s, it, src) => putDamage(s, src, n) }) },
+        charge: { on: 'Location', n: [1, 10, 3], en: (t, n) => `Remove ${num(n) || cards(n).split(' ')[0]} capture counter${n > 1 ? 's' : ''}`, de: (t, n) => `entferne ${num(n, 1) || cards(n, 1).split(' ')[0]} Eroberungs-Marke${n > 1 ? 'n' : ''}`, pw: (id, i, n) => ({ canUse: (s, pid, src) => (src.counters || {}).capture >= n || tr`Braucht ${n} Eroberungs-Marken`, selfCost: (s, it, src) => removeCounter(s, src, 'capture', n) }) },
         dmgHero: { n: [1, 9, 2], en: (t, n) => `Put ${n} damage on your hero`, de: (t, n) => `lege ${n} Schaden auf deinen Helden`, pw: (id, i, n) => ({ selfCost: (s, it) => putDamage(s, heroOf(s, it.pl), n), aiSkip: (s, pid) => hpOf(s, heroOf(s, pid)) - heroOf(s, pid).damage <= 8 + n }) },
     };
+    // Quests: wann bzw. unter welcher Bedingung [englisch, deutsch, Prüfung → true oder Grund], Wortlaut wie gedruckt
+    const more = (s, pid, f) => foePids(s, pid).some(i => f(me(s, i)) > f(me(s, pid))), thisTurn = (s, pid, k) => pes(s, pid, k).length > 0;
+    const QW = {
+        my: ['On your turn: ', 'In deinem Zug: ', (s, pid) => s.activePlayer === pid || tr('Nur in deinem Zug')], opp: ["On an opponent's turn: ", 'Im Zug eines Gegners: ', (s, pid) => s.activePlayer !== pid || tr('Nur im Zug eines Gegners')],
+        basic: ['[Basic] ', '[Basic] ', (s, pid) => canActMain(s, pid) || tr('[Basic]: nur in deiner Aktionsphase bei leerer Kette')],
+        ally: ['If you control an ally: ', 'Falls du einen Verbündeten kontrollierst: ', (s, pid) => alliesOf(me(s, pid)).length > 0 || tr('Du brauchst einen Ally')], ally4: ['If you control four or more allies: ', 'Falls du vier oder mehr Verbündete kontrollierst: ', (s, pid) => alliesOf(me(s, pid)).length >= 4 || tr('Braucht 4 oder mehr Allies')],
+        ability: ['If you control an ability: ', 'Falls du eine Fähigkeit kontrollierst: ', (s, pid) => playerDestroyList(s, me(s, pid), 'ability').length > 0 || tr('Du brauchst eine Fähigkeit')], equip: ['If you control an equipment: ', 'Falls du eine Ausrüstung kontrollierst: ', (s, pid) => playerDestroyList(s, me(s, pid), 'equipment').length > 0 || tr('Du brauchst eine Ausrüstung')],
+        foeAllies: ['If an opponent controls more allies than you: ', 'Falls ein Gegner mehr Verbündete kontrolliert als du: ', (s, pid) => more(s, pid, p => alliesOf(p).length) || tr('Gegner muss mehr Allies haben')], foeRes: ['If an opponent controls more resources than you: ', 'Falls ein Gegner mehr Ressourcen kontrolliert als du: ', (s, pid) => more(s, pid, p => p.resources.length) || tr('Ein Gegner muss mehr Ressourcen haben')],
+        pAlly: ['If you played an ally this turn: ', 'Falls du in diesem Zug einen Verbündeten ausgespielt hast: ', (s, pid) => playedThisTurn(s, pid, c => c.type === 'Ally') || tr('Du musst diesen Zug einen Ally gespielt haben')], pAbility: ['If you played an ability this turn: ', 'Falls du in diesem Zug eine Fähigkeit ausgespielt hast: ', (s, pid) => playedThisTurn(s, pid, c => c.type === 'Ability') || tr('Du musst diesen Zug eine Fähigkeit gespielt haben')], pEquip: ['If you played an equipment this turn: ', 'Falls du in diesem Zug eine Ausrüstung ausgespielt hast: ', (s, pid) => playedThisTurn(s, pid, c => isEquip(c)) || tr('Du musst diesen Zug eine Ausrüstung gespielt haben')],
+        ownDied: ['If an ally you controlled was destroyed this turn: ', 'Falls in diesem Zug ein Verbündeter, den du kontrolliert hast, zerstört wurde: ', (s, pid) => thisTurn(s, pid, 'allyDied') || tr('Diesen Zug muss ein Ally zerstört worden sein, den du kontrolliert hast')], foeDied: ['If an opposing ally was destroyed this turn: ', 'Falls in diesem Zug ein gegnerischer Verbündeter zerstört wurde: ', (s, pid) => foePids(s, pid).some(i => thisTurn(s, i, 'allyDied')) || tr('Diesen Zug muss ein gegnerischer Ally zerstört worden sein')],
+        hit: ['If an opposing hero was dealt damage by an ally you controlled this turn: ', 'Falls einem gegnerischen Helden in diesem Zug von einem Verbündeten, den du kontrolliert hast, Schaden zugefügt wurde: ', (s, pid) => thisTurn(s, pid, 'allyHitHero') || tr('Ein Ally muss diesen Zug den gegnerischen Helden verletzt haben')], done: ["If you've completed a quest this turn: ", 'Falls du in diesem Zug eine Quest abgeschlossen hast: ', (s, pid) => thisTurn(s, pid, 'questDone') || tr('Du musst in diesem Zug schon eine Quest abgeschlossen haben')],
+    };
+    // Weitere Kosten beim Abschließen (Texte aus XC): Kandidaten bzw. was sofort bezahlt wird; danach geht es mit E:questPay weiter
+    const QX = { dmgHero: { do: (s, pid, n) => putDamage(s, heroOf(s, pid), n) }, hero: { ok: (s, pid) => !heroOf(s, pid).exhausted && !cantExhaust(s, heroOf(s, pid)) || tr('Held ist erschöpft'), do: (s, pid) => exhaust(s, heroOf(s, pid)) },
+        disc: { ask: () => tr('Karte abwerfen'), c: (s, pid) => me(s, pid).hand, v: (s, pid, c) => -cardHandValue(s, me(s, pid), c), pay: (s, c) => EK.discardDo(s, {}, c.uid) },
+        sacAlly: { ask: () => tr('Welchen eigenen Verbündeten zerstören?'), c: (s, pid) => alliesOf(me(s, pid)), v: (s, pid, c) => -cardValue(s, c), pay: (s, c) => destroy(s, c, { cause: 'cost' }) }, exAlly: { ask: () => tr('Welchen eigenen Verbündeten erschöpfen?'), c: (s, pid) => alliesOf(me(s, pid)).filter(a => !a.exhausted && !cantExhaust(s, a)), v: (s, pid, c) => -cardValue(s, c), pay: (s, c) => exhaust(s, c) } };
+    const payText = (l, de) => { const x = l.x ? XC[l.x][de ? 'de' : 'en']('Quest', l.xn) : ''; return (l.w ? QW[l.w][+!!de] : '') + (de ? cap(x ? `${x}${/, d(?:en|ie|as) /.test(x) ? ',' : ''} und bezahle (${l.cost})` : `bezahle (${l.cost})`) + ', um diese Quest abzuschließen.' : cap(x ? `${x} and pay (${l.cost})` : `pay (${l.cost})`) + ' to complete this quest.'); };
     const WHEN = { my: ['On your turn: ', 'In deinem Zug: ', { myTurn: true }], once: ['Once per turn: ', 'Einmal pro Zug: ', { once: 'turn' }] };
 
     // ---------------------------------------------------------------- Prüfen und vereinheitlichen
@@ -230,7 +262,7 @@ const CB = (() => {
     function cleanEff(e, trig, type, had = false, no = false) {
         if (!e || !effOk(e.e, trig, type)) return null; const d = E[e.e], o = { e: e.e };
         if (d.n) { o.n = int(e.n, d.n[0], d.n[1], d.n[2]); if (!o.n) o.n = d.n[2]; } if (d.dt) o.dt = oneOf(e.dt, DMG);
-        if (d.tg) { const l = d.tg.filter(x => (x !== 'self' || (type === 'Ally' || e.e === 'ready' && type !== 'Ability') && !['died', 'leaves', 'play', 'choose'].includes(trig)) && (x !== 'attached' || type === 'Ability' && ONGOING(trig))); if (!l.length) return null; o.tg = oneOf(e.tg, l); if (o.tg === 'costAlly') o.c = int(e.c, 0, 15, 3); if (o.tg === 'attached') o.h = ['ally', 'char', 'hero'].includes(e.h) ? e.h : 'ally'; }
+        if (d.tg) { const l = d.tg.filter(x => (x !== 'self' || (type === 'Ally' || e.e === 'ready' && !['Ability', 'Hero', 'Quest', 'Location'].includes(type)) && !['died', 'leaves', 'play', 'choose'].includes(trig)) && (x !== 'attached' || type === 'Ability' && ONGOING(trig))); if (!l.length) return null; o.tg = oneOf(e.tg, l); if (o.tg === 'costAlly') o.c = int(e.c, 0, 15, 3); if (o.tg === 'attached') o.h = ['ally', 'char', 'hero'].includes(e.h) ? e.h : 'ally'; }
         if (d.m) o.m = int(e.m, d.m[0], d.m[1], d.m[2]); if (d.u && e.u) o.u = true;
         for (const k of ['who', 'kw', 'tok', 'what', 'all']) if (d[k]) o[k] = oneOf(e[k], d[k]);
         if (d.pl) { const l = pls(e.e, had, no); if (!l.length) return null; const v = oneOf(e.pl || d.pl[0], had && l.includes('that') && isTgt({ e: e.e, pl: e.pl }) && !l.includes(e.pl) ? ['that', ...l] : l); if (v !== d.pl[0]) o.pl = v; }   // Vorgabe bleibt weg: ältere Karten behalten ihre Kennung
@@ -238,24 +270,28 @@ const CB = (() => {
     }
     function cleanLine(l, type, no = false) {
         if (!l || !Tr[l.t] || !Tr[l.t].on.includes(type)) return null; const o = { t: l.t }, L = Array.isArray(l.e) ? l.e : [];
-        if (l.t === 'aura') { const e = L[0], d = e && A[e.e]; if (!d) return null; const x = { e: e.e }; if (d.n) x.n = int(e.n, d.n[0], d.n[1], d.n[2]); if (d.n && !x.n) x.n = d.n[2]; if (d.kw) x.kw = oneOf(e.kw, d.kw); if (d.rc) x.rc = oneOf(e.rc, d.rc); if (d.dt) x.dt = oneOf(e.dt, d.dt); if (d.on && d.on !== type || d.att && type !== 'Ability') return null; if (d.att) x.h = ['ally', 'char', 'hero'].includes(e.h) ? e.h : 'ally'; return { t: 'aura', e: [x] }; }
+        if (l.t === 'aura') { const e = L[0], d = e && A[e.e]; if (!d) return null; const x = { e: e.e }; if (d.n) x.n = int(e.n, d.n[0], d.n[1], d.n[2]); if (d.n && !x.n) x.n = d.n[2]; if (d.kw) x.kw = oneOf(e.kw, d.kw); if (d.rc) x.rc = oneOf(e.rc, d.rc); if (d.dt) x.dt = oneOf(e.dt, d.dt); if (!onOk(d, type) || d.att && type !== 'Ability') return null; if (d.att) x.h = ['ally', 'char', 'hero'].includes(e.h) ? e.h : 'ally'; return { t: 'aura', ...(l.b && type === 'Hero' ? { b: true } : {}), e: [x] }; }
         if (l.t === 'attach') { const e = L[0] || {}, x = { e: 'attach', tg: oneOf(e.tg, AT.attach.tg) }; if (e.ex) x.ex = true; else { const n = int(e.n, 0, 10, 0); if (n) { x.n = n; x.dt = oneOf(e.dt, DMG); } } return { t: 'attach', e: [x] }; }
         if (l.t === 'cost') { const e = L[0] || {}, x = { e: 'cost', xc: oneOf(e.xc, AC.cost.xc) }; if (x.xc === 'dmgHero') x.n = int(e.n, 1, 10, 2); return { t: 'cost', e: [x] }; }
         if (l.t === 'choose') { o.e = [0, 1].map(i => cleanEff(L[i] || { e: i ? 'draw' : 'dmg' }, 'choose', type, false, true) || cleanEff({ e: 'draw' }, 'choose', type, false, true)); return o; }
         if (l.t === 'req') return { t: 'req', e: [{ e: 'req', rq: oneOf((L[0] || {}).rq, RQ.req.rq) }] };
+        if (l.b && type === 'Hero' && l.t !== 'flip') o.b = true;
+        if (l.t === 'flip') { o.cost = int(l.cost, 0, 15, 0); if (l.w === 'my') o.w = 'my'; const xc = XC[l.x]; if (xc && onOk(xc, type) && !xc.self) { o.x = l.x; if (xc.n) o.xn = int(l.xn, xc.n[0], xc.n[1], xc.n[2]); } }
+        if (l.t === 'reward') { o.cost = int(l.cost, 1, 15, 2); if (QW[l.w]) o.w = l.w; if (QX[l.x]) { o.x = l.x; if (XC[l.x].n) o.xn = int(l.xn, XC[l.x].n[0], XC[l.x].n[1], XC[l.x].n[2]); } }
         if (Tr[l.t].k) o.k = CLASSES.includes(l.k) ? l.k : 'Mage';
-        if (l.t === 'power') { o.cost = int(l.cost, 0, 15, 0); o.act = !!l.act; o.sac = !!l.sac; if (WHEN[l.w]) o.w = l.w; const xc = XC[l.x]; if (xc && (!xc.on || xc.on === type) && !(xc.self && o.sac)) { o.x = l.x; if (xc.n) o.xn = int(l.xn, xc.n[0], xc.n[1], xc.n[2]); }
+        if (l.t === 'power') { o.cost = int(l.cost, 0, 15, 0); o.act = !!l.act; o.sac = !!l.sac && !['Hero', 'Location'].includes(type); if (WHEN[l.w]) o.w = l.w; const xc = XC[l.x]; if (xc && onOk(xc, type) && !(xc.self && o.sac)) { o.x = l.x; if (xc.n) o.xn = int(l.xn, xc.n[0], xc.n[1], xc.n[2]); }
             if (!o.act && !o.sac && !o.cost && !o.x) o.act = true;
             if (!o.cost && L.slice(0, MAX_EFF).some(e => e && ['ready', 'token', 'bounce', 'readyHero', 'control', 'topRes', 'raise', 'gyTake', 'regrow'].includes(e.e) && !(['gyTake', 'regrow'].includes(e.e) && (o.act || o.sac || o.x !== 'disc')))) o.cost = 1; }   // nie kostenlos beliebig oft
-        o.e = []; for (const e of L.slice(0, MAX_EFF)) { const x = cleanEff(e, l.t, type, o.e.some(isTgt) || EACH.includes(l.t), no); if (x) o.e.push(x); } if (!o.e.length) return null; if (l.may && TRIG(l.t) && mayOk(o.e[0])) o.may = true; return o;
+        o.e = []; for (const e of L.slice(0, MAX_EFF)) { const x = cleanEff(e, l.t, type, o.e.some(isTgt) || EACH.includes(l.t), no); if (x) o.e.push(x); } if (!o.e.length && l.t !== 'flip') return null; if (l.t === 'flip' && !o.e.length && !o.cost && !o.x) o.cost = 1; if (l.may && TRIG(l.t) && mayOk(o.e[0])) o.may = true; return o;
     }
     // „du darfst“ geht nur, wo du oder deine Karte etwas tut
     const EACH = ['eachStart', 'eachEnd'];                                              // hier ist „dieser Spieler“ der, dessen Zug es ist
     const MARK = { sub: '§', self: '§', selfA: '§' }, mayOk = e => !['take', 'stun'].includes(e.e) && (p => p.s === undefined || p.s === '§')(E[e.e].en(e, MARK));
     // Alle Zeilen: höchstens eine Voraussetzung und ein Träger; ohne Träger keine Wirkung auf ihn; beim Ausspielen wird höchstens ein Spieler als Ziel gewählt
-    function cleanLines(L, type) { const out = []; for (const l of L) { const x = cleanLine(l, type, !!l && l.t === 'play' && (L.some(y => y && y.t === 'choose') || out.some(y => y.t === 'play' && y.e.some(isTgt)))); if (x && !(['req', 'attach', 'cost', 'choose'].includes(x.t) && out.some(y => y.t === x.t))) out.push(x); }
+    function cleanLines(L, type) { const out = []; for (const l of L) { const x = cleanLine(l, type, !!l && l.t === 'play' && (L.some(y => y && y.t === 'choose') || out.some(y => y.t === 'play' && y.e.some(isTgt)))); if (x && !(['req', 'attach', 'cost', 'choose', 'flip', 'reward'].includes(x.t) && out.some(y => y.t === x.t))) out.push(x); }
         const at = out.find(l => l.t === 'attach'), h = at && hostOf(at.e[0].tg), bad = e => e.tg === 'attached' || (A[e.e] || {}).att;
-        return out.map(l => { const e = l.e.filter(x => at || l.t === 'attach' || !bad(x)); e.forEach(x => { if (bad(x)) x.h = h; }); return e.length ? { ...l, e } : null; }).filter(Boolean); }
+        if (!out.some(l => l.t === 'flip')) out.forEach(l => { delete l.b; });                 // ohne Umdrehen gibt es keine Rückseite
+        return out.map(l => { const e = l.e.filter(x => at || l.t === 'attach' || !bad(x)); e.forEach(x => { if (bad(x)) x.h = h; }); return e.length || l.t === 'flip' ? { ...l, e } : null; }).filter(Boolean); }
     const LOOK = { style: ['ud', 'cz'], rarity: ['Common', 'Uncommon', 'Rare', 'Epic'], lang: ['en', 'de'] };
     // Kartenrand, Emblem, Wasserzeichen: stehen nur in der Kennung, wenn sie gesetzt sind (alte Kennungen bleiben gleich)
     const LOOK_X = { edge: ['g'], emblem: ['ony', 'mc', 'mag', 'naxx', 'dm', 'sm', 'sk', 'boss'], mark: ['ony', 'mc', 'mag', 'naxx', 'dm', 'sm', 'sk'] };
@@ -265,23 +301,27 @@ const CB = (() => {
     function cleanLook(l) {
         l = l && typeof l === 'object' ? l : {}; const o = {}; for (const k in LOOK) o[k] = oneOf(l[k], LOOK[k]);
         for (const [k, n] of [['frame', 2], ['side', 1], ['sub', 60], ['tag', 40], ['word', 30], ['flavor', 240], ['set', 30], ['num', 6], ['max', 6], ['block', 3], ['artist', 50], ['copy', 50]]) o[k] = k === 'flavor' ? String(l[k] || '').replace(/[<>]/g, '').slice(0, n) : words(l[k], n);
-        o.rail = int(l.rail, 0, 12, 10); o.basic = !!l.basic; for (const k in LOOK_X) if (LOOK_X[k].includes(l[k])) o[k] = l[k]; const a = l.art, f = v => Number.isFinite(+v) ? +(+v).toFixed(4) : 0;
+        o.rail = int(l.rail, 0, 12, 10); o.basic = !!l.basic; for (const k in LOOK_X) if (LOOK_X[k].includes(l[k])) o[k] = l[k]; for (const k of ['sub2', 'tag2']) if (l[k]) o[k] = words(l[k], 40); const a = l.art, f = v => Number.isFinite(+v) ? +(+v).toFixed(4) : 0;
         o.art = a && (typeof a.id === 'string' && /^a[\w-]{1,60}$/.test(a.id) || typeof a.src === 'string' && /^cards\/[^:\\"<>]+\.webp(\?v=\d+)?$/.test(a.src) && !a.src.includes('..')) ? { ...(a.id ? { id: a.id } : { src: a.src }), ...(Array.isArray(a.crop) && a.crop.length === 4 ? { crop: a.crop.map(f) } : {}), x: f(a.x), y: f(a.y), z: Math.max(1, Math.min(4, f(a.z) || 1)), ...artFx(a) } : null;
         return o;
     }
     // re: geänderte Originalkarte (gleicher Name und Kartentyp, neue Effekte); idt: Typzeile wie gedruckt, dann gelten Volk, Klasse, Platz, Unique … des Originals
     const reCard = d => { const b = Number.isInteger(d.re) && CARDS[d.re]; return b && !b.isToken && !b.cu && b.id === d.re && b.type === d.type ? b : null; };
     const IDENT = ['race', 'allyTypes', 'allyClass', 'unique', 'unlimited', 'limitTags', 'slotMax', 'slot', 'isPet', 'petType', 'arena', 'monster', 'scourge', 'school', 'subtypes', 'talentSpec', 'asub', 'wsub', 'itemSub', 'isub', 'twoHanded', 'armorSet'];
+    const PROFS = ['Alchemy', 'Blacksmithing', 'Enchanting', 'Engineering', 'Herbalism', 'Inscription', 'Jewelcrafting', 'Leatherworking', 'Mining', 'Skinning', 'Tailoring'], NOCOST = ['Hero', 'Quest', 'Location'];
+    const IDENT_X = { Hero: ['class', 'classes', 'faction', 'factionEither', 'factionChoice', 'talent', 'race', 'monster', 'scourge', 'traitorCards'], Location: ['locType'] };
     function clean(d) {
         if (!d || typeof d !== 'object' || !SELF[d.type]) return null; const T = d.type, re = d.re ? reCard(d) : null; if (d.re && !re) return null; const name = re ? re.name : words(d.name, 50); if (name.length < 2) return null;
-        const o = { v: 1, name, type: T, cost: int(d.cost, 0, 20, 1), instant: (!!d.instant || (Array.isArray(d.lines) ? d.lines : []).some(l => l && l.t === 'play' && Array.isArray(l.e) && l.e.some(e => e && e.e === 'interrupt'))) && ['Ally', 'Ability'].includes(T) };
+        const o = { v: 1, name, type: T, cost: NOCOST.includes(T) ? 0 : int(d.cost, 0, 20, 1), instant: (!!d.instant || (Array.isArray(d.lines) ? d.lines : []).some(l => l && l.t === 'play' && Array.isArray(l.e) && l.e.some(e => e && e.e === 'interrupt'))) && ['Ally', 'Ability'].includes(T) };
         if (T === 'Ally') { o.atk = int(d.atk, 0, 30, 0); o.hp = int(d.hp, 1, 40, 1); o.atkType = oneOf(d.atkType, DMG); o.types = words(d.types, 40); o.cls = CLASSES.includes(d.cls) ? d.cls : ''; }
+        if (T === 'Hero') { o.hp = int(d.hp, 1, 99, 28); o.cls = CLASSES.includes(d.cls) ? d.cls : ''; if (!o.cls && !(re && d.idt)) return null; if (CLASSES.includes(d.cls2) && d.cls2 !== o.cls) o.cls2 = d.cls2; o.talent = SPEC[d.talent] ? d.talent : ''; o.types = words(d.types, 40); o.prof = PROFS.filter(x => Array.isArray(d.prof) && d.prof.includes(x)); if (['m', 's'].includes(d.kind)) o.kind = d.kind; }
+        if (T === 'Location') { o.types = words(d.types, 30); o.cap = int(d.cap, 0, 99, 0); }
         if (T === 'Weapon') { o.atk = int(d.atk, 0, 30, 0); o.strike = int(d.strike, 0, 20, 1); o.atkType = oneOf(d.atkType, DMG); o.twoHanded = !!d.twoHanded; o.types = words(d.types, 20); }
         if (T === 'Armor') { o.def = int(d.def, 0, 20, 1); o.types = words(d.types, 20); } if (T === 'Item') o.types = '';
         if (['Weapon', 'Armor', 'Item'].includes(T)) o.slot = words(d.slot, 20) || (T === 'Weapon' ? (o.atkType === 'Ranged' ? 'Ranged' : 'Melee') : T === 'Armor' ? 'Chest' : '');
         o.factions = ['Alliance', 'Horde'].filter(x => Array.isArray(d.factions) && d.factions.includes(x)); o.classes = CLASSES.filter(x => Array.isArray(d.classes) && d.classes.includes(x)); if (o.classes.length === CLASSES.length) o.classes = [];
         o.kw = {}; if (T === 'Ally') { for (const k in KW) if (d.kw && d.kw[k]) o.kw[k] = true; for (const k in KW2) if (k !== 'dualWield' && d.kw && d.kw[k]) o.kw[k] = true; for (const k of ['assault', 'mend']) { const n = int(d.kw && d.kw[k], 0, 10, 0); if (n) o.kw[k] = n; } }
-        o.lines = cleanLines((Array.isArray(d.lines) ? d.lines : []).slice(0, MAX_LINES), T); if (T === 'Ability' && !o.lines.length) return null;
+        o.lines = cleanLines((Array.isArray(d.lines) ? d.lines : []).slice(0, MAX_LINES), T); if (['Ability', 'Location'].includes(T) && !o.lines.length || T === 'Quest' && !o.lines.some(l => l.t === 'reward')) return null;
         o.look = cleanLook(d.look); if (re) { o.re = re.id; if (d.idt) o.idt = true; o.look.nm = words(d.look && d.look.nm, 50); } return o;
     }
 
@@ -290,8 +330,9 @@ const CB = (() => {
     function sentence(e, type, trig, de, first) {
         const herosub = type !== 'Ally', self = SELF[type], T = Tr[trig];
         const x = { hero: herosub, sub: herosub ? (de ? 'dein Held' : 'your hero') : de ? (first && T.self ? 'er' : 'dieser Verbündete') : 'this ally', self: de ? (first && T.self ? 'er' : self[1]) : self[0], selfA: self[2] };
-        return E[e.e][de ? 'de' : 'en'](e, x);
+        const p = E[e.e][de ? 'de' : 'en'](e, x); if (type === 'Hero') { p.s = heroize(p.s, type); p.r = heroize(p.r, type); } return p;
     }
+    const head = (l, type, de) => heroize(Tr[l.t][de ? 'de' : 'en'](type, l), type), costText = (x, type, n, de) => heroize(XC[x][de ? 'de' : 'en'](type, n), type);
     const main = p => cap([p.s, p.v, p.r].filter(Boolean).join(' ')), inv = (p, de) => (de ? [p.v, p.s, p.r] : [p.s, p.v, p.r]).filter(Boolean).join(' ');
     // Grundform für „you may …“ / „kannst du …“
     const INF = { ziehe: 'ziehen', 'zerstöre': 'zerstören', lege: 'legen', 'erschöpfe': 'erschöpfen', erhalte: 'erhalten', entferne: 'entfernen', mische: 'mischen', heilt: 'heilen' };
@@ -303,20 +344,25 @@ const CB = (() => {
     const mayText = (p, de) => de ? `kann${p.s ? ' ' + p.s : 'st du'} ${infinitive(p, 1)}` : `${p.s || 'you'} may ${infinitive(p, 0)}`;
     function lineText(l, type, de) {
         if (['attach', 'req', 'cost'].includes(l.t)) { const e = l.e[0], t = tab(l.t)[e.e][de ? 'de' : 'en'](e, type); return tidy(t) + (l.t === 'req' ? '' : '.'); }
-        if (l.t === 'aura') { const e = l.e[0]; return tidy(A[e.e][de ? 'de' : 'en'](e, type === 'Ally', type) + (A[e.e].end === undefined ? '.' : '')); }
+        if (l.t === 'aura') { const e = l.e[0]; return tidy(heroize(A[e.e][de ? 'de' : 'en'](e, type === 'Ally', type), type) + (A[e.e].end === undefined ? '.' : '')); }
         if (l.t === 'choose') { const [a, b] = l.e.map(e => sentence(e, type, 'play', de, true)); return tidy(`${de ? 'Bestimme eins' : 'Choose one'}: ${main(a)}; ${de ? 'oder' : 'or'} ${[b.s, b.v, b.r].filter(Boolean).join(' ')}.`); }
         const P = l.e.map((e, i) => sentence(e, type, l.t, de, i === 0)), rest = P.slice(1).map(p => l.may ? (de ? 'Falls du dies tust, ' : 'If you do, ') + inv(p, de) : main(p)); let first;
-        if (l.t === 'play' || l.t === 'power') first = main(P[0]); else first = Tr[l.t][de ? 'de' : 'en'](type, l) + ' ' + (l.may ? mayText(P[0], de) : inv(P[0], de));
+        if (l.t === 'reward') return tidy(payText(l, de) + '\n' + (de ? '**Belohnung:** ' : 'Reward: ') + P.map(p => main(p) + '.').join(' '));
+        if (l.t === 'flip') { const c = [l.cost ? `(${l.cost})` : '', P.length ? (de ? 'drehe ¤ um' : 'Flip ¤') : '', l.x ? costText(l.x, type, l.xn, de) : ''].filter(Boolean).map((t, i) => i && !de ? low(t) : t), pre = (l.w ? WHEN[l.w][+!!de] : '');
+            return tidy(pre + (de ? cap(c.join(', ')) : c.join(', ').replace(', flip ¤', ', Flip ¤')) + ' >>> ' + (P.length ? P.map(p => main(p) + '.').join(' ') : de ? 'Drehe ¤ um.' : 'Flip ¤.')); }
+        if (l.t === 'play' || l.t === 'power') first = main(P[0]); else first = head(l, type, de) + ' ' + (l.may ? mayText(P[0], de) : inv(P[0], de));
         let t = [first, ...rest].map(x => x + '.').join(' ');
-        if (l.t === 'power') { const c = [l.cost ? `(${l.cost})` : '', l.act ? '[Activate]' : '', l.sac ? (de ? 'zerstöre ' + SELF[type][2] : 'Destroy ' + SELF[type][0]) : '', l.x ? XC[l.x][de ? 'de' : 'en'](type, l.xn) : ''].filter(Boolean).join(', '); t = (l.w ? WHEN[l.w][+!!de] : '') + (de ? cap(c) : c) + ' >>> ' + t; }
+        if (l.t === 'power') { const c = [l.cost ? `(${l.cost})` : '', l.act ? '[Activate]' : '', l.sac ? (de ? 'zerstöre ' + SELF[type][2] : 'Destroy ' + SELF[type][0]) : '', l.x ? costText(l.x, type, l.xn, de) : ''].filter(Boolean).join(', '); t = (l.w ? WHEN[l.w][+!!de] : '') + (de ? cap(c) : c) + ' >>> ' + t; }
         return tidy(t);
     }
     // Zeilen des Kartentexts; Ongoing-Fähigkeiten: erst was sofort passiert, dann „Ongoing:“
-    function text(d, de = false, br = ' ') {
+    // side (nur Helden): 0 Vorderseite, 1 Rückseite; ohne Angabe beide mit [Front]/[Back] wie in der Card Reference
+    function text(d, de = false, br = ' ', side) {
+        if (d.type === 'Hero' && !d.half) { const f = b => fill(text({ ...d, half: true, lines: d.lines.filter(l => !!l.b === b) }, de, br), d.name, de), a = side === 1 ? '' : f(false), b = side === 0 ? '' : f(true); return side !== undefined || !b ? a || b : `[Front]: ${a} [Back]: ${b}`; }
         const L = [], q = d.lines.find(l => l.t === 'req'); if (q) L.push(lineText(q, d.type, de)); const kws = [...Object.keys(KW).filter(k => d.kw && d.kw[k]).map(k => KW[k][+de]), ...Object.keys(KW2).filter(k => d.kw && d.kw[k]).map(k => KW2[k][+de]), ...['assault', 'mend'].filter(k => d.kw && d.kw[k]).map(k => ({ assault: ['Assault', 'Sturmangriff'], mend: ['Mend', 'Heilen'] })[k][+de] + ' ' + d.kw[k])];
         if (kws.length) L.push(kws.map(k => de ? `**${k}**` : k).join(', '));
         const ls = d.lines.filter(l => l.t !== 'req'), order = d.type === 'Ability' ? [...ls.filter(l => l.t === 'cost'), ...ls.filter(l => l.t === 'attach'), ...ls.filter(l => ['play', 'choose'].includes(l.t)), ...ls.filter(l => ONGOING(l.t))] : [...ls.filter(l => l.t === 'cost'), ...ls.filter(l => l.t !== 'cost')]; let on = d.type !== 'Ability';
-        for (const l of order) { let t = lineText(l, d.type, de); if (!on && ONGOING(l.t)) { t = (de ? '**Andauernd:** ' : 'Ongoing: ') + t; on = true; } L.push(t); }
+        for (const l of order) { let t = lineText(l, d.type, de); if (!on && ONGOING(l.t)) { t = (de ? '**Andauernd:** ' : 'Ongoing: ') + t; on = true; } L.push(br === '\n' ? t : t.replace(/\n/g, br)); }
         return L.join(br);
     }
 
@@ -412,6 +458,7 @@ const CB = (() => {
             case 'atk': if (c) addTM(c, { k: 'atk', v: e.n, turn: s.turn }); break;
             case 'kw': if (c) addTM(c, { k: e.kw, turn: s.turn }); break;
             case 'counter': if (c) addCounter(s, c, 'pp1', e.n); break;
+            case 'charge': { const l = locate(s, a.uid); if (l && l.zone === 'resource' && l.res.faceUp) addCounter(s, l.c, 'capture', e.n); break; }
             case 'token': for (let i = 0; i < e.n; i++) makeToken(s, TOK[e.tok][0], a.pid); break;
             case 'search': searchDeck(s, a.pid, name, e.what); break;
             case 'regrow': { const l = gyCands(s, a.pid, x => isAllyCard(x)); if (l.length) ask(s, { pid: a.pid, prompt: tr`${name}: Welcher Verbündete kommt aus dem Friedhof auf die Hand?`, src: name, opts: l.map(u => { const x = gyCard(s, u).c; return { label: x.name, v: u, card: x.id, ai: (x.cost || 0) + 1 }; }), k: `${a.id}:grow`, a }); break; }
@@ -421,6 +468,7 @@ const CB = (() => {
     const canDo = (s, e, a) => e.e === 'discard' && plOf(e) === 'you' ? me(s, a.pid).hand.length >= e.n : e.e === 'die' ? !!findCharacter(s, a.uid) : e.e === 'reshuffle' ? me(s, a.pid).graveyard.length > 0 : e.e !== 'mill' || plOf(e) !== 'you' || me(s, a.pid).deck.length > 0;
     const aiYes = (s, l, a) => !(['discard', 'mill'].includes(l.e[0].e) && plOf(l.e[0]) === 'you' || ['selfDmg', 'die'].includes(l.e[0].e)) || l.e.length > 1 && !(l.e[0].e === 'selfDmg' && hpOf(s, heroOf(s, a.pid)) - heroOf(s, a.pid).damage <= 8 + l.e[0].n);
     function fx(d, id) {
+        const nm = t => fill(t, d.name, LANG === 'de'), isHero = d.type === 'Hero', sideOk = (l, c) => !isHero || !!(c || {}).flipped === !!l.b;   // Helden: Zeile gilt nur auf ihrer Seite
         const hero = d.type !== 'Ally', f = { k: { grow: (s, a, u) => { if (u) fromGyToHand(s, u); }, rec: (s, a, u) => { const c = u && findCharacter(s, u); if (c) bounce(s, c); }, take: (s, a, u) => { if (u) EK.discardDo(s, {}, u); } } }, base = (pid, uid) => ({ pid, uid, id, ...(hero ? { hero: true } : {}) }), aura = {}, on = {};
         // Ausgelöste Zeile i: jeder Effekt ein eigener Schritt, Ziele werden dabei gewählt
         const OR = ['kw', 'noReady', 'atkBlock'], bane = d.lines.some(l => l.e.some(e => e.tg === 'attached' && HARM(e) || e.e === 'attach' && (e.n || e.ex) || (A[e.e] || {}).att && (A[e.e].harm || e.n < 0)));
@@ -442,21 +490,24 @@ const CB = (() => {
             if (l.t === 'aura') {
                 if (A[l.e[0].e].fx) { const x = A[l.e[0].e].fx(l.e[0]); if (x.aura) for (const h in x.aura) { const g = x.aura[h], old = aura[h]; aura[h] = !old ? g : (...y) => { const a = old(...y), b = g(...y); return typeof a === 'boolean' ? a || b : a + b; }; } for (const h in x) if (h !== 'aura') f[h] = x[h]; return; }
                 const e = l.e[0], own = (s, src, sp, c) => isAllyLike(c) && ctrlOf(s, c) === sp && (hero || c.uid !== src.uid);
-                for (const [h, mk] of Object.entries(A[e.e].aura)) { const g = mk(e, own), old = aura[h]; aura[h] = !old ? g : OR.includes(h) ? (...x) => old(...x) || g(...x) : (...x) => old(...x) + g(...x); }
+                if (l.b) f.backAura = true;
+                for (const [h, mk] of Object.entries(A[e.e].aura)) { const g0 = mk(e, own), g = isHero ? (s, src, ...x) => sideOk(l, src) ? g0(s, src, ...x) : 0 : g0, old = aura[h]; aura[h] = !old ? g : OR.includes(h) ? (...x) => old(...x) || g(...x) : (...x) => old(...x) + g(...x); }
                 return;
             }
             const uidOf = (e, a) => e.tg === 'self' ? a.uid : e.tg === 'attached' ? (findCharacter(s0, a.uid) || {}).attachedTo : null; let s0 = null; const run1 = (s, e, a, t) => { s0 = s; run(s, e, e.tg === 'attached' ? { ...a, att: true } : a, t === undefined ? uidOf(e, a) : t); };
-            if (l.t === 'play' || l.t === 'power' || l.t === 'attach') {
+            if (['play', 'power', 'attach', 'flip'].includes(l.t)) {
                 const tl = l.e.filter(needs), slots = tl.length ? (s, pid) => tl.map(e => ({ label: ask1(e), cands: cands(s, pid, e), harm: e.e === 'attach' ? bane : HARM(e), ...(e.m ? { min: 0, max: e.m } : {}), ...(['ready', 'interrupt', 'gyTake', 'raise'].includes(e.e) ? { ai: aiV(s, pid, e) } : {}) })) : undefined;
                 const who = l.e.find(isTgt), modes = who && { modes: (s, pid) => plOpts(s, pid, l.e), modePrompt: `${d.name}: ${askP(who)}` };
                 const go = (s, pid, uid, it) => { let n = 0; l.e.forEach(e => run1(s, e, { ...base(pid, uid), tp: it.mode }, needs(e) ? (e.m ? T(it, n++) : T(it, n++)[0]) : undefined)); };
-                if (l.t === 'power') (f.powers = f.powers || []).push({ key: 'cb' + i, label: lineText({ ...l, cost: 0, act: false, sac: false, w: '', x: '' }, d.type, LANG === 'de').replace(/^.*?>>> /, '').replace(/\*/g, ''), ...(l.act ? { act: true } : {}), ...(l.cost ? { cost: l.cost } : {}), ...(l.w ? WHEN[l.w][2] : {}), ...(l.x ? XC[l.x].pw(id, i, l.xn) : {}), ...(l.e.some(e => e.tg === 'attached') ? { canUse: (s, pid, src) => !src.attachedTo ? tr('An nichts angelegt') : l.x && XC[l.x].pw(id, i, l.xn).canUse ? XC[l.x].pw(id, i, l.xn).canUse(s, pid, src) : true } : {}), ...(l.sac ? { selfCost: (s, it, src) => { selfDestroyCost(s, it, src); const x = l.x && XC[l.x].pw(id, i, l.xn).selfCost; if (x) x(s, it, src); } } : {}), ...(slots ? { slots } : {}), ...(modes || {}), ...(l.e.every(e => ['mill', 'discard'].includes(e.e) && plOf(e) === 'you') ? { aiSkip: () => true } : l.e.every(e => ['atk', 'assault'].includes(e.e) && e.tg === 'self' && e.n > 0) ? { aiSkip: (s, pid, c) => s.activePlayer !== pid || c.exhausted } : {}), resolve: (s, it) => go(s, it.pl, it.src, it) });   // die CPU leert sich nicht selbst Deck oder Hand
+                const flip = l.t === 'flip', lab = l.t !== 'power' && !flip ? '' : nm(l.e.map(e => main(sentence(e, d.type, 'power', LANG === 'de', true)) + '.').join(' ')).replace(/\*/g, '');
+                if (l.t === 'power' || flip) { (f.powers = f.powers || []).push({ key: flip ? 'flip' : 'cb' + i, label: flip ? tr('Umdrehen') + (lab ? ': ' + lab : '') : lab, ...(flip ? { flip: true } : {}), ...(l.act ? { act: true } : {}), ...(l.cost ? { cost: l.cost } : {}), ...(l.w ? WHEN[l.w][2] : {}), ...(l.x ? XC[l.x].pw(id, i, l.xn) : {}), ...(l.e.some(e => e.tg === 'attached') ? { canUse: (s, pid, src) => !src.attachedTo ? tr('An nichts angelegt') : l.x && XC[l.x].pw(id, i, l.xn).canUse ? XC[l.x].pw(id, i, l.xn).canUse(s, pid, src) : true } : {}), ...(l.sac ? { selfCost: (s, it, src) => { selfDestroyCost(s, it, src); const x = l.x && XC[l.x].pw(id, i, l.xn).selfCost; if (x) x(s, it, src); } } : {}), ...(slots ? { slots } : {}), ...(modes || {}), ...(l.e.every(e => ['mill', 'discard'].includes(e.e) && plOf(e) === 'you') ? { aiSkip: () => true } : l.e.every(e => ['atk', 'assault'].includes(e.e) && e.tg === 'self' && e.n > 0) ? { aiSkip: (s, pid, c) => s.activePlayer !== pid || c.exhausted } : {}), resolve: (s, it) => go(s, it.pl, it.src, it) });   // die CPU leert sich nicht selbst Deck oder Hand
+                    if (isHero && !flip) { const pw = f.powers[f.powers.length - 1], old = pw.canUse; pw.canUse = (s, pid, src) => !sideOk(l, src) ? (l.b ? tr('Erst nach dem Umdrehen des Helden') : tr('Held wurde bereits umgedreht')) : old ? old(s, pid, src) : true; } }
                 else { const o = f._play = f._play || { slots: [], go: [] }, off = o.n || 0; o.n = off + tl.length; if (slots) o.slots.push(slots); if (modes) Object.assign(f, modes); o.go.push((s, it) => { let n = off; l.e.forEach(e => { const t = needs(e) ? (e.m ? T(it, n++) : T(it, n++)[0]) : null; if (e.e === 'attach') { it.attachTo = t; const c = e.ex && t && findCharacter(s, t); if (c) exhaust(s, c); if (e.n && t) heroDmg(s, it.pl, t, e.n, e.dt); } else run(s, e, { ...base(it.pl, it.card && it.card.uid), tp: it.mode }, t); }); }); }
-                if (l.t === 'power' && l.x && XC[l.x].pay) f.k['X' + i] = (s, a, u) => { const c = findCharacter(s, u); if (c) XC[l.x].pay(s, c); q(s, { op: 'call', k: 'E:finishPrep', a: {} }); };
+                if ((l.t === 'power' || flip) && l.x && XC[l.x].pay) f.k['X' + i] = (s, a, u) => { const c = findCharacter(s, u); if (c) XC[l.x].pay(s, c); q(s, { op: 'call', k: 'E:finishPrep', a: {} }); };
                 return;
             }
             const steps = (s, a) => l.e.forEach((e, j) => q(s, { op: 'call', k: `${id}:E${i}_${j}`, a })), who = l.e.find(isTgt);
-            const may = l.may && ((s, a) => { const e = l.e[0]; if (!canDo(s, e, a)) return; if (needs(e)) mayPick(s, a.pid, `${d.name}: ${ask1(e)}`, d.name, cands(s, a.pid, e), `${id}:N${i}`, a, aiV(s, a.pid, e)); else yesNo(s, a.pid, `${d.name}: ${main(sentence(e, d.type, l.t, LANG === 'de', false)).replace(/\*/g, '')}?`, d.name, `${id}:N${i}`, a, aiYes(s, l, a)); });
+            const may = l.may && ((s, a) => { const e = l.e[0]; if (!canDo(s, e, a)) return; if (needs(e)) mayPick(s, a.pid, `${d.name}: ${ask1(e)}`, d.name, cands(s, a.pid, e), `${id}:N${i}`, a, aiV(s, a.pid, e)); else yesNo(s, a.pid, `${d.name}: ${nm(main(sentence(e, d.type, l.t, LANG === 'de', false))).replace(/\*/g, '')}?`, d.name, `${id}:N${i}`, a, aiYes(s, l, a)); });
             if (may) f.k['N' + i] = (s, a, v) => { if (!v) return; run1(s, l.e[0], a, needs(l.e[0]) ? v : undefined); l.e.slice(1).forEach((e, j) => q(s, { op: 'call', k: `${id}:E${i}_${j + 1}`, a })); };
             const go2 = may || steps, no = may && isTgt(l.e[0]);
             f.k['L' + i] = who ? (s, a) => ask(s, { pid: a.pid, prompt: `${d.name}: ${askP(who)}`, src: d.name, opts: [...plOpts(s, a.pid, l.e), ...(no ? [{ label: tr('Nein'), v: 0, ai: 0 }] : [])], k: `${id}:P${i}`, a, ...(no ? { auto: false } : {}) }) : go2;
@@ -465,11 +516,18 @@ const CB = (() => {
                 f.k[`E${i}_${j}`] = (s, a) => { if (!needs(e)) { run1(s, e, a); return; } mustPick(s, a.pid, `${d.name}: ${ask1(e)}`, d.name, cands(s, a.pid, e), `${id}:D${i}_${j}`, a, aiV(s, a.pid, e)); };
                 f.k[`D${i}_${j}`] = (s, a, u) => { if (u) run(s, e, a, u); };
             });
+            if (l.t === 'reward') {
+                const w = l.w && QW[l.w][2], X = l.x && QX[l.x], pay = s => q(s, { op: 'call', k: 'E:questPay', a: {} });
+                if (w || X && (X.ok || X.c)) f.questCond = (s, pid) => { const a = w ? w(s, pid) : true; if (a !== true) return a; const b = !X ? true : X.ok ? X.ok(s, pid) : !X.c || X.c(s, pid).length > 0 || (l.x === 'disc' ? tr('Keine Handkarte') : tr('Kein passender Verbündeter')); return b === true ? null : b; };
+                if (X) f.questExtra = (s, pid) => { if (X.do) { X.do(s, pid, l.xn); pay(s); return; } ask(s, { pid, prompt: `${d.name}: ${X.ask()}`, src: d.name, opts: X.c(s, pid).map(c => ({ label: c.name, v: c.uid, ...(l.x === 'disc' ? { card: c.id } : {}), ai: X.v(s, pid, c) })), k: `${id}:QX`, a: {} }); };
+                if (X && X.pay) f.k.QX = (s, a, u) => { const c = findCharacter(s, u); if (c) X.pay(s, c); pay(s); };
+                f.reward = (s, pid, r) => f.k['L' + i](s, base(pid, r.card.uid)); return;
+            }
             const fire = l.e.length === 1 && l.e[0].e === 'heroLR' ? (s, uid, pid) => run1(s, l.e[0], base(pid, uid)) : (s, uid, pid, more = {}) => trig(s, { id, k: 'L' + i, a: { ...base(pid, uid), ...more } });
             if (l.t === 'enter') { const old = f.enter; f.enter = (s, c, pid, it) => { if (old) old(s, c, pid, it); fire(s, c.uid, pid); }; }
             else if (l.t === 'leaves') { const old = f.leave; f.leave = (s, snap, dest, info) => { if (old) old(s, snap, dest, info); const pid = snap.wasCtrl || snap.owner; if (pid) pushTrig(s, pid, id, [{ op: 'trig', id, k: 'L' + i, a: base(pid, snap.uid) }]); }; }
             else if (l.t === 'died') { const old = f.leave; f.leave = (s, snap, dest, info) => { if (old) old(s, snap, dest, info); if (info && info.destroyed) pushTrig(s, snap.wasCtrl, id, [{ op: 'trig', id, k: 'L' + i, a: base(snap.wasCtrl, snap.uid) }]); }; }
-            else { const [ev, ok] = Tr[l.t].ev, old = on[ev]; on[ev] = (s, c, x, pid) => { if (old) old(s, c, x, pid); if (ok(s, c, x, pid, l)) fire(s, c.uid, pid, EACH.includes(l.t) ? { tp: x.pid } : {}); }; }
+            else { const [ev, ok] = Tr[l.t].ev, old = on[ev]; on[ev] = (s, c, x, pid) => { if (old) old(s, c, x, pid); if (sideOk(l, c) && ok(s, c, x, pid, l)) fire(s, c.uid, pid, EACH.includes(l.t) ? { tp: x.pid } : {}); }; }
         });
         if (Object.keys(on).length) f.on = on; if (Object.keys(aura).length) f.aura = aura;
         if (f._play) { const o = f._play; delete f._play; if (o.slots.length || o.pick) f.slots = (s, pid, c, ctx) => [...o.slots.flatMap(g => g(s, pid)), ...(o.pick ? o.pick(s, pid, (ctx || {}).mode) : [])]; f.resolve = (s, it) => o.go.forEach(g => g(s, it)); }
@@ -479,16 +537,22 @@ const CB = (() => {
     function card(d, id) {
         const T0 = d.type, one = d.factions.length === 1 ? d.factions[0] : null, c = { id, cu: id, own: true, name: d.name, type: T0, cost: d.cost, text: text(d), rarity: d.look.rarity, instant: !!d.instant, talentCard: false, limitTags: {}, allowedFactions: d.factions.length ? d.factions : null, allowedClasses: d.classes.length ? d.classes : null };
         if (T0 === 'Ally') { Object.assign(c, { atk: d.atk, hp: d.hp, atkType: d.atkType, faction: one || 'Neutral', race: d.types || null, allyClass: d.cls || null, allyTypes: [...d.types.split(' '), d.cls].filter(Boolean) }, d.kw); c.typeLine = `${d.instant ? 'Instant ' : ''}Ally—${[d.types, d.cls].filter(Boolean).join(' ')}, ${d.atk} [${d.atkType}] / ${d.hp} Health`; }
+        else if (T0 === 'Hero') {
+            Object.assign(c, { cost: 0, hp: d.hp, atk: 0, class: d.cls, faction: one || 'Neutral', talent: d.talent || null, race: d.types || null }, d.factions.length > 1 ? { factionChoice: true } : {}, d.cls2 ? { classes: [d.cls, d.cls2] } : {}, d.kind === 'm' ? { monster: true } : d.kind === 's' ? { scourge: true } : {}); c.allowedFactions = null;
+            c.typeLine = `${{ m: 'Monster ', s: 'Scourge ' }[d.kind] || ''}Hero—${[d.types, d.cls, d.cls2].filter(Boolean).join(' ')}${d.talent ? ` (${d.talent})` : ''}, ${d.prof.length ? d.prof.join('/') + ', ' : ''}${d.hp} Health`;
+        }
+        else if (T0 === 'Quest') { c.questCost = d.lines.find(l => l.t === 'reward').cost; c.faction = one || 'Neutral'; c.typeLine = 'Quest'; }
+        else if (T0 === 'Location') { c.faction = one || 'Neutral'; if (d.cap) c.capacity = d.cap; const lt = /^(City|Battleground|Arena|Objective|Raid|Faire)$/.exec(d.types); if (lt) c.locType = lt[1]; c.typeLine = 'Location' + (d.types ? '—' + d.types : '') + (d.cap ? ` (${d.cap})` : ''); }
         else if (T0 === 'Ability') { c.school = null; c.subtypes = []; if (d.lines.some(l => ONGOING(l.t))) c.ongoing = true; if (d.lines.some(l => l.t === 'attach')) c.attach = c.ongoing = true; c.typeLine = `${d.instant ? 'Instant ' : ''}Ability`; }
         else { if (d.slot) { c.slot = d.slot; c.limitTags = { [d.slot]: 1 }; c.slotMax = 1; }
             if (T0 === 'Weapon') { Object.assign(c, { atk: d.atk, strike: d.strike, wsub: d.types || 'Sword', dmgType: d.atkType }); if (d.twoHanded) c.twoHanded = true; c.typeLine = `Equipment—${d.twoHanded ? '2H' : '1H'} Weapon—${c.wsub}, ${d.slot} (1), ${d.atk} [${d.atkType}], ${d.strike} Strike`; }
             else if (T0 === 'Armor') { Object.assign(c, { def: d.def, asub: d.types || 'Cloth' }); c.typeLine = `Equipment—Armor—${c.asub}, ${d.slot} (1), ${d.def} DEF`; } else c.typeLine = 'Equipment—Item' + (d.slot ? `, ${d.slot} (1)` : ''); }
         const rq = d.lines.find(l => l.t === 'req'); if (rq) { const q = rq.e[0].rq; c[q[0] === 't' ? 'talentReq' : q[0] === 'r' ? 'raceReq' : 'reputation'] = REQ[q]; }
         const b = d.re && CARDS[d.re]; if (b) { c.reOf = d.re;
-            if (d.idt) { for (const k of IDENT) { if (b[k] === undefined) delete c[k]; else c[k] = b[k] && typeof b[k] === 'object' ? JSON.parse(JSON.stringify(b[k])) : b[k]; }
+            if (d.idt) { for (const k of [...IDENT, ...(IDENT_X[T0] || [])]) { if (b[k] === undefined) delete c[k]; else c[k] = b[k] && typeof b[k] === 'object' ? JSON.parse(JSON.stringify(b[k])) : b[k]; }
                 if (b.faction && T0 === 'Ally') c.faction = one || (d.factions.length ? b.faction : 'Neutral');
                 c.typeLine = (b.typeLine || c.typeLine).replace(/^(Instant )?/, d.instant ? 'Instant ' : '').replace(/(, )\d+( (?:ATK|\[))/, `$1${d.atk}$2`).replace(/\d+ Health/, d.hp + ' Health').replace(/\d+ Strike/, d.strike + ' Strike').replace(/\d+( (?:\[)?DEF)/, d.def + '$1'); } }
         return c;
     }
-    return { ART, artFx, DMG, CLASSES, CLS_DE, KW2, RACE, SPEC, REQ, XC, WHEN, AT, RQ, tab, TRIG, mayOk, mayText, sentence, inv, main, hostOf, TG, WHO, PL, plOf, pls, isTgt, cleanLines, KW, TOK, E, A, T: Tr, SEARCH, MAX_LINES, MAX_EFF, clean, cleanLine, cleanEff, effOk, text, lineText, fx, card };
+    return { onOk, MAIN, QW, QX, PROFS, short, fill, head, costText, payText, heroize, ART, artFx, DMG, CLASSES, CLS_DE, KW2, RACE, SPEC, REQ, XC, WHEN, AT, RQ, tab, TRIG, mayOk, mayText, sentence, inv, main, hostOf, TG, WHO, PL, plOf, pls, isTgt, cleanLines, KW, TOK, E, A, T: Tr, SEARCH, MAX_LINES, MAX_EFF, clean, cleanLine, cleanEff, effOk, text, lineText, fx, card };
 })();

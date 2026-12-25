@@ -81,7 +81,7 @@ window.addEventListener('error', e => { const t = e.target; if (t && t.tagName =
 // q: Qualitätsstufe ('small' | 'norm' | 'big'); ohne Angabe die Einstellung des Bereichs (Zoom-Modi: Zoom, sonst Handkarten)
 function getImageCandidates(id, mode = 'ea', q) {
     if (cuIsFree(id)) return [cuFreeImg(id)];
-    if (CU.is(id)) { const own = cuImg(id), l = CU.isOwn(id) ? ['data:,'] : getImageCandidates(CARDS[id].upgradedFrom, mode, q); return own ? [own, ...l] : l; }   // angepasste Karte: eigenes Bild (customcards_ui.js)
+    if (CU.is(id)) { const own = cuImg(id, mode === 'back' && CARDS[id].type === 'Hero'), l = CU.isOwn(id) ? ['data:,'] : getImageCandidates(CARDS[id].upgradedFrom, mode, q); return own ? [own, ...l] : l; }   // angepasste Karte: eigenes Bild (customcards_ui.js)
     const all = imageCandidatesAll(id, mode, q), ok = all.filter(u => !IMG_BAD.has(imgKey404(u)));
     return ok.length ? ok : all.slice(-1);
 }
