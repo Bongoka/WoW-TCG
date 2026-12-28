@@ -184,3 +184,78 @@ const MC_RAG_SINGLE = 17346;   // Fury of the Firelord (Kosten 15) – nur 1×
 const MC_RAG_DECK = []; for (let n = 41; n <= 53; n++) { MC_RAG_DECK.push(17300 + n); if (17300 + n !== MC_RAG_SINGLE) MC_RAG_DECK.push(17300 + n); }
 const MC_MINION_COUNTS = { 17333: 3, 17334: 3, 17335: 8, 17336: 4, 17337: 3, 17338: 4, 17339: 2, 17340: 3 };   // Summe 30
 const MC_MINION_DECK = []; for (const id in MC_MINION_COUNTS) for (let i = 0; i < MC_MINION_COUNTS[id]; i++) MC_MINION_DECK.push(+id);
+
+// ============================================================================
+// Magtheridon's Lair Raid Deck (Set 98 "magtheridon raid", IDs 18201–18243 = 18200 + Kartennummer).
+// Texte: docs/wow_raid_magtheridon.txt (vom Nutzer). Helden: Vorderseite = text, Rückseite = backText.
+// Blood (41), Cube (42) und Lair (43) sind eigene Kartentypen (R402.2–R402.4) – im Zustand als s.raid.blood/cubes/lair geführt.
+// Verhalten: js/raid_mag.js. Regeln: Raid Rules R400–R403 (docs/wow_raid_rules.txt).
+// ============================================================================
+(function () {
+    const R = { set: 98, rarity: 'Uncommon', raidOnly: true, noTest: true };
+    const B = (num, side, text, back) => {
+        H(18200 + num, 'Magtheridon', 100, null, 'Neutral', null, text);
+        Object.assign(CARDS[18200 + num], { set: 98, num, rarity: 'Rare', raidOnly: true, noTest: true, boss: true, race: 'Pit Lord', heroTypes: ['Pit Lord'], backText: back, atkType: 'Melee', typeLine: `Hero—Pit Lord, ${side}` });
+    };
+    B(1, 'Chained', "Untargetable <p> Magtheridon can't attack or be dealt damage. <p> When the last Channeler leaves your party or you place your fifth resource, flip Magtheridon.",
+        'When Magtheridon flips to this side, put five Cubes into play, gain a Blood, and say "I am UNLEASHED!" Put Magtheridon\'s Lair into play on the Cooldown side and swap this card with Unleashed Magtheridon.');
+    B(2, 'Unleashed', 'Magtheridon has +1 ATK while attacking for each Blood in play. <p> When the tenth Blood enters play, flip Magtheridon.',
+        'Magtheridon has +2 ATK while attacking for each Blood in play.');
+    const ab = (num, name, cost, text, x = {}) => Ab(18200 + num, name, cost, null, null, text, { ...R, num, ...x });
+    ab(3, 'Abyssal Reinforcements', 3, 'Put an Abyssal ally token with 6 ATK / 6 health into play. <p> Ongoing: Destroy two Bloods >>> Put an Abyssal ally token with 6 ATK / 6 health into play. Use only on your turn.', { ongoing: true });
+    ab(4, 'Bathe in Blood', 0, 'Magtheridon deals 2 melee damage to target hero or ally. <p> If Magtheridon is Unleashed, gain a Blood.');
+    ab(5, 'Blast Nova', 2, "Flip Magtheridon's Lair.");
+    ab(6, 'Blindside', 2, "Each raiding player removes his hand from the game. At the end of your next turn, put each card removed this way into its owner's hand.");
+    ab(7, 'Blood Siphon', 1, 'Ongoing: Destroy Blood Siphon >>> Draw three cards.', { ongoing: true });
+    ab(8, 'Broken Hopes', 1, 'Ongoing: Destroy Broken Hopes >>> Destroy target ability or equipment.', { ongoing: true });
+    ab(9, 'Brush Aside', 3, "Interrupt target ability, ally, or equipment card. Magtheridon deals 1 melee damage to its controller's hero for each Blood in play.", { instant: true });
+    ab(10, 'Cleave Apart', 2, 'Destroy an ability, ready ally, and equipment controlled by target raiding player.', { instant: true });
+    ab(11, 'Deadly Sweep', 3, 'For each raiding player, destroy up to one target ability, ally, or equipment he controls.');
+    ab(12, 'Demonic Fury', 2, 'Demonic Fury enters play exhausted. <p> Ongoing: [Activate] >>> You pay (2) less to play your next card this turn.', { ongoing: true });
+    ab(13, 'Fel Ruination', 2, 'Play only if seven or more Bloods are in play. <p> Raiding players destroy an ability, ally, or equipment they control for each Blood in play.');
+    ab(14, 'Fiery Pits', 2, 'Raiding players put 15 damage divided as they choose on any number of heroes and/or allies in their parties, putting no more than fatal damage on each character.');
+    ab(15, "Magtheridon's Rage", 0, 'Target an ally. You may target an additional ally for each Blood in play. Magtheridon deals X melee damage to each of those allies.', { xCost: true });
+    ab(16, 'Mind Exhaustion', 1, "Attach to target hero or ally, and Magtheridon deals 4 fire damage to it. <p> Ongoing: Attached character can't exhaust to attach a Cube.", { ongoing: true, attach: true });
+    ab(17, 'One Fell Swoop', 6, "Play only if fifteen or more Bloods are in play. <p> As an additional cost to play, exhaust Magtheridon. <p> One Fell Swoop can't be interrupted. <p> Magtheridon deals 30 melee damage to each opposing hero and ally.");
+    ab(18, 'Path of Ruin', 4, 'Choose a number. Destroy all opposing abilities, allies, and equipment with cost equal to that number.');
+    ab(19, 'Power Returns', 4, 'Draw a card for each Blood in play. <p> Destroy a Blood >>> Put Power Returns into your hand. Use only if Power Returns is in your graveyard.', { instant: true });
+    ab(20, 'Rampant Destruction', 3, 'Destroy an opposing ability or equipment for each Blood in play. <p> When an opposing card or effect causes you to discard Rampant Destruction, you may put it from your graveyard into your hand.');
+    ab(21, 'Redouble Effort', 3, "Ongoing: [Activate] >>> Ready Magtheridon. He can't attack the same hero more than once this turn.", { ongoing: true });
+    ab(22, 'Sadistic Choice', 1, 'Reveal the top two cards of your deck. Target raiding player chooses whether you put them into your hand or graveyard. If he chooses the graveyard, draw two cards.', { instant: true });
+    ab(23, 'Sow Destruction', 1, 'Sow Destruction enters play with a curse counter for each Blood in play. <p> Ongoing: At the start of your turn, put a curse counter on Sow Destruction, and then Magtheridon deals fire damage equal to the number of curse counters to the opposing hero with the least damage. You settle ties.', { ongoing: true });
+    ab(24, 'Spirit Wrench', 3, 'Play only if seven or more Bloods are in play. <p> Remove all damage from target opposing hero and put it on a second target hero.');
+    ab(25, 'Squish Together', 1, 'Exhaust two target opposing allies. Each deals melee damage equal to its ATK to the other ally.');
+    ab(26, 'Swath of Destruction', 2, "Play only if one or more Bloods are in play. <p> Destroy target opposing ally, and its controller chooses a second raiding player. That player destroys one of his resources and chooses a third raiding player. That player discards a card.");
+    ab(27, 'Terrifying Presence', 2, 'Ongoing: Opposing allies enter play exhausted. <p> [Activate] >>> Exhaust target ally.', { ongoing: true });
+    ab(28, 'Toss About', 2, "Play only if one or more Bloods are in play. <p> Each raiding player rolls a die. If one or more players roll odd, Magtheridon deals 1 melee damage to each of those players' heroes, and then all raiding players roll again.", { instant: true });
+    ab(29, 'Trample Underfoot', 2, 'Magtheridon deals 2 melee damage to target hero or ally. <p> Ongoing: When Magtheridon becomes exhausted, he deals 2 melee damage to target hero or ally.', { ongoing: true });
+    ab(30, 'Violent Reflex', 1, 'Ongoing: When Magtheridon is dealt damage, he deals 1 melee damage to the source of that damage.', { ongoing: true });
+    ab(31, 'Whiplash', 1, 'Exhaust an opposing ally for each card above seven in your hand. <p> If Magtheridon is Unleashed, gain a Blood.', { instant: true });
+    ab(32, 'Will of the Legion', 2, 'Interrupt target ability, ally, or equipment card. <p> If Magtheridon is Unleashed, gain a Blood.', { instant: true });
+    // Ally-Token (R402: "Abyssal ally token with 6 ATK / 6 health"; gedruckt 6 [Fire])
+    CARDS[18233] = { id: 18233, name: 'Abyssal', type: 'Ally', cost: 0, atk: 6, hp: 6, atkType: 'Fire', faction: 'Neutral', race: 'Abyssal', allyTypes: ['Abyssal'], text: '', isToken: true, raidOnly: true, set: 98, num: 33, typeLine: 'Ally Token—Abyssal' };
+    // Channeler (R400.2: liegen zu Beginn im Spiel; "Channeler N" = Nummer auf der Typzeile)
+    const chText = 'can attack only heroes and has +X ATK while attacking, where X is 1 plus the number of Warlocks that have left your party.';
+    const ch = (num, name, no, power) => A(18200 + num, name, 0, 0, 'Shadow', 4, 'Neutral', null, 'Warlock', `${name} ${chText} <p> ${power}`,
+        { ...R, rarity: 'Common', num, channeler: no, allyTypes: ['Warlock'], typeLine: `Ally—Warlock, Channeler ${no}` });
+    ch(34, 'Summoner Channeler', 1, '(3), [Activate] >>> Put an Abyssal ally token with 6 ATK / 6 health into play. Use only on your turn.');
+    ch(35, 'Summoner Channeler', 2, '(3), [Activate] >>> Put an Abyssal ally token with 6 ATK / 6 health into play. Use only on your turn.');
+    ch(36, 'Dark Mending Channeler', 3, '[Activate] >>> Dark Mending Channeler heals all damage from target friendly ally. Use only on your turn.');
+    ch(37, 'Shadow Channeler', 4, "(3), [Activate] >>> Shadow Channeler deals 1 shadow damage to each hero and ally in target raiding player's party. Use only on your turn.");
+    ch(38, 'Shadow Channeler', 5, "(3), [Activate] >>> Shadow Channeler deals 1 shadow damage to each hero and ally in target raiding player's party. Use only on your turn.");
+    // Ausrüstung (nur mit Unleashed Magtheridon spielbar)
+    Ar(18239, "Pit Lord's Armor", 2, 5, 'Plate', 'Chest', 'Wa', "Play only if Magtheridon is Unleashed. <p> Destroy a Blood >>> This turn, Magtheridon can't be targeted by raiding players, and your cards can't be interrupted.", { ...R, num: 39, allowedClasses: null });
+    W(18240, "Pit Lord's Glaive", 4, 4, 0, 'Polearm', 'Melee', 'Wa', 'Play only if Magtheridon is Unleashed. <p> When Magtheridon deals combat damage to a hero or ally, he also deals that much melee damage to a second target hero or ally.', { ...R, num: 40, twoHanded: true, allowedClasses: null });
+    // Eigene Kartentypen des Raids (kommen nie über Deck/Hand ins Spiel)
+    CARDS[18241] = { id: 18241, name: "Magtheridon's Blood", type: 'Blood', cost: 0, text: '', ...R, num: 41, typeLine: 'Blood' };
+    CARDS[18242] = { id: 18242, name: 'Manticron Cube', type: 'Cube', cost: 0, text: 'Exhaust a hero or ally in your party >>> Attach this Cube to that character while that character remains exhausted. Only a raiding player can use this power, and only on his turn.', ...R, num: 42, typeLine: 'Cube' };
+    CARDS[18243] = { id: 18243, name: "Magtheridon's Lair", type: 'Lair', cost: 0, text: "When Magtheridon's Lair flips to this side, put 2 damage on each hero and ally with an attached Cube, then detach all Cubes. <p> At the end of your turn, flip Magtheridon's Lair.",
+        backText: "At the start of your turn, if one or more Cubes are unattached, Magtheridon deals 10 fire damage to each opposing hero and ally. <p> At the end of your turn, flip Magtheridon's Lair.", ...R, num: 43, typeLine: 'Lair, Cooldown' };
+    for (const id of Object.keys(CARDS).map(Number).filter(i => i >= 18201 && i <= 18243 && CARDS[i].raidOnly)) {
+        const v = CARDS[id]; delete CARDS[id]; Object.defineProperty(CARDS, id, { value: v, enumerable: false, writable: true, configurable: true });
+    }
+})();
+// Regelheft: "65-card Magtheridon Raid deck (2 copies each of 31 different cards, and 3 copies of another card)" – Karten 3–32, 39, 40.
+// ANNAHME: Welche Karte dreimal enthalten ist, nennt das Regelheft nicht (MAG_TRIPLE, beim Nutzer erfragen).
+const MAG_TRIPLE = 18203;
+const MAG_MAIN_DECK = []; for (const n of [...Array(30).keys()].map(i => i + 3).concat([39, 40])) { MAG_MAIN_DECK.push(18200 + n, 18200 + n); if (18200 + n === MAG_TRIPLE) MAG_MAIN_DECK.push(18200 + n); }

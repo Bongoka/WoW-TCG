@@ -76,7 +76,7 @@ const NET_MODES = {
             if (R.noHumanBoss && seats.some(x => x.boss && x.kind !== 'cpu')) return tr('Der Dungeon spielt sich selbst – sein Platz bleibt CPU.');
             if (raiders.length < R.minRaiders) return tr`Mindestens ${R.minRaiders} Raider.`;
             if (raiders.length > R.maxRaiders) return tr`Höchstens ${R.maxRaiders} Raider.`;
-            return raidCheckParty(raiders.map(x => x.deck && x.deck.hero).filter(Boolean));   // R100.1
+            return raidCheckParty(raiders.map(x => x.deck && x.deck.hero).filter(Boolean), opt);   // R100.1
         },
         build: (decks, me, opt, seats, room) => {                                     // room.dg: Schwierigkeit eines Dungeons (Lobby des Hosts)
             const R = RAIDS[opt], idx = seats.map((x, i) => i).filter(i => !seats[i].boss && seats[i].kind !== 'off');

@@ -1,0 +1,150 @@
+WoW TCG OCR - Magtheridon's Lair Raid (43 Karten, Regel- und Flavortext von den Kartenbildern abgelesen; wowtcgportal.com enthält nur 41 Vorderseiten: #34 und #37 fehlen, die Rückseiten von #1, #2 und #43 sind dort nicht vorhanden, diese Texte nach wowcards.info)
+Magtheridon (Magtheridon Raid-1R)
+Hero—Pit Lord, Chained, 100 Health
+Untargetable <p> Magtheridon can't attack or be dealt damage. <p> When the last Channeler leaves your party or you place your fifth resource, flip Magtheridon.
+Rückseite: When Magtheridon flips to this side, put five Cubes into play, gain a Blood, and say "I am UNLEASHED!" Put Magtheridon's Lair into play on the Cooldown side and swap this card with Unleashed Magtheridon.
+Magtheridon (Magtheridon Raid-2R)
+Hero—Pit Lord, Unleashed, 100 Health
+Magtheridon has +1 ATK while attacking for each Blood in play. <p> When the tenth Blood enters play, flip Magtheridon.
+Rückseite: Magtheridon has +2 ATK while attacking for each Blood in play.
+Abyssal Reinforcements, 3 (Magtheridon Raid-3U)
+Ability
+Put an Abyssal ally token with 6 ATK / 6 health into play. <p> Ongoing: Destroy two Bloods >>> Put an Abyssal ally token with 6 ATK / 6 health into play. Use only on your turn.
+Bathe in Blood, 0 (Magtheridon Raid-4U)
+Ability
+Magtheridon deals 2 melee damage to target hero or ally. <p> If Magtheridon is Unleashed, gain a Blood.
+Flavor: "My blood is my own!" — Magtheridon
+Blast Nova, 2 (Magtheridon Raid-5U)
+Ability
+Flip Magtheridon's Lair.
+Flavor: "You don't want to see what happens . . ." — Kana Nassis
+Blindside, 2 (Magtheridon Raid-6U)
+Ability
+Each raiding player removes his hand from the game. At the end of your next turn, put each card removed this way into its owner's hand.
+Blood Siphon, 1 (Magtheridon Raid-7U)
+Ability
+Ongoing: Destroy Blood Siphon >>> Draw three cards.
+Flavor: As the channelers extract the blood of Magtheridon, the legion of fel orcs continues to grow.
+Broken Hopes, 1 (Magtheridon Raid-8U)
+Ability
+Ongoing: Destroy Broken Hopes >>> Destroy target ability or equipment.
+Flavor: "And I just sharpened it, too." — Fillet
+Brush Aside, 3 (Magtheridon Raid-9U)
+Instant Ability
+Interrupt target ability, ally, or equipment card. Magtheridon deals 1 melee damage to its controller's hero for each Blood in play.
+Cleave Apart, 2 (Magtheridon Raid-10U)
+Instant Ability
+Destroy an ability, ready ally, and equipment controlled by target raiding player.
+Deadly Sweep, 3 (Magtheridon Raid-11U)
+Ability
+For each raiding player, destroy up to one target ability, ally, or equipment he controls.
+Demonic Fury, 2 (Magtheridon Raid-12U)
+Ability
+Demonic Fury enters play exhausted. <p> Ongoing: [Activate] >>> You pay (2) less to play your next card this turn.
+Fel Ruination, 2 (Magtheridon Raid-13U)
+Ability
+Play only if seven or more Bloods are in play. <p> Raiding players destroy an ability, ally, or equipment they control for each Blood in play.
+Flavor: "Away, you mindless parasites!" — Magtheridon
+Fiery Pits, 2 (Magtheridon Raid-14U)
+Ability
+Raiding players put 15 damage divided as they choose on any number of heroes and/or allies in their parties, putting no more than fatal damage on each character.
+Flavor: "Do not let the fiery pits consume you." — Mazar
+Magtheridon's Rage, X (Magtheridon Raid-15U)
+Ability
+Target an ally. You may target an additional ally for each Blood in play. Magtheridon deals X melee damage to each of those allies.
+Flavor: He conquered a world of orcs. Why did you think you would be a challenge?
+Mind Exhaustion, 1 (Magtheridon Raid-16U)
+Ability
+Attach to target hero or ally, and Magtheridon deals 4 fire damage to it. <p> Ongoing: Attached character can't exhaust to attach a Cube.
+Flavor: "Can't . . . focus . . . on . . . the . . . cube."
+One Fell Swoop, 6 (Magtheridon Raid-17U)
+Ability
+Play only if fifteen or more Bloods are in play. <p> As an additional cost to play, exhaust Magtheridon. <p> One Fell Swoop can't be interrupted. <p> Magtheridon deals 30 melee damage to each opposing hero and ally.
+Path of Ruin, 4 (Magtheridon Raid-18U)
+Ability
+Choose a number. Destroy all opposing abilities, allies, and equipment with cost equal to that number.
+Power Returns, 4 (Magtheridon Raid-19U)
+Instant Ability
+Draw a card for each Blood in play. <p> Destroy a Blood >>> Put Power Returns into your hand. Use only if Power Returns is in your graveyard.
+Flavor: "My blood will be the end of you!" — Magtheridon
+Rampant Destruction, 3 (Magtheridon Raid-20U)
+Ability
+Destroy an opposing ability or equipment for each Blood in play. <p> When an opposing card or effect causes you to discard Rampant Destruction, you may put it from your graveyard into your hand.
+Redouble Effort, 3 (Magtheridon Raid-21U)
+Ability
+Ongoing: [Activate] >>> Ready Magtheridon. He can't attack the same hero more than once this turn.
+Flavor: "How could anything so big move so fast?" — Mazar
+Sadistic Choice, 1 (Magtheridon Raid-22U)
+Instant Ability
+Reveal the top two cards of your deck. Target raiding player chooses whether you put them into your hand or graveyard. If he chooses the graveyard, draw two cards.
+Flavor: "Never has there been a better definition of trying to choose between the lesser of two evils." — Moala Stonebinder
+Sow Destruction, 1 (Magtheridon Raid-23U)
+Ability
+Sow Destruction enters play with a curse counter for each Blood in play. <p> Ongoing: At the start of your turn, put a curse counter on Sow Destruction, and then Magtheridon deals fire damage equal to the number of curse counters to the opposing hero with the least damage. You settle ties.
+Spirit Wrench, 3 (Magtheridon Raid-24U)
+Ability
+Play only if seven or more Bloods are in play. <p> Remove all damage from target opposing hero and put it on a second target hero.
+Flavor: "That's not the kind of healing I was hoping for." — Fillet
+Squish Together, 1 (Magtheridon Raid-25U)
+Ability
+Exhaust two target opposing allies. Each deals melee damage equal to its ATK to the other ally.
+Flavor: "Watch out for falling allies!" — Ozzati
+Swath of Destruction, 2 (Magtheridon Raid-26U)
+Ability
+Play only if one or more Bloods are in play. <p> Destroy target opposing ally, and its controller chooses a second raiding player. That player destroys one of his resources and chooses a third raiding player. That player discards a card.
+Terrifying Presence, 2 (Magtheridon Raid-27U)
+Ability
+Ongoing: Opposing allies enter play exhausted. <p> [Activate] >>> Exhaust target ally.
+Flavor: The roar frightens away many before they even see what they're up against.
+Toss About, 2 (Magtheridon Raid-28U)
+Instant Ability
+Play only if one or more Bloods are in play. <p> Each raiding player rolls a die. If one or more players roll odd, Magtheridon deals 1 melee damage to each of those players' heroes, and then all raiding players roll again.
+Flavor: When the walls begin to shake, so will your confidence.
+Trample Underfoot, 2 (Magtheridon Raid-29U)
+Ability
+Magtheridon deals 2 melee damage to target hero or ally. <p> Ongoing: When Magtheridon becomes exhausted, he deals 2 melee damage to target hero or ally.
+Flavor: "Wretched, meddling insects!" — Magtheridon
+Violent Reflex, 1 (Magtheridon Raid-30U)
+Ability
+Ongoing: When Magtheridon is dealt damage, he deals 1 melee damage to the source of that damage.
+Whiplash, 1 (Magtheridon Raid-31U)
+Instant Ability
+Exhaust an opposing ally for each card above seven in your hand. <p> If Magtheridon is Unleashed, gain a Blood.
+Flavor: There is no safe haven from Magtheridon's rage.
+Will of the Legion, 2 (Magtheridon Raid-32U)
+Instant Ability
+Interrupt target ability, ally, or equipment card. <p> If Magtheridon is Unleashed, gain a Blood.
+Flavor: "Vermin! Leeches! Take my blood and choke on it!" — Magtheridon
+Abyssal (Magtheridon Raid-33U)
+Ally Token—Abyssal, 6 [Fire] / 6 Health
+Flavor: A more advanced construct than the infernal, abyssals have rougher and more jagged edges on their shells.
+Summoner Channeler (Magtheridon Raid-34C) [Text: wowcards.info]
+Ally—Warlock, Channeler 1, 0 [Shadow] / 4 Health
+Summoner Channeler can attack only heroes and has +X ATK while attacking, where X is 1 plus the number of Warlocks that have left your party. <p> (3), [Activate] >>> Put an Abyssal ally token with 6 ATK / 6 health into play. Use only on your turn.
+Summoner Channeler (Magtheridon Raid-35C)
+Ally—Warlock, Channeler 2, 0 [Shadow] / 4 Health
+Summoner Channeler can attack only heroes and has +X ATK while attacking, where X is 1 plus the number of Warlocks that have left your party. <p> (3), [Activate] >>> Put an Abyssal ally token with 6 ATK / 6 health into play. Use only on your turn.
+Dark Mending Channeler (Magtheridon Raid-36C)
+Ally—Warlock, Channeler 3, 0 [Shadow] / 4 Health
+Dark Mending Channeler can attack only heroes and has +X ATK while attacking, where X is 1 plus the number of Warlocks that have left your party. <p> [Activate] >>> Dark Mending Channeler heals all damage from target friendly ally. Use only on your turn.
+Shadow Channeler (Magtheridon Raid-37C) [Text: wowcards.info]
+Ally—Warlock, Channeler 4, 0 [Shadow] / 4 Health
+Shadow Channeler can attack only heroes and has +X ATK while attacking, where X is 1 plus the number of Warlocks that have left your party. <p> (3), [Activate] >>> Shadow Channeler deals 1 shadow damage to each hero and ally in target raiding player's party. Use only on your turn.
+Shadow Channeler (Magtheridon Raid-38C)
+Ally—Warlock, Channeler 5, 0 [Shadow] / 4 Health
+Shadow Channeler can attack only heroes and has +X ATK while attacking, where X is 1 plus the number of Warlocks that have left your party. <p> (3), [Activate] >>> Shadow Channeler deals 1 shadow damage to each hero and ally in target raiding player's party. Use only on your turn.
+Pit Lord's Armor, 2 (Magtheridon Raid-39U)
+Armor—Plate, Chest (1), 5 DEF
+Play only if Magtheridon is Unleashed. <p> Destroy a Blood >>> This turn, Magtheridon can't be targeted by raiding players, and your cards can't be interrupted.
+Pit Lord's Glaive, 4 (Magtheridon Raid-40U)
+Two-Handed Weapon—Polearm, Melee (1), 4 [Melee], 0 Strike
+Play only if Magtheridon is Unleashed. <p> When Magtheridon deals combat damage to a hero or ally, he also deals that much melee damage to a second target hero or ally.
+Magtheridon's Blood (Magtheridon Raid-41U)
+Blood (Vollbildkarte; keine Typzeile und kein Regeltext aufgedruckt)
+Manticron Cube (Magtheridon Raid-42U)
+Cube
+Exhaust a hero or ally in your party >>> Attach this Cube to that character while that character remains exhausted. Only a raiding player can use this power, and only on his turn.
+Magtheridon's Lair (Magtheridon Raid-43U)
+Lair, Cooldown
+When Magtheridon's Lair flips to this side, put 2 damage on each hero and ally with an attached Cube, then detach all Cubes. <p> At the end of your turn, flip Magtheridon's Lair.
+Rückseite (Nova): At the start of your turn, if one or more Cubes are unattached, Magtheridon deals 10 fire damage to each opposing hero and ally. <p> At the end of your turn, flip Magtheridon's Lair.

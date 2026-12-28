@@ -67,7 +67,7 @@ function raidSeatCheck(raidId, seats) {
     let err = null;
     if (used.length < R.minRaiders) err = tr`Mindestens ${R.minRaiders} Raider.`;
     else if (used.length > R.maxRaiders) err = tr`Höchstens ${R.maxRaiders} Raider.`;
-    else err = raidCheckParty(decks.filter(Boolean).map(d => d.hero));
+    else err = raidCheckParty(decks.filter(Boolean).map(d => d.hero), raidId);
     return { used, decks, err };
 }
 // Zufalls-Decks: eigene und Turnier-Decks der Fraktion (R100.1), sonst Zufallsdecks eines Helden dieser Fraktion

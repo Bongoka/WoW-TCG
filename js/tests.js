@@ -4545,6 +4545,114 @@ function runRuleTests() {
         q(s, { op: 'call', k: 'E:inspire', a: { pid: 1, done: [] } }); process(s); autoResolve(s);
         assert(!mine.exhausted && !mate.exhausted && boss.exhausted, `Inspire: eigener ${!mine.exhausted}, Mitspieler ${!mate.exhausted}, Boss ${!boss.exhausted}`);
     });
+    // Magtheridon's Lair: Raid mit n Raidern (Fraktion egal), nach raidBegin (Raider 1 am Zug)
+    const magRaid = (n = 2) => {
+        const ds = ['alliance_hunter', 'horde_warrior', 'alliance_priest'].map(deck).slice(0, n);
+        const s = newRaidState('mag', ds); s.real = false; raidBegin(s); autoResolve(s); return s;
+    };
+    test(402, "Magtheridon's Lair: Aufbau (R400.2: Chained + 5 Channeler), Chained unangreifbar/ohne Schaden, Channeler werden entfernt statt zerstört (R402.1a), letzter Channeler entfesselt (Blood, 5 Cubes, Lair Cooldown), Boss-Zug legt Blood als Ressource, Cubes und Blast Nova (R402.3/R402.4), Fraktion egal", () => {
+        assert(raidCheckParty([deck('alliance_hunter').hero, deck('horde_warrior').hero], 'mag') === null && raidCheckParty([deck('alliance_hunter').hero, deck('horde_warrior').hero], 'onyxia'), 'Fraktionsprüfung: Magtheridon gemischt verboten oder Onyxia gemischt erlaubt');
+        const s = magRaid(2), B = s.raid.boss, b = P(s, B), r = P(s, 1);
+        assert(b.hero.id === 18201 && b.allies.filter(a => MAG_CHANNELERS.includes(a.id)).length === 5 && s.activePlayer !== B, 'Aufbau falsch');
+        assert(untargetableBy(s, b.hero, 1) && CANT_ATTACK.some(f => f(s, b.hero)), 'Chained Magtheridon Ziel oder kann angreifen');
+        dealDamage(s, { src: r.hero.uid, tgt: b.hero.uid, amt: 5, dt: 'Fire', ability: true }); process(s); autoResolve(s);
+        assert(!b.hero.damage, 'Chained Magtheridon nimmt Schaden');
+        const ch = b.allies.find(a => a.id === 18237); destroy(s, ch); process(s); autoResolve(s);
+        assert(b.removed.some(c => c.uid === ch.uid) && !b.graveyard.some(c => c.uid === ch.uid) && s.raid.wlLeft[B] === 1, 'Channeler nicht entfernt / Warlock nicht gezählt');
+        const ch2 = b.allies.find(a => a.id === 18238);
+        assert(atkOf(s, ch2, { attacking: true }) === 2, 'Channeler-ATK beim Angriff nicht 1 + Warlocks: ' + atkOf(s, ch2, { attacking: true }));
+        [...b.allies].filter(a => MAG_CHANNELERS.includes(a.id)).forEach(a => destroy(s, a)); process(s); autoResolve(s);
+        assert(b.hero.id === 18202 && s.raid.blood === 1 && s.raid.cubes.length === 5 && s.raid.lair === 'cooldown' && !b.hero.damage, 'Entfesseln falsch: ' + b.hero.name);
+        // Cube anhängen (Kraft jedes Raider-Charakters), Bereitmachen löst ihn
+        s.activePlayer = 1; const pw = getPower(s, r.hero, 'magCube');
+        assert(pw && !canUsePower(s, 1, r.hero, pw), 'Cube-Kraft fehlt');
+        startPower(s, r, { srcUid: r.hero.uid, key: 'magCube' }); process(s); autoResolve(s);
+        assert(r.hero.exhausted && s.raid.cubes.includes(r.hero.uid), 'Cube nicht angehängt');
+        // Nova mit freien Cubes: 10 Feuerschaden an jedem Raider-Charakter, Flip auf Cooldown: 2 Schaden auf Cube-Träger
+        s.raid.lair = 'nova'; const r2 = P(s, s.pids.find(i => i !== B && i !== 1)), d2 = r2.hero.damage || 0;
+        q(s, { op: 'call', k: 'E:magNova', a: {} }); process(s); autoResolve(s);
+        assert(r2.hero.damage === d2 + 10, 'Blast Nova trifft nicht: ' + r2.hero.damage);
+        const d1 = r.hero.damage; q(s, { op: 'call', k: 'E:magLairFlip', a: {} }); process(s); autoResolve(s);
+        assert(s.raid.lair === 'cooldown' && r.hero.damage === d1 + 2 && s.raid.cubes.every(u => !u), 'Cooldown-Flip falsch');
+        // Boss-Zug: Blood als Ressource + ein Blood ins Spiel, zwei Karten ziehen
+        const res0 = b.resources.length, bl0 = s.raid.blood;
+        TURN_START_RULE.forEach(f => f(s, b)); process(s); autoResolve(s);
+        assert(b.resources.length === res0 + 1 && b.resources[b.resources.length - 1].card.id === 18241 && s.raid.blood === bl0 + 1, 'Ready-Step: Blood fehlt');
+        assert(DRAW_STEP_N.reduce((n, f) => f(s, b, n), 1) === 2, 'Unleashed zieht nicht 2');
+        assert(atkOf(s, b.hero, { attacking: true }) === atkOf(s, b.hero) + s.raid.blood, 'ATK je Blood beim Angriff fehlt');
+    });
+    test(403, "Magtheridon's Lair: Chained wird mit der fünften Ressource entfesselt (R402.1), zehntes Blood dreht Unleashed um (+2 ATK je Blood)", () => {
+        const s = magRaid(2), B = s.raid.boss, b = P(s, B);
+        for (let i = 0; i < 5; i++) { TURN_START_RULE.forEach(f => f(s, b)); process(s); autoResolve(s); }
+        assert(b.hero.id === 18202 && s.raid.resPlaced === 5 && b.allies.filter(a => MAG_CHANNELERS.includes(a.id)).length === 5, 'Fünfte Ressource entfesselt nicht');
+        const a0 = atkOf(s, b.hero);
+        magGainBlood(s, 10 - s.raid.blood); process(s); autoResolve(s);
+        assert(b.hero.flipped && atkOf(s, b.hero, { attacking: true }) === a0 + 20, 'Zehntes Blood: kein Flip/+2 je Blood: ' + atkOf(s, b.hero, { attacking: true }));
+    });
+    test(404, "Magtheridon's Lair, KI der Raider: Nova mit freien Cubes → zuerst Cube anhängen (lieber Ally ohne Nutzen als Held, sonst Held); kann Magtheridon in diesem Zug besiegt werden, kein Cube", () => {
+        const s = magRaid(2), B = s.raid.boss, b = P(s, B), r = P(s, 1);
+        [...b.allies].forEach(a => destroy(s, a)); process(s); autoResolve(s);
+        s.raid.lair = 'nova'; s.activePlayer = 1; s.phase = 'main'; r.allies = []; r.hand = [];
+        let d = aiScripted(s, 1);
+        assert(d && d.action.key === 'magCube' && d.action.srcUid === r.hero.uid, 'Nur der Held: Held hängt Cube nicht an');
+        const vid = Object.values(CARDS).find(c => c.type === 'Ally' && (c.set || 1) === 1 && !c.unique && !(FX[c.id] || {}).powers && !(FX[c.id] || {}).on && c.atk === 0 && c.hp >= 1);
+        const al = put(s, 1, vid.id, { joinedTurn: 0 });
+        d = aiScripted(s, 1);
+        assert(d && d.action.key === 'magCube' && d.action.srcUid === al.uid, 'Ally ohne Nutzen hält den Cube nicht: ' + (d && nameOf(s, d.action.srcUid)));
+        // Magtheridon mit 1 Leben übrig: der Angriff geht vor
+        const att = put(s, 1, Object.values(CARDS).find(c => c.type === 'Ally' && (c.set || 1) === 1 && !c.unique && c.atk >= 2 && !(FX[c.id] || {}).on && !c.protector).id, { joinedTurn: 0 });
+        att.joinedTurn = 0; b.hero.damage = hpOf(s, b.hero) - 1;
+        assert(aiScripted(s, 1) === undefined, 'Lethal möglich, trotzdem Cube');
+    });
+    test(405, "Raid Rules R101.3b: The Cruel Hand of Timmy zerstört keine Boss-Ressource; Brain Hacker lässt den Boss Rampant Destruction abwerfen → zurück auf die Hand (gegnerische Wirkung)", () => {
+        const s = magRaid(2), B = s.raid.boss, b = P(s, B), r = P(s, 1);
+        for (let i = 0; i < 3; i++) b.resources.push({ card: makeCardInst(MAG.BLOOD, false, B), faceUp: false, exhausted: false });
+        s.activePlayer = 1; s.resolvingPl = null; const r0 = b.resources.length;
+        trig(s, { k: 'destroyOwnResource', a: { pid: B, by: 1 } }); process(s); autoResolve(s);
+        assert(b.resources.length === r0, 'Timmy: Boss-Ressource zerstört');
+        const rr = r.resources.length; r.resources.push({ card: makeCardInst(MAG.BLOOD, false, 1), faceUp: false, exhausted: false });
+        trig(s, { k: 'destroyOwnResource', a: { pid: 1, by: B } }); process(s); autoResolve(s);
+        assert(r.resources.length === rr, 'Timmy gegen Raider: Raider-Ressource nicht zerstört (kein Schutz)');
+        b.hand = [makeCardInst(18220, false, B)]; s.resolvingPl = null;
+        trig(s, { k: 'discard', a: { pid: B, n: 1, by: 1 } }); process(s); autoResolve(s);
+        assert(b.hand.some(c => c.id === 18220), 'Rampant Destruction nicht zurück auf der Hand');
+        b.hand = [makeCardInst(18220, false, B)];
+        q(s, { op: 'call', k: 'E:discard', a: { pid: B, n: 1, src: 'Handlimit' } }); process(s); autoResolve(s);
+        assert(!b.hand.length && b.graveyard.some(c => c.id === 18220), 'Rampant Destruction kommt nach eigenem Abwurf zurück');
+    });
+    test(406, "Toss About: je ungeradem Wurf sofort 1 Nahkampfschaden am Helden dieses Spielers, dann neuer Wurf; ein gefallener Raider würfelt nicht mehr; Ende, wenn alle gerade würfeln", () => {
+        const s = magRaid(2), B = s.raid.boss, rs = foePids(s, B), r1 = P(s, rs[0]), r2 = P(s, rs[1]);
+        assert(rs.length === 2, 'Zwei Raider erwartet: ' + rs);
+        s.real = false; const rnd = Math.random;
+        // Würfe: Wurf 1 ungerade/ungerade, Wurf 2 ungerade/gerade (Raider 1 fällt), Wurf 3 nur noch Raider 2: gerade → Ende
+        const seq = [0.0, 0.0, 0.0, 0.2, 0.2, 0.0, 0.0]; let k = 0;
+        Math.random = () => seq[k++] !== undefined ? seq[k - 1] : 0.2;
+        const roll0 = EK.magTossRoll, rolled = [];
+        EK.magTossRoll = (st, a) => { if (!st.gameOver) rolled.push(foePids(st, a.pl).length); return roll0(st, a); };
+        try {
+            r1.hero.damage = hpOf(s, r1.hero) - 2; r2.hero.damage = 0;
+            q(s, { op: 'call', k: 'E:magTossRoll', a: { pl: B, round: 1 } }); process(s); autoResolve(s);
+        } finally { Math.random = rnd; EK.magTossRoll = roll0; }
+        assert(r1.out, 'Raider 1 mit tödlichem Schaden nicht ausgeschieden');
+        assert(r2.hero.damage === 1, 'Raider 2: falscher Schaden ' + r2.hero.damage);
+        assert(rolled.join() === '2,2,1', 'Würfe (Anzahl würfelnder Raider je Wurf) falsch: ' + rolled.join());
+    });
+    test(407, "Fiery Pits, KI der Raider: erst Helden mit dem meisten Restleben (jeder behält mind. 11), dann Allies, Rest auf die Helden", () => {
+        const run = (rooms, allyHp) => {
+            const s = magRaid(2), B = s.raid.boss, rs = foePids(s, B), hs = rs.map(i => P(s, i).hero);
+            rs.forEach(i => { P(s, i).allies = []; });
+            hs.forEach((h, j) => { h.damage = hpOf(s, h) - rooms[j]; });
+            const vid = Object.values(CARDS).find(c => c.type === 'Ally' && (c.set || 1) === 1 && !c.unique && !(FX[c.id] || {}).on && c.hp === allyHp);
+            const al = put(s, rs[0], vid.id);
+            q(s, { op: 'call', k: 'E:magPits', a: { left: 15, done: [] } }); process(s); autoResolve(s);
+            const l = locate(s, al.uid);
+            return { h: hs.map(h => hpOf(s, h) - h.damage), ally: l && isInPlayZone(l.zone) && (al.damage || 0) };
+        };
+        let r = run([20, 18], 3);
+        assert(r.h.join() === '11,12' && r.ally === 0, 'Helden mit viel Leben: ' + JSON.stringify(r));
+        r = run([12, 12], 3);
+        assert(r.ally === false && r.h[0] + r.h[1] === 12 && Math.abs(r.h[0] - r.h[1]) <= 1, 'Wenig Leben: Ally zuerst, Rest gleichmäßig: ' + JSON.stringify(r));
+    });
     // Molten Core: Raid mit n Raidern, nach raidBegin (Raider 1 am Zug)
     const mcRaid = (n = 2) => {
         const ds = ['alliance_hunter', 'alliance_mage', 'alliance_priest'].map(deck).slice(0, n);

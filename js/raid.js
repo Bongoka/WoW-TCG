@@ -42,8 +42,10 @@ function newRaidState(raidId, raiders, me = 0, opts = {}) {
     return s;
 }
 // R100.1: "If a raiding player has an Alliance hero, then no raiding player can have a Horde hero, and vice versa."
-function raidCheckParty(heroIds) {
-    const f = new Set(heroIds.map(h => (CARDS[h] || {}).faction).filter(x => x === 'Alliance' || x === 'Horde'));
+// anyFaction (Magtheridon's Lair, laut Nutzer): Fraktion egal
+function raidCheckParty(heroIds, raidId) {
+    if (raidId && RAIDS[raidId] && RAIDS[raidId].anyFaction) return null;
+    const f =new Set(heroIds.map(h => (CARDS[h] || {}).faction).filter(x => x === 'Alliance' || x === 'Horde'));
     return f.size <= 1 ? null : tr('Alle Raider müssen zur selben Fraktion gehören (Allianz oder Horde).');
 }
 

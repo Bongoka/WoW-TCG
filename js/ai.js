@@ -294,6 +294,8 @@ function evaluateStateNow(s, pid) {
         const wa = aiOld(pid, 'teamhelp') ? AI_TEAM_W : AI_TEAM_ALLY;
         alliesOf(t).forEach(a => { if (!doomed.has(a.uid)) score += wa * allyVal(a, true); });
     }
+    // Raid-eigene Lagebewertung (Magtheridon: offene Manticron Cubes vor der Blast Nova)
+    if (s.raid && typeof raidDef === 'function' && raidDef(s) && raidDef(s).aiEval) score += raidDef(s).aiEval(s, pid);
     return score;
 }
 // Fokusziel des Raid-Bosses: der Raider, der am leichtesten und lohnendsten auszuschalten ist – wenig Leben (inkl. Rüstung nicht,

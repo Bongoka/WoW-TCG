@@ -3114,8 +3114,9 @@ EV.damaged = (s, d) => {
             for (const wu of (d.weapons && d.weapons.length ? d.weapons : [d.weapon])) {   // Dual Wield: jede beteiligte Waffe
             const w = findCharacter(s, wu);
             if (w) {
-                if (w.id === 316 && t.type === 'Hero') trig(s, { k: 'discard', a: { pid: d.tpid, n: 1 } });          // Brain Hacker
-                if (w.id === 317 && t.type === 'Hero') trig(s, { k: 'destroyOwnResource', a: { pid: d.tpid } });   // Cruel Hand of Timmy
+                // by: Spieler, dessen Waffe auslöst – Raid Rules R101.3b / Rampant Destruction erkennen daran die gegnerische Wirkung
+                if (w.id === 316 && t.type === 'Hero') trig(s, { k: 'discard', a: { pid: d.tpid, n: 1, by: sp.id } });          // Brain Hacker
+                if (w.id === 317 && t.type === 'Hero') trig(s, { k: 'destroyOwnResource', a: { pid: d.tpid, by: sp.id } });   // Cruel Hand of Timmy
                 if (w.id === 334 && t.type === 'Hero') trig(s, { k: 'shatterer', a: { pid: d.tpid } });            // The Shatterer
                 if (w.id === 318) { w.counters = w.counters || {}; w.counters.strength = (w.counters.strength || 0) + 1; } // Destiny
                 if (w.id === 321) trig(s, { k: 'aoeFire', a: { srcUid: src.uid, pid: sp.id, amt: 1 } });           // Flame Wrath
@@ -3182,7 +3183,7 @@ const DISCARD_BLOCK = [];   // (s, pid) => true: Spieler kann keine Karten abwer
 EK.discard = (s, a) => {
     if (DISCARD_SWAP.some(f => f(s, a))) return;                                           // Dungeon: statt abzuwerfen die obersten Karten auf den Friedhof
     const p = getPlayer(s, a.pid);
-    for (let i = 0; i < a.n; i++) q(s, { op: 'call', k: 'E:discardOne', a: { pid: a.pid, src: a.src } });
+    for (let i = 0; i < a.n; i++) q(s, { op: 'call', k: 'E:discardOne', a: { pid: a.pid, src: a.src, by: a.by } });
 };
 EK.discardOne = (s, a) => {
     const p = getPlayer(s, a.pid); if (!p.hand.length || auraAny(s, 'noDiscard', a.pid) || DISCARD_BLOCK.some(f => f(s, a.pid))) return;   // Magistrix Fyalenn (Set 6); Raid: Ragnaros (untergetaucht)
@@ -3190,9 +3191,9 @@ EK.discardOne = (s, a) => {
     const by = a.by || s._logPid; if (a.src !== 'Handlimit' && by && by !== a.pid && auraAny(s, 'randomDiscard', by)) { EK.discardDo(s, {}, p.hand[Math.floor(Math.random() * p.hand.length)].uid); return; }
     // Roguelike-Flüche: beim Abwerfen auf die maximale Handgröße (CR 415.4b) nicht wählbar
     const pool = a.src === 'Handlimit' ? p.hand.filter(c => !c.noHandDiscard) : p.hand; if (!pool.length) return;
-    ask(s, { pid: p.id, prompt: tr`${a.src ? a.src + ': ' : ''}Wirf eine Karte ab`, src: a.src || 'Abwerfen', opts: pool.map(c => ({ label: c.name, v: c.uid, ai: -cardHandValue(s, p, c) })), k: 'E:discardDo', a: {} });
+    ask(s, { pid: p.id, prompt: tr`${a.src ? a.src + ': ' : ''}Wirf eine Karte ab`, src: a.src || 'Abwerfen', opts: pool.map(c => ({ label: c.name, v: c.uid, ai: -cardHandValue(s, p, c) })), k: 'E:discardDo', a: { by: a.by } });
 };
-EK.discardDo = (s, a, uid) => { const l = locate(s, uid); if (!l || l.zone !== 'hand' || auraAny(s, 'noDiscard', l.pid)) return; const p = getPlayer(s, l.pid); p.hand.splice(p.hand.indexOf(l.c), 1); p.graveyard.push(l.c); L(s, tr`🗑 ${l.c.name} abgeworfen`, '', p.id); evt(s, 'discarded', { pid: p.id, uid }); evt(s, 'cardDiscarded', { pid: p.id, uid, id: l.c.id }); evt(s, 'handLeft', { pid: p.id, uid }); };
+EK.discardDo = (s, a, uid) => { const l = locate(s, uid); if (!l || l.zone !== 'hand' || auraAny(s, 'noDiscard', l.pid)) return; const p = getPlayer(s, l.pid); p.hand.splice(p.hand.indexOf(l.c), 1); p.graveyard.push(l.c); L(s, tr`🗑 ${l.c.name} abgeworfen`, '', p.id); evt(s, 'discarded', { pid: p.id, uid, by: a && a.by }); evt(s, 'cardDiscarded', { pid: p.id, uid, id: l.c.id }); evt(s, 'handLeft', { pid: p.id, uid }); };
 // Ganze Hand abwerfen (Darkness, Retainer Athan, Babagahnoosh …): jede Karte einzeln mit denselben Ereignissen wie
 // E:discardDo – sonst lösen "When … discards a card" (Orlund u. a.) nicht aus. Ergebnis: Anzahl der abgeworfenen Karten.
 function discardHand(s, p) {
@@ -3204,9 +3205,12 @@ function discardHand(s, p) {
 }
 EK.destroyOwnResource = (s, a) => {
     const p = getPlayer(s, a.pid); if (!p.resources.length) return;
-    ask(s, { pid: p.id, prompt: tr('Zerstöre eine eigene Ressource'), src: tr('The Cruel Hand of Timmy'), opts: p.resources.map((r, i) => ({ label: r.faceUp ? r.card.name + ' (Quest)' : tr`Verdeckte Ressource ${i + 1}${r.exhausted ? tr(tr(tr(tr(' (erschöpft)')))) : ''}`, v: r.card.uid, ai: r.exhausted ? 1 : 0 })), k: 'E:destroyResDo', a: {} });
+    const keep = s.resolvingPl; if (a.by) s.resolvingPl = a.by; const prot = RES_PROTECT.some(f => f(s, p.id)); s.resolvingPl = keep;
+    if (prot) return;                                                                      // Raid Rules R101.3b: Boss-Ressourcenreihe geschützt
+    ask(s, { pid: p.id, prompt: tr('Zerstöre eine eigene Ressource'), src: tr('The Cruel Hand of Timmy'), opts: p.resources.map((r, i) => ({ label: r.faceUp ? r.card.name + ' (Quest)' : tr`Verdeckte Ressource ${i + 1}${r.exhausted ? tr(tr(tr(tr(' (erschöpft)')))) : ''}`, v: r.card.uid, ai: r.exhausted ? 1 : 0 })), k: 'E:destroyResDo', a: { by: a.by } });
 };
-EK.destroyResDo = (s, a, uid) => destroyResource(s, uid);
+// a.by: Spieler, dessen Wirkung die Zerstörung verlangt (Waffen-Auslöser laufen ohne Kette, s.resolvingPl ist dann nicht gesetzt) – Raid Rules R101.3b
+EK.destroyResDo = (s, a, uid) => { const keep = s.resolvingPl; if (a && a.by) s.resolvingPl = a.by; try { return destroyResource(s, uid); } finally { s.resolvingPl = keep; } };
 // "Each player destroys a resource/an ally he controls" (CR 802.1): erst wählt der Zugspieler, dann der nächste;
 // danach wird alles gleichzeitig zerstört
 function eachPlayerDestroys(s, kind, src) {

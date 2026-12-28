@@ -8,6 +8,8 @@
 // ============================================================================
 const CHANGELOG = {
     top: [
+        ['2026-12-21', "Neuer Raid: Magtheridon's Lair – befreit Magtheridon aus seinen Ketten und besiegt ihn, bevor sein Blood ihn unaufhaltsam macht. Haltet die Manticron Cubes gegen die Blast Nova! Raider jeder Fraktion dürfen gemeinsam antreten",
+                       "New raid: Magtheridon's Lair – free Magtheridon from his chains and defeat him before his Blood makes him unstoppable. Hold the Manticron Cubes against the Blast Nova! Raiders of any faction may team up"],
         ['2026-12-11', "Neu: HD-Zoom – die große Zoom-Karte in HD (1432 Pixel), als normale Karte oder Extended Art. Einschalten in den Optionen unter Darstellung, mit Vorschau zum Vergleichen",
                        "New: HD zoom – the large zoom card in HD (1432 pixels), as the normal card or extended art. Turn it on in the options under Display, with a preview to compare"],
         ['2026-12-09', "Neuer Spielmodus: Warsong Gulch – erobere die gegnerische Flagge mit einem Ally und halte sie bis zu deinem nächsten Zug. Wer zuerst 3 Siegpunkte hat, gewinnt; fällt dein Held, ist er wieder geheilt, aber deine Siegpunkte sind weg. Beide Battlegrounds stehen jetzt unter Spielen → Bonus",
@@ -98,6 +100,12 @@ const CHANGELOG = {
                        'First version: Heroes of Azeroth against the CPU'],
     ],
     days: [
+        ['2026-12-21', [
+            ["Neuer Raid: Magtheridon's Lair – fünf Channeler halten Magtheridon in Ketten, entfesselt wächst seine Macht mit jedem Blood, und nur die Manticron Cubes schützen vor der Blast Nova. Raider jeder Fraktion dürfen gemeinsam antreten.",
+              "New raid: Magtheridon's Lair – five Channelers hold Magtheridon in chains; unleashed, his power grows with every Blood, and only the Manticron Cubes protect you from the Blast Nova. Raiders of any faction may team up."],
+            ["Raids: The Cruel Hand of Timmy lässt den Boss keine Ressource mehr zerstören (Raid-Regel R101.3b).",
+              "Raids: The Cruel Hand of Timmy no longer makes the Boss destroy a resource (raid rule R101.3b)."],
+        ]],
         ['2026-12-14', [
             ["CPU bei Barak the Shamed: bietet weniger vorhersehbar (ihr Gebot schwankt) und setzt viel Leben auf Barak, wenn sie im nächsten Zug ohnehin verlieren würde.",
               "CPU with Barak the Shamed: bids less predictably (its bid varies) and stakes a lot of health on Barak when it would lose next turn anyway."],
