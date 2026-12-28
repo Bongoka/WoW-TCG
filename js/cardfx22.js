@@ -1150,7 +1150,7 @@ FX[21222] = { aura: { noQuest: (s, src, sp, pid) => isFoePid(s, sp, pid), atk: t
 // "You can complete opposing quests. (You get the rewards.)" – engine.js OPP_QUEST (COMPLETE_QUEST mit qpid)
 OPP_QUEST.push((s, pid) => me(s, pid).allies.some(a => a.id === 21222 && active(s, a) && ctrlOf(s, a) === pid));
 for (let id = 21177; id <= 21222; id++) if (FX[id] && CARD_ISSUES[id]) delete CARD_ISSUES[id];
-CARD_ISSUES[21215] = 'Ozumat: löst nur aus, wenn er beim Spielen einer Karte oder Kraft als Ziel gewählt wird – nicht bei ausgelösten Effekten, die ihr Ziel erst beim Auflösen wählen.';
+// Ozumat: Zielwahl ausgelöster Effekte meldet engine.js noteTargetPick ebenfalls als "targeted" (Nutzer 27.12.2026) – kein CARD_ISSUES mehr
 
 // ---------------------------------------------------------------- Ausrüstung (223–253)
 // Periwinkle Cloak: in deinem Zug (2), [Activate] >>> jeder Spieler wirft eine Karte ab ODER jeder Spieler zieht eine Karte
@@ -1170,7 +1170,7 @@ FX[21225] = { on: { endOfTurn: (s, c, d, pid) => { if (isFoePid(s, pid, d.pid) &
     k: { add: (s, a) => { if (findCharacter(s, a.uid)) yesNo(s, a.pid, tr('Triton Legplates: triton counter hinzufügen?'), 'Triton Legplates', '21225:do', a, true); }, do: (s, a, v) => { const c = v && findCharacter(s, a.uid); if (c) addCounter(s, c, 'triton', 1); } } };
 // Big Cauldron of Battle: zu Zugbeginn zufällig Pain / Mind / Cunning / Power / Time (Time: zwei weitere Male)
 FX[21227] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 21227, k: 'roll', a: { pid, n: 1 } }); } },
-    k: { roll: (s, a) => { const p = me(s, a.pid), h = p.hero; let n = a.n;
+    k: { roll: (s, a) => { const p = me(s, a.pid), h = heroOf(s, a.pid); let n = a.n;
         while (n-- > 0) { const r = ['Pain', 'Mind', 'Cunning', 'Power', 'Time'][Math.floor(Math.random() * 5)]; L(s, tr`Big Cauldron of Battle: ${r}`, '', a.pid);
             if (r === 'Pain') heroDmg(s, a.pid, h.uid, 1, 'Arcane');
             else if (r === 'Mind') drawCards(s, p, 1);
@@ -1237,8 +1237,8 @@ FX[21243] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, 
 // Breathstone-Infused Longbow: Long-Range (Daten); Allies mit Kosten 6 oder mehr kosten (2) weniger
 FX[21244] = { aura: { cost: (s, src, sp, pid, card) => pid === sp && isAllyCard(card) && (CARDS[card.id] || card).cost >= 6 ? -2 : 0 } };
 // Cerith Spire Staff: Schaden deines Helden wird zu Frostschaden; Zugende: 10 Frostschaden an gegnerischen Ziel-Helden, der in diesem Zug 10 oder mehr Frostschaden erhielt
-DMG_PRE.push((s, o) => { const src = o.src && findCharacter(s, o.src); if (!src || src.type !== 'Hero') return; const pid = ctrlOf(s, src);
-    if (me(s, pid).hero.weapons.some(w => w.id === 21245 && active(s, w))) { o.dt = 'Frost'; delete o.dt2; } });
+DMG_PRE.push((s, o) => { const src = o.src && findCharacter(s, o.src); if (!src || (src.type !== 'Hero' && !s.advWear)) return; const pid = ctrlOf(s, src); if (!pid) return;
+    if (me(s, pid).hero.weapons.some(w => w.id === 21245 && wornBy(w, src) && active(s, w))) { o.dt = 'Frost'; delete o.dt2; } });
 const cerith22 = (s, pid) => targetCands(s, pid, { hero: true, side: 'enemy', filter: c => ((s.fdmg22 && s.fdmg22.turn === s.turn && s.fdmg22.uids[c.uid]) || 0) >= 10 });
 FX[21245] = { on: { endOfTurn: (s, c, d, pid) => { if (d.pid === pid && cerith22(s, pid).length) trig(s, { id: 21245, k: 'go', a: { pid } }); } },
     k: { go: (s, a) => mustPick(s, a.pid, tr('Cerith Spire Staff: 10 Frostschaden an gegnerischen Helden'), 'Cerith Spire Staff', cerith22(s, a.pid), '21245:do', a), do: (s, a, v) => { if (v) heroDmg(s, a.pid, v, 10, 'Frost'); } } };
@@ -1248,7 +1248,7 @@ FX[21246] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, 
 // Dirk's Command / Throat Slasher: +2 / +1 ATK, solange dein Held einen beschädigten / erschöpften Helden oder Ally angreift
 const heroAttacking22 = (s, w, pred) => { const pid = ctrlOf(s, w); if (!s.battle || !pid || s.battle.att !== heroOf(s, pid).uid) return false; const d = findCharacter(s, s.battle.def); return !!d && pred(d); };
 FX[21247] = { aura: { watk: (s, src, sp, w) => w.uid === src.uid && heroAttacking22(s, w, d => (d.damage || 0) > 0) ? 2 : 0 } };
-FX[21253] = { aura: { watk: (s, src, sp, w) => w.uid === src.uid && heroAttacking22(s, w, d => !!d.exhausted) ? 1 : 0, kw: (s, src, sp, c, k) => k === 'dualWield' && c.type === 'Hero' && ctrlOf(s, c) === sp } };
+FX[21253] = { aura: { watk: (s, src, sp, w) => w.uid === src.uid && heroAttacking22(s, w, d => !!d.exhausted) ? 1 : 0, kw: (s, src, sp, c, k) => k === 'dualWield' && c.uid === heroOf(s, sp).uid } };
 // Downfall Hammer: beim Zuschlagen darf ein Ziel-Held oder -Ally erschöpft werden
 FX[21248] = { on: { strike: (s, c, d, pid) => { if (d.pid === pid && d.weapon === c.uid) trig(s, { id: 21248, k: 'go', a: { pid } }); } },
     k: { go: (s, a) => mayPick(s, a.pid, tr('Downfall Hammer: Ziel erschöpfen?'), 'Downfall Hammer', targetCands(s, a.pid, { char: true, filter: c => !c.exhausted }), '21248:do', a), do: (s, a, v) => { const t = v && findCharacter(s, v); if (t) exhaust(s, t); } } };

@@ -763,8 +763,10 @@ KW_LOSE.push((s, c, k) => k === 'elusive' && !!c.tm && hasTM(s, c, 'noElusive36'
 // Zhu-Li Moonpaw: "(1) >>> This ally has Long-Range this turn."
 FX[37204] = { powers: [{ key: 'zhu', label: tr('Long-Range diesen Zug'), cost: 1, resolve: (s, it) => { const c = findCharacter(s, it.src); if (c && onField36(s, c.uid)) addTM(c, { k: 'longRange', turn: s.turn }); }, aiSkip: () => true }] };
 // Alpine Foxling: [Hunter]-Held: Assault 1, Ferocity; [Druid]-Held: Mend 1, +1 [Health]
-FX[37205] = { aura: { assault: (s, src, sp, c) => c.uid === src.uid && heroCls36(s, sp) === 'Hunter' ? 1 : 0, kw: (s, src, sp, c, k) => c.uid === src.uid && k === 'ferocity' && heroCls36(s, sp) === 'Hunter',
-    mend: (s, src, sp, c) => c.uid === src.uid && heroCls36(s, sp) === 'Druid' ? 1 : 0, hp: (s, src, sp, c) => c.uid === src.uid && heroCls36(s, sp) === 'Druid' ? 1 : 0 } };
+// hasHeroClass wie die anderen Klassen-Pets: auch Helden mit mehreren Klassen zählen (Nutzer 28.12.2026)
+const foxCls36 = (s, sp, k) => hasHeroClass(heroOf(s, sp), k);
+FX[37205] = { aura: { assault: (s, src, sp, c) => c.uid === src.uid && foxCls36(s, sp, 'Hunter') ? 1 : 0, kw: (s, src, sp, c, k) => c.uid === src.uid && k === 'ferocity' && foxCls36(s, sp, 'Hunter'),
+    mend: (s, src, sp, c) => c.uid === src.uid && foxCls36(s, sp, 'Druid') ? 1 : 0, hp: (s, src, sp, c) => c.uid === src.uid && foxCls36(s, sp, 'Druid') ? 1 : 0 } };
 // Ancient of the Vale: eigene Treants haben Protector; am Ende deines Zuges ein 1/1 Treant
 FX[37206] = { aura: { kw: (s, src, sp, c, k) => k === 'protector' && isAllyLike(c) && ctrlOf(s, c) === sp && hasType(c, 'Treant') },
     on: { endOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 37206, k: 'go', a: { pid } }); } }, k: { go: (s, a) => makeToken(s, 37503, a.pid) } };
@@ -1011,7 +1013,10 @@ FX[37216] = { aura: { kw: (s, src, sp, c, k) => c.uid === src.uid && k === 'fero
     leave: onDestroyed(37216), k: { discard: (s, a) => allPl(s).forEach(p => { if (p.hand.length) q(s, { op: 'call', k: 'E:discard', a: { pid: p.id, n: 1, src: 'Gooey Sha-ling' } }); }),
         died: (s, a) => { if (!heroIs36(s, a.pid, 'Warlock')) return; foePids(s, a.pid).forEach(i => { const p = me(s, i); if (!gyLocked(s, i) && p.graveyard.length) { const n = p.graveyard.length; p.removed.push(...p.graveyard.splice(0)); L(s, tr`Gooey Sha-ling entfernt ${n} Karte(n) aus ${p.hero.name}s Friedhof.`, '', a.pid); } }); } } };
 // Chen's spoken choices are represented by ordinary optional actions.
-FX[37260] = { enter: etbTrig36(37260), powers: [actPow('chen', tr('Brew-Zähler entfernen: Chen aus dem Kampf nehmen'), { act: false, canUse: (s, pid, src) => ((src.counters || {}).brew || 0) > 0 || tr('Kein Brew-Zähler'), selfCost: (s, it, src) => removeCounter(s, src, 'brew', 1),
+// offerInCombat: im Kampf vor dem Kampfschaden dem Menschen immer anbieten – die Bewertung hält "aus dem Kampf nehmen" oft für
+// schlechter, dann ging nach dem Beschützen kein Fenster auf (Nutzer 27.12.2026)
+FX[37260] = { enter: etbTrig36(37260), powers: [actPow('chen', tr('Brew-Zähler entfernen: Chen aus dem Kampf nehmen'), { act: false,
+    offerInCombat: (s, pid, src) => !!s.battle && s.battle.step !== 'done' && inCombat(s, src.uid), canUse: (s, pid, src) => ((src.counters || {}).brew || 0) > 0 || tr('Kein Brew-Zähler'), selfCost: (s, it, src) => removeCounter(s, src, 'brew', 1),
     resolve: (s, it) => { const c = findCharacter(s, it.src); if (c && s.battle && inCombat(s, c.uid)) { removeFromCombat(s, c.uid); readyCard(s, c); } } })],
     on: { endOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 37260, k: 'end', a: { pid, uid: c.uid } }); } },
     k: { go: (s, a) => yesNo(s, a.pid, tr('Chen: mit drei Brew-Zählern ins Spiel kommen?'), 'Brewmaster Chen Stormstout', '37260:brew', a, true),
@@ -1279,8 +1284,13 @@ INDESTR.push((s, c) => c.id === 37137 && !!c.kyr36 && onField36(s, c.kyr36) && a
 QUEST_COST_MODS.push((s, p) => { if (s.activePlayer !== p.id || pes(s, p.id, 'questDone').length) return 0; return alliesOf(p).filter(c => c.id === 37209 && active(s, c)).length; });
 FX[37209] = journey(37209, (s, a) => { me(s, a.pid).heroPay36 = s.turn; });
 onEvt('endOfTurn', (s) => allPl(s).forEach(p => { if (p.heroPay36) delete p.heroPay36; }));
-// Fetid Bloodworm: Death-Knight-Teil (Rogue "trigger target poison" ist nicht definiert → CARD_ISSUES)
-FX[37213] = { aura: { kw: (s, src, sp, c, k) => c.uid === src.uid && (k === 'absorb' || k === 'protector') && hasHeroClass(heroOf(s, sp), 'Death Knight') } };
+// Fetid Bloodworm: [Death Knight] Hero: Absorb, Protector; [Rogue] Hero: Kampfschaden an gegnerischem Helden → ein eigenes Gift (Ziel)
+// auslösen: alle seine ausgelösten Kräfte, als wäre ihr Ereignis eingetreten (CR 703.5, cardfx26.js triggerCard26 – wie Venomous Wounds)
+const ownPoisons36 = (s, pid) => allPl(s).flatMap(p => p.ongoing || []).filter(o => isPoison(o) && ctrlOf(s, o) === pid && active(s, o)).map(o => o.uid);
+FX[37213] = { aura: { kw: (s, src, sp, c, k) => c.uid === src.uid && (k === 'absorb' || k === 'protector') && hasHeroClass(heroOf(s, sp), 'Death Knight') },
+    on: { dmg: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); if (d.src === c.uid && d.combat && d.amt > 0 && t && t.type === 'Hero' && isFoePid(s, pid, d.tpid) && hasHeroClass(heroOf(s, pid), 'Rogue')) trig(s, { id: 37213, k: 'ask', a: { pid } }); } },
+    k: { ask: (s, a) => mustPick(s, a.pid, tr('Fetid Bloodworm: Eigenes Gift auslösen'), 'Fetid Bloodworm', ownPoisons36(s, a.pid), '37213:go', a),
+        go: (s, a, v) => { const o = v && allPl(s).flatMap(p => p.ongoing || []).find(x => x.uid === v); if (o && active(s, o)) triggerCard26(s, o, a.pid); } } };
 // Dojani Taskmaster
 FX[37229] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 37229, k: 'ask', a: { pid, uid: c.uid, order: turnOrderFrom(s, pid), i: 0 } }); } },
     k: { ask: (s, a) => { const who = a.order[a.i]; if (who === undefined) return; const me1 = findCharacter(s, a.uid); if (!me1 || !onField36(s, a.uid)) return;
@@ -1364,7 +1374,6 @@ FX[37033] = { aura: { kw: (s, src, sp, c, k) => k === 'spellshield' && c.type ==
 FX[37153] = {};   // Trickster Momo: Stealth über die Kartendaten
 FX[37225] = {};   // Kil'ruk the Windreaver
 Object.assign(CARD_ISSUES, {
-    37213: 'Teilweise: Death-Knight-Teil (Absorb, Protector) wirkt; Rogue-Teil „trigger target poison you control“ fehlt (Begriff in den Regeln nicht definiert).',
     37033: 'Teilweise: Anhänge haben Spellshield; „Unattached abilities you control are also Treant allies“ fehlt (Fähigkeiten als Allies kann die Engine nicht).',
     37153: 'Teilweise: Stealth wirkt; „Combat damage dealt by this ally counts as combat damage dealt by your hero“ fehlt.',
     37225: "Kil'ruk spielt als normaler Ally: Ersatz beim Zerstören (wird Item mit Amber-Zählern) fehlt.",

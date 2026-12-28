@@ -559,7 +559,7 @@ const eqCount = p => p.hero.weapons.length + p.hero.armors.length;
 onEvt('dmg', (s, d) => { const t = findCharacter(s, d.tgt); if (t && isAllyLike(t)) t.lastAbDmg = d.ability ? { pid: d.spid, turn: s.turn } : null; });
 DMG_PRE.push((s, o) => { const src = o.src && findCharacter(s, o.src); if (o.ability && src && src.type === 'Hero' && src.armors.some(a => a.id === 6204)) o.unprev = true; });
 FX[6204] = { aura: {
-    dmgOut: (s, src, sp, from, t, o) => from && from.type === 'Hero' && ctrlOf(s, from) === sp && o.ability && (o.amt || 0) > 0 ? 1 : 0,
+    dmgOut: (s, src, sp, from, t, o) => from && from.uid === heroOf(s, sp).uid && o.ability && (o.amt || 0) > 0 ? 1 : 0,
     gyReplace: (s, src, sp, c, ownerPid, ctrlPid, fromPlay) => !!fromPlay && isAllyLike(c) && !!c.lastAbDmg && c.lastAbDmg.pid === sp && c.lastAbDmg.turn === s.turn && (c.damage || 0) >= hpOf(s, c) } };
 FX[6205] = { on: { dmg: (s, c, d, pid) => { if (d.ability && d.src === heroOf(s, pid).uid && d.amt > 0) trig(s, { id: 6205, k: 'ask', a: { pid } }); } },
     k: { ask: (s, a) => { if (me(s, a.pid).resources.some(r => r.exhausted)) yesNo(s, a.pid, tr("Ar'tor's Mainstay: Eine Ressource bereit machen?"), "Ar'tor's Mainstay", '6205:do', a, true); },
@@ -584,12 +584,12 @@ FX[6217] = { on: { attacks: (s, c, d, pid) => { if (d.att === heroOf(s, pid).uid
     k: { ask: (s, a) => mayPick(s, a.pid, tr('Wastewalker Shoulderpads: Ziel-Held oder -Ally erschöpfen?'), 'Wastewalker Shoulderpads', targetCands(s, a.pid, { char: true }), 'E:optExhaust', a) } };
 FX[6218] = { powers: [{ key: 'inevitable', label: tr('Zerstören: jede Ausrüstung mit Kosten ≤ X zerstören'), cost: 'X', myTurn: true, selfCost: selfDestroyThen,
     resolve: (s, it) => allPl(s).forEach(p => [...p.hero.weapons, ...p.hero.armors].filter(c => (c.cost || 0) <= (it.x || 0)).forEach(c => destroy(s, c))) }] };
-INSPIRE_EXTRA.push((s, p) => p.hero.armors.filter(a => a.id === 6219).map(() => ({ k: 'AnyOne', src: p.hero.uid })));
+INSPIRE_EXTRA.push((s, p) => p.hero.armors.filter(a => a.id === 6219).map(a => ({ k: 'AnyOne', src: bearerOf(s, p, a).uid })));
 FX[6219] = { engine: true };
-const hasInspire = (s, c) => (FX[c.id] && FX[c.id].inspire) || (c.type === 'Hero' && c.armors.some(a => a.id === 6219));
+const hasInspire = (s, c) => (FX[c.id] && FX[c.id].inspire) || wornN(s, c, 6219) > 0;
 FX[6220] = { aura: { kw: (s, src, sp, c, k) => k === 'protector' && (c.type === 'Hero' || isAllyLike(c)) && ctrlOf(s, c) === sp && !!hasInspire(s, c) } };
 FX[6221] = { aura: { kw: (s, src, sp, c, k) => k === 'stealth' && (c.type === 'Hero' || isAllyLike(c)) && ctrlOf(s, c) === sp && !!sabotageKind(s, c) } };
-SABOTAGE_GRANT.push((s, att) => att.type === 'Hero' && att.armors.some(a => a.id === 6222) ? 'AbilityOrEquipment' : null);
+SABOTAGE_GRANT.push((s, att) => wornN(s, att, 6222) > 0 ? 'AbilityOrEquipment' : null);
 FX[6222] = { on: { sabotages: (s, c, d, pid) => { if (d.att === heroOf(s, pid).uid) trig(s, { id: 6222, k: 'kill', a: { uid: d.tgt } }); } },
     k: { kill: (s, a) => { const c = findCharacter(s, a.uid); if (c && isInPlayZone((locate(s, a.uid) || {}).zone)) destroy(s, c); } } };
 FX[6224] = { aura: { kw: (s, src, sp, c, k) => k === 'longRange' && c.uid === heroOf(s, sp).uid } };
@@ -597,7 +597,7 @@ FX[6225] = { on: { strike: (s, c, d, pid) => { if (d.weapon !== c.uid) return; c
         if (!(s.delayed || []).some(x => x.k === '6225:back' && x.a.uid === c.uid)) (s.delayed = s.delayed || []).push({ at: 'nextEnd', pid, srcId: 6225, srcName: 'Felsteel Whisper Knives', k: '6225:back', a: { uid: c.uid } }); } },
     k: { back: (s, a) => { const c = findCharacter(s, a.uid); if (c && isInPlayZone((locate(s, a.uid) || {}).zone)) leavePlay(s, c, 'hand', { destroyed: false }); } } };
 FX[6226] = { on: { attacks: (s, c, d, pid) => { if (d.att === heroOf(s, pid).uid) trig(s, { id: 6226, k: 'go', a: { pid } }); } }, k: { go: (s, a) => opposingChars(s, a.pid).forEach(c => exhaust(s, c)) } };
-FX[6227] = { aura: { dmgDbl: (s, src, sp, from, t, o) => from && from.type === 'Hero' && ctrlOf(s, from) === sp && t && isDemon8(s, t) ? 1 : 0 } };   // "double that much" (CR 716.1e)
+FX[6227] = { aura: { dmgDbl: (s, src, sp, from, t, o) => from && from.uid === heroOf(s, sp).uid && t && isDemon8(s, t) ? 1 : 0 } };   // "double that much" (CR 716.1e)
 FX[6228] = { entered: (s, c) => { if (oppWentFirst(s, ctrlOf(s, c))) c.counters = { ...(c.counters || {}), atk1: ((c.counters || {}).atk1 || 0) + 3 }; } };
 FX[6230] = { powers: [{ key: 'tirisfal', label: tr('Fähigkeit im Friedhof entfernen: nächster Schlag (1) billiger'),
     canUse: (s, pid) => me(s, pid).graveyard.some(c => c.type === 'Ability') || tr('Keine Fähigkeit im Friedhof'),

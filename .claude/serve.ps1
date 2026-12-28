@@ -22,6 +22,18 @@ while ($l.IsListening) {
                 $sr = [IO.StreamReader]::new($ctx.Request.InputStream, [Text.Encoding]::UTF8); $body = $sr.ReadToEnd(); $sr.Close()
                 [IO.File]::WriteAllText((Join-Path $dir $Matches[1]), $body, [Text.UTF8Encoding]::new($false))
                 $ctx.Response.StatusCode = 204
+            } elseif ($rel -eq '__rldecks') {
+                # Roguelike-Gegnerdecks aus der Debug-Galerie (Nutzer 15.12.2026): JSON → js/rl_enemy_decks.js, dazu neue
+                # Versionsnummer dieser Datei in index.html (Browser-Cache online)
+                $sr = [IO.StreamReader]::new($ctx.Request.InputStream, [Text.Encoding]::UTF8); $body = $sr.ReadToEnd(); $sr.Close()
+                $null = $body | ConvertFrom-Json                                                    # nur gültiges JSON (sonst Fehler → 500)
+                $js = Join-Path $root 'js\rl_enemy_decks.js'
+                $head = ([IO.File]::ReadAllLines($js) | Where-Object { $_ -like '//*' }) -join "`n"
+                [IO.File]::WriteAllText($js, $head + "`nvar RL_ENEMY_DECKS = " + $body + ";`n", [Text.UTF8Encoding]::new($false))
+                $ix = Join-Path $root 'index.html'; $v = Get-Date -Format 'yyyyMMddHHmmss'
+                $html = [IO.File]::ReadAllText($ix) -replace 'src="js/rl_enemy_decks\.js(\?v=[0-9]*)?"', "src=`"js/rl_enemy_decks.js?v=$v`""
+                [IO.File]::WriteAllText($ix, $html, [Text.UTF8Encoding]::new($false))
+                $ctx.Response.StatusCode = 204
             } else { $ctx.Response.StatusCode = 403 }
             continue
         }

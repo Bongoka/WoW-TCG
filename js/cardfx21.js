@@ -358,7 +358,8 @@ delete CARD_ISSUES[20156];
 // Obsidian Enforcer: "... you may destroy target [Horde] or [Alliance] ally."
 FX[20157] = { leave: onDestroyed(20157),
     on: { died: (s, c, d, pid) => { if (d.snap.wasCtrl !== pid) return; if (!isAllyCard(CARDS[d.snap.id])) return; if (!(dkSnapIs21(s, d.snap, 'Black') || dkSnapIs21(s, d.snap, 'Twilight'))) return; if (!active(s, c)) return; trig(s, { id: 20157, k: 'died', a: { pid } }); } },
-    k: { died: (s, a) => mayPick(s, a.pid, tr('Obsidian Enforcer: [Horde]- oder [Alliance]-Ally zerstören?'), 'Obsidian Enforcer', targetCands(s, a.pid, { ally: true, filter: c => facIs(c, 'Horde') || facIs(c, 'Alliance') }), '20157:do', a),
+    // Roguelike: ohne Fraktionsbedingung (rlNoFac, engine.js – Nutzer 27.12.2026)
+    k: { died: (s, a) => mayPick(s, a.pid, rlNoFac(s, 20157) ? tr('Obsidian Enforcer: Ally zerstören?') : tr('Obsidian Enforcer: [Horde]- oder [Alliance]-Ally zerstören?'), 'Obsidian Enforcer', targetCands(s, a.pid, { ally: true, filter: c => rlNoFac(s, 20157) || facIs(c, 'Horde') || facIs(c, 'Alliance') }), '20157:do', a),
          do: (s, a, v) => { const t = v && findCharacter(s, v); if (t) destroy(s, t); } } };
 delete CARD_ISSUES[20157];
 

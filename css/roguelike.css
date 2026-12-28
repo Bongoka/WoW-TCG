@@ -189,9 +189,15 @@
 .rl-artifact-name { font-size: 17px; color: #f3e4b6; margin-bottom: 6px; }
 .rl-artifact-text { font-size: 12.5px; line-height: 1.5; color: #b9ad9c; }
 .rl-artifact-take, .rl-artifact-price { position: absolute; right: 16px; bottom: 13px; font-size: 12px; color: #f3d68a; }
-.rl-artifact-card.rarity-rare { border-color: rgba(124, 58, 237, .45); }
-.rl-artifact-card.rarity-starter { border-color: rgba(201, 168, 76, .45); }
-.rl-artifact-card.rarity-common { border-color: rgba(201, 168, 76, .28); }
+/* Seltenheit der Artefakte (Nutzer 15.12.2026): Name, Ring ums Symbol und Seltenheitswort in der Farbe der Stufe (WoW-Stil) */
+.rq-common { --rq: #b4b4b4; --rq-a: rgba(180, 180, 180, .35); }
+.rq-uncommon { --rq: #3ee04a; --rq-a: rgba(62, 224, 74, .4); }
+.rq-rare { --rq: #3b8eff; --rq-a: rgba(59, 142, 255, .45); }
+.rq-epic { --rq: #b45cf5; --rq-a: rgba(180, 92, 245, .5); }
+.rq-legendary { --rq: #f2c94c; --rq-a: rgba(242, 201, 76, .6); }
+.rl-artifact-card[class*="rq-"] { border-color: var(--rq-a); }
+.rl-artifact-card[class*="rq-"] .rl-artifact-name { color: var(--rq); }
+.rl-artifact-card[class*="rq-"] .rl-artifact-icon { border: 2px solid var(--rq); }
 
 /* ---------------------------------------------------------------- Shop */
 .rl-shop-section { margin-top: 20px; }
@@ -238,6 +244,11 @@
     border: 1px solid rgba(201, 168, 76, .3); background: linear-gradient(170deg, #1c1510 0%, #0a0705 100%);
     box-shadow: 0 30px 80px rgba(0, 0, 0, .8); }
 .rl-overlay-box.narrow { width: min(460px, 94vw); }
+/* Anomalie des Runs nach der Heldenwahl (roguelike.js openAnomalyIntro) */
+.rl-anom-intro { width: min(720px, 96vw); text-align: center; }
+.rl-anom-intro .rl-overlay-head { justify-content: center; }
+.rl-anom-cards { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; margin: 14px 0 18px; }
+.rl-anom-foot { display: flex; justify-content: center; }
 .rl-overlay-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 8px; }
 .rl-overlay-head h2 { margin: 0; color: #f6e7b8; font-size: 24px; }
 .rl-overlay-head h2 small { color: #8d8172; font-size: 13px; font-weight: 400; }
@@ -343,27 +354,14 @@
 .rl-dbg-empty { color: #8d8172; text-align: center; padding: 40px 10px; }
 .rl-dbg-more { display: block; margin: 18px auto 4px; }
 .rl-dbg-content { min-height: 200px; }
-.rl-dbg-up { display: flex; gap: 18px; align-items: flex-start; padding: 14px; margin-bottom: 12px; border-radius: 14px;
-    border: 1px solid rgba(201, 168, 76, .16); background: linear-gradient(90deg, rgba(24, 17, 12, .86), rgba(10, 7, 5, .72)); }
-.rl-dbg-up:hover { border-color: rgba(201, 168, 76, .38); }
-.rl-dbg-cards { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
-.rl-dbg-cardwrap { position: relative; display: flex; flex-direction: column; align-items: center; }
-.rl-dbg-tag { margin-top: 5px; font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: #8d8172; }
-.rl-dbg-tag.up { color: #c4a7f0; }
-.rl-dbg-arrow { color: #c9a84c; font-size: 22px; padding-bottom: 14px; }
-.rl-dbg-meta { flex: 1 1 320px; min-width: 220px; padding-top: 4px; }
-.rl-dbg-upname { color: #f3e4b6; font-size: 18px; }
-.rl-dbg-upname small { color: #8d8172; font-size: 11px; font-weight: 400; margin-left: 6px; }
-.rl-dbg-archbadge { display: inline-block; margin: 7px 0 6px; padding: 3px 9px; border-radius: 999px; font-size: 11px;
-    color: #d8c7ff; background: rgba(124, 58, 237, .16); border: 1px solid rgba(124, 58, 237, .45); }
-.rl-dbg-deltas { color: #e7c463; font-size: 12px; line-height: 1.5; }
-.rl-dbg-desc { color: #bfb3a2; font-size: 12.5px; line-height: 1.5; margin: 8px 0 0; }
-.rl-dbg-basetext { color: #7f7466; font-size: 11.5px; line-height: 1.45; margin: 7px 0 0; border-left: 2px solid rgba(201, 168, 76, .2); padding-left: 8px; }
 .rl-dbg-artgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
 .rl-dbg-art { position: relative; padding: 13px 14px; border-radius: 13px; border: 1px solid rgba(201, 168, 76, .2);
     background: linear-gradient(160deg, rgba(28, 21, 16, .92), rgba(10, 7, 5, .86)); }
-.rl-dbg-art.rarity-rare { border-color: rgba(124, 58, 237, .42); }
-.rl-dbg-art.rarity-legendary { border-color: rgba(240, 190, 80, .6); background: linear-gradient(160deg, rgba(46, 34, 12, .92), rgba(12, 8, 4, .9)); }
+.rl-dbg-art[class*="rq-"] { border-color: var(--rq-a); }
+.rl-dbg-art.rq-legendary { background: linear-gradient(160deg, rgba(46, 34, 12, .92), rgba(12, 8, 4, .9)); }
+.rl-dbg-art[class*="rq-"] .rl-dbg-arthead b { color: var(--rq); }
+.rl-dbg-art[class*="rq-"] .rl-dbg-articon { border: 2px solid var(--rq); }
+.rl-dbg-rq { color: var(--rq); font-weight: 600; }
 .rl-dbg-arthead { display: flex; gap: 10px; align-items: center; }
 .rl-dbg-articon { width: 32px; height: 32px; flex: 0 0 auto; display: flex; align-items: center; justify-content: center; border-radius: 50%; overflow: hidden;
     color: #ffe9a8; background: radial-gradient(circle at 35% 30%, #7c3aed, #2a1550 70%); border: 1px solid rgba(201, 168, 76, .4); }
@@ -373,8 +371,14 @@
 .rl-dbg-artacts { margin: 7px 0 0; color: #c9a84c; font-size: 10.5px; letter-spacing: .03em; }
 .rl-dbg-art p { margin: 7px 0 0; color: #b9ad9c; font-size: 12px; line-height: 1.5; }
 .rl-dbg-artid { position: absolute; right: 12px; bottom: 8px; color: #5e554a; font-size: 9px; }
+/* Ereignisse (Galerie): Wahlmöglichkeiten als Liste, Folgestufen eingerückt */
+.rl-dbg-evhead { color: #e7c463; font: 600 16px/1.2 Georgia, serif; margin: 16px 2px 10px; }
+.rl-dbg-evhead small { color: #8d8172; font-size: 11px; font-weight: 400; margin-left: 6px; }
+.rl-dbg-evch { margin: 8px 0 12px; padding-left: 16px; color: #b9ad9c; font-size: 12px; line-height: 1.45; }
+.rl-dbg-evch li { margin: 4px 0; }
+.rl-dbg-evch b { color: #f3e4b6; }
+.rl-dbg-evstage { margin: 4px 0 0; color: #8d8172; font-style: italic; }
 @media (max-width: 700px) {
-    .rl-dbg-up { flex-direction: column; }
     .rl-dbg-artgrid { grid-template-columns: 1fr; }
 }
 
@@ -401,9 +405,7 @@
     border: 1px solid rgba(201, 168, 76, .55); box-shadow: 0 2px 6px rgba(0, 0, 0, .6); transition: transform .12s; }
 .rl-art-ico img { width: 100%; height: 100%; display: block; }
 .rl-art-ico:hover { transform: translateY(-2px) scale(1.08); }
-.rl-art-ico.rarity-legendary { border-color: #ff9d2e; }
-.rl-art-ico.rarity-rare { border-color: #4f8cff; }
-.rl-art-ico.rarity-starter { border-color: #e7c463; }
+.rl-art-ico[class*="rq-"] { border: 2px solid var(--rq); }
 
 /* ---- Trankplätze (HUD und Kampf) */
 .rl-pots { display: flex; gap: 5px; }
@@ -623,6 +625,8 @@
 .rl-draft-screen.pack .rl-draft-opt { padding: 26px 24px 40px; }
 /* Heldenwahl: 4 Helden in einer Reihe, ohne Karten; Startkarten: ein Angebot mittig (Nutzer 09.12.2026) */
 .rl-draft-screen.hero .rl-draft-options { grid-template-columns: repeat(4, 1fr); align-items: center; }
+.rl-draft-options.n4 { grid-template-columns: repeat(4, 1fr); gap: 28px; }   /* viertes Angebot: Anomalie / Gegenschlag (Nutzer 27.12.2026) */
+@media (max-width: 899px) { .rl-draft-options.n4 { grid-template-columns: 1fr; } }
 .rl-draft-screen.start .rl-draft-options { align-items: center; }
 .rl-draft-screen.start .rl-draft-opt { padding: 26px 24px 40px; }
 .rl-draft-opt.start .rl-draft-row { gap: 0; padding-top: 14px; }

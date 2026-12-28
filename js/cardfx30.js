@@ -83,8 +83,12 @@ FX[29008] = { aura: { assault: (s, src, sp, c) => isAllyLike(c) && ctrlOf(s, c) 
 // Crystalline Brimstone Ring: Eternal; würde dein Held zerstört, darfst du stattdessen den Ring zerstören – Schaden wird aufgedrucktes [Health] minus eigene Ressourcen
 // "may": wird immer genutzt – den Ring zu behalten statt das Spiel zu verlieren ist nie die bessere Wahl
 FX[29009] = fxMix(eternal22('Crystalline Brimstone Ring'), {});
-HERO_SAVE.push((s, p) => { const r = p.hero.armors.find(a => a.id === 29009 && active(s, a) && ctrlOf(s, a) === p.id); if (!r || !destroy(s, r)) return false; if (findCharacter(s, r.uid) && (locate(s, r.uid) || {}).zone !== 'graveyard') return false;
+HERO_SAVE.push((s, p) => { const r = p.hero.armors.find(a => a.id === 29009 && !a.wearer && active(s, a) && ctrlOf(s, a) === p.id); if (!r || !destroy(s, r)) return false; if (findCharacter(s, r.uid) && (locate(s, r.uid) || {}).zone !== 'graveyard') return false;
     const d = CARDS[p.hero.id] || p.hero; p.hero.damage = Math.max(0, (d.hp || 0) - p.resources.length); L(s, tr`Crystalline Brimstone Ring: ${p.hero.name} überlebt mit ${p.hero.damage} Schaden.`, '', p.id); return true; });
+// Abenteuermodus: der Ring an einem Verbündeten rettet dessen Träger
+ALLY_SAVE.push((s, c) => { if (!s.advWear || c.type !== 'Ally') return false; const pid = ctrlOf(s, c), p = pid && me(s, pid), r = p && p.hero.armors.find(a => a.id === 29009 && a.wearer === c.uid && active(s, a)); if (!r || !destroy(s, r)) return false;
+    c.damage = Math.max(0, ((CARDS[c.id] || c).hp || 0) - p.resources.length); L(s, tr`Crystalline Brimstone Ring: ${c.name} überlebt mit ${c.damage} Schaden.`, '', pid); return true; });
+DESTROY_BLOCK.push((s, c) => !!s.advWear && ALLY_SAVE.some(f => f(s, c)));
 // Deflecting Brimstone Band: Schaden eines gegnerischen Helden oder Allys an deinem Helden: 1 verhindern, stone counter; Held Assault 1 je Zähler
 FX[29010] = { aura: { prevent: (s, src, sp, t, from, o, amt) => { if (amt <= 0 || t.uid !== heroOf(s, sp).uid || !from || !isChar(from) || !isFoePid(s, sp, ctrlOf(s, from))) return 0; addCounter(s, src, 'stone', 1); return 1; },
     assault: (s, src, sp, c) => c.uid === heroOf(s, sp).uid ? ((src.counters || {}).stone || 0) : 0 } };

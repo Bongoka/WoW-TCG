@@ -154,15 +154,11 @@
 /* Roguelike-Aufwertung: violetter Rahmen mit Schimmer und der Effekt als eingedrucktes Pergamentfeld im Textkasten */
 .card-visual.rl-up { --bd: #a77bff; box-shadow: 0 0 0 0.5cqw rgba(167, 123, 255, .55), 0 0 4cqw rgba(167, 123, 255, .55), 0 0.8cqw 2.4cqw rgba(0,0,0,.65); }
 .card-visual.rl-up.has-img::after { box-shadow: inset 0 0 0 0.9cqw #a77bff; }
-.card-up-text { position: absolute; left: 8cqw; right: 8cqw; bottom: 15cqw; z-index: 11; pointer-events: none;
+/* Immer an derselben Stelle: unten im Bild, das Feld endet knapp über dem Typbalken und wächst nach oben (Nutzer 27.12.2026) */
+.card-up-text { position: absolute; left: 8cqw; right: 8cqw; bottom: 52cqw; z-index: 11; pointer-events: none;
     padding: 1.4cqw 2.6cqw; border-radius: 1.6cqw; font: 600 3.4cqw/1.18 Georgia, 'Times New Roman', serif; color: #2b1640;
     background: linear-gradient(180deg, rgba(246, 236, 255, .96), rgba(225, 208, 250, .96)); border: 0.5cqw solid #8a5cf0;
     box-shadow: 0 0.6cqw 2cqw rgba(0, 0, 0, .55); max-height: 30cqw; overflow: hidden; }
-/* Karte mit Regeltext: Feld endet knapp über der Typzeile und wächst nach oben ins Bild */
-.card-up-text.over-art { bottom: 67cqw; }
-.card-up-text.in-box { top: 100cqw; bottom: auto; }
-/* Unten zwischen Angriff und Leben – Flavor-Text, Set-Zeile und Artist dürfen verdeckt werden */
-.card-up-text.at-bottom { left: 17cqw; right: 17cqw; bottom: 3cqw; }
 /* Effekttext nur in der Hover-Vergrößerung – auf kleinen Karten (Hand, Spielfeld) unlesbar; dort zeigt nur der Rahmen die Aufwertung.
    Ohne Kartenbild steht die Aufwertung schon in [Klammern] im Ersatztext */
 .card-up-text { display: none; }
@@ -203,6 +199,14 @@
 .loc-cap small { font: 800 7.5cqw/1 Impact, 'Arial Black', sans-serif; color: #f3e3c0; -webkit-text-stroke: 0.3cqw #2a1d0e; margin-left: 0.5cqw; }
 .loc-cap.full span { color: #ffd34d; }
 .card-visual:has(.loc-cap) .cfx-counters { display: none; }
+/* Eigene verdeckte Karte (Hinterhalt): die echte Karte klein unten rechts auf der Fragezeichen-Karte */
+.cfx-fd-mini { position: absolute; right: 4cqw; bottom: 4cqw; width: 45cqw; height: auto; z-index: 4; border-radius: 2.2cqw; box-shadow: 0 0 0 0.7cqw #e8c35a, 0 1cqw 4cqw #000; pointer-events: none; }
+/* Kosten auf verdeckten Karten: deckt das gedruckte „?“ im Kostensymbol ab (Lage je Kartentyp) */
+.cfx-fd-cost { position: absolute; z-index: 3; width: 9.4cqw; height: 9.4cqw; transform: translate(-50%, -50%); border-radius: 50%; display: flex; align-items: center; justify-content: center; pointer-events: none;
+    font: 700 7.6cqw/1 "Belwe Bd BT", "Cooper Black", Georgia, serif; color: #fff; -webkit-text-stroke: 1.4cqw #000; paint-order: stroke fill; }
+.cfx-fd-cost.ally { left: 11%; top: 75.3%; background: radial-gradient(circle, #2b2015 62%, transparent 72%); }
+.cfx-fd-cost.ability { left: 14%; top: 8.7%; background: radial-gradient(circle, #2c1747 62%, transparent 72%); }
+.cfx-fd-cost.equip { left: 13.3%; top: 8%; background: radial-gradient(circle, #2a2d31 62%, transparent 72%); }
 /* Protector: Schild oben mittig auf der Karte (sitzt in .cfx-tilt, dreht beim Erschöpfen mit) */
 .protector-badge { position: absolute; left: 50%; top: -5cqw; width: 22cqw; transform: translateX(-50%); z-index: 6; pointer-events: none;
     filter: drop-shadow(0 0.8cqw 1.6cqw rgba(0,0,0,.85)) drop-shadow(0 0 2.5cqw rgba(150,190,230,.55)); }

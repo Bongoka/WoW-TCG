@@ -36,6 +36,7 @@ function makeCardInst(cardId, forceMask = false, ownerPid) {
     // Death Rattle …); die Aufwertung bleibt in den kopierten Werten und in rlUp (für die Rückkehr ins Deck, deckId).
     if (d.upgradedFrom && CARDS[d.upgradedFrom]) { inst.rlUp = cardId; inst.id = d.upgradedFrom; inst.name = CARDS[d.upgradedFrom].name; }
     if (d.cu) inst.cu = cardId;                                                          // angepasste Karte (customcards.js): Kosten, Werte und Schlüsselwörter der Kopie
+    if (typeof cardId === 'string') inst.advMore = 1;                                      // Abenteuermodus: Defias-Informant, "diese Karte kostet (1) mehr" (adventure.js)
     return applyRandomDamage(inst, forceMask);
 }
 

@@ -74,7 +74,7 @@ FX[3020] = { powers: [{ key: 'grim', label: 'Skelett-Token', act: true, cost: 2,
 FX[9401] = { on: { endOfTurn: (s, c) => trig(s, { k: 'destroyUid', a: { uid: c.uid } }) } };
 FX[3021] = { aura: { dmgOut: (s, src, sp, from, t) => from && friendOf(s, from, sp) && (from.type === 'Hero' || isAllyLike(from)) && (hasType(t, 'Dragon') || hasType(t, 'Dragonkin')) ? 1 : 0 } };
 FX[3022] = { aura: { atk: (s, src, sp, c) => {
-    if (c.type !== 'Hero' || !s.battle) return 0;
+    if (!s.battle) return 0;
     const mine = heroOf(s, sp), opp = foe(s, sp).hero;
     if (c === mine && inCombatWith(s, mine.uid, opp.uid)) return 1;
     if (c === opp && inCombatWith(s, mine.uid, opp.uid)) return -1;

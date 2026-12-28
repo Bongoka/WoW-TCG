@@ -19,14 +19,16 @@ function mayPick(s, pid, prompt, src, cands, k, a, aiFn) {
     if (!cands.length) return;
     const opts = cands.map(u => ({ label: targetLabel(s, u, pid), v: u, ai: aiFn ? aiFn(u) : aiTargetValue(s, pid, u, true) }));
     opts.push({ label: tr('Nein'), v: 0, ai: 0 });
-    ask(s, { pid, prompt, src, opts, k, a: a || {}, auto: false });
+    ask(s, { pid, prompt, src, opts, k, a: a || {}, auto: false, tgt: pickIsTarget(prompt) });
 }
+// Zielwahl eines ausgelösten Effekts (nicht "Welche …"-Auswahl): engine.js meldet die Wahl als "targeted" (Escape Artist, Ozumat, Sunwalker Dezco)
+const pickIsTarget = prompt => promptIsTarget(prompt);   // engine.js
 // Lolly the Unsuspecting (Set drums): "All targets are chosen at random." – auch Ziele ausgelöster Effekte (keine Kosten-/Auswahlfragen "Welche …")
 const lollyTarget = (s, prompt) => typeof lollyOn === 'function' && lollyOn(s) && !/^(Welche|Welchen|Welches|Wie|Which|How)\b/.test(String(prompt).replace(/^[^:]*: /, ''));
 function mustPick(s, pid, prompt, src, cands, k, a, aiFn) {
-    if (cands.length && lollyTarget(s, prompt)) { q(s, { op: 'call', k, a: a || {}, v: cands[Math.floor(Math.random() * cands.length)] }); return; }
+    if (cands.length && lollyTarget(s, prompt)) { const u = cands[Math.floor(Math.random() * cands.length)]; ask(s, { pid, prompt, src, opts: [{ label: targetLabel(s, u, pid), v: u, ai: 0 }], k, a: a || {}, tgt: pickIsTarget(prompt) }); return; }   // Zufallsziel: als einzige Option, damit es "targeted" meldet
     if (!cands.length) return;
-    ask(s, { pid, prompt, src, opts: cands.map(u => ({ label: targetLabel(s, u, pid), v: u, ai: aiFn ? aiFn(u) : aiTargetValue(s, pid, u, true) })), k, a: a || {} });
+    ask(s, { pid, prompt, src, opts: cands.map(u => ({ label: targetLabel(s, u, pid), v: u, ai: aiFn ? aiFn(u) : aiTargetValue(s, pid, u, true) })), k, a: a || {}, tgt: pickIsTarget(prompt) });
 }
 EK.optDestroy = (s, a, v) => { if (v) { const c = findCharacter(s, v); if (c) destroy(s, c); } };
 EK.optExhaust = (s, a, v) => { if (v) { const c = findCharacter(s, v); if (c) exhaust(s, c); } };
@@ -724,7 +726,9 @@ FX[1270] = { on: { dmg: (s, c, d, pid) => { if (d.src === heroOf(s, pid).uid && 
 const strikeLongRange = { strike: (s, c, d, pid) => { if (d.weapon === c.uid && s.battle) addTM(heroOf(s, pid), { k: 'longRange', turn: s.turn, combat: s.battle.id }); } };
 FX[1271] = { on: strikeLongRange };
 FX[1273] = { powers: [{ key: 'fel', label: tr('Zerstören: Ziel-Ally zerstören'), cost: 5, selfCost: selfDestroyThen, slots: slotAlly('Ziel-Ally', true), resolve: (s, it) => { const t = T1(s, it); if (t) destroy(s, t); } }] };
-FX[1274] = { on: strikeLongRange, powers: [{ key: 'guru', label: tr('Zerstören: Zwerg-Ally zerstören'), cost: 2, selfCost: selfDestroyThen, slots: slotAlly(tr('Zwerg-Ally'), true, { filter: a => a.race === 'Dwarf' }), resolve: (s, it) => { const t = T1(s, it); if (t) destroy(s, t); } }] };
+// Roguelike (rlNoFac, engine.js): ohne Volksbedingung – zerstört jeden Ally (Nutzer 27.12.2026)
+FX[1274] = { on: strikeLongRange, powers: [{ key: 'guru', get label() { return rlUi() ? tr('Zerstören: Ally zerstören') : tr('Zerstören: Zwerg-Ally zerstören'); }, cost: 2, selfCost: selfDestroyThen,
+    slots: (s, pid) => [{ label: rlNoFac(s, 1274) ? tr('Ally') : tr('Zwerg-Ally'), cands: targetCands(s, pid, { ally: true, filter: a => rlNoFac(s, 1274) || a.race === 'Dwarf' }), harm: true }], resolve: (s, it) => { const t = T1(s, it); if (t) destroy(s, t); } }] };
 FX[1275] = { enter: (s, c, pid) => mayPick(s, pid, tr('Halberd of Smiting: Beschädigten Ally zerstören?'), 'Halberd of Smiting', targetCands(s, pid, { ally: true, damaged: true }), 'E:optDestroy', {}) };
 FX[1276] = { aura: { strike: (s, src, sp, pid, w) => w === src && s.battle && isDefUid(s, heroOf(s, sp).uid) ? -3 : 0 } };
 FX[1277] = { on: { drew: (s, c, d) => putDamage(s, heroOf(s, d.pid), 1) } };

@@ -76,7 +76,8 @@ function evaluateStateNow(s, pid) {
     const left = h => { const v = hpOf(s, h) - h.damage; return v < 0 && !aiOld(pid, 'indestrhp') && isIndestructible(s, h) ? 0 : v; };
     const myHp = left(me.hero) + reserve(me), oppHp = left(opp.hero) + reserve(opp);
     // Warsong Gulch (warsong.js): ein Heldentod kostet nur die Siegpunkte (Held wird geheilt) – Lebens-Posten zählen je nach Siegpunkten
-    const wsgOn = !!(s.wsg && !s.wsg.done && typeof wsgHpF === 'function'), hfMe = wsgOn ? wsgHpF(s, pid) : 1, hfOpp = wsgOn ? wsgHpF(s, opp.id) : 1;
+    const wsgOn = !!(s.wsg && !s.wsg.done && typeof wsgHpF === 'function'), advF = i => s.adv && s.adv.heroGoal === false && i === s.adv.boss ? ADV_HERO_F : 1,   // Held ist nicht das Missionsziel: zählt wie ein starker Verbündeter
+        hfMe = wsgOn ? wsgHpF(s, pid) : advF(pid), hfOpp = wsgOn ? wsgHpF(s, opp.id) : advF(opp.id);
     if (s.agm && agmTf(s, 'fate')) { if (myHp <= 0 && !isIndestructible(s, me.hero)) return AI_WIN; if (oppHp <= 0 && !isIndestructible(s, opp.hero)) return AI_LOSS; }   // Reversal of Fate (agm.js): wer verlieren würde, gewinnt
     if (myHp <= 0 && !isIndestructible(s, me.hero) && !wsgOn) return AI_LOSS;   // Spirit of Redemption (Set wrathgate): 0 Leben, aber nicht zerstörbar
     if (oppHp <= 0 && !isIndestructible(s, opp.hero) && !wsgOn) return AI_WIN;
@@ -118,6 +119,7 @@ function evaluateStateNow(s, pid) {
         const la = !a.isTotem && atk > 0 && lockA(a) ? 0.35 : 1;
         let v = 3.5 + atk * re * la * (mine ? awp(s, pid, 'atkMine') : awp(s, pid, 'atkOpp')) + rem * (mine ? awp(s, pid, 'hpAllyMine') : awp(s, pid, 'hpAllyOpp'));
         if (a.isTotem) v += 3 + (a.cost || 0);
+        if (!aiOld(pid, 'allytext')) v += aiAllyFx(s, a) * AI_FX_W;
         // Schlüsselwörter nach Lage (Gegenseite = die, gegen die das Schlüsselwort wirkt): Protector/Elusive je Angreifer,
         // Stealth je Protector, Long-Range nach der ATK der Verteidiger, Untargetable nach den Handkarten (mögliche Entfernung)
         const o = mine ? infoOpp : infoMe;
@@ -164,7 +166,7 @@ function evaluateStateNow(s, pid) {
     const protOf = p => alliesOf(p).filter(a => !a.isTotem && !a.exhausted && hasProtector(s, a) && !doomed.has(a.uid) && !lockP(a)).length;
     const prot = aiOld(pid, 'lethalprot') ? 0 : team ? livePids(s).filter(i => !isFoePid(s, pid, i)).reduce((n, i) => n + protOf(getPlayer(s, i)), 0) : protOf(me);
     const threat = hits.slice(prot).reduce((x, y) => x + y, 0);
-    if (myHp <= threat) score -= wsgOn ? (s.wsg.vp[pid] || 0) * WSG_W.vp * 0.8 : aw(pid, 'lethal');
+    if (myHp <= threat) score -= wsgOn ? (s.wsg.vp[pid] || 0) * WSG_W.vp * 0.8 : aw(pid, 'lethal') * hfMe;
     // Eigene Handkarten nach Nutzen (spielbare, gute Karten mehr wert als tote); gegnerische Hand ist verdeckt: pauschal
     // Raid/2 gegen 2: im eigenen Zug zählen Karten über dem Handlimit kaum (am Zugende abgeworfen, CR 503.2a) – so zieht die CPU
     // mit Innervate & Co. nicht selbst, wenn sie ohnehin abwerfen müsste und ein Mitspieler die Karten nutzen kann
@@ -184,6 +186,7 @@ function evaluateStateNow(s, pid) {
     // Raid/Dungeon nicht gemessen: dort der alte Wert (oppCardRaid) – der Boss füllt seine Hand beim Stufenwechsel neu (Ragnaros erwacht
     // mit 7 Karten), mit 11 je Karte griff die KI den letzten Flamewaker Healer nicht mehr an (Test #386)
     score -= opp.hand.length * awp(s, pid, s.raid ? 'oppCardRaid' : 'oppCard') * kF;
+    if (s._qg && !s.raid) score += aiQuestGiftValue(s, pid, kF);                                  // Quest-Geschenk an den Gegner (s. aiQuestMark)
     // Leeres Deck: wer ziehen muss und nicht kann, verliert (CR 410.6b). Vorher kein Posten – die CPU zog mit Quests und
     // "Draw a card" bis zum letzten Blatt und schied im 2 gegen 2 mit vollem Leben aus. Ab wenigen Karten kostet jede gezogene
     // mehr, als sie auf der Hand bringt; die Gegenseite genauso (zählt für mich)
@@ -224,7 +227,9 @@ function evaluateStateNow(s, pid) {
         // also nur, wenn die Gegenseite angreifende Allies hat und die Schlagkosten bereitliegen. Es zählen die Schläge eines
         // Kampfs wie in EK.strikeDo: ein Schlag, mit Dual Wield ein zweiter derselben Art, mit Sextuple Wield (Mother Misery)
         // beliebig viele Nahkampfwaffen – solange das bereite Mana reicht.
-        if (!me.hero.exhausted) score += aw(pid, 'readyHero');
+        // nur ein Held, der bereit etwas kann (Angriff oder Waffe) – sonst zahlte die KI (4) für Curse of Weakness auf einem Helden ohne Waffe
+        // mit 0 ATK und rechnete das auch dem Menschen zu, verfluchte also den nutzlosen Helden statt Exarch Onaala (Nutzer 27.12.2026)
+        if (!me.hero.exhausted && (aiOld(pid, 'readyhero0') || me.hero.weapons.length > 0 || atkOf(s, me.hero, {}) > 0)) score += aw(pid, 'readyHero');
         // Angreifer der Gegenseite im nächsten Zug (dann wieder bereit): Allies mit ATK – und der Held selbst mit ATK oder Waffe
         // (im Waffen-Spiegelmatch der wichtigste: sonst schlug die CPU mit Mother Misery kaum noch zurück)
         const foeAtk = alliesOf(opp).some(a => !a.isTotem && !doomed.has(a.uid) && atkOf(s, a, {}) > 0) || opp.hero.weapons.length > 0 || atkOf(s, opp.hero, {}) > 0;
@@ -259,9 +264,9 @@ function evaluateStateNow(s, pid) {
     // Laufende Fähigkeiten zählen für ihren Controller (mit eigener Wirkung etwas mehr)
     // Defensive Reaktionskarten (Power Word: Shield, Vanish …) wirken nur gegen Angriffe: im Spiel so viel wert wie die Angreifer der Gegenseite
     // Ohne Abwehr: nach Wirkung (aiOngoingVal) – vorher pauschal nach Kosten, auch wenn die Wirkung schon in den Werten steckte
-    const ongV = o => ong ? aiOngoingVal(o) : 2.5 + (o.cost || 0) * 0.6 + aiFxWorth(o, 0.3);
-    (me.ongoing || []).forEach(o => score += aiDefensive(o) ? 1 + 1.2 * infoOpp.attackers : ongV(o));
-    (opp.ongoing || []).forEach(o => score -= (aiDefensive(o) ? 1 + 1.2 * infoMe.attackers : ongV(o)) * kF);
+    const ongV = o => o.fd ? 6 + (o.cost || 0) * 0.8 : ong ? aiOngoingVal(o) : 2.5 + (o.cost || 0) * 0.6 + aiFxWorth(o, 0.3);
+    (me.ongoing || []).forEach(o => score += !o.fd && aiDefensive(o) ? 1 + 1.2 * infoOpp.attackers : ongV(o));
+    (opp.ongoing || []).forEach(o => score -= (!o.fd && aiDefensive(o) ? 1 + 1.2 * infoMe.attackers : ongV(o)) * kF);
     if (!aiOld(pid, 'cold')) score += aiColdTerm(s, pid, myHp, oppHp);
     const cpf = aiComboOf(s, pid); if (cpf) score += aiComboBoardValue(s, pid, cpf) + aiComboHandValue(s, pid, cpf);   // Combo: Motoren im Spiel (Kalecgos, Cerrik …), Payoff-Fortschritt auf der Hand
     if (s.strand && typeof strandEval === 'function') score += strandEval(s, pid);
@@ -301,6 +306,7 @@ function evaluateStateNow(s, pid) {
         const wa = aiOld(pid, 'teamhelp') ? AI_TEAM_W : AI_TEAM_ALLY;
         alliesOf(t).forEach(a => { if (!doomed.has(a.uid)) score += wa * allyVal(a, true); });
     }
+    for (const f of AI_EVAL) score += f(s, pid);                                            // Spielpläne der Fraktionen (Abenteuermodus)
     return score;
 }
 // Fokusziel des Raid-Bosses: der Raider, der am leichtesten und lohnendsten auszuschalten ist – wenig Leben (inkl. Rüstung nicht,
@@ -356,6 +362,62 @@ function aiFxWorth(c, perCost) {
     // Kartentext = eigene Wirkung (auch die direkt in engine.js umgesetzten, z. B. Chromatic Cloak)
     return ((CARDS[c.id] || {}).text || '').trim() ? Math.min(c.cost || 0, 6) * perCost : 0;
 }
+// Kartentext eines Allys (Nutzer 24.12.2026: Anduin 0/4 zählte weniger als ein 3/3 ohne Text): was er jede Runde bringt oder bei anderen
+// auslöst, je Karten-ID einmal aus dem Text bestimmt. Nicht gezählt: Wirkungen beim Ausspielen (schon geschehen), reine Werte-Auren
+// ("other … have +1 ATK": stecken in den Werten der anderen, hier nur ein kleiner Zuschlag für kommende Allies) und Nachteile.
+const AI_FX_N = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 }, AI_FX_CAP = 12;
+const aiFxNum = (t, re, d = 1) => { const m = re.exec(t); return m ? AI_FX_N[String(m[1]).toLowerCase()] || +m[1] || d : 0; };
+function aiEffectWorth(t) {
+    let v = 0;
+    if (/search your deck[^.]*put (it|them|that \w+) into play/i.test(t)) v += 9;
+    else if (/search your deck/i.test(t)) v += 3.5;
+    v += 3 * aiFxNum(t, /put (a|an|one|two|three|four|\d+) [^.]*tokens? into play/i);
+    if (/(put|play) [^.]*from (your|any|a) graveyard[^.]*into play|play [^.]*from your (graveyard|hand)/i.test(t)) v += 5; else if (/from (your|any|a) graveyard into your hand/i.test(t)) v += 3;
+    if (!/(opponent|its controller|that player|each player) draws?/i.test(t)) v += 3 * Math.min(3, aiFxNum(t, /\bdraw (a|one|two|three|four|\d+) (additional )?cards?/i));
+    if (/deals? [^.]*damage to (target|each|all|any|up to|an opposing|that|attached|two|three|(your |an )?opponent)/i.test(t)) v += Math.min(8, 1.5 * Math.max(1, aiFxNum(t, /deals? (\d+)/i))) * (/damage to (each|all)/i.test(t) ? 1.6 : 1);
+    if (/gain control of target/i.test(t)) v += 8; else if (/destroy (target|all|each|an opposing)/i.test(t)) v += 6;
+    if (/interrupt target/i.test(t)) v += 5;
+    if (/exhaust (up to \w+ )?target/i.test(t)) v += 2.5;
+    if (/\bready (target|your hero|up to|another|a|an|all|one|two)\b/i.test(t)) v += 2.5;
+    if (/heals? /i.test(t)) v += Math.min(4, 0.7 * Math.max(1, aiFxNum(t, /heals? (?:up to )?(\d+)/i)));
+    if (/prevent (the next |all |up to )?/i.test(t)) v += 2;
+    if (/(target|each) (opponent|player|opposing hero)[^.]*discards?/i.test(t)) v += 3;
+    if (/\+\d+ (ATK|\[Health\]|\/)|\+\d+ \/ \+\d+/i.test(t)) v += Math.min(4, aiFxNum(t, /\+(\d+)/));
+    return v || 1;
+}
+const AI_FX_BAD = /destroy this ally|(damage|deals) (?:(?!equal)[^.])*to (your hero|itself|this ally)\b|\byou (must |can't |lose |skip )|\bunless you\b|^discard |, discard |can't (attack|protect|ready)|each player|opponent (draws|gains|chooses)|remove this ally/i;
+const AI_FX_ONCE = /enters play|enters? the (game|battlefield)|Battlecry|^As this|when you play this|Death ?Rattle|when this ally (is destroyed|leaves play|dies)|when you reveal|to play,/i;
+const AI_FX_AURA = /^(while [^,]*, )?(all |other |your other |friendly |other friendly |opposing |each other )?[\w\[\]' -]*?\b(allies|ally|heroes|hero|weapons|\w+s)( and allies)?( in your party| you control)?( also)? (has|have|cost|costs)\b/i;
+const AI_FX_TEXT = {};
+function aiTextWorth(id) {
+    if (AI_FX_TEXT[id] !== undefined) return AI_FX_TEXT[id];
+    const d = CARDS[id] || {}; let v = 0;
+    const text = (d.text || '').replace(/\((?!\d+\)|X\))[^)]*\)/g, ' ').replace(/"[^"]*"/g, 'POWER').replace(/<p>/g, '. ').replace(/([a-z]) (?=(When|At the|\[Activate\]|\(\d+\)|Other) )/g, '$1. ');
+    let last = 0;
+    for (const raw of text.split(/\.(?:\s+|$)/)) {
+        const t = raw.trim(); if (!t) continue;
+        if (/^(if|then|that|those|it|he|she|they)\b/i.test(t) && !/>>>/.test(t)) { v += last && !AI_FX_BAD.test(t) ? last * 0.3 * Math.min(6, aiEffectWorth(t)) : 0; continue; }
+        last = 0;
+        if (AI_FX_ONCE.test(t)) continue;
+        const pw = t.split('>>>');
+        if (pw.length > 1) {
+            const own = /destroy (this|\w+)( ally)?\s*$|destroy this|remove this|put this ally|counters?\s*$/i.test(pw[0]), sac = /destroy (an|another|a)|sacrifice|discard|remove/i.test(pw[0]);
+            const mana = aiFxNum(pw[0], /\((\d+)\)/, 0); last = own ? 0.3 : sac ? 0.6 : Math.max(0.35, 1 - mana * 0.15);
+            v += last * aiEffectWorth(pw[1]); continue;
+        }
+        if (AI_FX_BAD.test(t)) continue;
+        if (/^at the (start|end) of/i.test(t)) { last = 1; v += aiEffectWorth(t.replace(/^[^,]*,/, '')); continue; }
+        if (/^(the first time|when|whenever|each time)\b/i.test(t)) { last = /this ally|\bwhen (he|she|it)\b/i.test(t.split(',')[0]) ? 0.4 : 0.6; v += last * aiEffectWorth(t.replace(/^[^,]*,/, '')); continue; }
+        if (AI_FX_AURA.test(t)) v += 1;
+    }
+    return (AI_FX_TEXT[id] = Math.min(AI_FX_CAP, Math.round(v * 100) / 100));
+}
+// Eigene Werte einzelner Karten: AI_ALLY_FX (engine.js)
+function aiAllyFx(s, c) {
+    if (!c || (c.type !== 'Ally' && !c.isTotem)) return 0;
+    const own = AI_ALLY_FX[c.id], v = own === undefined ? (c.isTotem ? 0 : aiTextWorth(c.id)) : typeof own === 'function' ? own(s, c) : own;
+    return v && active(s, c) ? v : 0;
+}
 // Laufende Fähigkeiten nach Wirkung statt nach Kosten (je Karten-ID einmal aus dem Text nach "Ongoing:" bestimmt):
 // - static: nur Werte/Schlüsselwörter ("Allies you control have +1 ATK", "… have Protector", "Your hero has +20 [Health]") – die
 //   Wirkung steckt schon in ATK/Leben/Protector der Bewertung; die Fähigkeit selbst zählt nur noch wenig (sonst doppelt:
@@ -363,6 +425,8 @@ function aiFxWorth(c, perCost) {
 // - temp: "At end of turn, destroy this ability" – nach diesem Zug weg; upkeep: "At the start of your turn, destroy this ability
 //   unless you …" – kostet jeden Zug etwas
 // - sonst (Auslöser, Kräfte, Verhindern, "can't", Verbilligen …): Wirkung für die Bewertung unsichtbar – Wert nach Kosten wie bisher
+const ADV_HERO_F = 0.3;
+const AI_FX_W = 0.8;                                                                     // Gewicht des Kartentexts eines Allys
 const AI_ONG_KIND = {};
 const AI_ONG_TEMP = /\bat (the )?end of (the |each )?turn, destroy this ability\.?|\bat the start of (the|your) next turn, destroy this ability\.?/gi;
 const AI_ONG_UPKEEP = /\bat the start of your turn, destroy this ability unless [^.]*\.?/gi;
@@ -385,7 +449,7 @@ function aiOngoingVal(o) {
     return v;
 }
 // Leben des Helden aus eigenen Fähigkeiten, die sich bald selbst zerstören (siehe aiOngKind) – nicht dauerhaft
-function aiFragileHp(p) { let n = 0; for (const o of p.ongoing || []) n += aiOngKind(o.id).heroHp; return n; }
+function aiFragileHp(p) { let n = 0; for (const o of p.ongoing || []) if (!o.fd) n += aiOngKind(o.id).heroHp; return n; }
 // Endwerte: Sieg +2 Mio., Niederlage −1 Mio. – liegen über bzw. unter jeder anderen Bewertung
 const AI_WIN = 2e6, AI_LOSS = -1e6;
 // Karten, deren Zerstörung schon fest eingeplant ist (verzögerte Effekte in s.pe) – je Eintrag: s → Liste von uids
@@ -650,6 +714,7 @@ function aiHoldValue(s, p) {
     const ready = getReadyRes(p); if (!ready) return 0;
     let best = 0;
     for (const c of p.hand) {
+        const hf = FX[c.id] && FX[c.id].aiHold; if (hf) { best = Math.max(best, hf(s, p, c, ready)); continue; }   // eigene Regel der Karte (Defias-Schleichklinge)
         // Sofort-Verbündete zählen wie Sofort-Fähigkeiten: sie wirken im Gegnerzug (erschöpfen, abfangen, Schaden) und bringen einen Körper mit
         const instAlly = c.type === 'Ally' && c.instant && !aiOld(p.id, 'instally');
         if (c.type === 'Quest' || c.type === 'Location' || !c.instant || !(instAlly || (aiOld(p.id, 'reactive') ? AI_REACTIVE_OLD : AI_REACTIVE).test(c.text || ''))) continue;
@@ -728,6 +793,9 @@ function resourceKeepValue(s, p, c) {
     if (cost > R + 2) v -= (cost - R - 2) * 1.5;                         // zu teuer für die nächsten Züge
     if (R >= 5 && cost <= 2) v -= (R - 3) * 0.8;                          // zu billig für das Lategame
     v -= (p.hand.filter(x => x.id === c.id).length - 1) * 1.5;           // Duplikate
+    // Stash (CR Glossar): als verdeckte Ressource bringt die Karte trotzdem etwas (Feludius: Frost-Ally → Water Elemental-Token) – lieber legen (Nutzer 15.12.2026)
+    if (s && typeof stashUseful16 === 'function' && stashUseful16(s, p.id, c)) v -= 2.5;
+    const kp = AI_KEEP[c.id]; if (kp !== undefined) v += typeof kp === 'function' ? kp(s, p, c) : kp;
     return v;
 }
 // Ressourcen-Aktion für diesen Zug (oder null): Quest offen, wenn bald abschließbar, sonst die nutzloseste Karte verdeckt
@@ -749,10 +817,17 @@ function chooseResourceAction(s, pid, legal) {
         if (qUp) return qUp;
         if (up.length) return up.sort((a, b) => rank(a) - rank(b))[0];
     }
+    // Abenteuermodus, Gegner-Spieler: Ressourcen kommen durch Ereignisse, der Tausch bringt keine zusätzliche – nur Quests und Orte (oben) lohnen
+    if (s.adv && pid === s.adv.boss && !advExtraRes(s, pid)) return null;
     if (!wantResource(s, p)) return null;
     if (qUp) return qUp;
-    const down = res.filter(a => !a.faceUp);
+    let down = res.filter(a => !a.faceUp);
     if (!down.length) return res[0];
+    // Cenarion Thicket offen oder auf der Hand (Nutzer 16.12.2026): Abwurf-Karten nicht verdeckt legen, solange andere da sind – sie machen
+    // aus der Quest "(1): Ziehe eine Karte" (Quest, dann wirft der Gegner die geschenkte Karte gleich wieder ab)
+    if (!aiOld(pid, 'questgift') && [...p.resources.filter(r => r.faceUp).map(r => r.card), ...p.hand].some(aiGiftQuest)) {
+        const keep = down.filter(a => a.fromDeckTop || !aiDiscardCard(p.hand[a.handIdx])); if (keep.length) down = keep;
+    }
     down.sort((a, b) => resourceKeepValue(s, p, a.fromDeckTop ? null : p.hand[a.handIdx]) - resourceKeepValue(s, p, b.fromDeckTop ? null : p.hand[b.handIdx]));
     return down[0];
 }
@@ -764,7 +839,7 @@ function chooseResourceAction(s, pid, legal) {
 // Verdeckt geprüft werden die zwei nutzlosesten verschiedenen Karten (die Ressourcenkarte fehlt danach auf der Hand).
 const AI_RESLETHAL_DEPTH = 2, AI_RESLETHAL_NODES = 60, AI_RESLETHAL_MS = 2500;
 function resourceLethal(s, pid, legal) {
-    if (aiOld(pid, 'reslethal') || s.gameOver) return null;
+    if (aiOld(pid, 'reslethal') || s.gameOver || (s.adv && pid === s.adv.boss)) return null;
     const p = getPlayer(s, pid), seen = new Set();
     const down = legal.filter(a => a.type === 'PLACE_RESOURCE' && !a.faceUp && p.hand[a.handIdx])
         .sort((a, b) => resourceKeepValue(s, p, p.hand[a.handIdx]) - resourceKeepValue(s, p, p.hand[b.handIdx]))
@@ -1030,7 +1105,90 @@ function aiDistinct(s, acts) {
     });
 }
 
-function simApply(s, act, pid) { const c = cloneState(s); if (!applyAction(c, act, true, pid)) return null; autoResolve(c); return c; }
+function simApply(s, act, pid) { const c = cloneState(s); if (!applyAction(c, act, true, pid)) return null; autoResolve(c); if (act.type === 'COMPLETE_QUEST' && !act.qpid) aiQuestMark(s, c, pid); return c; }
+
+// ---------------------------------------------------------------- Quests (Nutzer 16.12.2026)
+// Quests, die dem Gegner Karten schenken ("You and target opponent each draw a card"), ließ die KI immer liegen: jede gegnerische
+// Handkarte zählt −11 (oppCard, für Abwurf-Decks eingestellt), die eigene gezogene nur ~3. Nutzer: auch schwache Quests sollen
+// genutzt werden. Darum zählt eine geschenkte Karte, solange sie noch auf der gegnerischen Hand ist, nur wie eine schwache eigene
+// (AI_GIFT_CARD). Wird sie im selben Zug wieder abgeworfen (Quest → Mind Spike, Zweischritt über die Suchtiefe), fällt der Ausgleich weg.
+// Kartenleere KI (0–2 Handkarten vor der Quest): jede durch die Quest gezogene eigene Karte zählt zusätzlich AI_FEW_BONUS.
+const AI_GIFT_CARD = 2.5, AI_FEW_BONUS = 2;
+const aiCardText = c => !c ? '' : (c.text || (CARDS[c.id] || {}).text || '');
+// Quest, die dem Gegner eine Karte schenkt (einzige: What's Wrong at Cenarion Thicket? – "You and target opponent each draw a card")
+const aiGiftQuest = c => !!c && c.type === 'Quest' && /opponent each draws? a card/i.test(aiCardText(c));
+// Karte, die den Gegner abwerfen lässt (Mind Spike, Mind Blast, Shadow Word: Pain, Hypnotic Blade …)
+const aiDiscardCard = c => !!c && c.type !== 'Quest' && /(target player|its controller|that character's controller|opponent|each opponent|that player) discards/i.test(aiCardText(c));
+// Aktion lässt den Gegner in diesem Zug abwerfen: nach der Simulation weniger Handkarten und mehr im Friedhof
+const aiDiscardAct = (s, sim, pid) => { if (!sim) return false; const o = getOpponent(s, pid).id, a = getPlayer(s, o), b = getPlayer(sim, o);
+    return b.hand.length < a.hand.length && b.graveyard.length > a.graveyard.length; };
+const aiSameAct = (a, b) => a.type === b.type && a.handIdx === b.handIdx && a.srcUid === b.srcUid && a.key === b.key && a.mode === b.mode && a.x === b.x
+    && JSON.stringify(a.targets || null) === JSON.stringify(b.targets || null);
+const aiGiftQuestAct = (s, pid, legal) => (legal || getLegalActions(s, pid)).find(a => a.type === 'COMPLETE_QUEST' && !a.qpid && aiGiftQuest((getPlayer(s, pid).resources[a.resIdx] || {}).card));
+// Zweischritt (Nutzer 16.12.2026, Punkt 1): Pläne "Cenarion Thicket, dann Abwurf" – kommen immer in die engere Wahl der Suche,
+// auch wenn die Quest für sich allein schlecht abschneidet (bei mehreren spielbaren Verbündeten fiel sie sonst aus der Vorauswahl).
+// Ergebnis: [{ first: Quest-Aktion, state: Zustand nach Quest + bestem Abwurf }]
+function questDiscardPlans(s, pid, legal) {
+    if (aiOld(pid, 'questgift') || s.pids) return [];
+    const q = aiGiftQuestAct(s, pid, legal); if (!q) return [];
+    const ns = simApply(s, q, pid); if (!ns) return [];
+    let best = null;
+    for (const b of aiDistinct(ns, getLegalActions(ns, pid).filter(a => a.type === 'PLAY_CARD' || a.type === 'ACTIVATE'))) {
+        if (!aiTimeLeft()) break;
+        const ns2 = simApply(ns, b, pid); if (!ns2 || !aiDiscardAct(ns, ns2, pid)) continue;
+        const v = evaluateState(ns2, pid); if (!best || v > best.v) best = { v, state: ns2 };
+    }
+    return best ? [{ first: q, state: best.state }] : [];
+}
+// Vorrang (Nutzer 16./17.12.2026: "Cenarius MUSS in Kombination mit Abwerfen passieren"): Liegt Cenarion Thicket offen und kann die KI
+// danach im selben Zug einen Abwurf bezahlen, schließt sie zuerst die Quest ab und spielt direkt danach den besten Abwurf – vor allem
+// anderen außer Lethal. s.aiQD merkt sich den laufenden Zweischritt (Spieler, Zug).
+function questDiscardFirst(s, pid, legal) {
+    if (aiOld(pid, 'questgift') || s.pids) return null;
+    const discActs = st => aiDistinct(st, getLegalActions(st, pid).filter(a => a.type === 'PLAY_CARD' || a.type === 'ACTIVATE'))
+        .map(a => ({ a, sim: simApply(st, a, pid) })).filter(x => x.sim && aiDiscardAct(st, x.sim, pid));
+    if (s.aiQD && s.aiQD.pid === pid && s.aiQD.turn === s.turn) {
+        delete s.aiQD;
+        const d = discActs(s).sort((x, y) => evaluateState(y.sim, pid) - evaluateState(x.sim, pid))[0];
+        return d ? { action: d.a, score: 0, reason: 'Abwurf nach Cenarion Thicket: ' + d.a.desc } : null;
+    }
+    const q = aiGiftQuestAct(s, pid, legal); if (!q) return null;
+    const ns = simApply(s, q, pid); if (!ns || !discActs(ns).length) return null;
+    s.aiQD = { pid, turn: s.turn };
+    return { action: q, score: 0, reason: 'Cenarion Thicket vor Abwurf: ' + q.desc };
+}
+// Wählt die Suche einen Abwurf, obwohl Cenarion Thicket noch offen ist und derselbe Abwurf danach noch geht: erst die Quest
+// (die geschenkte Karte wirft der Gegner gleich wieder ab – die Quest wird zu "(1): Ziehe eine Karte").
+function questBeforeDiscard(s, pid, best) {
+    if (!best || !best.action || aiOld(pid, 'questgift') || s.pids || best.action.type === 'COMPLETE_QUEST') return null;
+    const q = aiGiftQuestAct(s, pid); if (!q) return null;
+    if (!aiDiscardAct(s, simApply(s, best.action, pid), pid) && !(best.action.type === 'PLAY_CARD' && aiDiscardCard(getPlayer(s, pid).hand[best.action.handIdx]))) return null;
+    const ns = simApply(s, q, pid); if (!ns) return null;
+    return getLegalActions(ns, pid).some(b => aiSameAct(b, best.action)) ? q : null;
+}
+function aiQuestMark(s0, c, pid) {
+    if (aiOld(pid, 'questgift') || s0.pids) return;                                                 // nur 1 gegen 1
+    const opp = getOpponent(s0, pid).id, h0 = getPlayer(s0, opp).hand.length, m0 = getPlayer(s0, pid).hand.length;
+    const n = Math.max(0, getPlayer(c, opp).hand.length - h0), own = Math.max(0, getPlayer(c, pid).hand.length - m0);
+    const g = c._qg && c._qg.pid === pid ? c._qg : null;
+    c._qg = { pid, opp, h0: g ? g.h0 : h0, n: (g ? g.n : 0) + n, few: (g ? g.few : 0) + (m0 <= 2 ? own : 0) };
+}
+function aiQuestGiftValue(s, pid, kF) {
+    const g = s._qg; if (!g || g.pid !== pid) return 0;
+    const left = Math.max(0, Math.min(g.n, getPlayer(s, g.opp).hand.length - g.h0));
+    return left * (awp(s, pid, 'oppCard') * kF - AI_GIFT_CARD) + Math.min(g.few, getPlayer(s, pid).hand.length) * AI_FEW_BONUS;
+}
+// Quest ohne Zug-Beschränkung im eigenen Zug nur, wenn die gezogene Karte danach noch spielbar ist (oder dem Gegner etwas geschenkt
+// wird, das ein Folgezug wieder abwerfen lassen kann) – sonst am Ende des Gegnerzugs (respondOptions 'end'), die Ressourcen bleiben frei.
+function aiQuestWait(s, sim, act, pid) {
+    if (act.type !== 'COMPLETE_QUEST' || act.qpid || s.activePlayer !== pid || aiOld(pid, 'questgift')) return false;
+    const r = getPlayer(s, pid).resources[act.resIdx], t = r && (r.card.text || (CARDS[r.card.id] || {}).text || '');
+    if (!t || /On (your|an opponent's) turn/i.test(t) || (sim._qg && sim._qg.n > 0)) return false;
+    const had = new Set(getPlayer(s, pid).hand.map(c => c.uid)), hand = getPlayer(sim, pid).hand;
+    const fresh = new Set(hand.filter(c => !had.has(c.uid)).map(c => c.uid));
+    if (!fresh.size) return false;
+    return !getLegalActions(sim, pid).some(a => a.type === 'PLAY_CARD' && hand[a.handIdx] && fresh.has(hand[a.handIdx].uid));
+}
 
 // Angriffsplan: mehrere Angriffe auf den gegnerischen Helden hintereinander. Ein einzelner Angriff in einen
 // Protector (z. B. King Magni 6/8) sieht schlecht aus, erschöpft ihn aber – danach kommen die übrigen Angriffe
@@ -1139,6 +1297,7 @@ function aiHoldInstantAlly(s, act, pid) {
     if (act.type !== 'PLAY_CARD' || act.gyUid || s.activePlayer !== pid || aiOld(pid, 'instally')) return false;
     const p = getPlayer(s, pid), c = p.hand[act.handIdx];
     if (!aiInstantAlly(c) || /\bif it'?s your turn\b/i.test(CARDS[c.id].text || '')) return false;
+    if (FX[c.id] && FX[c.id].retreat && !FX[c.id].aiRespond) return false;                     // Rückzug (Abenteuermodus): Kampfschrei jeden Zug nutzen
     return p.hand.length <= maxHandSize(s, p);
 }
 // Rak Skyfury (Nutzer 08.12.2026): als 1/1 für 1 wertlos, seine Stärke ist "ready your hero and a Weapon". Im eigenen Zug nur ausspielen,
@@ -1162,10 +1321,35 @@ function aiHoldRak(s, sim, act, pid) {
     }
     return true;
 }
+// Angriff mit 0 ATK, der außer dem Erschöpfen nichts bewirkt (kein Auslöser beim Angriff, kein Schaden): nie wählen. Geprüft wird
+// ohne Beschützen – sonst sah die Suche nur "Mensch lässt durch, 0 Schaden" bzw. hielt den Abfang durch einen bereiten Protector
+// für Gewinn. Nutzer 27.12.2026: feindlicher Held mit 0 ATK griff jede Runde an, auch in einen bereiten Beschützer (3 Schaden),
+// und mit Duty Bound stand er danach erschöpft statt als Protector bereit
+function aiZeroAttack(s, act, pid) {
+    if (act.type !== 'ATTACK' || aiOld(pid, 'zeroatk')) return false;
+    const att = findCharacter(s, act.attackerUid); if (!att || atkOf(s, att, { attacking: true }) > 0) return false;
+    const c = cloneState(s); addPE(c, pid, { k: 'noProtectOpp' });
+    const base = cloneState(c), sim = simApply(c, act, pid); if (!sim) return false;
+    const b = findCharacter(base, act.attackerUid), x = findCharacter(sim, act.attackerUid);
+    if (b) b.exhausted = true;
+    // Schaden am Angreifer selbst ist keine Wirkung, sondern ein Nachteil (Nutzer 27.12.2026: Held mit 0 ATK griff Mias the Putrid 1/1 an
+    // und nahm nur 1 Schaden – vorher galt das als "etwas bewirkt")
+    if (b && x) b.damage = x.damage;
+    // Merker des Kampfs selbst (angegriffen, wer wen getroffen hat) sind keine Wirkung – bei Angreifer und Verteidiger in beiden Ständen entfernen
+    const REC = new Set(['attacked', 'dealtDmg', 'dealtDt', 'hitBy']);
+    for (const st of [base, sim]) {
+        for (const u of [act.attackerUid, act.defenderUid]) { const ch = findCharacter(st, u); if (ch && ch.tm) ch.tm = ch.tm.filter(m => !(m.turn === st.turn && REC.has(m.k))); }
+        st.pe = (st.pe || []).filter(m => !(m.turn === st.turn && m.k === 'allyHitHero'));
+    }
+    return aiStateSig(base) === aiStateSig(sim);
+}
 function aiUseless(s, sim, act, pid) {
     if (!sim || !act) return false;
     if (aiHoldInstantAlly(s, act, pid)) return true;
     if (aiHoldRak(s, sim, act, pid)) return true;
+    if (aiQuestWait(s, sim, act, pid)) return true;
+    if (act.type === 'COMPLETE_QUEST' && !act.qpid) { const r = getPlayer(s, pid).resources[act.resIdx], f = r && FX[r.card.id]; if (f && f.questSkip && f.questSkip(s, pid)) return true; }
+    if (aiZeroAttack(s, act, pid)) return true;
     if (act.type === 'ACTIVATE') { const a = cloneState(s), src = findCharacter(a, act.srcUid), b = findCharacter(sim, act.srcUid); if (src && b) src.exhausted = b.exhausted; return aiStateSig(a) === aiStateSig(sim); }
     if (act.type === 'PLAY_CARD') { const c = getPlayer(s, pid).hand[act.handIdx]; if (!c || c.type !== 'Ability' || CARDS[c.id].ongoing || /\b(reveal|look at|search)\b/i.test(CARDS[c.id].text || '')) return false;
         // Hand: die gespielte Karte fehlt danach – in einer Kopie ebenfalls entfernen
@@ -1244,6 +1428,7 @@ function searchBestActionCore(state, playerId, difficulty = 'normal') {
     // und der Angriffsplan unten wird gar nicht mehr betrachtet (fand die Suche nach dummen Fehlern: "Lethal verpasst")
     if (difficulty !== 'easy') for (const pl of attackPlans(state, playerId)) if (pl.state.gameOver && pl.state.winner === playerId) return { action: pl.first, score: 99999, reason: 'Lethal (Angriffsplan): ' + pl.first.desc };
     if (difficulty !== 'easy') { const bl = burnLethal(state, playerId, true); if (bl) return { action: bl, score: 99999, reason: 'Lethal (Schadensfolge): ' + bl.desc }; }
+    if (difficulty !== 'easy') { const qd = questDiscardFirst(state, playerId, legal); if (qd) return qd; }   // Cenarion Thicket + Abwurf vor allem anderen
     // Combo-CPU: laufenden Combo-Plan fortsetzen, solange der Zustand dem geplanten entspricht (aiComboContinue)
     if (difficulty !== 'easy' && !aiOld(playerId, 'combo')) { const cc = aiComboContinue(state, playerId, legal0); if (cc) return cc; }
     const scored = [];
@@ -1271,6 +1456,9 @@ function searchBestActionCore(state, playerId, difficulty = 'normal') {
     if (aiTimeLeft()) for (const pl of attackPlans(state, playerId)) beam.push({ state: pl.state, firstAction: pl.first, score: evaluateState(pl.state, playerId), plan: true });
     // Ermöglicher-Pläne (Anhang → neue Kraft, z. B. Power Word: Shield auf gegnerischen Ally → Remba übernimmt ihn): beide Schritte zusammen
     if (aiTimeLeft()) for (const pl of enablerPlans(state, playerId, legal)) beam.push({ state: pl.state, firstAction: pl.first, score: evaluateState(pl.state, playerId), plan: true });
+    // Cenarion Thicket, dann Abwurf (questDiscardPlans) – bleibt unten auf jeden Fall unter den Finalisten
+    const qPlans = difficulty === 'easy' ? [] : questDiscardPlans(state, playerId, legal).map(pl => ({ state: pl.state, firstAction: pl.first, score: evaluateState(pl.state, playerId), plan: true }));
+    beam.push(...qPlans);
     for (let d = 1; d < maxDepth; d++) {
         const cands = beam.slice();
         for (const it of beam) {
@@ -1285,6 +1473,7 @@ function searchBestActionCore(state, playerId, difficulty = 'normal') {
     }
     let best = null; const results = [];
     if (!beam.slice(0, finalists).some(b => !b.firstAction)) beam.splice(Math.min(beam.length, finalists - 1), 0, stay());   // Nichtstun immer als Vergleich
+    for (const qp of qPlans) if (!beam.slice(0, finalists).some(b => b.firstAction === qp.firstAction)) beam.splice(0, 0, qp);   // Quest + Abwurf immer im Vergleich
     // Gleiche Vorausschau für alle Finalisten: lief das Zeitbudget hier ab, bekam der zuletzt geprüfte (meist "Zug beenden") nur einen
     // abgebrochenen Gegnerzug – sah harmlos aus und gewann. So passte die CPU mit 5 bereiten Angreifern (Holy Combo 2: Nichtstun +7,9
     // statt −12,0 bei voller Rechnung). Der Gegnerzug ist auf simulateOppTurn-Schritte begrenzt; AI_FINAL_MS nur als Notbremse
@@ -1338,6 +1527,8 @@ function searchBestActionCore(state, playerId, difficulty = 'normal') {
     // Detail-Log (gamelog.js): die bewerteten Finalisten (Vorausschau-Wert und jetzige Lage) mitgeben
     const alts = results.map(r => ({ d: String(r.reason || ''), s: Math.round(r.score * 100) / 100, now: Math.round(r.now * 100) / 100 })).sort((a, b) => b.s - a.s);
     if (best && best.action) best.alts = alts; else AI_LAST_PASS = alts;
+    const qb = questBeforeDiscard(state, playerId, best);                                   // Abwurf gewählt: erst Cenarion Thicket
+    if (qb) return { action: qb, score: best.score, reason: 'Quest vor Abwurf: ' + qb.desc, alts };
     const normal = (best && best.action) ? best : aiOwnTurnQuest(state, playerId, legal0);
     // Combo-CPU: tiefere Suche über die Combo-Karten; ihr Plan ersetzt die normale Wahl nur, wenn er bis nach dem Gegnerzug besser ist
     if (!aiOld(playerId, 'combo')) { const cd = aiComboDecide(state, playerId, difficulty, normal); if (cd) { cd.alts = alts; return cd; } }

@@ -662,7 +662,8 @@ FX[7217] = { engine: true };   // Rune of Metamorphosis: EK.destroyOngoing (engi
 CARD_ISSUES[7218] = 'Wirkt erst im nächsten Spiel einer Serie – Spielserien gibt es hier nicht.';
 const medallion = (id, foeFac) => ({ powers: [{ key: 'medal', label: tr('Unter das Deck: Fähigkeit unterbrechen, die deinen Helden anvisiert'), cost: 1,
     selfCost: (s, it, src) => { leavePlay(s, src, 'deckBottom', { destroyed: false }); L(s, tr`${src.name} geht unter das Deck.`, '', it.pl); },
-    slots: (s, pid) => [{ label: tr('Fähigkeit auf der Kette'), cands: (s.chain || []).filter(i => i.kind === 'card' && i.card.type === 'Ability' && (i.targets || []).flat().includes(heroOf(s, pid).uid) && me(s, i.pl).hero.faction === foeFac).map(i => i.card.uid), harm: true }],
+    // Roguelike (rlNoFac, engine.js): ohne Fraktionsbedingung – Fähigkeit eines beliebigen Gegners
+    slots: (s, pid) => [{ label: tr('Fähigkeit auf der Kette'), cands: (s.chain || []).filter(i => i.kind === 'card' && i.card.type === 'Ability' && (i.targets || []).flat().includes(heroOf(s, pid).uid) && (rlNoFac(s, id) ? isFoePid(s, pid, i.pl) : me(s, i.pl).hero.faction === foeFac)).map(i => i.card.uid), harm: true }],
     resolve: (s, it) => { const u = T(it)[0]; if (u) interruptUid(s, u); } }] });
 FX[7219] = medallion(7219, 'Horde');
 FX[7220] = medallion(7220, 'Alliance');
@@ -704,10 +705,12 @@ FX[7233] = fxMix(onEnter(7233, 'oath'), { k: { oath: (s, a) => ask(s, { pid: a.p
 FX[7235] = fxMix(onResEnter(7235, 'add'), { k: { add: (s, a) => addCounter(s, findCharacter(s, a.uid), 'atk1', 1) } });
 FX[7236] = fxMix(onEnter(7236, 'ask'), { k: { ask: (s, a) => mustPick(s, a.pid, tr('Wand of Biting Cold: Ziel kann nicht angreifen'), 'Wand of Biting Cold', targetCands(s, a.pid, { char: true }), '7236:do', a),
     do: (s, a, v) => { const c = v && findCharacter(s, v); if (c) addTM(c, { k: 'cantAttack', turn: s.turn }); } } });
-FX[7237] = { powers: [{ key: 'dagger', label: tr('Zerstören: 2 Naturschaden auf [Horde]-Ziele verteilen'), selfCost: selfDestroyCost,
-    slots: (s, pid) => [{ label: tr('[Horde]-Ziele'), cands: targetCands(s, pid, { char: true, filter: c => facIs(c, 'Horde') }), min: 1, max: 2, harm: true }],
+// Roguelike (rlNoFac, engine.js): Electrified Dagger und Glacial Blade ohne Fraktionsbedingung
+FX[7237] = { powers: [{ key: 'dagger', get label() { return rlUi() ? tr('Zerstören: 2 Naturschaden auf Ziele verteilen') : tr('Zerstören: 2 Naturschaden auf [Horde]-Ziele verteilen'); }, selfCost: selfDestroyCost,
+    slots: (s, pid) => [{ label: rlNoFac(s, 7237) ? tr('Ziele') : tr('[Horde]-Ziele'), cands: targetCands(s, pid, { char: true, filter: c => rlNoFac(s, 7237) || facIs(c, 'Horde') }), min: 1, max: 2, harm: true }],
     payExtra: (s, it) => divideAddCost(() => 2)(s, it), resolve: (s, it) => T(it).forEach(u => heroDmg(s, it.pl, u, (it.extra.div || {})[u] || 0, 'Nature', { ability: false })) }] };
-FX[7238] = { powers: [{ key: 'glacial', label: tr('Zerstören: 1 Frost an [Alliance]-Ziel'), selfCost: selfDestroyCost, slots: slotChar(tr('[Alliance]-Ziel'), true, { filter: c => facIs(c, 'Alliance') }),
+FX[7238] = { powers: [{ key: 'glacial', get label() { return rlUi() ? tr('Zerstören: 1 Frost an einem Ziel') : tr('Zerstören: 1 Frost an [Alliance]-Ziel'); }, selfCost: selfDestroyCost,
+    slots: (s, pid) => [{ label: rlNoFac(s, 7238) ? tr('Ziel') : tr('[Alliance]-Ziel'), cands: targetCands(s, pid, { char: true, filter: c => rlNoFac(s, 7238) || facIs(c, 'Alliance') }), harm: true }],
     resolve: (s, it) => { const t = T(it)[0]; if (t) heroDmg(s, it.pl, t, 1, 'Frost', { ability: false, after: { k: '7238:skip', a: { uid: t } } }); } }],
     k: { skip: (s, a) => { const c = findCharacter(s, a.uid); if (c && c.type === 'Hero' && a.dealt > 0) addPE(s, ctrlOf(s, c), { k: 'skipDraw' }); } } };
 

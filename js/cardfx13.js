@@ -487,8 +487,8 @@ FX[12175] = { aura: { def: (s, src, sp, a) => a.uid === src.uid && s.allyGy13 ==
 FX[12176] = { aura: { def: (s, src, sp, a) => a.uid === src.uid && hasHeroClass(heroOf(s, sp), 'Paladin') ? 2 : 0 }, selfCost: (s, pid) => hasHeroClass(heroOf(s, pid), 'Shaman') ? -2 : 0 };
 FX[12177] = { on: { armorPrevented: (s, c, d, pid) => { if (d.uid === c.uid && d.src && s.battle && s.battle.att === d.src) trig(s, { id: 12177, k: 'go', a: { pid, att: d.src, n: d.amt } }); } },
     k: { go: (s, a) => { if (findCharacter(s, a.att)) heroDmg(s, a.pid, a.att, a.n, 'Holy', { unprev: true, ability: false }); } } };
-DMG_PRE.push((s, o) => { if (o.symp13 || !(o.amt > 0)) return; const t = o.tgt && findCharacter(s, o.tgt); if (!t || !isAllyLike(t)) return; const pid = ctrlOf(s, t); const n = me(s, pid).hero.armors.filter(a => a.id === 12178 && active(s, a)).length; if (!n) return;
-    const k = Math.min(n, o.amt); o.amt -= k; o.symp13 = true; dealDamage(s, { ...o, tgt: heroOf(s, pid).uid, amt: k, symp13: true }); });
+DMG_PRE.push((s, o) => { if (o.symp13 || !(o.amt > 0)) return; const t = o.tgt && findCharacter(s, o.tgt); if (!t || !isAllyLike(t)) return; const pid = ctrlOf(s, t); const l = me(s, pid).hero.armors.filter(a => a.id === 12178 && active(s, a) && a.wearer !== t.uid).slice(0, o.amt); if (!l.length) return;
+    o.symp13 = true; const by = {}; for (const a of l) { const u = bearerOf(s, me(s, pid), a).uid; by[u] = (by[u] || 0) + 1; } o.amt -= l.length; for (const u in by) dealDamage(s, { ...o, tgt: u, amt: by[u], symp13: true }); });
 FX[12179] = { aura: { resReadyCap: () => true } };   // gilt für jeden Spieler (engine.js Ready-Step)
 FX[12180] = { aura: { handSize: (s, src, sp, pid) => pid === sp ? 99 : 0 },
     powers: [actPow('bag', tr('(1) je Handkarte: Ziehe eine Karte'), { canUse: (s, pid) => getReadyRes(me(s, pid)) >= me(s, pid).hand.length || tr('Nicht genug Ressourcen'),

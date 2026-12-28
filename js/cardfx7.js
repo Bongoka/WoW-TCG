@@ -80,7 +80,22 @@ FX[5029] = { powers: [flipPow(tr('3 Natur an gegnerisches Ziel, der Gegner antwo
     resolve: (s, it) => { const t = T(it)[0]; if (t) heroDmg(s, it.pl, t, 3, 'Nature', { ability: false, after: { k: '5029:back', a: { opp: foe(s, it.pl).id } } }); } })],
     k: { back: (s, a) => { if (a.dealt > 0) mustPick(s, a.opp, tr("Kil'zin: Dein Held macht 3 Naturschaden an einem Ziel deiner Wahl"), "Kil'zin of the Bloodscalp", targetCands(s, a.opp, { char: true }), '5029:hit', a); },
         hit: (s, a, v) => { if (v) heroDmg(s, a.opp, v, 3, 'Nature', { ability: false }); } } };
-FX[5030] = { powers: [flipPow(tr('Kampfschaden an und von gegnerischem Ally verdoppeln'), 1, { slots: slotAlly(tr('Gegnerischer Ally'), true, { side: 'enemy' }),
+// Lelora the Dawnslayer: gegnerische Allies im laufenden bzw. angekündigten Kampf (vor dem Kampfschaden), denen die eigene Seite
+// dabei Kampfschaden zufügen kann – sonst verdoppelt die Kraft nur den eigenen erlittenen Schaden (Nutzer 27.12.2026: Ally greift
+// den Helden mit 0 ATK an, Lelora wurde trotzdem angeboten)
+const leloraHurts = (s, pid, u) => { const c = findCharacter(s, u); if (!c || ctrlOf(s, c) !== pid) return false;
+    return atkOf(s, c) > 0 || (c.type === 'Hero' && getPlayer(s, pid).hero.weapons.some(w => !w.exhausted && atkOf(s, w) > 0)); };   // Held: eigener ATK oder bereite Waffe zum Zuschlagen
+const leloraFight = (s, pid) => {
+    const b = s.battle, pr = s.chain.filter(l => l.kind === 'proposal'), pairs = [];
+    if (b && b.step !== 'done') { const defs = [b.def, ...(b.defs || []).map(d => d.id || d.uid || d)]; for (const d of defs) pairs.push([b.att, d], [d, b.att]); }
+    for (const l of pr) for (const d of [l.def, ...(l.defs || [])]) pairs.push([l.att, d], [d, l.att]);
+    return [...new Set(pairs.filter(([foe, mine]) => { const c = findCharacter(s, foe); return c && isAllyLike(c) && isFoePid(s, pid, ctrlOf(s, c)) && leloraHurts(s, pid, mine); }).map(([foe]) => foe))];
+};
+// Als Reaktion nur während eines Kampfs mit einem gegnerischen Ally (Nutzer 27.12.2026: das Fenster kam in jedem Gegnerzug x-mal,
+// auch im Endschritt); im Kampf nur dessen gegnerische Allies als Ziel, sonst alle (eigener Zug, leere Kette)
+FX[5030] = { powers: [flipPow(tr('Kampfschaden an und von gegnerischem Ally verdoppeln'), 1, {
+    slots: (s, pid) => { const f = leloraFight(s, pid); return slotAlly(tr('Gegnerischer Ally'), true, { side: 'enemy', ...(f.length ? { filter: c => f.includes(c.uid) } : {}) })(s, pid); },
+    respondUseless: (s, pid) => !leloraFight(s, pid).length,
     resolve: (s, it) => { const t = T(it)[0]; if (t) addPE(s, it.pl, { k: 'dmgMod', mod: 'lelora', uid: t }); } })] };
 FX[5031] = { powers: [flipPow(tr('Ally mit Protector zerstören'), 2, { myTurn: true, slots: slotAlly(tr('Ally mit Protector'), true, { filter: c => c.protector || cdOf(c).protector }),
     resolve: (s, it) => { const t = T1(s, it); if (t && hasProtector(s, t)) destroy(s, t); } })] };
@@ -469,7 +484,7 @@ FX[5224] = { powers: [{ key: 'shattered', label: tr('Beschädigten Ally zerstör
 FX[5225] = { powers: [{ key: 'crown', label: tr('Fähigkeit aus dem Friedhof als Ressource'), act: true, canUse: (s, pid) => me(s, pid).hand.length >= 7 || tr('Braucht 7 oder mehr Handkarten'),
     slots: (s, pid) => [{ label: tr('Fähigkeit in deinem Friedhof'), cands: gyCands(s, pid, c => c.type === 'Ability'), harm: false }],
     resolve: (s, it) => { const l = gyCard(s, T(it)[0]); if (!l || gyLocked(s, l.pid)) return; const p = me(s, l.pid); p.graveyard.splice(p.graveyard.indexOf(l.c), 1); resetInst(l.c); me(s, it.pl).resources.push({ card: l.c, faceUp: false, exhausted: true }); } }] };
-onEvt('discarded', (s, d) => { allPl(s).forEach(p => { if (p.id !== d.pid && p.hero.armors.some(a => a.id === 5226)) pushTrig(s, p.id, 5226, [{ op: 'trig', id: 5226, k: 'go', a: { pid: p.id, opp: d.pid } }]); }); });
+onEvt('discarded', (s, d) => { allPl(s).forEach(p => { const a = p.id !== d.pid && p.hero.armors.find(a => a.id === 5226), w = a && wearOf(a, p.id); if (a) pushTrig(s, p.id, 5226, [{ op: 'trig', id: 5226, k: 'go', a: { pid: p.id, opp: d.pid }, ...(w ? { wear: w } : {}) }]); }); });
 FX[5226] = { k: { go: (s, a) => partyOf(me(s, a.opp)).forEach(c => heroDmg(s, a.pid, c.uid, 1, 'Shadow', { ability: false })) } };
 FX[5227] = { on: { dmg: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); if (d.src === heroOf(s, pid).uid && t && t.type === 'Ally' && t.exhausted) trig(s, { id: 5227, k: 'kill', a: { uid: t.uid } }); } },
     k: { kill: (s, a) => { const c = findCharacter(s, a.uid); if (c && isInPlayZone((locate(s, a.uid) || {}).zone)) destroy(s, c); } } };
@@ -586,7 +601,7 @@ function s7DmgReplace(s, o, tl) {
 function s7Unprev(s, o, t) {
     if (o.unprev) return true;
     const src = o.src ? findCharacter(s, o.src) : null, sp = src ? ctrlOf(s, src) : o.srcPl;
-    if (src && src.type === 'Hero' && countCtrl(s, sp, 297) > 0) return true;
+    if (src && wornN(s, src, 297) > 0) return true;
     if (src && hasTM(s, src, 'unprevOut')) return true;
     if (o.combat && (o.weapons && o.weapons.length ? o.weapons : o.weapon ? [o.weapon] : []).some(u => { const w = findCharacter(s, u); return w && (w.id === 312 || w.id === 6226); })) return true;   // alle geschlagenen Waffen (CR 408.3c/d)
     return !!auraAny(s, 'unprev', src, t, o);
@@ -731,7 +746,8 @@ FX[5237] = { powers: [{ key: 'ready', label: tr('Rüstung oder Waffe erschöpfen
 
 // Quantum Blade: "Remove the top ten cards of your deck from the game >>> You pay (5) less the next time you strike with this weapon this turn."
 FX[5238] = { powers: [{ key: 'q', label: tr('Obere 10 Deckkarten entfernen: nächster Schlag (5) billiger'), cost: 0,
-    canUse: (s, pid) => me(s, pid).deck.length >= 10 || tr('Weniger als 10 Karten im Deck'),
+    // Nur mit bereiter Waffe: erschöpft kann sie diesen Zug nicht mehr zuschlagen, die Kraft verbrannte nur 10 Karten (Nutzer 27.12.2026)
+    canUse: (s, pid, src) => (src && src.exhausted) ? tr('Waffe ist erschöpft') : me(s, pid).deck.length >= 10 || tr('Weniger als 10 Karten im Deck'),
     payExtra: (s, it) => { const p = me(s, it.pl); for (let i = 0; i < 10; i++) { const id = p.deck.pop(); p.removed.push(makeCardInst(id, false, p.id)); } L(s, tr('Quantum Blade: obere zehn Karten aus dem Spiel entfernt.'), '', it.pl); fxReveal(s, p.id, p.removed.slice(-10), 'Quantum Blade', 'removed'); finishPrep(s); },
     resolve: (s, it) => { const w = findCharacter(s, it.src); if (w) addTM(w, { k: 'strikeLess', v: 5, turn: s.turn }); } }] };
 

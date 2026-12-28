@@ -41,7 +41,8 @@ function probeImageDirs(done) {
         if (!c.isToken && !c.scanOnly && (c.set ? c.num : c.id) <= 3) (firstsBySet[c.set || 1] = firstsBySet[c.set || 1] || []).push(c); }
     for (const [set, [dir, pre]] of Object.entries(SET_IMG)) {
         const firsts = firstsBySet[+set] || []; if (!firsts.length) continue;
-        const ed = firsts.map(c => `${cardImgBase(c)}.webp`);
+        // auch die EA-Fassung zählt: manche Ordner haben von den ersten Karten nur EA (black temple treasure small, Nutzer 27.12.2026)
+        const ed = firsts.flatMap(c => [`${cardImgBase(c)}.webp`, `${cardImgBase(c)}${IMG_SUF['-EA']}.webp`]);
         const tries = { [dir]: ed, [dir + ' small']: ed, [dir + ' big']: ed, [dir + ' scans']: ed, [dir + ' scans small']: ed };
         for (const [folder, files] of Object.entries(tries)) {
             if (typeof IMG_DIRS !== 'undefined' && !IMG_DIRS.includes(folder)) { IMG_DIR_MISSING.add(folder); continue; }   // laut js/imgindex.js nicht vorhanden
@@ -218,8 +219,9 @@ function getDamageIcon(card) {
 // ============================================================================
 // RÜCKGÄNGIG (Undo): eigene Aktionen im eigenen Zug Schritt für Schritt zurücknehmen – auch mitten in einer
 // eigenen Entscheidung (z. B. „Welche Karte willst du behalten?“: Karte zurück auf die Hand, Ressourcen erstattet).
-// Nicht möglich, sobald verdeckte Informationen aufgedeckt wurden (Karte gezogen,
-// Deck durchsucht/gemischt), Zufall im Spiel war oder der Gegner entschieden hat (undoVerdict, engine.js).
+// Nicht möglich, sobald verdeckte Informationen aufgedeckt wurden (Karte gezogen, Deck durchsucht/gemischt,
+// Karte verlässt die Gegnerhand) oder Zufall im Spiel war (undoVerdict, engine.js). Entscheidungen der CPU
+// (Protector, Ziele, Kräfte) beenden es nicht mehr (Nutzer 27.12.2026).
 // ============================================================================
 const UNDO = { stack: [], max: 30 };
 function takeUndoSnapshot() {
@@ -1106,7 +1108,7 @@ function bootGame() {
 // (z. B. eine Kampagne) hier eintragen statt in index.html und vor dem Öffnen loadFeature('name') abwarten.
 // Gleiche Versionsnummer wie main.js (Cache). Jede Datei läuft als eigene kurze Aufgabe – die Seite bleibt bedienbar.
 const LAZY_JS = {
-    roguelike: ['roguelike_data', 'roguelike', 'roguelike_debug'],   // Hauptmenü „Roguelike“ (mainmenu.js); der KI-Worker lädt roguelike_data selbst
+    roguelike: ['rl_enemy_decks', 'roguelike_data', 'roguelike', 'roguelike_debug'],   // rl_enemy_decks: gespeicherte Gegnerdecks (Galerie-Editor)   // Hauptmenü „Roguelike“ (mainmenu.js); der KI-Worker lädt roguelike_data selbst
     forge: ['cardforge_breaks', 'cardforge_draw', 'cardforge_tpl', 'cardforge', 'cardforge_print', 'cardforge_blocks'],                            // Hauptmenü „Kartenschmiede“ (eigene Karten bauen; css/cardforge.css lädt cardforge.js)
     raidrules: ['raidrules'],                                          // Regelkarten der Raids und Dungeons (Info-Knopf im Spielen-Bildschirm)
     changelog: ['changelog'],                                          // Hauptmenü „Neuigkeiten“

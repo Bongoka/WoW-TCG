@@ -502,10 +502,10 @@ FX[13171] = fxMix({ on: { strike: (s, c, d, pid) => { if (d.pid === pid) trig(s,
         k: { go: (s, a) => mayPick(s, a.pid, tr('Frost-bound Chain Bracers: 1 Frostschaden?'), 'Frost-bound Chain Bracers', targetCands(s, a.pid, { char: true }), '13171:do', a), do: (s, a, v) => { if (v) heroDmg(s, a.pid, v, 1, 'Frost', { ability: false }); } } },
     deathRattle((s, a) => addPE(s, a.pid, { k: 'bracers14' })));
 STRIKE_MODS14.push((s, pid) => -2 * pes(s, pid, 'bracers14').length);
-FX[13172] = fxMix({ powers: [actPow('glade', tr('Helden und Nahkampfwaffen bereit machen'), { cost: 3, resolve: (s, it) => { const p = me(s, it.pl); readyCard(s, p.hero); p.hero.weapons.filter(w => w.slot === 'Melee').forEach(w => readyCard(s, w)); } })] },
+FX[13172] = fxMix({ powers: [actPow('glade', tr('Helden und Nahkampfwaffen bereit machen'), { cost: 3, resolve: (s, it) => { const p = me(s, it.pl); readyCard(s, heroOf(s, it.pl)); p.hero.weapons.filter(w => w.slot === 'Melee').forEach(w => readyCard(s, w)); } })] },
     deathRattle((s, a) => addTM(heroOf(s, a.pid), { k: 'stealth', turn: s.turn })));
 NO_POWERS.push((s, c) => { if (c.type !== 'Hero') return false; const pid = ctrlOf(s, c); if (!pid) return false; return foe(s, pid).hero.armors.some(a => a.id === 13173 && !metalmorphed(s, a)); });
-PROTECT_FOR.push((s, c, def) => c.type === 'Hero' && me(s, ctrlOf(s, c)).hero.armors.some(a => a.id === 13173) && !!s.battle && (findCharacter(s, s.battle.att) || {}).type === 'Hero' && ctrlOf(s, findCharacter(s, s.battle.att)) !== ctrlOf(s, c));
+PROTECT_FOR.push((s, c, def) => (c.type === 'Hero' || !!s.advWear) && me(s, ctrlOf(s, c)).hero.armors.some(a => a.id === 13173 && wornBy(a, c)) && !!s.battle && (findCharacter(s, s.battle.att) || {}).type === 'Hero' && ctrlOf(s, findCharacter(s, s.battle.att)) !== ctrlOf(s, c));
 FX[13174] = { powers: [actPow('mantle', tr('[Frost]-Karte erhält Assault 2'), { slots: (s, pid) => [{ label: tr('[Frost]-Karte'), cands: [...targetCands(s, pid, { ally: true, filter: c => c.atkType === 'Frost' }), ...targetCands(s, pid, { equipment: true, filter: c => c.dmgType === 'Frost' })], harm: false }],
     resolve: (s, it) => { const t = T1(s, it); if (!t) return; addTM(t, { k: t.type === 'Weapon' ? 'wassault12' : 'assault', v: 2, turn: s.turn }); } })] };
 FX[13175] = { aura: { dmgOut: (s, src, sp, from, t, o) => from && isChar(from) && friendOf(s, from, sp) && dtHas(o, 'Frost') ? 1 : 0 } };

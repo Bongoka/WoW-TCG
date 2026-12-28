@@ -1224,7 +1224,7 @@ function deathPlan(evs) {
             plan.set(e.uid, deathPower(c.hpEff != null ? last[e.uid] : null, c.damage || 0, c.hpEff, false));
         }
     }
-    if (G.gameOver) for (const p of [G.p1, G.p2]) {
+    if (G && G.gameOver) for (const p of [G.p1, G.p2]) {                                      // G kann schon weg sein (Roguelike: Kampf beendet, Animation läuft nach)
         const h = p && p.hero; if (!h || G.winner === p.id || !last[h.uid]) continue;
         let hp = 0; try { hp = hpOf(G, h); } catch (err) { continue; }
         if ((h.damage || 0) >= hp) plan.set(h.uid, { ...deathPower(last[h.uid], h.damage || 0, hp, true), hero: true });
@@ -1533,7 +1533,7 @@ function revealFx(e) {
     box.style.cssText = `top:${Math.round(innerHeight * 0.42 - w * 0.7)}px;--lw:${w}px;`;
     const cap = document.createElement('div'); cap.className = 'look-fx-cap';
     const more = all.length > ids.length ? ` (+${all.length - ids.length})` : '';
-    cap.textContent = (e.kind === 'removed' ? tr`${e.src}: aus dem Spiel entfernt` : e.kind === 'hand' ? tr`${e.src}: Hand aufgedeckt`
+    cap.textContent = e.kind === 'up' ? '✦ ' + e.src : (e.kind === 'removed' ? tr`${e.src}: aus dem Spiel entfernt` : e.kind === 'hand' ? tr`${e.src}: Hand aufgedeckt`
         : all.length > 1 ? tr`${e.src}: ${all.length} Karten aufgedeckt` : tr`${e.src}: aufgedeckt`) + more;
     const row = document.createElement('div'); row.className = 'look-fx-row';
     const nodes = ids.map((id, i) => {
@@ -1546,7 +1546,7 @@ function revealFx(e) {
     const toward = (el, t) => { const r = el.getBoundingClientRect(); return `translate(${t.left + t.width / 2 - (r.left + r.width / 2)}px, ${t.top + t.height / 2 - (r.top + r.height / 2)}px) scale(${Math.max(0.15, Math.min(0.45, t.width / r.width))})`; };
     nodes.forEach((el, i) => el.animate([{ transform: `${toward(el, from)} rotateY(90deg)`, opacity: 0.3 }, { transform: 'none', opacity: 1 }],
         { duration: REVEAL_IN, delay: i * 70, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }));
-    const tOut = REVEAL_IN + ids.length * 70 + REVEAL_HOLD + (e.hold || 0);           // hold: länger zum Lesen (Arena-Karten)
+    const tOut = REVEAL_IN + ids.length * 70 + REVEAL_HOLD + (e.hold || (e.kind === 'up' ? 800 : 0));          // hold: länger zum Lesen (Arena-Karten)
     setTimeout(() => {                                                                     // danach zur Hand (aufgedeckt und genommen) bzw. zurück zur Ablage/zum Deck
         const hand = e.to === 'hand' && document.getElementById(mine ? 'bot-hand' : 'top-hand'), hr = hand && hand.getBoundingClientRect();
         const dest = hr && hr.width ? hr : from;
@@ -1852,7 +1852,7 @@ const PROTECTOR_SVG = '<svg viewBox="0 0 40 46" aria-hidden="true"><defs>' +
     '<path d="M20 6.5 V39.3 M8.5 19 H31.5" stroke="#b8862e" stroke-width="2.4" stroke-linecap="round"/>' +
     '<circle cx="20" cy="19" r="4" fill="url(#pshG)" stroke="#3a2a10" stroke-width="1"/></svg>';
 function markProtector(node, c) {
-    if (!G || !(c.type === 'Hero' || isAllyLike(c)) || !hasProtector(G, c)) return;
+    if (!G || !(c.type === 'Hero' || isAllyLike(c)) || (c.fd && !isMine(c.uid)) || !hasProtector(G, c)) return;   // fd: verdeckte Karte des Gegners verrät nichts
     node.classList.add('has-protector');
     const host = node.querySelector('.cfx-tilt') || node;
     const b = document.createElement('div'); b.className = 'protector-badge'; b.title = 'Protector'; b.innerHTML = PROTECTOR_SVG;
@@ -2152,6 +2152,7 @@ const STATUS_DEF = {
     unattackable: { icon: 'Abilities/Vanish.png',          name: 'Kann nicht angegriffen werden', text: 'Kann nicht angegriffen werden (Elusive).', good: true },
     stealth:      { icon: 'Abilities/Stealth.png',         name: 'Stealth', text: 'Während sie angreift, kann niemand beschützen.', good: true },
     longRange:    { icon: 'Abilities/AimedShot.png',       name: 'Long-Range', text: 'Während sie angreift, fügen Verteidiger keinen Kampfschaden zu.', good: true },
+    retreat:      { icon: 'Abilities/Vanish.png',          name: 'Rückzug', text: 'Kommt am Ende des Zuges auf die Hand zurück, wenn sie dann noch im Spiel ist.', good: true },
     ferocity:     { icon: 'Abilities/Charge.png',          name: 'Ferocity', text: 'Kann in dem Zug angreifen, in dem sie ins Spiel kam.', good: true },
 };
 const ST_DUR = { next: 'Wird im nächsten Bereit-Schritt ihres Controllers nicht bereit.', turn: 'Bis zum Ende dieses Zuges.', perm: 'Solange der auslösende Effekt besteht.' };
@@ -2175,7 +2176,8 @@ function cardStatuses(c) {
             if (ready && hasProtector(G, c)) add('cantProtect', tmDur(c, 'cantProtect') || (!printedKw(c, 'cantProtect') && kwHas(G, c, 'cantProtect') ? 'perm' : null));
             if (ready && own) add('mustAttack', tmDur(c, 'mocked', 'mustAttack') || (auraAny(G, 'mustAttack', c) ? 'perm' : pes(G, null, 'challenge').some(m => m.pid !== pid) ? 'turn' : null));
         }
-        if ((c.text || '').trim() && !c.dormant && !active(G, c)) add('silence', tmDur(c, 'noPowers') || 'perm');   // Polymorph, Silence, Arcane Torrent …
+        add('retreat', tmDur(c, 'retreat'));                                                // Abenteuermodus: bezahlter Rückzug
+        if ((c.text || '').trim() && !c.dormant && !c.fd && !active(G, c)) add('silence', tmDur(c, 'noPowers') || 'perm');   // Polymorph, Silence, Arcane Torrent …
         if (ch) {
             add('noDmg', tmDur(c, 'noDmgOut', 'noCombatDmgOut'));
             if ((c.damage || 0) > 0) add('noHeal', tmDur(c, 'noHeal') || (auraAny(G, 'noHeal', c) ? 'perm' : pes(G, pid, 'noHeal').length ? 'turn' : null));
@@ -3334,7 +3336,7 @@ function strikeFormRisk() { return (G.p1.ongoing || []).filter(o => (CARDS[o.id]
 // Karte zu einem Verweis: Karteninstanz, uid (im Spiel, Hand, Friedhof, Ressourcen, Kette) oder Karten-ID
 function cardOfRef(ref) {
     if (ref && typeof ref === 'object') return ref;
-    if (typeof ref === 'string') { const l = locate(G, ref); return l ? l.c : null; }
+    if (typeof ref === 'string') { const l = locate(G, ref); if (l) return l.c; return CARDS[ref] ? { ...CARDS[ref], id: ref, uid: 'pv_' + ref } : null; }   // Text-ID ohne Karte im Spiel: aufgewertete Karte (RLUP_…) als Vorschau
     if (typeof ref === 'number' && CARDS[ref]) return { ...CARDS[ref], id: ref, uid: 'pv_' + ref };
     return null;
 }
@@ -3528,9 +3530,11 @@ function renderChoiceModal(d) {
         addUndoButton(d, addButton);
         return;
     }
+    // Nur ansehen (Tankatronic Goggles: verdeckte Hand des Gegners): Karten als Bilder, dazu die Knöpfe
+    if (d.show) d.show.forEach(id => { const c = cardOfRef(id); if (c) cards.appendChild(cardNode(c, 'cm-card')); });
     if (d.opts.some(boardOpt)) { const w = document.createElement("div"); w.className = "cm-hint"; w.textContent = tr('Leuchtende Karten auf dem Feld oder der Hand wählst du dort.'); prompt.appendChild(w); }
     d.opts.forEach(o => {
-        if (boardOpt(o)) return;                                                          // liegt sichtbar auf Feld/Hand: dort wählen, keine Kopie (Regel 6)
+        if (boardOpt(o)) return;                                                         // liegt sichtbar auf Feld/Hand: dort wählen, keine Kopie (Regel 6)
         // Zahlen als Wert sind keine Karten-IDs (Ja/Nein = 1/0, Modi, X …) – Karten aus dem Deck tragen ihre ID in o.card
         const ref = o.card !== undefined ? o.card : (typeof o.v === 'number' ? null : o.v);
         const card = o.v !== '__none' && o.v !== '__cancel' && o.v !== '__done' ? cardOfRef(ref) : null;
@@ -3567,7 +3571,8 @@ function barakFx(e) {
     // Raste-Tempo und Tonhöhe das Ergebnis schon vor dem Ende
     const ids = [1, 2], bid = pid => e.bids[pid] || 0, top = Math.max(bid(1), bid(2)), max = Math.max(10, top, e.scale || 0);
     const el = document.createElement('div'); el.className = 'barak-fx';
-    const name = pid => (getPlayer(G, pid) || {}).hero ? getPlayer(G, pid).hero.name : tr`Spieler ${pid}`;
+    const nm0 = pid => { const p = G ? getPlayer(G, pid) : null; return p && p.hero ? p.hero.name : tr`Spieler ${pid}`; };
+    const names = { 1: nm0(1), 2: nm0(2) }, name = pid => names[pid];   // Namen gleich merken: beim Ergebnis kann G schon weg sein (Roguelike: Kampf vorbei)
     el.innerHTML = `<div class="bk-title">Barak the Shamed</div><div class="bk-sub">${esc(tr('Geheime Gebote'))}</div>` + ids.map(pid => `<div class="bk-row" data-pid="${pid}"><span class="bk-name">${esc(name(pid))}</span>
         <div class="xs-track"><div class="xs-rail"></div><div class="xs-fill"></div><div class="xs-tpos"><div class="xs-thumb"></div></div></div><b class="bk-val">0</b></div>`).join('') + '<div class="bk-res"></div>';
     document.body.appendChild(el);

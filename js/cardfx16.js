@@ -75,7 +75,13 @@ EK.stash16 = (s, a, v) => {
     for (const x of a.g || []) pushTrig(s, l.pid, x.id, [{ op: 'trig', id: x.id, k: x.k, a: { pid: l.pid, uid: a.uid } }]);
 };
 const STASH_GRANT = [];
-const stash16 = (label, run, o = {}) => ({ stash: { label, ...o }, k: { stash: run } });
+// KI: lohnt der Stash dieser Handkarte jetzt (eigener oder verliehener, Feludius u. a.)? – ai.js resourceKeepValue legt solche Karten lieber als Ressource
+function stashUseful16(s, pid, c) {
+    if (!c) return false; const f = FX[c.id] && FX[c.id].stash;
+    if (f && (f.must || !f.ai || f.ai(s, pid))) return true;
+    return STASH_GRANT.some(fn => (fn(s, c, pid) || []).some(x => !x.ai || x.ai(s, pid)));
+}
+const stash16 =(label, run, o = {}) => ({ stash: { label, ...o }, k: { stash: run } });
 // häufigste Stash-Wirkung: "Add an heirloom counter to target equipment you control."
 const heirloom16 = (id) => stash16(tr('heirloom counter auf eigene Ausrüstung'), (s, a) => mustPick(s, a.pid, tr`${CARDS[id].name}: heirloom counter auf eigene Ausrüstung`, CARDS[id].name,
     targetCands(s, a.pid, { equipment: true, side: 'friendly' }), 'E:heirloom16', a, u => 1 + heirlooms16(findCharacter(s, u))), { ai: (s, pid) => me(s, pid).hero.weapons.length + me(s, pid).hero.armors.length > 0 });

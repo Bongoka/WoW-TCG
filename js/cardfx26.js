@@ -757,9 +757,10 @@ KW_LOSE.push((s, c, k) => !!c.tm && tms(s, c, 'lose26').some(m => m.kw === k));
 FX[25136] = { on: onStart26(25136), k: { sot: (s, a) => mustPick(s, a.pid, tr('Durnholde Tracking Hound: Ziel-Ally verliert Elusive'), 'Durnholde Tracking Hound', targetCands(s, a.pid, { ally: true }), '25136:do', a),
     do: (s, a, v) => { const t = v && findCharacter(s, v); if (t) addTM(t, { k: 'lose26', kw: 'elusive', turn: s.turn }); } } };
 // Enslaved Red Dragon / Wildhammer Gryphon: +2 ATK und Spellshield bzw. Elusive, solange ein Gegner einen [Alliance]- bzw. [Horde]-Helden kontrolliert
-const foeHero26 = (s, sp, fac) => foePids(s, sp).some(i => heroOf(s, i).faction === fac);
-FX[25137] = { aura: { atk: (s, src, sp, c) => c.uid === src.uid && foeHero26(s, sp, 'Alliance') ? 2 : 0, kw: (s, src, sp, c, k) => k === 'spellshield' && c.uid === src.uid && foeHero26(s, sp, 'Alliance') } };
-FX[25164] = { aura: { atk: (s, src, sp, c) => c.uid === src.uid && foeHero26(s, sp, 'Horde') ? 2 : 0, kw: (s, src, sp, c, k) => k === 'elusive' && c.uid === src.uid && foeHero26(s, sp, 'Horde') } };
+// Roguelike: ohne Fraktionsbedingung, Bonus immer (rlNoFac, engine.js – Nutzer 27.12.2026)
+const foeHero26 = (s, sp, fac, id) => rlNoFac(s, id) || foePids(s, sp).some(i => heroOf(s, i).faction === fac);
+FX[25137] = { aura: { atk: (s, src, sp, c) => c.uid === src.uid && foeHero26(s, sp, 'Alliance', 25137) ? 2 : 0, kw: (s, src, sp, c, k) => k === 'spellshield' && c.uid === src.uid && foeHero26(s, sp, 'Alliance', 25137) } };
+FX[25164] = { aura: { atk: (s, src, sp, c) => c.uid === src.uid && foeHero26(s, sp, 'Horde', 25164) ? 2 : 0, kw: (s, src, sp, c, k) => k === 'elusive' && c.uid === src.uid && foeHero26(s, sp, 'Horde', 25164) } };
 // Eredar Deathbringer: wird ein anderer eigener Ally zerstört, heilt er 4 an deinem Helden
 FX[25138] = { on: { died: (s, c, d, pid) => { const sn = d.snap; if (sn && sn.uid !== c.uid && sn.wasCtrl === pid && isAllyCard(CARDS[sn.id] || {})) trig(s, { id: 25138, k: 'go', a: { pid, uid: c.uid } }); } },
     k: { go: (s, a) => { const h = heroOf(s, a.pid); heal(s, findCharacter(s, a.uid) ? a.uid : h.uid, h.uid, 4); } } };
@@ -777,8 +778,9 @@ FX[25140] = { enter: (s, c, pid) => trig(s, { id: 25140, k: 'ask', a: { pid } })
 FX[25141] = { leave: onDestroyed(25141), k: { died: (s, a) => mustPick(s, a.pid, tr('Felguard Annihilator: 1 Nahkampf an gegnerisches Ziel'), 'Felguard Annihilator', targetCands(s, a.pid, { char: true, side: 'enemy' }), '25141:do', a),
     do: (s, a, v) => { if (v) dealDamage(s, { src: a.uid, tgt: v, amt: 1, dt: 'Melee' }); } } };
 // Frostwolf / Highland Lion: diese und andere eigene Allies +1 ATK beim Angriff auf [Alliance]- bzw. [Horde]-Helden und -Allies
-const vsFac26 = fac => ({ atk: (s, src, sp, c, ctx) => isAllyLike(c) && ctrlOf(s, c) === sp && ctx && ctx.attacking && ctx.target && ctx.target.faction === fac ? 1 : 0 });
-FX[25142] = { aura: vsFac26('Alliance') }; FX[25146] = { aura: vsFac26('Horde') };
+// Roguelike: ohne Fraktionsbedingung, gilt gegen jedes Angriffsziel (rlNoFac, engine.js – Nutzer 27.12.2026)
+const vsFac26 = (fac, id) => ({ atk: (s, src, sp, c, ctx) => isAllyLike(c) && ctrlOf(s, c) === sp && ctx && ctx.attacking && ctx.target && (rlNoFac(s, id) || ctx.target.faction === fac) ? 1 : 0 });
+FX[25142] = { aura: vsFac26('Alliance', 25142) }; FX[25146] = { aura: vsFac26('Horde', 25146) };
 // Furbolg Shaman: mit fünf oder mehr Karten im Friedhof darf er 5 Natur an Ziel-Held verursachen
 FX[25143] = { enter: (s, c, pid) => { if (me(s, pid).graveyard.length >= 5) trig(s, { id: 25143, k: 'ask', a: { pid, uid: c.uid } }); },
     k: { ask: (s, a) => { if (me(s, a.pid).graveyard.length >= 5) mayPick(s, a.pid, tr('Furbolg Shaman: 5 Natur an Ziel-Held?'), 'Furbolg Shaman', targetCands(s, a.pid, { hero: true }), '25143:do', a); },
@@ -968,7 +970,7 @@ FX[25182] = { enter: (s, c, pid) => { if (foeHero26(s, pid, 'Horde')) trig(s, { 
 const otherW26 = (s, src, sp) => heroOf(s, sp).weapons.some(w => w.uid !== src.uid);
 FX[25183] = { aura: { ...dw26, watk: (s, src, sp, w) => w.uid === src.uid && otherW26(s, src, sp) ? 1 : 0, strike: (s, src, sp, pid, w) => w && w.uid === src.uid && otherW26(s, src, sp) ? -1 : 0 } };
 // Quel'Serrar: dein Held +5 [Health]
-FX[25184] = { aura: { hp: (s, src, sp, c) => c.type === 'Hero' && c.uid === heroOf(s, sp).uid ? 5 : 0 } };
+FX[25184] = { aura: { hp: (s, src, sp, c) => c.uid === heroOf(s, sp).uid ? 5 : 0 } };
 // Riftmaker: Rift; Dual Wield; eigene Allies Assault 1
 FX[25185] = { ...rift26, aura: { ...dw26, assault: (s, src, sp, c) => isAllyLike(c) && ctrlOf(s, c) === sp ? 1 : 0 } };
 // Shard of the Virtuous: zu deinem Zugbeginn heilt dein Held 1 je eigenem Ally; +3 ATK, solange dein Held unverletzt ist

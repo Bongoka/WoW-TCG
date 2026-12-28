@@ -27,8 +27,8 @@ const DB_COARSE = typeof matchMedia === 'function' && matchMedia('(pointer: coar
 // "Show neutral abilities": standardmäßig an (aus versteckte zu viele brauchbare Karten, Nutzer 19.12.2026); ein Klick auf den
 // Schalter gilt, bis sich Klasse bzw. Held wieder ändern – dann ist er wieder an
 function dbNeutralSync() {
-    const hero = DBC.on ? null : dbHero(), key = hero ? 'h' + hero.id : DBF.cls || '';
-    if (DBF.neutralKey !== key) { DBF.neutralKey = key; DBF.neutralAb = true; }
+    const hero = DBC.on || dbRlFree() ? null : dbHero(), key = hero ? 'h' + hero.id : DBF.cls || '';   // Gegnerdeck: nach Klassenfilter
+    if (DBF.neutralKey !== key) { DBF.neutralKey = key; DBF.neutralAb = !key; }
     const t = document.getElementById('db-neutral-ab'); if (t) t.checked = DBF.neutralAb;
 }
 const DB_CLASSES = ['Druid', 'Hunter', 'Mage', 'Paladin', 'Priest', 'Rogue', 'Shaman', 'Warlock', 'Warrior', 'Death Knight'];
@@ -90,13 +90,15 @@ function deckDedup(list) {
     return gone;
 }
 const dbHero =() => CARDS[currentDeckBuilder.heroId];
+// Roguelike-Gegnerdeck in Bearbeitung (Debug-Galerie, openEnemyDeckBuilder): keine Deckbau-Regeln – Gegner spielen regelfrei (rlAnyCard)
+const dbRlFree = () => !!(currentDeckBuilder && currentDeckBuilder.rlEnemy);
 // CR 100.2c: Held ohne Talent – die Talent-Richtung mit den meisten Karten im Deck legt fest, Talente anderer Richtungen sind unzulässig
 function dbDeckSpec(hero) {
-    if (!hero || hero.talent || !currentDeckBuilder) return null;
+    if (!hero || hero.talent || !currentDeckBuilder || dbRlFree()) return null;
     const n = {}; for (const id of currentDeckBuilder.cards) { const sp = CARDS[id] && cardTalentSpec(CARDS[id]); if (sp) n[sp] = (n[sp] || 0) + 1; }
     return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || null;
 }
-const dbLegal = (card, hero = dbHero(), spec = dbDeckSpec(hero)) => !!hero && cardMatchesPlayer(card, hero) && talentReqOk(card, hero) && (!spec || !cardTalentSpec(card) || cardTalentSpec(card) === spec);
+const dbLegal = (card, hero = dbHero(), spec = dbDeckSpec(hero)) => !!hero && (dbRlFree() || cardMatchesPlayer(card, hero) && talentReqOk(card, hero) && (!spec || !cardTalentSpec(card) || cardTalentSpec(card) === spec));
 const dbMax = card => card.unlimited ? Infinity : 4;
 // Kopien samt angepasster Fassungen: derselbe Kartenname, also zusammen höchstens 4 (CR 100.2b)
 const dbCountAll = id => currentDeckBuilder.cards.filter(x => baseCardId(x) === baseCardId(id)).length;
@@ -219,11 +221,67 @@ function openDeckBuilder(deck = null, asCopy = false) {
     if (deck) currentDeckBuilder = { id: asCopy ? null : deck.id, heroId: deck.hero, name: asCopy ? tr`${deck.name} (Kopie)` : deck.name, cards: [...deck.cards], side: [...new Set(deck.side || [])], by: asCopy ? null : dbDeckAuthor(deck),
         pubId: asCopy ? null : deck.pubId || null, view: !asCopy && deck.pubId ? dbViewSig(deck.hero, deck.name, deck.cards) : null };   // view: öffentliches Deck nur angesehen (noch nicht gespeichert)
     else currentDeckBuilder = { id: null, heroId: null, name: '', cards: [], side: [] };
+    dbRlUi();                                                                               // normaler Deck-Builder: Knöpfe des Gegnerdeck-Modus weg
     DBF.cls = dbHero() ? dbHero().class : null;
     if (typeof coachReset === 'function') coachReset();
     document.getElementById("db-name").value = currentDeckBuilder.name;
     dbFavSync();
     renderDBAll();
+}
+// Roguelike-Gegnerdeck bearbeiten (Debug-Galerie, Nutzer 15.12.2026): gleicher Deck-Builder ohne Deckbau-Regeln (fremde Klasse/Fraktion,
+// Talent, Hero Required). Speichern geht an o.save(heroId, cards) statt an die eigenen Decks, „Original“ an o.reset() (beide Promise;
+// reset liefert { hero, cards } aus dem Code), Schließen ruft o.onClose. Import/Export (Kartenliste) wie gewohnt.
+function openEnemyDeckBuilder(deck, o) {
+    openDeckBuilder(deck);
+    Object.assign(currentDeckBuilder, { id: null, rlEnemy: o, rlSig: dbRlSig() });
+    dbRlUi();
+    renderDBAll();
+}
+const dbRlSig = () => currentDeckBuilder.heroId + '|' + currentDeckBuilder.cards.join();
+function dbRlUi() {
+    const o = currentDeckBuilder.rlEnemy, on = !!o;
+    ['db-new-btn', 'db-load-btn', 'db-fav-btn', 'db-save-btn', 'db-coll-btn'].forEach(id => { const b = document.getElementById(id); if (b) b.style.display = on ? 'none' : ''; });
+    document.getElementById('db-name').readOnly = on;
+    let rb = document.getElementById('db-rl-reset');
+    if (on && !rb) {
+        rb = document.createElement('button'); rb.id = 'db-rl-reset';
+        document.getElementById('db-save-only-btn').before(rb);
+    }
+    if (rb) {
+        rb.style.display = on ? '' : 'none';
+        rb.textContent = tr('Original'); rb.title = tr('Deck aus dem Code wiederherstellen (bearbeitete Fassung löschen)');
+        rb.disabled = !(on && o.edited());
+        rb.onclick = () => uiConfirm(tr('Original'), tr('Bearbeitete Fassung löschen und das Deck aus dem Code wiederherstellen?'), tr('Wiederherstellen'), () => {
+            o.reset().then(d => {
+                if (!d) { dbFlash(DB_RL_FAIL()); return; }
+                Object.assign(currentDeckBuilder, { heroId: d.hero, cards: d.cards.slice() }); currentDeckBuilder.rlSig = dbRlSig();
+                DBF.cls = dbHero() ? dbHero().class : null;
+                dbRlUi(); renderDBAll(); dbFlash(tr('Original wiederhergestellt'));
+            });
+        });
+    }
+}
+const DB_RL_FAIL = () => tr('Speichern fehlgeschlagen – läuft das Spiel über den lokalen Spiel-Server (nach dem Update neu gestartet)?');
+// Speichern in js/rl_enemy_decks.js (über den lokalen Server); Promise → true bei Erfolg
+function dbRlSave() {
+    const hero = dbHero(), o = currentDeckBuilder.rlEnemy, n = currentDeckBuilder.cards.length, sig = dbRlSig();
+    if (!hero) { dbFlash(tr('Wähle zuerst rechts oben einen Helden.')); return Promise.resolve(false); }
+    if (!n) { dbFlash(tr('Das Deck ist leer.')); return Promise.resolve(false); }
+    return o.save(hero.id, currentDeckBuilder.cards.slice()).then(ok => {
+        if (!ok) { dbFlash(DB_RL_FAIL()); return false; }
+        currentDeckBuilder.rlSig = sig; dbRlUi();
+        dbFlash(tr`Gegnerdeck gespeichert (${n} Karten) in js/rl_enemy_decks.js – mit dem nächsten Commit gilt es für alle`);
+        return true;
+    });
+}
+function dbRlClose() {
+    const o = currentDeckBuilder.rlEnemy;
+    const done = () => { document.getElementById("deck-builder-modal").style.display = "none"; dbHoverHide(); closeDBHeroPicker(); if (o.onClose) o.onClose(); };
+    if (dbRlSig() === currentDeckBuilder.rlSig) { done(); return; }
+    openDecisionModal(tr('Gegnerdeck'), esc(tr('Das Deck hat ungespeicherte Änderungen. Vorher speichern?')), [
+        { label: tr('Speichern'), cls: 'success', action: () => { dbRlSave().then(ok => { if (ok) done(); }); } },
+        { label: tr('Verwerfen'), cls: 'danger', action: done },
+        { label: tr('Abbrechen'), action: () => {} }]);
 }
 function renderDBAll() { renderDBHero(); renderDBPool(); renderDBDeck(); }
 // Klassen-Leiste und Helden-Bilder
@@ -231,14 +289,14 @@ function renderDBHero() {
     const bar = document.getElementById("db-class-bar"); bar.innerHTML = '';
     const all = document.createElement('button'); all.className = 'db-class all' + (DBF.cls ? '' : ' on');
     all.innerHTML = tr('<span class="db-class-all">✦</span><small>Alle</small>'); all.title = tr('Alle Klassen');
-    all.onclick = () => { DBF.cls = null; if (!DBC.on) currentDeckBuilder.heroId = null; renderDBAll(); };
+    all.onclick = () => { DBF.cls = null; if (!DBC.on && !dbRlFree()) currentDeckBuilder.heroId = null; renderDBAll(); };   // Gegnerdeck: Held bleibt
     bar.appendChild(all);
     DB_CLASSES.forEach(cls => {
         const b = document.createElement('button'); b.className = 'db-class' + (DBF.cls === cls ? ' on' : ''); b.title = DB_CLASS_DE[cls];
         b.innerHTML = `<img src="${CLASS_ICONS[cls]}" alt=""><small>${DB_CLASS_DE[cls]}</small>`;
         b.onclick = () => {
             DBF.cls = DBF.cls === cls ? null : cls;                                   // nochmal klicken: Filter aus
-            const h = dbHero(); if (!DBC.on && h && !hasHeroClass(h, DBF.cls)) currentDeckBuilder.heroId = null;
+            const h = dbHero(); if (!DBC.on && !dbRlFree() && h && !hasHeroClass(h, DBF.cls)) currentDeckBuilder.heroId = null;
             renderDBAll();
         };
         bar.appendChild(b);
@@ -282,7 +340,7 @@ function dbDeckAuthor(d) {
 const HPF = { cls: null, spec: null, fac: null, q: '', all: false, fit: null };
 // Helden, mit denen das aktuelle Deck gültig wäre (dbLegal je Karte, CR 100.2c Talent-Richtung); null = Deck leer
 function dbFittingHeroes() {
-    const ids = [...new Set(currentDeckBuilder.cards)].filter(id => CARDS[id]); if (!ids.length) return null;
+    const ids = [...new Set(currentDeckBuilder.cards)].filter(id => CARDS[id]); if (!ids.length || dbRlFree()) return null;
     const keep = currentDeckBuilder.heroId, fit = new Set();
     try {
         for (const h of [...Object.values(CARDS), ...CU.cards()]) {
@@ -410,7 +468,8 @@ function renderDBPool() {
         const isH = card.type === 'Hero';   // Helden nur in der Sammlung (Typ „Alle“ oder „Helden“)
         if (isH ? !(DBC.on && (DBF.type === 'All' || DBF.type === 'Hero')) : DBF.type === 'Hero') return false;
         if (!DBF.neutralAb && card.type === 'Ability' && !(card.allowedClasses || []).length) return false;   // neutrale Fähigkeiten
-        if (hero ? !dbLegal(card, hero, spec) : DBF.cls && (isH ? !hasHeroClass(card, DBF.cls) : !dbClassOk(card, DBF.cls))) return false;   // Held > Klasse > alle Karten
+        // Held > Klasse > alle Karten; Gegnerdeck-Modus (regelfrei): der Klassenfilter oben entscheidet, „Alle“ zeigt jede Karte (Nutzer 15.12.2026)
+        if (hero && !dbRlFree() ? !dbLegal(card, hero, spec) : DBF.cls && (isH ? !hasHeroClass(card, DBF.cls) : !dbClassOk(card, DBF.cls))) return false;
         if (!isH && DBF.type !== 'All' && DBF.type !== 'Hero' && dbTypeOf(card).k !== DBF.type) return false;
         if (own !== 'all') { const k = collN(card.id); if (own === 'have' ? !k : own === 'miss' ? k : k <= 4) return false; }
         if (DBF.cost !== 'all') { const c = card.type === 'Quest' || card.type === 'Location' || isH ? -1 : (card.cost || 0); if (DBF.cost === '7' ? c < 7 : c !== +DBF.cost) return false; }
@@ -675,17 +734,18 @@ function renderDBDeck(highlightId) {
     fill.style.width = Math.min(100, n / 60 * 100) + '%';
     fill.className = n < 60 ? 'under' : n === 60 ? 'exact' : 'over';
     const cnt = document.getElementById('db-count'); cnt.textContent = `${n} / 60`; cnt.className = fill.className;
-    if (typeof coachUpdateBtn === 'function') coachUpdateBtn(n);
+    // Deck-Coach nicht im Gegnerdeck-Modus der Roguelike-Galerie (Nutzer 15.12.2026)
+    if (typeof coachUpdateBtn === 'function') coachUpdateBtn(dbRlFree() ? 0 : n);
     dbSpecSync(); dbDirtySync();
     if (DB_TABLE.on) dbTableRender(highlightId);
     dbRenderStats(cards, document.getElementById('db-curve'), document.getElementById('db-typebar'), document.getElementById('db-typelegend'));
     // Warnungen: Karten, die der gewählte Held nicht spielen kann
     const warn = document.getElementById('db-warnings'); warn.querySelectorAll('.db-warn').forEach(x => x.remove());
     const bad = hero ? [...new Set(cards)].filter(id => !dbLegal(CARDS[id], hero)) : [];
-    const mix = talentMixErr(hero, cards);   // CR 100.2c: Held ohne Talent, Talente mehrerer Richtungen
+    const mix = dbRlFree() ? null : talentMixErr(hero, cards);   // CR 100.2c: Held ohne Talent, Talente mehrerer Richtungen
     if (mix) { const w = document.createElement('div'); w.className = 'db-warn';
         w.textContent = tr`⚠ Talente mehrerer Richtungen (${mix.join(', ')}) – ${hero.name} hat kein Talent und darf nur Talente einer Richtung im Deck haben`; warn.appendChild(w); }
-    if (factionMixErr(hero, cards)) { const w = document.createElement('div'); w.className = 'db-warn';   // Pandaren-Helden (Set mists)
+    if (!dbRlFree() && factionMixErr(hero, cards)) { const w = document.createElement('div'); w.className = 'db-warn';   // Pandaren-Helden (Set mists)
         w.textContent = tr`⚠ ${hero.name} darf Alliance- oder Horde-Karten spielen, aber nicht beide`; warn.appendChild(w); }
     if (bad.length) { const w = document.createElement('div'); w.className = 'db-warn';
         w.innerHTML = tr`⚠ ${bad.length} Karte(n) passen nicht zu ${esc(hero ? hero.name : '?')} <button id="db-fix-btn">entfernen</button>`; warn.appendChild(w);
@@ -960,6 +1020,7 @@ function dbHoverHide() { if (window.cardPreview) window.cardPreview.hide(); docu
 
 // Speichern: neues Deck oder das bearbeitete überschreiben
 function dbSave() {
+    if (dbRlFree()) return dbRlSave();                                                      // Roguelike-Gegnerdeck: eigene Ablage
     const hero = dbHero();
     if (!hero) { dbFlash(tr('Wähle zuerst rechts oben einen Helden.')); document.getElementById('db-hero-slot').animate([{ boxShadow: '0 0 0 0 #facc15' }, { boxShadow: '0 0 0 3px #facc15' }, { boxShadow: '0 0 0 0 #facc15' }], { duration: 900 }); return null; }
     const name = (currentDeckBuilder.name || '').trim() || `${hero.class || hero.faction} – ${hero.name}`;
@@ -1047,6 +1108,7 @@ document.getElementById("db-load-btn").onclick = () => dbLeaveDeck(() => openDec
 // Ausblenden ohne Rückfrage (Spielen, Löschen); Schließen fragt bei ungespeicherten Änderungen und führt dorthin zurück, woher man kam
 function dbHide() { document.getElementById("deck-builder-modal").style.display = "none"; dbHoverHide(); closeDBHeroPicker(); dbMenuClose(); }
 function dbClose() {
+    if (dbRlFree()) { dbRlClose(); return; }                                              // Gegnerdeck-Modus der Roguelike-Galerie
     const go = () => { const ret = DB_RET; DB_RET = null; dbHide(); if (ret === 'ov') openDeckOverview(); };
     if (DBC.on || !dbUnsaved()) { go(); return; }
     openDecisionModal(tr('Ungespeicherte Änderungen'), esc(tr('Das Deck hat ungespeicherte Änderungen. Speichern?')), [

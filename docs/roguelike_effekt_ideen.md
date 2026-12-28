@@ -564,7 +564,7 @@ Vorgabe des Nutzers: Slay the Spire nur als Ideenquelle, das Spiel soll sich wie
 - **Debug-Galerie:** Reiter „Gegner-Decks“, Klick auf ein Deck zeigt seine Karten.
 - **Aufwertungen auf der Karte:** violetter Rahmen; der Effekttext steht nur in der Hover-Vergrößerung, ohne den Originaltext zu verdecken (leerer Textkasten, sonst unten über Flavor/Set-Zeile, sonst unterer Bildrand).
 - **Tag-Plätze und Synergien (CR 414.3b):** Aufwertungen und Artefakte für zusätzliche Pets, Totems (je Element), Auren und Siegel (`R.tagLimitExtra` über `TAG_LIMIT_EXTRA`). Synergien: Pets +1/+1 (Beast Mastery, auch Warlock-Dämonen mit Tag Pet), Call Pet, Totemic Focus, Totem-Aura, Demonic Empowerment, Fel Domination, Master Shapeshifter (Formen).
-- **Passende Artefakt-Angebote:** Rassen-, Klassen-, Pet-, Totem-, Aura-, Siegel-, Dämonen- und Form-Artefakte erscheinen nur, wenn das Deck mindestens 2 passende Karten hat (`R.ART_NEED`); sonst wird mit den übrigen aufgefüllt.
+- **Passende Artefakt-Angebote:** Rassen-, Klassen-, Pet-, Totem-, Aura-, Siegel-, Dämonen- und Form-Artefakte erscheinen nur, wenn das Deck mindestens 2 passende Karten hat (`R.ART_NEED`).
 - **Offen:** Balance (Gegnerleben, Gold) und ein kompletter Run sind nicht getestet. Nicht umgesetzt: Sly, Nachhall, Warp, Uralte, Flüche, Wachs-Artefakte, Mythic+-Affixe.
 
 ## 13. Balance-Testlauf (13.11.2026)

@@ -96,7 +96,7 @@
     function cardNode(cardOrId, width) {
         const cd = typeof cardOrId === 'object' ? cardOrId : CARDS[cardOrId];
         if (!cd) return document.createElement('div');
-        const inst = { ...cd, uid: 'rlv_' + Math.random().toString(36).slice(2, 9), damage: 0, exhausted: false, b: { atk: cd.atk || 0, hp: cd.hp || 0, def: cd.def || 0, strike: cd.strike || 0 } };
+        const inst = { ...cd, rlCtx: true, uid: 'rlv_' + Math.random().toString(36).slice(2, 9), damage: 0, exhausted: false, b:{ atk: cd.atk || 0, hp: cd.hp || 0, def: cd.def || 0, strike: cd.strike || 0 } };
         let n;
         try { n = createCardDOM(inst, false, null, { stats: false }); }   // keine Stat-Plaketten: die sind nur für kleine Karten auf dem Spielfeld
         catch (e) { const d = document.createElement('div'); d.className = 'rl-card-fallback'; d.textContent = cd.name; return d; }
@@ -154,9 +154,10 @@
                 <div class="rl-stat gold" title="Gold"><img src="${ICON('Miscellaneous/Coin_02.png')}" alt=""><b>${run.gold}</b></div>
                 ${potionSlotsHtml(false)}
             </div>
-            <div class="rl-hud-arts" title="Artefakte">${arts.map(a => `<button class="rl-art-ico rarity-${a.rarity}" data-rl="arts" title="${esc(a.name + ' – ' + tr(a.text))}">${R.artIconHtml(a)}</button>`).join('')}</div>
+            <div class="rl-hud-arts" title="Artefakte">${arts.map(a => `<button class="rl-art-ico rq-${R.artRarityKey(a)}" data-rl="arts" title="${esc(a.name + ' – ' + tr(a.text))}">${R.artIconHtml(a)}</button>`).join('')}</div>
             <div class="rl-hud-right">
                 <button class="rl-btn small" data-rl="deck">Deck <b>${run.deck.length}</b></button>
+                <button class="rl-btn small" data-rl="gallery" title="${tr('Galerie: Artefakte, Ereignisse und Gegner-Decks')}">${tr('Galerie')}</button>
                 <button class="rl-btn small danger" data-rl="menu">Menü</button>
             </div>
         </div>`;
@@ -165,6 +166,7 @@
         on('[data-rl="deck"]', 'click', openDeckView);
         onAll('[data-rl="arts"]', 'click', openArtsView);
         on('[data-rl="menu"]', 'click', openRunMenu);
+        on('[data-rl="gallery"]', 'click', () => { if (R.openDebug) R.openDebug(); });   // Nutzer 15.12.2026: Galerie auch im Run
     }
 
     // ---------------------------------------------------------------- Klassenwahl
@@ -189,7 +191,7 @@
                 </div>
                 <div class="rl-pick-foot">
                     <button class="rl-btn ghost" id="rl-back-menu">${tr('← Hauptmenü')}</button>
-                    <button class="rl-btn ghost" id="rl-open-debug">${tr('Debug-Galerie')}</button>
+                    <button class="rl-btn ghost" id="rl-open-debug">${tr('Galerie')}</button>
                 </div>
             </div>`;
         on('#rl-back-menu', 'click', () => { hideRoot(); if (typeof openMainMenu === 'function') openMainMenu(); });
@@ -227,13 +229,14 @@
             const hero = CARDS[draft.hero];
             const maxHp = hero.hp || 28, scen = R.planScenarios();
             run = {
-                v: 2, act: 1, scen, clsKey: key, cls: cls.name, clsEn: cls.en, hero: draft.hero, faction: hero.faction,
+                v: 2, act: 1, scen, clsKey: key, cls: cls.name, clsEn: cls.en, hero: draft.hero, faction: hero.faction, anomaly: draft.anomaly || null,   // Anomalie (R.ANOMALIES)
                 deck: [], maxHp, hp: maxHp, gold: 55, artifacts: [], potions: [R.randomPotion()],
                 priceMod: 1, map: genMap(1, scen[0]), row: -1, node: null, visited: {}, seenEvents: [],
                 battles: 0, elites: 0, boss: false, createdAt: Date.now(), goldEarnedTotal: 0,
                 firstArt: true, drafting: true                                                  // erstes Artefakt gibt es jetzt vor dem Draft, nicht nach dem ersten Kampf
             };
-            openArtifactChoice(R.firstArtifacts(run), () => { draft.arts = run.artifacts.slice(); cont(); }, true);
+            const arts = () => openArtifactChoice(R.firstArtifacts(run), () => { draft.arts = run.artifacts.slice(); cont(); }, true);
+            if (run.anomaly) openAnomalyIntro(run.anomaly, draft.hero, arts); else arts();   // Anomalie des Runs direkt nach der Heldenwahl zeigen (Nutzer 27.12.2026)
         };
         const begin = () => openDraft(key, draft => {
             run.deck = draft.deck.map(id => ({ uid: uid(), id })).concat(run.deck);            // Karten, die ein Artefakt schon gebracht hat, bleiben
@@ -253,10 +256,11 @@
     // Darstellung: mittiger Titel, drei gleich breite Spalten, Kartengröße aus dem verfügbaren Platz, Fußleiste mit Fortschritt.
     let draftRender = null;
     window.addEventListener('resize', () => { clearTimeout(draftRender && draftRender.t); if (draftRender) draftRender.t = setTimeout(() => { if (mainEl && mainEl.querySelector('.rl-draft-screen')) draftRender(); }, 150); });
-    function draftSizes(kind) {
+    function draftSizes(kind, cols) {
         const vw = Math.min(window.innerWidth, 1840), vh = window.innerHeight;
         const one = vw < 900;                                                          // schmal: eine Spalte untereinander
-        const colW = one ? vw - 32 : (vw - 64 - 2 * 28) / 3;
+        cols = cols === 4 ? 4 : 3;                                                     // 4 Angebote: Anomalie / Gegenschlag als vierte Wahl
+        const colW = one ? vw - 32 : (vw - 64 - (cols - 1) * 28) / cols;
         const availH = one ? 9999 : vh - 330;                                          // Kopf + Fußleiste + Ränder
         const inner = colW - 48;
         if (kind === 'hero') {                                                         // 4 Helden in einer Reihe, ohne Karten (Nutzer 09.12.2026)
@@ -274,7 +278,7 @@
             ensureRoot(); showRoot(); applyBg();
             const kind = R.DRAFT_STEPS[draft.step];
             const n = draft.deck.length;
-            const sz = draftSizes(kind);
+            const sz = draftSizes(kind, draft.offers.length);
             // Kostenkurve des bisherigen Decks (0 … 6+)
             const curve = [0, 0, 0, 0, 0, 0, 0]; draft.deck.forEach(id => { curve[Math.min(6, (CARDS[id] && CARDS[id].cost) || 0)]++; });
             const cmax = Math.max(3, ...curve);
@@ -290,7 +294,7 @@
                         </div>
                         <div class="rl-draft-pips">${pips}</div>
                     </header>
-                    <div class="rl-draft-options" id="rl-draft-options"></div>
+                    <div class="rl-draft-options${kind !== 'hero' && draft.offers.length === 4 ? ' n4' : ''}" id="rl-draft-options"></div>
                     <footer class="rl-draft-foot">
                         <button class="rl-btn ghost" id="rl-draft-back">${tr('← Klassenwahl')}</button>
                         <div class="rl-draft-status">
@@ -315,7 +319,7 @@
             draft.offers.forEach((o, i) => {
                 const b = document.createElement('button');
                 b.className = 'rl-draft-opt ' + o.kind;
-                const theme = o.kind === 'pack' ? R.draftThemeById(o.theme) : null;
+                const theme = o.theme ? R.draftThemeById(o.theme) : null;                    // Pakete; seltene Einzelkarte aus Gegenschlag/Anomalie
                 const h = o.kind === 'hero' ? CARDS[o.hero] : null;
                 const label = h ? h.talent : theme ? tr(theme.name) : '';
                 b.innerHTML = `${label ? `<div class="rl-draft-label">${esc(label)}</div>` : ''}<div class="rl-draft-cards"></div>`;
@@ -436,7 +440,8 @@
     R.genStationMap = genStationMap;                                                        // für Tests
     const isSt = () => !!run && R.isStations(R.scenId(run));
     function stState() { return run.st || (run.st = { wins: [], blocked: [], at: null, shop: false, lastLost: false }); }
-    // Anführer, die noch leben (Station nicht besiegt) – ihre Fähigkeiten erbt der Boss
+    // Anführer, die noch leben (Station nicht besiegt) – der Boss erbt ihre Grundfähigkeiten (normale und Elite-Anführer),
+    // keine Zusätze wie Akt-2-Fähigkeiten (R.leaderAbs, Nutzer 15.12.2026)
     function aliveLeaders() {
         if (!isSt() || !run.map) return [];
         const st = stState();
@@ -546,7 +551,7 @@
             const ld = stMap && n.station != null && n.path == null && n.leader ? R.leader(n.leader) : null;   // Anführer der Station (offen sichtbar)
             const label = n.type === 'boss' ? tr(boss.name.split(',')[0]) : stLbl ? tr(stLbl) : ld ? tr(ld.name) : tr(info.label);
             const img = n.type === 'boss' && bossImg ? `<img class="rl-node-card" src="${bossImg}" alt="">` : `<img src="${ICON(info.img)}" alt="">`;
-            const tip = ld ? tr(ld.name) + ' (' + tr(info.label) + ') – ' + tr(ld.ab) + ': ' + tr(ld.text) : tr(info.label) + ' – ' + tr(info.hint);
+            const tip = ld ? tr(ld.name) + ' (' + tr(info.label) + ') – ' + R.leaderAbs(ld, run.act).map(x => tr(x.ab) + ': ' + tr(x.text)).join(' · ') : tr(info.label) + ' – ' + tr(info.hint);
             return `<div class="rl-node-wrap${st}" style="left:${p.x}%;top:${p.y}%">
                 <button class="rl-node ${n.type}${st}" data-node="${n.id}" title="${esc(tip)}">${img}</button>
                 <span class="rl-node-label">${esc(label)}</span>
@@ -554,7 +559,8 @@
         }).join('');
         // Mit Ereignis-Arten stehen in der Legende die Arten statt „Ereignis“
         const withCats = rows.flat().some(n => n.type === 'event' && n.cat && R.EVENT_CATS[n.cat]);
-        const legend = ['fight', 'elite', 'event', 'shop', 'campfire'].flatMap(k => k === 'event' && withCats ? Object.values(R.EVENT_CATS) : [NODE_INFO[k]])
+        const scenCats = new Set(R.eventsFor(R.scenId(run)).map(e => e.cat));                // nur Arten, die es im Szenario gibt (Ritual nur S02)
+        const legend = ['fight', 'elite', 'event', 'shop', 'campfire'].flatMap(k => k === 'event' && withCats ? Object.keys(R.EVENT_CATS).filter(c => scenCats.has(c)).map(c => R.EVENT_CATS[c]) : [NODE_INFO[k]])
             .map(i => `<div class="rl-legend-item" title="${esc(i.hint)}"><img src="${ICON(i.img)}" alt=""><span>${esc(i.label)}</span></div>`).join('');
         setMain(`
             <div class="rl-map-screen">
@@ -569,7 +575,9 @@
                             <div><small>Wächter des Akts</small><b>${esc(boss.name)}</b><i>„${esc(tr(boss.quote || ''))}"</i></div>
                         </div>
                         ${stMap ? `<div class="rl-delayed"><small>${esc(tr('Fortschritt'))}</small><div class="rl-delayed-item"><span>⚔</span><b>${tr`Siege: ${stS.wins.length} von ${R.ST_WINS}`}</b><i>${esc(tr(stS.wins.length >= R.ST_WINS ? 'Jetzt folgt der Boss.' : 'Danach folgt der Boss.'))}</i></div></div>` : ''}
-                        ${stMap && aliveLeaders().length ? `<div class="rl-delayed"><small>${esc(tr`${boss.name.split(',')[0]} erbt von den lebenden Anführern`)}</small>${aliveLeaders().map(R.leader).filter(Boolean).map(l => `<div class="rl-delayed-item" title="${esc(tr(l.text))}"><span>☠</span><b>${esc(tr(l.ab))}</b><i>${esc(tr(l.name))}</i></div>`).join('')}</div>` : ''}
+                        ${stMap && aliveLeaders().length ? `<div class="rl-delayed"><small>${esc(tr`${boss.name.split(',')[0]} erbt von den lebenden Anführern`)}</small>${aliveLeaders().map(R.leader).filter(Boolean).flatMap(l => R.leaderAbs(l, run.act, true).map(x => `<div class="rl-delayed-item" title="${esc(tr(x.text))}"><span>☠</span><b>${esc(tr(x.ab))}</b><i>${esc(tr(l.name))}</i></div>`)).join('')}</div>` : ''}
+                        ${stMap ? (() => { const rv = run.ritual || 0, gz = rv < 3 ? tr("Gahz'rilla im Bosskampf: gesperrt (ab 3)") : tr`Gahz'rilla im Bosskampf: kostet (${rv < 6 ? 9 : rv < 9 ? 7 : 5})`;   // Ritualzähler auf der Karte (Nutzer 15.12.2026)
+                            return `<div class="rl-delayed" title="${esc(tr(MAP_RITUAL_RULE))}"><small>${esc(tr('Ritualzähler'))}</small><div class="rl-delayed-item"><span>⛧</span><b>${rv}</b><i>${esc(gz)}</i></div></div>`; })() : ''}
                         ${delayedHtml()}
                         <div class="rl-legend">${legend}</div>
                     </aside>
@@ -638,7 +646,10 @@
         const enemy = R.enemyFor(run, node.type === 'boss' ? 'boss' : node.type);
         // Anführer (S02): Station = ihr Anführer (auch als Name des Gegners), Boss = alle noch lebenden
         enemy.leaders = !isSt() || fromEvent ? [] : node.type === 'boss' ? aliveLeaders() : (node.station != null && node.path == null && node.leader ? [node.leader] : []);
-        if (node.type !== 'boss' && enemy.leaders.length) enemy.name = R.leader(enemy.leaders[0]).name + (node.type === 'elite' ? ' (Elite)' : '');
+        if (node.type !== 'boss' && enemy.leaders.length) {
+            R.applyLeaderDeck(enemy, R.leader(enemy.leaders[0]));                               // festes Deck des Anführers (Nutzer 15.12.2026)
+            enemy.name = R.leader(enemy.leaders[0]).name + (node.type === 'elite' ? ' (Elite)' : '');
+        }
         battleCtx = { node, enemy, fromEvent: !!fromEvent, finished: false };
         hideRoot();
         // Spielfeld-Hintergrund passend zum Akt (Boss: das Motiv des Akts)
@@ -650,8 +661,8 @@
         const pDeck = run.deck.map(e => e.id).filter(id => CARDS[id]);
         // Wachsende Kurve im Akt (Nutzer 06.12.2026): Boss = Zeile 6; ab Akt 2 zusätzlich Leben, 2 Start-Ressourcen, aufgewertete Gegnerkarten
         const late = (run.act || 1) >= 2;
-        // Stationskarte: Stärke nach Siegen im Akt (+15/30/45 % Leben, Boss +90 %, Nutzer 14.12.2026)
-        const stepSc = R.stepScale(enemy.isBoss ? R.BOSS_ROW : isSt() ? stState().wins.length + 1 : node.row, run.act || 1);
+        // Stärke nach Stufe (Nutzer 26.12.2026): je Stufe 3 aufgewertete Gegnerkarten, kein Lebensbonus; Stationskarte nach Siegen im Akt
+        const stepSc = R.stepScale(enemy.isBoss ? R.BOSS_ROW : isSt() ? stState().wins.length : node.row, run.act || 1);
         const foeDeck = R.upgradeFoeDeck(enemy.deck, stepSc.ups);
         G = newGameState(run.hero, pDeck, enemy.hero, foeDeck);
         G.real = true; G.humans = [1];
@@ -687,6 +698,7 @@
         const preHand = R.compassOpening ? R.compassOpening(G, run) : 0;   // Cartographer's Compass: Location startet auf der Hand, dann 6 ziehen
         drawCards(G, G.p1, 7 - preHand);
         drawCards(G, G.p2, 7);
+        if (isSt()) R.leaderSetup(G);                           // S02 Elite-Eigenschaften zu Kampfbeginn (Theka: Sand Scarabs)
         G.activePlayer = 1; G.turn = 1; G.lastTurnOf = { 1: 1, 2: 0 };
         G.placedResource = false; G.resPlaced = 0; G.phase = 'main';
         if (R.battleStart) { try { R.battleStart(G); } catch (e) { } }
@@ -749,14 +761,6 @@
         battleHud.querySelectorAll('[data-rl="arts"]').forEach(b => b.onclick = openArtsView);
         battleHud.querySelectorAll('.rl-bh-artuse').forEach(b => b.onclick = () => useArtifactNow(b.dataset.art));
         const fb = battleHud.querySelector('#rl-bh-foe'); if (fb) fb.onclick = () => openFoeView(battleCtx && battleCtx.enemy);
-        const rb = battleHud.querySelector('#rl-bh-ritual');
-        if (rb) rb.onclick = () => {
-            if (!G || !R.ritualStop(G)) return;
-            if (G.rl.scream === G.turn) try { showToast(tr("Psychischer Schrei! Sezz'ziz schickt eine deiner Karten zurück auf die Hand."), false, 5000); } catch (e) { }
-            try { process(G); } catch (e) { }
-            try { render(); } catch (e) { }
-            renderBattleHud();
-        };
         const c = battleHud.querySelector('#rl-bh-concede');
         if (c) c.onclick = () => {
             const stf = stFight();
@@ -775,11 +779,11 @@
     // Ritualzähler (S02): Altar mit Stand und Countdown; in den Stör-Zügen leuchtet er, dazu der Knopf "Ritual stören (X)".
     // Steigt der Zähler, zeigt der Altar kurz "+1" (einmalige Animation).
     let altarShown = null;
-    const ALTAR_RULE = 'Ritualzähler: Zu Beginn des 5., 8. und 11. Gegnerzugs steigt er um 1, im Bosskampf weiter alle 3 Züge. In deinem Zug mit derselben Nummer kannst du das Ritual stören: Held erschöpfen und (Zug − 1) zahlen.';
+    const MAP_RITUAL_RULE = 'Der Ritualzähler steigt in jedem Kampf zu Beginn des 5., 8. und 11. Gegnerzugs um 1, wenn du das Ritual nicht störst, und um 1, wenn du eine Station aufgibst. Je höher er ist, desto billiger beschwört Ukorz im Bosskampf Gahz\'rilla: 0–2 gesperrt, 3–5 (9), 6–8 (7), ab 9 (5).';
+    const ALTAR_RULE ='Ritualzähler: Zu Beginn des 5., 8. und 11. Gegnerzugs opfert Ukorz und der Zähler steigt um 1, im Bosskampf weiter alle 3 Züge. Als Reaktion darauf kannst du das Ritual stören: Held erschöpfen und (Zug − 1) zahlen – lass dafür in deinem Zug davor Held und Ressourcen bereit.';
     function ritualSig() {
         if (!G || !R.ritualOn(G)) return '';
-        const c = R.ritualCanStop(G);
-        return G.rl.ritual + '/' + R.ritualTn(G, 1) + '/' + R.ritualTn(G, 2) + '/' + G.activePlayer + '/' + (c === true ? 'y' : c === null ? '-' : c) + '/' + (G.rl.gahzDone ? 'g' : '');
+        return G.rl.ritual + '/' + R.ritualTn(G, 1) + '/' + R.ritualTn(G, 2) + '/' + G.activePlayer + '/' + (R.ritualWarnNow(G) ? 'w' : '-') + '/' + (G.rl.gahzDone ? 'g' : '');
     }
     // Gahz'rilla neben dem Altar (nur Bosskampf): gesperrt, Kosten oder beschworen
     function gahzHtml() {
@@ -792,20 +796,18 @@
     }
     function altarHtml() {
         if (!G || !R.ritualOn(G)) return '';
-        const can = R.ritualCanStop(G), nx = R.ritualNext(G), d = nx == null ? 0 : nx - R.ritualTn(G, 2);
-        const when = nx == null ? tr('Kein weiteres Opfer') : d <= 1 ? tr('Opfer im nächsten Gegnerzug') : tr`Opfer in ${d} Gegnerzügen`;
+        const warn = R.ritualWarnNow(G), nx = R.ritualNext(G), d = nx == null ? 0 : nx - R.ritualTn(G, 2);
+        const when = nx == null ? tr('Kein weiteres Opfer') : d <= 1 ? tr`Opfer im nächsten Gegnerzug – stören (${R.ritualPrice(G)})` : tr`Opfer in ${d} Gegnerzügen`;
         const bump = altarShown != null && G.rl.ritual > altarShown;
         altarShown = G.rl.ritual;
-        const altar = `<span class="rl-bh-altar${can !== null ? ' ready' : ''}${bump ? ' bump' : ''}" title="${esc(tr(ALTAR_RULE))}">
-            <img src="${ICON('Spells/RitualOfSacrifice.png')}" alt=""><b>${G.rl.ritual}</b><small>${esc(when)}</small></span>`;
-        if (can === null) return altar + gahzHtml();
-        return altar + gahzHtml() + `<button class="rl-btn small rl-bh-artuse" id="rl-bh-ritual" ${can === true ? '' : 'disabled'} title="${esc(can === true ? tr(ALTAR_RULE) : can)}">${tr`Ritual stören (${R.ritualPrice(G)})`}</button>`;
+        return `<span class="rl-bh-altar${warn ? ' ready' : ''}${bump ? ' bump' : ''}" title="${esc(tr(ALTAR_RULE))}">
+            <img src="${ICON('Spells/RitualOfSacrifice.png')}" alt=""><b>${G.rl.ritual}</b><small>${esc(when)}</small></span>` + gahzHtml();
     }
-    // Zugbanner im Stör-Zug: "Dein Zug! – Ritual stören möglich (X)"
+    // Zugbanner im Zug vor dem Opfer: "Dein Zug! – Im nächsten Gegnerzug opfert Ukorz"
     if (typeof showTurnBanner === 'function') {
         const _rlBanner0 = showTurnBanner;
         showTurnBanner = function (text) {
-            try { if (G && G.rl && R.ritualOn(G) && text === tr('Dein Zug!') && R.ritualCanStop(G) !== null) text = tr`Dein Zug! – Ritual stören möglich (${R.ritualPrice(G)})`; } catch (e) { }
+            try { if (G && G.rl && R.ritualOn(G) && text === tr('Dein Zug!') && R.ritualWarnNow(G)) text = tr('Dein Zug! – Im nächsten Gegnerzug opfert Ukorz'); } catch (e) { }
             return _rlBanner0.call(this, text);
         };
     }
@@ -813,7 +815,7 @@
     function stFight() { return !!(battleCtx && !battleCtx.fromEvent && battleCtx.node && battleCtx.node.station != null && isSt()); }
     // Gegner-Übersicht im Kampf (Nutzerwunsch 07.12.2026): Name, Deck-Idee und alle aktiven Sonderfähigkeiten in Ruhe nachlesen
     function foeTraits(enemy) {
-        const lead = ((enemy && enemy.leaders) || []).map(R.leader).filter(Boolean).map(l => ({ name: tr(l.ab) + (enemy.isBoss ? ' (' + tr(l.name) + ')' : ''), text: tr(l.text) }));
+        const lead = ((enemy && enemy.leaders) || []).map(R.leader).filter(Boolean).flatMap(l => R.leaderAbs(l, run.act, !!enemy.isBoss).map(x => ({ name: tr(x.ab) + (enemy.isBoss ? ' (' + tr(l.name) + ')' : ''), text: tr(x.text) })));
         return ((enemy && (enemy.traits || (enemy.trait ? [enemy.trait] : []))) || []).map(id => R.ELITE_TRAITS.find(t => t.id === id)).filter(Boolean).concat(lead);
     }
     function openFoeView(enemy) {
@@ -839,7 +841,7 @@
     function battleArtsHtml() {
         const arts = (run.artifacts || []).map(id => R.art(id)).filter(Boolean);
         if (!arts.length) return '';
-        const icons = arts.map(a => `<button class="rl-art-ico rarity-${a.rarity}" data-rl="arts" title="${esc(a.name + ' – ' + tr(a.text))}">${R.artIconHtml(a)}</button>`).join('');
+        const icons = arts.map(a => `<button class="rl-art-ico rq-${R.artRarityKey(a)}" data-rl="arts" title="${esc(a.name + ' – ' + tr(a.text))}">${R.artIconHtml(a)}</button>`).join('');
         const uses = arts.filter(a => a.use).map(a => {
             const ok = G && R.artUsable(G, a.id);
             return `<button class="rl-btn small rl-bh-artuse" data-art="${a.id}" ${ok ? '' : 'disabled'} title="${esc(a.name + ' – ' + tr(a.text))}">${esc(a.name)}: ${tr(a.use.label)}</button>`;
@@ -883,10 +885,14 @@
                 try { if (typeof playEventAnimations === 'function') playEventAnimations(); } catch (e) { }
                 try { showToast(tr("Ukorz beschwört Gahz'rilla!"), false, 6000); } catch (e) { }
             }
-            // Ritual-Vorwarnung einen Zug vor dem Stör-Zug (Spielerzug 4/7/10 …): Held bereit lassen und Ressourcen sparen
+            // Ritual-Vorwarnung im Spielerzug direkt vor dem Opferzug (Nutzer 15.12.2026: Stören ist eine Reaktion im Gegnerzug)
             if (R.ritualOn(G) && G.activePlayer === 1 && battleCtx.ritualWarn !== R.ritualTn(G, 1)) {
-                const k = battleCtx.ritualWarn = R.ritualTn(G, 1);
-                if (R.ritualTurn(G, k + 1)) { try { showToast(tr`Nächster Zug: Du kannst das Ritual stören – Held bereit lassen und (${k}) zahlen.`, false, 8000); } catch (e) { } }
+                battleCtx.ritualWarn = R.ritualTn(G, 1);
+                if (R.ritualWarnNow(G)) { try { showToast(tr`Im nächsten Gegnerzug opfert Ukorz – lass deinen Held bereit und (${R.ritualPrice(G)}) Ressourcen offen, um das Ritual zu stören.`, false, 8000); } catch (e) { } }
+            }
+            if (G.rl.scream != null && G.rl.scream === G.turn && battleCtx.screamShown !== G.turn) {
+                battleCtx.screamShown = G.turn;
+                try { showToast(tr("Psychischer Schrei! Sezz'ziz schickt eine deiner Karten zurück auf die Hand."), false, 5000); } catch (e) { }
             }
             if (battleHud) {
                 const sig = (run.gold + (G.rl.goldEarned || 0)) + '|' + (R.preventOf ? R.preventOf(G) : 0) + '|' + (run.potions || []).join(',') + '|' + battleArtSig() + '|' + ritualSig();
@@ -1154,7 +1160,7 @@
         ids.forEach(id => {
             const a = R.art(id); if (!a) return;
             const b = document.createElement('button');
-            b.className = 'rl-artifact-card rarity-' + a.rarity;
+            b.className = 'rl-artifact-card rq-' + R.artRarityKey(a);
             b.innerHTML = `<div class="rl-artifact-icon">${R.artIconHtml(a)}</div><div class="rl-artifact-name">${esc(a.name)}</div><div class="rl-artifact-text">${esc(a.text)}</div><div class="rl-artifact-take">Nehmen →</div>`;
             b.onclick = () => { grantArtifact(id); toast(tr`${a.name} erhalten.`); cb && cb(); };
             row.appendChild(b);
@@ -1233,7 +1239,7 @@
             const a = R.art(id); if (!a) return;
             const price = R.artPrice(a, run);   // +7,5 % je Artefakt im Besitz; Shop-Rabatte gelten auch für Artefakte
             const b = document.createElement('button');
-            b.className = 'rl-artifact-card rarity-' + a.rarity + (run.gold < price ? ' cant' : '');
+            b.className = 'rl-artifact-card rq-' + R.artRarityKey(a) + (run.gold < price ? ' cant' : '');
             b.innerHTML = `<div class="rl-artifact-icon">${R.artIconHtml(a)}</div><div class="rl-artifact-name">${esc(a.name)}</div><div class="rl-artifact-text">${esc(a.text)}</div><div class="rl-artifact-price">${price} 🪙</div>`;
             b.onclick = () => {
                 if (run.gold < price) return toast('Nicht genug Gold.');
@@ -1374,12 +1380,14 @@
         if (n.maxHp && run.maxHp - n.maxHp < 12) return 'Dein maximales Leben ist zu niedrig für dieses Opfer.';
         if (n.upgrade && !run.deck.some(canUpgradeEntry)) return 'Keine aufwertbare Karte im Deck.';
         if (n.remove && run.deck.length <= 10) return 'Dein Deck darf nicht kleiner als 10 Karten werden.';
+        if (n.ritual && (run.ritual || 0) < n.ritual) return 'Der Ritualzähler steht schon auf 0.';
         return '';
     }
     // ---- Ereignis-Schritte (Nutzer 09.12.2026): ch.do = Liste von Schritten, nacheinander; Auswahl-Schritte warten auf den Spieler.
     // t: gold v · hp v (Leben jetzt; Schaden lässt mindestens 1) · maxhp v · curse n|id · cleanse n · potion n (goldPerMissed) ·
     // losePotion · cardPick n (rare: mind. selten) · cardRand n · remove · upgrade · transform · duplicate · artifact n/minRarity ·
-    // gamble p/win/lose/winText/loseText · delay in/title/text/do (verzögerte Folge, spätestens beim Boss) · stage text/choices
+    // gamble p/win/lose/winText/loseText · delay in/title/text/do (verzögerte Folge, spätestens beim Boss) · stage text/choices ·
+    // ritual v (Ritualzähler ±, nicht unter 0; need.ritual = Zähler muss mindestens so hoch sein)
     // Abbrechen einer Auswahl (Deck-Fenster schließen): solange noch nichts geschehen ist, zurück zur Wahl (back), sonst Rest auslassen.
     // Darum stehen abbrechbare Auswahl-Schritte (remove, upgrade, transform, duplicate) in den Daten vor Kosten und Schaden.
     function runEvSteps(steps, node, done, ev, back) {
@@ -1463,6 +1471,10 @@
                 const due = isSt() ? Math.max(0, run.row) + (st.in || 2) : Math.min(R.BOSS_ROW, (run.row || 0) + (st.in || 2));
                 (run.delayed || (run.delayed = [])).push({ due, icon: st.icon || (ev && ev.icon) || '⏳', title: st.title, text: st.text, hint: st.hint || '', do: st.do });
                 toast(tr`Offene Folge: ${tr(st.title)}.`); return next();
+            }
+            case 'ritual': {                                                                   // Ritualzähler ± (S02-Ereignisse, Nutzer 15.12.2026), nie unter 0
+                const old = run.ritual || 0; run.ritual = Math.max(0, old + st.v);
+                toast(run.ritual === old ? tr`Der Ritualzähler bleibt bei ${old}.` : tr`Ritualzähler: ${old} → ${run.ritual}.`); return next();
             }
             case 'stage':
                 { const show = () => showEventScreen(st.icon || (ev && ev.icon), st.title || (ev ? ev.title : ''), st.text, st.choices, ch => applyEventChoice(ch, node, next, ev, show)); return show(); }
@@ -1610,7 +1622,7 @@
         ids.forEach(id => {
             const a = R.art(id); if (!a) return;
             const b = document.createElement('button');
-            b.className = 'rl-artifact-card rarity-' + a.rarity;
+            b.className = 'rl-artifact-card rq-' + R.artRarityKey(a);
             b.innerHTML = `<div class="rl-artifact-icon">${R.artIconHtml(a)}</div><div class="rl-artifact-name">${esc(a.name)}</div><div class="rl-artifact-text">${esc(a.text)}</div><div class="rl-artifact-take">Nehmen →</div>`;
             b.onclick = () => { grantArtifact(id); toast(tr`${a.name} erhalten.`); finishNode(node); };
             row.appendChild(b);
@@ -1690,7 +1702,7 @@
         const grid = overlay.querySelector('#rl-art-grid');
         arts.forEach(a => {
             const b = document.createElement('div');
-            b.className = 'rl-artifact-card rarity-' + a.rarity;
+            b.className = 'rl-artifact-card rq-' + R.artRarityKey(a);
             b.innerHTML = `<div class="rl-artifact-icon">${R.artIconHtml(a)}</div><div class="rl-artifact-name">${esc(a.name)}</div><div class="rl-artifact-text">${esc(a.text)}</div>`;
             grid.appendChild(b);
         });
@@ -1820,6 +1832,27 @@
         const close = () => { overlay.remove(); cancelCb && cancelCb(); };
         overlay.querySelector('[data-close]').onclick = close;
         overlay.addEventListener('click', ev => { if (ev.target === overlay) close(); });
+    }
+
+    // Anomalie des Runs (R.ANOMALIES): Name, kurze Erklärung, 3 zufällige Beispielkarten, die zum Helden passen; "Weiter" → next()
+    function openAnomalyIntro(anomId, heroId, next) {
+        const a = R.anomalyById(anomId); if (!a) { next(); return; }
+        ensureRoot(); showRoot();
+        const names = new Set(), ex = [];
+        for (const cd of (R.draftPool(heroId, anomId) || []).filter(cd => R.anomalyFits(anomId, cd, true, '*')).sort(() => Math.random() - .5))
+            if (!names.has(cd.name) && ex.length < 3) { names.add(cd.name); ex.push(cd.id); }
+        const overlay = document.createElement('div');
+        overlay.className = 'rl-overlay';
+        overlay.innerHTML = `<div class="rl-overlay-box rl-anom-intro">
+            <div class="rl-overlay-head"><h2>${esc(tr('Anomalie: ' + a.name))}</h2></div>
+            <p>${esc(tr('In diesem Run gibt es Karten dieses Volks, die sonst nicht im Spielerpool sind: im Draft als eigenes Paket und als seltene Karte, außerdem bei Beute, Händler und Ereignissen.'))}</p>
+            <div class="rl-anom-cards"></div>
+            <div class="rl-anom-foot"><button class="rl-btn" data-next>${esc(tr('Weiter'))}</button></div>
+        </div>`;
+        document.body.appendChild(overlay);
+        const row = overlay.querySelector('.rl-anom-cards');
+        ex.forEach(id => row.appendChild(cardNode(id, 170)));
+        overlay.querySelector('[data-next]').onclick = () => { overlay.remove(); next(); };
     }
 
     // ---------------------------------------------------------------- Menü / Ende

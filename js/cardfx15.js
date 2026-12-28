@@ -634,7 +634,8 @@ STAT_MODS.push((s, c, st) => { if (st !== 'hp' || c.type !== 'Hero' || !s.pe || 
 // Opposing allies lose and can't have Elusive, Stealth, and Untargetable."
 FX[3802] = { enter: (s, c, pid) => ask(s, { pid, prompt: tr('Tankatronic Goggles: Wessen Hand ansehen?'), src: 'Tankatronic Goggles', opts: [{ label: tr('Gegner'), v: foe(s, pid).id, plFoe: true, ai: 2 }, { label: tr('Du selbst'), v: pid, plSelf: true, ai: 0 }], k: '3802:look', a: { pid } }),
     k: { look: (s, a, who) => { const h = me(s, who).hand; if (!s.real || !(s.humans || []).includes(a.pid)) return;
-        ask(s, { pid: a.pid, prompt: tr`Tankatronic Goggles – Hand von ${me(s, who).hero.name}: ${h.length ? h.map(c => c.name).join(', ') : tr('keine Karten')}`, src: 'Tankatronic Goggles', opts: [{ label: tr('OK'), v: 1, ai: 1 }], k: '3802:ok', a }); },
+        // Hand als Kartenbilder (ui.js d.show); auto: false – sonst klickte die Engine das einzige OK sofort weg (Nutzer 27.12.2026)
+        ask(s, { pid: a.pid, prompt: h.length ? tr`Tankatronic Goggles: Hand von ${me(s, who).hero.name}` : tr`Tankatronic Goggles – Hand von ${me(s, who).hero.name}: ${tr('keine Karten')}`, src: 'Tankatronic Goggles', opts: [{ label: tr('OK'), v: 1, ai: 1 }], show: h.map(c => c.id), auto: false, k: '3802:ok', a }); },
         ok: () => {} },
     aura: { kw: (s, src, sp, c, k) => k === 'protector' && c.uid === heroOf(s, sp).uid,
         kwLose: (s, src, sp, c, k) => (k === 'elusive' || k === 'stealth' || k === 'untargetable') && isAllyLike(c) && ctrlOf(s, c) && ctrlOf(s, c) !== sp } };
@@ -755,7 +756,7 @@ FX[3933] = { enter: (s, c, pid) => addCounter(s, c, 'def', friendParty(s, pid).l
 // ---------------------------------------------------------------- Scourgewar Crafted
 // Boots of Utter Darkness: "Leatherworking Hero Required <p> While you control an ability, your hero has Untargetable. <p> While you control an ally,
 // your hero has Elusive. <p> While you control a weapon, your hero has Stealth."
-FX[3941] = { aura: { kw: (s, src, sp, c, k) => { const p = me(s, sp); if (c.uid !== p.hero.uid) return false;
+FX[3941] = { aura: { kw: (s, src, sp, c, k) => { const p = me(s, sp); if (c.uid !== heroOf(s, sp).uid) return false;
     if (k === 'untargetable') return (p.ongoing || []).some(o => o.type === 'Ability');
     if (k === 'elusive') return alliesOf(p).length > 0;
     if (k === 'stealth') return p.hero.weapons.length > 0;

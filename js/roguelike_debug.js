@@ -1,6 +1,6 @@
 // ============================================================================
 // ROGUELIKE-DEBUGGALERIE – rein additive Nachschlage-UI.
-// Zeigt alle Kartenaufwertungen (Basis → aufgewertet) und alle Artefakte.
+// Zeigt alle Artefakte, Ereignisse und Gegner-Decks (Reiter Kartenaufwertungen entfernt, Nutzer 15.12.2026).
 // Wird NICHT von der Engine oder vom normalen Spiel verwendet.
 // ============================================================================
 (function () {
@@ -8,43 +8,10 @@
     const R = window.RL = window.RL || {};
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-    const TYPE_ORDER = { Ally: 0, Ability: 1, Weapon: 2, Armor: 3, Item: 4 };
-    const RARITY_DE = { starter: 'Start', common: 'Gewöhnlich', rare: 'Selten', legendary: 'Legendär', epic: 'Episch' };
-    const state = { tab: 'upgrades', q: '', arch: 'all', cat: 'all', act: 0, limit: 36 };
+    const state = { tab: 'artifacts', q: '', arch: 'all', cat: 'all', rar: 'all', limit: 36, scen: 'all', evcat: 'all' };
     let overlay = null;
     let searchTimer = 0;
 
-    function cardNode(id, w) {
-        if (typeof R.cardNode === 'function') return R.cardNode(id, w);
-        const inst = { ...(CARDS[id] || {}), uid: 'dbg_' + Math.random().toString(36).slice(2, 8), damage: 0, exhausted: false };
-        const n = createCardDOM(inst, false, null, { stats: true });
-        n.classList.add('rl-card');
-        n.style.setProperty('--cw', (w || 130) + 'px');
-        return n;
-    }
-
-    function upgradeRows() {
-        if (R._dbgUpgrades) return R._dbgUpgrades;
-        const rows = [];
-        for (const k of Object.keys(CARDS)) {
-            const id = Number(k);
-            if (!Number.isFinite(id) || String(id) !== k) continue;
-            const cd = CARDS[id];
-            if (!cd || !R.isPoolCard(cd)) continue;
-            if (!['Ally', 'Ability', 'Weapon', 'Armor', 'Item'].includes(cd.type)) continue;
-            if (cd.isToken || cd.upgradedFrom || cd.upgradeArch) continue;
-            const upId = R.upgraded(id);
-            if (upId === id) continue;
-            const up = CARDS[upId];
-            const eff = (up && R.effectOf(up)) || R.effectForCard(cd) || null;
-            rows.push({ id, upId, cd, up, eff });
-        }
-        rows.sort((a, b) => String(a.cd.name).localeCompare(String(b.cd.name), 'de'));
-        R._dbgUpgrades = rows;
-        return rows;
-    }
-
-    function actsFor(a) { return a.acts && a.acts.length ? a.acts.map(n => 'Akt ' + n).join(', ') : 'Alle Akte'; }
 
     function openDebug(tab) {
         if (tab) state.tab = tab;
@@ -53,21 +20,20 @@
         overlay.className = 'rl-overlay rl-debug';
         overlay.innerHTML = `<div class="rl-overlay-box rl-dbg-box">
             <div class="rl-overlay-head">
-                <h2>Debug-Galerie <small id="rl-dbg-count"></small></h2>
+                <h2>${tr('Galerie')} <small id="rl-dbg-count"></small></h2>
                 <button class="rl-btn small danger" data-close>×</button>
             </div>
             <div class="rl-dbg-tabs">
-                <button class="rl-dbg-tab" data-tab="upgrades">Kartenaufwertungen</button>
                 <button class="rl-dbg-tab" data-tab="artifacts">Artefakte</button>
-                <button class="rl-dbg-tab" id="rl-dbg-enemies" title="Öffnet die Deck-Übersicht mit allen Gegner-Decks (bei jedem Öffnen neu gebaut)">Gegner-Decks</button>
+                <button class="rl-dbg-tab" data-tab="events">${tr('Ereignisse')}</button>
+                <button class="rl-dbg-tab" id="rl-dbg-enemies" title="Öffnet die Deck-Übersicht mit allen festen Gegner-Decks (bearbeitbar)">Gegner-Decks</button>
             </div>
             <div class="rl-dbg-toolbar">
                 <input type="search" id="rl-dbg-search" placeholder="Suchen (Name, Text, ID) …" autocomplete="off">
                 <select id="rl-dbg-arch" class="rl-dbg-select"></select>
                 <select id="rl-dbg-cat" class="rl-dbg-select"></select>
-                <select id="rl-dbg-act" class="rl-dbg-select">
-                    <option value="0">Alle Akte</option><option value="1">Akt 1</option><option value="2">Akt 2</option>
-                    <option value="3">Akt 3</option><option value="4">Akt 4</option>
+                <select id="rl-dbg-rar" class="rl-dbg-select">
+                    <option value="all">${esc(tr('Alle Seltenheiten'))}</option>${R.RARITY_KEYS.map(k => `<option value="${k}">${esc(tr(R.RARITY_NAMES[k]))}</option>`).join('')}
                 </select>
             </div>
             <div class="rl-dbg-info" id="rl-dbg-info"></div>
@@ -84,142 +50,92 @@
             clearTimeout(searchTimer);
             searchTimer = setTimeout(() => { state.q = search.value; state.limit = 36; render(); }, 120);
         };
-        overlay.querySelector('#rl-dbg-arch').onchange = e => { state.arch = e.target.value; state.limit = 36; render(); };
-        overlay.querySelector('#rl-dbg-cat').onchange = e => { state.cat = e.target.value; state.limit = 36; render(); };
-        overlay.querySelector('#rl-dbg-act').onchange = e => { state.act = +e.target.value || 0; state.limit = 36; render(); };
+        // Reiter Ereignisse: die beiden Auswahllisten filtern Szenario bzw. Art
+        overlay.querySelector('#rl-dbg-arch').onchange = e => { if (state.tab === 'events') state.scen = e.target.value; else state.arch = e.target.value; state.limit = 36; render(); };
+        overlay.querySelector('#rl-dbg-cat').onchange = e => { if (state.tab === 'events') state.evcat = e.target.value; else state.cat = e.target.value; state.limit = 36; render(); };
+        // Artefakte: Filter nach Seltenheit (Nutzer 15.12.2026, ersetzt den Akt-Filter)
+        overlay.querySelector('#rl-dbg-rar').onchange = e => { state.rar = e.target.value; state.limit = 36; render(); };
         render();
         setTimeout(() => { try { search.focus(); } catch (e) { } }, 60);
     }
 
     function close() { if (overlay) { overlay.remove(); overlay = null; } }
 
-    // Gegner-Decks prüfen: jeder Archetyp in seinem Akt (Held und Deck so gebaut wie im Run) und die Bosse,
-    // angezeigt in der normalen Deck-Übersicht (Deck-Boxen, rechts Manakurve und Kartenliste beim Überfahren).
+    // Gegner-Decks (Nutzer 15.12.2026): alle festen Decks, mit denen im Roguelike gespielt wird – je Szenario normale Kämpfe bzw.
+    // Anführer, Elites, Boss (R.enemyDeckEntries) –, angezeigt in der normalen Deck-Übersicht. Klick öffnet das Deck im Deck-Builder
+    // (regelfrei): Karten und Held ändern, speichern (js/rl_enemy_decks.js, mit dem Commit für alle), „Original“ stellt das Deck aus
+    // roguelike_data.js her. ✎ = bearbeitet.
     function openEnemyDecks() {
         if (typeof openDeckOverview !== 'function') return;
-        const list = [];
-        for (const b of R.SCENARIOS.concat(R.FINALES)) {
-            const act = 1, decks = [];
-            for (const a of R.ARCHETYPES.filter(x => x.act === act)) {
-                const hero = R.heroForArch(a, act); if (!hero) continue;
-                decks.push({ id: 'rl_dbg_' + a.id, name: a.name, hero: hero.id, class: hero.class, faction: hero.faction, cards: R.buildThemeDeck(a, hero, act, 26 + act * 2) });
-            }
-            const boss = R.enemyFor({ act, row: 5, scen: [b.id] }, 'boss'), bh = CARDS[b.boss.hero] || CARDS[boss.hero];
-            decks.push({ id: 'rl_dbg_boss' + b.id, name: 'Boss: ' + b.boss.name.split(',')[0], hero: bh.id, class: boss.cls, faction: boss.faction, cards: boss.deck });
-            list.push({ head: `Szenario ${b.id} · ${b.name}`, decks });
-        }
-        const show = () => openDeckOverview({ title: "Gegner-Decks (Debug, bei jedem Öffnen neu gebaut)", list, zIndex: 99800,
-            pick: d => { if (R.showCardList) R.showCardList(d.name, d.cards, show); } });   // Klick: Karten des Decks, „Zurück“ zur Übersicht (gleiche Decks)
-        show();
+        const groups = R.enemyDeckEntries(), byKey = {};
+        const label = e => (e.kind === 'boss' ? 'Boss: ' : '') + tr(e.name) + (e.elite ? ' (Elite)' : '');
+        const list = groups.map(g => ({ head: `${tr('Szenario')} ${g.sid} · ${tr(g.name)}`, decks: g.decks.map(e => {
+            const h = CARDS[e.obj.hero]; byKey[e.key] = e;
+            return { id: 'rl_dbg_' + e.key, key: e.key, name: label(e) + (R.enemyDeckEdited(e.key) ? ' ✎' : ''), hero: h.id, class: h.class, faction: h.faction, cards: e.obj.deck.slice() };
+        }) }));
+        // Bearbeiten nur über den lokalen Spiel-Server (R.canEditEnemyDecks); sonst zeigt ein Klick die Kartenliste, „Zurück“ zur Übersicht
+        const edit = R.canEditEnemyDecks();
+        openDeckOverview({ title: edit ? tr('Gegner-Decks (Klick: bearbeiten, ✎ = bearbeitet)') : tr('Gegner-Decks'), list, zIndex: 99800,
+            pick: d => { const e = byKey[d.key]; if (edit) editEnemyDeck(e, label(e)); else if (R.showCardList) R.showCardList(label(e), e.obj.deck.slice(), openEnemyDecks); } });
+    }
+    function editEnemyDeck(e, name) {
+        if (!e || typeof openEnemyDeckBuilder !== 'function') return;
+        openEnemyDeckBuilder({ id: 'rl_dbg_' + e.key, hero: e.obj.hero, name, cards: e.obj.deck.slice() }, {
+            save: (hero, cards) => R.saveEnemyDeck(e.key, hero, cards),
+            reset: () => R.saveEnemyDeck(e.key, null).then(ok => ok && { hero: e.obj.hero, cards: e.obj.deck.slice() }),
+            edited: () => R.enemyDeckEdited(e.key),
+            onClose: openEnemyDecks
+        });
     }
     R.openEnemyDecks = openEnemyDecks;
 
     function render() {
         if (!overlay) return;
-        const isUp = state.tab === 'upgrades';
+        const isEv = state.tab === 'events';
         overlay.querySelectorAll('.rl-dbg-tab').forEach(b => b.classList.toggle('on', b.dataset.tab === state.tab));
         const archSel = overlay.querySelector('#rl-dbg-arch');
         const catSel = overlay.querySelector('#rl-dbg-cat');
-        archSel.style.display = isUp ? '' : 'none';
-        catSel.style.display = isUp ? 'none' : '';
-        if (isUp) {
-            const seen = new Set();
-            archSel.innerHTML = '<option value="all">Alle Effekte</option>' + R.CARD_EFFECTS
-                .filter(e => !seen.has(e.id) && seen.add(e.id))
-                .map(e => `<option value="${esc(e.id)}">${esc(e.text)}</option>`).join('');
-            archSel.value = state.arch;
-        } else {
-            const cats = [...new Set(R.ARTIFACTS.concat(R.BOSS_ARTIFACTS || []).map(a => R.artCategory(a)))].sort((a, b) => a.localeCompare(b, 'de'));
-            catSel.innerHTML = '<option value="all">Alle Kategorien</option>' + cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
-            catSel.value = state.cat;
+        archSel.style.display = isEv ? '' : 'none';
+        overlay.querySelector('#rl-dbg-rar').style.display = isEv ? 'none' : '';
+        if (isEv) {
+            const scens = R.SCENARIOS.concat(R.FINALES).filter(sc => R.EVENTS.some(e => e.scen && e.scen.includes(sc.id)));
+            archSel.innerHTML = `<option value="all">${esc(tr('Alle Szenarien'))}</option>` + scens.map(sc => `<option value="${esc(sc.id)}">${esc(sc.id + ' · ' + tr(sc.name))}</option>`).join('');
+            archSel.value = state.scen;
+            catSel.innerHTML = `<option value="all">${esc(tr('Alle Arten'))}</option>` + Object.keys(R.EVENT_CATS).map(k => `<option value="${k}">${esc(tr(R.EVENT_CATS[k].label))}</option>`).join('');
+            catSel.value = state.evcat;
+            renderEvents(overlay.querySelector('#rl-dbg-content'), state.q.trim().toLowerCase());
+            return;
         }
-        overlay.querySelector('#rl-dbg-act').value = String(state.act);
+        const cats = [...new Set(R.ARTIFACTS.concat(R.BOSS_ARTIFACTS || []).map(a => R.artCategory(a)))].sort((a, b) => a.localeCompare(b, 'de'));
+        catSel.innerHTML = '<option value="all">Alle Kategorien</option>' + cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+        catSel.value = state.cat;
+        overlay.querySelector('#rl-dbg-rar').value = state.rar;
         const q = state.q.trim().toLowerCase();
         const content = overlay.querySelector('#rl-dbg-content');
-        if (isUp) renderUpgrades(content, q);
-        else renderArtifacts(content, q);
-    }
-
-    function renderUpgrades(content, q) {
-        const acts = state.act ? new Set(R.actSets(state.act)) : null;
-        const rows = upgradeRows().filter(r => {
-            if (state.arch !== 'all' && (!r.eff || r.eff.id !== state.arch)) return false;
-            if (acts && !acts.has(R.setOf(r.cd))) return false;
-            if (!q) return true;
-            const hay = (r.cd.name + ' ' + (r.up ? r.up.name : '') + ' ' + (r.eff ? r.eff.text : '') + ' ' + r.id + ' ' + (r.cd.text || '')).toLowerCase();
-            return hay.includes(q);
-        });
-        const shown = rows.slice(0, state.limit);
-        overlay.querySelector('#rl-dbg-count').textContent = rows.length + ' Kartenaufwertungen';
-        overlay.querySelector('#rl-dbg-info').innerHTML = `Zeige <b>${shown.length}</b> von <b>${rows.length}</b> aufwertbaren Karten. ` +
-            (state.act ? `Gefiltert auf den Kartenpool von Akt ${state.act}. ` : '') +
-            `Aufwertungen sind dauerhaft und werden im Run über Lagerfeuer, Ereignisse oder Belohnungen vergeben.`;
-        content.innerHTML = '';
-        if (!rows.length) { content.innerHTML = '<p class="rl-dbg-empty">Keine Treffer.</p>'; return; }
-        for (const r of shown) content.appendChild(upgradeRow(r));
-        if (rows.length > shown.length) {
-            const more = document.createElement('button');
-            more.className = 'rl-btn ghost rl-dbg-more';
-            more.textContent = `Weitere ${Math.min(36, rows.length - shown.length)} anzeigen (${shown.length}/${rows.length})`;
-            more.onclick = () => { state.limit += 36; render(); };
-            content.appendChild(more);
-        }
-    }
-
-    function upgradeRow(r) {
-        const row = document.createElement('div');
-        row.className = 'rl-dbg-up';
-        const cards = document.createElement('div'); cards.className = 'rl-dbg-cards';
-        const bwrap = document.createElement('div'); bwrap.className = 'rl-dbg-cardwrap';
-        bwrap.appendChild(cardNode(r.id, 122));
-        bwrap.insertAdjacentHTML('beforeend', '<span class="rl-dbg-tag">Basis</span>');
-        const arrow = document.createElement('div'); arrow.className = 'rl-dbg-arrow'; arrow.textContent = '→';
-        const uwrap = document.createElement('div'); uwrap.className = 'rl-dbg-cardwrap';
-        uwrap.appendChild(cardNode(r.upId, 122));
-        uwrap.insertAdjacentHTML('beforeend', '<span class="rl-dbg-tag up">Aufgewertet</span>');
-        cards.append(bwrap, arrow, uwrap);
-        row.appendChild(cards);
-        const meta = document.createElement('div'); meta.className = 'rl-dbg-meta';
-        const a = r.eff || { text: '' };
-        const dc = (r.up ? r.up.cost : 0) - (r.cd.cost || 0);
-        const atkD = (r.up ? (r.up.atk || 0) : 0) - (r.cd.atk || 0);
-        const hpD = (r.up ? (r.up.hp || 0) : 0) - (r.cd.hp || 0);
-        const deltas = [];
-        deltas.push(`Kosten ${r.cd.cost || 0} → ${r.up ? (r.up.cost || 0) : 0}${dc ? ` (${dc > 0 ? '+' : ''}${dc})` : ''}`);
-        if (atkD) deltas.push(`Angriff ${r.cd.atk || 0} → ${r.up.atk || 0} (${atkD > 0 ? '+' : ''}${atkD})`);
-        if (hpD) deltas.push(`Gesundheit ${r.cd.hp || 0} → ${r.up.hp || 0} (${hpD > 0 ? '+' : ''}${hpD})`);
-        if (r.cd.def || (r.up && r.up.def)) deltas.push(`Verteidigung ${r.cd.def || 0} → ${(r.up && r.up.def) || 0}`);
-        meta.innerHTML = `<div class="rl-dbg-upname">${esc(r.cd.name)} <small>#${r.id} · ${esc(r.cd.type)}</small></div>
-            <div class="rl-dbg-archbadge">✦ ${esc(a.text)}</div>
-            <div class="rl-dbg-deltas">${deltas.map(esc).join(' · ')}</div>
-            <p class="rl-dbg-desc">${esc(a.text)}</p>
-            <p class="rl-dbg-basetext">${esc(r.cd.text || 'Kein Regeltext.')}</p>`;
-        row.appendChild(meta);
-        return row;
+        renderArtifacts(content, q);
     }
 
     function renderArtifacts(content, q) {
         const rows = R.ARTIFACTS.concat(R.BOSS_ARTIFACTS || []).filter(a => {
             if (state.cat !== 'all' && R.artCategory(a) !== state.cat) return false;
-            if (state.act && a.acts && !a.acts.includes(state.act)) return false;
+            if (state.rar !== 'all' && R.artRarityKey(a) !== state.rar) return false;
             if (!q) return true;
             return (a.name + ' ' + a.text + ' ' + a.id + ' ' + R.artCategory(a)).toLowerCase().includes(q);
         }).slice().sort((a, b) => R.artCategory(a).localeCompare(R.artCategory(b), 'de') || String(a.name).localeCompare(String(b.name), 'de'));
         const shown = rows.slice(0, state.limit);
         overlay.querySelector('#rl-dbg-count').textContent = (R.ARTIFACTS.length + (R.BOSS_ARTIFACTS || []).length) + ' Artefakte';
         const cats = new Set(rows.map(a => R.artCategory(a)));
-        overlay.querySelector('#rl-dbg-info').innerHTML = `Zeige <b>${shown.length}</b> von <b>${rows.length}</b> Artefakten in <b>${cats.size}</b> Kategorien. ` +
-            `Artefakte ohne Akt-Angabe sind in allen Akten verfügbar.`;
+        overlay.querySelector('#rl-dbg-info').innerHTML = `Zeige <b>${shown.length}</b> von <b>${rows.length}</b> Artefakten in <b>${cats.size}</b> Kategorien` + (state.rar !== 'all' ? ` (${esc(tr(R.RARITY_NAMES[state.rar]))})` : '') + '.';
         content.innerHTML = '';
         if (!rows.length) { content.innerHTML = '<p class="rl-dbg-empty">Keine Treffer.</p>'; return; }
         const grid = document.createElement('div'); grid.className = 'rl-dbg-artgrid';
         for (const a of shown) {
             const cls = R.classByKey((R.CLASSES.find(c => c.art === a.id) || {}).key || '');
             const el = document.createElement('div');
-            el.className = 'rl-dbg-art rarity-' + a.rarity;
+            el.className = 'rl-dbg-art rq-' + R.artRarityKey(a);
             el.innerHTML = `<div class="rl-dbg-arthead"><span class="rl-dbg-articon">${R.artIconHtml(a)}</span>
-                <div><b>${esc(a.name)}</b><small>${esc(R.artCategory(a))} · ${esc(RARITY_DE[a.rarity] || a.rarity)}${a.price ? ' · ' + a.price + ' 🪙' : ''}</small></div></div>
-                <div class="rl-dbg-artacts">${esc(actsFor(a))}${cls ? ' · Startartefakt ' + esc(cls.name) : ''}</div>
+                <div><b>${esc(a.name)}</b><small>${esc(R.artCategory(a))} · <span class="rl-dbg-rq">${esc(R.artRarityName(a))}</span>${a.price ? ' · ' + a.price + ' 🪙' : ''}</small></div></div>
+                ${cls ? `<div class="rl-dbg-artacts">Startartefakt ${esc(cls.name)}</div>` : ''}
                 <p>${esc(a.text)}</p>
                 <div class="rl-dbg-artid">#${esc(a.id)}</div>`;
             grid.appendChild(el);
@@ -234,7 +150,45 @@
         }
     }
 
-    // Kein Eintrag im Hauptmenü: die Galerie öffnet nur der Knopf „Debug-Galerie“ im Roguelike-Startbildschirm (roguelike.js)
+    // Ereignisse (Nutzer 15.12.2026): je Szenario alle Ereignisse mit Art, Text und allen Wahlmöglichkeiten („Wahl > Wirkung“),
+    // Folgestufen (stage) eingerückt darunter. Nur ansehen.
+    function evChoicesHtml(choices) {
+        return '<ul class="rl-dbg-evch">' + (choices || []).map(c => {
+            let hint = tr(c.hint || '');
+            if (c.removeCost) { let p = '?'; try { p = R.removeCost(null, 'event'); } catch (e) { } hint = hint.replace('{0}', p); }
+            const stage = (c.do || []).find(st => st.t === 'stage');
+            return `<li><b>${esc(tr(c.label))}</b> &gt; ${esc(hint)}${stage ? `<div class="rl-dbg-evstage">${esc(tr(stage.text || ''))}</div>` + evChoicesHtml(stage.choices) : ''}</li>`;
+        }).join('') + '</ul>';
+    }
+    function renderEvents(content, q) {
+        const txt = c => [c.label, c.hint, ...(c.do || []).flatMap(st => [st.title, st.text, st.hint, st.winText, st.loseText, ...(st.choices || []).flatMap(txt)])];
+        const rows = R.EVENTS.filter(e => {
+            if (state.scen !== 'all' && !(e.scen || []).includes(state.scen)) return false;
+            if (state.evcat !== 'all' && e.cat !== state.evcat) return false;
+            if (!q) return true;
+            return [e.title, e.text, ...e.choices.flatMap(txt)].filter(Boolean).map(s => s + ' ' + tr(s)).join(' ').toLowerCase().includes(q);
+        });
+        overlay.querySelector('#rl-dbg-count').textContent = tr`${R.EVENTS.length} Ereignisse`;
+        overlay.querySelector('#rl-dbg-info').innerHTML = esc(tr`${rows.length} Ereignisse. Auf der Karte ist nur die Art zu sehen, der Inhalt erst beim Betreten.`);
+        content.innerHTML = '';
+        if (!rows.length) { content.innerHTML = `<p class="rl-dbg-empty">${esc(tr('Keine Treffer.'))}</p>`; return; }
+        for (const sc of R.SCENARIOS.concat(R.FINALES)) {
+            const list = rows.filter(e => (e.scen || []).includes(sc.id)); if (!list.length) continue;
+            content.insertAdjacentHTML('beforeend', `<h3 class="rl-dbg-evhead">${esc(sc.id + ' · ' + tr(sc.name))} <small>${list.length}</small></h3>`);
+            const grid = document.createElement('div'); grid.className = 'rl-dbg-artgrid';
+            for (const e of list) {
+                const cat = R.EVENT_CATS[e.cat];
+                const el = document.createElement('div'); el.className = 'rl-dbg-art rl-dbg-ev';
+                el.innerHTML = `<div class="rl-dbg-arthead"><span class="rl-dbg-articon">${cat ? `<img src="WoW Icon Pack/${encodeURI(cat.img)}" alt="">` : esc(e.icon || '')}</span>
+                    <div><b>${esc(e.icon || '')} ${esc(tr(e.title))}</b><small>${esc(cat ? tr(cat.label) : '')}</small></div></div>
+                    <p>${esc(tr(e.text))}</p>${evChoicesHtml(e.choices)}<div class="rl-dbg-artid">#${esc(e.id)}</div>`;
+                grid.appendChild(el);
+            }
+            content.appendChild(grid);
+        }
+    }
+
+    // Kein Eintrag im Hauptmenü: die Galerie öffnen die Knöpfe „Galerie“ im Roguelike-Startbildschirm und im Run-HUD (roguelike.js)
     R.openDebug = openDebug;
     R.debugGallery = { open: openDebug, close, state };
 })();

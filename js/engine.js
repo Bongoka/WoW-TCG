@@ -113,6 +113,25 @@ function ctrlP(s, c) { const id = ctrlOf(s, c); return id ? getPlayer(s, id) : n
 function isInPlayZone(z) { return z === 'hero' || z === 'party' || z === 'equip' || z === 'ongoing' || z === 'strand'; }
 function inPlayById(s, pid, id) { const p = getPlayer(s, pid); return inPlay(s).filter(e => e.pid === pid && e.c.id === id && active(s, e.c)).map(e => e.c); }
 function countCtrl(s, pid, id) { return inPlayById(s, pid, id).length; }
+// Abenteuermodus: übernommene Ausrüstung, die ein Verbündeter trägt (Kartenfeld wearer = uid des Verbündeten). Für die Regeln der Ausrüstung
+// ist der Träger "your hero" (Nutzer 24.12.2026), sonst gilt er nicht als Held. WEAR: Träger der Ausrüstung, deren Wirkung gerade läuft –
+// heroOf (cardfx.js) liefert dann ihn. WEAR_CARRY: geht auf alle daraus entstehenden Schritte über (Schritt-Feld wear). s.advWear: es gibt Träger.
+let WEAR = null, WEAR_CARRY = null;
+const wearOf = (c, pid) => c && c.wearer ? { uid: c.wearer, pid } : null;
+function wearRun(w, fn) { const a = WEAR, b = WEAR_CARRY; WEAR = WEAR_CARRY = w; try { return fn(); } finally { WEAR = a; WEAR_CARRY = b; } }
+function wearHero(s, pid) {
+    const c = findCharacter(s, WEAR.uid); if (!c) return null;
+    for (const k of ['weapons', 'armors']) Object.defineProperty(c, k, { configurable: true, enumerable: false, get: () => getPlayer(s, pid).hero[k].filter(x => x.wearer === c.uid) });
+    return c;
+}
+const wornBy = (x, c) => x.wearer ? x.wearer === c.uid : c.type === 'Hero';                // trägt Charakter c die Ausrüstung x (seines Spielers)?
+const bearerOf = (s, p, x) => (x.wearer && findCharacter(s, x.wearer)) || p.hero;           // "your hero" der Ausrüstung x
+// Anzahl der Ausrüstung id, die Charakter c trägt (Held: alles seines Spielers, was kein Verbündeter trägt)
+function wornN(s, c, id) {
+    const pid = c && (c.type === 'Hero' || s.advWear) ? ctrlOf(s, c) : null; if (!pid) return 0;
+    if (!s.advWear) return countCtrl(s, pid, id);
+    return inPlayById(s, pid, id).filter(x => c.type === 'Hero' ? !x.wearer : x.wearer === c.uid).length;
+}
 function anyCtrl(s, id) { return inPlay(s).filter(e => e.c.id === id && active(s, e.c)); }
 
 // Polymorph: Ally verliert alle Kräfte. Weitere Quellen (Set 2/3): Karten mit "silence" (angehängt oder über
@@ -158,6 +177,8 @@ function attachedTo(s, uid, id) {
 // Ressourcen pro Zug (CR 412.1): eine, Natural Genesis (Set 6) erlaubt jedem Spieler je eine zusätzliche
 const RES_FREE = [];   // (s, pid, Karte) => true: zählt nicht zum Ressourcen-Limit des Zuges ("Join the Explorers' League!", agm.js)
 function resFree(s, pid, c) { return RES_FREE.length > 0 && RES_FREE.some(f => f(s, pid, c)); }
+const RES_SWAP = [];    // (s, pid, Karte, offen) => null (normale Regel) | Text (nicht erlaubt) | Ressource, gegen die getauscht wird (Abenteuermodus: Gegner-Spieler)
+const resSwap = (s, pid, c, up) => { for (const f of RES_SWAP) { const r = f(s, pid, c, up); if (r) return r; } return null; };
 const RES_BLOCK = [];   // (s, pid) => true: Spieler darf keine Ressource legen
 function resAllowance(s) { return 1 + allPl(s).reduce((n, p) => n + unattachedOngoing(p, 4026).length, 0) + auraSum(s, 'resAllow', s.activePlayer) + pes(s, s.activePlayer, 'resAllow').length + ((s.rl && typeof RL !== 'undefined' && RL.extraResourceAllowance) ? (RL.extraResourceAllowance(s) || 0) : 0); }   // Call of the Grove (Set scourgewar); RL: Leylinien-Ader
 function unattachedOngoing(p, id) { return (p.ongoing || []).filter(o => !o.attachedTo && o.id === id); }
@@ -206,9 +227,9 @@ function auraSrcsNow(s) {
     }
     return out;
 }
-function auraSum(s, hook, ...args) { let v = 0; const tw = twinOn(s); for (const e of auraSrcs(s)) { const f = FX[e.fx || e.c.id].aura[hook]; if (f) { if (s.raid && (s.raid.gothik || s.raid.ghosts) && !gateOk(s, e.c, args)) continue; const x = f(s, e.c, e.pid, ...args) || 0; v += tw && e.c.id !== 7234 ? 2 * x : x; } } return v; }
+function auraSum(s, hook, ...args) { let v = 0; const tw = twinOn(s); for (const e of auraSrcs(s)) { const f = FX[e.fx || e.c.id].aura[hook]; if (f) { if (s.raid && (s.raid.gothik || s.raid.ghosts) && !gateOk(s, e.c, args)) continue; const x = (WEAR || e.c.wearer ? wearRun(wearOf(e.c, e.pid), () => f(s, e.c, e.pid, ...args)) : f(s, e.c, e.pid, ...args)) || 0; v += tw && e.c.id !== 7234 ? 2 * x : x; } } return v; }
 function twinOn(s) { return allPl(s).some(p => p.hero.weapons.some(w => w.id === 7234)); }   // The Staff of Twin Worlds (Set drums): "Other cards in play have their printed text a second time."
-function auraAny(s, hook, ...args) { for (const e of auraSrcs(s)) { const f = FX[e.fx || e.c.id].aura[hook]; if (f) { if (s.raid && (s.raid.gothik || s.raid.ghosts) && !gateOk(s, e.c, args)) continue; const r = f(s, e.c, e.pid, ...args); if (r) return r; } } return false; }
+function auraAny(s, hook, ...args) { for (const e of auraSrcs(s)) { const f = FX[e.fx || e.c.id].aura[hook]; if (f) { if (s.raid && (s.raid.gothik || s.raid.ghosts) && !gateOk(s, e.c, args)) continue; const r = WEAR || e.c.wearer ? wearRun(wearOf(e.c, e.pid), () => f(s, e.c, e.pid, ...args)) : f(s, e.c, e.pid, ...args); if (r) return r; } } return false; }
 // Keyword (gedruckt, "this turn" oder durch Dauereffekt): protector, elusive, ferocity, stealth, untargetable,
 // spellshield, longRange, cantAttack, cantProtect, indestructible, unprevCombat
 // Gedruckte Keywords stehen in den Kartendaten (bzw. c.kw bei Tokens "with Ferocity" o. Ä.) – nicht in den
@@ -224,7 +245,7 @@ function kwHas(s, c, k) {
     if (KW_LOST.length && kwLostAll(s, c) && !String(k).startsWith('cant')) return false;
     if (!c) return false;
     if ((k === 'elusive' || k === 'stealth' || k === 'longRange' || k === 'untargetable') && kwLoseNow(s, c, k)) return false;   // Thulthun, Marksman Boriz (Set 6): "lose and can't have …"
-    if (isAllyLike(c) && !active(s, c)) return hasTM(s, c, k) && k.startsWith('cant');
+    if (isAllyLike(c) && !active(s, c) && !(c.fd && k === 'protector')) return hasTM(s, c, k) && k.startsWith('cant');   // fd: verdeckt gespielt (Abenteuermodus, Hinterhalt) – nur Beschützer wirkt
     if (c.type !== 'Hero' && printedKw(c, k)) return true;
     if (c.hes11 && CARDS[c.hes11.id] && CARDS[c.hes11.id][k] && hesrianaOk(s, c)) return true;   // Hesriana: gedruckte Schlüsselwörter der entfernten Karte (CR 700.1)
     if (hasTM(s, c, k)) return true;
@@ -324,12 +345,13 @@ function atkOf(s, c, ctx = {}) {
     const p = getPlayer(s, pid), o = getOpponent(s, pid);
     const att = !!ctx.attacking, def = !!ctx.defending;
     let v = 0;
+    if (att && s.advWear && c.type !== 'Hero') v += wornN(s, c, 307);
     tms(s, c, 'atk').forEach(m => { if (m.vs && !inCombatWith(s, c.uid, m.vs)) return; if (!m.when || (m.when === 'attacking' && att) || (m.when === 'defending' && def)) v += m.v; });
     if (att && ctx.target) tms(s, c, ctx.target.type === 'Hero' ? 'atkVsHero' : 'atkVsAlly').forEach(m => v += m.v);   // Bloodlust / Heroism
     attachedTo(s, c.uid, 62).forEach(() => { if (att) v += 1; });                       // Blessing of Might
     if (c.type === 'Hero') {
         if (att) {
-            v += countCtrl(s, pid, 307);                                                  // Masons Fraternity Ring
+            v += wornN(s, c, 307);                                                  // Masons Fraternity Ring
             if (hasBearForm(s, pid) || hasCatForm(s, pid)) v += 2 * unattachedOngoing(p, 29).length; // Predatory Strikes
             v += catForms(s, pid).length;                                                 // Cat Form: +1 ATK while attacking (je Instanz)
         }
@@ -387,7 +409,7 @@ const WATK_MODS = [];   // (s, Waffe, ctx) => +N ATK
 const WATK_MULT = [];   // (s, Waffe, ctx) => Faktor (2 = verdoppeln), nach allen +N
 function weaponAtk(s, w, ctx = {}) {
     const pid = ctrlOf(s, w); const p = pid ? getPlayer(s, pid) : null;
-    if (p) ctx = combatCtx(s, p.hero.uid, ctx);                                           // Waffe greift mit ihrem Helden an
+    if (p) ctx = combatCtx(s, w.wearer || p.hero.uid, ctx);                                           // Waffe greift mit ihrem Helden an
     let v = w.b ? w.b.atk || 0 : w.atk || 0;
     { const st = tms(s, w, 'watkSet'); if (st.length) v = st[st.length - 1].v; }            // Transfigure (Set drums): "ATK becomes equal to its [Strike] this turn"
     tms(s, w, 'atk').forEach(m => v += m.v);
@@ -420,9 +442,10 @@ function hpOf(s, c) {
     v += 5 * attachedTo(s, c.uid, 83).length;                                             // Power Word: Fortitude
     if (!pid) return v;
     const p = getPlayer(s, pid);
+    if (s.advWear && c.type !== 'Hero') v += 5 * wornN(s, c, 308);
     if (c.type === 'Hero') {
         if (STAT_SET.length) { const o = statSetOf(s, c, 'heroHp'); if (o !== null) v = o; }   // "your hero has 100 [Health]" (Divinity, Set Ancients) – Grundwert setzen, Boni danach
-        v += 5 * countCtrl(s, pid, 308);                                                  // Myrmidon's Signet
+        v += 5 * wornN(s, c, 308);                                                  // Myrmidon's Signet
         v += 20 * unattachedOngoing(p, 143).length;                                       // Last Stand
         v += 10 * attachedTo(s, c.uid, 167).length;                                       // Rise to the Challenge
         v += auraSum(s, 'hp', c);
@@ -475,12 +498,13 @@ function hasProtector(s, c) {
         if (hasBearForm(s, pid)) return true;
         if ([72, 139, 148, 115].some(id => (p.ongoing || []).some(o => o.id === id))) return true; // Sacred Duty, Def. Stance, Stalwart, Rockbiter
         if (p.graveyard.some(g => g.id === 11232)) return true;                           // Blade of the Empty Void (Set scourgewar): im Friedhof
-        if (countCtrl(s, pid, 285) > 0) return true;                                      // Draconian Deflector
+        if (wornN(s, c, 285) > 0) return true;                                      // Draconian Deflector
         if (alliesOf(p).some(a => a.id === 220 && active(s, a))) return true;             // Treesong
         if (hasTM(s, c, 'protector')) return true;                                        // Warrax
         return (!!auraAny(s, 'kw', c, 'protector') || kwGain(s, c, 'protector'));
     }
-    if (!active(s, c)) return false;
+    if (!active(s, c) && !c.fd) return false;
+    if (s.advWear && wornN(s, c, 285) > 0) return true;
     if (printedKw(c, 'protector')) return true;
     if (attachedTo(s, c.uid, 161).length) return true;                                    // Guard Duty
     if (hasTM(s, c, 'protector')) return true;                                            // On Your Feet
@@ -590,6 +614,18 @@ const READY_BLOCK = [];
 function readyCard(s, c) { if (c && c.exhausted) { if (READY_BLOCK.some(f => f(s, c))) return; c.exhausted = false; evt(s, 'readied', { uid: c.uid }); } }
 // Anzeige-Ereignisse für die Oberfläche (Schadenszahlen, Tod) – nur in echten Partien, ohne Einfluss auf die Regeln
 function fxEvent(s, e) { if (isReal(s)) (s.fxq || (s.fxq = [])).push(e); }
+// Roguelike (Nutzer 27.12.2026): bei diesen Karten entfällt die Fraktionsbedingung gegen Gegner – dort steht nicht Horde gegen Allianz
+// (S01: nur Ork-Horde). Nazgrel, Danath Trollbane, Medallion of the Alliance/Horde, Electrified Dagger, Glacial Blade.
+// Dazu Gurubashi Dwarf Destroyer ohne Volksbedingung (zerstört jeden Ally). Auf der Karte steht ein Hinweis (renderer.js, rlNoFacText).
+const RL_NOFAC = new Map([[4147, 'fac'], [4196, 'fac'], [7219, 'fac'], [7220, 'fac'], [7237, 'fac'], [7238, 'fac'], [1274, 'race'],
+    [10102, 'fac'], [10133, 'fac'], [10183, 'fac'], [10186, 'fac'],   // Fields of Honor: Illiyana Moonblaze, Kelm Hargunth, Crackling/Whiteout Staff
+    [25164, 'fac'], [25137, 'fac'], [25142, 'fac'], [25146, 'fac'], [20157, 'fac'],   // Anomalien: Wildhammer Gryphon, Enslaved Red Dragon, Frostwolf, Highland Lion, Obsidian Enforcer
+    // Neruber der Anomalie ohne Ruf-Bedingung (CR 100.2d; RL.repOf, roguelike_data.js) – Nutzer 27.12.2026
+    [11201, 'rep'], [11202, 'rep'], [11203, 'rep'], [11204, 'rep'], [11205, 'rep'], [11206, 'rep'], [11209, 'rep'], [12166, 'rep'], [13162, 'rep'], [13163, 'rep'],
+    [11239, 'rep'], [11249, 'rep'], [13207, 'rep']]);   // Life-Staff of the Web Lair, Death to the Traitor King, All Things in Good Time (Neruber-Anomalie)
+const rlNoFacText = id => ({ race: 'Roguelike: Die Volksbedingung entfällt.', rep: 'Roguelike: Die Ruf-Bedingung entfällt.' })[RL_NOFAC.get(id)] || 'Roguelike: Die Fraktionsbedingung entfällt.';
+const rlNoFac = (s, id) => !!(s && s.rl && RL_NOFAC.has(id));
+const rlUi = () => typeof G !== 'undefined' && !!(G && G.rl);   // Anzeige (Kraft-Beschriftungen): laufende Roguelike-Partie
 // Aufgedeckte Karten zeigen (ui.js revealFx): "reveal" macht Karten für alle Spieler öffentlich, ebenso das offene Entfernen aus dem
 // Spiel (CR 415.7a/b). Nur für Karten aus verborgenen Zonen (Deck, Hand) – nie für bloß angesehene ("look at") oder verdeckt entfernte.
 // cards: Karten-ids oder -Instanzen; pid: Besitzer (dort fliegen sie her); kind: 'reveal' | 'removed' | 'hand' (Hand aufgedeckt);
@@ -669,6 +705,7 @@ function msSample(s) {
     }
 }
 const HEAL_BLOCK = [];   // (s, Ziel) => true: kann nicht geheilt werden
+const HEAL_CUT = [];     // (s, Ziel) => N: so viel der Heilung wird verhindert (Abenteuermodus: Sumpfkiemen-Gift)
 const HEAL_EXTRA = [];   // (s, healer, target, amt) => zusätzliche Heilung ("heals 1 more"), nur wenn das Ziel Schaden hat
 function heal(s, healerUid, tgtUid, amt) {
     const t = findCharacter(s, tgtUid); if (!t || !isChar(t) || !isInPlayZone((locate(s, tgtUid) || {}).zone)) return 0;
@@ -677,10 +714,11 @@ function heal(s, healerUid, tgtUid, amt) {
     if (pes(s, ctrlOf(s, t), 'noHeal').length) return 0;                                  // Brutality Blade: "Opposing heroes and allies can't be healed this turn"
     if (auraAny(s, 'noHeal', t)) return 0;                                                 // Wound Poison (Set 6): "Attached character can't be healed"
     const healer = healerUid ? findCharacter(s, healerUid) : null;
-    if (healer && healer.type === 'Hero' && amt !== 'all') amt += countCtrl(s, ctrlOf(s, healer), 294); // Hide of the Wild
+    if (healer && (healer.type === 'Hero' || s.advWear) && amt !== 'all') amt += wornN(s, healer, 294); // Hide of the Wild
     if (amt !== 'all' && (t.damage || 0) > 0) amt += auraSum(s, 'heal', healer, t, amt);   // "that much +N is healed instead"
     if (amt !== 'all' && (t.damage || 0) > 0) for (const f of HEAL_EXTRA) amt += f(s, healer, t, amt) || 0;
-    const v = amt === 'all' ? (t.damage || 0) : Math.min(t.damage || 0, Math.max(0, amt));
+    let cut = 0; for (const f of HEAL_CUT) cut += f(s, t) || 0;
+    const v = amt === 'all' ? Math.max(0, (t.damage || 0) - cut) : Math.min(t.damage || 0, Math.max(0, amt - cut));
     t.damage -= v;
     if (v > 0) {
         L(s, tr`💚 ${t.name} +${v}`, "log-heal", pidOf(s, t)); fxEvent(s, { t: 'heal', uid: t.uid, amt: v }); addValue(s, valueCredit(s, healerUid, false), 'heal', v);
@@ -777,9 +815,11 @@ function shuffleInPlace(p) { p.deck = shuffleDeck(p.deck); }
 // Karte verlässt das Spiel (dest: graveyard | hand | removed | deck | deckTop | deckBottom)
 // Vor dem Zerstören (die Karte ist noch im Spiel): Revival Stone (Set drums)
 const DESTROY_PRE = [];
+const DESTROY_BLOCK = [];   // (s, Karte, info) => true: diese Wirkung kann die Karte nicht zerstören (Abenteuermodus: Unaufhaltsam)
 const LEAVE_BLOCK = [];   // (s, Karte, dest, info) => true: Karte bleibt im Spiel
 const DEST_SWAP = [];     // (s, Karte, dest, Besitzer-ID) => neues Ziel oder null (Dungeon: Hand → oben aufs Deck)
 const GY_ROUTE = [];      // (s, Karte) => Array: eigener Friedhof statt des Friedhofs des Besitzers (Raid: Minion-Friedhof)
+const RFG_ROUTE = [];     // (s, Karte, Kontrolleur-ID, info) => Spieler-ID: zerstörte Karte kommt in den Bereich "aus dem Spiel entfernt" dieses Spielers (Abenteuermodus: Völlige Zerstörung)
 function leavePlay(s, c, dest = 'graveyard', info = {}) {
     const l = locate(s, c.uid); if (!l || !isInPlayZone(l.zone)) return false;
     if (info.cause !== 'damage' && info.cause !== 'limit' && kwHas(s, c, 'forsaken') && !((c.damage || 0) >= hpOf(s, c))) { L(s, tr`${c.name} kann das Spiel nicht verlassen (Will of the Forsaken).`, '', l.pid); return false; }
@@ -798,24 +838,26 @@ function leavePlay(s, c, dest = 'graveyard', info = {}) {
     else if (l.zone === 'strand') { p.strand.splice(p.strand.indexOf(c), 1); dest = 'strand'; }   // Strand-Karten gehören zu keinem Deck: hören auf zu existieren
     else if (l.zone === 'hero') return false;
     const owner = getPlayer(s, c.owner || l.pid);
-    const wasCtrl = l.pid;
+    const wasCtrl = l.pid, wear = wearOf(c, l.pid);
     // Ersatzeffekte "If … would be put into your graveyard …, remove it from the game instead" (Dramla, Readiness)
     if (dest === 'strand') { /* Strand of the Ancients: kein Ziel */ }
     else if (dest === 'graveyard' && gyReplaced(s, c, owner.id, wasCtrl, true)) dest = 'removed';
     else if (dest === 'graveyard' && GY_TO_HAND.some(f => f(s, c, owner.id, wasCtrl))) dest = 'hand';   // "… stattdessen auf deine Hand" (Roguelike: Contagion)
     if (dest !== 'strand') for (const f of DEST_SWAP) dest = f(s, c, dest, owner.id, info) || dest;                      // Dungeon: "would put a Dungeon card into its owner's hand" → oben aufs Dungeon-Deck
+    const rfg = RFG_ROUTE.length && info.destroyed && !c.isToken && dest !== 'strand' ? RFG_ROUTE.map(f => f(s, c, wasCtrl, info)).find(Boolean) : null;
+    if (rfg) { dest = 'removed'; c.owner = owner.id; }                                    // der Besitzer bleibt vermerkt
     const snapshot = { id: c.id, uid: c.uid, name: c.name, type: c.type, atk: c.atk, hpBase: c.b ? c.b.hp : c.hp, attachedTo: c.attachedTo, wasCtrl, owner: owner.id, cost: c.cost, race: c.race, tm: c.tm, counters: c.counters, isToken: !!c.isToken,
         corruption: attachedTo(s, c.uid, 120).length, damage: c.damage || 0, isPet: !!c.isPet, totem: c.totem || null, faction: c.faction, allyTypes: c.allyTypes || null, dest,
         rlUp: c.rlUp, upgradeEffect: c.upgradeEffect, exhausted: !!c.exhausted, isTotem: !!c.isTotem };
     for (const f of SNAP_EXTRA) f(s, c, snapshot);                                         // zusätzliche letzte bekannte Werte (Queen Azshara's Dressing Gown: ATK beim Zerstören)   // Roguelike: Aufwertung, Zustand beim Verlassen
     // An diese Karte angehängte Fähigkeiten gehen auf den Friedhof ihres Besitzers
     for (const pp of allPl(s)) for (const o of [...pp.ongoing]) if (o.attachedTo === c.uid) leavePlay(s, o, 'graveyard', { cause: 'hostLeft' });
-    fxEvent(s, { t: 'leave', uid: c.uid, dest: c.isToken || dest === 'strand' ? 'token' : dest, owner: owner.id,
+    fxEvent(s, { t: 'leave', uid: c.uid, dest: c.isToken || dest === 'strand' ? 'token' : dest, owner: rfg || owner.id,
         card: { id: c.id, uid: c.uid, name: c.name, type: c.type, cost: c.cost, text: c.text, atk: c.atk, hp: c.hp, damage: c.damage || 0, hpEff, isTotem: c.isTotem } });
     resetInst(c); c.isTotem = false;
     if (c.isToken || dest === 'strand') { /* Tokens (und Strand-Karten) hören auf zu existieren */ }
     else if (dest === 'hand') { delete c.aiHid; owner.hand.push(c); }                      // kam offen zurück auf die Hand: allen bekannt
-    else if (dest === 'removed') owner.removed.push(c);
+    else if (dest === 'removed') (rfg ? getPlayer(s, rfg) : owner).removed.push(c);
     else if (dest === 'deckTop') owner.deck.push(deckId(c));
     else if (dest === 'deckBottom') owner.deck.unshift(deckId(c));
     else if (dest === 'resource') { owner.resources.push({ card: c, faceUp: false, exhausted: !!info.exhausted }); evt(s, 'resEnters', { pid: owner.id, faceUp: false, uid: c.uid, id: c.id }); }   // Hibernate (Set drums)
@@ -824,7 +866,7 @@ function leavePlay(s, c, dest = 'graveyard', info = {}) {
     const f = FX[snapshot.id];
     // "When this … is destroyed" ist ein ausgelöster Effekt (CR 708): Was der Hook einreiht (trig/ask), kommt beim nächsten PPP auf die Kette
     // und lässt sich beantworten (vorher sofort: Vexra, Arnold Flem, Masten Everspirit …). Aufräumen (Kontrolle zurück, Verbannte zurück) bleibt sofort.
-    if (f && f.leave) { if (info.destroyed) asTrigger(s, { uid: snapshot.uid, id: snapshot.id, name: snapshot.name }, wasCtrl, () => f.leave(s, snapshot, dest, info)); else f.leave(s, snapshot, dest, info); }
+    if (f && f.leave) { const run = () => wear ? wearRun(wear, () => f.leave(s, snapshot, dest, info)) : f.leave(s, snapshot, dest, info); if (info.destroyed) asTrigger(s, { uid: snapshot.uid, id: snapshot.id, name: snapshot.name }, wasCtrl, run); else run(); }
     if (dest === 'graveyard' && info.destroyed !== false) {
         evt(s, 'destroyed', { snap: snapshot, dest, cause: info.cause });
     }
@@ -841,11 +883,14 @@ function gyReplaced(s, c, ownerPid, ctrlPid, fromPlay) {
 }
 function resetInst(c) {
     if (c.agmRest) agmRestore(c);                                                           // Arena Grand Melee: vorübergehend geänderte Werte (Name, Rasse, Art) zurück
-    c.damage = 0; c.exhausted = false; c.tm = []; c.counters = {}; delete c.attachedTo; delete c.joinedTurn; delete c.lastHitBy;
+    c.damage = 0; c.exhausted = false; c.tm = []; c.counters = {}; delete c.attachedTo; delete c.joinedTurn; delete c.lastHitBy; delete c.wearer;
     delete c.isTotemInPlay;
     if (c.origCls) { if (c.origCls.c === undefined) delete c.allyClass; else c.allyClass = c.origCls.c; c.allyTypes = c.origCls.t; delete c.origCls; }   // Mantle of Master Cho (Set Tomb): Klasse nur "this turn"
     if (c.b) { c.atk = c.b.atk; c.hp = c.b.hp; c.def = c.b.def; }
+    if (c.fdTurn !== undefined) delete c.fdTurn;
+    if (c.fd) { delete c.fd; c.name = CARDS[c.id].name; }                                  // verdeckt gespielte Karte (Hinterhalt): außerhalb des Spiels immer offen
 }
+const DESTROY_HOLD = [];   // (s, c, info) => true: vorher geschieht noch etwas, die Karte wird danach zerstört (Abenteuermodus: Hinterhalt deckt sich auf)
 function destroy(s, c, info = {}) {
     if (!c) return false;
     const l = locate(s, c.uid); if (!l || !isInPlayZone(l.zone)) return false;
@@ -856,6 +901,8 @@ function destroy(s, c, info = {}) {
         if (HERO_DESTROY_SAVE.some(f => f(s, getPlayer(s, l.pid)))) return false;          // Warsong Gulch: "If your hero would be destroyed, … instead" (Ersatzeffekt)
         lose(s, l.pid, tr`${c.name} wurde zerstört.`); return true;
     }
+    if (DESTROY_BLOCK.some(f => f(s, c, info))) { L(s, tr`${c.name} kann nicht zerstört werden.`); return false; }
+    if (DESTROY_HOLD.length && DESTROY_HOLD.some(f => f(s, c, info))) return true;
     L(s, tr`💀 ${c.name}`, "log-hit", pidOf(s, c));
     if (isAllyLike(c)) addValue(s, s.lastCard, 'kills', 1, 2 + (c.cost || 0), l.pid);
     if (s.resolvingPl === l.pid) msAdd(s, l.pid, 'sacr');                                          // Statistik: eigene Karte durch eigenen Effekt zerstört
@@ -914,10 +961,11 @@ function reattachTo(s, a, host) {
 
 // ---------------------------------------------------------------- Warteschlange / Ereignisse
 // q: Schritt hinten an die aktuelle "Batch" hängen (wird nach dem laufenden Schritt vorne eingefügt)
-function q(s, step) { (s._batch || (s._batch = [])).push(step); }
+function q(s, step) { if (WEAR_CARRY && !step.wear) step.wear = WEAR_CARRY; (s._batch || (s._batch = [])).push(step); }
 function trig(s, t) { q(s, { op: 'trig', ...t }); }
 // Ereignis an alle Karten im Spiel melden: FX[id].on[name](s, card, data, ctrlPid)
-function evt(s, name, data) {
+function evt(s, name, data) { return WEAR || WEAR_CARRY ? wearRun(null, () => evtNow(s, name, data)) : evtNow(s, name, data); }
+function evtNow(s, name, data) {
     if (s.real && typeof dlEvt === 'function') dlEvt(s, name, data || {});
     const list = inPlay(s).concat(locEntries(s));                                          // offene Locations lösen ebenfalls aus
     // Aktiver Spieler zuerst
@@ -932,8 +980,9 @@ function evt(s, name, data) {
         if (!active(s, e.c)) continue;
         const reps = tw0 && e.c.id !== 7234 ? 2 : 1;
         for (let rep = 0; rep < reps; rep++) {
-        if (CHAIN_EVENTS[name]) asTrigger(s, e.c, e.pid, () => f.on[name](s, e.c, data, e.pid));
-        else f.on[name](s, e.c, data, e.pid);
+        const go = e.c.wearer ? () => wearRun(wearOf(e.c, e.pid), () => f.on[name](s, e.c, data, e.pid)) : () => f.on[name](s, e.c, data, e.pid);
+        if (CHAIN_EVENTS[name]) asTrigger(s, e.c, e.pid, go);
+        else go();
         }
     }
     if (EV[name]) {
@@ -1148,14 +1197,52 @@ const EV = {};   // engine-eigene Reaktionen auf Ereignisse
 
 // Entscheidung anfordern. dec = {pid, prompt, opts:[{label, v, ai}], k:'id:name' | 'E:name', a:{...}, src}
 function ask(s, dec) { q(s, { op: 'ask', dec }); }
+// Ziel eines ausgelösten Effekts erst beim Auflösen gewählt (mustPick/mayPick, dec.tgt): "becomes targeted" gilt auch hier, nicht nur
+// beim Spielen einer Karte/Kraft (finishPrep). Meldet "targeted" vor der Wirkung – Escape Artist kann so noch fliehen, Ozumat und
+// Sunwalker Dezco lösen aus. Liefert true, wenn gemeldet wurde (dann läuft die Wirkung als eigener Schritt nach den Auslösern).
+// Ist eine Abfrage eine Zielwahl? Kartentext sagt "target", die Frage ist keine reine Auswahl ("Welcher deiner …", "Wähle …" – außer
+// sie nennt das Ziel) und es werden gerade keine Kosten bezahlt (chainPrep). Gilt für Abfragen ohne eigenes dec.tgt (mustPick/mayPick setzen es).
+const TGT_CHOICE = /^(Welche|Welchen|Welcher|Welches|Wie|Wähle|Which|How|Choose)\b/;
+function promptIsTarget(prompt) { const p = String(prompt || '').replace(/^[^:]*: /, ''); return /Ziel|target/i.test(p) || !TGT_CHOICE.test(p); }
+let TGT_BY_NAME = null;
+function askIsTarget(s, d) {
+    if (s.chainPrep || !promptIsTarget(d.prompt)) return false;
+    const id = +String(d.k || '').split(':')[0];
+    if (!TGT_BY_NAME) { TGT_BY_NAME = new Map(); for (const c of Object.values(CARDS)) if (!TGT_BY_NAME.has(c.name)) TGT_BY_NAME.set(c.name, c); }
+    const cd = (id && CARDS[id]) || TGT_BY_NAME.get(d.src);
+    return !!(cd && /\btargets?\b/i.test(cd.text || '') && (d.opts || []).some(o => typeof o.v === 'string' && findCharacter(s, o.v)));
+}
+function noteTargetPick(s, d, v) {
+    if (!d || s.chainPrep || !(d.tgt === undefined ? askIsTarget(s, d) : d.tgt) || typeof v !== 'string' || !findCharacter(s, v)) return false;
+    evt(s, 'targeted', { uids: [v], pl: d.pid, item: null });
+    return true;
+}
+// Wahl ausführen: Löst die Zielwahl Effekte aus (Escape Artist …, CHAIN_EVENTS → waitTrig), wartet die Wirkung als eigenes Kettenglied
+// darunter – die ausgelösten Effekte kommen darüber und lösen zuerst auf (wie beim Spielen, CR 410). front: in die Warteschlange vorn (doAction)
+function runPick(s, d, v, wear, front) {
+    const n = (s.waitTrig || []).length, step = { op: 'call', k: d.k, a: d.a, v, ...(wear ? { wear } : {}) };
+    if (!noteTargetPick(s, d, v)) { if (front) s.queue.unshift(step); else callK(s, d.k, d.a, v); return; }
+    if ((s.waitTrig || []).length > n) s.chain.push({ kind: 'trigger', id: newUid('t_'), pl: d.pid, src: null, srcId: +String(d.k).split(':')[0] || null, srcName: d.src || tr('Ausgelöster Effekt'), steps: [step], label: tr('Ausgelöster Effekt') });
+    else if (front) s.queue.unshift(step); else q(s, step);
+}
+const PICK_HOLD = [];   // (s, k, a, v) => true: Wahl wird erst später ausgeführt (Abenteuermodus: gewählte verdeckte Karte deckt sich zuerst auf)
 function callK(s, k, a, v) {
+    if (s.adv && v && PICK_HOLD.some(f => f(s, k, a, v))) return;
+    if (s.resLink && v) s.resLink.tg.push(...[].concat(v).filter(u => typeof u === 'string'));
     const [id, name] = k.split(':');
     if (id === 'E') return EK[name](s, a, v);
     const f = FX[id]; if (!f || !f.k || !f.k[name]) throw new Error('Fortsetzung fehlt: ' + k);
     return f.k[name](s, a, v);
 }
 
+// Schritt aus der Wirkung einer getragenen Ausrüstung (st.wear): der Träger bleibt für die ganze Wirkung "your hero"; Schaden, Kampf und Zug laufen normal
 function execStep(s, st) {
+    if (!st.wear) return WEAR || WEAR_CARRY ? wearRun(null, () => execStepNow(s, st)) : execStepNow(s, st);
+    const n = (s.delayed || []).length;
+    wearRun(st.wear, () => { if (!['call', 'trig', 'ask', 'resolveTop'].includes(st.op)) WEAR = null; execStepNow(s, st); });
+    (s.delayed || []).slice(n).forEach(d => { if (!d.wear) d.wear = st.wear; });
+}
+function execStepNow(s, st) {
     s._batch = [];
     switch (st.op) {
         case 'ask': {
@@ -1168,17 +1255,17 @@ function execStep(s, st) {
                 const o = d.opts[0], uid = o.heroUid || (typeof o.v === 'string' ? o.v : null);
                 if (uid && isReal(s) && isHuman(s, d.pid) && d.k !== 'E:strikeDo' && locate(s, uid)) fxEvent(s, { t: 'auto', uid, pid: d.pid });
                 if (s.real) D(s, 'pick', `auto (only option): "${DL_EN(String(o.label))}"`, { pid: d.pid, hid: d.pid, pub: 'auto (only option)' });
-                callK(s, d.k, d.a, o.v); break;
+                runPick(s, d, o.v, st.wear); break;
             }
             if (isHuman(s, d.pid)) {
                 if (d.cancel && !d.opts.some(o => o.v === '__cancel')) d.opts.push({ label: tr('Abbrechen'), v: '__cancel', ai: -1e9 });
-                s.pending = { kind: 'choose', ...d }; break;
+                s.pending = { kind: 'choose', ...d, ...(st.wear ? { wear: st.wear } : {}) }; break;
             }
-            const v = aiPick(s, d);
+            const v = WEAR ? wearRun(null, () => aiPick(s, d)) : aiPick(s, d);
             if (s.real) { const o = d.opts.find(x => sameV(x.v, v)); D(s, 'pick', `CPU ${'P' + d.pid} picks "${o ? DL_EN(String(o.label)) : JSON.stringify(v)}"`, { pid: d.pid, hid: d.pid, pub: `CPU ${'P' + d.pid} picks (hidden)` }); }
-            if (isReal(s) && d.pid !== s.activePlayer) s._oppDecided = true;
-            callK(s, d.k, d.a, v);
-            break;
+            // Entscheidungen der CPU (Protector, Ziele …) beenden Rückgängig nicht mehr (Nutzer 27.12.2026: "ICH MÖCHTE WEITER ZURÜCKGEHEN");
+            // nur was dabei Verdecktes zeigt (Karte verlässt die Gegnerhand, Deck), stoppt es – undoVerdict
+            runPick(s, d, v, st.wear); break;
         }
         case 'dmg': dmgStep(s, st); break;
         case 'dmgApply': dmgApply(s, st); break;
@@ -1204,7 +1291,8 @@ function execStep(s, st) {
 // Läuft die Schleife PROCESS_GUARD Schritte ohne Halt, wird nur das Glied übersprungen, das sich wiederholt (unstickLoop), und es geht
 // weiter – notfalls mit dem nächsten Zugschritt (resumeStalled). Jeder Eingriff: 'err' im Detail-Log und automatische Bug-Meldung.
 const PROCESS_GUARD = 50000, PROCESS_TRACE = 200, PROCESS_FIXES = 8;
-function process(s) {
+function process(s) { return WEAR || WEAR_CARRY ? wearRun(null, () => processNow(s)) : processNow(s); }
+function processNow(s) {
     let guard = 0, trace = null, fixes = 0;
     flushBatch(s);   // Schritte, die außerhalb eines Schritts erzeugt wurden (z. B. Tests, Setup)
     while (!s.gameOver) {
@@ -1299,6 +1387,7 @@ const RES_NO_FACEUP = [];   // Desecrated Ground (Set mists): "Attached resource
 function resFaceUpOk(s, uid) { return !RES_NO_FACEUP.some(f => f(s, uid)); }
 const SNAP_EXTRA = [];   // (s, Karte, Schnappschuss) => void: letzte bekannte Werte beim Verlassen des Spiels ergänzen
 const HERO_DESTROY_SAVE = [];   // (s, p) => true: Ersatzeffekt auch für "destroy target hero" (destroy) – Warsong Gulch
+const ALLY_SAVE = [];   // (s, Verbündeter) => true: tödlicher Schaden wurde ersetzt (Abenteuermodus: getragener Crystalline Brimstone Ring)
 const HERO_SAVE = [];   // (s, p) => true: "If your hero would be destroyed, … instead" hat ersetzt (Zustand geändert)
 const FATAL_ASK = [], FATAL_DEST = [];   // Ersatzeffekte für "would be destroyed by fatal damage" (Amaxi the Cruel): ASK fragt vorher (true = Frage gestellt), DEST liefert 'removed'
 function stateBased(s) {
@@ -1312,6 +1401,7 @@ function stateBased(s) {
         // "If an opposing ally would be destroyed by fatal damage, you may remove it from the game instead" (Amaxi the Cruel, cardfx21.js): erst wählen, dann ersetzen
         for (const a of dead) for (const f of FATAL_ASK) if (f(s, a)) { flushBatch(s); s._sbRule = 'fatal'; return true; }
         for (const a of dead) { const rfg = FATAL_DEST.some(f => f(s, a) === 'removed'); delete a.fatal21;
+            if (s.advWear && ALLY_SAVE.some(f => f(s, a))) { changed = true; continue; }
             if (rfg) { L(s, tr`${a.name} wird aus dem Spiel entfernt.`, "log-hit", p.id); leavePlay(s, a, 'removed', { destroyed: false, cause: 'damage' }); changed = true; continue; }
             L(s, tr`💀 ${a.name}`, "log-hit", p.id); addValue(s, a.lastHitBy, 'kills', 1, 2 + (a.cost || 0), p.id); leavePlay(s, a, 'graveyard', { destroyed: true, cause: 'damage' }); changed = true; }
     }
@@ -1381,12 +1471,14 @@ function findLimitViolationNow(s, p) {
     for (const k in uniq) if (uniq[k].length > 1) return { label: `Unique (${k})`, cards: uniq[k], unique: k, keep: 1 };
     // Tags mit Zahl, z. B. Pet (1), Form (1), Earth Totem (1), Head (1), Ring (2) (414.3b)
     const tags = {};
+    if (s.advWear) { const v = wornLimit(p); if (v) return v; }
     for (const c of all) {
+        if (c.wearer) continue;
         const lt = c.limitTags || {};
         for (const t in lt) (tags[t] = tags[t] || { lim: lt[t], cards: [] }).cards.push(c);
     }
     if (pes(s, p.id, 'heroForm').some(m => !m.ended)) (tags.Form = tags.Form || { lim: 1, cards: [] }).cards.push(p.hero);   // Helden-Form (Set drums): "has Bear Form and Form (1)"
-    const offH = p.hero.armors.filter(a => a.limitTags && a.limitTags['Off-Hand']);
+    const offH = p.hero.armors.filter(a => !a.wearer && a.limitTags && a.limitTags['Off-Hand']);
     for (const t in tags) {
         let lim = tags[t].lim;
         // Dual Wield (CR 406.2): zwei Einhand-Nahkampfwaffen statt einer Off-Hand-Ausrüstung
@@ -1405,8 +1497,20 @@ function findLimitViolationNow(s, p) {
         return null;   // Zweihänder + Off-Hand erlaubt (CR 406.3a)
     }
     // Zweihänder + Off-Hand (414.3c)
-    const two = p.hero.weapons.filter(w => w.twoHanded), off = p.hero.armors.filter(a => a.limitTags && a.limitTags['Off-Hand']);
+    const two = p.hero.weapons.filter(w => !w.wearer && w.twoHanded), off = offH;
     if (two.length && off.length && !titanGrip(s, p.id)) return { label: tr('Zweihänder + Off-Hand'), cards: [...two, ...off], twoOff: true, keep: 1 };
+    return null;
+}
+// Ausrüstungsplätze eines tragenden Verbündeten: dieselben Grenzen wie beim Helden, für jeden Träger getrennt
+function wornLimit(p) {
+    const eq = [...p.hero.weapons, ...p.hero.armors].filter(c => c.wearer);
+    for (const u of new Set(eq.map(c => c.wearer))) {
+        const mine = eq.filter(c => c.wearer === u), tags = {};
+        for (const c of mine) for (const t in c.limitTags || {}) (tags[t] = tags[t] || { lim: c.limitTags[t], cards: [] }).cards.push(c);
+        for (const t in tags) if (tags[t].cards.length > tags[t].lim) return { label: `${t} (${tags[t].lim})`, cards: tags[t].cards, tag: t, base: tags[t].lim, keep: Math.max(1, tags[t].lim) };
+        const two = mine.filter(c => c.twoHanded), off = mine.filter(c => c.limitTags && c.limitTags['Off-Hand']);
+        if (two.length && off.length) return { label: tr('Zweihänder + Off-Hand'), cards: [...two, ...off], twoOff: true, keep: 1 };
+    }
     return null;
 }
 // Regel zu einer Einzigartigkeits-Verletzung als kurzer Satz (Auswahl „Welche Karte willst du behalten?“)
@@ -1500,13 +1604,16 @@ function respondDecide(s, pid, opts, stopAll) {
         const good = (stopAll ? respondOptions(s, pid) : opts).map(o => respondKey(s, pid, o.a));
         // Aktionen, die absolut nichts bewirken (respondNoEffect), zeigt die Oberfläche gar nicht erst an (Nutzer 10.12.2026)
         const hide = stopAll ? [] : respondUselessKeys(s, pid, good);
+        // Ist jede sinnvolle Antwort ausgeblendet (z. B. Lelora außerhalb eines Kampfs), gar nicht erst fragen (Nutzer 27.12.2026)
+        if (!stopAll && opts.every(o => hide.includes(respondKey(s, pid, o.a)))) { pkgPass(s, pid); passPriority(s); return true; }
         s.pending = { kind: 'priority', pid, prompt: priorityPrompt(s, pid), reason: w.reason, good: [...new Set(good)], hide, ctx }; return false;
     }
     // Notbremse: dieselbe CPU-Antwort ohne Wirkung immer wieder im selben Fenster (Corki's Ransom: abschließbar, aber nicht bezahlbar –
     // eine Partie hing 56 Minuten). Mehr als 30 Antworten in einem Fenster gibt es regulär nicht: dann passen.
     const rk = respondKey(s, pid, opts[0].a), tried = w.cpuTried || (w.cpuTried = {});
     if ((tried[rk] = (tried[rk] || 0) + 1) > 30) { D(s, 'err', `CPU P${pid}: response "${rk}" repeated without effect – passing`, { pid }); passPriority(s); return true; }
-    if (isReal(s)) { s._oppDecided = true; D(s, 'ai', `CPU P${pid} responds (best of ${opts.length}${typeof opts[0].gain === 'number' ? ', gain ' + Math.round(opts[0].gain * 100) / 100 : ''})`, { pid }); }
+    // Rückgängig endet nur, wenn die Antwort eine verdeckte Handkarte zeigt (Karte von der Hand); Kräfte und Quests sind öffentlich
+    if (isReal(s)) { if (opts[0].a.type === 'PLAY_CARD' && !opts[0].a.gyUid) s._oppDecided = true; D(s, 'ai', `CPU P${pid} responds (best of ${opts.length}${typeof opts[0].gain === 'number' ? ', gain ' + Math.round(opts[0].gain * 100) / 100 : ''})`, { pid }); }
     doAction(s, opts[0].a, pid);
     return true;
 }
@@ -1584,13 +1691,31 @@ const RESPOND_TEMPO = 0.6;function respondSpent(s, pid, a) {
 const AI_LEGACY = { 1: false, 2: false };
 const aiOld = (pid, f) => AI_LEGACY[pid] === true || !!(AI_LEGACY[pid] && AI_LEGACY[pid][f]);
 // CPU: faire Sicht (aiFairRun, ai.js) – verdeckte Gegnerkarten werden in den Kopien geschätzt, nicht abgelesen
-function respondOptions(s, pid) { return typeof aiFairRun === 'function' ? aiFairRun(s, pid, () => respondOptionsNow(s, pid)) : respondOptionsNow(s, pid); }
+function respondOptions(s, pid) { return respondHumanFoePowers(s, pid, typeof aiFairRun === 'function' ? aiFairRun(s, pid, () => respondOptionsNow(s, pid)) : respondOptionsNow(s, pid)); }
+// Mensch (Nutzer 27.12.2026): bereite Kräfte, die einen gegnerischen Charakter treffen können (Goblin Rocket Launcher), in jedem
+// Antwortfenster anbieten – ohne Vorfilter. Die Bewertung hielt den Schuss auf den gerade gespielten Warlord Goretooth für "später
+// genauso gut" (und schätzte den Schaden über die verdeckte oberste Deckkarte); Goretooth griff vorher an. Ob es sich lohnt, entscheidet der Spieler.
+function respondHumanFoePowers(s, pid, out) {
+    if (!isHuman(s, pid) || !respondMoment(s, pid)) return out;
+    const have = new Set(out.map(o => respondKey(s, pid, o.a)));
+    for (const a of getPriorityActions(s, pid)) {
+        if (a.type !== 'ACTIVATE') continue;
+        const k = respondKey(s, pid, a); if (have.has(k)) continue;
+        const foe = (a.targets || []).flat().some(u => { const l = typeof u === 'string' && locate(s, u); return !!(l && l.c && (l.c.type === 'Ally' || l.c.type === 'Hero') && isFoePid(s, pid, l.pid)); });
+        if (!foe) continue;
+        have.add(k); out.push({ a, gain: 0 });
+    }
+    return out;
+}
 function respondOptionsNow(s, pid) {
     if (s.real && typeof aiHumanNoPersona === 'function') aiHumanNoPersona(s);   // Spielstile nur für die CPU (ai.js)
     const moment = respondMoment(s, pid);
     if (!moment || typeof evaluateState !== 'function') return [];
     const acts = respondCandidates(s, pid, getPriorityActions(s, pid));
     if (!acts.length) return [];
+    // Karten mit fester CPU-Regel für den richtigen Moment (FX.aiRespond, Abenteuermodus: Defias-Schleichklinge)
+    if (!isHuman(s, pid)) { const a = acts.find(x => { if (x.type === 'ACTIVATE') { const c = findCharacter(s, x.srcUid) || (locate(s, x.srcUid) || {}).c, pw = c && getPower(s, c, x.key); return !!(pw && pw.aiRespond && pw.aiRespond(s, pid, c, x)); }
+        if (x.type !== 'PLAY_CARD' || x.gyUid) return false; const c = getPlayer(s, pid).hand[x.handIdx], f = c && FX[c.id]; return !!(f && f.aiRespond && f.aiRespond(s, pid, c, x)); }); if (a) return [{ a, gain: 50 }]; }
     const vPass = respondValue(s, pid, null, false);
     if (vPass === null) return [];
     if (moment === 'start') {
@@ -1686,7 +1811,19 @@ function doomedSources(s, pid, acts) {
 // "can't attack"-Karten brauchen das nicht: sie stoppen einen angekündigten Angriff (CR 601.3, stopsProposal).
 // Kraft einzeln kennzeichenbar: power.offerOppTurn.
 const OFFER_OPP_TURN = new Set([3707, 1178, 3013, 8136, 11018, 144, 1117, 6113, 14115, 2092, 4080, 10088, 1133, 12047]);
+// Kräfte mit power.offerInCombat(s, pid, src): im Kampf dem Menschen immer anbieten, in beiden Zügen (Brewmaster Chen: aus dem Kampf
+// nehmen – die Bewertung hielt das nach dem Beschützen für schlechter, es ging kein Fenster auf; Nutzer 27.12.2026)
+function respondOfferCombat(s, pid, acts, out) {
+    if (!isHuman(s, pid) || !s.battle) return;
+    for (const a of acts) {
+        if (a.type !== 'ACTIVATE' || out.some(o => respondKey(s, pid, o.a) === respondKey(s, pid, a))) continue;
+        const src = findCharacter(s, a.srcUid), pw = src && getPower(s, src, a.key);
+        let ok = false; try { ok = !!(pw && pw.offerInCombat && pw.offerInCombat(s, pid, src)); } catch (e) { }
+        if (ok) out.push({ a, gain: 0.3 });
+    }
+}
 function respondOfferOppTurn(s, pid, acts, out) {
+    respondOfferCombat(s, pid, acts, out);
     if (!isHuman(s, pid) || s.activePlayer === pid) return;
     // Zugbeginn: nur im Draw-Fenster (das letzte vor der Aktionsphase) – nicht zusätzlich im Ready-Fenster direkt davor
     if (s.win && s.win.reason === 'ready' && !s.chain.length && !s.battle) return;
@@ -1925,15 +2062,20 @@ function respondExpireTurn(c) {
 // regelkonform, aber nur Kosten.) Die Aktion wird bezahlt und auf die Kette gelegt, dann nur IHR Link aufgelöst: ändert das am
 // Spielstand nichts (Karten, Werte, Modifikatoren, Wirkungen, ausgelöste Effekte), ist sie wirkungslos. "This turn"-Wirkungen
 // zählen am Zugende nicht (endWin). Unklare Fälle (Aktion lässt sich nicht nachspielen) gelten als wirksam.
-function respondNoEffect(s, pid, a, endWin, dbg) {
+// kw: Ferocity/Stealth "this turn", die nichts mehr bewirken können (kwDeadTM), zählen nicht als Wirkung
+function respondNoEffect(s, pid, a, endWin, dbg, kw) {
     const c = cloneState(s), n0 = c.chain.length;
     c.humans = [pid];                                                                        // eigene Wahlen ("may") selbst treffen (pickAny), nicht die KI
     let own = null;                                                                          // die gespielte Karte selbst (geht nach dem Auflösen in den Friedhof)
     const ids = list => list.map(x => x.uid).filter(u => u !== own);
+    const live = x => !kw || !(x.tm || []).some(m => kwDeadTM(c, x, m)) ? x : { ...x, tm: x.tm.filter(m => !kwDeadTM(c, x, m)) };
     const sig = () => { if (endWin) respondExpireTurn(c);
-        return JSON.stringify([allPl(c).map(p => [p.hero, p.allies, ids(p.hand), p.deck.length, ids(p.graveyard), ids(p.removed || []), p.ongoing.filter(x => x.uid !== own), p.resources.map(r => r.card.uid)]), c.pe, c.waitTrig, c.chain.slice(0, n0).map(l => [l.id, l.interrupted, l.targets])]); };
+        return JSON.stringify([allPl(c).map(p => [live(p.hero), p.allies.map(live), ids(p.hand), p.deck.length, ids(p.graveyard), ids(p.removed || []), p.ongoing.filter(x => x.uid !== own), p.resources.map(r => r.card.uid)]), c.pe, c.waitTrig, c.chain.slice(0, n0).map(l => [l.id, l.interrupted, l.targets])]); };
     // Eigene Wahlen ("may"): die erste echte Möglichkeit statt "Nein" – gefragt ist, ob die Aktion überhaupt etwas bewirken KANN
-    const pickAny = d => { const o = (d.opts || []).find(x => x.v !== 0 && x.v !== null && x.v !== undefined && x.v !== false && x.v !== '__cancel'); return o ? o.v : aiPick(c, d); };
+    // kw: bei Charakter-Zielen zuerst eines, dem Ferocity/Stealth noch etwas brächte (Forest Stalker's Bracers: Skywing statt Held)
+    const real = x => x.v !== 0 && x.v !== null && x.v !== undefined && x.v !== false && x.v !== '__cancel';
+    const kwOk = x => { const ch = typeof x.v === 'string' && findCharacter(c, x.v); return ch && ['stealth', 'ferocity'].some(k => !kwDeadTM(c, ch, { k, turn: c.turn })); };
+    const pickAny = d => { const os = (d.opts || []).filter(real), o = (kw && os.find(kwOk)) || os[0]; return o ? o.v : aiPick(c, d); };
     const trace = [];
     const run = stop => { for (let g = 0; g < 300 && !stop(); g++) {
         if (c.pending) { if (c.pending.kind !== 'choose') return; const d = c.pending; c.pending = null; c.queue.unshift({ op: 'call', k: d.k, a: d.a, v: d.pid === pid ? pickAny(d) : aiPick(c, d) }); }
@@ -1970,14 +2112,36 @@ function respondNoEffect(s, pid, a, endWin, dbg) {
 }
 // Schlüssel (respondKey) der Aktionen im Prioritätsfenster, bei denen JEDE Variante wirkungslos ist – ausgenommen Vorschläge (good)
 // und Karten, deren Wirkung erst bei Aktionen des Gegners greift (OFFER_OPP_TURN, offerOppTurn/offerAtDraw)
+// Ferocity bzw. Stealth "this turn", die in diesem Moment nichts mehr bringen können (Nutzer 27.12.2026: Nazguk Sharptongue bekam
+// mitten im eigenen Angriff Ferocity angeboten, Forest Stalker's Bracers im Gegnerzug und am Zugende Stealth):
+// Ferocity (CR 601.2a: angreifen ohne seit Zugbeginn im Spiel) nur für einen eigenen, bereiten, noch nicht angreifenden Ally, der
+// nicht schon seit Zugbeginn da ist; Stealth (CR 602.2a: gegen Angreifer kann niemand beschützen) nur im eigenen Zug für einen
+// Charakter, der noch angreifen kann, oder für den eigenen Angreifer, bevor beschützt wurde
+function kwDeadTM(s, x, m) {
+    if (!m || m.turn !== s.turn || (m.k !== 'ferocity' && m.k !== 'stealth')) return false;
+    const pid = ctrlOf(s, x), mine = pid === s.activePlayer && s.phase !== 'end', b = s.battle;
+    if (!mine) return true;
+    if (m.k === 'ferocity') return x.type === 'Hero' || x.exhausted || (b && b.att === x.uid) || (x.joinedTurn !== undefined && x.joinedTurn < turnStartOf(s, pid));
+    if (b && b.att === x.uid) return !!b.protectedBy || !['strikeA', 'protect'].includes(b.step);
+    if (s.chain.some(l => l.kind === 'proposal' && l.att === x.uid)) return false;          // Angriff angekündigt, noch nicht beschützt
+    return !canAttackNow(s, x, getPlayer(s, pid));
+}
 function respondUselessKeys(s, pid, good) {
-    const endWin = respondMoment(s, pid) === 'end', by = new Map();
+    const endWin = respondMoment(s, pid) === 'end', by = new Map(), forced = new Set();
     for (const a of getPriorityActions(s, pid)) {
-        const k = respondKey(s, pid, a); if ((good || []).includes(k)) continue;
+        const k = respondKey(s, pid, a);
+        if (forced.has(k)) continue;
+        if (a.type === 'ACTIVATE') {                                                         // Kraft weiß selbst, wann sie als Reaktion nichts bringt (Lelora), auch als Vorschlag
+            const src = findCharacter(s, a.srcUid), pw = src && getPower(s, src, a.key);
+            let u = false; if (pw && pw.respondUseless) try { u = !!pw.respondUseless(s, pid); } catch (e) { }
+            if (u) { by.set(k, true); forced.add(k); continue; }
+        }
+        // Vorschläge (good) bleiben – außer ihre einzige Wirkung ist ein nutzloses Ferocity/Stealth
+        if ((good || []).includes(k)) { if (!by.has(k)) by.set(k, respondNoEffect(s, pid, a, endWin, false, true) && !respondNoEffect(s, pid, a, endWin)); continue; }
         if (a.type === 'ACTIVATE') { const src = findCharacter(s, a.srcUid), pw = src && getPower(s, src, a.key); if (!pw || pw.offerOppTurn || pw.offerAtDraw || OFFER_OPP_TURN.has(src.id)) { by.set(k, false); continue; } }
         if (a.type === 'PLAY_CARD' && !a.gyUid) { const c = getPlayer(s, pid).hand[a.handIdx]; if (!c || OFFER_OPP_TURN.has(c.id) || c.type !== 'Ability') { by.set(k, false); continue; } }   // Karten ins Spiel bringen wirkt immer
         if (by.get(k) === false) continue;
-        by.set(k, respondNoEffect(s, pid, a, endWin));
+        by.set(k, respondNoEffect(s, pid, a, endWin, false, true));
     }
     return [...by].filter(([, v]) => v).map(([k]) => k);
 }
@@ -2031,17 +2195,49 @@ function respondDecline(s, pend) {
     s.declined[pend.ctx] = [...new Set([...(s.declined[pend.ctx] || []), ...pend.good])];
 }
 function passPriority(s) { const w = s.win; if (!w) return; if (s.real) D(s, 'prio', `P${w.prio} passes (${w.passes + 1}/${livePids(s).length})${w.reason ? ' window=' + w.reason : ''} chain=${s.chain.length}`, { pid: w.prio }); w.passes++; w.prio = nextPid(s, w.prio); }
+// Reagieren-Fenster (Nutzer 27.12.2026: "ICH MÖCHTE MEHR INFOS IN DEN FENSTERN"): was gerade passiert ist (Kampf, Beschützen),
+// was der Link auf der Kette tut (der passende Absatz der Karte, nie der ganze Text) und was Reagieren bzw. Passen jetzt bewirkt
 function priorityPrompt(s, pid) {
+    const out = [], bl = battleLine(s);
     const pack = stopAllOf(s, pid) || s.puzzle ? [] : s.chain.filter(x => x.kind !== 'resource');
+    if (bl && (!s.chain.length || s.chain.every(x => x.kind !== 'proposal'))) out.push(bl);
     if (pack.length > 1) {   // Paket: Karte bzw. Angriff nennen, der Rest als Zahl – Passen gilt für alles (pkgPass)
         const m = pack.find(x => x.kind !== 'trigger') || pack[0], n = pack.length - 1;
-        return n === 1 ? tr`Auf der Kette: ${chainDesc(s, m)} und 1 weiterer Effekt. Reagieren? Passen gilt für beide.` : tr`Auf der Kette: ${chainDesc(s, m)} und ${n} weitere Effekte. Reagieren? Passen gilt für alle.`;
-    }
-    if (s.chain.length) { const t = s.chain[s.chain.length - 1]; return tr`Auf der Kette: ${chainDesc(s, t)}. Reagieren?`; }
-    if (s.battle) return tr`Kampf: ${nameOf(s, s.battle.att)} greift ${nameOf(s, s.battle.def)} an. Reagieren?`;
-    if (s.phase === 'end') return tr('Ende des Zuges. Noch etwas spielen?');
-    if ((s.phase === 'draw' || s.phase === 'start') && s.activePlayer !== pid) return tr('Zugbeginn des Gegners. Etwas spielen?');
-    return tr('Reagieren?');
+        out.push(n === 1 ? tr`Auf der Kette: ${chainWho(s, m, pid)} ${chainDesc(s, m)} und 1 weiterer Effekt.` : tr`Auf der Kette: ${chainWho(s, m, pid)} ${chainDesc(s, m)} und ${n} weitere Effekte.`);
+        const e = linkEffect(s, m); if (e) out.push(`„${e}“`);
+        out.push(tr('Was du jetzt spielst, wirkt zuerst. Passen gilt für alle Effekte, dann wirken sie.'));
+    } else if (s.chain.length) {
+        const t = s.chain[s.chain.length - 1];
+        if (t.kind === 'proposal') out.push(tr`Angriff angekündigt: ${nameOf(s, t.att)} → ${nameOf(s, t.def)}.`, tr('Was du jetzt spielst, wirkt vor dem Angriff. Passen: Der Angriff findet statt.'));
+        else { out.push(tr`Auf der Kette: ${chainWho(s, t, pid)} ${chainDesc(s, t)}.`); const e = linkEffect(s, t); if (e) out.push(`„${e}“`); out.push(tr('Was du jetzt spielst, wirkt zuerst. Passen: Der Effekt wirkt.')); }
+    } else if (s.battle) {
+        const st = s.battle.step;
+        out.push(st === 'protect' ? tr('Was du jetzt spielst, wirkt, bevor beschützt wird. Passen: Weiter zum Beschützen.')
+            : st === 'damage' ? tr('Letzte Gelegenheit vor dem Kampfschaden. Passen: Der Kampfschaden wird verteilt.') : tr('Passen: Der Kampf geht weiter.'));
+    } else if (s.phase === 'end') out.push(tr('Ende des Zuges. Noch etwas spielen?'));
+    else if ((s.phase === 'draw' || s.phase === 'start') && s.activePlayer !== pid) out.push(tr('Zugbeginn des Gegners. Etwas spielen?'));
+    return out.length ? out.join(' ') : tr('Reagieren?');
+}
+// Kampf in einem Satz; nach dem Beschützen mit dem ursprünglichen Verteidiger (EK.protectDo merkt ihn als protectedFrom)
+function battleLine(s) {
+    const b = s.battle; if (!b || !b.att) return '';
+    if (b.protectedBy && b.protectedFrom && b.protectedBy === b.def) return tr`Kampf: ${nameOf(s, b.att)} greift an. ${nameOf(s, b.def)} hat ${nameOf(s, b.protectedFrom)} beschützt und ist jetzt der Verteidiger.`;
+    return tr`Kampf: ${nameOf(s, b.att)} greift ${nameOf(s, b.def)} an.`;
+}
+function chainWho(s, it, pid) { return it.pl === pid ? tr('(deins)') : tr('(Gegner)'); }
+// Der Absatz der Karte, der gerade wirkt: Kraft (">>>"), ausgelöster Effekt ("When …"), Belohnung, sonst der Text ohne Kräfte
+function linkEffect(s, it) {
+    const l = it.kind === 'card' ? null : it.src && locate(s, it.src), id = it.kind === 'card' ? it.card.id : it.srcId || (l && l.c && l.c.id);
+    const cd = CARDS[id]; if (!cd || !cd.text) return '';
+    const raw = (typeof OCR !== 'undefined' && OCR[id] && OCR[id][1]) || cd.text;        // OCR-Text behält die Absätze (<p>)
+    const paras = String(raw).split(/\s*<p>\s*/i).map(p => p.replace(/\s*\((?=[^)]*[a-z]{3})[^)]*\)/gi, '').trim()).filter(Boolean);
+    let pick;
+    if (it.kind === 'card') pick = paras.filter(p => !p.includes('>>>'));
+    else if (it.kind === 'trigger') pick = paras.filter(p => /^(?:\[[^\]]+\] Hero: )?(?:When|Whenever|At |After|If |Each )/i.test(p)).slice(0, 1);
+    else if (it.kind === 'reward') pick = paras.filter(p => /^Reward:/i.test(p));
+    else { const pw = paras.filter(p => p.includes('>>>')); pick = pw.filter(p => it.label && p.includes(it.label)).slice(0, 1); if (!pick.length) pick = pw.length === 1 ? pw : []; }
+    const t = pick.join(' ');
+    return t.length > 220 ? '' : t;                                                         // zu lang: nur der Name (Karte ist im Fenster zu sehen)
 }
 function nameOf(s, uid) { const c = findCharacter(s, uid); return c ? c.name : '?'; }
 function chainDesc(s, it) {
@@ -2072,7 +2268,7 @@ function getPlayCost(s, p, card, x = 0, targets = null) {
         const r = h(s, e.c, e.pid, p.id, card, targets); if (!r) continue;
         if (typeof r === 'object') minOne += r.min1 || 0; else mod(r);
     }
-    for (const f of COST_MODS) mod(f(s, p.id, card) || 0);                                // Set drums: Stormwind City
+    for (const f of COST_MODS) mod(f(s, p.id, card, targets) || 0);                                // Set drums: Stormwind City
     pes(s, p.id, 'nextAbilityLess').forEach(m => { if (!m.used && card.type === 'Ability') less += m.v; });
     pes(s, p.id, 'nextPetLess').forEach(m => { if (!m.used && card.isPet) less += m.v; });
     if (card.xCost) pes(s, p.id, 'xLess').forEach(m => { if (!m.used) less += m.v; });          // The Skull of Gul'dan: "the next time you pay a cost with (X) in it"
@@ -2254,10 +2450,11 @@ function expandPlayerOpts(s, pid, opts) {
     }
     return out.filter(o => !o || o.pl === undefined || !PLAYER_OPT_FILTER.some(f => f(s, o.pl, pid)));
 }
-function modeOpts(s, pid, f, card, ctx) { return expandPlayerOpts(s, pid, f.modes(s, pid, card, ctx)); }
+function modeOpts(s, pid, f, card, ctx) { if (card && card.wearer && !WEAR) return wearRun(wearOf(card, pid), () => modeOpts(s, pid, f, card, ctx)); return expandPlayerOpts(s, pid, f.modes(s, pid, card, ctx)); }
 // Karte, deren Ziele gerade bestimmt werden (UNTARGET_OK: "mit einer deiner Fähigkeiten" – Roguelike-Artefakt Spectral Sight)
 let _tgtCard = null;
 function targetSlots(s, pid, f, card, ctx) {
+    if (card && card.wearer && !WEAR) return wearRun(wearOf(card, pid), () => targetSlots(s, pid, f, card, ctx));
     const prevSrc = SLOT_SRC; SLOT_SRC = card || null;
     const prevTc = _tgtCard; _tgtCard = card || null;
     let sl; try { sl = f && f.slots ? f.slots(s, pid, card, ctx || {}) : []; } finally { SLOT_SRC = prevSrc; _tgtCard = prevTc; }
@@ -2265,7 +2462,13 @@ function targetSlots(s, pid, f, card, ctx) {
     // den wertvollsten eigenen Charakter, auch unverletzt (Soothing Wave, Piana, Tribemother Torra, Boris Brightbeard)
     const txt = (card && CARDS[card.id] && CARDS[card.id].text) || '';
     // Anhänge ausgenommen (Priest Training: das Ziel trägt nur die verliehene Heil-Kraft – dort zählt ein guter Träger, nicht sein Schaden)
-    if (/\bheals?\b/i.test(txt) && !/\bdeals?\b/i.test(txt) && !(card && CARDS[card.id] && CARDS[card.id].attach)) for (const x of sl) if (x && x.harm === false && !x.ai) x.ai = (u, st) => healValue(st || s, pid, u, 99);
+    // Heilmenge aus dem Text ("heals 4 damage"; "heals all damage" → 99); x.heal markiert das Ziel als Heilung (aiBadTargets: mit Eclipse auch Gegner)
+    const hm = /\bheals? (\d+) damage/i.exec(txt), hAmt = hm ? +hm[1] : 99;
+    if (/\bheals?\b/i.test(txt) && !/\bdeals?\b/i.test(txt) && !(card && CARDS[card.id] && CARDS[card.id].attach)) for (const x of sl) if (x && x.harm === false && !x.ai) { x.ai = (u, st) => healValue(st || s, pid, u, hAmt); x.heal = hAmt; }
+    // Heilende Anhänge ("your hero heals … attached", Renew): Zielordnung bleibt, nur mit Eclipse zählt ein beschädigter Gegner als Angriff
+    if (/\byour hero heals\b/i.test(txt) && !/\bdeals?\b/i.test(txt) && card && CARDS[card.id] && CARDS[card.id].attach) for (const x of sl) if (x && x.harm === false && !x.ai) {
+        x.heal = hAmt; x.ai = (u, st) => { const ss = st || s, l = locate(ss, u); return l && isFoePid(ss, pid, l.pid) ? healValue(ss, pid, u, hAmt) : aiTargetValue(ss, pid, u, false); };
+    }
     return sl;
 }
 // Gibt es überhaupt legale Ziele? Bei "Choose one" reicht ein möglicher Modus (CR 707.1c),
@@ -2288,6 +2491,9 @@ function canPlayCard0(s, pid, card, opts = {}) {
     const inst = isInstantFor(s, p, card);
     if (!inst && !canActMain(s, pid)) return tr('Nur in deiner Aktionsphase bei leerer Kette');
     if (inst && !canActInstant(s, pid)) return tr('Gerade keine Priorität');
+    // Hinterhalt (Abenteuermodus): die Karte kommt immer verdeckt – voller Preis, weder Ziel noch andere Bedingungen. opts.fd === false: ließe sie sich jetzt auch sofort aufdecken? (CPU)
+    if (card.ambush && opts.fd !== false) return opts.free || getReadyRes(p) >= getPlayCost(s, p, card, 0) ? null : tr('Nicht genug Ressourcen');
+    if (opts.fd) return tr('Diese Karte kann nicht verdeckt gespielt werden');
     const f = fx(card);
     if (f.canPlay) { const e = f.canPlay(s, pid, card); if (e !== true && e) return e; }
     const minX = card.xCost ? ((f.xRange && f.xRange(s, pid, card).min) || 0) : 0;
@@ -2334,6 +2540,9 @@ function applyAction(s, action, isSim = false, actorId = null) {
 // 'skip'  = sonst (kein neuer Schritt)
 function undoVerdict(before, s, action, pid = 1) {
     const sig = pl => pl.deck.join(',');
+    // Karte verlässt eine Gegnerhand (gespielt, abgeworfen …): sie ist jetzt bekannt → kein Weg zurück
+    const handOut = p => { const b = getPlayer(before, p.id), now = new Set(p.hand.map(c => c.uid)); return b && b.hand.some(c => !now.has(c.uid)); };
+    if (allPl(s).some(p => p.id !== pid && handOut(p))) return 'clear';
     if (allPl(s).some(p => sig(getPlayer(before, p.id)) !== sig(p)) || s._hidden || s._oppDecided || s.gameOver || action.type === 'END_TURN') return 'clear';
     if (s.activePlayer !== pid || s.phase !== 'main') return 'skip';
     return isIdle(s) || (s.pending && s.pending.pid === pid) ? 'push' : 'skip';
@@ -2370,6 +2579,7 @@ function validateAction(s, a, pid) {
             if (a.faceUp && c.type !== 'Quest' && c.type !== 'Location') return tr('Nur Quests und Locations werden offen gelegt');   // CR 412.1b
             if (a.faceUp && c.type === 'Quest' && questFaceUpBlocked(s, pid)) return tr('Gegner verbietet offene Quests');          // Kam'pah (Set illidan)
             if (!a.faceUp && auraAny(s, 'noFaceDownRes', pid)) return tr('Ressourcen dürfen nicht verdeckt gelegt werden');   // Bangle of Endless Blessings (Set honor)
+            { const e = resSwap(s, pid, c, !!a.faceUp); if (typeof e === 'string') return e; }
             if (a.faceUp && FX[c.id] && FX[c.id].faceUpCost) { const e = FX[c.id].faceUpCost.can(s, pid, c); if (e !== true && e) return e; }   // Set gladiator: "As a cost to place this … face up"
             return null;
         }
@@ -2397,7 +2607,7 @@ function validateAction(s, a, pid) {
             const e = canPlayCard(s, pid, c, dtp && dtp.free ? { ...a, free: true } : a); if (e) return e;
             if (dtp && dtp.free && c.xCost && a.x) return tr('Ohne Kosten gespielt: X ist 0');   // CR: ohne Kosten gespielt → X = 0
             if (a.x !== undefined && !(dtp && dtp.free)) { const f = fx(c); const xr = f.xRange ? f.xRange(s, pid, c) : { min: 0, max: 99 }; if (a.x < xr.min || a.x > xr.max) return tr('Ungültiges X'); if (withPayFor(c, () => getReadyRes(p)) < getPlayCost(s, p, c, a.x) && !(fx(c).altCost && fx(c).altCost(s, pid, c))) return tr('Nicht genug Ressourcen'); }
-            const tErr = checkGivenTargets(s, pid, fx(c), c, a); if (tErr) return tErr;
+            const tErr = c.ambush ? null : checkGivenTargets(s, pid, fx(c), c, a); if (tErr) return tErr;
             return null;
         }
         case 'ACTIVATE': {
@@ -2447,7 +2657,7 @@ function doAction(s, a, pid) {
     if (a.type !== 'CHOOSE') { s.resolvingPl = null; s.resolvingKind = null; }                                          // neue Aktion: keine Wirkung löst gerade auf
     if (s.pending && s.pending.pid === pid) {
         const pend = s.pending;
-        if (pend.kind === 'choose' && a.type === 'CHOOSE') { s.pending = null; s.queue.unshift({ op: 'call', k: pend.k, a: pend.a, v: a.v }); return; }
+        if (pend.kind === 'choose' && a.type === 'CHOOSE') { s.pending = null; runPick(s, pend, a.v, pend.wear, true); return; }
         if (pend.kind === 'priority') {
             s.pending = null;
             if (a.type === 'PASS') { respondDecline(s, pend); pkgPass(s, pid); passPriority(s); return; }
@@ -2458,6 +2668,7 @@ function doAction(s, a, pid) {
         // beginnt die End-Phase; fügt er einen Link hinzu, ist der Zugspieler danach wieder in seiner Aktionsphase.
         case 'END_TURN': s.win = { prio: nextPid(s, pid), passes: 1, reason: 'action', after: [{ op: 'turn', step: 'endPhase' }] }; return;
         case 'PLACE_RESOURCE': {
+            { const old = a.fromDeckTop ? null : resSwap(s, pid, p.hand[a.handIdx], !!a.faceUp); if (old && old.card) advSwapOut(s, p, old); }   // Tausch gegen eine bereite Ressource (adventure.js)
             const c = a.fromDeckTop ? makeCardInst(p.deck.pop(), false, p.deckOwner || p.id) : p.hand.splice(a.handIdx, 1)[0];
             if (!resFree(s, p.id, c)) s.resPlaced = (s.resPlaced || 0) + 1; s.placedResource = s.resPlaced >= resAllowance(s);   // Natural Genesis: weitere Ressource erlaubt
             if (a.faceUp && FX[c.id] && FX[c.id].faceUpCost) { s.resPrep = { pid: p.id, uid: c.uid, card: c }; FX[c.id].faceUpCost.pay(s, p.id, c); q(s, { op: 'call', k: 'E:placeFaceUp', a: {} }); flushBatch(s); return; }
@@ -2592,6 +2803,8 @@ EK.warpDone = (s, a) => { const w = s.warpRev; s.warpRev = null; const ids = w ?
 function startPlay(s, p, a) {
     const src = playSource(s, p, a); const card = src.card;
     const it = { kind: 'card', pl: p.id, card, x: a.x, mode: a.mode, targets: a.targets ? a.targets.map(t => [...t]) : null, extra: {}, firstTarget: a.firstTarget || null };
+    // Hinterhalt: immer verdeckt, ohne X, Modus und Ziele. a.now (CPU): gleich nach dem Ausspielen mit diesen Angaben aufdecken (FD_NOW)
+    if (card.ambush) { it.fd = true; if (a.now) it.fdNow = { x: it.x, mode: it.mode, targets: it.targets }; it.x = undefined; it.mode = undefined; it.targets = null; it.firstTarget = null; }
     if (src.deck) { const o = getPlayer(s, src.owner), dtp = deckTopPlay(s, p.id, src.owner); o.deck.pop(); it.fromDeck = src.owner;
         if (dtp && dtp.free) { it.altPaid = true; it.altAsked = true; if (card.xCost) it.x = 0; } }                // Abbruch: zurück oben aufs Deck (returnPrepCard)
     else if (src.res) { const o = getPlayer(s, src.owner), i = o.resources.findIndex(r => r.card === card), r = o.resources[i]; o.resources.splice(i, 1);
@@ -2610,6 +2823,8 @@ EK.prepItem = (s) => {
     const p = getPlayer(s, it.pl);
     const f = it.kind === 'card' ? fx(it.card) : getPower(s, findCharacter(s, it.src), it.key);
     const card = it.kind === 'card' ? it.card : findCharacter(s, it.src);
+    // 0) Hinterhalt (Abenteuermodus): verdeckt, ohne X, Modus, Ziele und Zusatzkosten
+    if (it.kind === 'card' && it.fd) { it.targets = null; if (!PREP_EXTRA.some(g => g(s, it))) finishPrep(s); return; }
     // "without paying its cost": X ist 0 (Battle Preparations, Brain Hack – agm.js)
     if (it.kind === 'card' && card.xCost && !it.altPaid) { const fa = altOf(s, p.id, card); if (fa && fa.free) it.x = 0; }
     // 1) X
@@ -2667,10 +2882,13 @@ EK.prepItem = (s) => {
         ask(s, { pid: p.id, prompt: tr`${card.name}: Wie bezahlen?`, src: card.name, opts, k: 'E:altPay', cancel: true, a: {}, keep: true });
         return;
     }
+    // freiwilliger Aufpreis beim Ausspielen (Abenteuermodus: Rückzug) – fragt einmal, setzt it.extraPay
+    if (it.kind === 'card' && PREP_EXTRA.some(g => g(s, it))) return;
     // 5) Zusatzkosten / Bezahlen
     if (f.addCost && !it.addPaid) { it.addPaid = true; f.addCost(s, it); return; }
     finishPrep(s);
 };
+const PREP_EXTRA = [];   // (s, it) => true: Frage gestellt, danach E:prepItem erneut
 EK.altPay = (s, a, v) => {
     if (v === '__cancel') return abortPrep(s, tr('vom Spieler abgebrochen'));
     const it = s.chainPrep;
@@ -2726,12 +2944,14 @@ function returnPrepCard(s, it) {
     if (it.card.agmRest) agmRestore(it.card);
     if (it.fromRfg) { getPlayer(s, it.fromRfg).removed.push(it.card); return; }
     if (it.fromHandOf) { getPlayer(s, it.fromHandOf).hand.push(it.card); return; }   // Kil'jaeden: zurück in die gegnerische Hand
+    if (it.fromFd) { FD_BACK.forEach(f => f(s, it)); return; }                               // aufgedeckte Karte (Hinterhalt)
     if (it.fromRes) { getPlayer(s, it.fromRes.pid).resources.push({ card: it.card, faceUp: it.fromRes.faceUp, exhausted: it.fromRes.exhausted }); return; }
     if (it.fromGy) getPlayer(s, it.fromGy).graveyard.push(it.card);
     else getPlayer(s, it.pl).hand.push(it.card);
 }
 // Kosten bezahlen und auf die Kette legen
 function finishPrep(s) { const it = s.chainPrep; return withPayFor(it && it.kind === 'card' ? it.card : null, () => finishPrep0(s)); }
+const FD_BACK = [], FD_HIDE = [], FD_SHOWN = [], FD_NOW = [];   // Hinterhalt (adventure.js): Abbruch beim Aufdecken, Karte verdecken, aufgedeckte Fähigkeit auf der Kette, sofort aufdecken (CPU)
 function finishPrep0(s) {
     const it = s.chainPrep; s.chainPrep = null;
     const p = getPlayer(s, it.pl);
@@ -2750,15 +2970,20 @@ function finishPrep0(s) {
             if (it.card.xCost) pes(s, p.id, 'xLess').forEach(m => m.used = true);
             if (it.card.type === 'Weapon' && it.card.twoHanded) pes(s, p.id, 'next2HLess').forEach(m => m.used = true);
         }
+        if (it.extraPay && !payRes(p, it.extraPay)) it.extraPay = 0;                        // freiwilliger Aufpreis (PREP_EXTRA)
+        if (it.extraExh) { const h = findCharacter(s, it.extraExh); if (h && !h.exhausted) exhaust(s, h); else it.extraExh = 0; }   // … oder einen anderen Verbündeten erschöpfen
+        if (it.fd) FD_HIDE.forEach(f => f(s, it.card));
+        if (!it.fromFd) {
         if (it.card.type === 'Ally') pes(s, p.id, 'alliesInstant').forEach(m => m.used = true);   // The Fare of Lar'korwi
         addPE(s, p.id, { k: 'playedCard', id: it.card.id, type: it.card.type });              // Slow, Naolin Sunsurge …
         if (!it.fromGy && !it.fromRfg && !it.fromDeck && !it.fromRes && !it.fromHandOf) evt(s, 'handLeft', { pid: p.id, uid: it.card.uid });                  // Evocation
+        }
         s.chain.push(it);
         L(s, tr`▶ ${it.card.name}` + `${it.x !== undefined && it.x !== null ? ` (X=${it.x})` : ''}${it.targets && it.targets.flat().length ? ' → ' + it.targets.flat().map(u => nameOf(s, u)).join(', ') : ''}`);
         if (isReal(s) && typeof sfx !== 'undefined') sfx.play('play');
         fxEvent(s, { t: 'play', uid: it.card.uid, pid: p.id, cost: it.card.cost || 0 });
-        statPlayed(s, p.id, it.card.id);
-        evt(s, 'cardPlayed', { pid: p.id, card: it.card, fromHand: !it.fromGy && !it.fromRfg && !it.fromDeck && !it.fromRes && !it.fromHandOf, fromGy: !!it.fromGy });   // fromHand: Darkspear Pathfinder (Set mists)
+        if (it.fromFd) FD_SHOWN.forEach(f => f(s, it)); else statPlayed(s, p.id, it.card.id);
+        if (!it.fromFd) evt(s, 'cardPlayed', { pid: p.id, card: it.card, fromHand: !it.fromGy && !it.fromRfg && !it.fromDeck && !it.fromRes && !it.fromHandOf, fromGy: !!it.fromGy });   // fromHand: Darkspear Pathfinder (Set mists)
     } else {
         s.chain.push(it);
         L(s, `▶ ${nameOf(s, it.src)}: ${it.label || tr('Kraft')}${it.targets && it.targets.flat().length ? ' → ' + it.targets.flat().map(u => nameOf(s, u)).join(', ') : ''}`);
@@ -2766,7 +2991,7 @@ function finishPrep0(s) {
     if (it.targets && it.targets.flat().length) evt(s, 'targeted', { uids: it.targets.flat(), pl: it.pl, item: it.id });   // Escape Artist (Set honor)
     // Wer einen Link hinzufügt, bekommt danach wieder Priorität (CR 410.2)
     const ow = s.win;
-    s.win = linkWindow(s, it.pl, ow);
+    if (!it.inline) s.win = linkWindow(s, it.pl, ow);                                      // inline: aufgedeckte Fähigkeit wirkt sofort, vor dem Schaden bzw. der Zerstörung
     flushBatch(s);
 }
 EK.finishPrep = (s) => finishPrep(s);
@@ -2781,7 +3006,8 @@ function intrFx(s, it, why) {
     const card = it.kind === 'card' ? it.card : null, id = card ? card.id : it.srcId || it.id || 0;
     fxEvent(s, { t: 'intr', uid: card ? card.uid : it.src || null, id, pid: it.pl, kind: it.kind, name: card ? card.name : it.srcName || (CARDS[id] || {}).name || '', by: why === 'targets' ? null : it.intrBy || null, byId: why === 'targets' ? 0 : it.intrById || 0, why });
 }
-function resolveTop(s) {
+function resolveTop(s) { const it = s.chain[s.chain.length - 1]; return it && it.wear ? wearRun(it.wear, () => resolveTopNow(s)) : resolveTopNow(s); }
+function resolveTopNow(s) {
     if (isReal(s) && s.chain.length) { msMax(s, s.chain[0].pl, 'chain', s.chain.length); msSample(s); }   // Statistik: Kettenlänge, Momentaufnahme
     const it = s.chain.pop(); if (!it) return;
     if (s.real && typeof dlChainDesc === 'function') { DLOG.cur && (DLOG.cur.chainIds = s.chain.map(x => x.id)); const h = it.kind === 'resource' && !it.faceUp ? it.pl : 0; D(s, 'res', `RESOLVE link ${s.chain.length + 1}: P${it.pl} ${dlChainDesc(s, it)}${dlTargets(s, it)}${it.interrupted ? ' (marked interrupted)' : ''}${h ? ' = ' + dlCard(it.res) : ''}`, { pid: it.pl, hid: h, pub: h ? `RESOLVE link ${s.chain.length + 1}: P${it.pl} resource (face down)` : null }); }
@@ -2789,6 +3015,7 @@ function resolveTop(s) {
     s._logPid = it.pl;                                                                     // Wirkungen gehören dem Controller des Links
     const p = getPlayer(s, it.pl);
     s.resolvingCard = null; s.trigSrcId = null; s.resolvingKind = it.kind;                 // Art des auflösenden Links (Alternate Ending: Ziehen durch eine Quest)
+    if (s.adv) s.resLink = { id: it.kind === 'card' ? it.card.id : it.srcId || 0, tg: (it.targets || []).flat() };   // Abenteuermodus: Quelle und gewählte Ziele der auflösenden Wirkung (advAreaHit)
     if (s.real) { s.resolvingId = it.kind === 'card' ? it.card.id : it.srcId || 0; s.resolvingName = it.kind === 'card' ? it.card.name : it.srcName || (CARDS[it.srcId] || {}).name || null; }   // Anzeige: Urheber einer Unterbrechung (noteIntr)
     s.lastCard = it.kind === 'card' ? it.card.uid : null;   // für die Wert-Statistik (Siegbildschirm)
     if (it.kind === 'card') msPlayed(s, it); else if (it.kind === 'reward') msAdd(s, it.pl, 'quests');
@@ -2876,10 +3103,18 @@ function resolveCard(s, it) {
     const p = getPlayer(s, it.pl), c = it.card, f = fx(c);
     if (ENTER_REPLACE.some(h => h(s, c, it.pl))) return;
     s.resolvingCard = { uid: c.uid, id: c.id, pl: it.pl };
+    // Verdeckt gespielt (Hinterhalt): Verbündeter ohne Kampfschrei, Fähigkeit bleibt bis zum Aufdecken im Spielbereich
+    if (it.fd) {
+        c.joinedTurn = s.turn; c.fdTurn = s.turn; c.exhausted = false; c.damage = 0;            // fdTurn: Zug des Ausspielens (Defias-Feuerball)
+        if (c.type === 'Ally') { p.allies.push(c); if (f.entered) f.entered(s, c, p.id, it); evt(s, 'allyEnters', { uid: c.uid, pid: p.id, fromHand: true }); }
+        else { p.ongoing.push(c); evt(s, 'entersPlay', { uid: c.uid, pid: p.id }); }
+        if (it.fdNow) FD_NOW.forEach(g => g(s, c, it));
+        return;
+    }
     // "As this … enters play, choose …/destroy …" (Ersatz beim Eintreten, kein Auslöser – Twilight): erst wählen, dann mit E:asEntered weiter (a.set → Karte)
     if (f.asEnters && !it.asEntered && c.type !== 'Ability') { it.asEntered = true; f.asEnters(s, it); return; }
     if (c.type === 'Ally') {
-        c.joinedTurn = s.turn; c.exhausted = false; c.damage = f.enterDamage || 0;     // "This ally enters play with N damage"
+        c.joinedTurn = s.turn; c.exhausted = !!f.entersExhausted; c.damage = f.enterDamage || 0;     // "This ally enters play with N damage"
         if (f.enterCounters) c.counters = { ...(c.counters || {}), ...f.enterCounters };  // "enters play with a … counter"
         p.allies.push(c);
         // "entered" (Zustand beim Eintreten, kein Auslöser) wurde bisher nur bei Fähigkeiten aufgerufen – Allies und Ausrüstung
@@ -2940,6 +3175,7 @@ EK.placeAbility = (s, a) => {
 // ---------------------------------------------------------------- Kräfte (Activate, (X) >>>, Helden-Flip)
 const HERO_GRANTS = [];
 const CARD_GRANTS = [];  // (s, Karte im Spiel, Controller) => [FX_GRANT-Schlüssel] ("Raiding cards have …", Reinforcements)
+const FD_POWER = [];     // (s, verdeckte Karte) => Kraft "Aufdecken" (pw.start(s, p, src, Aktion) spielt die Karte selbst aus)
 const RES_GRANTS = [];   // (s, Ressourcenkarte, locate) => [FX_GRANT-Schlüssel]
 // Ressourcen mit Kräften (außer offenen Locations): für die Aktionsliste
 function resPowerEntries(s, pid) { const p = getPlayer(s, pid); const out = []; for (const r of p.resources) { if (r.faceUp && r.card.type === 'Location') continue; const l = { zone: 'resource', res: r, pid }; if ((r.faceUp && r.card.type === 'Quest' && FX[r.card.id] && FX[r.card.id].resPowers) || RES_GRANTS.some(g => (g(s, r.card, l) || []).length)) out.push({ c: r.card, pid }); } return out; }
@@ -2982,6 +3218,7 @@ function getPowers(s, src) {
         }
     }
     for (const g of CARD_GRANTS) (g(s, src, ctrlOf(s, src)) || []).forEach(k => out.push({ ...FX_GRANT[k], key: k, grant: k }));   // jede Karte im Spiel (Reinforcements, Scarlet Monastery)
+    if (src.fd) FD_POWER.forEach(g => { const pw = g(s, src); if (pw) out.push(pw); });      // verdeckte Fähigkeit aufdecken (Hinterhalt)
     return out;
 }
 function getPower(s, src, key) { return getPowers(s, src).find(p => p.key === key) || null; }
@@ -3008,6 +3245,7 @@ function tabiOwner(s) { const p = getPlayer(s, s.activePlayer); return p.hero.ar
 function firstErr(...xs) { for (const x of xs) if (x !== true) return x || tr('Nicht möglich'); return true; }
 const POWER_FREE = [];   // (s, pid, Quelle, Kraft) => true: Ressourcenkosten entfallen (A Second Chance)
 function canUsePower(s, pid, src, pw, a = {}) {
+    if (src.wearer && !(WEAR && WEAR.uid === src.wearer)) return wearRun(wearOf(src, pid), () => canUsePower(s, pid, src, pw, a));
     const l = locate(s, src.uid);
     const loc = l && l.zone === 'resource' && ((l.res.faceUp && (src.type === 'Location' || src.type === 'Quest')) || getPowers(s, src).length > 0);   // offene Location: [Activate] = diese Ressource erschöpfen
     if (!l || !(isInPlayZone(l.zone) || loc || (l.zone === 'hand' && pw.fromHand) || (l.zone === 'removed' && pw.fromRemoved) || (l.zone === 'graveyard' && pw.fromGy && !gyLocked(s, l.pid)))) return tr('Nicht im Spiel');
@@ -3029,8 +3267,8 @@ function canUsePower(s, pid, src, pw, a = {}) {
         // Time is Money / Breanna Greenmother: [Activate] schon im Zug, in dem der Ally die Party betritt
         if (isAllyLike(src) && !(src.joinedTurn !== undefined && src.joinedTurn < turnStartOf(s, pid)) && !kwHas(s, src, 'activateNow')) return tr('Erst ab dem nächsten eigenen Zug ([Activate])');
     }
-    if (pw.exhaustHero && getPlayer(s, pid).hero.exhausted) return tr('Held ist erschöpft');
-    if (pw.exhaustHero && cantPayExhaust(s, getPlayer(s, pid).hero)) return tr('Held kann nicht erschöpfen');
+    if (pw.exhaustHero && powerHero(s, pid, src).exhausted) return tr('Held ist erschöpft');
+    if (pw.exhaustHero && cantPayExhaust(s, powerHero(s, pid, src))) return tr('Held kann nicht erschöpfen');
     if (pw.once === 'turn' && (src.usedTurn || {})[pw.key] === s.turn) return tr('Nur einmal pro Zug');
     const cost = (typeof pw.cost === 'number' ? powerCostOf(s, pid, pw, src) : 0) + powerExTax(s, pid, pw, src, loc);
     if (getReadyRes(getPlayer(s, pid)) < cost) return tr('Nicht genug Ressourcen');
@@ -3040,12 +3278,15 @@ function canUsePower(s, pid, src, pw, a = {}) {
     return null;
 }
 // Wyvern Sting: [Activate] bzw. "Exhaust your hero" als Kosten erschöpft – zusätzlich die Steuer zahlen
-function powerExTax(s, pid, pw, src, loc) { if (!EXHAUST_TAX.length) return 0; return (pw.act && !loc ? exhaustTax(s, src) : 0) + (pw.exhaustHero ? exhaustTax(s, getPlayer(s, pid).hero) : 0); }
+const powerHero = (s, pid, src) => (src && src.wearer && findCharacter(s, src.wearer)) || getPlayer(s, pid).hero;   // "Exhaust your hero": bei getragener Ausrüstung der Träger
+function powerExTax(s, pid, pw, src, loc) { if (!EXHAUST_TAX.length) return 0; return (pw.act && !loc ? exhaustTax(s, src) : 0) + (pw.exhaustHero ? exhaustTax(s, powerHero(s, pid, src)) : 0); }
 // Beginn des letzten eigenen Zuges (für [Activate] und Angriffe von Allies)
 function turnStartOf(s, pid) { return s.activePlayer === pid ? s.turn : (s.lastTurnOf && s.lastTurnOf[pid]) || 0; }
 function startPower(s, p, a) {
-    const src = findCharacter(s, a.srcUid); const pw = getPower(s, src, a.key);
-    const it = { kind: 'power', pl: p.id, src: src.uid, srcId: src.id, srcName: src.name, grant: pw.grant || null, borrowed: pw.borrowed || null, key: pw.key, label: pw.label, x: a.x, mode: a.mode, targets: a.targets ? a.targets.map(t => [...t]) : null, extra: {}, firstTarget: a.firstTarget || null };
+    const src = findCharacter(s, a.srcUid); if (src && src.wearer && !WEAR) return wearRun(wearOf(src, p.id), () => startPower(s, p, a));
+    const pw = getPower(s, src, a.key);
+    if (pw.start) { pw.start(s, p, src, a); flushBatch(s); return; }
+    const it = { kind: 'power', pl: p.id, src: src.uid, srcId: src.id, srcName: src.name, grant: pw.grant || null, borrowed: pw.borrowed || null, key: pw.key, label: pw.label, x: a.x, mode: a.mode, targets: a.targets ? a.targets.map(t => [...t]) : null, extra: {}, firstTarget: a.firstTarget || null, ...(src.wearer ? { wear: wearOf(src, p.id) } : {}) };
     s.chainPrep = it;
     q(s, { op: 'call', k: 'E:prepItemPower', a: {} });
     flushBatch(s);
@@ -3091,7 +3332,7 @@ EK.prepItemPower = (s) => {
         const payFirst = pw.payFromTargets ? it.targets.flat().map(u => { const l = locate(s, u); return l && l.zone === 'resource' ? l.res : null; }) : undefined;
         if (!payRes(p, cost, payFirst)) return abortPrep(s, tr('Nicht genug Ressourcen'));
         if (pw.act && !(rl && rl.zone === 'resource')) exhaustPaid(s, src);
-        if (pw.exhaustHero) exhaustPaid(s, p.hero);
+        if (pw.exhaustHero) exhaustPaid(s, powerHero(s, p.id, src));
         if (pw.once === 'turn') { src.usedTurn = src.usedTurn || {}; src.usedTurn[pw.key] = s.turn; }
         if (pw.flip) { src.flipped = true; L(s, tr`🔄 ${src.name} wird umgedreht.`, '', ctrlOf(s, src) || it.pl); fxEvent(s, { t: 'flip', uid: src.uid, back: true }); if (src.type === 'Hero') evt(s, 'heroFlipped', { pid: ctrlOf(s, src), uid: src.uid }); }   // King Dred's Helm (Set scourgewar)
         if (pw.payExtra) { pw.payExtra(s, it, src); return; }   // weitere Kosten (z.B. Ally zerstören) – ruft danach E:finishPrep
@@ -3231,7 +3472,7 @@ function dmgStep(s, o) {
         amt += unattachedOngoing(pp, 136).length;                                         // Berserker Stance (verursacht)
         if (dtHas(o, 'Ranged')) amt += unattachedOngoing(pp, 34).length;                  // Aspect of the Hawk
         if (dtHas(o, 'Shadow')) amt += unattachedOngoing(pp, 88).length;                  // Shadowform
-        if (o.ability) amt += countCtrl(s, sp, 282);                                      // Chromatic Cloak
+        if (o.ability) amt += wornN(s, src, 282);                                      // Chromatic Cloak
     }
     if (t.type === 'Hero' && amt > 0) amt += unattachedOngoing(tp, 136).length;           // Berserker Stance (erhalten)
     // Verdoppeln zuletzt: die Erhöhungen wählt der Verursacher (CR 717.4a) – erst alle +N, dann ×2
@@ -3244,7 +3485,7 @@ function dmgStep(s, o) {
     // 2) Verhinderung
     const amtPre = amt;                                                                   // für "When damage … is prevented" (Divine Riposte, Set 7)
     let unprev = !!o.unprev;
-    if (heroSrc && countCtrl(s, sp, 297) > 0) unprev = true;                              // Lionheart Helm
+    if ((heroSrc || (src && s.advWear)) && wornN(s, src, 297) > 0) unprev = true;                              // Lionheart Helm
     if (o.combat && src && hasTM(s, src, 'nxUnprev')) unprev = true;                     // Unyielding Pain (Naxxramas): "combat damage that it would deal is unpreventable"
     if (src && hasTM(s, src, 'unprevOut')) unprev = true;                                 // Dousing the Flames of Protection (Set 6)
     // Annihilator, Hammer of the Naaru (Set illidan): der Kampfschaden gehört zu ALLEN geschlagenen Waffen (CR 408.3d) – ist eine davon
@@ -3324,10 +3565,14 @@ function dmgShields(s, c) {
 }
 // Rüstungen, die Schaden an diesem Charakter verhindern können: beim Helden alle, bei Allies nur über ALLY_ARMOR (Bronthea the Resolute)
 const ALLY_ARMOR = [];   // (s, Ally) => (Rüstung) => true
+const ALLY_ARMOR_OWN = [];   // (s, Ally) => [Karten], die für diesen Ally als Rüstung zählen, ohne beim Helden zu liegen (Abenteuermodus: Wilde Verteidigung)
 function armorFor(s, t, tp) {
-    const all = tp.hero.armors.filter(a => a.type === 'Armor' || (a.type === 'Item' && (a.def || 0) > 0));
+    const all0 = tp.hero.armors.filter(a => a.type === 'Armor' || (a.type === 'Item' && (a.def || 0) > 0));
     if (!t) return [];
+    const all = s.advWear ? all0.filter(a => !a.wearer) : all0;
     if (t.type === 'Hero') return all;
+    if (s.advWear) { const worn = all0.filter(a => a.wearer === t.uid); if (worn.length) return [...worn, ...(ALLY_ARMOR_OWN.length ? ALLY_ARMOR_OWN.flatMap(f => f(s, t)) : [])]; }
+    if (ALLY_ARMOR_OWN.length) { const own = ALLY_ARMOR_OWN.flatMap(f => f(s, t)); if (own.length) return [...own, ...(ALLY_ARMOR.length ? all.filter(a => ALLY_ARMOR.map(f => f(s, t)).some(f => f && f(a))) : [])]; }
     if (!ALLY_ARMOR.length) return [];
     const ok = ALLY_ARMOR.map(f => f(s, t)).filter(Boolean); return ok.length ? all.filter(a => ok.some(f => f(a))) : [];
 }
@@ -3351,7 +3596,8 @@ EK.armorAsk = (s, a) => {
     // Anzeige (ui.js decisionFocus): woher der Schaden kommt (from) und wen er trifft (at) – Quelle leuchtet auf dem Feld
     // Schaden einer Fähigkeit: die Fähigkeit nennen (nicht den Helden, der sie gespielt hat)
     const tgt = findCharacter(s, st.tgt), abil = st.abilityId ? CARDS[st.abilityId] : null, srcC0 = st.src ? findCharacter(s, st.src) || (locate(s, st.src) || {}).c : null;
-    const srcC = abil ? { name: abil.name, uid: st.abilityUid || null, id: st.abilityId } : srcC0, dtx = st.dt ? ` (${dtName(st.dt)})` : '';
+    // st.via: Schaden aus einer Roguelike-Aufwertung (✦) – die aufgewertete Karte nennen, nicht den Helden (Nutzer 27.12.2026)
+    const srcC = st.via ? st.via : abil ? { name: abil.name, uid: st.abilityUid || null, id: st.abilityId } : srcC0, dtx = st.dt ? ` (${dtName(st.dt)})` : '';
     ask(s, { pid: tp.id, prompt: srcC && (abil || srcC.uid !== st.tgt) ? tr`${srcC.name} fügt ${(tgt || tp.hero).name} ${st.amt} Schaden${dtx} zu. Rüstung benutzen?` : tr`${(tgt || tp.hero).name} erhält ${st.amt} Schaden${dtx}. Rüstung benutzen?`,
         src: 'Rüstung', from: srcC ? srcC.uid : null, fromId: srcC ? srcC.id : null, at: [st.tgt], opts, k: 'E:armorUse', a: { st }, keep: true });
 };
@@ -3377,7 +3623,7 @@ function dmgApply(s, st) {
     if (amt > 0) {
         t.damage = (t.damage || 0) + amt;
         t.dmgTurn = s.turn;
-        L(s, tr`💥 ${t.name} −${amt}` + (st.src && st.src !== t.uid ? ` (${nameOf(s, st.src)})` : ''), "log-hit", tl.pid);
+        L(s, tr`💥 ${t.name} −${amt}` + (st.via ? ` (${st.via.name})` : st.src && st.src !== t.uid ? ` (${nameOf(s, st.src)})` : ''), "log-hit", tl.pid);
         if (isReal(s)) {
             if (typeof sfx !== 'undefined') sfx.play('hit');                                // nur Vibration; Klang und Effekt: spxCombatFx/spxDmgBolt (spellfx.js)
             // src: Geschoss/Hieb von der Quelle; sid/wsub/wslot: Karte der Quelle und Waffe für den passenden Sound (nur Anzeige)
@@ -3407,6 +3653,25 @@ function dmgApply(s, st) {
 }
 function dtName(dt) { return ({ Melee: tr('Nahkampf'), Ranged: tr('Fernkampf'), Fire: tr('Feuer'), Frost: tr('Frost'), Arcane: tr('Arkan'), Nature: tr('Natur'), Shadow: tr('Schatten'), Holy: tr('Heilig') })[dt] || dt; }
 
+// Ausrüstung mit fester Kennung: "When your hero deals … damage" (Held oder tragender Verbündeter)
+function wornHits(s, d, t, src, sp) {
+    if (!d.combat) return;
+    if (isAllyLike(t) && wornN(s, src, 284) > 0) trig(s, { k: 'destroyUid', a: { uid: t.uid } });                       // Devilsaur Leggings
+    if (isAllyLike(t) && wornN(s, src, 328) > 0) addTM(t, { k: 'noReady', turn: undefined, once: true });               // Iceblade Hacker
+    if (t.type === 'Hero' && wornN(s, src, 320) > 0) addPE(s, d.tpid, { k: 'fangLock' });                              // Fang of the Crystal Spider
+    if (wornN(s, src, 339) > 0) trig(s, src.type === 'Hero' ? { k: 'healHero', a: { pid: sp.id, amt: d.amt } } : { k: 'healSelf', a: { uid: src.uid, amt: d.amt } });   // Wraith Scythe
+    for (const wu of (d.weapons && d.weapons.length ? d.weapons : d.weapon ? [d.weapon] : [])) {   // Dual Wield: jede beteiligte Waffe
+        const w = findCharacter(s, wu); if (!w) continue;
+        if (w.id === 316 && t.type === 'Hero') trig(s, { k: 'discard', a: { pid: d.tpid, n: 1 } });          // Brain Hacker
+        if (w.id === 317 && t.type === 'Hero') trig(s, { k: 'destroyOwnResource', a: { pid: d.tpid } });   // Cruel Hand of Timmy
+        if (w.id === 334 && t.type === 'Hero') trig(s, { k: 'shatterer', a: { pid: d.tpid } });            // The Shatterer
+        if (w.id === 318) { w.counters = w.counters || {}; w.counters.strength = (w.counters.strength || 0) + 1; } // Destiny
+        if (w.id === 321) trig(s, { k: 'aoeFire', a: { srcUid: src.uid, pid: sp.id, amt: 1 } });           // Flame Wrath
+        if (w.id === 336 && s.activePlayer === sp.id && (w.usedTurn || {}).thrash !== s.turn) { w.usedTurn = w.usedTurn || {}; w.usedTurn.thrash = s.turn; trig(s, { k: 'readyUids', a: { uids: [w.uid, src.uid] } }); } // Thrash Blade
+    }
+}
+EK.healSelf = (s, a) => heal(s, a.uid, a.uid, a.amt);
+
 // Engine-weite Reaktionen auf Schaden
 EV.damaged = (s, d) => {
     const t = findCharacter(s, d.tgt); const src = d.src ? findCharacter(s, d.src) : null;
@@ -3418,31 +3683,12 @@ EV.damaged = (s, d) => {
         (sp.ongoing || []).filter(o => (o.id === 103 || o.id === 104) && !o.attachedTo).forEach(o => trig(s, { k: 'destroyOngoing', a: { uid: o.uid } }));
         // Cold Blood
         if (isAllyLike(t) && pes(s, sp.id, 'coldBlood').length) trig(s, { k: 'destroyUid', a: { uid: t.uid } });
-        // Devilsaur Leggings
-        if (d.combat && isAllyLike(t) && countCtrl(s, sp.id, 284) > 0) trig(s, { k: 'destroyUid', a: { uid: t.uid } });
-        // Iceblade Hacker
-        if (d.combat && isAllyLike(t) && countCtrl(s, sp.id, 328) > 0) addTM(t, { k: 'noReady', turn: undefined, once: true });
-        // Fang of the Crystal Spider
-        if (d.combat && t.type === 'Hero' && countCtrl(s, sp.id, 320) > 0) addPE(s, d.tpid, { k: 'fangLock' });
-        // Wraith Scythe
-        if (d.combat && countCtrl(s, sp.id, 339) > 0) trig(s, { k: 'healHero', a: { pid: sp.id, amt: d.amt } });
-        // Waffen-Auslöser
+        wornHits(s, d, t, src, sp);
         if (d.combat && d.weapon) {
-            for (const wu of (d.weapons && d.weapons.length ? d.weapons : [d.weapon])) {   // Dual Wield: jede beteiligte Waffe
-            const w = findCharacter(s, wu);
-            if (w) {
-                if (w.id === 316 && t.type === 'Hero') trig(s, { k: 'discard', a: { pid: d.tpid, n: 1 } });          // Brain Hacker
-                if (w.id === 317 && t.type === 'Hero') trig(s, { k: 'destroyOwnResource', a: { pid: d.tpid } });   // Cruel Hand of Timmy
-                if (w.id === 334 && t.type === 'Hero') trig(s, { k: 'shatterer', a: { pid: d.tpid } });            // The Shatterer
-                if (w.id === 318) { w.counters = w.counters || {}; w.counters.strength = (w.counters.strength || 0) + 1; } // Destiny
-                if (w.id === 321) trig(s, { k: 'aoeFire', a: { srcUid: src.uid, pid: sp.id, amt: 1 } });           // Flame Wrath
-                if (w.id === 336 && s.activePlayer === sp.id && (w.usedTurn || {}).thrash !== s.turn) { w.usedTurn = w.usedTurn || {}; w.usedTurn.thrash = s.turn; trig(s, { k: 'readyUids', a: { uids: [w.uid, src.uid] } }); } // Thrash Blade
-            }
-            }
             (sp.ongoing || []).filter(o => o.id === 73 && !o.attachedTo).forEach(() => trig(s, { k: 'healHero', a: { pid: sp.id, amt: 2 } })); // Seal of Light
             (sp.ongoing || []).filter(o => o.id === 74 && !o.attachedTo).forEach(() => trig(s, { k: 'draw', a: { pid: sp.id, n: 1 } }));      // Seal of Wisdom
         }
-    }
+    } else if (src && s.advWear) wornHits(s, d, t, src, getPlayer(s, ctrlOf(s, src) || d.tpid));
     if (src && src.type === 'Ally' && d.combat) {
         const sp = ctrlOf(s, src);
         if (src.id === 231 && isAllyLike(t) && d.wasDamaged && active(s, src)) trig(s, { k: 'destroyUid', a: { uid: t.uid } }); // Brigg
@@ -3453,8 +3699,8 @@ EV.damaged = (s, d) => {
             if (src.id === 258 && active(s, src)) trig(s, { k: 'discard', a: { pid: d.tpid, n: 1 } });          // Samuel Grey
         }
         // Green Whelp Armor: angreifender Ally trifft deinen Helden
-        if (t.type === 'Hero' && s.battle && s.battle.att === src.uid) {
-            for (let i = 0; i < countCtrl(s, d.tpid, 291); i++) trig(s, { k: 'greenWhelp', a: { pid: d.tpid, uid: src.uid } });
+        if ((t.type === 'Hero' || s.advWear) && s.battle && s.battle.att === src.uid) {
+            for (let i = 0; i < wornN(s, t, 291); i++) trig(s, { k: 'greenWhelp', a: { pid: d.tpid, uid: src.uid } });
         }
     }
     // Retribution Aura: Charakter des RA-Spielers erhält Kampfschaden
@@ -3880,7 +4126,7 @@ function canAttackNow(s, c, p) {
     if (kwHas(s, c, 'cantAttack')) return false;                                          // Set 2/3: Dauereffekte (Deep Freeze, Cyclone …)
     if (CANT_ATTACK.some(f => f(s, c))) return false;                                       // Set honor
     if (c.type === 'Ally' || c.allyItem9) {                                              // Arcanite Dragonling (Set drums): als Ally auch "seit Zugbeginn unter Kontrolle" (CR 601.2a)
-        if (!active(s, c) && !(c.noText & 2)) return false;                               // Polymorph (The Perfect Ally nimmt nur die Kräfte)
+        if (!active(s, c) && !(c.noText & 2) && !c.fd) return false;                     // Polymorph (The Perfect Ally nimmt nur die Kräfte); verdeckt gespielt (Hinterhalt): darf angreifen
         if (c.cantAttack) return false;                                                   // Guardian Steelhorn
         if (attachedTo(s, c.uid, 162).length) return false;                               // Interest You in a Pint?
         if (foePids(s, pid).some(i => alliesOf(getPlayer(s, i)).some(a => a.id === 195 && active(s, a)))) return false;           // Lady Jaina
@@ -3959,6 +4205,8 @@ function sabotageTargetsOf(o, kind) {
         case 'Attachment': return (o.ongoing || []).filter(c => c.attachedTo);
         case 'Resource': return o.resources.map(r => r.card);
         case 'Quest': return o.resources.filter(r => r.faceUp && r.card.type === 'Quest').map(r => r.card);
+        case 'Ally': return alliesOf(o);                                                    // Abenteuermodus: Defias-Saboteur
+        case 'Card': return [h, ...alliesOf(o), ...(o.ongoing || []), ...h.weapons, ...h.armors, ...o.resources.map(r => r.card)].filter((c, i, l) => l.indexOf(c) === i);   // Abenteuermodus: Kobold-Großsaboteur
         case 'Weapon': return [...h.weapons];
         case 'Armor': return h.armors.filter(c => c.type === 'Armor');
         case 'Equipment': return [...h.weapons, ...h.armors];
@@ -4147,7 +4395,7 @@ function protectorsFor(s) {
         if (c.uid === def.uid && !(c.id === 2148 && active(s, c) && hasProtector(s, c))) return false; // Ubel Sternbrow: "can protect himself"
         if (b.defs && c.uid !== def.uid && isDefUid(s, c.uid)) return false;                // CR 602.2b: "A proposed defender can't protect … another proposed defender"
         if (hasTM(s, c, 'cantProtect') || kwHas(s, c, 'cantProtect')) return false;
-        if (!active(s, c)) return false;
+        if (!active(s, c) && !c.fd) return false;
         if (EXHAUST_TAX.length) { const tx = exhaustTax(s, c); if (tx && getReadyRes(getPlayer(s, ctrlOf(s, c))) < tx) return false; }   // Wyvern Sting: Schützen erschöpft → (2) zahlen
         if (hasProtector(s, c)) return true;
         if (c.id === 42 && def.type === 'Hero') return true;                               // Old Bones: kann den Helden schützen
@@ -4187,7 +4435,7 @@ EK.protectDo = (s, a, v) => {
             const tx = EXHAUST_TAX.length ? exhaustTax(s, pr) : 0;
             if (tx) { payRes(getPlayer(s, ctrlOf(s, pr)), tx); L(s, tr`${pr.name}: (${tx}) bezahlt, um zu erschöpfen.`, '', ctrlOf(s, pr)); }
             exhaustPaid(s, pr);
-            b.def = pr.uid; b.protectedBy = pr.uid; b.protecting = pr.uid; b.sabotage = false;
+            b.protectedFrom = b.def; b.def = pr.uid; b.protectedBy = pr.uid; b.protecting = pr.uid; b.sabotage = false;
             if (s.pids) b.dpid = ctrlOf(s, pr);                                                   // Mehrspieler: ein Mitspieler schützt – er ist nun der verteidigende Spieler   // CR 602.2c: Beschützen beendet die Sabotage
             L(s, tr`🛡 ${pr.name} schützt`, "log-combat", ctrlOf(s, pr));
             s.lastProtect = { uid: pr.uid, att: b.att, t: Date.now() };
@@ -4199,10 +4447,10 @@ EK.protectDo = (s, a, v) => {
 const STRIKE_ALT = [];   // (s, pid, Waffe) => Karte, die statt der Strike-Kosten erschöpft wird, oder null
 function strikeAltFor(s, pid, w) { for (const f of STRIKE_ALT) { const c = f(s, pid, w); if (c) return c; } return null; }
 function sextupleWield(s, pid) { const h = getPlayer(s, pid).hero; return h.id === 6022 && active(s, h); }   // Mother Misery (Set illidan): Sextuple Wield auf beiden Seiten
-function strikeOptions(s, pid) {
+function strikeOptions(s, pid, by) {   // by: kämpfender Verbündeter (darf auch mit der Waffe zuschlagen, die er selbst trägt)
     const p = getPlayer(s, pid);
     if (cantStrike(s, pid)) return [];
-    return p.hero.weapons.filter(w => !w.exhausted && !cantExhaust(s, w) && !(fx(w).noStrike && fx(w).noStrike(s, pid, w)) && ((getReadyRes(p) >= strikeCost(s, p, w) && payOk(p, strikeCost(s, p, w))) || strikeAltFor(s, pid, w)));   // FX.noStrike: Blacksoul Polearm
+    return p.hero.weapons.filter(w => (!w.wearer || (!!by && w.wearer === by.uid)) && !w.exhausted && !cantExhaust(s, w) && !(fx(w).noStrike && fx(w).noStrike(s, pid, w)) && ((getReadyRes(p) >= strikeCost(s, p, w) && payOk(p, strikeCost(s, p, w))) || strikeAltFor(s, pid, w)));   // FX.noStrike: Blacksoul Polearm
 }
 // KI: Schlag vergeudet – der Kampfgegner verhindert den ganzen Kampfschaden des Helden (L34: Mother Misery schlug mit drei Waffen für 11
 // in Sardok zurück, Physical Resistance verhinderte alles; die Ressource fehlte danach). Die Schadensart legt die erste Waffe fest
@@ -4218,7 +4466,7 @@ function aiStrikeWasted(s, side, w) {
     const o = { combat: true, dt: auraAny(s, 'wdt', fw) || fw.dmgType || (fw.slot === 'Ranged' ? 'Ranged' : 'Melee'), weapon: fw.uid, weapons: [fw.uid] };
     const sp = ctrlOf(s, me);
     // unverhinderbar (wie dealDamage): Lionheart Helm, Annihilator / Hammer of the Naaru, Dousing the Flames, Surprise Attacks …
-    if (countCtrl(s, sp, 297) > 0 || hasTM(s, me, 'unprevOut') || fw.id === 312 || fw.id === 6226 || auraAny(s, 'unprev', me, foe, o)) return false;
+    if (wornN(s, me, 297) > 0 || hasTM(s, me, 'unprevOut') || fw.id === 312 || fw.id === 6226 || auraAny(s, 'unprev', me, foe, o)) return false;
     if (isInvincible(s, foe) || hasTM(s, me, 'noCombatDmgOut') || hasTM(s, foe, 'noCombatDmgIn') || tms(s, me, 'noCombatDmgTo').some(m => m.uid === foe.uid)
         || hasTM(s, me, 'noDmgOut') || tms(s, foe, 'noDtIn').some(m => dtHas(o, m.dt)) || hasTM(s, foe, 'preventAll')
         || attachedTo(s, me.uid, 63).length || attachedTo(s, foe.uid, 63).length) return true;
@@ -4234,9 +4482,9 @@ function askStrike(s, side) {
     const c = findCharacter(s, charUid);
     const next = side === 'A' ? 'win1' : 'win2';
     // Zuschlagen, während ein eigener Ally kämpft (Vengeful Gladiator's Cleaver, Bronthea the Resolute): ALLY_STRIKE liefert die erlaubten Waffen
-    const allyW = c && c.type !== 'Hero' ? ALLY_STRIKE.flatMap(f => f(s, c, pid) || []) : null;
+    const allyW = c && c.type !== 'Hero' ? [...ALLY_STRIKE.flatMap(f => f(s, c, pid) || []), ...(s.advWear ? getPlayer(s, pid).hero.weapons.filter(w => w.wearer === c.uid).map(w => w.uid) : [])] : null;
     if (!c || (c.type !== 'Hero' && !(allyW && allyW.length))) { b.step = next; return; }
-    const ws = strikeOptions(s, pid).filter(w => !allyW || allyW.includes(w.uid));
+    const ws = strikeOptions(s, pid, c.type === 'Hero' ? null : c).filter(w => !allyW || allyW.includes(w.uid));
     if (!ws.length) { b.step = next; return; }
     const p = getPlayer(s, pid);
     const ctx = side === 'A' ? { attacking: true, target: findCharacter(s, b.def) } : { defending: true };
@@ -4277,12 +4525,12 @@ EK.strikeDo = (s, a, v) => {
             L(s, tr`🗡 ${w.name}`, "log-combat", p.id);
             evt(s, 'strike', { pid, weapon: w.uid, side: a.side });
             if (w.id === 311 || w.id === 319 || w.ranged8029 || (FX[w.id] && FX[w.id].strikeLR && (typeof FX[w.id].strikeLR !== 'function' || FX[w.id].strikeLR(s, w)) && active(s, w)) || (weaponPrintedLR(w) && active(s, w))) { if (a.side === 'A') b.longRange = true; }   // Set drums: "When you strike with this weapon, your hero has Long-Range this combat"  // Long-Range
-            if (w.id === 337) addTM(p.hero, { k: 'shield', v: 3, turn: s.turn, combat: b.id }); // Truesilver Champion
+            if (w.id === 337) addTM((w.wearer && findCharacter(s, w.wearer)) || p.hero, { k: 'shield', v: 3, turn: s.turn, combat: b.id }); // Truesilver Champion
             // Bear Form / Cat Form: "Destroy this card when you strike with a weapon"
             if (!formKept(s, pid)) (p.ongoing || []).filter(o => (CARDS[o.id].bearForm || CARDS[o.id].catForm) && !o.attachedTo).forEach(o => asTrigger(s, o, pid, () => trig(s, { k: 'destroyOngoing', a: { uid: o.uid } })));
             // Dual Wield (406.2): mit einer zweiten Nahkampfwaffe zuschlagen
             const infW = w.slot === 'Melee' && !w.twoHanded && infiniteWield(s, pid) && !sextupleWield(s, pid);   // Infinite Wield (CR 406.5): nur Einhandwaffen
-            if ((!first && ((w.slot === 'Melee' && hasDualWield(s, pid)) || (w.slot === 'Ranged' && hasRangedDualWield(s, pid)))) || (w.slot === 'Melee' && sextupleWield(s, pid)) || infW) {
+            if (!w.wearer && ((!first && ((w.slot === 'Melee' && hasDualWield(s, pid)) || (w.slot === 'Ranged' && hasRangedDualWield(s, pid)))) || (w.slot === 'Melee' && sextupleWield(s, pid)) || infW)) {
                 const more = strikeOptions(s, pid).filter(x => x.slot === w.slot && x.uid !== w.uid && (!infW || !x.twoHanded) && ![b.strikeA, b.strikeA2, b.strikeD, b.strikeD2, ...((b.strikeMore || {}).A || []), ...((b.strikeMore || {}).D || [])].includes(x.uid));
                 if (more.length) {
                     const ctx = a.side === 'A' ? { attacking: true, target: findCharacter(s, b.def) } : { defending: true };
@@ -4331,10 +4579,8 @@ function combatPacket(s, b) {
     if (att.type === 'Hero' && aw2) aDmg += weaponAtk(s, aw2, { attacking: true, target: def });
     const awM = ((b.strikeMore || {}).A || []).map(u => findCharacter(s, u)).filter(Boolean), dwM = ((b.strikeMore || {}).D || []).map(u => findCharacter(s, u)).filter(Boolean);
     awM.forEach(w => { aDmg += weaponAtk(s, w, { attacking: true, target: def }); });
-    let dDmg = longR ? 0 : atkOf(s, def, { defending: true, weapon: def.type === 'Hero' ? dw : null });
-    if (!longR && def.type !== 'Hero' && dw) dDmg += weaponAtk(s, dw, { defending: true });
-    if (!longR && def.type === 'Hero' && dw2) dDmg += weaponAtk(s, dw2, { defending: true });
-    if (!longR) dwM.forEach(w => { dDmg += weaponAtk(s, w, { defending: true }); });
+    const backDmg = () => atkOf(s, def, { defending: true, weapon: def.type === 'Hero' ? dw : null }) + [def.type !== 'Hero' ? dw : dw2, ...dwM].filter(Boolean).reduce((n, w) => n + weaponAtk(s, w, { defending: true }), 0);
+    const dDmg = longR ? 0 : backDmg();
     const aType = att.type === 'Hero' ? (aw ? wdt(aw) : ((att.masterHero || att.boss) && att.atkType) || 'Melee') : (aw ? wdt(aw) : allyDt(s, att));   // Master Hero (CR 301.4): eigene Schadensart ohne Waffe
     const dType = def.type === 'Hero' ? (dw ? wdt(dw) : ((def.masterHero || def.boss) && def.atkType) || 'Melee') : (dw ? wdt(dw) : allyDt(s, def));
     const aWs = [aw, aw2, ...awM].filter(Boolean).map(w => w.uid), dWs = [dw, dw2, ...dwM].filter(Boolean).map(w => w.uid);
@@ -4346,8 +4592,10 @@ function combatPacket(s, b) {
         if (smashLeft > 0) dealDamage(s, { src: att.uid, tgt: def.uid, amt: smashLeft, dt: aType, combat: true, weapon: aWs[0] || null, weapons: aWs });
         dealDamage(s, { src: att.uid, tgt: dh.uid, amt: aDmg - smashLeft, dt: aType, combat: true, weapon: aWs[0] || null, weapons: aWs, smash: true });
     } else if (aDmg > 0) dealDamage(s, { src: att.uid, tgt: def.uid, amt: aDmg, dt: aType, combat: true, weapon: aWs[0] || null, weapons: aWs });
+    if (b.att2 && b.att2.length) { COMBAT_MULTI(s, b, { aDmg, longR, backDmg, dType, dWs }); return; }   // weitere Angreifer (Abenteuermodus: Essen fassen)
     if (dDmg > 0) dealDamage(s, { src: def.uid, tgt: att.uid, amt: dDmg, dt: dType, combat: true, weapon: dWs[0] || null, weapons: dWs });
 }
+let COMBAT_MULTI = () => {};
 // Kampf-Entfernung (Blink, Ghost Wolf)
 function removeAttackers(s, alliesOnly) {
     const b = s.battle; if (!b) return;
@@ -4363,6 +4611,10 @@ EK.wrapExpire = (s) => { for (const f of WRAPUP) f(s); };
 function ashtongueOn(s) { return allPl(s).some(p => p.hero.weapons.some(w => w.id === 6229)); }
 // Feste KI-Abläufe statt Suche (Dungeon: greift nach festen Regeln an): (s, pid) => Entscheidung, null = Zug beenden, undefined = normale KI
 const AI_SCRIPT = [];
+// CPU-Spielpläne der Fraktionen (Abenteuermodus): AI_EVAL = [(s, pid) => Punkte] Zuschlag zur Lagebewertung; AI_ALLY_FX[id] = Zahl oder
+// (s, Karte) => Zahl: Wert des Kartentexts eines Allys statt der Schätzung aus dem Text (aiTextWorth, ai.js)
+// AI_KEEP[id] = Zahl oder (s, p, Karte) => Zahl: Kernkarte des Plans, nicht als verdeckte Ressource legen
+const AI_EVAL = [], AI_ALLY_FX = {}, AI_KEEP = {};
 const TURN_START_RULE = [];   // (s, Zugspieler) => void: Spielregeln "at the start of your turn" ohne Kette (warsong.js)
 const TURN_STEP_FX = {};   // zusätzliche Zugschritte (Raid: Event-Phase des Bosses, R201.2) – name => (s, p)
 const AFTER_DRAW = [];     // (s, p) => Name des Schritts nach dem Draw-Step statt 'main'
@@ -4382,7 +4634,7 @@ function turnStep(s, step) {
         evt(s, 'nextEndOfTurn', { pid: p.id });
         const due = (s.delayed || []).filter(d => d.at === 'nextEnd');
         s.delayed = (s.delayed || []).filter(d => d.at !== 'nextEnd');
-        due.forEach(d => (s.waitTrig || (s.waitTrig = [])).push({ pid: d.pid || p.id, src: d.src || null, srcId: d.srcId, srcName: d.srcName || tr('Verzögerter Effekt'), steps: [{ op: 'call', k: d.k, a: d.a }] }));
+        due.forEach(d => (s.waitTrig || (s.waitTrig = [])).push({ pid: d.pid || p.id, src: d.src || null, srcId: d.srcId, srcName: d.srcName || tr('Verzögerter Effekt'), steps: [{ op: 'call', k: d.k, a: d.a, ...(d.wear ? { wear: d.wear } : {}) }] }));
         flushBatch(s);
         s.queue.push({ op: 'window', first: s.activePlayer, reason: 'end' });
         s.queue.push({ op: 'turn', step: 'wrapUp' });
@@ -4452,7 +4704,7 @@ function turnStep(s, step) {
         // "At the start of your next turn" (Death Coil, Spirit Guide …) – verzögerte ausgelöste Effekte
         const due = (s.delayed || []).filter(d => d.at === 'nextStart' && d.pid === p.id);
         s.delayed = (s.delayed || []).filter(d => !(d.at === 'nextStart' && d.pid === p.id));
-        due.forEach(d => (s.waitTrig || (s.waitTrig = [])).push({ pid: d.pid, src: d.src || null, srcId: d.srcId, srcName: d.srcName || tr('Verzögerter Effekt'), steps: [{ op: 'call', k: d.k, a: d.a }] }));
+        due.forEach(d => (s.waitTrig || (s.waitTrig = [])).push({ pid: d.pid, src: d.src || null, srcId: d.srcId, srcName: d.srcName || tr('Verzögerter Effekt'), steps: [{ op: 'call', k: d.k, a: d.a, ...(d.wear ? { wear: d.wear } : {}) }] }));
         flushBatch(s);
         s.queue.push({ op: 'window', first: s.activePlayer, reason: 'ready' });     // Fenster im Ready-Step
         s.queue.push({ op: 'turn', step: 'draw' });
@@ -4552,14 +4804,22 @@ function aiBadTargets(s, pid, slots, tg, helpful) {
     if (helpful && [getPlayer(s, pid).hero, ...getPlayer(s, pid).allies].some(c => getPowers(s, c).some(pw => pw.needsAttach))) helpful = false;
     // Hilfe-Regel nur für Karten auf dem Feld (nicht Ressourcen – Optimize darf gegnerische Ressourcen erschöpfen)
     const enemyOnField = u => { const l = locate(s, u); return !!l && isFoePid(s, pid, l.pid) && isInPlayZone(l.zone); };
-    return slots.some((sl, i) => sl && ((sl.harm === true && sl.side !== 'friendly' && (tg[i] || []).some(own)) || (helpful && sl.harm === false && sl.side !== 'enemy' && (tg[i] || []).some(enemyOnField))));
+    // Heilung mit eigenem Eclipse: ein beschädigter Gegner ist ein erlaubtes (schädigendes) Ziel – healValue wägt ab
+    const okFoe = (sl, u) => sl.heal !== undefined && healValue(s, pid, u, sl.heal) > 0;
+    return slots.some((sl, i) => sl && ((sl.harm === true && sl.side !== 'friendly' && (tg[i] || []).some(own)) || (helpful && sl.harm === false && sl.side !== 'enemy' && (tg[i] || []).some(u => enemyOnField(u) && !okFoe(sl, u)))));
 }
 function playVariants(s, pid, c, idx, instantOnly, gyUid, free) { return withPayFor(c, () => playVariants0(s, pid, c, idx, instantOnly, gyUid, free)); }
 function playVariants0(s, pid, c, idx, instantOnly, gyUid, free) {
     const out = [];
     const p = getPlayer(s, pid);
-    if (canPlayCard(s, pid, c, free ? { free: true } : {})) return out;
     const f = fx(c);
+    // Hinterhalt (Abenteuermodus): kommt immer verdeckt. Die CPU entscheidet je Karte nach fester Regel (FX.fdAi): true = liegen lassen, false = nur spielen,
+    // wenn sie sie sofort sinnvoll aufdecken kann (now: Aufdecken kostet nichts, nach dem Auflösen hat sie als Erste Priorität)
+    if (c.ambush && (isHuman(s, pid) || !f.fdAi || f.fdAi(s, pid, c))) {
+        if (!canPlayCard(s, pid, c, { fd: true, free })) out.push({ type: 'PLAY_CARD', handIdx: idx, fd: true, targets: [], actorId: pid, desc: c.name + tr(' (verdeckt)'), ...(gyUid ? { gyUid } : {}) });
+        return out;
+    }
+    if (canPlayCard(s, pid, c, free ? { free: true, fd: false } : { fd: false })) return out;
     const xs = [];
     if (free && c.xCost) xs.push(0);                                                      // ohne Kosten gespielt: X = 0
     else if (c.xCost || f.xRange) { const xr = f.xRange ? f.xRange(s, pid, c) : { min: 0, max: 9 }; const base = getPlayCost(s, p, c, 0); const alt = (f.altCost && f.altCost(s, pid, c)) || !!altOf(s, pid, c);
@@ -4584,7 +4844,7 @@ function playVariants0(s, pid, c, idx, instantOnly, gyUid, free) {
                 // … ebenso reine Verstärkungen ohne Anhang (Sudden Reversal "+4 ATK while defending" spielte die KI auf einen
                 // gegnerischen Verteidiger – fand der Detektor für dumme KI-Fehler); Kräfte prüfen das schon (powerVariants)
                 if (!c.attach && !isHuman(s, pid) && AI_BUFF_TEXT.test(c.text || '') && !AI_HARM_TEXT.test(c.text || '') && aiBadTargets(s, pid, slots, tg, true)) continue;
-                const act = { type: 'PLAY_CARD', handIdx: idx, x, mode, targets: tg, actorId: pid, desc: `${c.name}${gyUid ? (String(gyUid).startsWith('deck:') ? tr(' (vom Deck)') : p.resources.some(r => r.card.uid === gyUid) ? tr(' (aus der Ressourcenreihe)') : allPl(s).some(o => o.id !== pid && o.hand.some(x => x.uid === gyUid)) ? tr(' (aus gegnerischer Hand)') : tr(' (aus dem Friedhof)')) : ''}${x !== undefined ? ' X=' + x : ''}${tg.flat().length ? ' → ' + tg.flat().map(u => nameOf(s, u)).join(', ') : ''}` };
+                const act = { type: 'PLAY_CARD', handIdx: idx, x, mode, targets: tg, ...(c.ambush ? { fd: true, now: true } : {}), actorId: pid, desc: `${c.name}${gyUid ? (String(gyUid).startsWith('deck:') ? tr(' (vom Deck)') : p.resources.some(r => r.card.uid === gyUid) ? tr(' (aus der Ressourcenreihe)') : allPl(s).some(o => o.id !== pid && o.hand.some(x => x.uid === gyUid)) ? tr(' (aus gegnerischer Hand)') : tr(' (aus dem Friedhof)')) : ''}${x !== undefined ? ' X=' + x : ''}${tg.flat().length ? ' → ' + tg.flat().map(u => nameOf(s, u)).join(', ') : ''}` };
                 if (gyUid) act.gyUid = gyUid;
                 out.push(act);
             }
@@ -4642,14 +4902,14 @@ function powerVariants(s, pid, instantOnly) {
             // aiSkipT: einzelne Ziele, die die KI auslässt (Searing Light: Held erst, wenn er fast besiegt ist)
             const xs = (pw.cost === 'X' || pw.xRange) ? (() => { const xr = pw.xRange ? pw.xRange(s, pid, e.c) : { min: 0, max: 9 }; const lim = Math.min(xr.max, pw.cost === 'X' ? getReadyRes(getPlayer(s, pid)) : 99);
                 if (pw.xValues) return [...new Set(pw.xValues(s, pid, e.c))].filter(x => x !== undefined && x >= xr.min && x <= lim);   // X nach möglichen Zielen
-                const a = []; for (let x = Math.max(1, xr.min); x <= lim; x++) a.push(x); return a.length > 3 ? [a[0], a[a.length - 1]] : a; })() : [undefined];
+                const a = []; for (let x = Math.max(pw.start ? 0 : 1, xr.min); x <= lim; x++) a.push(x); return a.length > 3 ? [a[0], a[a.length - 1]] : a; })() : [undefined];
             for (const x of xs) {
                 const modes = pw.modes ? modeOpts(s, pid, pw, e.c, { x }).map((m, i) => (m.v !== undefined ? m.v : i)) : [undefined];
                 for (const mode of modes) {
                     const slots = targetSlots(s, pid, pw, e.c, { x, mode });
                     const combos = targetCombos(s, pid, slots, pw.distinct);
                     if (combos === null) continue;
-                    combos.forEach(tg => !(pw.aiSkipT && !isHuman(s, pid) && pw.aiSkipT(s, pid, e.c, tg)) && !(!isHuman(s, pid) && aiBadTargets(s, pid, slots, tg, true)) && !(!isHuman(s, pid) && slots.length && !tg.flat().length) && out.push({ type: 'ACTIVATE', srcUid: e.c.uid, key: pw.key, x, mode, targets: tg, actorId: pid, desc: `${e.c.name}: ${pw.label}${tg.flat().length ? ' → ' + tg.flat().map(u => nameOf(s, u)).join(', ') : ''}` }));
+                    combos.forEach(tg => !(pw.aiSkipT && !isHuman(s, pid) && pw.aiSkipT(s, pid, e.c, tg, { x, mode, targets: tg })) && !(!isHuman(s, pid) && aiBadTargets(s, pid, slots, tg, true)) && !(!isHuman(s, pid) && slots.length && !tg.flat().length) && out.push({ type: 'ACTIVATE', srcUid: e.c.uid, key: pw.key, x, mode, targets: tg, actorId: pid, desc: `${e.c.name}: ${pw.label}${tg.flat().length ? ' → ' + tg.flat().map(u => nameOf(s, u)).join(', ') : ''}` }));
                 }
             }
         }
@@ -4704,7 +4964,7 @@ function legalActionsAll(s, pid) {
             const fuc = FX[c.id] && FX[c.id].faceUpCost, fuOk = !fuc || (e => e === true || !e)(fuc.can(s, pid, c));
             const vs = ((c.type === 'Quest' && !questFaceUpBlocked(s, pid)) || c.type === 'Location') && fuOk ? [true, false] : [false];
             if (auraAny(s, 'noFaceDownRes', pid)) { const i0 = vs.indexOf(false); if (i0 >= 0) vs.splice(i0, 1); }
-            vs.forEach(fu => { const k = c.id + '|' + fu; if (seen.has(k)) return; seen.add(k); acts.push({ type: 'PLACE_RESOURCE', handIdx: i, faceUp: fu, actorId: pid, desc: c.type === 'Quest' || c.type === 'Location' ? `${c.type === 'Quest' ? 'Quest' : 'Location'} ${c.name} ${fu ? tr('offen') : tr('verdeckt')}` : tr`Ressource: ${c.name}` }); });
+            vs.forEach(fu => { const k = c.id + '|' + fu; if (seen.has(k) || typeof resSwap(s, pid, c, fu) === 'string') return; seen.add(k); acts.push({ type: 'PLACE_RESOURCE', handIdx: i, faceUp: fu, actorId: pid, desc: c.type === 'Quest' || c.type === 'Location' ? `${c.type === 'Quest' ? 'Quest' : 'Location'} ${c.name} ${fu ? tr('offen') : tr('verdeckt')}` : tr`Ressource: ${c.name}` }); });
         });
     }
     p.resources.forEach((r, i) => { if (r.faceUp && r.card.type === 'Quest' && !checkQuestCondition(s, p, r) && !aiHoldMaw(s, pid, r)) acts.push({ type: 'COMPLETE_QUEST', resIdx: i, actorId: pid, desc: `Quest: ${r.card.name}` }); });
@@ -4722,6 +4982,7 @@ function pushAttackActions(s, pid, acts) {
     const p = getPlayer(s, pid), forced = mustAttack(s, pid);
     for (const c of (forced.length ? forced : partyOf(p))) {
         if (!canAttackNow(s, c, p) || !attackGyOk(s, c)) continue;
+        if (c.fd && !forced.length && !isHuman(s, pid) && FX[c.id].fdStay && FX[c.id].fdStay(s, pid, c)) continue;   // CPU: bleibt verdeckt liegen (Defias-Artist)
         attackTargets(s, c).forEach(d => { if (winterCost(s, c, d) <= getReadyRes(p)) acts.push({ type: 'ATTACK', attackerUid: c.uid, defenderUid: d.uid, actorId: pid, desc: `${c.name} → ${d.name}` }); });
         sabotageTargets(s, c).forEach(d => acts.push({ type: 'ATTACK', attackerUid: c.uid, defenderUid: d.uid, sabotage: true, actorId: pid, desc: tr`${c.name} sabotiert ${sabotageLabel(s, d, c)}` }));
     }
@@ -4734,9 +4995,9 @@ function getAttackActions(s, pid) {
 }
 
 // ---------------------------------------------------------------- KI-Heuristiken für Entscheidungen
-function cardValue(s, c) {
+function cardValue(s, c, noText) {
     if (!c) return 0;
-    if (c.type === 'Ally') return 2 + atkOf(s, c) * 1.5 + Math.max(0, hpOf(s, c) - (c.damage || 0)) + (c.cost || 0) * 0.5;
+    if (c.type === 'Ally') return (noText || typeof aiAllyFx !== 'function' ? 0 : aiAllyFx(s, c) * 0.6) + 2 + atkOf(s, c) * 1.5 + Math.max(0, hpOf(s, c) - (c.damage || 0)) + (c.cost || 0) * 0.5;
     if (c.type === 'Hero') return 50;
     if (c.isTotem) return 4 + (c.cost || 0);
     return 2 + (c.cost || 0);
@@ -4760,12 +5021,23 @@ function aiTargetValue(s, pid, uid, harm) {
     const l = locate(s, uid); if (!l) return 0;
     const mine = !isFoePid(s, pid, l.pid);                                              // Raid: Mitspieler wie eigene Karten
     const c = l.c;
-    let v = cardValue(s, c);
+    let v = cardValue(s, c, aiOld(pid, 'allytext'));
     if (c.type === 'Hero') { const left = hpOf(s, c) - (c.damage || 0); v = 6 + (left < 10 ? (10 - left) * 2 : 0); }
     if (harm === undefined) return mine ? v : -v;
     return harm ? (mine ? -v - 20 : v) : (mine ? v + (c.damage || 0) : -v - 20);
 }
-function healValue(s, pid, uid, amt) { const l = locate(s, uid); if (!l) return 0; const c = l.c; const v = Math.min(amt, c.damage || 0); return !isFoePid(s, pid, l.pid) ? v * 2 + (c.type === 'Hero' ? 1 : 0) : -v * 2 - 5; }
+// KI-Wert einer Heilung von amt Schaden an uid. Eigene: geheilter Schaden, beim fast besiegten eigenen Helden deutlich mehr.
+// Mit eigenem aktivem Eclipse (5079: "When damage is healed from an opposing hero or ally, your hero deals double that much shadow damage
+// to that character") ist das Heilen eines beschädigten Gegners ein Angriff: netto so viel Schaden wie geheilt wird (h heilen, 2h Schaden);
+// stirbt er dadurch (Schaden + h ≥ Leben), zählt der Wert des Charakters. So wägt die KI bei jeder Heilung ab (Nutzer 15.12.2026).
+function eclipseOn(s, pid) { return cardsInPlayOf(s, getPlayer(s, pid)).some(x => x && x.id === 5079 && active(s, x)); }
+function healValue(s, pid, uid, amt) {
+    const l = locate(s, uid); if (!l) return 0; const c = l.c; const h = Math.min(amt, c.damage || 0);
+    if (!isFoePid(s, pid, l.pid)) { const left = hpOf(s, c) - (c.damage || 0); return h * 2 + (c.type === 'Hero' ? 1 + (h > 0 && left <= 5 ? (6 - left) * 5 : 0) : 0); }
+    if (!(h > 0) || !eclipseOn(s, pid)) return -h * 2 - 5;
+    if ((c.damage || 0) + h >= hpOf(s, c)) return c.type === 'Hero' ? 1000 : Math.max(20, cardValue(s, c) + 10);
+    return h * 2 + 0.5;
+}
 function aiProtectValue(s, pr, att, def) {
     const aAtk = atkOf(s, att, { attacking: true, target: pr });
     const prLeft = hpOf(s, pr) - (pr.damage || 0);
@@ -4806,7 +5078,7 @@ function aiProtectTurn(s, pr, att, def, aAtk, defLeft) {
     }
     if (!rest.length) return null;
     const others = friendPids(s, ctrlOf(s, def)).flatMap(i => partyOf(getPlayer(s, i))).filter(c => c.uid !== pr.uid && c.uid !== def.uid && !c.exhausted
-        && hasProtector(s, c) && active(s, c) && !hasTM(s, c, 'cantProtect') && !kwHas(s, c, 'cantProtect')).length;
+        && hasProtector(s, c) && (active(s, c) || c.fd) && !hasTM(s, c, 'cantProtect') && !kwHas(s, c, 'cantProtect')).length;
     const blk = rest.filter(r => !r.st).map(r => r.x).sort((a, b) => b - a), top = n => blk.slice(0, n).reduce((a, x) => a + x, 0);
     const sum = rest.reduce((a, r) => a + r.x, 0);
     const notNow = aAtk + sum - top(others + 1);     // jetzt durchlassen: pr fängt später einen der übrigen Angriffe ab

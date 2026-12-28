@@ -17,7 +17,7 @@ FX = FX_CARDS;
 // ---------------------------------------------------------------- Kurzhelfer
 const me = (s, pid) => getPlayer(s, pid);
 const foe = (s, pid) => getOpponent(s, pid);
-const heroOf = (s, pid) => getPlayer(s, pid).hero;
+const heroOf = (s, pid) => (WEAR && WEAR.pid === pid && wearHero(s, pid)) || getPlayer(s, pid).hero;   // WEAR: getragene Ausrüstung, "your hero" = Träger (engine.js)
 // "friendly" (CR-Glossar): du und im Mehrspieler die Spieler deines Teams – in 1 gegen 1 gleichbedeutend mit "eigene"
 const isFriendPid = (s, a, b) => a === b || (!!s.pids && a !== null && a !== undefined && b !== null && b !== undefined && !isFoePid(s, a, b));
 const friendOf = (s, c, pid) => { const p = c ? ctrlOf(s, c) : null; return !!p && isFriendPid(s, p, pid); };
@@ -51,7 +51,7 @@ function selfDestroyCost(s, it, src) { destroy(s, src, { cause: 'cost' }); }
 function selfRemoveCost(s, it, src) { removeFromGame(s, src); L(s, tr`${src.name} wird aus dem Spiel entfernt.`); }
 function readyHeroAndWeapon(s, pid, onlyMelee, srcName) {
     const p = me(s, pid);
-    readyCard(s, p.hero);
+    readyCard(s, heroOf(s, pid));
     const ws = p.hero.weapons.filter(w => w.exhausted && (!onlyMelee || w.slot === 'Melee'));
     if (ws.length <= 1) { if (ws[0]) readyCard(s, ws[0]); return; }
     ask(s, { pid, prompt: tr`${srcName}: Welche Waffe bereit machen?`, src: srcName, opts: ws.map(w => ({ label: w.name, v: w.uid, ai: weaponAtk(s, w) })), k: 'E:readyOne', a: {} });

@@ -1003,7 +1003,7 @@ FX[33169] = { enter: (s, c, pid) => drawCards(s, me(s, pid), 1),
     aura: { assault: (s, src, sp, c) => c.uid === heroOf(s, sp).uid ? 1 : 0 } };
 
 // Cloak of Flames (33170): "When your hero deals damage to an opposing hero, it may deal 1 fire damage to target ally."
-FX[33170] = { on: { damaged: (s, c, d, pid) => { if (d.spid !== pid || d.amt <= 0) return; const src = d.src && findCharacter(s, d.src); const tgt = findCharacter(s, d.tgt); if (!src || src.type !== 'Hero' || !tgt || tgt.type !== 'Hero' || ctrlOf(s, tgt) === pid) return; trig(s, { id: 33170, k: 'go', a: { pid, src: c.uid } }); } },
+FX[33170] = { on: { damaged: (s, c, d, pid) => { if (d.spid !== pid || d.amt <= 0) return; const src = d.src && findCharacter(s, d.src); const tgt = findCharacter(s, d.tgt); if (!src || src.uid !== heroOf(s, pid).uid || !tgt || tgt.type !== 'Hero' || ctrlOf(s, tgt) === pid) return; trig(s, { id: 33170, k: 'go', a: { pid, src: c.uid } }); } },
     k: { go: (s, a) => { const src = findCharacter(s, a.src); if (!src || !active(s, src)) return; mayPick(s, a.pid, tr('Cloak of Flames: 1 Feuerschaden an ein Ziel-Ally?'), 'Cloak of Flames', targetCands(s, a.pid, { ally: true }), '33170:hit', a, u => ctrlOf(s, findCharacter(s, u)) === a.pid ? -2 : 2); },
         hit: (s, a, v) => { if (v) heroDmg(s, a.pid, v, 1, 'Fire', { ability: false }); } } };
 
@@ -1088,7 +1088,7 @@ FX[33187] = { on: { cardPlayed: (s, c, d, pid) => { if (d.pid !== pid && d.card 
     aura: { cost: (s, src, sp, pid, card) => isFoePid(s, sp, pid) && card.type === 'Ability' ? (src.counters?.silence || 0) : 0 } };
 
 // Wand of Mana Stealing (33188): "When your hero deals combat damage with this weapon to a hero, that hero's controller chooses and discards a card and you draw a card."
-FX[33188] = { on: { damaged: (s, c, d, pid) => { if (!d.combat || d.amt <= 0 || d.spid !== pid) return; const src = d.src && findCharacter(s, d.src); const tgt = findCharacter(s, d.tgt); if (!src || src.type !== 'Hero' || !tgt || tgt.type !== 'Hero') return; const ws = d.weapons || (d.weapon ? [d.weapon] : []); if (!ws.includes(c.uid)) return; trig(s, { id: 33188, k: 'go', a: { pid, oid: d.tpid } }); } },
+FX[33188] = { on: { damaged: (s, c, d, pid) => { if (!d.combat || d.amt <= 0 || d.spid !== pid) return; const src = d.src && findCharacter(s, d.src); const tgt = findCharacter(s, d.tgt); if (!src || src.uid !== heroOf(s, pid).uid || !tgt || tgt.type !== 'Hero') return; const ws = d.weapons || (d.weapon ? [d.weapon] : []); if (!ws.includes(c.uid)) return; trig(s, { id: 33188, k: 'go', a: { pid, oid: d.tpid } }); } },
     k: { go: (s, a) => { drawCards(s, me(s, a.pid), 1); q(s, { op: 'call', k: 'E:discardOne', a: { pid: a.oid, src: 'Wand of Mana Stealing', by: a.pid } }); } } };
 
 // Eternity's End (33189): "Pay (2) to complete this quest. <p> Reward: Put any number of cards from your hand on the bottom of your deck, then draw that many cards."

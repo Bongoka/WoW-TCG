@@ -37,7 +37,7 @@ FX[32106] = { playFromGySelf: true, enter: (s, c, pid) => trig(s, { id: 32106, k
 FX[32107] = { on: { died: (s, c, d, pid) => { const sn = d.snap; if (sn && sn.wasCtrl === pid && isElf33(sn) && (sn.atkNow || 0) > 0) trig(s, { id: 32107, k: 'ask', a: { pid, n: sn.atkNow, name: sn.name } }); } },
     k: { ask: (s, a) => mayPick(s, a.pid, tr`Queen Azshara's Dressing Gown: ${a.name} fügt ${a.n} Arkanschaden zu?`, "Queen Azshara's Dressing Gown", targetCands(s, a.pid, { char: true }), '32107:do', a),
         do: (s, a, v) => { if (v) dealDamage(s, { src: null, tgt: v, amt: a.n, dt: 'Arcane', srcName: a.name }); } } };
-SNAP_EXTRA.push((s, c, sn) => { if (isAllyLike(c)) sn.atkNow = atkOf(s, c); });
+SNAP_EXTRA.push((s, c, sn) => { if (isAllyLike(c)) { sn.atkNow = atkOf(s, c); sn.hpNow = hpOf(s, c); } });   // hpNow: Roguelike-Seelenernte (Schaden über das Leben hinaus)
 // Bones of Transformation: eigene Naga-Allies Assault 3; in deinem Zug: [Activate] >>> eigener Ziel-Ally ist in diesem Zug auch ein Naga und fügt nur Frostschaden zu
 FX[32108] = { aura: { assault: (s, src, sp, c) => isAllyLike(c) && ctrlOf(s, c) === sp && hasType(c, 'Naga') ? 3 : 0 },
     powers: [actPow('bones', tr('Eigener Ally wird Naga, Frostschaden'), { myTurn: true, slots: slotAlly(tr('Eigener Ziel-Ally'), false, { side: 'friendly' }),

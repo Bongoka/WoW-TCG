@@ -20,7 +20,25 @@
     for (const k of ['Arcane', 'Fire', 'Frost', 'Holy', 'Melee', 'Nature', 'Ranged', 'Shadow']) STAT_ICON[k] = [`print/${k}.webp`, 22.77, 27.8, 67.8];
     window.STAT_ICON = STAT_ICON;                                                         // auch für übersetzte Karten (cardlang.js)
     const statIcon = (file, alt) => { const [f, w, u, v] = STAT_ICON[file.replace('.png', '')] || [file, 16.5, 50, 50]; return `<img src="Bottom Icons/${f}" alt="${alt}" style="--w:${w};--u:${u};--v:${v}">`; };
+    // Verdeckt gespielte Karte (Abenteuermodus, Hinterhalt): leere Karte ihres Typs mit Fragezeichen, ohne Namen und Werte, nur mit Kosten. Nur der Besitzer sieht die echte Karte: klein darauf und beim Vergrößern
+    const fdImg = (type, big) => `cards/abenteuer/spiel/Verdeckt${big ? '' : ' small'}/${type === 'Weapon' || type === 'Armor' ? 'Equipment' : type}.webp`;
     function createCardDOM(card, isField = false, forceFoil = null, opts = {}) {
+        if (card.fd) {
+            const own = typeof G !== 'undefined' && G && typeof ctrlOf === 'function' && (ctrlOf(G, card) || (G.chain || []).filter(it => it.card && it.card.uid === card.uid).map(it => it.pl)[0]) === 1;
+            const w = createCardDOM({ uid: card.uid, id: 'fd-' + card.type, type: card.type, name: card.name, exhausted: card.exhausted }, isField, null, { ...opts, stats: false, imgSrc: fdImg(card.type), noDamage: true });
+            w._cfx = own ? { ...w._cfx, cardId: card.id } : { ...w._cfx, cardId: null, fd: fdImg(card.type, true) };
+            if (card.cost !== undefined) {                                                  // Kosten sind für beide sichtbar (Nutzer 25.12.2026): Zahl statt „?“ im Kostensymbol
+                const cc = el('div', 'cfx-fd-cost ' + (card.type === 'Ally' ? 'ally' : card.type === 'Ability' ? 'ability' : 'equip')); cc.textContent = card.cost;
+                w.querySelector('.card-visual').appendChild(cc);
+            }
+            const list = own && typeof getImageCandidates === 'function' ? getImageCandidates(card.id, 'ea', typeof imgQ === 'function' ? imgQ('field') : undefined) : [];
+            if (list.length) {                                                              // eigene Karte: die echte klein unten rechts darauf (Nutzer 25.12.2026)
+                const mini = new Image(); let i = 0; mini.className = 'cfx-fd-mini'; mini.alt = ''; mini.draggable = false; mini.decoding = 'sync';
+                mini.onerror = () => { if (++i < list.length) mini.src = list[i]; else mini.remove(); };
+                mini.src = list[0]; w.querySelector('.card-visual').appendChild(mini);
+            }
+            return w;
+        }
         const wrap = el('div', 'card-wrapper' + (isField ? '' : ' hand-card'));
         wrap.dataset.uid = card.uid;
         if (card.exhausted) wrap.classList.add('is-exhausted');
@@ -189,18 +207,20 @@
             face.appendChild(mask);
         }
 
-        // Roguelike-Aufwertung: violetter Rahmen und der Effekt als eingedrucktes Feld, ohne den Originaltext zu verdecken:
-        // leerer Textkasten → oben hinein; kurzer Regeltext → unten über Flavor/Set-Zeile; sonst über den unteren Bildrand.
+        // Roguelike-Aufwertung: violetter Rahmen und der Effekt als eingedrucktes Feld, immer an derselben Stelle: unten im Bild direkt
+        // über dem Typbalken (Nutzer 27.12.2026 – vorher je nach Karte an drei verschiedenen Stellen)
         const upEff = card.upgradeEffect && typeof RL !== 'undefined' && RL.EFFECTS && RL.EFFECTS[card.upgradeEffect];
-        if (upEff) {
-            face.classList.add('rl-up');
-            const orig = CARDS[card.upgradedFrom || baseCardId(card.id)] || card;   // card.text enthält schon die Aufwertung
-            const ot = (orig.text || '').trim();
-            // Allies bis gladiator sind Vollbild (Text unten im Bild), erst ab honor mit eigenem Textkasten
-            const boxed = orig.type !== 'Ally' || +orig.set >= 11;
-            const pos = !ot ? (boxed ? ' in-box' : '') : (boxed && ot.length <= 140 && upEff.text.length <= 75 ? ' at-bottom' : ' over-art');
-            const up = el('div', 'card-up-text' + pos);
-            up.textContent = tr(upEff.text);
+        // Roguelike-Regel (RL_NOFAC, engine.js): Hinweis im selben Feld wie eine Aufwertung – im Roguelike-Menü (rlCtx) und in der Partie (G.rl)
+        const noFacId = +(card.upgradedFrom || baseCardId(card.id));
+        const noFac = typeof RL_NOFAC !== 'undefined' && RL_NOFAC.has(noFacId) && (card.rlCtx || (typeof G !== 'undefined' && G && G.rl));
+        // Token als echte Karte (makeToken mit der ID einer normalen Karte, z. B. Elite "Grunt-Nachschub"): Hinweis "Token" im selben Feld
+        // (Nutzer 27.12.2026). Offizielle Token-Karten tragen "Token" schon im Kartentext.
+        const realTok = card.isToken && CARDS[baseCardId(card.id)] && !CARDS[baseCardId(card.id)].isToken;
+        const notes = [upEff ? tr(upEff.text) : '', noFac ? tr(rlNoFacText(noFacId)) : '', realTok ? tr('Token') : ''].filter(Boolean);
+        if (upEff) face.classList.add('rl-up');                                               // violetter Rahmen nur bei Aufwertung
+        if (notes.length) {
+            const up = el('div', 'card-up-text');
+            up.textContent = notes.join(' · ');
             face.appendChild(up);
         }
 
@@ -354,7 +374,7 @@
     }
     function fillKeywords(meta) {
         const k = ensureKw();
-        const list = typeof cardKeywords === 'function' ? cardKeywords(meta.uid, meta.cardId) : [];
+        const list = !meta.fd && typeof cardKeywords === 'function' ? cardKeywords(meta.uid, meta.cardId) : [];
         const issue = typeof CARD_ISSUES !== 'undefined' && (CARD_ISSUES[meta.cardId] && tr(CARD_ISSUES[meta.cardId]));
         const cu = typeof CU !== 'undefined' && CU.is(meta.cardId) ? `<div class="kw-box"><div class="kw-name">${escH(CU.isNew(meta.cardId) ? tr('Eigene Karte') : tr('Angepasste Karte'))}</div><div class="kw-text">${escH(CU.isNew(meta.cardId) ? tr('Selbst gebaut, kein Original.') : cuDiffText(meta.cardId))}</div></div>` : '';
         k.innerHTML = cu + (issue ? tr`<div class="kw-box kw-issue"><div class="kw-name">⚠ Nicht vollständig umgesetzt</div><div class="kw-text">${escH(issue)}</div></div>` : '')
@@ -438,11 +458,13 @@
         const clone = tilt.cloneNode(true);
         const sb = clone.querySelector('.cfx-stats-bar'); if (sb) sb.remove();
         const pimg = clone.querySelector('.card-image-layer');
+        if (!meta.fd) clone.querySelectorAll('.cfx-fd-mini, .cfx-fd-cost').forEach(n => n.remove());   // eigene verdeckte Karte: groß nur die echte Karte
         // Die Kopie erbt keinen onload-Handler: war das Bild der Karte beim Kopieren noch nicht geladen, fehlte ihr "has-img"
         // und das Bild blieb unsichtbar (opacity 0) – die Zoom-Karte zeigte nur Text. Sichtbar schalten, sobald ein Bild da ist.
         const cface = clone.querySelector('.card-visual');
         if (pimg && cface) { const ok = () => { if (pimg.naturalWidth) cface.classList.add('has-img'); }; pimg.addEventListener('load', ok); ok(); }
         if (pimg && cface && typeof cardLangHook === 'function') cardLangHook(pimg, cface);
+        if (pimg && meta.fd) pimg.src = meta.fd;                                          // verdeckte Karte des Gegners
         if (pimg && meta.cardId != null && typeof getImageCandidates === 'function') {
             // Vorschau in derselben Variante wie die kleine Karte (das tatsächlich geladene Bild entscheidet):
             // Extended Art → große Extended Art, sonst das normale Bild. Geflippte Helden zeigen hier die Vorderseite,

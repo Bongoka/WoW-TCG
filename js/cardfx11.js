@@ -248,7 +248,7 @@ FX[10070] = { slots: (s, pid) => [{ label: tr('Ziel-Held'), cands: targetCands(s
     aura: { dmgIn: (s, src, sp, t, from, o) => t.uid === src.attachedTo && dtAnyOf(o, ['Fire', 'Frost', 'Nature']) ? 3 : 0 } };
 FX[10071] = { slots: slotChar(tr('Ziel'), true), resolve: (s, it) => { it.attachTo = T(it)[0]; },
     on: { startOfTurn: (s, c, d, pid) => { const t = c.attachedTo && findCharacter(s, c.attachedTo); if (t && d.pid === ctrlOf(s, t)) trig(s, { id: 10071, k: 'ask', a: { uid: t.uid, opp: d.pid } }); } },
-    k: { ask: (s, a) => { const t = findCharacter(s, a.uid); if (!t) return; if (getReadyRes(me(s, a.opp)) < 4) { exhaust(s, t); return; } yesNo(s, a.opp, tr`Curse of Weakness: (4) bezahlen, sonst wird ${t.name} erschöpft?`, 'Curse of Weakness', '10071:do', a, t.type === 'Hero'); },
+    k: { ask: (s, a) => { const t = findCharacter(s, a.uid); if (!t) return; if (getReadyRes(me(s, a.opp)) < 4) { exhaust(s, t); return; } yesNo(s, a.opp, tr`Curse of Weakness: (4) bezahlen, sonst wird ${t.name} erschöpft?`, 'Curse of Weakness', '10071:do', a, t.type === 'Hero' && (atkOf(s, t, {}) > 0 || (t.weapons || []).length > 0)); },   // KI zahlt nur für einen Helden, der bereit etwas kann (Angriff oder Waffe) – vorher immer, auch ohne Waffe mit 0 ATK (Nutzer 27.12.2026: KI verfluchte deshalb den nutzlosen Helden statt Exarch Onaala)
         do: (s, a, v) => { const t = findCharacter(s, a.uid); if (!t) return; if (v && payRes(me(s, a.opp), 4)) return; exhaust(s, t); } } };
 FX[10072] = { canPlay: (s, pid) => alliesOf(me(s, pid)).length > 0 || tr('Kein eigener Ally'),
     addCost: (s, it) => mustPick(s, it.pl, tr('Dominate: eigenen Ally zerstören'), 'Dominate', alliesOf(me(s, it.pl)).map(c => c.uid), '10072:pay', {}, u => atkOf(s, findCharacter(s, u))),
@@ -313,8 +313,8 @@ FX[10099] = { aura: { attackOnlyAll: (s, src, sp, att) => src.exhausted && ctrlO
 FX[10100] = fxMix(findTreasure(10100));
 FX[10101] = findTreasure(10101);
 FX[10102] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 10102, k: 'go', a: { pid } }); } },
-    k: { go: (s, a) => { const o = foe(s, a.pid); const l = [...nonHeroCards(s, o), ...o.resources.filter(r => r.faceUp).map(r => r.card)].filter(c => facIs(c, 'Horde') || (c.allowedFactions || []).includes('Horde')); if (!l.length) return;
-        ask(s, { pid: o.id, prompt: tr('Illiyana Moonblaze: Zerstöre eine eigene [Horde]-Karte'), src: 'Illiyana Moonblaze', opts: l.map(c => ({ label: c.name, v: c.uid, ai: -cardValue(s, c) })), k: '10102:do', a: {} }); },
+    k: { go: (s, a) => { const o = foe(s, a.pid); const l = [...nonHeroCards(s, o), ...o.resources.filter(r => r.faceUp).map(r => r.card)].filter(c => rlNoFac(s, 10102) || facIs(c, 'Horde') || (c.allowedFactions || []).includes('Horde')); if (!l.length) return;   // Roguelike: ohne Fraktionsbedingung (Nutzer 27.12.2026)
+        ask(s, { pid: o.id, prompt: rlNoFac(s, 10102) ? tr('Illiyana Moonblaze: Zerstöre eine eigene Karte') : tr('Illiyana Moonblaze: Zerstöre eine eigene [Horde]-Karte'), src: 'Illiyana Moonblaze', opts: l.map(c => ({ label: c.name, v: c.uid, ai: -cardValue(s, c) })), k: '10102:do', a: {} }); },
         do: (s, a, v) => { const l = locate(s, v); if (l && l.zone === 'resource') destroyResource(s, v); else if (l) destroy(s, l.c); } } };
 FX[10103] = { powers: [{ key: 'iravar', label: tr('1 Heiligschaden an jeden gegnerischen Ally'), ...honorOrPay(10103), resolve: (s, it) => { if (findCharacter(s, it.src)) alliesOf(foe(s, it.pl)).forEach(c => dealDamage(s, { src: it.src, tgt: c.uid, amt: 1, dt: 'Holy' })); } }] };
 FX[10104] = { powers: [actPow('jonas', tr('1 Nahkampfschaden an beschädigtes Ziel'), { slots: (s, pid) => [{ label: tr('Beschädigtes Ziel'), cands: targetCands(s, pid, { char: true, damaged: true }), harm: true }], resolve: (s, it) => { const t = T(it)[0]; if (t && findCharacter(s, it.src)) dealDamage(s, { src: it.src, tgt: t, amt: 1, dt: 'Melee' }); } })] };
@@ -379,8 +379,8 @@ FX[10132] = { powers: [{ key: 'keldor', label: tr('Ziel-Ally unterbrechen und er
         addPE(s, it.pl, { k: 'keldor11', uid: u, owner, untilTurn: 999 }); } }] };
 onEvt('startOfTurn', (s, d) => { for (const m of (s.pe || []).filter(x => x.k === 'keldor11' && x.owner === d.pid && !x.done)) { m.done = true; pushTrig(s, m.pid, 10132, [{ op: 'call', k: '7041:back', a: { pid: m.owner, uids: [m.uid] } }]); } });
 FX[10133] = { on: { attacks: (s, c, d, pid) => { if (d.att === c.uid) trig(s, { id: 10133, k: 'go', a: { pid } }); } },
-    k: { go: (s, a) => { const o = foe(s, a.pid); const l = [...nonHeroCards(s, o), ...o.resources.filter(r => r.faceUp).map(r => r.card)].filter(c => facIs(c, 'Alliance') || (c.allowedFactions || []).includes('Alliance')); if (!l.length) return;
-        ask(s, { pid: o.id, prompt: tr('Kelm Hargunth: Zerstöre eine eigene [Alliance]-Karte'), src: 'Kelm Hargunth', opts: l.map(c => ({ label: c.name, v: c.uid, ai: -cardValue(s, c) })), k: '10102:do', a: {} }); } } };
+    k: { go: (s, a) => { const o = foe(s, a.pid); const l = [...nonHeroCards(s, o), ...o.resources.filter(r => r.faceUp).map(r => r.card)].filter(c => rlNoFac(s, 10133) || facIs(c, 'Alliance') || (c.allowedFactions || []).includes('Alliance')); if (!l.length) return;   // Roguelike: ohne Fraktionsbedingung
+        ask(s, { pid: o.id, prompt: rlNoFac(s, 10133) ? tr('Kelm Hargunth: Zerstöre eine eigene Karte') : tr('Kelm Hargunth: Zerstöre eine eigene [Alliance]-Karte'), src: 'Kelm Hargunth', opts: l.map(c => ({ label: c.name, v: c.uid, ai: -cardValue(s, c) })), k: '10102:do', a: {} }); } } };
 const mojo = (id, spec, label) => ({ on: { died: (s, c, d, pid) => { if (d.snap.wasCtrl === pid && d.snap.uid !== c.uid && isAllyCard(CARDS[d.snap.id])) trig(s, { id, k: 'ask', a: { pid } }); } },
     k: { ask: (s, a) => mayPick(s, a.pid, label, CARDS[id].name, targetCands(s, a.pid, spec), 'E:optDestroy', a, u => ctrlOf(s, findCharacter(s, u)) === a.pid ? -5 : 3) } });
 FX[10134] = mojo(10134, { ability: true }, tr('Mojo Masher Shakko: Ziel-Fähigkeit zerstören?'));
@@ -493,7 +493,7 @@ FX[10182] = { powers: [{ key: 'hexblade', label: tr('Zerstören: Ziel-Ally zerst
     resolve: (s, it) => { const t = T1(s, it); if (!t) return; const name = t.name; destroy(s, t); if (oppWentFirst(s, it.pl)) q(s, { op: 'call', k: '10182:steal', a: { pid: it.pl, name } }); } }],
     k: { steal: (s, a) => { const l = allPl(s).flatMap(p => p.graveyard.filter(c => c.name === a.name).map(c => c.uid)); if (!l.length) return; mustPick(s, a.pid, tr`Wub's Cursed Hexblade: ${a.name} aus einem Friedhof ins Spiel`, "Wub's Cursed Hexblade", l, '10182:put', a, () => 1); },
         put: (s, a, v) => { if (v) fromGyToPlay(s, v, a.pid); } } };
-const staffKill = (id, fac, dts) => ({ on: { dmg: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); if (d.amt > 0 && t && isAllyLike(t) && facIs(t, fac) && dtAnyOf(d, dts)) trig(s, { id, k: 'kill', a: { uid: t.uid } }); } }, k: { kill: (s, a) => { const t = findCharacter(s, a.uid); if (t) destroy(s, t); } } });
+const staffKill = (id, fac, dts) => ({ on: { dmg: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); if (d.amt > 0 && t && isAllyLike(t) && (rlNoFac(s, id) || facIs(t, fac)) && dtAnyOf(d, dts)) trig(s, { id, k: 'kill', a: { uid: t.uid } }); } }, k: { kill: (s, a) => { const t = findCharacter(s, a.uid); if (t) destroy(s, t); } } });
 FX[10183] = staffKill(10183, 'Horde', ['Nature']);
 const KW_LIST_A = ['Diplomacy', 'Escape Artist', 'Inspiring Presence', 'Shadowmeld', 'Find Treasure'];
 const KW_LIST_B = ['Arcane Torrent', 'Berserking', 'Hardiness', 'War Stomp', 'Will of the Forsaken'];
