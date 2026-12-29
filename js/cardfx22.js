@@ -420,7 +420,7 @@ FX[21014] = flip22(tr('Ally abwerfen: 3/3 Ghoul'), 2, { myTurn: true, canUse: (s
     resolve: (s, it) => tok22(s, it.pl, 'ghoul') });
 // High Priestess Neeri: "(3), Flip Neeri >>> Remove the top three cards of target opponent's deck from the game. Neeri heals 2 damage from herself for each ally removed this way."
 FX[21015] = flip22(tr('Oberste drei Karten des Gegners entfernen'), 3, { modes: (s, pid) => foePids(s, pid).filter(i => !me(s, i).out).map(i => ({ label: me(s, i).hero.name, v: i, plFoe: true, ai: 1 })),
-    resolve: (s, it) => { const p = me(s, it.mode); if (!p) return; const n = Math.min(3, p.deck.length); const ids = p.deck.splice(p.deck.length - n, n).reverse();
+    resolve: (s, it) => { const p = me(s, it.mode); if (!p) return; const n = Math.min(3, deckN(s, p)); const ids = p.deck.splice(p.deck.length - n, n).reverse();
         for (const id of ids) p.removed.push(makeCardInst(id, false, p.deckOwner || p.id)); L(s, tr`${ids.map(id => CARDS[id].name).join(', ') || '–'} aus dem Spiel entfernt.`, '', it.pl); fxReveal(s, it.pl, ids, 'High Priestess Neeri');
         const n2 = ids.filter(id => isAllyCard(CARDS[id])).length, h = findCharacter(s, it.src); if (h && n2 > 0) heal(s, h.uid, h.uid, 2 * n2); } });
 // Jak the Bilgewater Bruiser: "On your turn: (4), Flip Jak >>> Ready Jak and target weapon you control. You pay (4) less to strike with it this turn."
@@ -631,7 +631,7 @@ for (const id of [21040, 21041, 21042, 21043, 21044, 21045, 21046, 21047, 21048,
 // ---------------------------------------------------------------- Priest / Rogue / Shaman / Warlock / Warrior / Neutral (59–95)
 // Boundless Shadows: "Eternal <p> Target player removes a card from the top of his deck from the game for each resource you control."
 FX[21059] = fxMix(eternal22('Boundless Shadows'), { modes: playerModes(-3, 3),
-    resolve: (s, it) => { const p = me(s, it.mode); if (!p) return; const n = Math.min(resCount22(s, it.pl), p.deck.length); const ids = p.deck.splice(p.deck.length - n, n).reverse();
+    resolve: (s, it) => { const p = me(s, it.mode); if (!p) return; const n = Math.min(resCount22(s, it.pl), deckN(s, p)); const ids = p.deck.splice(p.deck.length - n, n).reverse();
         for (const id of ids) p.removed.push(makeCardInst(id, false, p.deckOwner || p.id)); L(s, tr`${p.hero.name} entfernt ${n} Karten oben vom Deck aus dem Spiel.`, '', it.pl); fxReveal(s, it.pl, ids, 'Boundless Shadows'); } });
 // Chakra: "Holy Talent <p> Ongoing: If your hero or an ally you control would deal damage, it deals that much +1 instead. <p> If your hero or an ally you control would
 // heal damage, it heals that much +1 instead."
@@ -1058,7 +1058,7 @@ FX[21199] = fxMix(onEnter(21199, 'go'), { k: { go: (s, a) => pickOpp22(s, a.pid,
     do: (s, a, v) => { const o = me(s, a.opp); if (!o || !v) return; const n = [];
         for (const c of o.hand.filter(c => c.name === v)) { o.hand.splice(o.hand.indexOf(c), 1); (o.removed = o.removed || []).push(c); evt(s, 'handLeft', { pid: o.id, uid: c.uid }); n.push(c.name); }
         for (const c of o.graveyard.filter(c => c.name === v)) { if (gyLocked(s, o.id)) break; gyRemove(s, c.uid); n.push(c.name); }
-        const keep = []; for (const id of o.deck) { if (CARDS[id].name === v) { (o.removed = o.removed || []).push(makeCardInst(id, false, o.id)); n.push(v); } else keep.push(id); } o.deck = shuffleDeck(keep);
+        const keep = []; for (const id of o.deck) { if (CARDS[id].name === v && !deckLocked(s, o.id)) { (o.removed = o.removed || []).push(makeCardInst(id, false, o.id)); n.push(v); } else keep.push(id); } o.deck = shuffleDeck(keep);
         L(s, tr`Commander Ulthok: „${v}“ – ${n.length} Karte(n) von ${o.hero.name} aus dem Spiel entfernt.`, '', a.pid); } } });
 // Faceless Watcher: nur spielbar mit drei oder mehr eigenen Monster-Helden und/oder -Allies
 FX[21201] = { canPlay: (s, pid) => ownMonsters22(s, pid).length >= 3 || tr('Erst mit drei eigenen Monstern') };
@@ -1222,7 +1222,7 @@ FX[21242] = fxMix(onEnter(21242, 'go'), { on: { cardPlayed: (s, c, d, pid) => { 
         resFaceUp: (s, c, d, pid) => { if (isFoePid(s, pid, d.pid) && (c.tent22 || []).length) trig(s, { id: 21242, k: 'ask', a: { pid, uid: c.uid, opp: d.pid, name: CARDS[d.id].name } }); } },
     k: { go: (s, a) => pickOpp22(s, a.pid, 'Severed Visionary Tentacle', '21242:rm', a),
         rm: (s, a, v) => { const o = v && me(s, v), c = findCharacter(s, a.uid); if (!o) return; const l = [];
-            for (let i = 0; i < 3 && o.deck.length; i++) { const x = makeCardInst(o.deck.pop(), false, o.id); x.faceDown = true; (o.removed = o.removed || []).push(x); l.push(x.uid); }
+            for (let i = 0; i < 3 && deckN(s, o); i++) { const x = makeCardInst(o.deck.pop(), false, o.id); x.faceDown = true; (o.removed = o.removed || []).push(x); l.push(x.uid); }
             if (c) c.tent22 = l; L(s, tr`Severed Visionary Tentacle: ${l.length} Karte(n) von ${o.hero.name} verdeckt entfernt.`, '', a.pid); },
         ask: (s, a) => { const c = findCharacter(s, a.uid); if (!c) return; const o = me(s, a.opp); const l = (c.tent22 || []).map(u => (o.removed || []).find(x => x.uid === u)).filter(Boolean); if (!l.length) return;
             const opts = l.map(x => ({ label: x.name, v: x.uid, card: x.id, ai: x.name === a.name ? 10 : -1 })); opts.push({ label: tr('Nichts aufdecken'), v: 0, ai: 0 });
@@ -1270,7 +1270,7 @@ FX[21254] = { reward: (s, pid) => ask(s, { pid, prompt: tr('The Culmination of O
 FX[21255] = { questCond: myTurnQ12, reward: (s, pid) => { const h = heroOf(s, pid); heal(s, h.uid, h.uid, 3); drawCards(s, me(s, pid), 1); } };
 // Reoccupation: Friedhof ins Deck mischen, dann alle Karten der gegnerischen Friedhöfe aus dem Spiel entfernen (Karte fehlte bisher: OCR hatte sie an Renzo Soulfang angehängt)
 FX[21256] = { questCond: myTurnQ12, reward: (s, pid) => { const p = me(s, pid); p.graveyard.splice(0).forEach(c => p.deck.push(c.id)); shuffleInPlace(p);
-    foePids(s, pid).forEach(i => { const o = me(s, i); if (!o) return; const l = o.graveyard.splice(0); (o.removed = o.removed || []).push(...l); if (l.length) L(s, tr`Reoccupation: ${l.length} Karte(n) aus dem Friedhof von ${o.hero.name} entfernt.`, '', pid); }); } };
+    foePids(s, pid).forEach(i => { const o = me(s, i); if (!o || gyLocked(s, i)) return; const l = o.graveyard.splice(0); (o.removed = o.removed || []).push(...l); if (l.length) L(s, tr`Reoccupation: ${l.length} Karte(n) aus dem Friedhof von ${o.hero.name} entfernt.`, '', pid); }); } };
 // Rescue the Earthspeaker!: nur ohne Handkarten
 FX[21257] = { questCond: (s, pid) => me(s, pid).hand.length === 0 ? null : tr('Du darfst keine Karten auf der Hand haben'), reward: (s, pid) => drawCards(s, me(s, pid), 1) };
 FX[21258] = { reward: (s, pid) => delve22(s, pid, 'Seeds of Their Demise') };

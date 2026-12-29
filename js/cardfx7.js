@@ -338,7 +338,7 @@ FX[5142] = { aura: { atk: (s, src, sp, c) => c.uid === src.uid ? alliesOf(me(s, 
 FX_GRANT.lunen = { label: tr('Ziehe 1 (Lunen)'), act: true, resolve: (s, it) => drawCards(s, me(s, it.pl), 1) };
 FX[5143] = { aura: { grant: (s, src, sp, c) => c.type === 'Ally' && c.atkType === 'Arcane' && ctrlOf(s, c) === sp ? ['lunen'] : [] } };
 FX[5144] = { on: { protects: (s, c, d, pid) => { if (d.uid === c.uid) trig(s, { id: 5144, k: 'mill', a: { opp: foe(s, pid).id } }); } },
-    k: { mill: (s, a) => { const p = me(s, a.opp); for (let i = 0; i < 2 && p.deck.length; i++) p.graveyard.push(makeCardInst(p.deck.pop(), false, p.id)); } } };
+    k: { mill: (s, a) => { const p = me(s, a.opp); for (let i = 0; i < 2 && deckN(s, p); i++) p.graveyard.push(makeCardInst(p.deck.pop(), false, p.id)); } } };
 FX[5145] = { powers: [{ key: 'myriam', label: tr('5 Arkan an Ziel-Held'), act: true, slots: (s, pid) => [{ label: tr('Ziel-Held'), cands: targetCands(s, pid, { hero: true }), harm: true }], resolve: (s, it) => { const t = T(it)[0]; if (t) dealDamage(s, { src: it.src, tgt: t, amt: 5, dt: 'Arcane' }); } }] };
 FX[5146] = { on: { endOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 5146, k: 'ask', a: { pid } }); } },
     k: { ask: (s, a) => mayPick(s, a.pid, tr('Narthadus: Fähigkeit zerstören?'), 'Narthadus', abilityInPlay(s, a.pid), '5146:do', a, u => ctrlOf(s, findCharacter(s, u)) === a.pid ? -10 : 5), do: (s, a, v) => { const c = v && findCharacter(s, v); if (c) destroy(s, c); } } };
@@ -463,7 +463,7 @@ FX[5211] = { entered: (s, c) => { c.counters = { ...(c.counters || {}), mono: 3 
     aura: { kw: (s, src, sp, c, k) => k === 'cantAttack' && c.uid === src.uid && ((src.counters || {}).mono || 0) > 0 },
     powers: [millSay('m1', 1, 'Lowly? Nobody refers to the mighty Millhouse Manastorm as lowly!'), millSay('m2', 2, 'Ice, Ice, Baby!'), millSay('m3', 3, "I'm gonna light you up, sweet cheeks!")] };
 FX[5213] = { on: { endOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 5213, k: 'steal', a: { pid } }); } },
-    k: { steal: (s, a) => { const p = me(s, a.pid); let n = 0; foePids(s, a.pid).forEach(i => { const o = me(s, i); if (RES_PROTECT.some(f => f(s, i))) return; const ready = o.resources.filter(r => !r.exhausted); ready.forEach(r => { o.resources.splice(o.resources.indexOf(r), 1); p.resources.push(r); n++; }); }); if (n) L(s, tr`Kael'thas übernimmt ${n} Ressourcen.`, '', a.pid); } } };
+    k: { steal: (s, a) => { const p = me(s, a.pid); let n = 0; foePids(s, a.pid).forEach(i => { const o = me(s, i); if (RES_PROTECT.some(f => f(s, i))) return; const ready = o.resources.filter(r => !r.exhausted); ready.forEach(r => { o.resources.splice(o.resources.indexOf(r), 1); r.plunderFrom = r.plunderFrom || o.id; p.resources.push(r); n++; }); }); if (n) L(s, tr`Kael'thas übernimmt ${n} Ressourcen.`, '', a.pid); } } };
 FX[5214] = { on: { died: (s, c, d, pid) => { if (d.snap.wasCtrl === pid && d.snap.name === 'Sunseeker Astromage' && d.snap.uid !== c.uid) trig(s, { k: 'draw', a: { pid, n: 1 } }); } } };
 FX[5215] = { on: { endOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 5215, k: 'tok', a: { pid } }); }, startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { id: 5215, k: 'eat', a: { pid, uid: c.uid } }); } },
     k: { tok: (s, a) => makeToken(s, 9604, a.pid), eat: (s, a) => { const d = alliesOf(me(s, a.pid)).find(x => x.id === 9604); const c = findCharacter(s, a.uid); if (!d || !c) return; destroy(s, d); if (!isInPlayZone((locate(s, d.uid) || {}).zone)) addTM(c, { k: 'atk', v: 5, turn: s.turn }); } } };
@@ -764,7 +764,7 @@ FX[5259] = { questNoPay: true,
             mustPick(s, a.pid, tr`Preparing for War: Karte ins Deck mischen (noch ${a.left})`, 'Preparing for War', c, '5259:add', a, u => { const l = gyCard(s, u); return l && l.pid === a.pid ? 1 + (l.c.cost || 0) * 0.1 : -1; });
         },
         add: (s, a, v) => q(s, { op: 'call', k: '5259:pick', a: { ...a, left: a.left - 1, list: [...a.list, v] } }),
-        go: (s, a) => { for (const u of a.list) { const l = gyCard(s, u); if (!l) continue; const p = me(s, l.pid); p.graveyard.splice(p.graveyard.indexOf(l.c), 1); const o = me(s, l.c.owner || l.pid); o.deck.push(deckId(l.c)); o.deck = shuffleDeck(o.deck); }
+        go: (s, a) => { for (const u of a.list) { const l = gyCard(s, u); if (!l || gyLocked(s, l.pid)) continue; const p = me(s, l.pid); p.graveyard.splice(p.graveyard.indexOf(l.c), 1); const o = me(s, l.c.owner || l.pid); o.deck.push(deckId(l.c)); o.deck = shuffleDeck(o.deck); }
             if (a.list.length) L(s, tr`Preparing for War: ${a.list.length} Karten in die Decks gemischt.`, '', a.pid); } } };
 
 
@@ -803,6 +803,6 @@ FX[5207] = { sabotage: 'Deck', on: { sabotages: (s, c, d, pid) => { if (d.att ==
             L(s, tr`👁 Spymaster Thalodien deckt auf: ${all.map(id => CARDS[id].name).join(', ') || '–'}`, '', a.pid); fxReveal(s, o.id, all, 'Spymaster Thalodien', all.length && CARDS[all[all.length - 1]].type !== 'Quest' ? 'removed' : 'reveal');
             if (deckRevealed(s, o.id, all, 'Spymaster Thalodien', { k: '5207:go', a: { ...a, all } })) return; }
         const out = a.warpOut || [], hp = all.length && CARDS[all[all.length - 1]].type !== 'Quest' ? all.length - 1 : -1;   // Warp: Karte weg (CR-Glossar Warp)
-        const rev = all.filter((id, i) => i !== hp && !out.includes(i)), hit = hp >= 0 && !out.includes(hp) ? all[hp] : null; putBottom(s, o.id, rev);
+        const lock = deckLocked(s, o.id), rev = all.filter((id, i) => i !== hp && !out.includes(i)), hit = hp >= 0 && !out.includes(hp) && !lock ? all[hp] : null; if (lock && hp >= 0 && !out.includes(hp)) o.deck.push(all[hp]); putBottom(s, o.id, rev);
         if (!hit) return; const c = makeCardInst(hit, false, o.id); o.removed.push(c); addPE(s, a.pid, { k: 'rfgPlayUid', uid: c.uid }); addPE(s, a.pid, { k: 'freePlayUid', uid: c.uid }); } } };
 COST_MODS.push((s, pid, card) => card.uid && pes(s, pid, 'freePlayUid').some(m => m.uid === card.uid) ? -(card.cost || 0) : 0);

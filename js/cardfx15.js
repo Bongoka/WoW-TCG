@@ -291,7 +291,7 @@ FX[3421] = { enter: (s, c, pid) => trig(s, { id: 3421, k: 'go', a: { uid: c.uid 
 FX[3422] = { powers: [actPow('bandit', tr('Gegner legt eine Handkarte als Ressource'), { myTurn: true, canUse: (s, pid) => foe(s, pid).hand.length > 0 || tr('Gegner hat keine Handkarte'),
     resolve: (s, it) => { const o = foe(s, it.pl); if (!o.hand.length) return; ask(s, { pid: o.id, prompt: tr("Bandit's Insignia: Welche Handkarte legst du verdeckt und erschöpft in deine Ressourcenreihe?"), src: "Bandit's Insignia",
         opts: o.hand.map(c => ({ label: c.name, v: c.uid, card: c.id, ai: -cardHandValue(s, o, c) })), k: '3422:do', a: { pid: o.id } }); } })],
-    k: { do: (s, a, u) => { const p = me(s, a.pid); const i = p.hand.findIndex(c => c.uid === u); if (i < 0) return; const c = p.hand.splice(i, 1)[0]; resetInst(c);
+    k: { do: (s, a, u) => { const p = me(s, a.pid); const i = p.hand.findIndex(c => c.uid === u); if (i < 0 || resLocked(s, a.pid)) return; const c = p.hand.splice(i, 1)[0]; resetInst(c);
         p.resources.push({ card: c, faceUp: false, exhausted: true }); L(s, tr`${p.hero.name} legt eine Karte verdeckt und erschöpft in die Ressourcenreihe.`, '', a.pid);
         evt(s, 'handLeft', { pid: a.pid, uid: c.uid }); evt(s, 'resEnters', { pid: a.pid, faceUp: false, uid: c.uid, id: c.id }); } } };
 // Dying Curse: "(1), [Activate] >>> Destroy target attachment. If you do, its controller draws a card."
@@ -891,7 +891,7 @@ FX[3982] = { entered: (s, c, pid) => ask(s, { pid, prompt: tr('PX-238: Welchen T
 // ============================================================================
 // Oberste Karte des gegnerischen Decks aus dem Spiel entfernen (Sayge, Darkmoon Card: Madness) – gibt die Karte zurück
 function dmfRemoveTop(s, pid, src) {
-    const o = foe(s, pid); if (!o.deck.length) return null;
+    const o = foe(s, pid); if (!deckN(s, o)) return null;
     const c = makeCardInst(o.deck.pop(), false, o.deckOwner || o.id); o.removed.push(c); s._hidden = true;
     L(s, tr`🎪 ${src}: ${c.name} wird aus dem Spiel entfernt.`, '', pid); fxReveal(s, o.id, c, src, 'removed'); return c;
 }

@@ -38,6 +38,12 @@ function yesNo(s, pid, prompt, src, k, a, aiYes) {
     ask(s, { pid, prompt, src, opts: [{ label: tr('Ja'), v: 1, ai: aiYes ? 1 : 0 }, { label: tr('Nein'), v: 0, ai: aiYes ? 0 : 1 }], k, a, auto: false });
 }
 function gyCands(s, pid, pred) { return me(s, pid).graveyard.filter(pred).map(c => c.uid); }
+// Raid Rules R101.3b/c: gegnerische Wirkungen nehmen keine Karten aus einem Raid-Deck und ändern die Ressourcenreihe des Bosses nicht (raid.js).
+// deckN: wie viele Karten das Deck verlassen dürfen (Ziehen läuft über drawCards und bleibt erlaubt)
+const DECK_LOCK = [];   // (s, ownerPid) => true
+function deckLocked(s, ownerPid) { return DECK_LOCK.some(f => f(s, ownerPid)); }
+function deckN(s, p) { return deckLocked(s, p.id) ? 0 : p.deck.length; }
+function resLocked(s, pid) { return RES_PROTECT.some(f => f(s, pid)); }
 function gyCard(s, uid) { const l = locate(s, uid); return l && l.zone === 'graveyard' ? l : null; }
 // Adyen the Lightwarden (Set 6): "Cards can't leave opposing graveyards." – gilt für Friedhöfe von Gegnern eines Adyen-Controllers
 const GY_LOCK = [];   // (s, ownerPid) => true: Karten können diesen Friedhof nicht verlassen (Raid Rules R101.3c)
@@ -626,7 +632,7 @@ FX[198] = { enter: (s, c, pid) => trig(s, { id: 198, k: 'enterGo', a: { uid: c.u
 FX[199] = { powers: [{ key: 'lhurg', label: tr('Zerstöre erschöpften Ally'), act: true, slots: slotAlly(tr('Erschöpfter Ally'), true, { exhausted: true }), resolve: (s, it) => { const t = T1(s, it); if (t) destroy(s, t); } }] };
 FX[200] = { enter: (s, c, pid) => drawCards(s, me(s, pid), 1) };
 FX[202] = { powers: [{ key: 'darian', label: tr('Ziel-Spieler legt X Karten vom Deck in den Friedhof'), act: true, cost: 'X', modes: playerModes(-1, 1),
-    resolve: (s, it) => { const p = me(s, it.mode); for (let i = 0; i < (it.x || 0) && p.deck.length; i++) p.graveyard.push(makeCardInst(p.deck.pop(), false, p.id)); s._hidden = true; L(s, tr`${p.hero.name} legt ${it.x} Karten in den Friedhof.`); } }] };
+    resolve: (s, it) => { const p = me(s, it.mode); for (let i = 0; i < (it.x || 0) && deckN(s, p); i++) p.graveyard.push(makeCardInst(p.deck.pop(), false, p.id)); s._hidden = true; L(s, tr`${p.hero.name} legt ${it.x} Karten in den Friedhof.`); } }] };
 FX[203] = { powers: [allyDmgPower('dude', tr('1 Frost, Ziel kann nicht angreifen'), 1, 'Frost', { act: true, cost: 1, after: 'E:frozen' })] };
 FX[204] = { on: { defends: (s, c, d) => { if (d.def === c.uid) tHeal(s, c.uid, c.uid, 2); } } };
 FX[205] = { powers: [{ key: 'medoc', label: tr('Ally aus Friedhof auf die Hand'), act: true, slots: FX[157].slots, resolve: (s, it) => { const u = T(it)[0]; if (u) fromGyToHand(s, u); } }] };

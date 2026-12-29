@@ -8,6 +8,12 @@
 // ============================================================================
 const CHANGELOG = {
     top: [
+        ['2026-12-28', "Neuer Raid: Magtheridon's Lair – befreit Magtheridon aus seinen Ketten und besiegt ihn, bevor sein Blood ihn unaufhaltsam macht. Haltet die Manticron Cubes gegen die Blast Nova!",
+                       "New raid: Magtheridon's Lair – free Magtheridon from his chains and defeat him before his Blood makes him unstoppable. Hold the Manticron Cubes against the Blast Nova!"],
+        ['2026-12-24', "Neuer Raid „Caverns of Time“ (Spielen → Raid & Dungeon): bis zu drei Raider gegen Höhlen, die sich selbst spielen. Acht Helden von Archimonde über Mal'Ganis bis Murozond, jede Partie zufällig gemischt; fällt einer, tritt sofort der nächste mit seiner Entrance-Kraft an. Vier Schwierigkeitsstufen bis Legendary mit allen acht",
+                       "New raid “Caverns of Time” (Play → Raid & Dungeon): up to three raiders against caverns that play themselves. Eight heroes from Archimonde and Mal'Ganis to Murozond, shuffled at random every game; when one falls, the next steps in at once with its Entrance power. Four difficulty modes up to Legendary with all eight"],
+        ['2026-12-24', 'Neuer Raid „Icecrown Citadel“: der Lich King gegen Jaina, Sylvanas und Tirion, mit den vier Decks aus der Box',
+                       'New raid “Icecrown Citadel”: the Lich King against Jaina, Sylvanas and Tirion, with the four decks from the box'],
         ['2026-12-23', "Neu: Kartenschmiede (Hauptmenü) – baue eigene Karten, die aussehen wie gedruckt: alle Kartentypen und Fraktionen im Stil von Upper Deck und Cryptozoic, auch Extended Art und Heldenrückseiten. Klick direkt auf Name, Zahl oder Text der Karte, zieh ein Bild hinein, verschieb und zoom es – oder nimm eine vorhandene Karte als Vorlage. Speichert sich von selbst, Ausgabe als Bild in Druckgröße oder als Datei zum Weitergeben",
                        "New: Card Forge (main menu) – build your own cards that look like the printed ones: all card types and factions in the Upper Deck and Cryptozoic styles, including extended art and hero backs. Click the name, a number or the text right on the card, drop in an image, move and zoom it – or start from an existing card. Saves by itself, exports as a print-size image or as a file to share"],
         ['2026-12-22', "Neuer Raid: Black Temple (Spielen → Raid & Dungeon) – neun Bosse am Stück von High Warlord Naj'entus bis zu Illidan, dem Betrayer. Jeder besiegte Boss deckt seine Events auf und lässt seine Minions als Allies frei, das Threat Level begrenzt eure Ressourcen, Teron Gorefiend macht Raider zu Geistern. Mit Heroic und Epic Mode; du kannst auch den Boss spielen",
@@ -110,7 +116,21 @@ const CHANGELOG = {
                        'First version: Heroes of Azeroth against the CPU'],
     ],
     days: [
+        ['2026-12-29', [
+            ["Magtheridon's Lair: Auf dem Spielfeld liegen jetzt die Lair (Nova oder Cooldown), die freien Cubes und das Blood im Spiel. Droht die Blast Nova, leuchten sie rot. Wer einen Cube hält, trägt ihn auf der Karte",
+             "Magtheridon's Lair: the board now shows the Lair (Nova or Cooldown), the free Cubes and the Blood in play. They glow red when the Blast Nova looms. Whoever holds a Cube carries it on the card"],
+        ]],
         ['2026-12-28', [
+            ["Raids: Rund 30 Karten umgingen den Schutz des Bosses. Sein Deck, sein Friedhof und seine Ressourcen sind jetzt vor euren Effekten sicher, z. B. bei Dark Embrace, Buying Time, Utopia und Mind Trauma (Raid-Regeln R101.3b und R101.3c)",
+             "Raids: around 30 cards bypassed the Boss's protection. Its deck, graveyard and resources are now safe from your effects, e.g. Dark Embrace, Buying Time, Utopia and Mind Trauma (raid rules R101.3b and R101.3c)"],
+            ["Magtheridon's Lair: Die CPU spielt als Boss jetzt alle ihre Karten, darunter Demonic Fury, Redouble Effort, Terrifying Presence und Violent Reflex. Der Raid hat Kartenbilder, Artworks und eine Regelkarte",
+             "Magtheridon's Lair: as the Boss, the CPU now plays all of its cards, including Demonic Fury, Redouble Effort, Terrifying Presence and Violent Reflex. The raid has card images, artwork and a rules card"],
+            ["Nerubian Conqueror entfernt nur noch Karten, die neu in den gegnerischen Friedhof kämen, nicht mehr den ganzen Friedhof",
+             "Nerubian Conqueror only removes cards that would newly enter an opposing graveyard, no longer the whole graveyard"],
+            ["Raids und Dungeons: Allianz und Horde dürfen gemeinsam antreten. Die Auswahl weist darauf hin, dass laut Regeln alle zu einer Fraktion gehören",
+             "Raids and dungeons: Alliance and Horde may team up. The setup screen notes that by the rules all raiders belong to one faction"],
+            ["Raids: The Cruel Hand of Timmy lässt den Boss keine Ressource mehr zerstören (Raid-Regel R101.3b)",
+             "Raids: The Cruel Hand of Timmy no longer makes the Boss destroy a resource (raid rule R101.3b)"],
             ["Alpine Foxling: Helden mit mehreren Klassen bekommen jetzt auch seinen Jäger- bzw. Druiden-Bonus",
              "Alpine Foxling: heroes with several classes now also get his Hunter or Druid bonus"],
         ]],
@@ -185,6 +205,8 @@ const CHANGELOG = {
              "Roguelike: upgraded cards (✦) are now shown as cards in choice windows (e.g. Information Gathering) instead of just a button"]
         ]],
         ['2026-12-26', [
+            ["Deck-Builder: Neuer Schalter im Filter zeigt die Karten der Raid- und Dungeon-Decks",
+             "Deck builder: a new filter switch shows the cards of the raid and dungeon decks"],
             ["Roguelike: Gegner werden im Akt nicht mehr über Leben stärker, sondern über aufgewertete Karten (✦) – in jedem Akt 3 pro Stufe, der Boss hat 18",
              "Roguelike: enemies no longer get stronger during an act through extra life, but through upgraded cards (✦) – in every act 3 per step, the boss has 18"],
             ["Roguelike: Aufgewertete Gegnerkarten und der Foliant der Tapferkeit bekommen jetzt eine zufällige, zur Karte passende Aufwertung statt immer derselben",
@@ -192,19 +214,27 @@ const CHANGELOG = {
         ]],
         ['2026-12-25', [
             ["Kartenschmiede: Eigene Helden, Quests und Orte sind jetzt spielbar. Helden mit Umdrehen und eigener Rückseite, Quests mit Bedingung, weiteren Kosten und Belohnung, Orte mit Kräften, Dauerwirkungen und Eroberungs-Marken. Der Held steht im Deck-Builder bei der Heldenwahl",
-             "Card Forge: your own heroes, quests and locations are now playable. Heroes with a flip power and their own back, quests with a condition, extra costs and a reward, locations with powers, lasting effects and capture counters. The hero appears in the hero selection of the deck builder"]
+             "Card Forge: your own heroes, quests and locations are now playable. Heroes with a flip power and their own back, quests with a condition, extra costs and a reward, locations with powers, lasting effects and capture counters. The hero appears in the hero selection of the deck builder"],
+            ["Darkmoon-Faire-Karten haben online wieder ein Bild",
+             "Darkmoon Faire cards have their image back online"]
         ]],
         ['2026-12-24', [
             ["CPU: bewertet Allies jetzt auch nach ihrem Kartentext – wer jede Runde etwas bringt oder andere stärkt (Anduin Wrynn, Alexi Barov …), wird besser geschützt und beim Gegner eher angegriffen.",
               "CPU: now also values allies by their card text – allies that do something every turn or strengthen others (Anduin Wrynn, Alexi Barov …) are protected better and attacked sooner."],
-            ["Regeln für alle Raids und Dungeons im Spiel: Das „i“ an der Box unter Spielen → Raid & Dungeon (und in der Auswahl) erklärt kurz, wie man ihn spielt: Ziel, Ablauf, Sonderregeln und Schwierigkeit, ohne Spoiler",
-             "Rules for all raids and dungeons in the game: the “i” on the box under Play → Raid & Dungeon (and in the selection) briefly explains how to play it: goal, turn order, special rules and difficulty, without spoilers"],
+            ["Verbündete, die nur ihre Kräfte verlieren (Gladiator's Regalia, Arcane Torrent, Hexamorph, Spell Suppression, Prince Valanar …), können weiter angreifen. Bisher waren sie fälschlich gesperrt; Polymorph und andere Karten mit „can't attack“ sperren wie gedruckt",
+             "Allies that only lose their powers (Gladiator's Regalia, Arcane Torrent, Hexamorph, Spell Suppression, Prince Valanar …) can still attack. They were wrongly locked before; Polymorph and other cards that say “can't attack” still stop them as printed"],
+            ["Regeln für alle Raids und Dungeons im Spiel: Das „i“ an der Box unter Spielen → Raid & Dungeon erklärt kurz, wie man ihn spielt: Ziel, Ablauf, Sonderregeln und Schwierigkeit, ohne Spoiler",
+             "Rules for all raids and dungeons in the game: the “i” on the box under Play → Raid & Dungeon briefly explains how to play it: goal, turn order, special rules and difficulty, without spoilers"],
             ["Kartenschmiede: goldener Kartenrand wie bei den Raid- und Dungeon-Decks, der Steinrahmen der Dungeon-Decks (Held, Verbündeter, Fähigkeit, Ausrüstung; Stil Cryptozoic), Raid- und Dungeon-Embleme und Wasserzeichen im Textfeld. Vorlagen aus Onyxia, Molten Core, Magtheridon und Naxxramas bringen ihr Wasserzeichen gleich mit",
              "Card Forge: golden card border as on the raid and dungeon decks, the stone frame of the dungeon decks (hero, ally, ability, equipment; Cryptozoic style), raid and dungeon emblems and watermarks in the text box. Templates from Onyxia, Molten Core, Magtheridon and Naxxramas come with their watermark"],
             ["Kartenschmiede auf dem Tablet: Die Knöpfe unter der Karte lagen je nach Fenstergröße über der Sprachwahl und ließen sich nicht antippen – jetzt passt sich die Leiste dem Platz an",
              "Card Forge on tablets: at some window sizes the buttons below the card covered the language switch and could not be tapped – the bar now adapts to the available space"],
             ["Kartenschmiede → Meine Karten: Druckbogen als PDF (neun Karten je Seite in Originalgröße, A4 oder Letter, mit Schnittmarken und Heldenrückseiten) und „Alle sichern“ – die ganze Sammlung samt Bildern in einer Datei, „Datei öffnen“ holt sie zurück",
              "Card Forge → My cards: print sheet as a PDF (nine cards per page at original size, A4 or Letter, with crop marks and hero backs) and “Back up all” – your whole collection with its images in one file, “Open file” brings it back"],
+            ["Raids: Scheidet ein Spieler aus, fallen übernommene Allies, Fähigkeiten, Ausrüstung und Ressourcen an ihren Besitzer zurück, und Anhänge an seinen Karten verschwinden mit. Karten wie Takara geben den Caverns keine Handkarte mehr. Icecrown Citadel: mit „+“ bis zu fünf Raider, und alle vier Decks haben genau die Karten aus der Box.",
+             "Raids: when a player is knocked out, allies, abilities, equipment and resources they had taken return to their owner, and attachments on that player's cards leave with them. Cards like Takara no longer give the Caverns a card in hand. Icecrown Citadel: up to five raiders with “+”, and all four decks have exactly the cards from the box."],
+            ["Neuer Raid „Icecrown Citadel“: der Lich King gegen Jaina, Sylvanas und Tirion. Wählst du ihn aus, ist gleich 3 gegen 1 mit den drei Helden-Decks aus der Box eingestellt; die Pfeile unter einem Platz tauschen die Decks. Mit zehn Ressourcen dreht sich der Lich King um – dann bleibt euch eine Runde bis Fury of Frostmourne. Mit eigener Musik aus der Eiskronenzitadelle, auch online und mit dir als Lich King.",
+             "New raid “Icecrown Citadel”: the Lich King against Jaina, Sylvanas and Tirion. Picking it sets up 3 vs 1 with the three hero decks from the box right away; the arrows below a seat swap the decks. With ten resources the Lich King flips – then you have one round left until Fury of Frostmourne. With its own music from Icecrown Citadel, also online and with you as the Lich King."],
         ]],
         ['2026-12-23', [
             ["Online: Karten der neueren Sets wirken beim Mitspieler jetzt sofort richtig. Bisher prüfte sein Bildschirm z. B. „in diesem Zug wurde dein Ally zerstört“ oder „ein Gegner hat eine Quest abgeschlossen“ beim falschen Spieler. Aufgedeckte Karten des Hosts sieht jetzt auch der Mitspieler. Auswahlen wie „Welcher Spieler?“ (Rampaging Furbolg, Harpy Matriarch …) stimmen auch zu zweit an einem Gerät und nach einem Host-Wechsel.",

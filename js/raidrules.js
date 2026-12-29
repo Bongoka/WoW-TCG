@@ -19,7 +19,7 @@ const RAID_RULES = (() => {
         [['Bosse besiegen', 'Defeating Bosses'], ['Bosse sterben nur durch tödlichen Schaden, nicht durch Effekte, die Helden zerstören.', 'Bosses die only to fatal damage, not to effects that destroy heroes.']],
         [['Immune', 'Immune'], ['Der Boss kann nicht angegriffen, verletzt oder als Ziel gewählt werden. Wie ihr das beendet, steht auf seiner Karte.', "The Boss can't be attacked, damaged or targeted. Its card tells you how to end this."]],
         [['Vorteile des Bosses', 'Boss advantages'], [`Handlimit ${hand}. Ein leeres Deck lässt ihn nicht verlieren.`, `Maximum hand size ${hand}. An empty deck doesn't make it lose.`]],
-        [['Fraktion', 'Faction'], ['Alle Raider gehören zur Allianz oder alle zur Horde.', 'All raiders are Alliance or all are Horde.']],
+        [['Fraktion', 'Faction'], ['Laut Regeln gehören alle Raider zur Allianz oder alle zur Horde. Gemischte Gruppen könnt ihr trotzdem spielen.', 'By the rules, all raiders are Alliance or all are Horde. You can still play mixed groups.']],
     ] });
     // Dungeons nach dem Dungeon-Regelheft; own: Wailing Caverns und Scholomance (eigene Kosten, Stufennamen, Zusatzregeln)
     const dungeon = own => ({ goal: ['Besiegt den Dungeon-Helden (50 Leben). Niemand spielt den Dungeon, er spielt sich selbst.', 'Defeat the Dungeon hero (50 health). Nobody plays the Dungeon, it plays itself.'], sec: [
@@ -98,6 +98,19 @@ const RAID_RULES = (() => {
                 [['Beginn', 'Start'], ['Der Raider links vom Boss beginnt. Alle ziehen in ihrem ersten Zug.', 'The raider to the left of the Boss goes first. Everyone draws on their first turn.']],
                 [['Heroic und Epic', 'Heroic and Epic'], ['Der Boss-Spieler hat stärkere Decks. Heroic erlaubt höchstens drei Raider.', 'The Boss player has stronger decks. Heroic allows three raiders at most.']],
             ] }, every(10)] },
+        mag: { goal: ['Befreit Magtheridon aus seinen Ketten und besiegt ihn dann. Nur entfesselt kann er fallen.', 'Free Magtheridon from his chains, then defeat him. He can only fall once he is unleashed.'], sec: [
+            { h: H.boss, steps: [
+                [['Bereit machen', 'Ready'], ['Er macht seine Karten bereit und legt ein Blood verdeckt als Ressource. Entfesselt kommt zusätzlich ein Blood ins Spiel.', 'He readies his cards and places a Blood face down as a resource. Once unleashed, a Blood also enters play.']],
+                [['Ziehen', 'Draw'], ['Eine Karte, entfesselt zwei.', 'One card, two once unleashed.']],
+                ACT,
+            ] },
+            { h: H.here, rules: [
+                [['In Ketten', 'Chained'], ['Er kann nicht angreifen, kein Ziel sein und keinen Schaden bekommen. Er wird entfesselt, sobald kein Channeler mehr da ist oder seine fünfte Ressource liegt.', "He can't attack, be targeted or be dealt damage. He is unleashed once no Channeler is left or his fifth resource is placed."]],
+                [['Blood', 'Blood'], ['Blood im Spiel macht ihn stärker. Ihr könnt es nicht beeinflussen.', "Blood in play makes him stronger. You can't interact with it."]],
+                [['Manticron Cubes', 'Manticron Cubes'], ['In eurem Zug könnt ihr Helden und Allies erschöpfen, auch frisch gespielte: Jeder hält dann einen der fünf Cubes, bis er wieder bereit wird.', 'On your turn, you may exhaust heroes and allies, even ones just played: each then holds one of the five Cubes until it readies.']],
+                [["Magtheridon's Lair", "Magtheridon's Lair"], ['Dreht sich am Ende jedes Boss-Zuges. Zeigt sie zu Beginn seines Zuges „Nova“ und ein Cube ist frei, bekommen alle eure Helden und Allies 10 Schaden. Dreht sie auf „Cooldown“, bekommt jeder mit Cube 2 Schaden, und alle Cubes lösen sich.', "Flips at the end of each Boss turn. If it shows “Nova” at the start of his turn and a Cube is free, all your heroes and allies take 10 damage. When it flips to “Cooldown”, everyone with a Cube takes 2 damage and all Cubes detach."]],
+                [['Beginn', 'Start'], ['Die Raider beginnen. Alle ziehen in ihrem ersten Zug.', 'The raiders go first. Everyone draws on their first turn.']],
+            ] }, { ...every(10), rules: every(10).rules.filter(r => r[0][0] !== 'Immune') }] },
         ice: { goal: ['Drei Helden gegen einen: Besiegt gemeinsam den Lich King.', 'Three heroes against one: defeat the Lich King together.'], sec: [
             { h: H.here, rules: [
                 [['Feste Helden', 'Fixed heroes'], ['Jaina, Sylvanas und Tirion haben eigene Decks aus der Raid-Box. Allianz und Horde kämpfen hier zusammen.', 'Jaina, Sylvanas and Tirion have their own decks from the raid box. Alliance and Horde fight together here.']],

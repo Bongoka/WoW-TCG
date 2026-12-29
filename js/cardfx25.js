@@ -419,7 +419,7 @@ FX[24038] = { resolve: (s, it) => pickOpp22(s, it.pl, 'Mind Crush', '24038:opp',
     k: { opp: (s, a, v) => { const o = v && me(s, v); if (!o) return; const l = ownAllies20(s, v); if (!l.length) return;
             ask(s, { pid: v, prompt: tr('Mind Crush: eigenen Ally zerstören'), src: 'Mind Crush', opts: l.map(c => ({ label: c.name, v: c.uid, ai: -cardValue(s, c) - atkOf(s, c, {}) })), k: '24038:kill', a: { ...a, opp: v } }); },
         kill: (s, a, v) => { const c = v && findCharacter(s, v); if (!c) return; const n = atkOf(s, c, {}); if (!destroy(s, c)) return; const o = me(s, a.opp); let k = 0;
-            for (; k < n && o.deck.length; k++) (o.removed = o.removed || []).push(makeCardInst(o.deck.pop(), false, a.opp));
+            for (; k < n && deckN(s, o); k++) (o.removed = o.removed || []).push(makeCardInst(o.deck.pop(), false, a.opp));
             if (k) L(s, tr`Mind Crush: ${k} Karte(n) oben vom Deck von ${o.hero.name} entfernt.`, '', a.pid); } } };
 // Power Word: Tenacity: angehängter Ally +10 [Health]
 FX[24039] = { slots: slotAlly(tr('Ziel-Ally'), false), resolve: attachTo16, aura: attachAura(0, 10) };
@@ -752,7 +752,7 @@ ATTACK_FILTER.push((s, att, list) => att.id === 24148 ? list.filter(d => d.type 
 FX[24148] = { on: { attacks: (s, c, d, pid) => { if (d.att === c.uid) trig(s, { id: 24148, k: 'go', a: { pid, dp: ctrlOf(s, findCharacter(s, d.def)) } }); } },
     k: { go: (s, a) => { const o = a.dp && me(s, a.dp); if (!o || !o.deck.length) return; const id = o.deck[o.deck.length - 1]; L(s, tr`👁 Takara: ${CARDS[id].name}`, '', a.dp); fxReveal(s, a.dp, id, 'Takara, Timewalker Warlord');
             if (deckRevealedTop(s, a.dp, 1, 'Takara, Timewalker Warlord', { k: '24148:put', a })) return; FX[24148].k.put(s, { ...a, ids: [id] }); },
-        put: (s, a) => { const o = me(s, a.dp), id = a.ids[0]; if (id && isAllyCard(CARDS[id])) { o.deck.pop(); o.hand.push(makeCardInst(id, false, a.dp)); } } } };   // nach Warp: Karte weg
+        put: (s, a) => { const o = me(s, a.dp), id = a.ids[0]; if (id && isAllyCard(CARDS[id]) && !deckLocked(s, a.dp)) { o.deck.pop(); o.hand.push(makeCardInst(id, false, a.dp)); } } } };   // nach Warp: Karte weg
 // Thunder Bluff Spiritwalker: Tribe – Held Assault 2 / Steelsnout: darfst Ziel erschöpfen / Wildheart: heilt 2 an Ziel
 FX[24149] = tribe25(24149, (s, a) => addTM(heroOf(s, a.pid), { k: 'assault', v: 2, turn: s.turn }));
 FX[24150] = tribe25(24150, (s, a) => mayPick(s, a.pid, tr('Thunder Bluff Steelsnout: Held oder Ally erschöpfen?'), 'Thunder Bluff Steelsnout', targetCands(s, a.pid, { char: true }).filter(u => !findCharacter(s, u).exhausted), 'E:optExhaust', a));
@@ -922,7 +922,7 @@ FX[24193] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, 
         opp: (s, a, v) => { const o = v && me(s, v); if (!o) return; const l = ownChars20(s, v);
             const opts = [{ label: tr('Oberste zehn Karten meines Decks entfernen'), v: 'mill', ai: o.deck.length > 20 ? 3 : -5 }, ...l.map(c => ({ label: tr`10 Schattenschaden an ${c.name}`, v: c.uid, ai: c.type === 'Hero' ? (hpOf(s, c) - (c.damage || 0) > 12 ? 1 : -20) : 2 - cardValue(s, c) / 3 }))];
             ask(s, { pid: v, prompt: tr("Peroth'arn: Wähle eins"), src: "Peroth'arn", opts, k: '24193:do', a: { ...a, opp: v } }); },
-        do: (s, a, v) => { const o = me(s, a.opp); if (!o) return; if (v === 'mill') { let k = 0; for (; k < 10 && o.deck.length; k++) (o.removed = o.removed || []).push(makeCardInst(o.deck.pop(), false, a.opp)); L(s, tr`Peroth'arn: ${k} Karte(n) von ${o.hero.name} entfernt.`, '', a.opp); return; }
+        do: (s, a, v) => { const o = me(s, a.opp); if (!o) return; if (v === 'mill') { let k = 0; for (; k < 10 && deckN(s, o); k++) (o.removed = o.removed || []).push(makeCardInst(o.deck.pop(), false, a.opp)); L(s, tr`Peroth'arn: ${k} Karte(n) von ${o.hero.name} entfernt.`, '', a.opp); return; }
             const c = findCharacter(s, a.uid); if (c && findCharacter(s, v)) dealDamage(s, { src: c.uid, tgt: v, amt: 10, dt: 'Shadow' }); } } };
 // Rampaging Furbolg: Eintritt → oberste zwei Karten des Decks eines Ziel-Spielers in seinen Friedhof
 FX[24194] = { enter: (s, c, pid) => trig(s, { id: 24194, k: 'go', a: { pid } }),

@@ -14,7 +14,7 @@ function raidStage(s) { return s.raid ? s.raid.stage : 0; }
 
 // Neuer Raid. raiders: [{ hero, cards, name? }] in Sitzreihenfolge (Platz 1, 2, …). Der Raider raiders[me] wird Spieler 1
 // (unten, Mensch), die übrigen der Reihe nach 3, 4, … – die Zugreihenfolge folgt den Plätzen. s.raidSeat: Spieler-ID → Platz.
-// Raid Rules R100.1: alle Raider-Helden gehören zur selben Fraktion (prüft raidCheckParty, nicht hier)
+// Raid Rules R100.1: alle Raider-Helden gehören zur selben Fraktion – gemischt ist erlaubt, die Auswahl weist nur darauf hin (raidMixNote)
 // me < 0: der Mensch spielt den Boss – der Boss wird Spieler 1 (unten), die Raider der Reihe nach 2, 3, …
 // opts: Einstellungen des Raids/Dungeons (Dungeon: mode = Schwierigkeit), landen in s.raid
 function newRaidState(raidId, raiders, me = 0, opts = {}) {
@@ -42,14 +42,19 @@ function newRaidState(raidId, raiders, me = 0, opts = {}) {
     return s;
 }
 // R100.1: "If a raiding player has an Alliance hero, then no raiding player can have a Horde hero, and vice versa."
-function raidCheckParty(heroIds) {
+// R100.1 verlangt eine gemeinsame Fraktion. Gemischte Gruppen bleiben spielbar (Nutzer 28.12.2026: nicht jeder hat ein passendes Deck), die Auswahl zeigt
+// nur diesen Hinweis. anyFaction (Icecrown Citadel): Jaina, Sylvanas und Tirion kämpfen laut Regelheft gemeinsam, kein Hinweis.
+function raidMixNote(heroIds, R) {
+    if (R && R.anyFaction) return null;
     const f = new Set(heroIds.map(h => (CARDS[h] || {}).faction).filter(x => x === 'Alliance' || x === 'Horde'));
-    return f.size <= 1 ? null : tr('Alle Raider müssen zur selben Fraktion gehören (Allianz oder Horde).');
+    return f.size <= 1 ? null : tr('Allianz und Horde Seite an Seite? Laut Raid-Regeln gehören alle Raider zu einer Fraktion. Ihr dürft trotzdem losziehen.');
 }
 
 // ---------------------------------------------------------------- Allgemeine Boss-Regeln (R100–R101)
 // R100.3: Der Boss legt keine Ressourcen
-RES_BLOCK.push((s, pid) => isBoss(s, pid));
+// stdBoss (Icecrown Citadel): der Boss ist ein normaler Spieler – keine der Boss-Regeln R100–R101 gilt
+const stdBoss = s => !!raidDef(s).stdBoss;
+RES_BLOCK.push((s, pid) => isBoss(s, pid) && !stdBoss(s));
 // R100.4: Handlimit des Bosses 10
 HAND_SIZE_MODS.push((s, p) => isBoss(s, p.id) && !raidDef(s).stdHand ? 3 : 0);   // stdHand: Naxxramas – "maximum hand size of seven cards"
 // R101.3c: Deck leer → Friedhof dieses Decks wird ins Deck gemischt (auch wenn Karten den Friedhof nicht verlassen können), ohne Kette
@@ -59,15 +64,17 @@ DECK_REFILL.push((s, p) => {
     L(s, tr('Raid-Deck leer: Der Friedhof wird ins Deck gemischt.'), '', p.id);
     return true;
 });
-NO_DECKOUT.push((s, p) => isBoss(s, p.id));
+NO_DECKOUT.push((s, p) => isBoss(s, p.id) && !stdBoss(s));
 // R101.3b: Gegnerische Effekte entfernen keine Karten aus der Ressourcenreihe des Bosses
-RES_PROTECT.push((s, pid) => isBoss(s, pid) && !raidDef(s).dungeon && s.resolvingPl !== undefined && s.resolvingPl !== null && isFoePid(s, s.resolvingPl, pid));
+RES_PROTECT.push((s, pid) => isBoss(s, pid) && !raidDef(s).dungeon && !stdBoss(s) && s.resolvingPl !== undefined && s.resolvingPl !== null && isFoePid(s, s.resolvingPl, pid));
 // R101.3c: Gegnerische Effekte entfernen keine Karten aus den Friedhöfen des Bosses
 // Wailing Caverns: "Raiding players can't interact with Dungeon deck and graveyard" (raidDef.lockGy)
-GY_LOCK.push((s, ownerPid) => isBoss(s, ownerPid) && (!raidDef(s).dungeon || raidDef(s).lockGy) && s.resolvingPl !== undefined && s.resolvingPl !== null && isFoePid(s, s.resolvingPl, ownerPid));
+const raidLockGy = (s, ownerPid) => isBoss(s, ownerPid) && !stdBoss(s) && (!raidDef(s).dungeon || raidDef(s).lockGy) && s.resolvingPl !== undefined && s.resolvingPl !== null && isFoePid(s, s.resolvingPl, ownerPid);
+GY_LOCK.push(raidLockGy); DECK_LOCK.push(raidLockGy);                                       // R101.3c nennt Decks und Friedhöfe
+LEAVE_BLOCK.push((s, c, dest) => dest === 'resource' && !!s.raid && resLocked(s, c.owner || ctrlOf(s, c)));   // R101.3b: Utopia, Hibernate … legen nichts in die Ressourcenreihe des Bosses
 // R202.1/R101.4: Onyxia Stufe 1/2 mit tödlichem Schaden → Wechsel zur nächsten Stufe statt Niederlage
 ELIM_HOOK.push((s, pid) => {
-    if (!isBoss(s, pid)) return false;
+    if (!isBoss(s, pid) || stdBoss(s)) return false;
     const p = getPlayer(s, pid), R = raidDef(s);
     const fatal = p.hero.damage >= hpOf(s, p.hero) && !p.decked;
     if (R.onBossFatal) return R.onBossFatal(s, p, fatal);           // eigener Ablauf (Molten Core: Boss-Zerstörung, R302)

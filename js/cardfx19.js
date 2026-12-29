@@ -63,10 +63,10 @@ FX[18013] = { on: { endOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, { 
             L(s, tr`👁 ${o.hero.name} deckt auf: ${cd.name}`, '', a.pid); fxReveal(s, o.id, id, 'Lieutenant Horatio Laine', isAllyCard(cd) ? 'removed' : 'reveal');
             if (deckRevealedTop(s, o.id, 1, 'Lieutenant Horatio Laine', { k: '18013:chk', a: { pid: a.pid, o: o.id } })) return; FX[18013].k.chk(s, { pid: a.pid, o: o.id, ids: [id] }); },
         chk: (s, a) => { const o = me(s, a.o), id = a.ids[0], cd = id && CARDS[id]; if (!cd) return;   // nach Warp: Karte weg
-            if (isAllyCard(cd)) { o.deck.pop(); o.removed.push(makeCardInst(id, false, o.deckOwner || o.id)); L(s, tr`${cd.name} wird aus dem Spiel entfernt.`, '', o.id); return; }
+            if (isAllyCard(cd)) { if (deckLocked(s, o.id)) return; o.deck.pop(); o.removed.push(makeCardInst(id, false, o.deckOwner || o.id)); L(s, tr`${cd.name} wird aus dem Spiel entfernt.`, '', o.id); return; }
             if (cd.type === 'Weapon') ask(s, { pid: a.pid, prompt: tr`Lieutenant Horatio Laine: ${cd.name} unter deiner Kontrolle ins Spiel bringen?`, src: 'Lieutenant Horatio Laine', k: '18013:take', a: { pid: a.pid, from: o.id, id }, auto: false,
                 opts: [{ label: tr('Ja'), v: 1, ai: 1 + (cd.atk || 0) / 5 }, { label: tr('Nein'), v: 0, ai: 0.5 }] }); },
-        take: (s, a, v) => { const o = me(s, a.from); if (!v || !o.deck.length || o.deck[o.deck.length - 1] !== a.id) return;
+        take: (s, a, v) => { const o = me(s, a.from); if (!v || !deckN(s, o) || o.deck[o.deck.length - 1] !== a.id) return;
             equipIntoPlay(s, makeCardInst(o.deck.pop(), false, o.deckOwner || o.id), a.pid); } } };
 // Packleader Ivar Bloodfang: "Aberration <p> Once per turn: Growl >>> Allies you control have Assault 2 this turn."
 FX[18014] = fxMix(ABERR16, { powers: [{ key: 'growl', label: tr('Eigene Allies erhalten Assault 2'), once: 'turn', resolve: (s, it) => addGTM(s, it.pl, 'allies', { k: 'assault', v: 2 }) }] });   // Growl = Text ohne Kosten

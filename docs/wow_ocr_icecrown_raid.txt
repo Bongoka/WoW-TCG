@@ -1,0 +1,119 @@
+WoW TCG OCR - Assault on Icecrown Citadel (Raid, Karten 1–38 mit Goldrand; Texte von den Scans abgeschrieben, Google-Drive-Ordner 1kL7sPQcsAqj04CG5HiuDpkuqRfumiPpt; 39–93 sind Nachdrucke, siehe wow_ocr_110329.txt)
+The Lich King (Citadel Raid-1R)
+Scourge Hero — Lich King, 60 Health
+Undeath's Armaments: At the start of your turn, if you control two or more resources, you may search your deck for a card named Frostmourne or Helm of Domination and put it into play. <p> On your turn: (10) >>> Flip the Lich King.
+Rückseite: Fury of Frostmourne: At the start of your turn, the Lich King deals 300,000 unpreventable shadow damage to each opposing hero.
+Dark Lady Sylvanas Windrunner (Citadel Raid-2R)
+Hero — Undead Ranger, 35 Health
+Song of Sylvanas: Sylvanas and allies in her party have Assault 1. (They have +1 ATK on your turn.) <p> On your turn: (7) >>> Flip Sylvanas.
+Rückseite: Shriek of the Highborne: When Sylvanas flips to this side, she deals 7 shadow damage to target Scourge hero or ally. <p> Empowered Song of Sylvanas: Sylvanas and allies in her party have Assault 2.
+Highlord Tirion Fordring (Citadel Raid-3R)
+Hero — Human Paladin, 35 Health
+Touch of the Light: Tirion has Mend 1. (At the start of your turn, he may heal 1 damage from target hero or ally.) <p> On your turn: (6) >>> Flip Tirion.
+Rückseite: The Light's Vengeance: When Tirion flips to this side, search your deck and/or graveyard for Ashbringer and put it into play. Then, he deals 2 unpreventable holy damage to target Scourge hero or ally for each friendly Paladin and Priest. <p> The Light's Blessing: Tirion has Mend 2.
+Lady Jaina Proudmoore (Citadel Raid-4R)
+Hero — Human Mage, 35 Health
+Brilliance Aura: If Jaina would deal damage with an ability, she deals that much +1 instead. <p> On your turn: (8) >>> Flip Jaina.
+Rückseite: Teleport: When Jaina flips to this side, you may search your deck for up to two allies and put them into play. <p> Empowered Brilliance Aura: If Jaina would deal damage with an ability, she deals that much +2 instead.
+Helm of Domination, 1 (Citadel Raid-5E)
+Equipment — Armor — Plate, Head (1), 5 DEF
+Leader of the Scourge: Once per turn: (1) >>> Target ally has Ferocity this turn. <p> Death Rattle (When this enters your graveyard from anywhere): Put this armor into its owner's hand.
+Frostmourne, 1 (Citadel Raid-6E)
+Equipment — 2H Weapon — Sword, Melee (1), 4 [Frost] ATK, 0 Strike
+Harvest Soul: When the Lich King deals fatal damage to an opposing ally with Frostmourne, add a +1 ATK counter to it, and the Lich King deals 2 frost damage to each opposing hero. <p> Death Rattle (When this enters your graveyard from anywhere): Put Frostmourne into its owner's hand.
+Deathwhisper, 5 (Citadel Raid-7E)
+Equipment — Weapon — Bow, Ranged (1), 3 [Ranged] ATK, 0 Strike
+Long-Range (When you strike with this weapon on your turn, defenders deal no combat damage to the attacker.) <p> Heartstrike: If Sylvanas would deal damage with this weapon to a damaged Scourge, she deals double that much instead.
+Ashbringer, 4 (Citadel Raid-8E)
+Equipment — 2H Weapon — Sword, Melee (1), 6 [Holy] ATK, 0 Strike
+Invincible (This weapon can't leave play or be targeted.)
+Staff of Antonidas, 5 (Citadel Raid-9E)
+Equipment — 2H Weapon — Staff, Melee (1), 1 [Arcane] ATK, 3 Strike
+Courage of Antonidas: On your turn: Exhaust Jaina >>> Reveal the top card of your deck. This turn, you may put it into your hand, play it for free, or if it is a quest, place it as an additional resource.
+Lord Marrowgar, 3 (Citadel Raid-10E)
+Scourge Ally — Bone Wraith, 7 [Melee] / 7 Health
+Bone Storm: When Lord Marrowgar is destroyed, he deals 1 melee damage to each opposing hero for each ally in its controller's graveyard.
+Lady Deathwhisper, 4 (Citadel Raid-11E)
+Scourge Ally — Lich, 3 [Frost] / 6 Health
+Frostbolt Volley: When Lady Deathwhisper enters play, she deals 2 frost damage to each opposing hero and ally.
+Deathbringer Saurfang, 5 (Citadel Raid-12E)
+Scourge Ally — Orc Death Knight, 4 [Melee] / 16 Health
+Protector <p> Blood Power: Deathbringer Saurfang has +1 ATK for each damage on him.
+Rotface, 4 (Citadel Raid-13E)
+Scourge Ally — Mutated Abomination, 5 [Melee] / 10 Health
+Protector <p> Slime Spray: At the start of each opponent's turn, Rotface deals 1 nature damage to each hero and ally that player controls.
+Festergut, 4 (Citadel Raid-14E)
+Scourge Ally — Mutated Abomination, 5 [Melee] / 10 Health
+Protector <p> Vile Gas: When Festergut enters play, he deals 5 shadow damage to each opposing hero.
+Professor Putricide, 6 (Citadel Raid-15E)
+Scourge Ally — Mad Scientist, 10 [Melee] / 15 Health
+Protector <p> Unstable Experiment: At the end of your turn, roll a die. When you roll a die this way, Professor Putricide deals that much nature damage to target hero or ally.
+Prince Valanar, 5 (Citadel Raid-16E)
+Scourge Ally — San'layn Blood Prince, 5 [Melee] / 5 Health
+When Prince Valanar enters play, search your deck and/or hand for a card named Prince Keleseth and a second card named Prince Taldaram and put them into play. <p> Invocation of Blood: Opposing allies lose and can't have powers.
+Prince Keleseth, 5 (Citadel Raid-17E)
+Scourge Ally — San'layn Blood Prince, 5 [Shadow] / 5 Health
+When Prince Keleseth enters play, search your deck and/or hand for a card named Prince Valanar and a second card named Prince Taldaram and put them into play. <p> Invocation of Blood: Opposing equipment lose and can't have powers.
+Prince Taldaram, 5 (Citadel Raid-18E)
+Scourge Ally — San'layn Blood Prince, 5 [Fire] / 5 Health
+When Prince Taldaram enters play, search your deck and/or hand for a card named Prince Valanar and a second card named Prince Keleseth and put them into play. <p> Invocation of Blood: Opposing abilities lose and can't have powers.
+Blood-Queen Lana'thel, 6 (Citadel Raid-19E)
+Scourge Ally — San'layn Blood-Queen, 8 [Melee] / 8 Health
+Vampiric Bite: When Blood-Queen Lana'thel enters play, each opponent chooses an ally he controls. Gain control of those allies.
+Valithria Dreamwalker, 2 (Citadel Raid-20E)
+Ally — Green Dragonkin, 0 [Melee] / 10 Health
+Valithria Dreamwalker enters play with 3 damage. <p> Emerald Vigor: At the start of your turn, draw a card if Valithria Dreamwalker is damaged. <p> Valithria Dreamwalker can't attack or be attacked.
+Sindragosa, 7 (Citadel Raid-21E)
+Scourge Ally — Frost Wyrm, 10 [Frost] / 20 Health
+Icy Grip: If an opposing hero or ally attacks, it must attack Sindragosa if able.
+Drudge Ghoul, 1 (Citadel Raid-22U)
+Scourge Ally — Ghoul, 4 [Melee] / 2 Health
+Servant of Undeath: You may play this ally from your graveyard.
+Shambling Horror, 2 (Citadel Raid-23U)
+Scourge Ally — Vrykul, 5 [Melee] / 5 Health
+Protector (This ally may exhaust to become the defender when an opposing hero or ally attacks.)
+Val'kyr Shadowguard, 3 (Citadel Raid-24U)
+Scourge Ally — Val'kyr, 6 [Melee] / 5 Health
+Grab and Drop: When this ally enters play, you may destroy target ally.
+Vile Spirit, 2 (Citadel Raid-25U)
+Scourge Ally — Spirit, 5 [Shadow] / 1 Health
+Spirit Burst: When this ally is destroyed, it deals 5 shadow damage to target hero or ally.
+Defile, 2 (Citadel Raid-26R)
+Lich King Ability
+Each opponent discards a card, turns a resource he controls face down, and destroys an ability and equipment he controls.
+Infest, 1 (Citadel Raid-27R)
+Lich King Ability
+The Lich King deals 3 shadow damage to target ally. When that ally is destroyed this turn, its controller discards a card.
+Necrotic Plague, 1 (Citadel Raid-28R)
+Lich King Ability
+Attach to target hero. <p> Ongoing: At the start of the Lich King's turn, he deals 1 shadow damage to attached hero for each ally in its controller's graveyard.
+Pain and Suffering, 2 (Citadel Raid-29R)
+Instant Lich King Ability
+Ongoing: Opposing heroes and allies have -2 ATK while attacking. <p> At the start of your turn, destroy this ability. If you do, the Lich King deals 4 shadow damage to each opposing hero.
+Quake, 1 (Citadel Raid-30R)
+Instant Lich King Ability
+Exhaust all opposing cards.
+Raging Spirit, 2 (Citadel Raid-31R)
+Lich King Ability
+Target opponent reveals his hand, and you put an ally from it into play under your control with this ability attached to it. <p> Ongoing: Attached ally has Assault 2 and is also a Scourge ally.
+Remorseless Winter, 3 (Citadel Raid-32R)
+Lich King Ability
+Ongoing: This ability enters play with four frozen counters. <p> When an opponent plays a card, the Lich King deals 5 frost damage to that player's hero, then remove a frozen counter from this ability. If none remain, destroy this ability.
+Soul Reaper, 2 (Citadel Raid-33R)
+Instant Lich King Ability
+Interrupt target card. If you do, the Lich King heals damage from himself equal to that card's cost.
+Ashes to Ashes (Citadel Raid-34U)
+Lich King Event
+Pay (1) to initiate this event. <p> Event: Draw a card for each ally that was destroyed this turn.
+Fallen Champions (Citadel Raid-35U)
+Lich King Event
+Pay (2) to initiate this event. <p> Event: Draw a card for each opposing hero that was dealt damage this turn.
+Justice of the Grave (Citadel Raid-36U)
+Lich King Event
+Pay (2) to initiate this event. <p> Event: Each opponent puts the top five cards of his deck into his graveyard. Draw two cards.
+The One True King (Citadel Raid-37U)
+Lich King Event
+Pay (1) to initiate this event. <p> Event: Draw a card.
+Servants of Undeath (Citadel Raid-38U)
+Lich King Event
+On your turn: Pay (1) to initiate this event. <p> Event: Put up to two target cards from your graveyard into your hand.

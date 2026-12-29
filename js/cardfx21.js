@@ -993,7 +993,7 @@ FX[20218] = { questCond: myTurnQ12, reward: (s, pid) => {
 EK.unbindingLook21 = (s, a, v) => { const opp = a.opp || v, p = opp && me(s, opp); if (!p || !p.deck.length) return; const id = p.deck[p.deck.length - 1];
     L(s, tr`👁 ${me(s, a.pid).hero.name} sieht sich die oberste Karte von ${p.hero.name} an.`, '', a.pid);
     ask(s, { pid: a.pid, prompt: tr`Unbinding: ${CARDS[id].name} aus dem Spiel entfernen?`, src: 'Unbinding', show: [id], opts: [{ label: tr('Entfernen'), v: 1, ai: 1 + (CARDS[id].cost || 0) / 10 }, { label: tr('Liegen lassen'), v: 0, ai: 0.5 }], k: 'E:unbindingRemove21', a: { pid: a.pid, opp, id } }); };
-EK.unbindingRemove21 = (s, a, v) => { if (!v) return; const p = me(s, a.opp); if (!p.deck.length || p.deck[p.deck.length - 1] !== a.id) return; p.deck.pop(); p.removed.push(makeCardInst(a.id, false, p.deckOwner || a.opp)); L(s, tr`${CARDS[a.id].name} wird aus dem Spiel entfernt.`, '', a.pid); };
+EK.unbindingRemove21 = (s, a, v) => { if (!v) return; const p = me(s, a.opp); if (!deckN(s, p) || p.deck[p.deck.length - 1] !== a.id) return; p.deck.pop(); p.removed.push(makeCardInst(a.id, false, p.deckOwner || a.opp)); L(s, tr`${CARDS[a.id].name} wird aus dem Spiel entfernt.`, '', a.pid); };
 FX[20210] = { questCond: myTurnQ12, reward: (s, pid) => mustPick(s, pid, tr('Far from the Nest: Ally mit Kosten 3 oder weniger aus dem Friedhof ins Spiel'), 'Far from the Nest', gyCands(s, pid, c => isAllyCard(CARDS[c.id]) && (c.cost || 0) <= 3), '20210:do', { pid }, u => (gyCard(s, u) || {}).c.cost || 0) };
 FX[20210].k = { do: (s, a, v) => { const l = v && gyCard(s, v); if (l) fromGyToPlay(s, v, a.pid); } };
 
@@ -1308,7 +1308,8 @@ FX[20073] = { modes: (s, pid) => foePids(s, pid).map(o => ({ label: me(s, o).her
         p.hand.filter(c => shareType21(CARDS[c.id], CARDS[id])).forEach(c => q(s, { op: 'call', k: 'E:discardDo', a: {}, v: c.uid })); } } };
 // Chaos Bolt: "Destruction Talent <p> Reveal the top card of target opponent's deck and remove it from the game. If it's an ability, ally, or equipment, your hero deals shadow damage to that opponent's hero equal to the cost of that revealed card, and you may play it this turn. (Pay costs as normal.)" (rfgPlayUid: canPlayFromRemoved)
 FX[20086] = { modes: (s, pid) => foePids(s, pid).map(o => ({ label: me(s, o).hero.name, v: o, plFoe: true, ai: 1 })),
-    resolve: (s, it) => { const p = me(s, it.mode); if (!p || !p.deck.length) return; const id = p.deck.pop();
+    resolve: (s, it) => { const p = me(s, it.mode); if (!p || !p.deck.length) return; const lock = deckLocked(s, p.id), id = lock ? p.deck[p.deck.length - 1] : p.deck.pop();   // Raid-Deck (R101.3c): nur aufdecken und Schaden
+        if (lock) { L(s, tr`👁 ${p.hero.name} deckt auf: ${CARDS[id].name}`, '', it.pl); fxReveal(s, it.mode, id, 'Chaos Bolt', 'reveal', { to: 'deck' }); FX[20086].k.rm(s, { pl: it.pl, mode: it.mode, id, ids: [] }); return; }
         L(s, tr`👁 ${p.hero.name} deckt auf: ${CARDS[id].name} – aus dem Spiel entfernt.`, '', it.pl); fxReveal(s, it.mode, id, 'Chaos Bolt', 'removed');
         const a = { pl: it.pl, mode: it.mode, id }; if (deckRevealed(s, it.mode, [id], 'Chaos Bolt', { k: '20086:rm', a })) return; FX[20086].k.rm(s, { ...a, ids: [id] }); },
     k: { rm: (s, a) => { const p = me(s, a.mode); if (!p) return; const c = a.ids.length ? makeCardInst(a.id, false, p.deckOwner || a.mode) : null; if (c) p.removed.push(c);   // nach Warp: schon entfernt (Warp)

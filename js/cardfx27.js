@@ -102,7 +102,7 @@ const ownAlly27 = (s, sp, c) => isAllyLike(c) && ctrlOf(s, c) === sp;
 // Karte aus dem Friedhof aus dem Spiel entfernen
 const gyRfg27 = (s, uid) => { const l = gyCard(s, uid); if (!l) return; const p = me(s, l.pid); p.graveyard.splice(p.graveyard.indexOf(l.c), 1); (p.removed = p.removed || []).push(l.c); };
 // Oberste Deckkarte verdeckt und erschöpft in die Ressourcenreihe (wie Gloves of Immortal Dusk, cardfx15.js)
-const topResDown27 = (s, pid) => { const p = me(s, pid); if (!p.deck.length) return; const c = makeCardInst(p.deck.pop(), false, p.deckOwner || p.id);
+const topResDown27 = (s, pid) => { const p = me(s, pid); if (!deckN(s, p)) return; const c = makeCardInst(p.deck.pop(), false, p.deckOwner || p.id);
     p.resources.push({ card: c, faceUp: false, exhausted: true }); evt(s, 'resEnters', { pid: p.id, faceUp: false, uid: c.uid, id: c.id }); s._hidden = true;
     L(s, tr`${p.hero.name} legt die oberste Deckkarte verdeckt und erschöpft in die Ressourcenreihe.`, '', pid); };
 // Hero -X [Health] in diesem Zug (TM 'hp' zählt bei Helden nicht)
@@ -118,7 +118,7 @@ FX[26002] = { aura: { assault: (s, src, sp, c) => ownAlly27(s, sp, c) && hasType
             mustPick(s, a.pid, tr`Army of Undeath: Karte aus gegnerischem Friedhof entfernen (noch ${a.n})`, 'Army of Undeath', l, '26002:rm', a, u => (gyCard(s, u).c.cost || 0)); },
         rm: (s, a, v) => { const l = v && gyCard(s, v); if (!l) return abortPrep(s, tr('Keine Karte')); gyRfg27(s, v); q(s, { op: 'call', k: '26002:pay', a: { ...a, opp: l.pid, n: a.n - 1 } }); } } };
 // Grim Fate: jeder Spieler legt die oberste Deckkarte in den Friedhof; je Ally ein 3/3-Ghoul
-FX[26003] = { resolve: (s, it) => { let n = 0; for (const i of livePids(s)) { const p = me(s, i); if (!p.deck.length) continue; const c = makeCardInst(p.deck.pop(), false, p.deckOwner || i); p.graveyard.push(c);
+FX[26003] = { resolve: (s, it) => { let n = 0; for (const i of livePids(s)) { const p = me(s, i); if (!deckN(s, p)) continue; const c = makeCardInst(p.deck.pop(), false, p.deckOwner || i); p.graveyard.push(c);
         L(s, tr`Grim Fate: ${p.hero.name} legt ${c.name} in den Friedhof.`, '', i); if (isAllyCard(CARDS[c.id] || c)) n++; } tok27(s, it.pl, 'ghoul', n); } };
 // Vile Strike: Ziel-Held -X [Health] in diesem Zug
 FX[26004] = { xRange: (s, pid) => ({ min: 0, max: Math.max(0, getReadyRes(me(s, pid))) }), slots: tgtHero16(tr('Ziel-Held'), true),

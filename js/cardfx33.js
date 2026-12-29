@@ -65,7 +65,7 @@ FX[32205] = { aura: { kw: (s, src, sp, c, k) => k === 'protector' && c.uid === h
 // Band of Secret Names: beim Eintritt oberste Karte eines Ziel-Gegners entfernen, dann alle gleichnamigen aus seinem Deck; verlässt es das Spiel, alle so entfernten zurück ins Deck mischen
 FX[32206] = { enter: (s, c, pid) => trig(s, { id: 32206, k: 'go', a: { pid, uid: c.uid } }),
     k: { go: (s, a) => pickOpp22(s, a.pid, 'Band of Secret Names', '32206:opp', a),
-        opp: (s, a, v) => { const o = v && me(s, v); if (!o || !o.deck.length) return; const top = o.deck.pop(), name = CARDS[top].name; const ids = [top];
+        opp: (s, a, v) => { const o = v && me(s, v); if (!o || !deckN(s, o)) return; const top = o.deck.pop(), name = CARDS[top].name; const ids = [top];
             for (let i = o.deck.length - 1; i >= 0; i--) if (CARDS[o.deck[i]].name === name) ids.push(o.deck.splice(i, 1)[0]);
             shuffleInPlace(o); const uids = ids.map(id => { const x = makeCardInst(id, false, o.id); o.removed.push(x); return x.uid; });
             L(s, tr`Band of Secret Names: ${ids.length}× ${name} aus dem Spiel entfernt.`, '', a.pid);
@@ -117,7 +117,7 @@ FX[32302] = { enter: (s, c, pid) => trig(s, { id: 32302, k: 'go', a: { pid } }),
     aura: { kw: (s, src, sp, c, k) => k === 'smash' && c.uid === src.uid },
     k: { go: greench33, opp: (s, a, v) => { const o = v && me(s, v); if (!o || !o.deck.length) return; s._hidden = true; const ids = [...new Set(o.deck)];
             ask(s, { pid: a.pid, prompt: tr('The Greench: Karte aus dem gegnerischen Deck entfernen'), src: 'The Greench', opts: ids.map(id => ({ label: CARDS[id].name, v: id, card: id, ai: CARDS[id].cost || 0 })), k: '32302:do', a: { ...a, opp: v } }); },
-        do: (s, a, v) => { const o = me(s, a.opp), i = o.deck.lastIndexOf(v); if (i < 0) return; o.deck.splice(i, 1); o.removed.push(makeCardInst(v, false, o.id)); shuffleInPlace(o); L(s, tr`The Greench: ${CARDS[v].name} aus dem Spiel entfernt.`, '', a.pid); } } };
+        do: (s, a, v) => { const o = me(s, a.opp), i = o.deck.lastIndexOf(v); if (i < 0) return; if (deckLocked(s, o.id)) { shuffleInPlace(o); return; } o.deck.splice(i, 1); o.removed.push(makeCardInst(v, false, o.id)); shuffleInPlace(o); L(s, tr`The Greench: ${CARDS[v].name} aus dem Spiel entfernt.`, '', a.pid); } } };
 // Mechanical Greench: Schaden an einem Helden doppelt
 FX[32303] = {};
 DMG_FINAL.push((s, o, t, src, amt) => src && src.id === 32303 && t && t.type === 'Hero' && amt > 0 ? amt * 2 : amt);
@@ -128,7 +128,7 @@ FX[32304] = { enter: (s, c, pid) => trig(s, { id: 32304, k: 'go', a: { pid, uid:
         const n1 = atkOf(s, c), n2 = atkOf(s, t); dealDamage(s, { src: c.uid, tgt: t.uid, amt: n1, dt: 'Melee' }); dealDamage(s, { src: t.uid, tgt: c.uid, amt: n2, dt: 'Melee' }); } } };
 // Father Winter's Helper: beim Eintritt entfernt jeder Spieler seine oberste Karte; die Gegner dürfen diese Karten in dieser Partie spielen
 FX[32305] = { enter: (s, c, pid) => trig(s, { id: 32305, k: 'go', a: { pid } }),
-    k: { go: (s, a) => { for (const p of allPl(s)) { if (p.out || !p.deck.length) continue; const x = makeCardInst(p.deck.pop(), false, p.id); p.removed.push(x); L(s, tr`Father Winter's Helper: ${x.name} (${p.hero.name}) aus dem Spiel entfernt.`, '', p.id);
+    k: { go: (s, a) => { for (const p of allPl(s)) { if (p.out || !deckN(s, p)) continue; const x = makeCardInst(p.deck.pop(), false, p.id); p.removed.push(x); L(s, tr`Father Winter's Helper: ${x.name} (${p.hero.name}) aus dem Spiel entfernt.`, '', p.id);
         foePids(s, p.id).forEach(o => addPE(s, o, { k: 'rfgPlayUid', uid: x.uid, until: 'game' })); } } } };
 // Merrymaker Chen: beim Eintritt darfst du ansagen → bis zu deinem nächsten Zugbeginn greifen gegnerische Helden und Allies zufällig an und müssen angreifen;
 // [Basic] (3), Ansage >>> anderer Ziel-Held oder -Ally +3 ATK und greift in diesem Zug zufällig gegnerische Helden und Allies an

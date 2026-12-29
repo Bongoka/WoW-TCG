@@ -383,7 +383,7 @@ FX[23039] = { slots: slotAlly(tr('Ziel-Ally'), false), resolve: attachTo16,
 FX[23040] = { slots: slotAllyF23(tr('Eigener Monster-Ally'), false, c => isMonster22(c), 'friendly'), resolve: attachTo16, aura: attachAura(1, 1),
     on: { dmg: (s, c, d, pid) => { if (c.attachedTo && d.src === c.attachedTo && d.combat && d.amt > 0 && (findCharacter(s, d.tgt) || {}).type === 'Hero') trig(s, { id: 23040, k: 'go', a: { pid, opp: d.tpid } }); } },
     k: { go: (s, a) => rfgTop24(s, a.opp, 3, 'Shadow Word: Corruption') } };
-const rfgTop24 = (s, pid, n, src) => { const p = me(s, pid); if (!p) return 0; let k = 0; for (; k < n && p.deck.length; k++) { const x = makeCardInst(p.deck.pop(), false, pid); x.faceDown = false; (p.removed = p.removed || []).push(x); } if (k) L(s, tr`${src}: ${k} Karte(n) von ${p.hero.name} aus dem Spiel entfernt.`, '', pid); return k; };
+const rfgTop24 = (s, pid, n, src) => { const p = me(s, pid); if (!p) return 0; let k = 0; for (; k < n && deckN(s, p); k++) { const x = makeCardInst(p.deck.pop(), false, pid); x.faceDown = false; (p.removed = p.removed || []).push(x); } if (k) L(s, tr`${src}: ${k} Karte(n) von ${p.hero.name} aus dem Spiel entfernt.`, '', pid); return k; };
 // Decisive Strike: Ziel erschöpfen und 2 Nahkampfschaden
 FX[23042] = { slots: slotChar(tr('Ziel'), true), resolve: (s, it) => { const t = T1(s, it); if (!t) return; exhaust(s, t); heroDmg(s, it.pl, t.uid, 2, 'Melee'); } };
 // Extortion: gegnerischen Ziel-Ally bereit machen und bis Zugende übernehmen; Ferocity und Stealth, greift nur Helden an

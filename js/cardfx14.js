@@ -9,7 +9,7 @@ for (const id in CARDS) { const c = CARDS[id]; if (c.set === 14 && /^Scourge Her
 masterReq(13016, ['Death Knight'], { scourgeOr: true });
 // The Lich King: "Allies you control are also Scourge allies."
 const LICHKING_SCOURGE = (s, c) => { const pid = ctrlOf(s, c); return !!pid && heroOf(s, pid).id === 13016; };
-const isScourge14 = (s, c) => !!c && (!!(CARDS[c.id] && CARDS[c.id].scourge) || (isAllyLike(c) && LICHKING_SCOURGE(s, c)));
+const isScourge14 = (s, c) => !!c && (!!(CARDS[c.id] && CARDS[c.id].scourge) || (isAllyLike(c) && (LICHKING_SCOURGE(s, c) || SCOURGE_ALSO.some(f => f(s, c)))));
 // [Back]: "Deckbuilding: You can only include either [Alliance] or [Horde] cards, [<Klasse>] cards, [<Klasse>] <Talent> Talents, neutral cards, and <Argent Crusade|Scourge> cards.
 //          You can't include cards with (other) reputations or other text restrictions."
 const isNeutral14 = c => !(c.allowedClasses && c.allowedClasses.length) && !(c.allowedFactions && c.allowedFactions.length) && (!c.faction || c.faction === 'Neutral');

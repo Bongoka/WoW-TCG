@@ -131,6 +131,9 @@ RAIDS.deadmines = {
 DRAW_STEP_N.push((s, p, n) => isDungeon(s) && p.id === dgPid(s) ? 0 : n);
 DRAW_REPLACE.push((s, p) => isDungeon(s) && p.id === dgPid(s));
 DEST_SWAP.push((s, c, dest, owner) => isDungeon(s) && dest === 'hand' && owner === dgPid(s) ? 'deckTop' : null);
+// Andere Wege auf die Hand (Takara: "he puts it into his hand", unterbrochene Karte zurück auf die Hand …): ebenfalls oben aufs Deck
+SB_RULES.push(s => { if (!isDungeon(s)) return false; const p = dgP(s); if (!p.hand.length) return false;
+    for (const c of p.hand.splice(0)) if (!c.isToken) p.deck.push(deckId(c)); return true; });
 // "If a card or effect would have the Dungeon discard cards, put that many cards from the top of the Dungeon deck into the graveyard instead."
 DISCARD_SWAP.push((s, a) => {
     if (!isDungeon(s) || a.pid !== dgPid(s)) return false;
@@ -139,14 +142,14 @@ DISCARD_SWAP.push((s, a) => {
 function dgMill(s, n, src) {
     const p = dgP(s); let k = 0;
     for (let i = 0; i < n; i++) { dgRefill(s); if (!p.deck.length) break; p.graveyard.push(makeCardInst(p.deck.pop(), false, p.id)); k++; }
-    if (k) L(s, tr`${src ? src + ': ' : ''}${k} Karte(n) vom Dungeon-Deck auf den Friedhof.`, '', p.id);
+    if (k) L(s, raidDef(s).raidGroup ? tr`${src ? src + ': ' : ''}${k} Karte(n) vom Raid-Deck auf den Friedhof.` : tr`${src ? src + ': ' : ''}${k} Karte(n) vom Dungeon-Deck auf den Friedhof.`, '', p.id);
 }
 // Leeres Dungeon-Deck: das Regelheft sagt dazu nichts – wie beim Raid-Boss (R101.3c) wird der Friedhof neu gemischt
-function dgRefill(s) { const p = dgP(s); if (!p.deck.length && p.graveyard.length) { p.deck = shuffleDeck(p.graveyard.map(c => deckId(c))); p.graveyard = []; L(s, tr('Dungeon-Deck leer: Der Friedhof wird ins Deck gemischt.'), '', p.id); } }
+function dgRefill(s) { const p = dgP(s); if (!p.deck.length && p.graveyard.length) { p.deck = shuffleDeck(p.graveyard.map(c => deckId(c))); p.graveyard = []; L(s, raidDef(s).raidGroup ? tr('Raid-Deck leer: Der Friedhof wird ins Deck gemischt.') : tr('Dungeon-Deck leer: Der Friedhof wird ins Deck gemischt.'), '', p.id); } }
 // Raid-Regeln R101.3b/c (Schutz von Ressourcenreihe und Friedhöfen des Bosses) gelten im Dungeon nicht: raid.js prüft raidDef(s).dungeon
 // Boss-Allies: "While a Dungeon Boss ally is in play, Raiders can't attack the Dungeon hero" (Fähigkeiten dürfen ihn weiter treffen)
 ATTACK_FILTER.push((s, att, list) => {
-    if (!isDungeon(s) || ctrlOf(s, att) === dgPid(s) || !dgAllies(s).some(a => CARDS[a.id] && CARDS[a.id].dgBoss)) return list;
+    if (!isDungeon(s) || raidDef(s).heroStack || ctrlOf(s, att) === dgPid(s) || !dgAllies(s).some(a => CARDS[a.id] && CARDS[a.id].dgBoss)) return list;
     const h = dgHero(s); return list.filter(d => d !== h);
 });
 // Schlüsselwörter der Dungeon-Helden (Long-Range auf allen Stufen, Vanessa Stealth) und von Helix Gearbreaker
@@ -222,12 +225,13 @@ EK.dgMarked = (s, a) => {
     s.raid.marked = m;
     L(s, tr`🎯 Gewürfelt ${a.roll}: ${getPlayer(s, m).hero.name} ist MARKED.`, 'log-turn', dgPid(s));
     fxEvent(s, { t: 'dgMarked', pid: m, uid: getPlayer(s, m).hero.uid, roll: r });
-    dgMarkDone(s);
+    if (!a.noFlip) dgMarkDone(s);                                                          // noFlip: Caverns of Time würfelt vor den Auslösern zu Zugbeginn (raid_cot.js)
 };
 function dgMarkDone(s) { s.raid.flipLeft = (CARDS[dgHero(s).id] || {}).dgFlip || 0; s.queue.push({ op: 'turn', step: 'dgFlip' }); }
 // Hooks für weitere Dungeons: DG_TARGET (s, Angreifer, Zielliste) => Ziel | null; DG_PRE_ATTACK (s): nach dem letzten Flip, vor den Angriffen
 // DG_FLIP_REPLACE (s, p) => true: dieser Flip-Schritt wird ersetzt (Wailing Caverns Mythic+: zufälliger Boss statt Flip im ersten Zug)
-const DG_TARGET = [], DG_PRE_ATTACK = [], DG_FLIP_REPLACE = [];
+// DG_FLIPPED (s, Karte): eine Karte wurde aufgedeckt (Auslöser "when a card is flipped", Caverns of Time)
+const DG_TARGET = [], DG_PRE_ATTACK = [], DG_FLIP_REPLACE = [], DG_FLIPPED = [];
 // Flip: oberste Karte aufdecken und spielen; die nächste erst, wenn diese (mit allem, was darauf reagiert) aufgelöst ist
 TURN_STEP_FX.dgFlip = (s, p) => {
     if (s.raid.flipLeft <= 0 || s.gameOver) { s.phase = 'main'; DG_PRE_ATTACK.forEach(f => f(s)); return; }   // danach: Angriffe (AI_SCRIPT), dann Zugende
@@ -243,6 +247,7 @@ function dgPlayFlipped(s, c, then) {
     L(s, tr`🃏 Flip: ${c.name}`, 'log-turn', p.id);
     if (s.raid.flipTurn !== s.turn) { s.raid.flipTurn = s.turn; s.raid.firstFlip = c.uid; }   // "the first Dungeon card flipped this turn" (Fairbanks, Scarlet Monastery)
     fxEvent(s, { t: 'raidEvent', id: c.id, uid: c.uid });
+    DG_FLIPPED.forEach(f => f(s, c));
     s.chainPrep = { kind: 'card', pl: p.id, card: c, x: null, mode: null, targets: null, extra: {}, firstTarget: null, altPaid: true, dgFlip: true };
     q(s, { op: 'call', k: 'E:prepItem', a: {} });
     q(s, { op: 'call', k: 'E:dgFlipQueued', a: { uid: c.uid, then } });
@@ -251,6 +256,8 @@ EK.dgFlipQueued = (s, a) => {
     const onChain = (s.chain || []).some(it => it.card && it.card.uid === a.uid);
     if (!onChain) { s.queue.unshift(...(a.then || [])); return; }
     // Ohne Grund wäre das Fenster nach dem Auflösen weg (priorityStep) – mit Grund bleibt 'after' bis zum Schließen erhalten
+    // Fenster der Aktionsphase eines Raiders (Entrance von Archimonde): das Zugende, auf das gerade gepasst wurde, fällt weg (CR 502.2)
+    if (s.win && s.win.reason === 'action' && (a.then || []).length) { s.win.reason = 'dungeon'; s.win.after = []; }
     if (s.win) { s.win.reason = s.win.reason || 'dungeon'; s.win.after = [...(s.win.after || []), ...(a.then || [])]; }
     else s.queue.push(...(a.then || []));
 };
@@ -271,6 +278,8 @@ function dgNextAttack(s) {
             if (al.length) { const top = Math.max(...al.map(d => (CARDS[d.id] || d).hp || 0)); def = al.find(d => ((CARDS[d.id] || d).hp || 0) === top); }
         }
         if (!def && m && list.includes(m.hero)) def = m.hero;
+        // "must attack if able" (Curse of Frenzy, Vorn), MARKED-Held aber kein erlaubtes Ziel: ein erlaubtes, zuerst aus seiner Party (CR 600.2)
+        if (!def && mustAttack(s, p.id).some(x => x.uid === c.uid)) def = (m && list.find(d => ctrlOf(s, d) === m.id)) || list[0] || null;
         if (!def) continue;
         return { type: 'ATTACK', attackerUid: c.uid, defenderUid: def.uid, actorId: p.id, desc: `${c.name} → ${def.name}` };
     }

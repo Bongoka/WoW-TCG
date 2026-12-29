@@ -314,7 +314,7 @@ FX_GRANT.archLock23 = { label: tr('Ziel-Ally kann nicht angreifen oder schützen
 FX[22025] = shroud23(['archDraw23', 'archFire23', 'archLock23']);
 FX_GRANT.hpLess23 = { label: tr('Nächste Karte (2) billiger'), act: true, resolve: (s, it) => addPE(s, it.pl, { k: 'nextCardLess', v: 2 }) };
 FX_GRANT.hpHeal23 = { label: tr('Jeden eigenen Charakter um 3 heilen'), act: true, resolve: (s, it) => { const h = heroOf(s, it.pl); friendPids(s, it.pl).forEach(i => ownChars20(s, i).forEach(c => heal(s, h.uid, c.uid, 3))); } };
-FX_GRANT.hpMill23 = { label: tr('Oberste fünf Karten eines Spielers entfernen'), act: true, modes: playerModes(-3, 3), resolve: (s, it) => { const p = me(s, it.mode); const n = Math.min(5, p.deck.length); for (let i = 0; i < n; i++) (p.removed = p.removed || []).push(makeCardInst(p.deck.pop(), false, p.id)); L(s, tr`${p.hero.name}: ${n} Karten oben vom Deck aus dem Spiel entfernt.`, '', it.pl); } };
+FX_GRANT.hpMill23 = { label: tr('Oberste fünf Karten eines Spielers entfernen'), act: true, modes: playerModes(-3, 3), resolve: (s, it) => { const p = me(s, it.mode); const n = Math.min(5, deckN(s, p)); for (let i = 0; i < n; i++) (p.removed = p.removed || []).push(makeCardInst(p.deck.pop(), false, p.id)); L(s, tr`${p.hero.name}: ${n} Karten oben vom Deck aus dem Spiel entfernt.`, '', it.pl); } };
 FX[22034] = shroud23(['hpLess23', 'hpHeal23', 'hpMill23']);
 FX_GRANT.nmDrain23 = { label: tr('2 Schatten an Ziel-Held, 2 heilen'), act: true, slots: tgtHero16(tr('Ziel-Held'), true), resolve: (s, it) => { const t = T(it)[0], h = heroOf(s, it.pl); if (t) heroDmg(s, it.pl, t, 2, 'Shadow'); heal(s, h.uid, h.uid, 2); } };
 FX_GRANT.nmDemon23 = { label: tr('Demon aus dem Deck suchen'), act: true, resolve: (s, it) => q(s, { op: 'call', k: 'E:search22', a: { pid: it.pl, pred: 'demon23', src: 'Shroud of the Nethermancer' } }) };
@@ -344,14 +344,14 @@ FX[22031] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, 
 FX[22032] = { slots: (s, pid) => [{ label: tr('Bis zu zwei eigene Allies'), cands: targetCands(s, pid, { ally: true, side: 'friendly' }), min: 0, max: 2, harm: false, ai: u => atkOf(s, findCharacter(s, u), {}) }],
     resolve: (s, it) => { const n = T(it).map(u => findCharacter(s, u)).filter(Boolean).reduce((a, c) => a + atkOf(s, c, {}), 0); const h = heroOf(s, it.pl); if (n > 0) heal(s, h.uid, h.uid, n); } };
 // Shadow Word: Despair: 2 Schatten an Ziel-Ally; oberste zwei Karten seines Controllers entfernen
-FX[22033] = { slots: slotAlly(tr('Ziel-Ally'), true), resolve: (s, it) => { const t = T1(s, it); if (!t) return; const pid = ctrlOf(s, t); heroDmg(s, it.pl, t.uid, 2, 'Shadow'); const p = me(s, pid); for (let i = 0; i < 2 && p.deck.length; i++) (p.removed = p.removed || []).push(makeCardInst(p.deck.pop(), false, p.id)); } };
+FX[22033] = { slots: slotAlly(tr('Ziel-Ally'), true), resolve: (s, it) => { const t = T1(s, it); if (!t) return; const pid = ctrlOf(s, t); heroDmg(s, it.pl, t.uid, 2, 'Shadow'); const p = me(s, pid); for (let i = 0; i < 2 && deckN(s, p); i++) (p.removed = p.removed || []).push(makeCardInst(p.deck.pop(), false, p.id)); } };
 // Spiritual Imbalance: Ziel-Ally -3/-3 in diesem Zug
 FX[22035] = { slots: slotAlly(tr('Ziel-Ally'), true), resolve: (s, it) => { const t = T1(s, it); if (t) { addTM(t, { k: 'atk', v: -3, turn: s.turn }); addTM(t, { k: 'hp', v: -3, turn: s.turn }); } } };
 // Assassin's Strike: 3 Nahkampf an erschöpften Ziel-Ally und 3 an den Helden seines Controllers
 FX[22036] = { slots: slotAllyF23(tr('Erschöpfter Ally'), true, c => !!c.exhausted), resolve: (s, it) => { const t = T1(s, it); if (!t) return; const pid = ctrlOf(s, t); heroDmg(s, it.pl, t.uid, 3, 'Melee'); if (me(s, pid)) heroDmg(s, it.pl, heroOf(s, pid).uid, 3, 'Melee'); } };
 // Boundless Thievery: Eternal; oberste N (eigene Ressourcen) Karten des Ziel-Gegners aufdecken, darfst einen Ally / eine Ausrüstung sofort spielen (Kosten normal), Rest unter sein Deck
 FX[22037] = fxMix(eternal22('Boundless Thievery'), { resolve: (s, it) => pickOpp22(s, it.pl, 'Boundless Thievery', '22037:opp', { pid: it.pl }),
-    k: { opp: (s, a, v) => { const o = v && me(s, v); if (!o) return; const n = Math.min(resCount22(s, a.pid), o.deck.length); if (!n) return; const ids = o.deck.splice(o.deck.length - n, n).reverse();
+    k: { opp: (s, a, v) => { const o = v && me(s, v); if (!o) return; const n = Math.min(resCount22(s, a.pid), deckN(s, o)); if (!n) return; const ids = o.deck.splice(o.deck.length - n, n).reverse();
             L(s, tr`👁 ${o.hero.name} deckt auf: ${ids.map(id => CARDS[id].name).join(', ')}`, '', a.pid); fxReveal(s, v, ids, 'Boundless Thievery');
             if (deckRevealed(s, v, ids, 'Boundless Thievery', { k: '22037:choose', a: { ...a, opp: v } })) return; FX[22037].k.choose(s, { ...a, opp: v, ids }); },   // Warp: Besitzer des Decks entscheidet
         choose: (s, b) => { const { ids, warpOut, ...a } = b, v = a.opp;

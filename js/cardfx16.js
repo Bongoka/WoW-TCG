@@ -485,7 +485,7 @@ FX[14092] = { addCost: (s, it) => { it.extra.ss16 = 0; q(s, { op: 'call', k: '14
     k: { pick: (s) => { const it = s.chainPrep; if (!it) return; const l = gyCands(s, it.pl, c => rogueAbility16(CARDS[c.id])); if (!l.length || it.extra.ss16 >= 5) { finishPrep(s); return; }
             askMany(s, it.pl, tr`Steal Steel: Schurken-Fähigkeit aus dem Friedhof entfernen (${it.extra.ss16}/5)`, 'Steal Steel', l, '14092:rm', {}, () => 1); },
         rm: (s, a, v) => { const it = s.chainPrep; if (!it) return; if (!v || v === '__done') { finishPrep(s); return; } if (gyCard(s, v)) { gyRemove(s, v); it.extra.ss16++; } q(s, { op: 'call', k: '14092:pick', a: {} }); },
-        go: (s, a, id) => { const o = foe(s, a.pid), i = o.deck.indexOf(id); if (i < 0) { shuffleInPlace(o); return; } o.deck.splice(i, 1); shuffleInPlace(o); const c = makeCardInst(id, false, o.id); c.owner = o.id; equipIntoPlay16(s, a.pid, c); } } };
+        go: (s, a, id) => { const o = foe(s, a.pid), i = o.deck.indexOf(id); if (i < 0 || deckLocked(s, o.id)) { shuffleInPlace(o); return; } o.deck.splice(i, 1); shuffleInPlace(o); const c = makeCardInst(id, false, o.id); c.owner = o.id; equipIntoPlay16(s, a.pid, c); } } };
 
 // ============================================================================
 // SCHAMANE (93–102)

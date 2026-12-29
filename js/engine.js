@@ -245,7 +245,8 @@ function kwHas(s, c, k) {
     if (KW_LOST.length && kwLostAll(s, c) && !String(k).startsWith('cant')) return false;
     if (!c) return false;
     if ((k === 'elusive' || k === 'stealth' || k === 'longRange' || k === 'untargetable') && kwLoseNow(s, c, k)) return false;   // Thulthun, Marksman Boriz (Set 6): "lose and can't have …"
-    if (isAllyLike(c) && !active(s, c) && !(c.fd && k === 'protector')) return hasTM(s, c, k) && k.startsWith('cant');   // fd: verdeckt gespielt (Abenteuermodus, Hinterhalt) – nur Beschützer wirkt
+    // Ohne Kräfte: Verbote von außen (Deep Freeze, Cyclone: "can't attack/protect") gelten weiter, die eigene Aura der Karte ist nicht aktiv
+    if (isAllyLike(c) && !active(s, c) && !(c.fd && k === 'protector')) return k.startsWith('cant') && (hasTM(s, c, k) || !!auraAny(s, 'kw', c, k) || kwGain(s, c, k));   // fd: verdeckt gespielt (Abenteuermodus, Hinterhalt) – nur Beschützer wirkt
     if (c.type !== 'Hero' && printedKw(c, k)) return true;
     if (c.hes11 && CARDS[c.hes11.id] && CARDS[c.hes11.id][k] && hesrianaOk(s, c)) return true;   // Hesriana: gedruckte Schlüsselwörter der entfernten Karte (CR 700.1)
     if (hasTM(s, c, k)) return true;
@@ -358,7 +359,8 @@ function atkOf(s, c, ctx = {}) {
         v += auraSum(s, 'atk', c, ctx);
         for (const f of STAT_MODS) v += f(s, c, 'atk', ctx) || 0;
         if (ctx.weapon) v += weaponAtk(s, ctx.weapon, ctx);
-        return Math.max(0, v);
+        v = Math.max(0, v); for (const f of HERO_ATK_MULT) v *= f(s, c, ctx) || 1;
+        return v;
     }
     // Ally
     const b = c.b ? c.b.atk || 0 : c.atk || 0;
@@ -390,6 +392,7 @@ function atkOf(s, c, ctx = {}) {
     return v;
 }
 const ATK_MULT = [];   // (s, Ally, ctx) => Faktor (2 = verdoppeln)
+const HERO_ATK_MULT = [];   // (s, Held, ctx) => Faktor, nach allen +N (Dread Force, raid_cot.js: "double his ATK this turn")
 // Mehrere Verteidiger (Uberserc, Shandris Feathermoon, High Warlord Gorebelly: "can attack two / any number of opposing heroes and/or
 // allies at the same time. (This ally deals combat damage to each defender, and each defender deals combat damage back to this ally.)"):
 // b.defs = [{ id, def, orig, dpid, … }] nur bei solchen Kämpfen; b.def & Co. zeigen auf den gerade behandelten Verteidiger (Fokus b.fi).
@@ -794,9 +797,18 @@ function eliminate(s, pid, why) {
     const p = getPlayer(s, pid); if (!p || p.out || s.gameOver) return;
     if (ELIM_HOOK.some(f => f(s, pid))) return;
     L(s, tr`☠ ${why || ''} ${p.hero.name} scheidet aus!`, "log-hit", pid);
-    for (const q of allPl(s)) for (const o of [...q.ongoing]) if (o.owner === pid || ctrlOf(s, o) === pid) { q.ongoing.splice(q.ongoing.indexOf(o), 1); }
-    for (const q of allPl(s)) for (const c of [...q.allies]) if (c.owner === pid && q.id !== pid) q.allies.splice(q.allies.indexOf(c), 1);
-    const gone = new Set([p.hero, ...p.allies, ...p.hero.weapons, ...p.hero.armors].map(c => c.uid));   // Karten, die mit dem Spieler das Spiel verlassen
+    // Fremde Fähigkeiten, Ausrüstung und Ressourcen unter seiner Kontrolle fallen zurück, bevor er das Spiel verlässt (CR 401.3b; Allies unten)
+    const back = c => { const b = c.owner && c.owner !== pid && (c.ctl0 || c.owner) !== pid && getPlayer(s, c.ctl0 || c.owner); return b && !b.out ? b : null; };
+    for (const o of [...p.ongoing]) { const b = back(o); if (b) takeAbility(s, o, b.id); }
+    for (const k of ['weapons', 'armors']) for (const c of [...p.hero[k]]) { const b = back(c); if (b && !c.allyItem9) { p.hero[k].splice(p.hero[k].indexOf(c), 1); b.hero[k].push(c); L(s, tr`🔀 ${c.name}`, '', b.id); } }
+    for (const r of [...p.resources]) { const b = r.plunderFrom && r.plunderFrom !== pid && getPlayer(s, r.plunderFrom); if (b && !b.out) { p.resources.splice(p.resources.indexOf(r), 1); delete r.plunderFrom; delete r.plunderBy; b.resources.push(r); } }
+    for (const q of allPl(s)) for (const o of [...q.ongoing]) if (o.owner === pid || ctrlOf(s, o) === pid) { q.ongoing.splice(q.ongoing.indexOf(o), 1); if (!o.isToken) (getPlayer(s, o.owner) || p).removed.push(o); }
+    // Fremde Allies unter seiner Kontrolle fallen an den Spieler zurück, bei dem sie ins Spiel kamen; gibt es den nicht (mehr), werden sie entfernt (CR 102.2, 401.3b)
+    for (const c of p.allies.filter(c => c.owner && c.owner !== pid)) { const b = c.ctl0 && c.ctl0 !== pid && getPlayer(s, c.ctl0); if (b && !b.out) changeControl(s, c, b.id); }
+    const away = [];                                                                       // seine Karten unter fremder Kontrolle
+    for (const q of allPl(s)) if (q.id !== pid) for (const l of [q.allies, q.hero.weapons, q.hero.armors]) for (const c of [...l]) if (c.owner === pid) { l.splice(l.indexOf(c), 1); away.push(c); }
+    p.removed.push(...away.filter(c => !c.isToken));
+    const gone = new Set([p.hero, ...away, ...p.allies, ...p.hero.weapons, ...p.hero.armors].map(c => c.uid));   // Karten, die mit dem Spieler das Spiel verlassen
     p.removed.push(...p.allies, ...p.hero.weapons, ...p.hero.armors, ...p.hand, ...p.graveyard, ...p.deck, ...p.resources.map(r => r.card).filter(Boolean));
     p.allies = []; p.hero.weapons = []; p.hero.armors = []; p.hand = []; p.graveyard = []; p.deck = []; p.resources = []; p.ongoing = [];
     p.out = true;
@@ -884,7 +896,7 @@ function gyReplaced(s, c, ownerPid, ctrlPid, fromPlay) {
 function resetInst(c) {
     if (c.agmRest) agmRestore(c);                                                           // Arena Grand Melee: vorübergehend geänderte Werte (Name, Rasse, Art) zurück
     c.damage = 0; c.exhausted = false; c.tm = []; c.counters = {}; delete c.attachedTo; delete c.joinedTurn; delete c.lastHitBy; delete c.wearer;
-    delete c.isTotemInPlay;
+    delete c.isTotemInPlay; delete c.ctl0;
     if (c.origCls) { if (c.origCls.c === undefined) delete c.allyClass; else c.allyClass = c.origCls.c; c.allyTypes = c.origCls.t; delete c.origCls; }   // Mantle of Master Cho (Set Tomb): Klasse nur "this turn"
     if (c.b) { c.atk = c.b.atk; c.hp = c.b.hp; c.def = c.b.def; }
     if (c.fdTurn !== undefined) delete c.fdTurn;
@@ -917,7 +929,8 @@ INDESTR.push((s, c) => c.type === 'Hero' && allPl(s).some(p => p.hero === c && a
 function isIndestructible(s, c) { return hasTM(s, c, 'indestructible') || !!auraAny(s, 'kw', c, 'indestructible') || (INDESTR.length > 0 && INDESTR.some(f => f(s, c))); }
 // Will of the Forsaken / Invincible-artige Effekte (FX.aura.kw 'cantLeave')
 // Invincible als "this turn"-Modifikator oder als Dauereffekt (Mindbender Ghur'sha, Set Throne: auraAny kw 'invincible')
-function isInvincible(s, c) { return hasTM(s, c, 'invincible') || (isAllyLike(c) || c.type === 'Hero' ? !!auraAny(s, 'kw', c, 'invincible') : false); }
+function isInvincible(s, c) { return hasTM(s, c, 'invincible') || (!!(CARDS[c.id] || {}).invincible && active(s, c)) ||   // gedruckt: Ashbringer (raid_ice.js)
+     (isAllyLike(c) || c.type === 'Hero' ? !!auraAny(s, 'kw', c, 'invincible') : false); }
 function cantLeavePlay(s, c) { return isInvincible(s, c) || hasTM(s, c, 'rlNoLeave') || !!auraAny(s, 'kw', c, 'cantLeave'); }   // Invincible (CR Glossar): "can't leave play, be targeted, or be dealt damage"
 function bounce(s, c) { L(s, tr`↩ ${c.name}`, '', pidOf(s, c)); return leavePlay(s, c, 'hand', { destroyed: false }); }
 
@@ -940,6 +953,7 @@ function changeControl(s, c, toPid) {
     const from = getPlayer(s, l.pid), to = getPlayer(s, toPid);
     from.allies.splice(from.allies.indexOf(c), 1);
     to.allies.push(c);
+    if (!c.ctl0) c.ctl0 = l.pid;   // unter wessen Kontrolle die Karte ins Spiel kam (CR 401.3b, eliminate)
     c.joinedTurn = s.turn;   // muss seit Beginn des eigenen Zuges in der Party sein
     L(s, tr`🔀 ${c.name}`, '', to.id);
     if (isFoePid(s, l.pid, toPid)) msAdd(s, toPid, 'steal');
@@ -1145,7 +1159,7 @@ function trigBestOrder(s, pid, mine) {
 function trigAsksPlayer(s, pid, mine, apply) {
     const names = new Set(mine.map(t => t.srcName)), ids = new Set(mine.map(t => String(t.srcId)));
     try {
-        const c = cloneState(s); c.humans = (s.humans || []).slice();                // Kopie: Menschen bleiben Menschen (sonst entscheidet die KI sofort mit)
+        const c = cloneState(s); c.humans = (s.humans || []).slice(); c.trigProbe = true;   // Kopie: Menschen bleiben Menschen (sonst entscheidet die KI sofort mit); Fenster passen gleich (priorityStep)
         apply(c, mine[0]);
         for (let n = 0; n < 300; n++) {
             process(c); const d = c.pending; if (!d) break;
@@ -1390,8 +1404,10 @@ const HERO_DESTROY_SAVE = [];   // (s, p) => true: Ersatzeffekt auch für "destr
 const ALLY_SAVE = [];   // (s, Verbündeter) => true: tödlicher Schaden wurde ersetzt (Abenteuermodus: getragener Crystalline Brimstone Ring)
 const HERO_SAVE = [];   // (s, p) => true: "If your hero would be destroyed, … instead" hat ersetzt (Zustand geändert)
 const FATAL_ASK = [], FATAL_DEST = [];   // Ersatzeffekte für "would be destroyed by fatal damage" (Amaxi the Cruel): ASK fragt vorher (true = Frage gestellt), DEST liefert 'removed'
+const SB_RULES = [];   // (s) => true: Regel eines Modus hat den Zustand geändert (Dungeon: keine Handkarten)
 function stateBased(s) {
     let changed = false;
+    for (const f of SB_RULES) if (f(s)) return true;
     // Regeln, die eine Endlosschleife verursacht haben, ruhen bis Zugende (unstickLoop); s._sbRule nennt die Regel, die zuletzt gegriffen hat
     const off = s.unstick && s.unstick.turn === s.turn ? s.unstick.sb : null, on = r => !off || !(off[r] || off['*']);
     if (on('fatal')) for (const p of allPl(s)) {
@@ -1565,6 +1581,8 @@ function priorityStep(s) {
         closeWindow(s); return true;
     }
     const pid = w.prio;
+    // Probe von trigAsksPlayer: dort passt jeder in jedem Fenster – die Antworten vorher auszurechnen, kostete im Raid viele Sekunden
+    if (s.trigProbe) { passPriority(s); return true; }
     // Puzzle (puzzles.js): der Gegner antwortet nach Skript statt mit der KI
     if (s.puzzle && pid === 2 && !isHuman(s, pid) && typeof puzRespond === 'function') { const pa = puzRespond(s, pid); return respondDecide(s, pid, pa ? [{ a: pa }] : [], false); }
     if (!s.look && pkgPassed(s, pid) && !(isHuman(s, pid) && stopAllOf(s, pid))) { passPriority(s); return true; }
@@ -2252,7 +2270,7 @@ const COST_MODS = [];   // (s, pid, card) => Änderung der Spielkosten (ohne Kar
 function getPlayCost(s, p, card, x = 0, targets = null) {
     if (!card) return 0;
     let cost = (card.cost || 0) + (card.xCost ? (x || 0) : 0);
-    if (card.type === 'Quest' || card.type === 'Location' || card.type === 'Hero') return 0;
+    if (isQuestish(card) || card.type === 'Location' || card.type === 'Hero') return 0;
     // Erst Erhöhungen, dann Senkungen in beliebiger Reihenfolge (CR 707.1e): die "to a minimum of (1)"-Senkungen
     // kommen zuerst – ihre Grenze gilt nur für sie selbst, danach dürfen die übrigen bis 0 senken
     let less = 0;
@@ -2483,7 +2501,7 @@ function targetsPossible(s, pid, f, card, x, mode) {
 function canPlayCard(s, pid, card, opts = {}) { return withPayFor(card, () => canPlayCard0(s, pid, card, opts)); }
 function canPlayCard0(s, pid, card, opts = {}) {
     const p = getPlayer(s, pid);
-    if (!card || card.type === 'Quest' || card.type === 'Location' || card.type === 'Hero' || card.type === 'Arena') return tr('Diese Karte kann nicht gespielt werden');
+    if (!card || isQuestish(card) || card.type === 'Location' || card.type === 'Hero' || card.type === 'Arena') return tr('Diese Karte kann nicht gespielt werden');
     // Klassen-/Fraktionssymbole, "[Trait] Hero Required" und Talente sind reine Deckbau-Regeln (CR 100.2a–c): eine Karte, die man
     // im Spiel auf die Hand bekommt, darf man ausspielen (CR 409.1 kennt keine solche Bedingung)
     if (cantPlayCards(s, pid)) return tr('Du kannst in diesem Zug keine Karten spielen (Fang of the Crystal Spider)');
@@ -2576,7 +2594,7 @@ function validateAction(s, a, pid) {
             if (a.fromDeckTop) return gladMaulOk(s, pid) && !a.faceUp ? null : tr('Die oberste Deckkarte kannst du nicht als Ressource legen');   // Gladiator's Maul (Set honor)
             const c = p.hand[a.handIdx]; if (!c) return tr('Karte nicht auf der Hand');
             if (c.noResource) return tr('Diese Karte kann nicht als Ressource gelegt werden');   // Roguelike-Flüche
-            if (a.faceUp && c.type !== 'Quest' && c.type !== 'Location') return tr('Nur Quests und Locations werden offen gelegt');   // CR 412.1b
+            if (a.faceUp && !isQuestish(c) && c.type !== 'Location') return tr('Nur Quests und Locations werden offen gelegt');   // CR 412.1b
             if (a.faceUp && c.type === 'Quest' && questFaceUpBlocked(s, pid)) return tr('Gegner verbietet offene Quests');          // Kam'pah (Set illidan)
             if (!a.faceUp && auraAny(s, 'noFaceDownRes', pid)) return tr('Ressourcen dürfen nicht verdeckt gelegt werden');   // Bangle of Endless Blessings (Set honor)
             { const e = resSwap(s, pid, c, !!a.faceUp); if (typeof e === 'string') return e; }
@@ -2586,7 +2604,7 @@ function validateAction(s, a, pid) {
         case 'COMPLETE_QUEST': {
             if (a.qpid && a.qpid !== pid && !oppQuestOk(s, pid, a.qpid)) return tr('Gegnerische Quests kannst du nicht abschließen');
             const r = questResOf(s, p, a);
-            if (!r || !r.faceUp || r.card.type !== 'Quest') return tr('Keine offene Quest');
+            if (!r || !r.faceUp || !isQuestish(r.card) || (r.card.resEvent && a.qpid && a.qpid !== pid)) return tr('Keine offene Quest');
             if (!canActInstant(s, pid)) return tr('Gerade keine Priorität');
             const e = checkQuestCondition(s, p, r); if (e) return e;
             return null;
@@ -2719,9 +2737,9 @@ function canPlayFromRes(s, pid, card) { return RES_PLAY.length > 0 && RES_PLAY.s
 // Spielbare Karten aus diesen Zonen: [{ c: Karte, key: gyUid, free }]
 function zonePlayables(s, pid) {
     const out = []; if (!DECKTOP_PLAY.length && !RES_PLAY.length && !OPP_HAND_PLAY.length) return out;
-    for (const o of allPl(s)) if (canPlayFromOppHand(s, pid, o.id)) for (const c of o.hand) if (c.type !== 'Quest' && c.type !== 'Location' && c.type !== 'Hero') out.push({ c, key: c.uid, free: false });
+    for (const o of allPl(s)) if (canPlayFromOppHand(s, pid, o.id)) for (const c of o.hand) if (!isQuestish(c) && c.type !== 'Location' && c.type !== 'Hero') out.push({ c, key: c.uid, free: false });
     for (const o of allPl(s)) { const r = deckTopPlay(s, pid, o.id); if (r) out.push({ c: makeCardInst(o.deck[o.deck.length - 1], false, o.deckOwner || o.id), key: 'deck:' + o.id, free: !!r.free }); }
-    for (const r of getPlayer(s, pid).resources) { const c = r.card; if (c && c.type !== 'Quest' && c.type !== 'Location' && c.type !== 'Hero' && canPlayFromRes(s, pid, c)) out.push({ c, key: c.uid, free: false }); }
+    for (const r of getPlayer(s, pid).resources) { const c = r.card; if (c && !isQuestish(c) && c.type !== 'Location' && c.type !== 'Hero' && canPlayFromRes(s, pid, c)) out.push({ c, key: c.uid, free: false }); }
     return out;
 }
 function canPlayFromRemoved(s, pid, card, ownerPid) { return pes(s, pid, 'rfgPlayUid').some(m => m.uid === card.uid) || !!auraAny(s, 'playFromRemoved', pid, card, ownerPid); }
@@ -2741,7 +2759,7 @@ function canPlayFromGy(s, pid, card, ownerPid) {
 function canPlayImmediately(s, pid, card, o = {}) { return withPayFor(card, () => canPlayImmediately0(s, pid, card, o)); }
 function canPlayImmediately0(s, pid, card, o = {}) {
     const p = getPlayer(s, pid);
-    if (!card || card.type === 'Quest' || card.type === 'Location' || card.type === 'Hero') return tr('Diese Karte kann nicht gespielt werden');
+    if (!card || isQuestish(card) || card.type === 'Location' || card.type === 'Hero') return tr('Diese Karte kann nicht gespielt werden');
     const foreign = !!card.owner && card.owner !== pid;                                     // CR 100.2: Trait-Einschränkungen gelten nur für den Deckbau
     if (!foreign && !cardMatchesPlayer(card, p)) return tr`Karte passt nicht zu ${p.hero.name}`;
     if (cantPlayCards(s, pid)) return tr('Du kannst in diesem Zug keine Karten spielen (Fang of the Crystal Spider)');
@@ -3018,7 +3036,7 @@ function resolveTopNow(s) {
     if (s.adv) s.resLink = { id: it.kind === 'card' ? it.card.id : it.srcId || 0, tg: (it.targets || []).flat() };   // Abenteuermodus: Quelle und gewählte Ziele der auflösenden Wirkung (advAreaHit)
     if (s.real) { s.resolvingId = it.kind === 'card' ? it.card.id : it.srcId || 0; s.resolvingName = it.kind === 'card' ? it.card.name : it.srcName || (CARDS[it.srcId] || {}).name || null; }   // Anzeige: Urheber einer Unterbrechung (noteIntr)
     s.lastCard = it.kind === 'card' ? it.card.uid : null;   // für die Wert-Statistik (Siegbildschirm)
-    if (it.kind === 'card') msPlayed(s, it); else if (it.kind === 'reward') msAdd(s, it.pl, 'quests');
+    if (it.kind === 'card') msPlayed(s, it); else if (it.kind === 'reward' && !it.event) msAdd(s, it.pl, 'quests');
     if (it.kind === 'resource') {
         // "This quest enters play exhausted" (Lazy Peons) – Set 2/3
         p.resources.push({ card: it.res, faceUp: it.faceUp, exhausted: !!(it.exh || (it.faceUp && FX[it.res.id] && FX[it.res.id].resExhausted)) });   // exh: zusätzliche Ressource "exhausted" (CR 412.1c)
@@ -3126,6 +3144,7 @@ function resolveCard(s, it) {
     }
     if (c.type === 'Master Hero') { becomeHero(s, p, c); return; }                         // Master Hero (CR 301.4a): ersetzt den Helden, ohne Kette
     if (c.type === 'Weapon' || c.type === 'Armor' || c.type === 'Item') equipEnterCounters(c);   // Edge of Oblivion, Breastplate of Undeath
+    if (c.owner && c.owner !== p.id) c.ctl0 = p.id;                                        // unter fremder Kontrolle ins Spiel gekommen (CR 401.3b, eliminate)
     if (c.type === 'Weapon') { p.hero.weapons.push(c); c.exhausted = !!f.entersExhausted; if (f.entered) f.entered(s, c, p.id, it); evt(s, 'entersPlay', { uid: c.uid, pid: p.id }); if (f.enter) asTrigger(s, c, p.id, () => f.enter(s, c, p.id, it)); return; }
     if (c.type === 'Armor' || c.type === 'Item') { p.hero.armors.push(c); c.joinedTurn = s.turn; c.exhausted = !!f.entersExhausted; if (f.entered) f.entered(s, c, p.id, it); evt(s, 'entersPlay', { uid: c.uid, pid: p.id }); if (f.enter) asTrigger(s, c, p.id, () => f.enter(s, c, p.id, it)); return; }
     // Fähigkeit
@@ -3160,6 +3179,7 @@ EK.placeAbility = (s, a) => {
             if (!host || !hl || !isInPlayZone(hl.zone)) { L(s, tr`${c.name}: Ziel nicht mehr im Spiel.`); leaveChain(s, it, 'graveyard'); return; }
             c.attachedTo = host.uid; c.attachTs = s.attachSeq = (s.attachSeq || 0) + 1;   // Zeitstempel des Anhängens (CR 718.2b)
         }
+        if (c.owner && c.owner !== p.id) c.ctl0 = p.id;
         p.ongoing.push(c);
         
         const f = fx(c);
@@ -3662,8 +3682,8 @@ function wornHits(s, d, t, src, sp) {
     if (wornN(s, src, 339) > 0) trig(s, src.type === 'Hero' ? { k: 'healHero', a: { pid: sp.id, amt: d.amt } } : { k: 'healSelf', a: { uid: src.uid, amt: d.amt } });   // Wraith Scythe
     for (const wu of (d.weapons && d.weapons.length ? d.weapons : d.weapon ? [d.weapon] : [])) {   // Dual Wield: jede beteiligte Waffe
         const w = findCharacter(s, wu); if (!w) continue;
-        if (w.id === 316 && t.type === 'Hero') trig(s, { k: 'discard', a: { pid: d.tpid, n: 1 } });          // Brain Hacker
-        if (w.id === 317 && t.type === 'Hero') trig(s, { k: 'destroyOwnResource', a: { pid: d.tpid } });   // Cruel Hand of Timmy
+        if (w.id === 316 && t.type === 'Hero') trig(s, { k: 'discard', a: { pid: d.tpid, n: 1, by: sp.id } });   // Brain Hacker (by: Raid Rules R101.3b / Rampant Destruction)
+        if (w.id === 317 && t.type === 'Hero') trig(s, { k: 'destroyOwnResource', a: { pid: d.tpid, by: sp.id } });   // Cruel Hand of Timmy
         if (w.id === 334 && t.type === 'Hero') trig(s, { k: 'shatterer', a: { pid: d.tpid } });            // The Shatterer
         if (w.id === 318) { w.counters = w.counters || {}; w.counters.strength = (w.counters.strength || 0) + 1; } // Destiny
         if (w.id === 321) trig(s, { k: 'aoeFire', a: { srcUid: src.uid, pid: sp.id, amt: 1 } });           // Flame Wrath
@@ -3745,7 +3765,7 @@ const DISCARD_BLOCK = [];   // (s, pid) => true: Spieler kann keine Karten abwer
 EK.discard = (s, a) => {
     if (DISCARD_SWAP.some(f => f(s, a))) return;                                           // Dungeon: statt abzuwerfen die obersten Karten auf den Friedhof
     const p = getPlayer(s, a.pid);
-    for (let i = 0; i < a.n; i++) q(s, { op: 'call', k: 'E:discardOne', a: { pid: a.pid, src: a.src } });
+    for (let i = 0; i < a.n; i++) q(s, { op: 'call', k: 'E:discardOne', a: { pid: a.pid, src: a.src, by: a.by } });
 };
 EK.discardOne = (s, a) => {
     const p = getPlayer(s, a.pid); if (!p.hand.length || auraAny(s, 'noDiscard', a.pid) || DISCARD_BLOCK.some(f => f(s, a.pid))) return;   // Magistrix Fyalenn (Set 6); Raid: Ragnaros (untergetaucht)
@@ -3753,9 +3773,9 @@ EK.discardOne = (s, a) => {
     const by = a.by || s._logPid; if (a.src !== 'Handlimit' && by && by !== a.pid && auraAny(s, 'randomDiscard', by)) { EK.discardDo(s, {}, p.hand[Math.floor(Math.random() * p.hand.length)].uid); return; }
     // Roguelike-Flüche: beim Abwerfen auf die maximale Handgröße (CR 415.4b) nicht wählbar
     const pool = a.src === 'Handlimit' ? p.hand.filter(c => !c.noHandDiscard) : p.hand; if (!pool.length) return;
-    ask(s, { pid: p.id, prompt: tr`${a.src ? a.src + ': ' : ''}Wirf eine Karte ab`, src: a.src || 'Abwerfen', opts: pool.map(c => ({ label: c.name, v: c.uid, ai: -cardHandValue(s, p, c) })), k: 'E:discardDo', a: {} });
+    ask(s, { pid: p.id, prompt: tr`${a.src ? a.src + ': ' : ''}Wirf eine Karte ab`, src: a.src || 'Abwerfen', opts: pool.map(c => ({ label: c.name, v: c.uid, ai: -cardHandValue(s, p, c) })), k: 'E:discardDo', a: { by: a.by } });
 };
-EK.discardDo = (s, a, uid) => { const l = locate(s, uid); if (!l || l.zone !== 'hand' || auraAny(s, 'noDiscard', l.pid)) return; const p = getPlayer(s, l.pid); p.hand.splice(p.hand.indexOf(l.c), 1); p.graveyard.push(l.c); L(s, tr`🗑 ${l.c.name} abgeworfen`, '', p.id); evt(s, 'discarded', { pid: p.id, uid }); evt(s, 'cardDiscarded', { pid: p.id, uid, id: l.c.id }); evt(s, 'handLeft', { pid: p.id, uid }); };
+EK.discardDo = (s, a, uid) => { const l = locate(s, uid); if (!l || l.zone !== 'hand' || auraAny(s, 'noDiscard', l.pid)) return; const p = getPlayer(s, l.pid); p.hand.splice(p.hand.indexOf(l.c), 1); p.graveyard.push(l.c); L(s, tr`🗑 ${l.c.name} abgeworfen`, '', p.id); evt(s, 'discarded', { pid: p.id, uid, by: a && a.by }); evt(s, 'cardDiscarded', { pid: p.id, uid, id: l.c.id }); evt(s, 'handLeft', { pid: p.id, uid }); };
 // Ganze Hand abwerfen (Darkness, Retainer Athan, Babagahnoosh …): jede Karte einzeln mit denselben Ereignissen wie
 // E:discardDo – sonst lösen "When … discards a card" (Orlund u. a.) nicht aus. Ergebnis: Anzahl der abgeworfenen Karten.
 function discardHand(s, p) {
@@ -3767,9 +3787,12 @@ function discardHand(s, p) {
 }
 EK.destroyOwnResource = (s, a) => {
     const p = getPlayer(s, a.pid); if (!p.resources.length) return;
-    ask(s, { pid: p.id, prompt: tr('Zerstöre eine eigene Ressource'), src: tr('The Cruel Hand of Timmy'), opts: p.resources.map((r, i) => ({ label: r.faceUp ? r.card.name + ' (Quest)' : tr`Verdeckte Ressource ${i + 1}${r.exhausted ? tr(tr(tr(tr(' (erschöpft)')))) : ''}`, v: r.card.uid, ai: r.exhausted ? 1 : 0 })), k: 'E:destroyResDo', a: {} });
+    const keep = s.resolvingPl; if (a.by) s.resolvingPl = a.by; const prot = RES_PROTECT.some(f => f(s, p.id)); s.resolvingPl = keep;
+    if (prot) return;                                                                      // Raid Rules R101.3b: Boss-Ressourcenreihe geschützt
+    ask(s, { pid: p.id, prompt: tr('Zerstöre eine eigene Ressource'), src: tr('The Cruel Hand of Timmy'), opts: p.resources.map((r, i) => ({ label: r.faceUp ? r.card.name + ' (Quest)' : tr`Verdeckte Ressource ${i + 1}${r.exhausted ? tr(tr(tr(tr(' (erschöpft)')))) : ''}`, v: r.card.uid, ai: r.exhausted ? 1 : 0 })), k: 'E:destroyResDo', a: { by: a.by } });
 };
-EK.destroyResDo = (s, a, uid) => destroyResource(s, uid);
+// a.by: Spieler, dessen Wirkung die Zerstörung verlangt (Waffen-Auslöser laufen ohne Kette, s.resolvingPl ist dann nicht gesetzt) – Raid Rules R101.3b
+EK.destroyResDo = (s, a, uid) => { const keep = s.resolvingPl; if (a && a.by) s.resolvingPl = a.by; try { return destroyResource(s, uid); } finally { s.resolvingPl = keep; } };
 // "Each player destroys a resource/an ally he controls" (CR 802.1): erst wählt der Zugspieler, dann der nächste;
 // danach wird alles gleichzeitig zerstört
 function eachPlayerDestroys(s, kind, src) {
@@ -3915,7 +3938,7 @@ function abilityIntoPlay(s, c, pid, o = {}) {
     if (c.attach) { const h = locate(s, o.host); if (!h || !(isInPlayZone(h.zone) || h.zone === 'resource')) { L(s, tr`${c.name}: Keine passende Karte zum Anhängen – kommt in den Friedhof.`, '', pid); toGy(); return; }
         c.attachedTo = o.host; c.attachTs = s.attachSeq = (s.attachSeq || 0) + 1; }   // Zeitstempel des Anhängens (CR 718.2b)
     const p = getPlayer(s, pid), f = fx(c);
-    c.joinedTurn = s.turn; c.exhausted = false; p.ongoing.push(c);
+    c.joinedTurn = s.turn; c.exhausted = false; if (c.owner && c.owner !== p.id) c.ctl0 = p.id; p.ongoing.push(c);
     L(s, c.attachedTo ? tr`✨ ${c.name} wird an ${nameOf(s, c.attachedTo)} angehängt.` : tr`✨ ${c.name}`, '', pid);
     if (f.enterCounters) c.counters = { ...(c.counters || {}), ...f.enterCounters };   // "This ability enters play with N … counters"
     if (f.entered) f.entered(s, c, pid, null);
@@ -3987,11 +4010,15 @@ EK.fkPick = (s, a, id) => { const p = getPlayer(s, a.pid); const i = p.fk.indexO
 
 // ---------------------------------------------------------------- Quests
 // Abschlusskosten einer Quest (Travel Form: "You pay (1) less to complete your next quest this turn")
+// Lich King Events (Icecrown Citadel, raid_ice.js): eigener Kartentyp "Event" mit resEvent – werden wie eine Quest offen gelegt, bezahlt und umgedreht,
+// sind aber keine Quests: Karten, die "quest" sagen (abschließen, billiger, verbieten, zerstören, zählen), betreffen sie nicht. isQuestish = Quest oder so ein Event
+function isQuestish(c) { return !!c && (c.type === 'Quest' || !!c.resEvent); }
 const QUEST_COST_MODS = [];   // (s, Spieler, Quest) => Senkung der Abschlusskosten ohne Minimum
 function questCostOf(s, p, card) {
     // CR 707.1e: Aufschläge, dann Senkungen in beliebiger Reihenfolge; ein Minimum ("to a minimum of (1)") gilt nur für seine eigene Senkung –
     // daher die Senkung mit Minimum zuerst (für den Spieler günstigste Reihenfolge), danach alle übrigen ohne Minimum.
     // Vorher galt das Minimum von Aspect of the Cheetah für alle Dauer-Senkungen: Mounts (Swift Raptor …) machten eine (1)-Quest nicht kostenlos.
+    if (card.resEvent) return card.questCost || 0;                                         // Event: "complete quests"-Rabatte und -Aufschläge gelten nicht
     let c = card.questCost || 0, red = 0;
     const mod = v => { v = v || 0; if (v > 0) red += v; else c -= v; };                     // positiv = Senkung, negativ = Aufschlag
     { const f = FX[card.id]; if (f && f.questSelfLess) mod(f.questSelfLess(s, p.id)); }   // Corruption of Earth and Seed (Set drums)
@@ -4013,6 +4040,7 @@ const QUEST_ALT = [];   // { can(s, p, Quest), label, pay(s, p) }: statt der Res
 function checkQuestCondition(s, p, r) {
     const id = r.card.id; const o = getOpponent(s, p.id);
     const f = FX[id] || {};
+    if (r.card.resEvent) { const e = f.questCond && f.questCond(s, p.id, r); if (e) return e; return !payOk(p, r.card.questCost || 0) ? tr('Diese Kosten können gerade nicht bezahlt werden') : getReadyRes(p) < (r.card.questCost || 0) ? tr`Braucht (${r.card.questCost || 0})` : null; }
     if (blockedQuests(s, p.id)) return tr('Du kannst keine Quests abschließen');
     if (f.questCond) { const e = f.questCond(s, p.id, r); if (e) return e; }
     if (r.faceUp && p.resources.includes(r) && QUEST_TAX.some(g => g(s, p.id)) && !p.resources.some(x => x !== r && x.faceUp && x.card.type === 'Quest')) return tr('Fel Geyser: Du musst eine weitere Quest verdeckt umdrehen');
@@ -4080,12 +4108,22 @@ EK.questAlt = (s, a, v) => { const qp = s.questPrep; if (!qp) return; const p = 
 // Fel Geyser (Set Black Temple Raid): "Opposing quests have 'As an additional cost to complete, turn another quest you control face down.'" – (s, pid) => true
 const QUEST_TAX = [];
 EK.questTax = (s, a, v) => { const l = locate(s, v); if (!l || l.zone !== 'resource' || !l.res.faceUp) { s.questPrep = null; return; } l.res.faceUp = false; L(s, tr`${l.c.name} wird verdeckt umgedreht (Fel Geyser).`, '', l.pid); evt(s, 'resTurnedDown', { pid: l.pid, uid: v }); EK.questPay(s, {}); };
+// Event auslösen ("Pay (N) to initiate this event"): bezahlen, verdeckt umdrehen, Wirkung auf die Kette – ohne 'questDone'
+function eventPay(s, p, r) {
+    if (!payRes(p, r.card.questCost || 0)) { L(s, tr('Nicht genug Ressourcen'), 'log-hit'); return; }
+    r.faceUp = false; evt(s, 'resTurnedDown', { pid: p.id, uid: r.card.uid });
+    L(s, tr`📜 Event ausgelöst: ${r.card.name}`, 'log-heal', p.id);
+    s.chain.push({ kind: 'reward', id: newUid('rw_'), pl: p.id, src: r.card.uid, srcId: r.card.id, srcName: r.card.name, label: tr('Event'), event: true });
+    s.win = linkWindow(s, p.id, s.win);
+    flushBatch(s);
+}
 EK.questPay = (s) => {
     const qp = s.questPrep; s.questPrep = null; if (!qp) return;
     const p = getPlayer(s, qp.pid);
     const qo = qp.owner ? getPlayer(s, qp.owner) : p;                                     // Toshe: Quest in gegnerischer Ressourcenreihe
     const r = qo.resources.find(x => x.card.uid === qp.uid) || (qp.zone ? { card: (p.removed || []).find(x => x.uid === qp.uid), faceUp: true, zone: qp.zone } : null);
     if (!r || !r.card) return;
+    if (r.card.resEvent) { eventPay(s, p, r); return; }
     if (!qp.taxed && !qp.zone && QUEST_TAX.some(g => g(s, p.id))) {
         const l = p.resources.filter(x => x !== r && x.faceUp && x.card.type === 'Quest'); if (!l.length) { L(s, tr('Fel Geyser: keine weitere offene Quest'), 'log-hit', p.id); return; }
         s.questPrep = { ...qp, taxed: true };
@@ -4126,8 +4164,10 @@ function canAttackNow(s, c, p) {
     if (kwHas(s, c, 'cantAttack')) return false;                                          // Set 2/3: Dauereffekte (Deep Freeze, Cyclone …)
     if (CANT_ATTACK.some(f => f(s, c))) return false;                                       // Set honor
     if (c.type === 'Ally' || c.allyItem9) {                                              // Arcanite Dragonling (Set drums): als Ally auch "seit Zugbeginn unter Kontrolle" (CR 601.2a)
-        if (!active(s, c) && !(c.noText & 2) && !c.fd) return false;                     // Polymorph (The Perfect Ally nimmt nur die Kräfte); verdeckt gespielt (Hinterhalt): darf angreifen
-        if (c.cantAttack) return false;                                                   // Guardian Steelhorn
+        // Kräfte verloren (Gladiator's Regalia, Hexamorph, Arcane Torrent …) verbietet das Angreifen nicht – nur, wenn der Text es ausdrücklich sagt
+        // ("can't attack or protect, loses and can't have powers": Polymorph & Co. = polymorphed, sonst TM/Aura cantAttack oben)
+        if (polymorphed(s, c)) return false;
+        if (c.cantAttack && active(s, c)) return false;                                                   // Guardian Steelhorn
         if (attachedTo(s, c.uid, 162).length) return false;                               // Interest You in a Pint?
         if (foePids(s, pid).some(i => alliesOf(getPlayer(s, i)).some(a => a.id === 195 && active(s, a)))) return false;           // Lady Jaina
         if (pes(s, null, 'alliesCantAttack').some(m => m.all || m.pid !== pid)) return false; // Battle "Preparations", Chen Stormstout
@@ -4497,7 +4537,7 @@ function askStrike(s, side) {
         if (side !== 'A' || watk >= cost || aiOld(pid, 'strikecost')) return base;
         const t = ctx.target, own = atkOf(s, c, ctx), left = t ? hpOf(s, t) - (t.damage || 0) : Infinity;
         if (own < left && own + watk >= left) return base;
-        const rdy = getReadyRes(p), blocks = p.hand.some(h => h.type !== 'Quest' && h.type !== 'Location' && (h.cost || 0) <= rdy && (h.cost || 0) > rdy - cost);
+        const rdy = getReadyRes(p), blocks = p.hand.some(h => !isQuestish(h) && h.type !== 'Location' && (h.cost || 0) <= rdy && (h.cost || 0) > rdy - cost);
         return blocks ? watk - cost : base;
     };
     const opts = ws.map(w => ({ label: tr`Schlag mit ${w.name} (+${weaponAtk(s, w, ctx)} ATK, Kosten ${strikeCost(s, p, w)})`, v: w.uid, ai: aiStrike(w) }));
@@ -4769,11 +4809,11 @@ function getPriorityActions(s, pid) {
     const acts = [];
     const p = getPlayer(s, pid);
     // Instants aus der Hand (und aus Friedhöfen, wenn erlaubt)
-    p.hand.forEach((c, i) => { if (c.type !== 'Quest' && c.type !== 'Location' && isInstantFor(s, p, c)) acts.push(...playVariants(s, pid, c, i, true)); });
+    p.hand.forEach((c, i) => { if (!isQuestish(c) && c.type !== 'Location' && isInstantFor(s, p, c)) acts.push(...playVariants(s, pid, c, i, true)); });
     gyPlayables(s, pid).forEach(c => { if (isInstantFor(s, p, c)) acts.push(...playVariants(s, pid, c, -1, true, c.uid)); });
     zonePlayables(s, pid).forEach(z => { if (isInstantFor(s, p, z.c)) acts.push(...playVariants(s, pid, z.c, -1, true, z.key, z.free)); });
     acts.push(...powerVariants(s, pid, true));
-    p.resources.forEach((r, i) => { if (r.faceUp && r.card.type === 'Quest' && !checkQuestCondition(s, p, r) && !aiHoldMaw(s, pid, r)) acts.push({ type: 'COMPLETE_QUEST', resIdx: i, actorId: pid, desc: `Quest: ${r.card.name}` }); });
+    p.resources.forEach((r, i) => { if (r.faceUp && isQuestish(r.card) && !checkQuestCondition(s, p, r) && !aiHoldMaw(s, pid, r)) acts.push({ type: 'COMPLETE_QUEST', resIdx: i, actorId: pid, desc: `${r.card.type}: ${r.card.name}` }); });
     if (OPP_QUEST.length && OPP_QUEST.some(f => f(s, pid))) foePids(s, pid).forEach(o => getPlayer(s, o).resources.forEach((r, i) => { if (r.faceUp && r.card.type === 'Quest' && !checkQuestCondition(s, p, r)) acts.push({ type: 'COMPLETE_QUEST', resIdx: i, qpid: o, actorId: pid, desc: `Quest: ${r.card.name}` }); }));
     questZoneList(s, pid).forEach(e => { if (!checkQuestCondition(s, p, { card: e.c, faceUp: true, zone: e.zone })) acts.push({ type: 'COMPLETE_QUEST_ZONE', uid: e.uid, actorId: pid, desc: `Quest: ${e.c.name}` }); });
     return acts;
@@ -4782,10 +4822,10 @@ function getPriorityActions(s, pid) {
 function gyPlayables(s, pid) {
     const out = [], seen = new Set();
     for (const o of allPl(s)) for (const c of o.graveyard) {
-        if (c.type === 'Quest' || c.type === 'Location' || c.type === 'Hero' || seen.has(c.id)) continue;
+        if (isQuestish(c) || c.type === 'Location' || c.type === 'Hero' || seen.has(c.id)) continue;
         if (canPlayFromGy(s, pid, c, o.id)) { seen.add(c.id); out.push(c); }
     }
-    for (const o of allPl(s)) for (const c of (o.removed || [])) { if (c.type === 'Quest' || c.type === 'Location' || c.type === 'Hero' || c.isToken || seen.has(c.uid)) continue; if (canPlayFromRemoved(s, pid, c, o.id)) { seen.add(c.uid); out.push(c); } }
+    for (const o of allPl(s)) for (const c of (o.removed || [])) { if (isQuestish(c) || c.type === 'Location' || c.type === 'Hero' || c.isToken || seen.has(c.uid)) continue; if (canPlayFromRemoved(s, pid, c, o.id)) { seen.add(c.uid); out.push(c); } }
     return out;
 }
 // KI: Karten, die einer Karte ihre Kräfte nehmen, nie auf eigene Karten spielen. Die Bewertung sieht verlorene Kräfte nicht
@@ -4962,12 +5002,12 @@ function legalActionsAll(s, pid) {
         p.hand.forEach((c, i) => {
             if (c.noResource || (s.placedResource && !resFree(s, pid, c))) return;         // Roguelike-Flüche
             const fuc = FX[c.id] && FX[c.id].faceUpCost, fuOk = !fuc || (e => e === true || !e)(fuc.can(s, pid, c));
-            const vs = ((c.type === 'Quest' && !questFaceUpBlocked(s, pid)) || c.type === 'Location') && fuOk ? [true, false] : [false];
+            const vs = ((c.type === 'Quest' && !questFaceUpBlocked(s, pid)) || c.type === 'Location' || c.resEvent) && fuOk ? [true, false] : [false];
             if (auraAny(s, 'noFaceDownRes', pid)) { const i0 = vs.indexOf(false); if (i0 >= 0) vs.splice(i0, 1); }
-            vs.forEach(fu => { const k = c.id + '|' + fu; if (seen.has(k) || typeof resSwap(s, pid, c, fu) === 'string') return; seen.add(k); acts.push({ type: 'PLACE_RESOURCE', handIdx: i, faceUp: fu, actorId: pid, desc: c.type === 'Quest' || c.type === 'Location' ? `${c.type === 'Quest' ? 'Quest' : 'Location'} ${c.name} ${fu ? tr('offen') : tr('verdeckt')}` : tr`Ressource: ${c.name}` }); });
+            vs.forEach(fu => { const k = c.id + '|' + fu; if (seen.has(k) || typeof resSwap(s, pid, c, fu) === 'string') return; seen.add(k); acts.push({ type: 'PLACE_RESOURCE', handIdx: i, faceUp: fu, actorId: pid, desc: isQuestish(c) || c.type === 'Location' ? `${c.type} ${c.name} ${fu ? tr('offen') : tr('verdeckt')}` : tr`Ressource: ${c.name}` }); });
         });
     }
-    p.resources.forEach((r, i) => { if (r.faceUp && r.card.type === 'Quest' && !checkQuestCondition(s, p, r) && !aiHoldMaw(s, pid, r)) acts.push({ type: 'COMPLETE_QUEST', resIdx: i, actorId: pid, desc: `Quest: ${r.card.name}` }); });
+    p.resources.forEach((r, i) => { if (r.faceUp && isQuestish(r.card) && !checkQuestCondition(s, p, r) && !aiHoldMaw(s, pid, r)) acts.push({ type: 'COMPLETE_QUEST', resIdx: i, actorId: pid, desc: `${r.card.type}: ${r.card.name}` }); });
     if (OPP_QUEST.length && OPP_QUEST.some(f => f(s, pid))) foePids(s, pid).forEach(o => getPlayer(s, o).resources.forEach((r, i) => { if (r.faceUp && r.card.type === 'Quest' && !checkQuestCondition(s, p, r)) acts.push({ type: 'COMPLETE_QUEST', resIdx: i, qpid: o, actorId: pid, desc: `Quest: ${r.card.name}` }); }));
     questZoneList(s, pid).forEach(e => { if (!checkQuestCondition(s, p, { card: e.c, faceUp: true, zone: e.zone })) acts.push({ type: 'COMPLETE_QUEST_ZONE', uid: e.uid, actorId: pid, desc: `Quest: ${e.c.name}` }); });
     const seen = new Set();
@@ -5010,9 +5050,9 @@ function cardValue(s, c, noText) {
 function handLeftAll(s, p) { p.hand.forEach(c => evt(s, 'handLeft', { pid: p.id, uid: c.uid })); }
 function cardHandValue(s, p, c) {
     if (!c) return 0;
-    if (c.type === 'Quest') {
-        const inHand = p.hand.filter(x => x.type === 'Quest').length;
-        const faceUp = p.resources.filter(r => r.faceUp && r.card && r.card.type === 'Quest').length;
+    if (isQuestish(c)) {
+        const inHand = p.hand.filter(x => isQuestish(x)).length;
+        const faceUp = p.resources.filter(r => r.faceUp && r.card && isQuestish(r.card)).length;
         return 6 - (inHand - 1) * 2 - faceUp;
     }
     return resourceKeepValue(s, p, c);
@@ -5186,7 +5226,7 @@ function aiMulligan(s, pid, mode, times) {
 function aiWantsMulligan(s, pid) {
     if (typeof aiRuleMulligan === 'function' && !AI_MULL_OLDSTD) return aiRuleMulligan(s, pid).length >= AI_MULL.stdSwap;   // Spielerregeln (ai.js), Meister wiederholt (aiMulligan)
     const p = getPlayer(s, pid);
-    const playable = p.hand.filter(c => c.type !== 'Quest' && c.type !== 'Location');   // Deckbau-Regeln gelten im Spiel nicht (CR 100.2)
+    const playable = p.hand.filter(c => !isQuestish(c) && c.type !== 'Location');   // Deckbau-Regeln gelten im Spiel nicht (CR 100.2)
     const cheap = playable.filter(c => (c.cost || 0) <= 3).length;
     return cheap === 0 || playable.length <= 2;
 }

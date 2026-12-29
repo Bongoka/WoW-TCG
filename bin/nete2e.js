@@ -7,6 +7,7 @@
 //   node bin/nete2e.js raid onyxia|mc  Raid (Boss CPU, 3 Menschen + CPU-Raider)
 //   Zusätze: --drop (Anna trennt, CPU übernimmt, Anna kommt zurück), --spec (Zuschauerin übernimmt einen CPU-Platz),
 //            --hostdrop (Host weg, Anna übernimmt die Partie)
+//            --voll (Raid: alle ausgeschalteten Raider-Plätze mit CPU besetzen, z. B. fünf Raider in Icecrown)
 //            --new (Zufallsdecks aus den Sets ab Elements, Karten-IDs ab 19001), --random (Zufallsdecks aller Sets), --seed N
 // Geprüft: gleicher Endstand bei allen, keine verdeckten Karten in den empfangenen Sichten (LECK), keine Fehler.
 const ARGV = process.argv.slice(2);
@@ -130,7 +131,7 @@ async function main() {
     if (sc !== 'duel') B.run(`NET.me.ready = true; netSend('host', { t: 'ready', on: true })`);
     await wait(500);
     // übrige offene Plätze auf CPU
-    H.run(`NET.room.seats.forEach((x, i) => { if (x.kind === 'open') netHostSeatKind(i, 'cpu'); })`);
+    H.run(`NET.room.seats.forEach((x, i) => { if (x.kind === 'open' || ${ARGV.includes('--voll')} && x.kind === 'off') netHostSeatKind(i, 'cpu'); })`);
     console.log('Plätze', H.run(`JSON.stringify(NET.room.seats.map(x => x.kind + ':' + (x.name||'') + ':' + x.ready))`), 'Problem:', H.run('netStartProblem()'));
     H.run('netStart()');
     await until(() => H.run('G && G.netBegun'), 15000, 'Partie beginnt');

@@ -427,7 +427,7 @@ if (typeof markDropTargets === 'function') {
     const _mpbMD0 = markDropTargets;
     markDropTargets = function () {
         const r = _mpbMD0.apply(this, arguments);
-        if (mpbActive() && UI.drag && UI.drag.kind === 'hand' && handPlayable(UI.drag.card) && UI.drag.card.type !== 'Quest') {
+        if (mpbActive() && UI.drag && UI.drag.kind === 'hand' && handPlayable(UI.drag.card) && !isQuestish(UI.drag.card)) {
             const f = document.getElementById('mpb-f-1'); if (f) f.closest('.mpb-pl').classList.add('dropzone-active');
         }
         return r;

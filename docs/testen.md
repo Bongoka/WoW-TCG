@@ -131,6 +131,12 @@ Im Browser: Debug-Menü → **Combo-CPU-Test**. Alle Decks mit Combo-Profil (eig
 
 `node bin/btcheck.js --seed 1 --n 3 --life 1000 --ki search --budget 250 [--boss 4] [--human raid|boss|all] [--real 1] [--log DATEI] --ms 50000` prüft Black Temple: zählt je Raid-Karte gezogen/gespielt/aufgelöst/liegen gelassen, kontrolliert nach jeder Aktion die Raid-Regeln (Kartenzahl je Deck, Immune, Geister, Threat Level, Council …) und misst, bei welchem Boss die Raider mit normalem Leben gefallen wären (`deadAt`). `--human`: Zufallsmensch mit Sitztausch, `--real 1`: Zeitgrenzen der CPU wie im Browser. Eine JSON-Zeile je Partie; mehrere Läufe mit verschiedenen `--seed` parallel starten.
 
+`node bin/cotcheck.js [--seed 1] [--ms 40000] [--life 12] [--swap]` prüft Caverns of Time genauso (Heldenstapel, Kartenzahl, Azsharas Zähler, Raid Warnings, Zonen). `--life N` hilft den zufälligen Raidern (heilt und schadet), damit alle acht Helden drankommen. Siegquote: `node bin/raidsim.js --raid cot --n 4 --raiders 3 --maxms 40000 --seed 50`.
+
+`node bin/magcheck.js [--seed 1] [--ms 50000] [--ki fast|search] [--swap] [--alle DATEI]` prüft Magtheridon's Lair: ohne `--ki` handeln alle zufällig, mit `--ki` spielt die CPU; dazu je Raid-Karte, wie oft sie gesehen, gespielt und genutzt wurde. `--karten 0/14 --deckschutz` lässt jede Raiderkarte einzeln wirken, die fremde Decks, Friedhöfe oder Ressourcen berührt, und meldet Verstöße gegen R101.3b/c (gilt für alle Raids).
+
+`node bin/icecheck.js [--seed 1] [--ms 40000] [--swap]` prüft Icecrown Citadel mit Zufallspartien (alle Spieler handeln und antworten zufällig): Kartenzahl, Anhänge, Zähler, Abfragen, Abstürze. Siegquote: `node bin/raidsim.js --raid ice --n 6 --maxms 90000 --seed 50`.
+
 ## Team-Simulation (`bin/teamsim.js`)
 
 `node bin/teamsim.js --teams 5v5 [--n 3] [--seed 1] [--ki fast|random|search] [--life 8] [--game] [--check]` spielt Team-Partien in beliebiger Besetzung (1–5 je Seite) CPU gegen CPU und meldet Abstürze, Zustandsfehler und Denkzeiten. Schnell für ganze Partien: `--ki random --life 8 --check`; Denkzeit wie im Spiel: `--ki search --game`.

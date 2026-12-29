@@ -534,10 +534,11 @@ FX[12193] = { xRange: (s, pid) => ({ min: 0, max: Math.min(5, roguesInGy(s, pid)
     k: { pay: (s, a, list) => { (list || []).forEach(u => gyRemove(s, u)); finishPrep(s); }, go: (s, a) => mustPick(s, a.pid, tr`Lifeblade: ${a.x} Nahkampfschaden`, 'Lifeblade of Belgaristrasz', targetCands(s, a.pid, { char: true }), '12193:hit', a),
         hit: (s, a, v) => { if (v) heroDmg(s, a.pid, v, a.x, 'Melee', { ability: false }); heroHeal(s, a.pid, heroOf(s, a.pid).uid, a.x); } },
     enter: (s, c, pid, it) => { const x = (it && it.x) || 0; if (x > 0) trig(s, { id: 12193, k: 'go', a: { pid, x } }); } };
-FX[12194] = { strikeLR: true, aura: { gyReplace: (s, src, sp, c, ownerPid, ctrlPid, fromPlay) => ownerPid !== sp && c.type !== 'Hero' } };
+FX[12194] = { strikeLR: true, enter: (s, c) => { c.gy12 = allPl(s).flatMap(p => p.graveyard.map(x => x.uid)); }, aura: { gyReplace: (s, src, sp, c, ownerPid, ctrlPid, fromPlay) => ownerPid !== sp && c.type !== 'Hero' } };
 // "If a card would enter an opposing graveyard, remove it from the game instead" – auch Abwerfen, Mühle, Auflösen (vor dem Death-Rattle-Wächter)
-STATE_FIX.unshift(s => { for (const p of allPl(s)) { const o = getOpponent(s, p.id); if (!o.hero.weapons.some(w => w.id === 12194 && active(s, w))) continue; if (!p.graveyard.length) continue;
-    const moved = p.graveyard.splice(0); p.removed.push(...moved); if (p.dr12) p.dr12.sig = '0:'; } return false; });
+STATE_FIX.unshift(s => { for (const p of allPl(s)) { const w = foePids(s, p.id).flatMap(i => getPlayer(s, i).hero.weapons).find(w => w.id === 12194 && active(s, w)); if (!w) continue; if (!p.graveyard.length) continue;
+    // gy12: lag schon im Friedhof, als die Waffe ins Spiel kam – "would enter" betrifft nur neue Karten
+    const moved = p.graveyard.filter(x => !(w.gy12 || []).includes(x.uid)); if (!moved.length) continue; p.graveyard = p.graveyard.filter(x => !moved.includes(x)); p.removed.push(...moved); if (p.dr12) p.dr12.sig = p.graveyard.length ? undefined : '0:'; } return false; });
 FX[12195] = { on: { damaged: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); if (d.combat && d.amt > 0 && t && t.type === 'Hero' && ctrlOf(s, t) !== pid && (d.weapon === c.uid || (d.weapons || []).includes(c.uid))) trig(s, { id: 12195, k: 'go', a: { opp: ctrlOf(s, t) } }); } },
     k: { go: (s, a) => { const o = me(s, a.opp); cardsInPlayOf(s, o).forEach(c => exhaust(s, c)); } } };
 FX[12196] = { powers: [{ key: 'spire', label: tr('Held erschöpfen: Feuerschaden = Anzahl Klassen'), cost: 2, myTurn: true, canUse: (s, pid) => !heroOf(s, pid).exhausted || tr('Held ist erschöpft'), payExtra: (s, it) => { exhaust(s, heroOf(s, it.pl)); finishPrep(s); },
@@ -598,7 +599,8 @@ const exhCands13 = (s, pid) => { const p = me(s, pid); return [...cardsInPlayOf(
 EK.exhQuest13 = (s, a, list) => { if ((list || []).length < a.n) { s.questPrep = null; return; } const p = me(s, a.pid); list.forEach(u => { const r = p.resources.find(x => x.card.uid === u); if (r) r.exhausted = true; else { const c = findCharacter(s, u); if (c) exhaust(s, c); } }); q(s, { op: 'call', k: 'E:questPay', a: {} }); };
 FX[12213] = { ...exhaustQuest(12213, 10), reward: (s, pid) => drawCards(s, me(s, pid), 3) };
 FX[12214] = { questSelfLess: (s, pid) => alliesOf(me(s, pid)).filter(c => c.scourge || (CARDS[c.id] && CARDS[c.id].scourge) || scourgeAlly(s, c)).length, reward: (s, pid) => drawCards(s, me(s, pid), 1) };
-const scourgeAlly = (s, c) => !!c && isAllyLike(c) && ((CARDS[c.id] && CARDS[c.id].scourge) || (typeof LICHKING_SCOURGE !== 'undefined' && LICHKING_SCOURGE(s, c)));
+const SCOURGE_ALSO = [];   // (s, c) => true: "is also a Scourge ally" (Raging Spirit, raid_ice.js)
+const scourgeAlly = (s, c) => !!c && isAllyLike(c) && ((CARDS[c.id] && CARDS[c.id].scourge) || SCOURGE_ALSO.some(f => f(s, c)) || (typeof LICHKING_SCOURGE !== 'undefined' && LICHKING_SCOURGE(s, c)));
 FX[12215] = { ...exhaustQuest(12215, 7), reward: (s, pid) => drawCards(s, me(s, pid), 2) };
 FX[12216] = { reward: (s, pid) => { const p = me(s, pid); if (!p.deck.length) return; const id = p.deck.pop(); L(s, tr`👁 ${p.hero.name} deckt auf und nimmt: ${CARDS[id].name}`, '', pid); fxReveal(s, pid, id, 'A Tale of Valor', 'reveal', { to: 'hand' });
         if (deckRevealed(s, pid, [id], 'A Tale of Valor', { k: '12216:put', a: { pid, id } })) return; FX[12216].k.put(s, { pid, id, ids: [id] }); },

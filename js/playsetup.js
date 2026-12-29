@@ -76,7 +76,8 @@ function psRaidRules(id) {
 // Alle Begegnungen und die gewählte: erst die Dungeons, dann die Raids, jeweils nach RAIDS[id].order, bei Gleichstand nach Namen.
 // Neue Einträge ordnen sich damit von selbst ein (ohne order: ans Ende ihrer Gruppe).
 const psOrd = R => typeof R.order === 'number' ? R.order : 999;
-const psEncs = () => Object.values(RAIDS).sort((a, b) => (!!a.dungeon === !!b.dungeon ? 0 : a.dungeon ? -1 : 1)
+const psIsDg = R => !!R.dungeon && !R.raidGroup;                                       // raidGroup: Raid ohne Boss-Spieler (Caverns of Time) – läuft wie ein Dungeon, steht bei den Raids
+const psEncs = () => Object.values(RAIDS).sort((a, b) => (psIsDg(a) === psIsDg(b) ? 0 : psIsDg(a) ? -1 : 1)
     || psOrd(a) - psOrd(b) || String(a.name).localeCompare(String(b.name)));
 function psEnc() {
     const l = psEncs();
@@ -353,7 +354,7 @@ function psRender() {
     });
     // Fuß: Statuszeile, Start
     const go = el.querySelector('.ps-go'), st = el.querySelector('.ps-status');
-    st.textContent = foot.err || foot.status || ''; st.classList.toggle('err', !!foot.err);
+    st.textContent = foot.err || foot.note || foot.status || ''; st.classList.toggle('err', !!foot.err); st.classList.toggle('note', !foot.err && !!foot.note);
     if (go.textContent !== foot.go) go.textContent = foot.go;
     go.disabled = !!foot.dis || !!foot.err; go.classList.toggle('on', !!foot.on);
     go.dataset.h = h(() => foot.fn && foot.fn());
@@ -445,7 +446,7 @@ function psRenderLocal(board, h, R) {
         return { status, go: tr('Spiel starten'), fn: psStartTeam };
     }
     // Raid / Dungeon: Boss-Platz gegen die Raider
-    RAID_UI.raid = R.id;
+    raidEnter(R.id);
     const seats = RAID_UI.seats, lab = { human: tr('Spieler'), cpu: 'CPU', off: tr('Aus') };
     const hasModes = R.dungeon || !!R.modes, DGM = hasModes ? dgModesOf(R.id) : DG_MODES, dgm = hasModes ? dgModeKey(R.id, RAID_UI.dgMode) : 'novice';   // modes: Naxxramas (Normal, Heroic)
     const boss = { key: 'boss', boxKey: 'b-' + R.id, cls: 'ps-boss c-' + (R.dungeon ? 'cpu' : RAID_UI.boss), box: raidBoxHTML(R.id, 'big'), name: R.name,
@@ -457,21 +458,22 @@ function psRenderLocal(board, h, R) {
         const x = seats[i], d = x.c !== 'off' && x.d ? pickDeck(x.d) : null;
         return { key: 'r' + i, boxKey: x.c === 'off' ? 'off' : d ? d.id : 'rnd', cls: 'c-' + x.c, box: x.c === 'off' ? '<div class="dbox-special ps-empty">+</div>' : psDeckBox(d),
             name: x.c === 'off' ? tr('Platz frei') : d ? d.name : tr('Zufall'), sub: x.c === 'off' ? '' : d ? psHero(d) : tr('Deck derselben Fraktion'),
+            step: R.boxDecks && x.c !== 'off' ? psBoxStep(h, R, i) : null,
             boxTitle: x.c === 'off' ? tr('Platz belegen') : null,
             boxH: h(() => { if (x.c === 'off') { x.c = 'cpu'; raidSave(); psRefresh(); return; }
-                openDeckOverview({ title: tr`Deck für Platz ${i + 1}`, random: true, current: x.d, pick: deck => { x.d = deck ? deck.id : ''; raidSave(); psRefresh(); } }); }),
+                openDeckOverview({ title: tr`Deck für Platz ${i + 1}`, random: true, current: x.d, pick: deck => { x.d = deck ? deck.id : (raidFreeBox(R, seats.filter(y => y !== x && y.c !== 'off').map(y => y.d))[0] || { id: '' }).id; raidSave(); psRefresh(); } }); }),   // „Zufall“ bei Box-Decks: das freie Box-Deck
             seg: ['human', 'cpu', 'off'].map(v => ({ label: lab[v], on: x.c === v, h: h(() => { x.c = v; raidSave(); psRefresh(); }) })) };
     };
     // Ausgeschaltete Plätze werden nicht gezeigt (mehr Platz für die Boxen); „+“ nimmt den nächsten wieder dazu (als CPU)
-    const shown = seats.map((x, i) => i).filter(i => seats[i].c !== 'off'), off = seats.findIndex(x => x.c === 'off');
-    const add = off >= 0 ? psAddBtn(h(() => { seats[off].c = 'cpu'; raidSave(); psRefresh(); })) : '';
+    const shown = seats.map((x, i) => i).filter(i => seats[i].c !== 'off'), off = shown.length < R.maxRaiders ? seats.findIndex(x => x.c === 'off') : -1;
+    const add = off >= 0 ? psAddBtn(h(() => { seats[off].c = 'cpu'; if (R.boxDecks) seats[off].d = (raidFreeBox(R, shown.map(i => seats[i].d))[0] || { id: '' }).id; raidSave(); psRefresh(); })) : '';
     psSetN(board, shown.length + 1.55 + (add ? .35 : 0));                         // + Pfeile am Boss-Platz
     psMorph(board, psBoard([{ key: 'boss', cls: 'ps-bossside', seats: [boss] }, { key: 'raid', cls: 'ps-raidside', seats: shown.map(raider), add }]));
     const chk = raidSeatCheck(R.id, seats), humans = chk.used.filter(x => x.c === 'human').length, n = chk.used.length;
     const status = raidBossHuman(R.id) ? (humans ? tr`Hotseat: Du spielst den Boss gegen ${n} Raider (${humans} davon Spieler) – vor jedem Wechsel ein Zwischenbildschirm.` : tr`Du spielst den Boss gegen ${n} CPU-Raider.`)
         : humans > 1 ? tr`Hotseat: ${humans} Spieler wechseln sich an diesem Gerät ab – die Kamera fährt jeweils zu dem, der dran ist.`
         : humans === 1 ? (n > 1 ? tr`Du und ${n - 1} CPU-Mitspieler.` : tr('Du allein gegen den Boss.')) : tr('Nur CPU: zum Zuschauen.');
-    return { status, err: chk.err, go: R.dungeon ? tr('Dungeon starten') : tr('Raid starten'), fn: psStartRaid };
+    return { status, err: chk.err, note: chk.note, go: psIsDg(R) ? tr('Dungeon starten') : tr('Raid starten'), fn: psStartRaid };
 }
 // Online: Plätze des Raums (Host stellt offen / CPU / aus ein, jeder setzt sich auf freie Plätze, eigenes Deck wählen)
 function psRenderRoom(board, h, r, R) {
@@ -479,7 +481,7 @@ function psRenderRoom(board, h, r, R) {
     const kindLab = { open: tr('Frei'), cpu: 'CPU', off: tr('Aus') };
     let raiderNo = 0;
     const seat = (x, i) => {
-        const d = i === mine && lobby ? netDeckMsg(netMyDeck()) : x.deck;
+        const d = i === mine && lobby ? netOwnDeckMsg() : x.deck;
         const n = x.boss ? 0 : ++raiderNo;
         const o = { key: x.boss ? 'boss' : r.mode === 'raid' ? 'r' + (i - 1) : 't' + i, boxKey: x.boss ? 'b-' + r.raid : x.kind === 'off' ? 'off' : d ? (d.hero + '|' + (d.name || '')) : 'rnd', cls: 'k-' + x.kind + (x.kind === 'human' ? ' c-human' : x.kind === 'off' ? ' c-off' : '') + (i === mine ? ' me' : '') + (x.boss ? ' ps-boss' : ''),
             head: x.kind === 'human' && !x.boss ? x.name : '',                                // nur Spielernamen (online), keine Platz-Nummern
@@ -491,12 +493,12 @@ function psRenderRoom(board, h, r, R) {
         if (x.kind === 'human' && !x.boss) o.tag = x.away ? `<em class="away">${tr('getrennt')}</em>` : lobby && i !== mine ? `<em class="${x.ready ? 'on' : ''}">${x.ready ? tr('✓ bereit') : tr('nicht bereit')}</em>` : null;
         if (i === mine && lobby && !x.boss) o.boxH = h(() => openDeckOverview({ title: tr('Dein Deck'), current: NET.me.deck, pick: dd => {
             NET.me.deck = dd.id; try { localStorage.setItem(NET_DECK_KEY, dd.id); } catch (e) {}
-            if (host) { r.seats[i].deck = netDeckMsg(dd); netAnnounce(); netSyncRoom(); } else { netSendDeck(); psRefresh(); } } }));
+            if (host) { r.seats[i].deck = netDeckMsg(dd); r.seats[i].own = true; netAnnounce(); netSyncRoom(); } else { netSendDeck(); psRefresh(); } } }));
         if (host && lobby && i !== mine) {
             const kinds = x.boss ? (R && R.noHumanBoss ? [] : ['open', 'cpu']) : M.noOff ? ['open', 'cpu'] : ['open', 'cpu', 'off'];
             o.seg = kinds.map(k => ({ label: kindLab[k], on: x.kind === k, h: h(() => netHostSeatKind(i, k)) }));
             if (x.boss && R && R.dungeon) o.seg = [];                                       // Dungeon: statt Frei/CPU die Schwierigkeit (unten)
-            if (x.kind === 'cpu' && !x.boss) o.boxH = h(() => openDeckOverview({ title: tr('Deck der CPU'), current: null, pick: dd => { r.seats[i].deck = netDeckMsg(dd); netSyncRoom(); } }));
+            if (x.kind === 'cpu' && !x.boss) o.boxH = h(() => openDeckOverview({ title: tr('Deck der CPU'), current: null, pick: dd => { r.seats[i].deck = netDeckMsg(dd); r.seats[i].own = true; netSyncRoom(); } }));
         }
         // Dungeon: Schwierigkeit am Dungeon-Platz – der Host stellt sie ein, Mitspieler sehen sie (room.dg, NET_MODES.raid.build)
         if (x.boss && R && (R.dungeon || R.modes)) {
@@ -522,8 +524,8 @@ function psRenderRoom(board, h, r, R) {
     psMorph(board, psBoard(groups, r.mode === 'duel' && lobby ? `<button class="mp-vs" id="mp-vs" title="${tr('Simulation: beide Decks spielen im Hintergrund gegeneinander')}" data-h="${h(() => NET_VS.toggle())}"></button>` : ''));
     if (!lobby) return { status: mine < 0 ? tr('Du schaust zu.') : '', go: tr('Zur Partie'), fn: () => { closePlay(); if (typeof mmVisible === 'function' && mmVisible()) mmHide(); } };
     // Eigene Lobby: kein „Verlassen“ (zurück geht es mit „Am Gerät“); Mitspieler verlassen eine fremde Lobby und sind wieder in ihrer eigenen
-    if (host) { const why = netStartProblem(); return { status: why || '', go: tr('Spiel starten'), dis: !!why, fn: netStart }; }
-    return { status: mine < 0 ? tr('Wähle einen freien Platz.') : '', go: NET.me.ready ? tr('✓ Bereit') : tr('Bereit'), dis: mine < 0, on: NET.me.ready,
+    if (host) { const why = netStartProblem(); return { status: why || '', note: why ? null : netStartNote(), go: tr('Spiel starten'), dis: !!why, fn: netStart }; }
+    return { status: mine < 0 ? tr('Wähle einen freien Platz.') : '', note: mine < 0 ? null : netStartNote(), go: NET.me.ready ? tr('✓ Bereit') : tr('Bereit'), dis: mine < 0, on: NET.me.ready,
         fn: () => { NET.me.ready = !NET.me.ready; netSend('host', { t: 'ready', on: NET.me.ready, prio: typeof prioManual === 'function' ? prioManual() : false }); psRefresh(); } };
 }
 
@@ -561,7 +563,7 @@ function psEncPick() {
         + `${raidBoxHTML(x.id, 'big')}<b>${esc(x.name)}</b></button></span>`;   // nur der Name; Regelkarte (i) nur am Boss-Platz
     const grp = (title, xs) => xs.length ? `<div class="ps-encgrp"><div class="ps-encgrp-h">${title}</div><div class="ps-encgrp-l">${xs.map(tile).join('')}</div></div>` : '';
     p.innerHTML = `<div class="ps-encpick-in"><button class="ps-encpick-x" title="${tr('Schließen')}">×</button><div class="ps-encpick-h">${tr('Raid oder Dungeon wählen')}</div>`
-        + `<div class="ps-encgrps">${grp(tr('Dungeons'), l.filter(x => x.dungeon))}${grp(tr('Raids'), l.filter(x => !x.dungeon))}</div></div>`;
+        + `<div class="ps-encgrps">${grp(tr('Dungeons'), l.filter(psIsDg))}${grp(tr('Raids'), l.filter(x => !psIsDg(x)))}</div></div>`;
     // Eine Reihe (Dungeons | Raids), wenn alle Kacheln hineinpassen – sonst Gruppen untereinander mit Umbruch
     p.classList.remove('picking', 'stack');
     const inner = p.firstElementChild, tw = parseFloat(getComputedStyle(p).getPropertyValue('--tw')) || 158;
@@ -579,6 +581,11 @@ function psDgStep(h, R, cur, set, dis) {
     const M = dgModesOf(R.id), ks = Object.keys(M), i = Math.max(0, ks.indexOf(cur)), at = k => ks[(i + k + ks.length) % ks.length];
     const lab = k => tr(M[k].label);
     return { label: lab(ks[i]), title: tr(M[ks[i]].hint || DG_MODE_HINT[ks[i]]), prev: h(() => set(at(-1))), next: h(() => set(at(1))), prevT: lab(at(-1)), nextT: lab(at(1)), dis: !!dis };
+}
+// Raider-Platz mit Box-Decks (Icecrown Citadel): „‹ Jaina ›“ wechselt das Deck, belegte tauschen
+function psBoxStep(h, R, i) {
+    const B = R.boxDecks, at = B.findIndex(d => d.id === RAID_UI.seats[i].d), nm = k => B[at < 0 ? 0 : (at + k + B.length) % B.length].name, go = k => h(() => { raidBoxCycle(R, i, k); psRefresh(); });
+    return { label: at < 0 ? tr('Eigenes Deck') : tr('Box-Deck'), title: tr('Deck aus der Raid-Box wählen'), prev: go(-1), next: go(1), prevT: nm(-1), nextT: nm(1), dis: false };
 }
 // Pfeile am Boss-Platz: vorheriger/nächster Raid bzw. Dungeon in der Reihenfolge der Auswahl (im Kreis)
 function psEncNav(h, R) {
@@ -614,7 +621,7 @@ function psStartBonus(mode) {   // 'strand' | 'warsong' | 'arena' (initGame in m
     cuAsk(psFoes(m), () => confirmLeaveGame(() => { closePlay(); psTouchDecks(m); document.getElementById('log-area').innerHTML = ''; initGame(m.p || null, m.o || null, { 1: m.c1, 2: m.c2 }, mode); }));
 }
 function psStartRaid() {
-    const id = psEnc(); RAID_UI.raid = id; raidSave();
+    const id = psEnc(); raidEnter(id); raidSave();
     if (raidSeatCheck(id, RAID_UI.seats).err) return;
     confirmLeaveGame(() => { closePlay(); document.getElementById('log-area').innerHTML = ''; initRaid(id, RAID_UI.seats.map(x => ({ ...x }))); });
 }

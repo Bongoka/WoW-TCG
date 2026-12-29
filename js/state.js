@@ -134,14 +134,14 @@ function statCompleted(s, pid, id) { const p = getPlayer(s, pid); if (p && p.sta
 // Spieler-IDs tauschen: Spieler 1 ⇄ 2 in allen Feldern, die eine Spieler-ID tragen
 // NET_PID_KEYS: Wert ist eine Spieler-ID (auch Listen davon, z. B. order: [1, 2]); nur die Werte 1 und 2 werden getauscht
 const NET_PID_KEYS = new Set(['aggr', 'pid', 'lhBy', 'prio', 'actorId', 'srcPl', 'pl', 'owner', 'by', 'opp', 'first', 'wantedBy', 'onTurnOf', 'chooser', 'apid', 'dpid', 'activePlayer', 'winner', 'firstPid',
-    'resolvingPl', '_logPid', 'pids', 'lastTurnPid9', 'sp', 'tp', 'tpid', 'hpid', 'spid', 'wasCtrl', 'from', 'to', 'ctrl', 'who', 'o', 'horrid', 'reveal', 'alashon8', 'mcFrom', 'helwenFrom', 'vunFrom13', 'order',
+    'resolvingPl', '_logPid', 'pids', 'lastTurnPid9', 'sp', 'tp', 'tpid', 'hpid', 'spid', 'wasCtrl', 'from', 'to', 'ctrl', 'who', 'o', 'horrid', 'reveal', 'alashon8', 'mcFrom', 'ctl0', 'plunderFrom', 'helwenFrom', 'vunFrom13', 'order',
     'foe', 'oid', 'gpid', 'tgtPid', 'victimPid', 'fromDeck', 'fromRfg', 'healBy', 'vp', 'skip',
     'boss', 'raid']);   // Raid: s.raid.boss, s.teamLead.raid/.boss (s.raid selbst ist ein Objekt und wird normal durchlaufen)
 // NET_PID_MAPS: Schlüssel ist eine Spieler-ID ("1"/"2") oder beginnt damit ("1:ally", "2:hero_1" …)
 const NET_PID_MAPS = new Set(['vp', 'gates', 'decks', 'lastTurnOf', 'mstats', 'firstTurnOf', 'halion15', 'widow15', 'urn15', 'skip', 'netReady', 'chosen', 'bids',
     'abil9', 'allyDmg12', 'died11', 'disc9', 'gyIn17', 'healed13', 'heroAtk17', 'heroDmg13', 'heroHit10', 'heroHurtBy11', 'holy13', 'left13', 'q9', 'questRes12', 'sh12', 'shHero12', 'nature',
     'cd9', 'demon9', 'played14', 'dtBy20', 'declined', 'pkgPass', 'stopAllP', 'team', 'raidSeat', 'netSeats', 'focus', 'agmAlt', 'agmUp',
-    'allyDied19', 'died23', 'allyDied34', 'eq22', 'eqp22', 'kor22', 'qup36', 'coatHit36', 'fatal21', 'falls',
+    'allyDied19', 'died23', 'allyDied34', 'eq22', 'eqp22', 'kor22', 'qup36', 'coatHit36', 'fatal21', 'falls', 'wlLeft',
     'by', 'pids', 'allies', 'n']);   // hdmg22.by, frost22.by, mercy21.pids, h21.pids, maw21.allies, strk23.n (Listen gleichen Namens laufen vorher durch)
 // NET_PID_VALS: Werte der Karte (uid → Spieler-ID bzw. Liste von Spieler-IDs), teamLead (Team → Spieler-ID); NET_PID_PREFIX: Text, der mit "Spieler-ID:" beginnt
 const NET_PID_VALS = new Set(['enslave', 'heroHit', 'teamLead', 'ysh36']);

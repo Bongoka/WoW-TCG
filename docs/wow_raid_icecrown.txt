@@ -1,0 +1,23 @@
+ASSAULT ON ICECROWN CITADEL – Regeln (aus dem Regelheft, Text vom Nutzer 24.12.2026, sinngemäß zusammengefasst)
+
+- Vier Decks: The Lich King gegen Jaina Proudmoore, Sylvanas Windrunner und Tirion Fordring. Ein Spieler gegen drei.
+- Gespielt wird wie eine normale Partie (Comprehensive Rules), mit diesen Ausnahmen:
+  - Protectors dürfen auch die Helden und Allies der anderen Raider schützen, nicht nur eigene Charaktere.
+  - Goldumrandete Karten (die vier Helden, ihre Waffen, alle Karten des Lich King) gibt es nur im Raid. Die schwarz umrandeten sind normale Karten.
+  - Unique: höchstens eine Karte dieses Namens je Spieler.
+  - Das Lich-King-Deck enthält Events. Sie funktionieren wie Quests bzw. Locations: offen als Ressource legen, bezahlen, ausführen, umdrehen.
+  - Wird ein Held zerstört, werden alle übrigen Karten dieses Spielers aus dem Spiel entfernt.
+- Der Lich King gewinnt, wenn alle drei Raider-Helden zerstört sind, die Raider, wenn sie ihn zerstören.
+- Jeder Spieler darf einmal einen Mulligan nehmen (sieben neue Karten). Der Lich King beginnt und zieht auch in seinem ersten Zug eine Karte, danach geht es im Uhrzeigersinn.
+- Für normale Partien werden Staff of Antonidas, Ashbringer bzw. Deathwhisper entfernt und der Held durch einen normalen derselben Klasse ersetzt.
+
+Umsetzung (js/raid_ice.js)
+- Keine Boss-Regeln aus wow_raid_rules.txt (R100–R505): der Lich King legt Ressourcen, hat Handlimit 7 und verliert mit leerem Deck (RAIDS.ice.stdBoss).
+- "Lich King Events" sind ein eigener Kartentyp, keine Quests (Typzeile "Lich King Event"; das Heft sagt nur, dass sie wie Quests funktionieren): Quest-Effekte
+  (Kosten, Verbote, Zerstören, Auslöser, Zählen) treffen sie nicht. Effekte auf beliebige Ressourcen schon – das Heft nimmt sie nicht aus.
+- Stückzahlen der vier Decks: Deckliste vom Nutzer (25.12.2026), in js/raid_ice.js (ICE_LK_DECK, ICE_BOX): Lich King 60, Tirion, Jaina und Sylvanas je 61 Karten; die übergroßen Helden zählen nicht mit.
+
+Lich King: 1× Helm of Domination, 1× Frostmourne, 1× Lord Marrowgar, 1× Lady Deathwhisper, 1× Deathbringer Saurfang, 1× Rotface, 1× Festergut, 1× Professor Putricide, 1× Prince Valanar, 1× Prince Keleseth, 1× Prince Taldaram, 1× Blood-Queen Lana'thel, 1× Valithria Dreamwalker, 1× Sindragosa, 3× Drudge Ghoul, 3× Shambling Horror, 3× Val'kyr Shadowguard, 3× Vile Spirit, 3× Defile, 3× Infest, 3× Necrotic Plague, 3× Pain and Suffering, 3× Quake, 3× Raging Spirit, 3× Remorseless Winter, 3× Soul Reaper, 2× Ashes to Ashes, 2× Fallen Champions, 2× Justice of the Grave, 2× The One True King, 2× Servants of Undeath
+Jaina Proudmoore: 2× Counterspell, 4× Fire Blast, 3× Fireball, 2× Frost Nova, 3× Frostbolt, 3× Your Fortune Awaits You, 3× Scorch, 4× Establishing New Outposts, 4× Sear, 4× Elder Achillia, 2× Wynnd the Spry, 3× Proving Grounds, 2× Rise and Be Recognized, 3× Hulstom, Servant of the Light, 2× Olaf Steelbreaker, 3× Petreus Roffe, 3× Lady Bancroft, 2× Whiteout, 2× Bronwyn Lightborn, 2× Madrea Bluntbrew, 3× Tani Bixtix, 1× Staff of Antonidas
+Sylvanas Windrunner: 4× Arcane Shot, 2× Multi-Shot, 4× Vesh'ral, 3× Your Fortune Awaits You, 4× Waz'luk, 4× Tyrennius Scatheblade, 3× Turn the Blade, 3× Johnny Rotten, 3× Lifemender Dorn, 4× Bolstering Our Defenses, 4× Enemies, Old and New, 3× Proving Grounds, 3× Claemora Amberglare, 4× Firewarden Wyland Kaslinth, 4× Zugna, Windseer Apprentice, 4× Kuz'vun, 3× Steady Shot, 1× Deathwhisper
+Tirion Fordring: 3× Hammer of Justice, 3× Holy Light, 2× Redemption, 2× Blessing of Trials, 2× Blessed Defense, 3× Rise and Be Recognized, 3× Vindictive Strike, 2× Death's Gaze, 3× Brother Keltan, 3× Commander Falstaav, 3× Crusade Commander Entari, 4× Crusade Engineer Spitzpatrick, 3× Crusader Lord Dalfors, 3× Father Gustav, 3× Sister Colleen Tulley, 3× Veteran Crusader Aliocha Segard, 4× Apply This Twice a Day, 3× A Tale of Valor, 4× Tirion's Gambit, 3× Blessing of Defense, 1× Ashbringer

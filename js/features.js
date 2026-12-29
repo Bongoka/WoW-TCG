@@ -18,7 +18,7 @@ const dbOrb = c => c.type === 'Ally' ? (c.faction === 'Alliance' ? 'alliance' : 
 const DB_ORB_COLOR = { alliance: '#1c78b4', horde: '#c41e2a', neutral: '#d0b509', ability: '#9b4fd1', equip: '#8f959b', quest: '#c8642a' };
 // side: Sideboard des Decks – Ablage für Karten, die vielleicht noch ins Deck kommen (jede Karte einmal, ohne Limit, zählt nicht zum Deck)
 let currentDeckBuilder = { id: null, heroId: null, name: '', cards: [], side: [] };
-const DBF = { type: 'All', cost: 'all', cls: null, neutralAb: true, neutralKey: undefined, ctx: {} };
+const DBF = { type: 'All', cost: 'all', cls: null, neutralAb: true, neutralKey: undefined, raid: false, ctx: {} };   // raid: Goldrand-Karten (Raid-/Dungeon-Decks) mit anzeigen
 // Sammlung (Abschnitt SAMMLUNG unten): on = Deck-Builder zeigt die Sammlung statt des Decks; own = Besitz-Filter im Pool
 const DBC = { on: false, own: 'all', cards: null, auto: false, deckF: null, collF: null };   // deckF/collF: gemerkte Filter je Modus
 // Tisch-Ansicht (Test, ⋯-Menü): Deck als Kartenstapel unten statt als Liste rechts; src = angetippte Kachel für den Flug zum Stapel
@@ -30,7 +30,11 @@ function dbNeutralSync() {
     const hero = DBC.on || dbRlFree() ? null : dbHero(), key = hero ? 'h' + hero.id : DBF.cls || '';   // Gegnerdeck: nach Klassenfilter
     if (DBF.neutralKey !== key) { DBF.neutralKey = key; DBF.neutralAb = !key; }
     const t = document.getElementById('db-neutral-ab'); if (t) t.checked = DBF.neutralAb;
+    const r = document.getElementById('db-raid-cards'); if (r) r.checked = DBF.raid;
 }
+// Goldrand-Karten: Karten der Raid- und Dungeon-Decks (raidOnly, nicht aufzählbar in CARDS). Nur zum Ansehen, nie im Deck (dbAdd)
+let DB_RAID = null;
+const dbRaidCards = () => DB_RAID || (DB_RAID = Object.getOwnPropertyNames(CARDS).map(k => CARDS[k]).filter(c => c && c.raidOnly && !c.isToken).sort((a, b) => a.set - b.set || a.num - b.num));
 const DB_CLASSES = ['Druid', 'Hunter', 'Mage', 'Paladin', 'Priest', 'Rogue', 'Shaman', 'Warlock', 'Warrior', 'Death Knight'];
 const DB_CLASS_DE = { Druid: tr('Druide'), Hunter: tr('Jäger'), Mage: tr('Magier'), Paladin: 'Paladin', Priest: tr('Priester'), Rogue: tr('Schurke'), Shaman: tr('Schamane'), Warlock: tr('Hexenmeister'), Warrior: tr('Krieger'), 'Death Knight': tr('Todesritter') };
 // Karte für eine Klasse spielbar (ohne Held: Fraktion/Talent noch offen)
@@ -441,6 +445,7 @@ document.getElementById('db-hero-picker').addEventListener('click', e => { if (e
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('db-hero-picker').style.display === 'flex') closeDBHeroPicker(); });
 document.getElementById("db-name").addEventListener('input', (e) => { currentDeckBuilder.name = e.target.value; });
 document.getElementById("db-search").addEventListener('input', renderDBPool);
+document.getElementById('db-raid-cards').addEventListener('change', (e) => { DBF.raid = e.target.checked; renderDBPool(); });
 document.getElementById("db-set-filter").addEventListener('change', renderDBPool);
 document.getElementById("db-neutral-ab").addEventListener('change', (e) => { DBF.neutralAb = e.target.checked; renderDBPool(); });
 document.getElementById("db-sort").addEventListener('change', renderDBPool);
@@ -481,6 +486,14 @@ function renderDBPool() {
         if (!CUI.free) cuFreeLoad().then(() => { if (document.getElementById('db-set-filter').value === 'cu') renderDBPool(); }, () => {});
         else base.push(...CUI.free.filter(c => (DBF.type === 'All' || (DBF.type !== 'Hero' && dbTypeOf(c) && dbTypeOf(c).k === DBF.type)) && (DBF.cost === 'all' || (DBF.cost === '7' ? c.cost >= 7 : c.cost === +DBF.cost)) && (!search || (c.name + ' ' + c.text).toLowerCase().includes(search))));
     }
+    // Goldrand-Karten stehen als Block vorn, unabhängig von Held und Klasse; Suche, Typ und Kosten gelten auch für sie
+    const raid = !DBF.raid || set !== 'all' || own !== 'all' ? [] : dbRaidCards().filter(c => {
+        const tk = c.type === 'Hero' ? 'Hero' : (DB_TYPES.find(t => t.is(c)) || {}).k;
+        if (DBF.type !== 'All' && tk !== DBF.type) return false;
+        if (DBF.cost !== 'all' && (['Quest', 'Location', 'Hero'].includes(c.type) || (DBF.cost === '7' ? (c.cost || 0) < 7 : (c.cost || 0) !== +DBF.cost))) return false;
+        if (!dbCtxShown().every(f => !DBF.ctx[f.k] || dbCtxHit(f, c, DBF.ctx[f.k]))) return false;
+        return !search || [c.name, c.text, c.typeLine].some(x => (x || '').toLowerCase().includes(search));
+    });
     const ctx = dbCtxShown().filter(f => DBF.ctx[f.k]);
     const list = ctx.length ? base.filter(c => ctx.every(f => dbCtxHit(f, c, DBF.ctx[f.k]))) : base;
     renderDBCtx(base);
@@ -489,6 +502,7 @@ function renderDBPool() {
     list.sort((a, b) => sort === 'set' ? (setNum(a)[0] - setNum(b)[0] || setNum(a)[1] - setNum(b)[1])
         : sort === 'name' ? cardByNm(a, b) : sort === 'type' ? (typeIdx(a) - typeIdx(b) || (a.cost || 0) - (b.cost || 0) || cardByNm(a, b))
         : ((a.type === 'Quest' || a.type === 'Location' ? 99 : a.cost || 0) - (b.type === 'Quest' || b.type === 'Location' ? 99 : b.cost || 0) || cardByNm(a, b)));
+    list.unshift(...raid);
     document.getElementById("db-pool-count").textContent = tr`${list.length} Karten`;
     // Virtuelle Liste: nur die sichtbaren Reihen (plus eine Bildschirmhöhe davor/danach) liegen im DOM, Platzhalter
     // oben/unten halten die volle Höhe – der Scrollbalken stimmt von Anfang an, Bilder außerhalb werden freigegeben
@@ -514,6 +528,7 @@ function dbActiveFilters() {
         const v = DBF.ctx[f.k], ch = f.chips && f.chips.map(x => Array.isArray(x) ? x : [x, x]).find(x => x[0] === v);
         out.push({ l: `${f.label} ${ch ? ch[1] : f.name ? f.name(v) : v}`, off: () => { delete DBF.ctx[f.k]; if (f.k === 'eq') DB_CTX.forEach(g => { if (g.eq) delete DBF.ctx[g.k]; }); } });
     });
+    if (DBF.raid) out.push({ l: tr('Raid- & Dungeon-Karten'), off: () => { DBF.raid = false; } });
     if (DBF.cost !== 'all') out.push({ l: tr`Kosten ${DBF.cost === '7' ? '7+' : DBF.cost}`, off: () => { DBF.cost = 'all'; } });
     if (set.value !== 'all') out.push({ l: (set.selectedOptions[0] || {}).textContent.replace(/\s*\(\d+\)$/, ''), off: () => { set.value = 'all'; } });
     return out;
@@ -687,6 +702,7 @@ function dbUpdateTile(id) {
 }
 function dbAdd(id) {
     const card = CARDS[id];
+    if (card.raidOnly) { showToast(tr`⚠ „${card.name}“ ist eine Raid- oder Dungeon-Karte und darf nicht ins Deck.`, true, 3500); return; }
     if (dbCountAll(id) >= dbMax(card)) { dbFlash(tr`Maximal 4 Kopien von „${card.name}“`); return; }
     const rep = card.reputation && currentDeckBuilder.cards.map(x => CARDS[x] && CARDS[x].reputation).find(r => r && r !== card.reputation);
     if (rep) { dbFlash(tr`${card.name}: Ein Deck darf keine Karten mit ${rep}-Reputation und ${card.reputation}-Reputation mischen`); return; }   // CR 100.2d
@@ -1150,6 +1166,7 @@ function collSave() { try { localStorage.setItem(COLL_KEY, JSON.stringify({ v: 1
 const collN = id => collLoad()[id] || 0;
 const collHas = () => { for (const id in collLoad()) if (CARDS[id]) return true; return false; };
 function collAdd(id, d) {
+    if (CARDS[id] && CARDS[id].raidOnly) { showToast(tr`⚠ „${CARDS[id].name}“ ist eine Raid- oder Dungeon-Karte und gehört nicht in die Sammlung.`, true, 3500); return; }
     const c = collLoad(), old = c[id] || 0, n = Math.max(0, Math.min(999, old + d));
     if (n === old) return;
     if (n) c[id] = n; else delete c[id];
@@ -1164,7 +1181,7 @@ function collPoolCount() {
 function collTileBadge(tile, card) {
     const n = collN(card.id), b = tile.querySelector('.db-tile-count');
     b.className = 'db-tile-count' + (n ? ' has' : '') + (n >= 4 ? ' full' : ''); b.textContent = n ? '×' + n : '';
-    tile.classList.toggle('coll-miss', !n);
+    tile.classList.toggle('coll-miss', !n && !card.raidOnly);
     let m = tile.querySelector('.db-coll-minus');
     if (n && !m) {
         m = document.createElement('button'); m.className = 'db-coll-minus'; m.textContent = '−'; m.title = tr('Eine Kopie aus der Sammlung nehmen');
@@ -1173,11 +1190,11 @@ function collTileBadge(tile, card) {
 }
 // Umschalten Deck ↔ Sammlung. Jeder Modus behält seinen Klassenfilter; der Held des Decks bleibt unberührt.
 // Filter (Suche, Typ, Kosten, Klasse, Zusatzfilter, Set, Sortierung) merkt sich jeder Modus für sich
-const dbFilterGet = () => ({ type: DBF.type, cost: DBF.cost, cls: DBF.cls, neutralAb: DBF.neutralAb, neutralKey: DBF.neutralKey, ctx: { ...DBF.ctx },
+const dbFilterGet = () => ({ type: DBF.type, cost: DBF.cost, cls: DBF.cls, neutralAb: DBF.neutralAb, neutralKey: DBF.neutralKey, raid: DBF.raid, ctx: { ...DBF.ctx },
     q: document.getElementById('db-search').value, set: document.getElementById('db-set-filter').value, sort: document.getElementById('db-sort').value });
 const DB_FILTER_NEW = dbFilterGet();   // Ausgangsstand beim Laden (für die erste Sammlung)
 function dbFilterSet(f) {
-    Object.assign(DBF, { type: f.type, cost: f.cost, cls: f.cls, neutralAb: f.neutralAb, neutralKey: f.neutralKey, ctx: { ...f.ctx } });
+    Object.assign(DBF, { type: f.type, cost: f.cost, cls: f.cls, neutralAb: f.neutralAb, neutralKey: f.neutralKey, raid: f.raid, ctx: { ...f.ctx } });
     document.getElementById('db-search').value = f.q; document.getElementById('db-sort').value = f.sort;
     const sel = document.getElementById('db-set-filter'); sel.value = f.set; if (sel.value !== f.set) sel.value = 'all';
     document.querySelectorAll('#db-type-chips button').forEach(x => x.classList.toggle('on', x.dataset.type === f.type));

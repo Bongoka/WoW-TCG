@@ -14,13 +14,14 @@ try {
     if (o && typeof o.raid === 'string') RAID_UI.raid = o.raid;
     if (o && o.boss === 'human') RAID_UI.boss = 'human';
     if (o && typeof o.dgMode === 'string') RAID_UI.dgMode = o.dgMode;
+    if (o && Array.isArray(o.prev)) RAID_UI.prev = o.prev;
     if (o && Array.isArray(o.seats)) RAID_UI.seats = o.seats;
     else if (o && o.deck) RAID_UI.seats = [{ c: 'human', d: o.deck }, ...Array.from({ length: RAID_SEATS - 1 }, (_, i) => ({ c: i < (o.n || 3) ? 'cpu' : 'off', d: '' }))];   // alte Einstellung (ein Deck + Anzahl CPU)
 } catch (e) {}
 if (!RAID_UI.seats) RAID_UI.seats = [{ c: 'human', d: '' }, { c: 'cpu', d: '' }, { c: 'cpu', d: '' }, { c: 'off', d: '' }, { c: 'off', d: '' }];   // 3 Raider; „+“ im Spielen-Bildschirm nimmt weitere dazu
 RAID_UI.seats = Array.from({ length: RAID_SEATS }, (_, i) => { const x = RAID_UI.seats[i] || {}; return { c: ['human', 'cpu', 'off'].includes(x.c) ? x.c : 'off', d: x.d || '' }; });
-const raidSave = () => { try { localStorage.setItem('wow_tcg_raid', JSON.stringify({ raid: RAID_UI.raid, seats: RAID_UI.seats, boss: RAID_UI.boss, dgMode: RAID_UI.dgMode })); } catch (e) {} };
-const RAID_TILE_ART = { onyxia: 'raidart/onyxia/Stage 1.webp', mc: 'raidart/mc/Ragnaros.webp', naxx: "raidart/naxx/Kel'Thuzad.webp", bt: 'raidart/bt/The Betrayer.webp' };
+const raidSave = () => { try { localStorage.setItem('wow_tcg_raid', JSON.stringify({ raid: RAID_UI.raid, seats: RAID_UI.seats, boss: RAID_UI.boss, dgMode: RAID_UI.dgMode, prev: RAID_UI.prev || undefined })); } catch (e) {} };
+const RAID_TILE_ART = { onyxia: 'raidart/onyxia/Stage 1.webp', mc: 'raidart/mc/Ragnaros.webp', naxx: "raidart/naxx/Kel'Thuzad.webp", bt: 'raidart/bt/The Betrayer.webp', ice: 'raidart/ice/The Lich King.webp', cot: 'raidart/cot/Murozond.webp', mag: 'raidart/mag/Stage 2.webp' };
 // Raid-/Dungeon-Deck als 3D-Box (Aufbau wie deckBoxHTML in features.js: Front, rechte Seite, Deckel, Schatten). Flächen aus den
 // Box-Bildern zugeschnitten (bin/boxart.js → raidart/box/<id>-front|side|top.webp). Ohne Box-Bild: Platzhalter mit dem Raid-Artwork.
 // Jeder Eintrag in RAIDS hat eine Box, außer er sagt box: false. Fehlt ein Bild (neuer Raid ohne bin/boxart.js), merkt das der
@@ -50,8 +51,8 @@ function raidBoxHTML(raidId, size = '') {
     if (!raidHasBox(raidId)) return `<div class="dbox-special rsu-bossart" style="background-image:url('${encodeURI(RAID_TILE_ART[R.id] || 'backgrounds/' + R.bg).replace(/'/g, '%27')}')"></div>`;
     const u = f => { const a = raidBoxSrc(raidId, f); return `url(&quot;${RAID_BOX_IMG[a] ? RAID_BOX_IMG[a].url : a}&quot;)`; };   // vorgeladen: Blob-URL
     const sideG = 'linear-gradient(90deg, rgba(0, 0, 0, .42), rgba(0, 0, 0, .18) 45%, rgba(0, 0, 0, .5))';
-    const topG = R.dungeon ? 'linear-gradient(rgba(255, 255, 255, .14), rgba(0, 0, 0, .12))' : 'linear-gradient(rgba(0, 0, 0, .25), rgba(0, 0, 0, .45))';
-    return `<div class="dbox gbox ${R.dungeon ? 'dungeon' : 'raid'}${size === 'big' ? ' big' : ''}"><div class="dbox-3d">`
+    const topG = R.dungeon && !R.raidGroup ? 'linear-gradient(rgba(255, 255, 255, .14), rgba(0, 0, 0, .12))' : 'linear-gradient(rgba(0, 0, 0, .25), rgba(0, 0, 0, .45))';
+    return `<div class="dbox gbox ${R.dungeon && !R.raidGroup ? 'dungeon' : 'raid'}${size === 'big' ? ' big' : ''}"><div class="dbox-3d">`
         + `<div class="dbox-f dbox-front" style="background-image:${u('front')}"><i class="dbox-gloss"></i></div>`
         + `<div class="dbox-f dbox-side" style="background-image:${sideG}, ${u('side')}"></div><div class="dbox-f dbox-top" style="background-image:${topG}, ${u('top')}"></div>`
         + `</div><div class="dbox-shadow"></div></div>`;
@@ -60,15 +61,40 @@ function raidBoxHTML(raidId, size = '') {
 const raidBossHuman = raidId => RAID_UI.boss === 'human' && !(RAIDS[raidId] || {}).noHumanBoss;
 const DG_MODE_HINT = { novice: 'Level 1 · Raider beginnen', experienced: 'Level 1 · Dungeon beginnt', heroic: 'Level 2 · Dungeon beginnt', legendary: 'Level 3 · Dungeon beginnt' };
 
-// Belegte Plätze, ihre gewählten Decks (null = Zufall) und Fehler der Besetzung (R100.1 Fraktion, Anzahl Raider)
+// Raids mit eigenen Raider-Decks in der Box (RAIDS[id].boxDecks, Icecrown Citadel): beim Auswählen gleich so besetzt, wie der Raid gedacht ist –
+// jedes Box-Deck auf einem Platz (du auf dem ersten), CPU als Boss. Die vorige Besetzung (RAID_UI.prev) kommt beim Wechsel zu einem anderen Raid zurück.
+function raidEnter(id) {
+    if (RAID_UI.raid === id) return;
+    const B = (RAIDS[id] || {}).boxDecks, was = (RAIDS[RAID_UI.raid] || {}).boxDecks;
+    if (B) {
+        if (!was) RAID_UI.prev = RAID_UI.seats.map(x => ({ ...x }));
+        RAID_UI.seats = RAID_UI.seats.map((x, i) => i < B.length ? { c: i ? 'cpu' : 'human', d: B[i].id } : { c: 'off', d: '' });
+        RAID_UI.boss = 'cpu';
+    } else if (was && RAID_UI.prev) { RAID_UI.seats = RAID_UI.prev; RAID_UI.prev = null; }
+    RAID_UI.raid = id; raidSave();
+}
+// Pfeile unter dem Platz: nächstes Box-Deck; sitzt es schon woanders, tauschen die beiden Plätze ihre Decks
+function raidBoxCycle(R, i, k) {
+    const B = R.boxDecks, s = RAID_UI.seats, at = B.findIndex(d => d.id === s[i].d), nx = B[at < 0 ? 0 : (at + k + B.length) % B.length].id;
+    const o = s.find((x, j) => j !== i && x.d === nx); if (o) o.d = s[i].d;
+    s[i].d = nx; raidSave();
+}
+const raidFreeBox = (R, ids) => (R.boxDecks || []).filter(d => !ids.includes(d.id));
+// Zufalls-Plätze: mit Box-Decks erst die noch freien, sonst eigene und Turnier-Decks der Fraktion
+function raidFreeDecks(R, fac, n, avoid) {
+    const box = raidFreeBox(R, avoid).slice(0, n);
+    return box.length >= n ? box : box.concat(raidCpuDecks(fac === 'Neutral' ? 'Alliance' : fac, n - box.length, avoid));
+}
+
+// Belegte Plätze, ihre gewählten Decks (null = Zufall) und Fehler der Besetzung (Anzahl Raider); note: Hinweis bei gemischten Fraktionen (R100.1)
 function raidSeatCheck(raidId, seats) {
     const R = RAIDS[raidId], used = seats.map((x, i) => ({ ...x, i })).filter(x => x.c !== 'off');
     const decks = used.map(x => x.d ? pickDeck(x.d) : null);
     let err = null;
     if (used.length < R.minRaiders) err = tr`Mindestens ${R.minRaiders} Raider.`;
     else if (used.length > R.maxRaiders) err = tr`Höchstens ${R.maxRaiders} Raider.`;
-    else err = (R.checkMode && R.checkMode(dgModeKey(raidId, RAID_UI.dgMode), used.length)) || raidCheckParty(decks.filter(Boolean).map(d => d.hero));
-    return { used, decks, err };
+    else err = (R.checkMode && R.checkMode(dgModeKey(raidId, RAID_UI.dgMode), used.length)) || null;
+    return { used, decks, err, note: raidMixNote(decks.filter(Boolean).map(d => d.hero), R) };
 }
 // Zufalls-Decks: eigene und Turnier-Decks der Fraktion (R100.1), sonst Zufallsdecks eines Helden dieser Fraktion
 function raidCpuDecks(fac, n, avoid) {
@@ -98,7 +124,7 @@ function initRaid(raidId, seats) {
     // Zufalls-Plätze: Fraktion der gewählten Decks, sonst eine zufällige
     const fixed = chk.decks.filter(Boolean);
     const fac = fixed.length ? CARDS[fixed[0].hero].faction : (Math.random() < 0.5 ? 'Alliance' : 'Horde');
-    const rnd = raidCpuDecks(fac, chk.decks.filter(d => !d).length, fixed.map(d => d.id));
+    const rnd = raidFreeDecks(R, fac, chk.decks.filter(d => !d).length, fixed.map(d => d.id));
     const decks = chk.decks.map(d => d || rnd.shift());
     if (decks.some(d => !d)) { showToast(tr('Deck nicht gefunden')); return; }
     const humanIdx = chk.used.map((x, k) => x.c === 'human' ? k : -1).filter(k => k >= 0);
@@ -191,8 +217,12 @@ const RAID_ART = { onyxia: new Set(['Another Lesson', 'Bellowing Roar', 'Brood o
     mc: new Set(['Lucifron', 'Magmadar', 'Gehennas', 'Garr', 'Baron Geddon', 'Golemagg the Incinerator', 'Majordomo Executus', 'Ragnaros', 'Rune of Kress', 'Rune of Blaz', 'Rune of Zeth', 'Rune of Koro',
         'Inspire', 'Tight Quarters', 'BY FIRE BE PURGED', 'DIE, INSECT!', 'Elemental Fire', 'Flames of Sulfuron', 'Flaming Assault', 'Fury of the Firelord', 'Lava Splash', 'Magma Blast', 'NOW FOR YOU, INSECTS!', 'Unstoppable Flame', 'Wrath of Ragnaros']) };
 RAID_ART.naxx = new Set(["Anub'Rekhan", 'Grand Widow Faerlina', 'Maexxna', 'Patchwerk', 'Grobbulus', 'Gluth', 'Thaddius', 'Instructor Razuvious', 'Gothik the Harvester', 'The Four Horsemen', 'Noth the Plaguebringer', 'Heigan the Unclean', 'Loatheb', 'Sapphiron', "Kel'Thuzad"]);
+RAID_ART.ice = new Set(["Ashes to Ashes", "Blood-Queen Lana'thel", "Deathbringer Saurfang", "Defile", "Festergut", "Frostmourne", "Fury of Frostmourne", "Helm of Domination", "Justice of the Grave", "Lady Deathwhisper", "Lord Marrowgar", "Pain and Suffering", "Prince Keleseth", "Prince Taldaram", "Prince Valanar", "Professor Putricide", "Quake", "Remorseless Winter", "Rotface", "Servants of Undeath", "Sindragosa", "Soul Reaper", "The Lich King", "Val'kyr Shadowguard", "Valithria Dreamwalker"]);
+RAID_ART.mag = new Set(["Abyssal", "Abyssal Reinforcements", "Bathe in Blood", "Blast Nova", "Blindside", "Blood Siphon", "Broken Hopes", "Brush Aside", "Cleave Apart", "Dark Mending Channeler", "Deadly Sweep", "Demonic Fury", "Fel Ruination", "Fiery Pits", "Magtheridon's Blood", "Magtheridon's Lair", "Magtheridon's Rage", "Manticron Cube", "Mind Exhaustion", "One Fell Swoop", "Path of Ruin", "Pit Lord's Armor", "Pit Lord's Glaive", "Power Returns", "Rampant Destruction", "Redouble Effort", "Sadistic Choice", "Shadow Channeler", "Sow Destruction", "Spirit Wrench", "Squish Together", "Stage 1", "Stage 2", "Summoner Channeler", "Swath of Destruction", "Terrifying Presence", "Toss About", "Trample Underfoot", "Violent Reflex", "Whiplash", "Will of the Legion"]);   // Stage 1/2: Chained/Unleashed
+RAID_ART.cot = new Set(["Aeonus", "Anetheron", "Archimonde the Defiler", "Carrion Swarm", "Distortion Bomb", "Doom", "Doomfire", "Doomguard Devastator", "Echo of Sylvanas", "Echo of Tyrande", "Epoch Hunter", "Fel Stalker", "Felblade", "Felguard", "Giant Infernal", "Howl of Azgalor", "Infinite Suppressor", "Infinite Warden", "Kaz'rogal", "Mal'Ganis", "Mannoroth the Destructor", "Mark of Kaz'rogal", "Meathook", "Murozond", "Peroth'arn", "Queen Azshara", "Raid Warning Annihilation", "Salramm the Fleshcrafter", "Time-Twisted Footman", "Time-Twisted Huntress"]);
+const RAID_ART_AS = { 'Call of the Legion': 'Archimonde the Defiler', 'Devourer of Time': 'Aeonus', 'Dread Force': "Mal'Ganis", 'Echo of Death': 'Echo of Sylvanas', 'Lord of the Pit': 'Mannoroth the Destructor', 'Moonstrike': 'Echo of Tyrande', 'Queen of Madness': 'Queen Azshara', 'Time Fracture': 'Murozond', 'Raid Warning Dark Summoning': 'Raid Warning Annihilation' };   // Caverns-Events zeigen das Bild ihres Helden (wie gedruckt)
 RAID_ART.bt = new Set(["High Warlord Naj'entus", 'Supremus', 'Shade of Akama', 'Teron Gorefiend', 'Gurtogg Bloodboil', 'Shrine of Lost Souls', 'Mother Shahraz', 'The Illidari Council', 'The Betrayer', 'Demonic Fireball', 'Flame Crash', 'Shadow Demons', 'Flames of Azzinoth', 'Prismatic Shield', 'Fixate']);
-const raidArtUrl = name => { name = String(name || '').replace(/"/g, ''); return G && G.raid && RAID_ART[G.raid.id] && RAID_ART[G.raid.id].has(name) ? encodeURI(`raidart/${G.raid.id}/${name}.webp`) : null; };
+const raidArtUrl = name => { name = String(name || '').replace(/[":]/g, ''); if (G && G.raid && G.raid.id === 'cot') name = RAID_ART_AS[name] || name; return G && G.raid && RAID_ART[G.raid.id] && RAID_ART[G.raid.id].has(name) ? encodeURI(`raidart/${G.raid.id}/${name}.webp`) : null; };
 
 // Bühne belegt bis RAID_HOLD.until (ms, performance.now) – die CPU wartet vor ihrer nächsten Entscheidung
 const RAID_HOLD = { until: 0 };
@@ -334,7 +364,7 @@ function raidEventSplash(id, uid) {
 async function raidEventShow(id, uid) {
     const c = CARDS[id]; if (!c || !G || !G.raid) { if (uid) { RAID_EV_HIDE.delete(uid); raidEvHideSync(); } return; }
     // Dungeon-Flip: echte Kartenart (Dungeon Ally, Dungeon Ability …) statt „Event“ – Kartentext, nicht übersetzt
-    const kind = c.dungeonCard ? (c.dgBoss ? 'Dungeon Boss' : String(c.typeLine || c.type).split('—')[0].trim()) : tr('Event');
+    const kind = c.dungeonCard ? (c.dgBoss ? (raidDef(G).raidGroup ? 'Caverns Boss' : 'Dungeon Boss') : String(c.typeLine || c.type).split('—')[0].trim()) : tr('Event');
     document.querySelectorAll('.raid-ev-ghost').forEach(o => o.remove());
     raidHoldFor(RAID_EVENT_MS + 250);
     const bp = G && G.raid ? bossP(G) : null, top = !bp || bp.id !== 1;
@@ -407,17 +437,17 @@ function raidFxScan() {
             if (typeof SHOWCASED !== 'undefined') SHOWCASED.add(e.uid);                    // die Event-Karte nicht noch einmal als „ausgespielt“ zeigen
             raidSeq(RAID_EVENT_MS + 300, () => { raidEventSplash(e.id, e.uid); const c = CARDS[e.id]; raidArtBg(c && raidArtUrl(c.name)); if (c) raidCardSay(c.name); });
         }
-        else if (e.t === 'raidStage' && e.name && raidDef(G).dungeon && !e.down)          // Dungeon-Level-Up: alte Karte groß, neue Stufe legt sich darüber
+        else if (e.t === 'raidStage' && e.name && raidDef(G).dungeon && !raidDef(G).heroStack && !e.down)          // Dungeon-Level-Up: alte Karte groß, neue Stufe legt sich darüber
             raidSeq(RAID_LVL_MS + 300, () => { raidLevelSplash(e, tr`⬆ Level Up · Level ${e.stage}`); raidArtBg(raidArtUrl(e.name), true);
                 setTimeout(() => cpuSay('greet'), RAID_LVL_MS); });
-        else if (e.t === 'raidStage' && e.name) raidSeq(2600, () => { raidTitle(e.name, e.down ? tr('Besiegt') : tr`Boss ${e.stage}`); if (!e.down) { raidArtBg(raidArtUrl(e.name), true); if (typeof screenShake === 'function') screenShake(1.6); setTimeout(() => cpuSay('greet'), 50); } });
+        else if (e.t === 'raidStage' && e.name) raidSeq(2600, () => { raidTitle(e.name, e.down ? tr('Besiegt') : e.sub || tr`Boss ${e.stage}`); if (!e.down) { raidArtBg(raidArtUrl(e.name), true); if (typeof screenShake === 'function') screenShake(1.6); setTimeout(() => cpuSay('greet'), 50); } });
         else if (e.t === 'raidStage') raidSeq(RAID_LVL_MS + 300, () => { raidLevelSplash(e, tr`Stufe ${e.stage}`); raidArtBg(raidArtUrl('Stage ' + e.stage), true);   // Onyxia: gleicher Übergang
             const st = raidVoiceSet().stage; if (st && st.length) raidSpeak(st[Math.min(st.length - 1, Math.max(0, e.stage - 2))], raidSpeaker() + '/stage' + e.stage); });
         else if (e.t === 'play' && isBoss(G, e.pid)) { const c = findCharacter(G, e.uid) || (G.chain || []).map(x => x.card).find(x => x && x.uid === e.uid); if (!RAID_ART_SHOWN.delete(e.uid)) raidArtBg(c && raidArtUrl(c.name)); if (c) raidCardSay(c.name); }
         // Musik: Stufenwechsel / neuer Boss / Ragnaros, teure Karte des Bosses (Kosten + X)
-        if (e.t === 'raidStage' && !e.down) { const D = raidDef(G), fin = D && D.dungeon && e.stage >= D.stages;   // Dungeon: letzter Boss
-            raidMusic(e.name ? (e.name === 'Ragnaros' ? 'rag' : e.name === "Kel'Thuzad" || e.name === 'The Betrayer' ? 'final' : fin ? 'final' : raidBossMusic(e)) : 'stage' + e.stage); }
-        { const c = e.t === 'raidEvent' && CARDS[e.id]; if (c && (c.btBetrayer || c.ktEvent)) raidMusic('big'); }   // Betrayer Events (Karten dort kosten fast nie RM_BIG), Kel'Thuzad-Events
+        if (e.t === 'raidStage' && !e.down) { const D = raidDef(G), fin = D && D.dungeon && !D.heroStack && e.stage >= D.stages;   // Dungeon: letzter Boss
+            raidMusic(e.name ? (e.name === 'Ragnaros' ? 'rag' : e.name === "Kel'Thuzad" || e.name === 'The Betrayer' || e.final ? 'final' : fin ? 'final' : raidBossMusic(e)) : 'stage' + e.stage); }
+        { const c = e.t === 'raidEvent' && CARDS[e.id]; if (c && (c.btBetrayer || c.ktEvent || (c.dgBoss && G.raid.id === 'cot'))) raidMusic('big'); }   // Betrayer Events (Karten dort kosten fast nie RM_BIG), Kel'Thuzad-Events
         if (e.t === 'play' && isBoss(G, e.pid)) { const it = (G.chain || []).find(x => x.card && x.card.uid === e.uid), c = it ? it.card : findCharacter(G, e.uid);
             if (c && (c.cost || 0) + ((it && it.x) || 0) >= RM_BIG) raidMusic('big'); }
     }
@@ -445,6 +475,24 @@ const RAID_MUSIC = {
         big: [['battlegrounds', 56, 16], ['volcanic', 15, 14], ['molten_core', 60, 16]],
         low: [['volcanic', 101, 18], ['molten_core', 112, 16]],
         win: [['legends', 1, 22]], lose: [['volcanic', 1, 20]],
+    },
+    // Icecrown Citadel: nur Stücke der Eiskronenzitadelle (Wrath of the Lich King), geschnitten mit bin/mp3cut.js ice; final = Umdrehen des Lich King
+    ice: {
+        start: [['ice/start1', 1, 26], ['ice/start2', 1, 26]],                                     // Frozen Throne, Icecrown Citadel
+        final: [['ice/final1', 1, 28], ['ice/final2', 1, 28]],                                     // Frozen Throne, Let Him Pass
+        big: [['ice/big1', 1, 16], ['ice/big2', 1, 16], ['ice/big3', 1, 16]],                      // Icecrown Citadel: Sindragosa, die Prinzen, Putricide …
+        low: [['ice/low1', 1, 18], ['ice/low2', 1, 18]],                                           // Frostmourne, Let Him Pass
+        win: [['ice/win', 1, 24]], lose: [['ice/lose', 1, 22]],                                    // Invincible, Frostmourne
+    },
+    // Caverns of Time: die Burning-Crusade-Stücke der Höhlen (bin/mp3cut.js cot), je Held ein eigenes; Mal'Ganis: Stratholme. final = letzter Held des Stapels, big = Boss-Ally
+    cot: {
+        start: [['cot/start1', 1, 26], ['cot/start2', 1, 26]],
+        'boss Aeonus': [['cot/aeonus', 1, 22]], 'boss Archimonde the Defiler': [['cot/archimonde', 1, 24]], 'boss Echo of Sylvanas': [['cot/sylvanas', 1, 22]], 'boss Echo of Tyrande': [['cot/tyrande', 1, 22]],
+        "boss Mal'Ganis": [['cot/malganis', 1, 22]], 'boss Mannoroth the Destructor': [['cot/mannoroth', 1, 22]], 'boss Queen Azshara': [['cot/azshara', 1, 22]], 'boss Murozond': [['cot/murozond', 1, 24]],
+        final: [['cot/final1', 1, 28], ['cot/final2', 1, 28]],
+        big: [['cot/big1', 1, 16], ['cot/big2', 1, 16], ['cot/big3', 1, 16]],                      // Durnholde, Black Morass, Hillsbrad
+        low: [['cot/low1', 1, 18], ['cot/low2', 1, 18]],                                           // Tarren Mill, Durnholde
+        win: [['cot/win', 1, 24]], lose: [['cot/lose', 1, 22]],
     },
     // Naxxramas: Wrath of the Lich King und die Classic-Stücke der Flügel, keine Burning Crusade. Ausschnitte in music/raid/naxx/ (bin/mp3cut.js naxx,
     // dort Stück und Stelle; jede Datei beginnt 1 s vor dem Einsatz). Je Quarter eigene Bossmusik (raidBossMusic), Quarters sind frei wählbar
@@ -530,6 +578,7 @@ function raidBossMusic(e) {
     const M = RAID_MUSIC[G.raid.id] || {};
     if (G.raid.id === 'naxx') { const q = Object.keys(NX_ORDER).find(k => NX_ORDER[k].some(id => CARDS[id].name === e.name));
         return { [NX.CONSTRUCT]: 'bossConstruct', [NX.ARACHNID]: 'bossArachnid', [NX.PLAGUE]: 'bossPlague', [NX.MILITARY]: 'bossMilitary', [NX.LAIR]: 'bossLair' }[q] || 'boss'; }
+    if (G.raid.id === 'cot') return M['boss ' + e.name] ? 'boss ' + e.name : 'boss';
     return M['boss' + e.stage] ? 'boss' + e.stage : 'boss';
 }
 function raidMusicPreload(id) {
@@ -668,7 +717,35 @@ RAID_VOICE.bt = {
     "The Illidari Council": { greet: [tr("Ihr stört den Rat. Darauf steht der Tod.")] },
     "The Betrayer": { greet: ["You are not prepared!"], turn: [tr("Zehntausend Jahre habe ich gewartet. Ihr haltet keine zehn Minuten durch.")], attack: [tr("Brennt in meinem Hass!")], hurt: [tr("Ist das alles, was ihr könnt?")], low: [tr("Ihr wisst nicht, was ihr entfesselt!")], win: [tr("Ihr wart nicht vorbereitet.")], lose: [tr("Die Jägerin … ist nichts … ohne die Jagd …")] },
 };
+RAID_VOICE.ice = {
+    "_": { greet: [tr("So. Der Mut der Helden hat euch bis vor meinen Thron getragen. Weiter kommt ihr nicht.")], turn: [tr("Spürt ihr die Kälte? Sie kommt von mir."), tr("Jeder Gefallene steht für mich wieder auf."), tr("Der Winter wartet auf niemanden.")],
+        think: [tr("Ihr zögert. Gut."), tr("Ich habe die Ewigkeit. Und ihr?")], attack: [tr("Frostgram hungert."), tr("Kniet!")], hurt: [tr("Ein Kratzer im Eis."), tr("Ist das die Macht des Lichts?")], low: [tr("Nein … der Thron … darf nicht leer bleiben!")],
+        win: [tr("Azeroth schweigt. Erhebt euch, meine Champions.")], lose: [tr("Ich sehe … nur Dunkelheit …")] },
+};
+RAID_VOICE.cot = {
+    "_": { greet: [tr("Die Zeit ist gegen euch.")], turn: [tr("Eure Stunde schlägt."), tr("Die Zukunft gehört uns.")], think: [tr("In welcher Zeit sterbt ihr wohl …")], attack: [tr("Euer Faden reißt!")], hurt: [tr("Nur ein Riss in der Zeit.")], low: [tr("Das … war so nicht vorgesehen!")], win: [tr("Diese Zeitlinie endet hier.")], lose: [tr("Die Zeit … heilt … sich selbst …")] },
+    "Aeonus": { greet: [tr("Die Zeit bleibt stehen. Für euch.")], attack: [tr("Eure Zeit läuft ab!")] },
+    "Archimonde the Defiler": { greet: [tr("Zittert, Sterbliche! Eure Welt wird brennen.")], turn: [tr("Alles, was ihr aufbaut, wird Asche.")], attack: [tr("Kniet vor der Legion!")] },
+    "Echo of Sylvanas": { greet: [tr("Ich habe euch schon einmal sterben sehen.")], turn: [tr("Steht auf, meine Ghule.")], attack: [tr("Der Tod findet jeden.")] },
+    "Echo of Tyrande": { greet: [tr("Die Nacht verzeiht euch nicht.")], turn: [tr("Elune sieht weg.")], attack: [tr("Fallt im Mondlicht!")] },
+    "Mal'Ganis": { greet: [tr("Willkommen in Stratholme. Ihr kommt zu spät.")], turn: [tr("Die Seuche hat Geduld.")], attack: [tr("Eure Angst schmeckt süß!")] },
+    "Mannoroth the Destructor": { greet: [tr("Mein Blut hat ganze Völker versklavt!")], attack: [tr("Ich reiße euch entzwei!")] },
+    "Murozond": { greet: [tr("Ich habe euer Ende gesehen. Es ist heute.")], turn: [tr("Noch ein Augenblick. Noch ein Fehler.")], attack: [tr("Versucht es ruhig noch einmal!")] },
+    "Queen Azshara": { greet: [tr("Ihr dürft mich ansehen. Einmal.")], turn: [tr("Langweilt mich nicht.")], attack: [tr("Wachen! Räumt das weg.")], hurt: [tr("Ihr habt meine Wache berührt. Nicht mich.")] },
+};
 const RAID_CARD_LINES = {
+    cot: {
+        "Carrion Swarm": tr("Der Schwarm hat Hunger."), "Distortion Bomb": tr("Was war, war nie."), "Doom": tr("Euer Untergang trägt schon einen Namen."), "Doomfire": tr("Lauft. Das Feuer läuft schneller."), "Felblade": tr("Diese Klinge trifft euch alle!"), "Howl of Azgalor": tr("Schweigt!"), "Mark of Kaz'rogal": tr("Einer trägt das Mal. Oder alle."),
+        "Anetheron": tr("Anetheron, lass sie schlafen."), "Epoch Hunter": tr("Der Epochenjäger kennt eure Vergangenheit."), "Kaz'rogal": tr("Kaz'rogal! Nimm ihnen die Kraft!"), "Meathook": tr("Fleischhaken will spielen!"), "Peroth'arn": tr("Jede Wunde soll tiefer gehen."), "Salramm the Fleshcrafter": tr("Salramm, hier ist frisches Material."),
+        "Giant Infernal": tr("Der Himmel fällt euch auf den Kopf."), "Raid Warning: Annihilation": tr("Gleich ist von einem von euch nichts mehr übrig."), "Raid Warning: Dark Summoning": tr("Hört ihr das Portal? Da kommt mehr."), "Time Fracture": tr("Stark wird schwach. Schwach wird stark."), "Moonstrike": tr("Teilt den Schmerz unter euch auf."), "Queen of Madness": tr("Die Königin lässt bitten."), "Devourer of Time": tr("Das habt ihr nie gespielt."),
+    },
+    ice: {
+        "Fury of Frostmourne": tr("Keine Fragen mehr. Keine Zweifel."), "Frostmourne": tr("Frostgram, komm zu mir!"), "Helm of Domination": tr("Die Geißel hört nur auf eine Stimme."), "Defile": tr("Der Boden selbst verrät euch."), "Infest": tr("Der Tod steckt an."),
+        "Necrotic Plague": tr("Eine Seuche für jeden eurer Toten."), "Pain and Suffering": tr("Schmerz ist erst der Anfang."), "Quake": tr("Seht, wie eure Welt zerbricht!"), "Raging Spirit": tr("Dein Zorn dient jetzt mir."), "Remorseless Winter": tr("Der Winter kennt keine Reue."),
+        "Soul Reaper": tr("Eure Hoffnung gehört mir."), "Lord Marrowgar": tr("Knochen gehorchen."), "Lady Deathwhisper": tr("Lady Todeswisper, zeigt ihnen den Glauben!"), "Deathbringer Saurfang": tr("Der Sohn des Kriegers kämpft für mich."), "Professor Putricide": tr("Professor, Eure Versuchstiere sind da."),
+        "Rotface": tr("Lasst das Monster spielen."), "Festergut": tr("Tief einatmen, Sterbliche."), "Prince Valanar": tr("Der Rat des Blutes ist versammelt."), "Prince Keleseth": tr("Der Rat des Blutes ist versammelt."), "Prince Taldaram": tr("Der Rat des Blutes ist versammelt."),
+        "Blood-Queen Lana'thel": tr("Die Blutkönigin hat Durst."), "Sindragosa": tr("Erhebt Euch, Sindragosa!"), "Val'kyr Shadowguard": tr("Val'kyr, euer Meister ruft!"), "Drudge Ghoul": tr("Sie kommen wieder. Immer."), "Justice of the Grave": tr("Das Grab nimmt jeden."), "Servants of Undeath": tr("Dient mir im Tod!"),
+    },
     onyxia: {
         "Foolish Mortals!": "Foolish Mortals!",
         "Learn Your Place, Mortal!": "Learn Your Place, Mortal!",
@@ -1071,7 +1148,37 @@ if (typeof renderResourceTray === 'function') {
                 box.insertBefore(row, box.querySelector('.mana-badge'));
             }
         } catch (e) { console.error('Raid-Runen', e); }
+        try { magBoardRow(player, containerId); } catch (e) { console.error('Magtheridon-Karten', e); }
         return r;
+    };
+}
+// Magtheridon's Lair: Lair (offene Seite), Blood (Anzahl) und freie Cubes liegen als echte Karten neben den Ressourcen des Bosses.
+// Rot leuchtet, was droht: Nova mit freien Cubes = 10 Feuerschaden an jedem Raider-Charakter zu Beginn seines Zuges (R402.4c).
+function magBoardRow(player, containerId) {
+    if (!G || !G.raid || G.raid.id !== 'mag' || !G.raid.cubes || !isBoss(G, player.id)) return;
+    const box = document.getElementById(containerId); if (!box) return;
+    const nova = G.raid.lair === 'nova', free = magOpenCubes(G), danger = nova && free > 0;
+    const row = document.createElement('div'); row.className = 'raid-mag';
+    const add = (id, cap, title, o = {}) => {
+        const w = document.createElement('div'); w.className = 'raid-mag-c' + (o.cls ? ' ' + o.cls : ''); w.title = title;
+        w.appendChild(createCardDOM({ ...CARDS[id], uid: 'mag_' + id }, false, null, o.back ? { imageMode: 'back', previewMode: 'back' } : {}));
+        const b = document.createElement('b'); b.textContent = cap; w.appendChild(b); row.appendChild(w);
+    };
+    add(MAG.LAIR, nova ? 'Nova' : 'Cooldown', danger ? tr`Nova: Ist zu Beginn von Magtheridons Zug noch ein Cube frei, trifft euch die Blast Nova (10 Feuerschaden an jedem Helden und Ally).`
+        : nova ? tr('Nova: Alle Cubes sind gehalten, die Blast Nova bleibt aus.') : tr('Cooldown: Die Lair dreht am Ende von Magtheridons Zug auf Nova.'), { back: nova, cls: danger ? 'danger' : nova ? 'safe' : '' });
+    add(MAG.CUBE, tr`${free} frei`, tr`${free} von 5 Manticron Cubes sind frei. Erschöpfe in deinem Zug einen Helden oder Ally, damit er einen hält.`, { cls: danger ? 'danger' : free ? '' : 'none' });
+    add(MAG.BLOOD, '× ' + magBlood(G), tr`${magBlood(G)} Blood im Spiel: Magtheridon hat beim Angriff +${magBlood(G) * (bossP(G).hero.flipped ? 2 : 1)} ATK.`, { cls: magBlood(G) ? '' : 'none' });
+    box.insertBefore(row, box.querySelector('.mana-badge'));
+}
+// Wer einen Cube hält, trägt ihn klein auf der Karte
+if (typeof createCardDOM === 'function') {
+    const _magCard0 = createCardDOM;
+    window.createCardDOM = function (card, isField) {
+        const w = _magCard0.apply(this, arguments);
+        if (isField && card && card.uid && G && G.raid && G.raid.id === 'mag' && (G.raid.cubes || []).includes(card.uid)) {
+            const c = document.createElement('div'); c.className = 'mag-cube-mark'; c.title = tr('Hält einen Manticron Cube, bis er wieder bereit wird'); w.appendChild(c);
+        }
+        return w;
     };
 }
 // render() um Kamera und Leiste ergänzen (render ist eine globale Funktion in ui.js)

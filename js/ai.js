@@ -273,6 +273,8 @@ function evaluateStateNow(s, pid) {
     if (s.agm) score += agmEval(s);                                                        // Arena Grand Melee: Raid Boss, Sabotage-Ziel (agm.js)
     if (s.raid && s.raid.id === 'naxx') score += nxEval(s, pid);                           // Naxxramas: Quarters, Boss-Mechaniken (raid_naxx.js)
     if (s.raid && s.raid.id === 'bt') score += btEval(s, pid);                             // Black Temple: Boss-Mechaniken, Threat Level (raid_bt.js)
+    if (s.raid && s.raid.id === 'cot') score += cotEval(s, pid);                           // Caverns of Time: Heldenstapel, Wächter-Zähler, Raid Warnings (raid_cot.js)
+    if (s.raid && s.raid.id === 'ice') score += iceEval(s, pid);                           // Icecrown Citadel: Fury of Frostmourne, Flips (raid_ice.js)
     if (wsgOn) score += wsgEval(s, pid);                                                   // Warsong Gulch: Siegpunkte, Flaggenträger (warsong.js)       // Strand of the Ancients: Siegpunkte, Schutt, Zeit (strand.js)
     // Raid: Mitspieler (gleiches Team) zählen mit – Leben, Allies, Ausscheiden. Ohne diesen Posten traf die Raider-KI
     // Mitspieler mit verteiltem Schaden ohne Abzug (Gok Stormhammer, Cleave) und half ihnen nie (Heilung, Schutz)
@@ -307,6 +309,8 @@ function evaluateStateNow(s, pid) {
         alliesOf(t).forEach(a => { if (!doomed.has(a.uid)) score += wa * allyVal(a, true); });
     }
     for (const f of AI_EVAL) score += f(s, pid);                                            // Spielpläne der Fraktionen (Abenteuermodus)
+    // Raid-eigene Lagebewertung (Magtheridon: offene Manticron Cubes vor der Blast Nova)
+    if (s.raid && typeof raidDef === 'function' && raidDef(s) && raidDef(s).aiEval) score += raidDef(s).aiEval(s, pid);
     return score;
 }
 // Fokusziel des Raid-Bosses: der Raider, der am leichtesten und lohnendsten auszuschalten ist – wenig Leben (inkl. Rüstung nicht,
@@ -535,7 +539,7 @@ function aiDrawsBeforeUpkeep(s, pid, hand, budget) {
     // when: '' = jederzeit, 'opp' = nur im Zug des Gegners, 'own' = nur im eigenen Zug
     const opts = [];
     for (const r of p.resources) {
-        if (!r.faceUp || r.card.type !== 'Quest') continue;
+        if (!r.faceUp || !isQuestish(r.card)) continue;
         // nur reines Bezahlen ohne weitere Bedingung
         const t = txt(r.card), i = t.search(/Pay \(\d+\) to complete this quest/i), pre = i < 0 ? null : t.slice(0, i).trim();
         if (pre === null || !/^(On (an opponent's|your) turn:)?$/i.test(pre)) continue;
@@ -619,7 +623,7 @@ const AI_PLAN_DRAW = /\bdraw (a|two|three|four|\d+|X) cards?\b|\bdraws? a card\b
 const AI_PLAN_HEAL = /\bheal\b|\bheals\b|\bprevent\b/i;
 const clamp01 = x => Math.max(0, Math.min(1, x));
 function aiDeckPlan(heroId, cards, pid) {
-    const list = (cards || []).map(id => CARDS[id]).filter(c => c && c.type !== 'Quest' && c.type !== 'Location');
+    const list = (cards || []).map(id => CARDS[id]).filter(c => c && !isQuestish(c) && c.type !== 'Location');
     const n = list.length; if (n < 10) return null;
     let sum = 0, cheap = 0, burn = 0, fast = 0, rem = 0, draw = 0, heal = 0, big = 0, allies = 0;
     const costs = [];
@@ -717,7 +721,7 @@ function aiHoldValue(s, p) {
         const hf = FX[c.id] && FX[c.id].aiHold; if (hf) { best = Math.max(best, hf(s, p, c, ready)); continue; }   // eigene Regel der Karte (Defias-Schleichklinge)
         // Sofort-Verbündete zählen wie Sofort-Fähigkeiten: sie wirken im Gegnerzug (erschöpfen, abfangen, Schaden) und bringen einen Körper mit
         const instAlly = c.type === 'Ally' && c.instant && !aiOld(p.id, 'instally');
-        if (c.type === 'Quest' || c.type === 'Location' || !c.instant || !(instAlly || (aiOld(p.id, 'reactive') ? AI_REACTIVE_OLD : AI_REACTIVE).test(c.text || ''))) continue;
+        if (isQuestish(c) || c.type === 'Location' || !c.instant || !(instAlly || (aiOld(p.id, 'reactive') ? AI_REACTIVE_OLD : AI_REACTIVE).test(c.text || ''))) continue;
         const cost = getPlayCost(s, p, c); if (cost > ready) continue;
         best = Math.max(best, aiOld(p.id, 'holddef') ? 3 + cost * 1.2 : 1.5 + cost * 0.8);
     }
@@ -735,7 +739,7 @@ function aiResDrawValue(s, p) {
 // Wert einer eigenen Handkarte: bald spielbar und teurer (meist stärker) = mehr wert; unspielbar = fast nichts
 function handCardValue(s, p, c) {
     if (!c) return 0;
-    if (c.type === 'Quest') return 2.5;
+    if (isQuestish(c)) return 2.5;
     if (c.type === 'Location') return locsOf(p).length ? 1.2 : 2.6;              // Location (Set drums): eine offene lohnt, weitere kaum
     const R = p.resources.length, cpf = aiComboOf(s, p.id), cost = cpf ? aiComboEffCost(cpf, c) : c.xCost ? 4 : (c.cost || 0);   // Combo: Kalecgos zählt wie nach einem Combo-Zug
     let v = awp(s, p.id, 'card') + Math.min(cost, 8) * 0.18;
@@ -757,7 +761,7 @@ function aiDefensive(c) { const d = c && CARDS[c.id]; return !!(d && d.instant &
 // Teuerste nützliche Karte in Hand und Deck (X-Kosten zählen wie 6): so viele Ressourcen braucht man höchstens
 function maxUsefulCost(p) {
     let m = 0;
-    const look = c => { if (!c || c.type === 'Quest' || c.type === 'Location') return; m = Math.max(m, c.xCost ? 6 : (c.cost || 0)); };
+    const look = c => { if (!c || isQuestish(c) || c.type === 'Location') return; m = Math.max(m, c.xCost ? 6 : (c.cost || 0)); };
     p.hand.forEach(look); p.deck.forEach(id => look(CARDS[id]));
     return Math.min(m, 10);
 }
@@ -768,11 +772,11 @@ function wantResource(s, p) {
     // Threat Level (Black Temple, R504.2a): was darüber liegt, muss am Zugende zerstört werden – nur legen, wenn eine Handkarte genau diese
     // eine Ressource noch braucht. Vorher verbrannten die CPU-Raider so jede Runde eine Handkarte
     const thr = typeof btThreatOf === 'function' ? btThreatOf(s, p.id) : 0;
-    if (thr && R >= thr) { const rdy = getReadyRes(p); return p.hand.length > 2 && p.hand.some(c => c.type !== 'Quest' && c.type !== 'Location' && !c.xCost && (c.cost || 0) >= 4 && getPlayCost(s, p, c, 0) === rdy + 1 && !playBlocked(s, p.id, c)); }
+    if (thr && R >= thr) { const rdy = getReadyRes(p); return p.hand.length > 2 && p.hand.some(c => !isQuestish(c) && c.type !== 'Location' && !c.xCost && (c.cost || 0) >= 4 && getPlayCost(s, p, c, 0) === rdy + 1 && !playBlocked(s, p.id, c)); }
     // Combo-Payoff auf der Hand (Kalecgos): ab AI_COMBO_RES Ressourcen ist jede Karte seiner Art mehr wert als eine Ressource (je Karte (3)
     // weniger) – dann nur noch Karten legen, die er nicht braucht (zweiter Kalecgos, Karten anderer Art)
     const cpf = aiComboOf(s, p.id), pay = cpf && p.hand.find(c => cpf.roles[c.id] && cpf.roles[c.id].selfRed);
-    if (pay && R >= AI_COMBO_RES) { const k = cpf.roles[pay.id].selfKind; return p.hand.some(c => c !== pay && (c.id === pay.id || !aiComboIsKind(k, c)) && c.type !== 'Quest' && c.type !== 'Location'); }
+    if (pay && R >= AI_COMBO_RES) { const k = cpf.roles[pay.id].selfKind; return p.hand.some(c => c !== pay && (c.id === pay.id || !aiComboIsKind(k, c)) && !isQuestish(c) && c.type !== 'Location'); }
     if (R < need) return true;
     return R < need + 2 && p.hand.length >= 5;
 }
@@ -812,8 +816,8 @@ function chooseResourceAction(s, pid, legal) {
     // zweite Location und Quests, die noch nicht abschließbar sind. Vorher blieb die CPU bei 6–7 Ressourcen stehen, Quests auf der
     // Hand (Holy Combo 2). Vorrang: was jetzt abschließbar ist (qUp), sonst die günstigste Quest, dann Locations. Kosten mit Rabatt (questCostOf: A Question of Gluttony je Handkarte)
     if (!aiOld(pid, 'questres')) {
-        const up = res.filter(a => a.faceUp && cardOf(a) && ['Quest', 'Location'].includes(cardOf(a).type));
-        const rank = a => { const c = cardOf(a); return c.type === 'Quest' ? questCostOf(s, p, c) : 50 + locsOf(p).length; };
+        const up = res.filter(a => a.faceUp && cardOf(a) && (isQuestish(cardOf(a)) || cardOf(a).type === 'Location'));
+        const rank = a => { const c = cardOf(a); return isQuestish(c) ? questCostOf(s, p, c) : 50 + locsOf(p).length; };
         if (qUp) return qUp;
         if (up.length) return up.sort((a, b) => rank(a) - rank(b))[0];
     }
@@ -935,7 +939,7 @@ function aiPoolFor(hero) {
     const ck = id => Math.min(8, Math.max(0, CARDS[id].cost | 0)), nT = {}, w = ids.map(() => 1);
     ids.forEach(id => { const ty = CARDS[id].type; nT[ty] = (nT[ty] || 0) + 1; });
     ids.forEach((id, i) => { const ty = CARDS[id].type; w[i] = (AI_DECK_TYPE[ty] !== undefined ? AI_DECK_TYPE[ty] : 0.01) / nT[ty]; });
-    const nq = ids.map((id, i) => CARDS[id].type !== 'Quest' ? i : -1).filter(i => i >= 0), sC = Array(9).fill(0); let sAll = 0;
+    const nq = ids.map((id, i) => !isQuestish(CARDS[id]) ? i : -1).filter(i => i >= 0), sC = Array(9).fill(0); let sAll = 0;
     for (const i of nq) { sC[ck(ids[i])] += w[i]; sAll += w[i]; }
     for (const i of nq) { const k = ck(ids[i]); w[i] *= AI_DECK_COST[k] / (sC[k] / sAll); }
     let acc = 0; const cum = w.map(x => (acc += x));
@@ -967,6 +971,7 @@ function aiDeterminize(c, pid, seed) {
     c._fair = pid;
     const rnd = aiRng(seed), r0 = Math.random; Math.random = rnd;   // makeCardInst würfelt uid/Folie: nicht den Zufall der Partie verbrauchen
     try {
+        if (c.raid && c.raid.ctPile) cotShufflePile(c, rnd);                              // Caverns of Time: welche Helden noch im Stapel liegen, ist verdeckt
         if (c.agm) agmShuffleHidden(c, rnd);                                              // Arena-Deck: Reihenfolge ist für alle verdeckt
         for (const p of allPl(c)) {
             if (p.id === pid) { const a = p.deck; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } continue; }
@@ -987,10 +992,10 @@ function aiOmni(s, pid) { return !!(s && s.aiOmni && s.aiOmni[pid]); }
 // mehr, dann die teuersten bezahlbaren Karten spielen) – eine gute Kurve schlägt Einzelkarten. Die Ressource selbst kostet hier keine
 // Handkarte: sonst galten teure Karten als nützliches „Ressourcenfutter“ und die CPU tauschte billige gegen teure (Unsinn zu Spielbeginn)
 function aiMullScore(hand, draws, onDraw) {
-    const h = hand.map(id => CARDS[id]).filter(c => c && c.type !== 'Quest' && c.type !== 'Location'), dr = draws.map(id => CARDS[id]).filter(Boolean);
+    const h = hand.map(id => CARDS[id]).filter(c => c && !isQuestish(c) && c.type !== 'Location'), dr = draws.map(id => CARDS[id]).filter(Boolean);
     let used = 0, di = 0;
     for (let t = 1; t <= 5; t++) {
-        if ((t > 1 || onDraw) && di < dr.length) { const c = dr[di++]; if (c.type !== 'Quest' && c.type !== 'Location') h.push(c); }
+        if ((t > 1 || onDraw) && di < dr.length) { const c = dr[di++]; if (!isQuestish(c) && c.type !== 'Location') h.push(c); }
         let left = t;
         for (const c of h.slice().sort((x, y) => (y.cost || 0) - (x.cost || 0))) if ((c.cost || 0) <= left) { left -= c.cost || 0; used += c.cost || 0; h.splice(h.indexOf(c), 1); }
     }
@@ -1038,11 +1043,11 @@ function aiMullCardVal(c) { const d = CARDS[c.id] || c; return d.type === 'Ally'
 function aiRuleMulligan(s, pid, P = AI_MULL) {
     const p = getPlayer(s, pid), hand = p.hand.slice(), out = new Set();
     const aggro = p.aiPlan && p.aiPlan.style === 'aggro', cut = aggro ? P.cutAggro : P.cut, D = c => CARDS[c.id] || c;
-    const quests = hand.filter(c => D(c).type === 'Quest');
+    const quests = hand.filter(c => isQuestish(D(c)));
     const late = c => (D(c).questCost || 0) >= P.qLate || AI_MULL_LATEQ.test(D(c).text || '');
     quests.filter(late).forEach(c => out.add(c));
     quests.filter(c => !out.has(c)).sort((a, b) => (D(a).questCost || 0) - (D(b).questCost || 0)).slice(P.qMax).forEach(c => out.add(c));
-    const rest = hand.filter(c => D(c).type !== 'Quest');
+    const rest = hand.filter(c => !isQuestish(D(c)));
     // Combo: Payoffs und Motoren bleiben (eine Kopie, siehe gleiche Kosten unten), Kalecgos & Co. zählen mit den erwarteten Kosten
     const cpf = aiComboOf(s, pid), piece = c => { const r = cpf && cpf.roles[D(c).id]; return !!(r && (r.payoff || r.engine)); }, mc = c => cpf ? aiComboEffCost(cpf, D(c)) : (D(c).cost || 0);
     rest.filter(c => mc(c) >= cut && !piece(c)).forEach(c => out.add(c));
@@ -1654,8 +1659,8 @@ function aiComboIsKind(k, c) {
     if (k === 'Ally') return c.type === 'Ally';
     if (k === 'Quest') return c.type === 'Quest';
     if (k === 'Equipment') return c.type === 'Weapon' || c.type === 'Armor' || c.type === 'Item';
-    if (k === 'FaceUp') return c.type === 'Quest' || c.type === 'Location';
-    if (k === 'Card') return c.type !== 'Quest' && c.type !== 'Location' && c.type !== 'Hero';
+    if (k === 'FaceUp') return isQuestish(c) || c.type === 'Location';
+    if (k === 'Card') return !isQuestish(c) && c.type !== 'Location' && c.type !== 'Hero';
     return false;
 }
 const AI_COMBO_CACHE = {};
@@ -1873,7 +1878,7 @@ function aiComboReach(s, pid, prof, c) {
 function aiComboPotential(s, pid, prof) {
     const p = getPlayer(s, pid); let v = 0;
     for (const c of p.hand) {
-        if (c.type === 'Quest' || c.type === 'Location') continue;
+        if (isQuestish(c) || c.type === 'Location') continue;
         const r = prof.roles[c.id], base = c.xCost ? 0 : (c.cost || 0), now = getPlayCost(s, p, c);
         if (r && r.selfRed !== undefined) { v += Math.max(0, base - now) * AI_COMBO_POT.red; if (aiComboReach(s, pid, prof, c)) v += AI_COMBO_POT.reach; }
         else if (base > now) v += (base - now) * AI_COMBO_POT.save;

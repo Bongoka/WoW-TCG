@@ -395,7 +395,7 @@ FX[1114] = { slots: slotAlly('Ziel-Ally', true), resolve: (s, it) => { const t =
 // ============================================================================
 // FÄHIGKEITEN – Krieger
 // ============================================================================
-function topToResource(s, pid) { const p = me(s, pid); if (!p.deck.length) return; const c = makeCardInst(p.deck.pop(), false, p.id); p.resources.push({ card: c, faceUp: false, exhausted: true }); evt(s, 'resEnters', { pid: p.id }); s._hidden = true; L(s, tr`${p.hero.name} legt die oberste Karte verdeckt und erschöpft in die Ressourcenreihe.`); }
+function topToResource(s, pid) { const p = me(s, pid); if (!deckN(s, p)) return; const c = makeCardInst(p.deck.pop(), false, p.id); p.resources.push({ card: c, faceUp: false, exhausted: true }); evt(s, 'resEnters', { pid: p.id }); s._hidden = true; L(s, tr`${p.hero.name} legt die oberste Karte verdeckt und erschöpft in die Ressourcenreihe.`); }
 EK.topToRes = (s, a) => topToResource(s, a.pid);
 FX[1115] = { on: { dmg: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); if (d.combat && d.weapon && d.src === heroOf(s, pid).uid && t && t.type === 'Hero') trig(s, { k: 'topToRes', a: { pid } }); } } };
 FX[1116] = { addCost: (s, it) => { putDamage(s, heroOf(s, it.pl), 2); finishPrep(s); }, resolve: (s, it) => drawCards(s, me(s, it.pl), 2),
@@ -469,7 +469,7 @@ FX[1139] = { slots: slotChar(tr('Ziel'), false), resolve: (s, it) => { const t =
 FX[1140] = { resolve: (s, it) => FX[1140].k.rev(s, { pids: allPl(s).map(p => p.id), i: 0 }),
     k: { rev: (s, a) => { for (let i = a.ids ? a.i + 1 : a.i; i < a.pids.length; i++) { const p = me(s, a.pids[i]); L(s, tr`👁 ${p.hero.name} deckt sein Deck auf.`); fxReveal(s, p.id, p.deck.slice(), 'Echoes of the Shifting Sands', 'reveal', { to: 'deck' });
             if (deckRevealedTop(s, p.id, p.deck.length, 'Echoes of the Shifting Sands', { k: '1140:rev', a: { pids: a.pids, i } })) return; }
-        for (const pid of a.pids) { const p = me(s, pid); if (!p) continue; const ids = p.deck, al = ids.filter(id => isAllyCard(CARDS[id]) && CARDS[id].type === 'Ally');
+        for (const pid of a.pids) { const p = me(s, pid); if (!p) continue; if (deckLocked(s, pid)) { shuffleInPlace(p); continue; } const ids = p.deck, al = ids.filter(id => isAllyCard(CARDS[id]) && CARDS[id].type === 'Ally');
             p.deck = ids.filter(id => !(isAllyCard(CARDS[id]) && CARDS[id].type === 'Ally')); al.forEach(id => putIntoPlay(s, makeCardInst(id, false, p.id), p.id)); shuffleInPlace(p); } s._hidden = true; } } };
 FX[1141] = { slots: (s, pid) => [{ label: tr('Schützender Ally'), cands: targetCands(s, pid, { ally: true, filter: c => !!s.battle && s.battle.protecting === c.uid }), harm: true }], resolve: (s, it) => { const t = T1(s, it); if (t) destroy(s, t); } };
 FX[1142] = { slots: slotChar(tr('3 Nahkampfschaden'), true), resolve: (s, it) => { const t = T(it)[0]; if (t) heroDmg(s, it.pl, t, 3, 'Melee'); } };

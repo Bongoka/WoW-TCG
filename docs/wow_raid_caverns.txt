@@ -1,0 +1,60 @@
+CAVERNS OF TIME RAID DECK – Regeln (Zusammenfassung des offiziellen Regelhefts, Text vom Nutzer 24.12.2026).
+Original: D:\warcraft tcg\Rules\CavernsofTime_Rulebook.pdf (bei Zweifeln dort nachsehen). Umsetzung: js/raid_cot.js.
+
+AUFBAU
+- Automatisiertes Deck gegen drei Raider (Class Starter, Champion oder Constructed Decks). Kein Spieler für die Caverns.
+- Drei zufällige Caverns-Helden mischen und verdeckt als Heldenstapel auslegen. Den ersten aufdecken, seine Entrance-Kräfte NICHT ausführen.
+- Caverns-Deck mischen, verdeckt neben den Heldenstapel.
+- Raider: Startheld auslegen, mischen, 7 Karten ziehen, jeder darf einmal einen Mulligan nehmen (7 neue).
+- Die Caverns beginnen, danach im Uhrzeigersinn (Novice: Raider beginnen).
+
+ZUG DER CAVERNS
+1. Alle erschöpften Caverns-Karten bereit machen (Held und Allies).
+2. Würfeln: Ein zufälliger Raider-Held ist für diesen Zug MARKED. Angriffe, Karten und Kräfte richten sich, wenn nicht anders angegeben,
+   gegen den MARKED-Helden, seine Party und seinen Controller.
+3. Flip X: So viele Karten oben vom Caverns-Deck aufdecken und spielen, wie auf dem Helden steht, auch im allerersten Zug. Einzeln spielen und auflösen.
+   Allies kommen in die Party des Caverns-Helden, Fähigkeiten und Events wirken wie beschrieben. Raider dürfen mit ihnen umgehen wie mit jeder
+   Karte des Typs (angreifen, als Ziel wählen, zerstören, unterbrechen).
+4. Danach greifen Held und Allies den MARKED-Helden an, in der Reihenfolge ihres Eintritts, der Held zuerst. Allies nicht im Eintrittszug, außer mit Ferocity.
+5. Haben alle angriffsfähigen Charaktere angegriffen, endet der Zug. Die Raider folgen im Uhrzeigersinn.
+
+HELDENWECHSEL, SIEG, NIEDERLAGE
+- Tödlicher Schaden (mindestens die gedruckte Gesundheit) zerstört den Caverns-Helden: beiseitelegen, nächsten aufdecken, dessen Entrance-Kräfte ausführen.
+- Kein Caverns-Held mehr übrig: Die Raider gewinnen.
+- Tödlicher Schaden an einem Raider-Helden: Alle Karten dieses Raiders verlassen das Spiel. Alle Raider-Helden tödlich getroffen: Die Raider verlieren.
+
+SONDERREGELN
+- Eine Caverns-Karte, die auf die Hand ihres Besitzers käme, kommt oben auf das Caverns-Deck; müssten die Caverns abwerfen, kommen so viele Karten
+  oben vom Caverns-Deck auf den Friedhof. (Am PDF geprüft: "If a card or effect would put a Caverns card into its owner's hand, it is put on top of the Caverns deck instead.")
+- Boss (Schlüsselwort auf Allies): Solange ein Boss-Ally im Spiel ist, kann der Caverns-Held nicht angegriffen werden (Kräfte auf ihn sind erlaubt).
+  Wird ein Boss-Ally durch tödlichen Schaden zerstört, darf jeder Raider eine Karte ziehen.
+- Alle Caverns-Karten haben Kosten 0.
+
+SCHWIERIGKEIT
+- Novice: Die Raider beginnen.
+- Experienced: Die Caverns beginnen.
+- Heroic: fünf bis sieben Helden im Heldenstapel statt drei.
+- Legendary: alle acht Caverns-Helden.
+(Wer bei Heroic und Legendary beginnt, steht nicht ausdrücklich da; Grundregel: die Caverns.)
+
+GLOSSAR (nur, was für den Raid wichtig ist; der Rest sind die üblichen Schlüsselwörter)
+- Caverns Hero 2+: Kraft ist nur aktiv, wenn mindestens ein Caverns-Held besiegt wurde (3+ entsprechend: der wievielte Held im Spiel ist).
+  Das Heft erklärt nur 2+; höhere Zahlen gibt es nicht: Alle Karten sagen "2+".
+- Entrance: löst aus, wenn der Held erstmals aufgedeckt wird. Beim Startheld NICHT.
+- MARKED: siehe oben, zu Beginn des Caverns-Zuges zufällig bestimmt.
+- Invincible: kann das Spiel nicht verlassen, nicht Ziel sein und keinen Schaden bekommen.
+- Assault X: +X ATK im eigenen Zug. Mend X: zu Beginn des eigenen Zuges X Schaden von einem Helden oder Ally heilen.
+- Sentinel: beim ersten Erschöpfen je Zug wieder bereit machen. Smash: überschüssiger Kampfschaden an einem Ally trifft den Helden seines Controllers.
+- Spellshield: kann nicht Ziel gegnerischer Karten und Effekte sein. Stealth: Gegner können nicht beschützen, während er angreift.
+- Long-Range: Verteidiger fügen dem Angreifer keinen Kampfschaden zu. Elusive: kann nicht angegriffen werden.
+
+UMSETZUNG: AUSLEGUNGEN UND ANNAHMEN
+- ANNAHME Stückzahlen: 60 Karten laut Verpackung, je Karte nirgends veröffentlicht. Bei gleicher Anzahl je Kartentyp ergibt nur Boss-Allies 2×, Allies 3×, Fähigkeiten 2×, Events 1× = 60 ein sinnvolles Deck.
+- Heroic: Der Zufall wählt fünf, sechs oder sieben Helden. Heroic und Legendary: Die Caverns beginnen (Grundregel).
+- MARKED wird vor den Auslösern zu Zugbeginn ausgewürfelt (Glossar: "chosen at random at the start of the Caverns turn").
+- Flip X wird einmal festgestellt, wenn das Flippen beginnt. Was danach X ändert, wirkt ab dem nächsten Caverns-Zug.
+- "The ally" (Mannoroth, Salramm): Party des MARKED-Helden, weil sich Angriffe laut Heft im Zweifel dorthin richten. "The Raiding ally" (Felguard, Infinite Warden): alle Raider. Gleichstand: wer zuerst im Spiel war.
+- Lord of the Pit: Der bereit gemachte Held greift ein zweites Mal an.
+- Außerhalb des Caverns-Zuges gilt der zuletzt MARKED-Held weiter (Entrance von Archimonde im Zug eines Raiders).
+- Der neue Held tritt sofort an. Anhänge am alten gehen in den Friedhof, überschüssiger Schaden verfällt. Fällt ein Held im Caverns-Zug, darf der neue noch angreifen.
+- Leeres Caverns-Deck: Das Heft sagt nichts dazu, wie bei den Dungeons wird der Friedhof neu gemischt.

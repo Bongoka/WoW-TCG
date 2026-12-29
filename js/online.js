@@ -76,9 +76,9 @@ const NET_MODES = {
             if (R.noHumanBoss && seats.some(x => x.boss && x.kind !== 'cpu')) return tr('Der Dungeon spielt sich selbst – sein Platz bleibt CPU.');
             if (raiders.length < R.minRaiders) return tr`Mindestens ${R.minRaiders} Raider.`;
             if (raiders.length > R.maxRaiders) return tr`Höchstens ${R.maxRaiders} Raider.`;
-            const why = R.checkMode && R.checkMode(dgModeKey(opt, room && room.dg), raiders.length); if (why) return why;   // Naxxramas Heroic: höchstens drei Raider
-            return raidCheckParty(raiders.map(x => x.deck && x.deck.hero).filter(Boolean));   // R100.1
+            return (R.checkMode && R.checkMode(dgModeKey(opt, room && room.dg), raiders.length)) || null;   // Naxxramas Heroic: höchstens drei Raider
         },
+        note: (seats, opt) => raidMixNote(seats.filter(x => !x.boss && x.kind !== 'off').map(x => x.deck && x.deck.hero).filter(Boolean), RAIDS[opt]),   // R100.1: nur Hinweis
         build: (decks, me, opt, seats, room) => {                                     // room.dg: Schwierigkeit eines Dungeons (Lobby des Hosts)
             const R = RAIDS[opt], idx = seats.map((x, i) => i).filter(i => !seats[i].boss && seats[i].kind !== 'off');
             const s = newRaidState(opt, idx.map(i => decks[i]), seats[me].boss ? -1 : idx.indexOf(me), R.dungeon || R.modes ? { mode: dgModeKey(opt, room && room.dg) } : {});
@@ -140,7 +140,7 @@ function netRedact(s, viewer) {
         if (p.runes) p.runes = p.runes.map(r => r.faceUp ? r : { ...hide(r), exhausted: r.exhausted });
     }
     if (s.raid && s.raid.nxStart) s.raid.nxStart = {};                                       // Naxxramas: Start-Decks der Raider bleiben beim Host
-    if (s.raid) for (const k of ['events', 'runeDeck', 'minion', 'ktPool', 'betrayer']) if (Array.isArray(s.raid[k])) s.raid[k] = s.raid[k].map(x => typeof x === 'number' ? 0 : x);
+    if (s.raid) for (const k of ['events', 'runeDeck', 'minion', 'ktPool', 'betrayer', 'ctPile']) if (Array.isArray(s.raid[k])) s.raid[k] = s.raid[k].map(x => typeof x === 'number' ? 0 : x);
     // Offene Entscheidung eines anderen Teams: nur, dass er entscheidet (ohne Optionen – sie können seine Karten zeigen)
     if (s.pending && s.pending.pid && !sees(s.pending.pid)) {
         const d = {}; for (const k in s.pending) { const v = s.pending[k]; if (v === null || typeof v !== 'object') d[k] = v; }
@@ -242,6 +242,13 @@ function netMyDeck() {
     if (!NET.me.deck || !netPickDeck(NET.me.deck)) { let k = null; try { k = localStorage.getItem(NET_DECK_KEY); } catch (e) {} const l = netDeckList(); NET.me.deck = netPickDeck(k) ? k : (l[0] && l[0].id); }
     return netPickDeck(NET.me.deck);
 }
+// Raids mit eigenen Raider-Decks (RAIDS[id].boxDecks): jeder Raider-Platz hat das Box-Deck seiner Nummer, bis dort jemand ein anderes wählt (x.own)
+const netBoxRaid = () => { const r = NET.room, R = r && r.mode === 'raid' && RAIDS[r.raid]; return R && R.boxDecks ? R.boxDecks : null; };
+function netBoxDecks() {
+    const B = netBoxRaid(); if (!B || NET.room.status !== 'lobby') return;
+    let n = -1; for (const x of NET.room.seats) { if (x.boss) continue; n++; if (x.kind !== 'human' && x.kind !== 'cpu') { delete x.own; continue; } if (!x.own && B[n]) x.deck = netDeckMsg(B[n]); }
+}
+const netOwnDeckMsg = () => { const i = netMySeat(), x = i >= 0 ? NET.room.seats[i] : null; return x && !x.own && x.deck && netBoxRaid() ? x.deck : netDeckMsg(netMyDeck()); };
 function netModeSel() { let m = null; try { m = JSON.parse(localStorage.getItem(NET_MODE_KEY) || 'null'); } catch (e) {} if (!m || !NET_MODES[m.mode]) m = { mode: 'duel', raid: 'onyxia' }; if (!RAIDS[m.raid]) m.raid = Object.keys(RAIDS)[0]; return m; }
 function netModeSave(m) { try { localStorage.setItem(NET_MODE_KEY, JSON.stringify(m)); } catch (e) {} }
 const netMySeat = () => NET.room ? NET.room.seats.findIndex(x => x.kind === 'human' && x.cid === NET.cid) : -1;
@@ -338,7 +345,7 @@ function netSetMode(mode, raid) {
     NET.room = netNewRoom(mode, raid || netModeSel().raid);
     for (const h of old) {
         const free = NET.room.seats.find(x => x.kind === 'open' && !x.boss) || NET.room.seats.find(x => (x.kind === 'cpu' || x.kind === 'off') && !x.boss);
-        if (free) Object.assign(free, { kind: 'human', cid: h.cid, name: h.name, deck: h.deck, ready: false });
+        if (free) Object.assign(free, { kind: 'human', cid: h.cid, name: h.name, deck: (NET.members[h.cid] || {}).deck || h.deck, ready: false });
     }
     netAnnounce(true); netSyncRoom();
 }
@@ -359,7 +366,7 @@ function netHostMsg(m) {
     switch (m.t) {
         case 'join': return netHostJoin(cid, m);
         case 'leave': return netHostLeave(cid);
-        case 'deck': { const i = netSeatOfCid(cid); mem.deck = netDeckIn(m.deck); if (i >= 0 && NET.room.status === 'lobby') { NET.room.seats[i].deck = mem.deck; NET.room.seats[i].ready = false; netSyncRoom(); } return; }
+        case 'deck': { const i = netSeatOfCid(cid); mem.deck = netDeckIn(m.deck); if (i >= 0 && NET.room.status === 'lobby') { NET.room.seats[i].deck = mem.deck; NET.room.seats[i].own = true; NET.room.seats[i].ready = false; netSyncRoom(); } return; }
         case 'ready': { const i = netSeatOfCid(cid); if (i >= 0 && NET.room.status === 'lobby') { NET.room.seats[i].ready = !!m.on && !!NET.room.seats[i].deck; netSyncRoom(); } return; }
         case 'seat': return netHostSeat(cid, m.i);
         case 'unseat': return netHostUnseat(cid);
@@ -433,6 +440,7 @@ function netHostSeatKind(i, kind) {
 }
 function netSyncRoom() {
     if (NET.role !== 'host' || !NET.room) return;
+    netBoxDecks();
     const spect = Object.keys(NET.members).filter(c => NET.members[c].on && netSeatOfCid(c) < 0).map(c => NET.members[c].name);
     NET.room.spect = spect;
     netSend('*', { t: 'room', room: NET.room });
@@ -462,7 +470,7 @@ function netStart() {
     netVsStop();
     const r = NET.room, M = NET_MODES[r.mode], seats = r.seats;
     const me = netMySeat();
-    seats[me].deck = netDeckMsg(netMyDeck());
+    seats[me].deck = netOwnDeckMsg();
     const rnd = (M.cpuDecks ? M.cpuDecks(seats, r.raid) : []).map(netDeckMsg);
     const decks = seats.map(x => x.kind === 'off' || x.boss ? null : x.deck || rnd.shift() || (() => { const p = randomDeckPool(); return netDeckMsg(p[Math.floor(Math.random() * p.length)]); })());
     if (typeof mmHide === 'function') mmHide();
@@ -494,9 +502,11 @@ function netStartProblem() {
     if (r.seats.some(x => x.kind === 'open')) return tr('Freie Plätze: auf CPU oder Aus stellen oder auf Mitspieler warten.');
     const notReady = r.seats.find(x => x.kind === 'human' && x.cid !== NET.cid && (!x.ready || !x.deck));
     if (notReady) return tr`${notReady.name} ist noch nicht bereit.`;
-    const fake = r.seats.map(x => x.cid === NET.cid ? { ...x, deck: netDeckMsg(netMyDeck()) } : x);
+    const fake = r.seats.map(x => x.cid === NET.cid ? { ...x, deck: netOwnDeckMsg() } : x);
     return M.check ? M.check(fake, r.raid, r) : null;
 }
+// Hinweis zur Besetzung, der den Start nicht verhindert (Raid: gemischte Fraktionen)
+function netStartNote() { const r = NET.room, M = NET_MODES[r.mode]; return M && M.note ? M.note(r.seats.map(x => x.cid === NET.cid ? { ...x, deck: netOwnDeckMsg() || x.deck } : x), r.raid) : null; }
 // Alle Menschen haben ihre Starthand: Beginn des Modus (Raid: erster Boss-Zug, R200.4)
 function netCheckBegin() {
     if (!G || !G.online || NET.role !== 'host' || G.netBegun || !netAllReady()) return;

@@ -3,6 +3,8 @@
 //   node bin/mp3cut.js <quelle.mp3> <ziel.mp3> <Start s> <Länge s>      eine Passage
 //   node bin/mp3cut.js bt [Ordner "2.0 The Burning Crusade"]             alle Passagen von Black Temple → music/raid/bt/
 //   node bin/mp3cut.js naxx [Ordner "D:/Musik"]                          alle Passagen von Naxxramas → music/raid/naxx/
+//   node bin/mp3cut.js ice [Ordner "D:/Musik"]                           alle Passagen von Icecrown Citadel → music/raid/ice/
+//   node bin/mp3cut.js cot [Ordner "D:/Musik"]                           alle Passagen von Caverns of Time → music/raid/cot/
 // Jede Datei beginnt PRE Sekunden vor der Stelle (die ersten Frames nach einem Schnitt klingen noch nicht sauber) – im Spiel ab Sekunde PRE.
 const fs = require('fs'), path = require('path'), PRE = 1, POST = 1;
 const BR = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320], SR = [44100, 48000, 32000];
@@ -36,8 +38,18 @@ const NAXX = { start1: [W + '7. Dragonblight', 111, 24], start2: [C + '33. Naxxr
     saph1: [FL, 147, 24], saph2: [FL, 64, 24], kt1: [TH, 133, 28], kt2: [TH, 24, 28],
     big1: [TH, 1, 16], big2: [W + '33. Obsidian Sanctum', 9, 16], low1: [FM, 114, 18], low2: [DK, 451, 18],
     win: [W + '1. Wrath of the Lich King', 437, 22], lose: [W + '30. Icecrown Citadel (Invincible)', 1, 22] };
+// Icecrown Citadel: nur Stücke der Eiskronenzitadelle; andere Stellen als bei Naxxramas (Einsatz nach einer Pause im Lautstärkeverlauf)
+const IC = W + '26. Icecrown Citadel', INV = W + '30. Icecrown Citadel (Invincible)', LET = W + '31. Icecrown Citadel (Let Him Pass)';
+const ICE_CUT = { start1: [TH, 67, 26], start2: [IC, 2409, 26], final1: [TH, 93, 28], final2: [LET, 10, 28], big1: [IC, 1583, 16], big2: [IC, 2325, 16], big3: [IC, 761, 16],
+    low1: [FM, 187, 18], low2: [LET, 71, 18], win: [INV, 100, 24], lose: [FM, 1, 22] };
+// Caverns of Time: Burning-Crusade-Stücke der Höhlen (Black Morass, Durnholde, Hillsbrad, Hyjal, Tarren Mill) und Stratholme (Wrath) für Mal'Ganis
+const Z = '2.0 The Burning Crusade/', CV = Z + '34. Caverns of Time', BMO = Z + '35. Caverns of Time (Black Morass)', DUR = Z + '36. Caverns of Time (Escape from Durnholde Keep)', HYJ = Z + '38. Caverns of Time (Hyjal)';
+const COT_CUT = { start1: [CV, 1, 26], start2: [CV, 336, 26], aeonus: [BMO, 1, 22], archimonde: [HYJ, 102, 24], sylvanas: [HYJ, 166, 22], tyrande: [HYJ, 296, 22], malganis: [W + '34. Stratholme', 276, 22], mannoroth: [BMO, 138, 22], azshara: [CV, 206, 22], murozond: [CV, 786, 24],
+    final1: [CV, 496, 28], final2: [CV, 626, 28], big1: [DUR, 94, 16], big2: [BMO, 342, 16], big3: [Z + '37. Caverns of Time (Hillsbrad Foothills)', 1, 16], low1: [Z + '39. Caverns of Time (Tarren Mill)', 96, 18], low2: [DUR, 370, 18], win: [CV, 950, 24], lose: [HYJ, 556, 22] };
 const a = process.argv.slice(2);
 if (a[0] === 'bt') for (const [n, [f, s, l]] of Object.entries(BT)) cut(path.join(a[1] || 'D:/Musik/2.0 The Burning Crusade', f + '.mp3'), path.join(__dirname, '..', 'music', 'raid', 'bt', n + '.mp3'), s, l);
 else if (a[0] === 'naxx') for (const [n, [f, s, l]] of Object.entries(NAXX)) cut(path.join(a[1] || 'D:/Musik', f + '.mp3'), path.join(__dirname, '..', 'music', 'raid', 'naxx', n + '.mp3'), s, l);
+else if (a[0] === 'ice') for (const [n, [f, s, l]] of Object.entries(ICE_CUT)) cut(path.join(a[1] || 'D:/Musik', f + '.mp3'), path.join(__dirname, '..', 'music', 'raid', 'ice', n + '.mp3'), s, l);
+else if (a[0] === 'cot') for (const [n, [f, s, l]] of Object.entries(COT_CUT)) cut(path.join(a[1] || 'D:/Musik', f + '.mp3'), path.join(__dirname, '..', 'music', 'raid', 'cot', n + '.mp3'), s, l);
 else if (a.length === 4) cut(a[0], a[1], +a[2], +a[3]);
 else console.log('Aufruf siehe Kopf der Datei');

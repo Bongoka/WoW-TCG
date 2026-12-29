@@ -315,6 +315,7 @@ function runRuleTests() {
     test(43, 'Priorität: Mensch wird nur gefragt, wenn er auf das Geschehen reagieren kann', () => {
         // Nur eine abschließbare Quest: kein Grund anzuhalten
         const s = fresh('alliance_hunter', 'alliance_mage'); res(s, 1, 3); res(s, 2, 3); res(s, 2, 1, 344);
+        P(s, 2).hero.flipped = true;                                    // bereite Kräfte gegen gegnerische Charaktere (Litoris Flip) werden seit 27.12.2026 immer angeboten – hier geht es nur um die Quest
         assert(getPriorityActions(s, 2).some(a => a.type === 'COMPLETE_QUEST'), 'Testaufbau: Quest nicht abschließbar');
         s.humans = [2];
         applyAction(s, { type: 'PLAY_CARD', handIdx: hand(s, 1, 33), targets: [[P(s, 2).hero.uid]], actorId: 1 }, true, 1);
@@ -5556,6 +5557,101 @@ function runRuleTests() {
             if (swap) s = pidSwap(s, 1, 3); s.humans = []; btGo(s); const p = allPl(s).find(x => x.hero.uid === h3); return p.allies.length + '/' + allPl(s).filter(x => !isBoss(s, x.id)).reduce((n, x) => n + x.allies.length, 0); };
         assert(run(false) === '0/1' && run(true) === '0/1', 'falscher Spieler getroffen: ' + run(false) + ' und getauscht ' + run(true));
     });
+    // ---------------------------------------------------------------- Icecrown Citadel (raid_ice.js)
+    // Lich King = Spieler 2, Jaina 1, Sylvanas 3, Tirion 4 (Box-Decks); leere Hände, Felder und Ressourcen, Jaina am Zug
+    const iceRaid = () => { const s = newRaidState('ice', ICE_BOX.map(d => ({ hero: d.hero, cards: d.cards.slice() }))); s.real = false; raidBegin(s); s.pids.forEach(i => { const p = P(s, i); p.hand = []; p.resources = []; p.allies = []; }); btGo(s); s.turn = 9; s.activePlayer = 1; s.pids.forEach(i => { s.lastTurnOf[i] = 8; }); return s; };
+    const icPut = (s, pid, id) => { const c = makeCardInst(id, false, pid); putIntoPlay(s, c, pid); btGo(s); c.joinedTurn = 0; return c; };
+    const icDmgOf = (s, i) => P(s, i).hero.damage;
+    const icQuest = (s, id, pid = 2) => { FX[id].reward(s, pid); btGo(s); };
+    test(482, 'Icecrown Citadel: Aufbau – Decks nach der Box-Liste (60 bzw. 61 Karten), Lich King beginnt und zieht, spielt nach normalen Regeln (Ressourcen, Handlimit 7, leeres Deck verliert), Allianz und Horde gemischt; Box-Decks sind für ihre Helden erlaubt', () => {
+        assert(ICE_LK_DECK.length === 60 && ICE_BOX.every(d => d.cards.length === 61), 'Deckgröße ' + [ICE_LK_DECK.length, ...ICE_BOX.map(d => d.cards.length)]);
+        for (let n = 1; n <= 38; n++) assert(CARDS[icId(n)] && CARDS[icId(n)].num === n && FX[icId(n)] && !Object.keys(CARDS).includes(String(icId(n))), 'Karte fehlt oder aufzählbar: ' + n);
+        for (let n = 5; n <= 38; n++) assert([5, 6].includes(n) || n >= 10 ? n === 7 || n === 8 || n === 9 || ICE_LK_DECK.includes(icId(n)) : true, 'nicht im Deck: ' + n);
+        for (const d of ICE_BOX) for (const id of new Set(d.cards)) { assert(CARDS[id] && cardMatchesPlayer(CARDS[id], { hero: CARDS[d.hero], faction: CARDS[d.hero].faction, className: CARDS[d.hero].class }) && heroReqOk(CARDS[d.hero], CARDS[id]), d.name + ': ' + (CARDS[id] || {}).name); assert(d.cards.filter(x => x === id).length <= 4, 'mehr als 4: ' + CARDS[id].name); }
+        assert(!raidMixNote(ICE_BOX.map(d => d.hero), RAIDS.ice) && raidMixNote(ICE_BOX.map(d => d.hero), RAIDS.onyxia), 'Fraktionshinweis falsch');
+        let s = newRaidState('ice', ICE_BOX.map(d => ({ hero: d.hero, cards: d.cards.slice() }))); s.real = false; dealOpeningHands(s); raidBegin(s);
+        assert(s.activePlayer === 2 && P(s, 2).hand.length === 8 && P(s, 1).hand.length === 7 && s.phase === 'main' && maxHandSize(s, P(s, 2)) === 7, 'Startzug falsch');
+        assert(getLegalActions(s, 2).some(a => a.type === 'PLACE_RESOURCE'), 'Lich King legt keine Ressource'); btTurn(s, 1); assert(P(s, 1).hand.length === 8, 'Raider zieht im ersten Zug nicht');
+        P(s, 2).deck = []; btTurn(s, 4); advanceTurn(s, true); btGo(s); assert(s.gameOver && s.winnerTeam === 'raid', 'leeres Deck des Lich King');
+        s = iceRaid(); P(s, 1).hero.damage = 35; btGo(s); assert(P(s, 1).out && !s.gameOver, 'Jaina scheidet nicht aus'); P(s, 3).hero.damage = 35; P(s, 4).hero.damage = 35; btGo(s); assert(s.gameOver && s.winnerTeam === 'boss', 'Lich King gewinnt nicht');
+    });
+    test(483, "Icecrown Citadel: The Lich King (Undeath's Armaments ab zwei Ressourcen, Flip für 10 nur im eigenen Zug, Fury of Frostmourne), Sylvanas, Tirion und Jaina mit Rückseiten", () => {
+        let s = iceRaid(), b = P(s, 2); b.deck = [IC.HELM, IC.FROST, IC.KING, IC.KING, IC.KING]; btMana(s, 2, 1); btTurn(s, 2); btGo(s); assert(!b.hero.weapons.length, 'mit einer Ressource gesucht');
+        btMana(s, 2, 2); btTurn(s, 1); btTurn(s, 2); btGo(s); assert(b.hero.weapons.length === 1 && b.hero.weapons[0].id === IC.FROST && !b.hero.armors.length, 'Frostmourne nicht im Spiel');
+        btTurn(s, 1); b.deck = [IC.HELM, IC.KING, IC.KING, IC.KING, IC.KING]; btTurn(s, 2); btGo(s); assert(b.hero.armors.length === 1 && !b.deck.includes(IC.HELM), 'Helm nicht im Spiel');
+        btMana(s, 2, 10); s.activePlayer = 1; assert(!btUse(s, 2, b.hero, 'flipIce'), 'Flip im fremden Zug'); s.activePlayer = 2; assert(btUse(s, 2, b.hero, 'flipIce') && b.hero.flipped && b.resources.every(r => r.exhausted), 'Flip nicht möglich');
+        addTM(P(s, 1).hero, { k: 'preventAll', turn: s.turn + 4 }); btTurn(s, 4); b.deck = [IC.KING, IC.KING]; advanceTurn(s, true); btGo(s); assert(s.gameOver && s.winnerTeam === 'boss', 'Fury of Frostmourne tötet nicht alle');
+        // Sylvanas: Assault 1/2 für sie und ihre Allies, nur im eigenen Zug; 7 Schattenschaden beim Umdrehen
+        s = iceRaid(); let h = P(s, 3).hero; const al = icPut(s, 3, 13137), ot = icPut(s, 1, 13137), a0 = CARDS[13137].atk; s.activePlayer = 1; assert(atkOf(s, al) === a0 && atkOf(s, ot) === a0, 'Assault im fremden Zug'); s.activePlayer = 3; assert(atkOf(s, al) === a0 + 1 && atkOf(s, h) === 1 && atkOf(s, ot) === a0, 'Song of Sylvanas falsch');
+        btMana(s, 3, 7); assert(btUse(s, 3, h, 'flipIce') && icDmgOf(s, 2) === 7 && atkOf(s, al) === a0 + 2 && atkOf(s, h) === 2, 'Shriek/Empowered Song falsch: ' + icDmgOf(s, 2));
+        // Tirion: Mend 1/2; Ashbringer aus Deck oder Friedhof, 2 je befreundetem Paladin/Priest (auch der Mitspieler)
+        s = iceRaid(); h = P(s, 4).hero; assert(mendList(s, h).join() === '1', 'Mend 1 fehlt'); icPut(s, 1, 12122); icPut(s, 4, 12164); s.activePlayer = 4; btMana(s, 4, 6); P(s, 4).deck = P(s, 4).deck.filter(x => x !== IC.ASH); P(s, 4).graveyard = [makeCardInst(IC.ASH, false, 4)];
+        assert(btUse(s, 4, h, 'flipIce') && h.weapons.some(w => w.id === IC.ASH) && icDmgOf(s, 2) === 6 && mendList(s, h).join() === '2', "The Light's Vengeance falsch: " + icDmgOf(s, 2));
+        const ash = h.weapons[0]; destroy(s, ash); bounce(s, ash); assert(h.weapons.includes(ash) && untargetableBy(s, ash, 1), 'Ashbringer nicht Invincible');
+        // Jaina: +1/+2 nur bei Schaden mit einer Fähigkeit; zwei Allies aus dem Deck
+        s = iceRaid(); h = P(s, 1).hero; const lk = P(s, 2).hero; heroDmg(s, 1, lk.uid, 2, 'Fire'); btGo(s); assert(lk.damage === 3, 'Brilliance Aura falsch'); heroDmg(s, 1, lk.uid, 2, 'Fire', { ability: false }); btGo(s); assert(lk.damage === 5, 'Aura ohne Fähigkeit');
+        P(s, 1).deck = [360, 11150, 13111, 8096]; btMana(s, 1, 8); s.activePlayer = 1; assert(btUse(s, 1, h, 'flipIce') && P(s, 1).allies.length === 2 && P(s, 1).deck.length === 2 && P(s, 1).allies.some(c => c.id === 13111), 'Teleport falsch'); lk.damage = 0; heroDmg(s, 1, lk.uid, 2, 'Fire'); btGo(s); assert(lk.damage === 4 + P(s, 1).allies.filter(a => a.id === 8096).length, 'Empowered Aura falsch: ' + lk.damage);
+    });
+    test(484, 'Icecrown Citadel: Ausrüstung – Helm of Domination und Frostmourne (Harvest Soul, Death Rattle), Deathwhisper (Heartstrike), Staff of Antonidas (Hand, ohne Kosten vom Deck, Quest als zusätzliche Ressource, nur dieser Zug)', () => {
+        let s = iceRaid(), b = P(s, 2); s.activePlayer = 2; const f = icPut(s, 2, IC.FROST), hm = icPut(s, 2, IC.HELM), v = icPut(s, 1, 1198), v2 = icPut(s, 1, 11150);
+        const hit = (u, n) => { dealDamage(s, { src: b.hero.uid, tgt: u, amt: n, dt: 'Frost', combat: true, weapon: f.uid, weapons: [f.uid] }); btGo(s); };
+        hit(v2.uid, 1); assert(weaponAtk(s, f) === 4 && !icDmgOf(s, 1), 'Harvest Soul ohne tödlichen Schaden'); hit(v.uid, 9); assert(weaponAtk(s, f) === 5 && [1, 3, 4].every(i => icDmgOf(s, i) === 2), 'Harvest Soul falsch');
+        const g = icPut(s, 2, IC.HORROR); g.joinedTurn = s.turn; btMana(s, 2, 2); assert(btUse(s, 2, hm, 'lead', [[g.uid]]) && hasFerocity(s, g) && !btUse(s, 2, hm, 'lead', [[g.uid]]), 'Leader of the Scourge falsch');
+        destroy(s, f); destroy(s, hm); btGo(s); assert(b.hand.some(c => c.id === IC.FROST) && b.hand.some(c => c.id === IC.HELM) && !b.graveyard.length, 'Death Rattle bringt sie nicht auf die Hand');
+        s = iceRaid(); b = P(s, 2); const bow = icPut(s, 3, IC.BOW), sy = P(s, 3).hero, sh = (u, n) => { dealDamage(s, { src: sy.uid, tgt: u, amt: n, dt: 'Ranged', combat: true, weapon: bow.uid, weapons: [bow.uid] }); btGo(s); };
+        sh(b.hero.uid, 3); assert(b.hero.damage === 3, 'unbeschädigt verdoppelt'); sh(b.hero.uid, 3); assert(b.hero.damage === 9, 'Heartstrike falsch: ' + b.hero.damage); const val = icPut(s, 2, IC.VALI); sh(val.uid, 3); assert(val.damage === 6 && weaponPrintedLR(bow), 'Valithria ist keine Scourge');
+        // Staff of Antonidas
+        const st = (top, pick) => { s = iceRaid(); const w = icPut(s, 1, IC.STAFF), p = P(s, 1); p.deck = [360, 360, top]; s.activePlayer = 1; s.humans = [1]; assert(applyAction(s, { type: 'ACTIVATE', srcUid: w.uid, key: 'anton', targets: [], actorId: 1 }, false, 1), 'Stab nicht nutzbar'); for (let i = 0; i < 20 && s.pending && s.pending.kind === 'priority'; i++) applyAction(s, { type: 'PASS', actorId: s.pending.pid }, false, s.pending.pid);
+            assert(s.pending && s.pending.opts.some(o => o.v === pick), 'Wahl fehlt: ' + JSON.stringify(s.pending && s.pending.opts)); applyAction(s, { type: 'CHOOSE', v: pick, actorId: 1 }, false, 1); s.humans = []; btGo(s); assert(p.hero.exhausted, 'Jaina nicht erschöpft'); return p; };
+        let p = st(13111, 1); assert(p.hand.length === 1 && p.hand[0].id === 13111 && p.deck.length === 2, 'nicht auf der Hand'); p = st(360, 2); assert(p.resources.length === 1 && getLegalActions(s, 1).every(a => a.type !== 'PLACE_RESOURCE') === false || p.resources.length === 1, 'Quest nicht als Ressource');
+        p = st(13111, 3); let a = getLegalActions(s, 1).find(x => x.type === 'PLAY_CARD' && String(x.gyUid).startsWith('deck:')); assert(a && !p.resources.length, 'nicht ohne Kosten spielbar'); assert(applyAction(s, a, true, 1), 'Spielen vom Deck abgelehnt'); btGo(s); assert(p.allies.some(c => c.id === 13111) && p.deck.length === 2, 'Madrea nicht im Spiel');
+        p = st(13111, 3); assert(btUse(s, 1, p.hero, 'antonHand') && p.hand.length === 1, 'später nicht mehr auf die Hand'); p = st(13111, 3); btTurn(s, 3); assert(!icAnton(s, 1), 'gilt über das Zugende hinaus');
+    });
+    test(485, 'Icecrown Citadel: Allies – Marrowgar, Deathwhisper, Saurfang, Rotface, Festergut, Putricide, Blood Prince Council (suchen einander, Gegner ohne Kräfte), Lana\'thel, Valithria, Sindragosa, Drudge Ghoul, Val\'kyr, Vile Spirit', () => {
+        let s = iceRaid(), b = P(s, 2), c = icPut(s, 2, IC.MARROW); P(s, 1).graveyard = [13137, 13137, 360].map(i => makeCardInst(i, false, 1)); P(s, 3).graveyard = [makeCardInst(13137, false, 3)]; destroy(s, c); btGo(s); assert(icDmgOf(s, 1) === 2 && icDmgOf(s, 3) === 1 && !icDmgOf(s, 4), 'Bone Storm falsch');
+        s = iceRaid(); const o = icPut(s, 4, 12163); icPut(s, 2, IC.DEATHW); assert([1, 3, 4].every(i => icDmgOf(s, i) === 2) && o.damage === 2, 'Frostbolt Volley falsch'); icPut(s, 2, IC.FESTER); assert([1, 3, 4].every(i => icDmgOf(s, i) === 7) && o.damage === 2, 'Vile Gas falsch');
+        c = icPut(s, 2, IC.SAUR); c.damage = 5; assert(atkOf(s, c) === 9 && hasProtector(s, c), 'Blood Power falsch');
+        s = iceRaid(); icPut(s, 2, IC.ROT); btTurn(s, 3); btGo(s); assert(icDmgOf(s, 3) === 1 && !icDmgOf(s, 1) && !icDmgOf(s, 4), 'Slime Spray falsch'); btTurn(s, 1); btGo(s); assert(icDmgOf(s, 1) === 1 && !icDmgOf(s, 2), 'Slime Spray im eigenen Zug');
+        s = iceRaid(); icPut(s, 2, IC.PUTR); s.activePlayer = 2; advanceTurn(s, true); btGo(s); { const n = icDmgOf(s, 1) + icDmgOf(s, 3) + icDmgOf(s, 4); assert(n >= 1 && n <= 6, 'Unstable Experiment falsch: ' + n); }
+        // Prinzen: einer aus dem Deck, einer von der Hand; Kräfte der Gegner weg, eigene nicht
+        s = iceRaid(); b = P(s, 2); b.deck = [IC.KEL, IC.KING]; b.hand = [makeCardInst(IC.TAL, false, 2)]; const pr = icPut(s, 1, 11150), arm = icPut(s, 4, IC.ASH), ab = icPut(s, 3, 14048), own = icPut(s, 2, IC.HORROR); assert(hasProtector(s, pr) && active(s, arm) && active(s, ab), 'Ausgangslage');
+        icPut(s, 2, IC.VAL); assert([IC.VAL, IC.KEL, IC.TAL].every(i => b.allies.some(x => x.id === i)) && !b.hand.length && b.deck.length === 1, 'Prinzen nicht alle im Spiel'); assert(!hasProtector(s, pr) && !active(s, pr) && !active(s, arm) && !active(s, ab) && hasProtector(s, own), 'Invocation of Blood falsch');
+        destroy(s, b.allies.find(x => x.id === IC.VAL)); btGo(s); assert(hasProtector(s, pr) && !active(s, arm), 'Kräfte kommen nicht zurück'); destroy(s, arm); btGo(s); assert(!P(s, 4).hero.weapons.length, 'Ashbringer trotz Keleseth unzerstörbar');
+        s = iceRaid(); b = P(s, 2); const x1 = icPut(s, 1, 13137), x2 = icPut(s, 1, 11150), y = icPut(s, 4, 12165); icPut(s, 2, IC.LANA); assert(b.allies.includes(x1) && !b.allies.includes(x2) && b.allies.includes(y) && P(s, 1).allies.length === 1, 'Vampiric Bite falsch');
+        s = iceRaid(); b = P(s, 2); c = icPut(s, 2, IC.VALI); assert(c.damage === 3 && !attackTargets(s, P(s, 1).hero).includes(c) && !canAttackNow(s, c, b), 'Valithria angreifbar oder greift an'); btTurn(s, 2); const n0 = b.hand.length; assert(n0 === 2, 'Emerald Vigor zieht nicht: ' + n0); c.damage = 0; b.hand = []; btTurn(s, 1); btTurn(s, 2); assert(b.hand.length === 1, 'unbeschädigt gezogen');
+        const sin = icPut(s, 2, IC.SIND), at = icPut(s, 1, 13137); assert(attackTargets(s, at).length === 1 && attackTargets(s, at)[0] === sin && attackTargets(s, P(s, 3).hero)[0] === sin && attackTargets(s, b.hero).length > 1, 'Icy Grip falsch');
+        s = iceRaid(); b = P(s, 2); s.activePlayer = 2; btMana(s, 2, 1); const gh = makeCardInst(IC.GHOUL, false, 2); b.graveyard = [gh]; const ga = getLegalActions(s, 2).find(a => a.gyUid === gh.uid); assert(ga && applyAction(s, ga, true, 2), 'Drudge Ghoul nicht aus dem Friedhof spielbar'); btGo(s); assert(b.allies.some(z => z.id === IC.GHOUL) && !b.graveyard.length, 'Ghoul nicht im Spiel');
+        const vic = icPut(s, 3, 11166); icPut(s, 2, IC.VALKYR); assert(!P(s, 3).allies.includes(vic), 'Grab and Drop falsch'); const sp = icPut(s, 2, IC.SPIRIT); destroy(s, sp); btGo(s); assert(icDmgOf(s, 1) + icDmgOf(s, 3) + icDmgOf(s, 4) === 5, 'Spirit Burst falsch');
+    });
+    test(486, 'Icecrown Citadel: Fähigkeiten – Defile, Infest, Necrotic Plague, Pain and Suffering, Quake, Raging Spirit (Ally aus der Hand, Assault 2, Scourge), Remorseless Winter, Soul Reaper', () => {
+        let s = iceRaid(), b = P(s, 2); P(s, 1).hand = [makeCardInst(360, false, 1)]; P(s, 1).resources = [{ card: makeCardInst(360, false, 1), faceUp: true, exhausted: false }]; const st = icPut(s, 3, 14048), w = icPut(s, 3, IC.BOW); btPlay(s, IC.DEFILE);
+        assert(!P(s, 1).hand.length && !P(s, 1).resources[0].faceUp && !P(s, 3).ongoing.includes(st) && !P(s, 3).hero.weapons.includes(w), 'Defile falsch');
+        s = iceRaid(); const v = icPut(s, 1, 13137); P(s, 1).hand = [makeCardInst(360, false, 1)]; btPlay(s, IC.INFEST, [[v.uid]]); assert(!P(s, 1).allies.length && !P(s, 1).hand.length, 'Infest falsch');
+        s = iceRaid(); P(s, 1).graveyard = [13137, 13137, 13137, 360].map(i => makeCardInst(i, false, 1)); btPlay(s, IC.PLAGUE, [[P(s, 1).hero.uid]]); btTurn(s, 1); assert(!icDmgOf(s, 1), 'Plague zu früh'); btTurn(s, 2); btGo(s); assert(icDmgOf(s, 1) === 3 && P(s, 2).ongoing.length === 1, 'Necrotic Plague falsch');
+        s = iceRaid(); const at = icPut(s, 1, 11150); btPlay(s, IC.PAIN); assert(atkOf(s, at, { attacking: true }) === 2 && atkOf(s, at, {}) === 4, 'Pain and Suffering: ATK falsch'); btTurn(s, 1); btTurn(s, 2); btGo(s); assert([1, 3, 4].every(i => icDmgOf(s, i) === 4) && !P(s, 2).ongoing.length, 'Pain and Suffering: Schaden falsch');
+        s = iceRaid(); const q1 = icPut(s, 1, 11150), q2 = icPut(s, 3, IC.BOW), q3 = icPut(s, 3, 14048), q4 = icPut(s, 2, IC.HORROR); btMana(s, 4, 3); btPlay(s, IC.QUAKE); assert(q1.exhausted && q2.exhausted && q3.exhausted && !q4.exhausted && P(s, 4).hero.exhausted && P(s, 4).resources.every(r => r.exhausted) && !P(s, 2).hero.exhausted, 'Quake falsch');
+        s = iceRaid(); b = P(s, 2); P(s, 3).hand = [360, 13137, 11166].map(i => makeCardInst(i, false, 3)); btPlay(s, IC.RAGING, [], { mode: 3 }); const r = b.allies[0]; assert(r && r.id === 11166 && r.owner === 3 && P(s, 3).hand.length === 2 && b.ongoing.length === 1 && b.ongoing[0].attachedTo === r.uid, 'Raging Spirit falsch: ' + JSON.stringify([b.allies.map(c => c.name), b.ongoing.length]));
+        assert(isScourge14(s, r) && assaultOf(s, r) >= 2, 'Assault 2 oder Scourge fehlt'); destroy(s, r); btGo(s); assert(P(s, 3).graveyard.some(c => c.id === 11166) && !b.ongoing.length, 'geht nicht in den Friedhof des Besitzers');
+        P(s, 4).hand = [makeCardInst(360, false, 4)]; btPlay(s, IC.RAGING, [], { mode: 4 }); assert(!b.ongoing.length && b.graveyard.filter(c => c.id === IC.RAGING).length === 2, 'Raging Spirit ohne Ally bleibt im Spiel');
+        s = iceRaid(); b = P(s, 2); btPlay(s, IC.WINTER); const wi = b.ongoing[0]; assert(wi.counters.frozen === 4, 'keine vier Zähler'); s.activePlayer = 1; for (let i = 0; i < 4; i++) { btMana(s, 1, 9); const c = makeCardInst(13137, false, 1); c.id = 12122; const x = makeCardInst(12122, false, 1); P(s, 1).hand = [x]; assert(applyAction(s, { type: 'PLAY_CARD', handIdx: 0, targets: [], actorId: 1 }, true, 1), 'nicht spielbar'); btGo(s); assert(icDmgOf(s, 1) === 5 * (i + 1), 'Winter-Schaden falsch: ' + icDmgOf(s, 1)); } assert(!b.ongoing.length, 'Remorseless Winter bleibt');
+        // Soul Reaper: unterbricht und heilt um die Kosten
+        s = iceRaid(); b = P(s, 2); b.hero.damage = 20; btMana(s, 2, 2); btMana(s, 1, 6); b.hand = [makeCardInst(IC.REAPER, false, 2)]; P(s, 1).hand = [makeCardInst(13111, false, 1)]; s.humans = [1, 2, 3, 4]; s.stopAll = true; s.activePlayer = 1;
+        assert(applyAction(s, { type: 'PLAY_CARD', handIdx: 0, targets: [], actorId: 1 }, false, 1) && s.chain.length === 1, 'Madrea nicht auf der Kette'); for (let i = 0; i < 6 && s.pending && s.pending.pid !== 2; i++) applyAction(s, { type: 'PASS', actorId: s.pending.pid }, false, s.pending.pid);
+        const ra = getLegalActions(s, 2).find(a => a.type === 'PLAY_CARD'); assert(ra && applyAction(s, ra, false, 2), 'Soul Reaper nicht spielbar'); s.humans = []; btGo(s); assert(!P(s, 1).allies.length && P(s, 1).graveyard.length === 1 && b.hero.damage === 14, 'Soul Reaper falsch: ' + b.hero.damage);
+    });
+    test(487, 'Icecrown Citadel: Lich King Events (offene Ressource wie eine Quest, danach verdeckt), Raider schützen einander, Musik-/Bühnen-Ereignis beim Umdrehen, Sitztausch behält Merker; CPU dreht den Lich King mit 10 Ressourcen um', () => {
+        let s = iceRaid(), b = P(s, 2); const e = [icPut(s, 1, 13137), icPut(s, 3, 13137), icPut(s, 2, IC.GHOUL)]; e.forEach(c => destroy(s, c)); btGo(s); icQuest(s, IC.ASHES); assert(b.hand.length === 3, 'Ashes to Ashes falsch: ' + b.hand.length);
+        b.hand = []; [1, 3].forEach(i => dealDamage(s, { src: b.hero.uid, tgt: P(s, i).hero.uid, amt: 1, dt: 'Frost' })); btGo(s); icQuest(s, IC.FALLEN); assert(b.hand.length === 2, 'Fallen Champions falsch'); b.hand = []; const d = [1, 3, 4].map(i => P(s, i).deck.length); icQuest(s, IC.JUSTICE); assert(b.hand.length === 2 && [1, 3, 4].every((i, k) => P(s, i).deck.length === d[k] - 5), 'Justice of the Grave falsch');
+        b.hand = []; b.graveyard = [IC.SIND, IC.PUTR, IC.GHOUL].map(i => makeCardInst(i, false, 2)); icQuest(s, IC.SERVANTS); assert(b.hand.length === 2 && b.graveyard.length === 1, 'Servants of Undeath falsch'); btTurn(s, 3); icQuest(s, IC.ASHES); assert(b.hand.length === 2, 'Tote voriger Züge zählen');
+        // Legen, bezahlen, umdrehen
+        s = iceRaid(); b = P(s, 2); s.activePlayer = 2; b.hand = [makeCardInst(IC.KING, false, 2)]; const pl = getLegalActions(s, 2).find(a => a.type === 'PLACE_RESOURCE' && a.faceUp); assert(pl && applyAction(s, pl, true, 2), 'Event nicht offen legbar'); btGo(s); const cq = getLegalActions(s, 2).find(a => a.type === 'COMPLETE_QUEST'); assert(cq && applyAction(s, cq, true, 2), 'Event nicht auslösbar'); btGo(s); assert(b.hand.length === 1 && !b.resources[0].faceUp && b.resources[0].exhausted, 'Event nicht verdeckt oder nichts gezogen');
+        // Schutz für Mitspieler
+        const pr = icPut(s, 1, 11150), g = icPut(s, 2, IC.HORROR); s.battle = { att: g.uid, def: P(s, 3).hero.uid, apid: 2, dpid: 3 }; assert(protectorsFor(s).some(c => (c.uid || c) === pr.uid || (c.c && c.c.uid === pr.uid)), 'Jainas Ally schützt Sylvanas nicht'); s.battle = null;
+        // Hotseat/Online: gemerkte Fallen-Champions-Helden sind Karten-uids
+        const m = pidSwap(s, 1, 3); assert(P(m, 1).hero.id === IC.SYL && m.raid.boss === 2 && P(m, 3).hero.id === IC.JAINA, 'pidSwap falsch');
+        // CPU: Umdrehen, sobald es geht
+        s = iceRaid(); b = P(s, 2); s.activePlayer = 2; btMana(s, 2, 10); b.hand = [makeCardInst(IC.PUTR, false, 2)]; const act = fastAiAction(s, 2); assert(act && act.action && act.action.key === 'flipIce', 'CPU dreht nicht um: ' + JSON.stringify(act && act.action && [act.action.type, act.action.key]));
+    });
     if (typeof RAID_RULES !== 'undefined') test(500, 'Regelkarten (raidrules.js): jeder Raid und Dungeon hat eine, alle Texte zweisprachig', () => {
         const bad = Object.keys(RAIDS).filter(id => !RAID_RULES[id]).map(id => id + ': kein Eintrag');
         const walk = (x, w) => {
@@ -5564,6 +5660,309 @@ function runRuleTests() {
         };
         Object.entries(RAID_RULES).forEach(([id, x]) => walk(x, id));
         assert(!bad.length, bad.join(' · '));
+    });
+    test(488, 'Icecrown Citadel: Lich King Events sind keine Quests – Verbote, Kosten, Auslöser und Ziele, die „quest" sagen, treffen sie nicht (Greefer, Ja\'zoona, Kam\'pah, Fel Geyser, Knock Out, Tainted Earth, Astral Denial); echte Quests des Lich King schon', () => {
+        const put1 = (s, id) => { const c = makeCardInst(id, false, 2); P(s, 2).resources.push({ card: c, faceUp: true, exhausted: false }); return c; };
+        const canDo = (s, c) => !validateAction(s, { type: 'COMPLETE_QUEST', resIdx: P(s, 2).resources.findIndex(r => r.card === c), actorId: 2 }, 2);
+        for (let n = 34; n <= 38; n++) assert(CARDS[icId(n)].type === 'Event' && isQuestish(CARDS[icId(n)]) && FX[icId(n)].reward, 'Kartentyp falsch: ' + n);
+        let s, b, ev, qu; const mk = id => { s = iceRaid(); b = P(s, 2); s.activePlayer = 2; btMana(s, 2, 3); if (id) { if (CARDS[id].type === 'Ability') { const o = makeCardInst(id, false, 1); P(s, 1).ongoing.push(o); } else icPut(s, 1, id); } ev = put1(s, IC.KING); qu = put1(s, 360); };
+        mk(); assert(canDo(s, ev) && canDo(s, qu), 'Ausgangslage');
+        mk(1211); assert(canDo(s, ev) && !canDo(s, qu), "Greefer: Opponents can't complete quests"); mk(21222); assert(canDo(s, ev) && !canDo(s, qu), 'Toshe Chaosrender'); assert(validateAction(s, { type: 'COMPLETE_QUEST', resIdx: b.resources.findIndex(r => r.card === ev), qpid: 2, actorId: 1 }, 1) && !getLegalActions(s, 1).some(a => a.qpid === 2 && b.resources[a.resIdx].card === ev), 'Toshe löst ein Event aus');
+        mk(4192); assert(questCostOf(s, b, ev) === 1 && questCostOf(s, b, qu) === 4, "Ja'zoona: " + questCostOf(s, b, ev) + '/' + questCostOf(s, b, qu)); addPE(s, 2, { k: 'questLess', v: 1 }); assert(questCostOf(s, b, ev) === 1 && questCostOf(s, b, qu) === 3, '„next quest" senkt das Event');
+        mk(6159); b.hand = [makeCardInst(IC.ASHES, false, 2), makeCardInst(360, false, 2)]; const up = getLegalActions(s, 2).filter(a => a.type === 'PLACE_RESOURCE' && a.faceUp).map(a => b.hand[a.handIdx].id); assert(up.join() === String(IC.ASHES), "Kam'pah: " + up);
+        mk(3323); b.resources = b.resources.filter(r => r.card !== ev && r.card !== qu); ev = put1(s, IC.KING); assert(canDo(s, ev), 'Fel Geyser besteuert das Event'); b.resources = b.resources.filter(r => r.card !== ev); qu = put1(s, 360); const e2 = put1(s, IC.ASHES); assert(!canDo(s, qu) && e2, 'Fel Geyser: Event zählt als weitere Quest');
+        mk(); const kn = (FX[6079].slots(s, 1, makeCardInst(6079, false, 1), {})[0] || { cands: [] }).cands; assert(kn.includes(qu.uid) && !kn.includes(ev.uid), 'Knock Out kann ein Event zerstören');
+        // Auslösen: 1 bezahlt, verdeckt, eine Karte, kein "completes a quest"
+        const go = (c, id) => { mk(id); const x = c === 'ev' ? ev : qu, d0 = P(s, 2).hero.damage, i = b.resources.findIndex(r => r.card === x), r = b.resources[i]; assert(applyAction(s, { type: 'COMPLETE_QUEST', resIdx: i, actorId: 2 }, true, 2), 'nicht auslösbar'); btGo(s); return { r, dmg: P(s, 2).hero.damage - d0, hand: b.hand.length, done: pes(s, 2, 'questDone').length, ex: b.resources.filter(y => y.exhausted).length }; };
+        let r = go('ev', 5045); assert(!r.r.faceUp && r.hand === 1 && r.ex === 1 && !r.done && !r.dmg, 'Event falsch: ' + JSON.stringify([r.r.faceUp, r.hand, r.ex, r.done, r.dmg])); r = go('qu', 5045); assert(r.done === 1 && r.dmg >= 3, 'Tainted Earth trifft die Quest nicht: ' + r.dmg);
+        r = go('ev', 11052); assert(r.hand === 1 && P(s, 1).ongoing.length === 1, 'Astral Denial unterbricht das Event'); r = go('qu', 11052); assert(r.hand === 0 && !P(s, 1).ongoing.length, 'Astral Denial unterbricht die Quest nicht');
+        mk(); { const x = { kind: 'reward', id: 'rw_x', pl: 2, src: ev.uid, srcId: ev.id, event: true }; s.chain = [x]; assert(!FX[6046].slots(s, 1)[0].cands.length, 'Astral Grief unterbricht ein Event'); s.chain = []; }
+        // Jede Karte des Spiels, die im Text ein "quest" als Ziel hat: nie ein Event unter den Zielen
+        mk(); for (const c of Object.values(CARDS)) { if (c.type === 'Quest' || c.isToken || !/target (?:opposing |friendly |face-(?:up|down) )?quest/i.test(c.text || '') || !FX[c.id]) continue; const f = FX[c.id]; for (const g of [f, ...(f.powers || [])]) { if (typeof g.slots !== 'function') continue; let l = []; try { l = g.slots(s, 1, makeCardInst(c.id, false, 1), {}) || []; } catch (e) { continue; } assert(!l.some(x => (x.cands || []).includes(ev.uid)), c.name + ' wählt ein Event als Quest'); } }
+    });
+    // ---------------------------------------------------------------- Caverns of Time (raid_cot.js)
+    // Caverns = Spieler 2 mit Held n, Raider 1, 3, 4; leere Hände, Felder und Ressourcen; beaten = besiegte Helden, pile = Stapel; Spieler 1 MARKED und am Zug
+    const ctRaid = (n, o = {}) => { const s = newRaidState('cot', ['alliance_hunter', 'alliance_mage', 'alliance_priest'].map(deck), 0, { mode: o.mode || 'experienced' }); s.real = false; s.pids.forEach(i => { const p = P(s, i); p.hand = []; p.resources = []; p.allies = []; p.ongoing = []; });
+        s.raid.ctPile = [1, ...(o.pile || [2, 3])].slice(1).map(ctId); s.raid.ctPile.push(ctId(n)); s.raid.beaten = o.beaten || 0; s.raid.ctTotal = s.raid.ctPile.length + s.raid.beaten; ctHeroIn(s, true); s.raid.marked = 1; s.phase = 'main'; s.turn = 9; s.activePlayer = o.act || 1; s.pids.forEach(i => { s.lastTurnOf[i] = 8; }); s.queue = []; btGo(s); return s; };
+    const ctPut = (s, id, pid = 2) => { const c = makeCardInst(id, false, pid); putIntoPlay(s, c, pid); btGo(s); c.joinedTurn = 0; return c; };
+    // Karte über den echten Weg aufdecken (Kette, Auslöser, Auflösen)
+    const ctFlipOne = (s, id) => { P(s, 2).deck.push(id); q(s, { op: 'call', k: 'E:ctFlipSeq', a: { n: 1 } }); btGo(s); };
+    const ctDmgs = s => [1, 3, 4].map(i => P(s, i).hero.damage).join('/');
+    const ctKill = s => { const h = P(s, 2).hero; h.damage = hpOf(s, h); btGo(s); };
+    const ctGhouls = s => P(s, 2).allies.filter(a => a.id === CTC.GHOUL).length;
+    // Zug der Caverns bis zum Ende spielen (Zufall fest: Würfel r → MARKED), deck = oben liegende Karten, zuerst aufgedeckte zuerst
+    const ctTurn = (s, deckIds = [], r = 0) => { P(s, 2).deck = deckIds.slice().reverse(); const R0 = Math.random; Math.random = () => r; try { s.activePlayer = 4; advanceTurn(s, true); btGo(s); } finally { Math.random = R0; } };
+    const ctAttackAll = s => { for (let i = 0; i < 20 && s.activePlayer === 2 && isIdle(s); i++) { const d = fastAiAction(s, 2); if (!d || !d.action) break; assert(applyAction(s, d.action, true, 2), 'Angriff abgelehnt'); btGo(s); } };
+    test(490, 'Caverns of Time: Aufbau – 60 Karten (Boss-Allies, Fähigkeiten 2×, Allies 3×, Events 1×), Heldenstapel je Stufe 3 / 5–7 / 8, Murozond nie zuerst, Startspieler, erster Held ohne Entrance, Flip im ersten Zug; steht bei den Raids', () => {
+        assert(COT_DECK.length === 60, 'Deck ' + COT_DECK.length);
+        for (let n = 1; n <= 39; n++) { const c = CARDS[ctId(n)]; assert(c && c.num === n && FX[ctId(n)] && !Object.keys(CARDS).includes(String(ctId(n))) && !(c.cost > 0), 'Karte fehlt, aufzählbar oder mit Kosten: ' + n); if (n > 8) assert(COT_DECK.filter(x => x === ctId(n)).length === (n >= 30 ? 1 : n >= 22 ? 3 : 2), 'Anzahl falsch: ' + n); }
+        for (const [mode, lo, hi, first] of [['novice', 3, 3, 1], ['experienced', 3, 3, 2], ['heroic', 5, 7, 2], ['legendary', 8, 8, 2]]) for (let k = 0; k < 12; k++) {
+            const s = newRaidState('cot', ['alliance_hunter', 'alliance_mage', 'alliance_priest'].map(deck), 0, { mode }), h = P(s, 2).hero, all = [...s.raid.ctPile, h.id];
+            assert(all.length === s.raid.ctTotal && all.length >= lo && all.length <= hi && new Set(all).size === all.length, mode + ': ' + all.length + ' Helden'); assert(h.id !== CTC.MURO, 'Murozond ist der erste Held'); assert(s.activePlayer === first, mode + ': Startspieler ' + s.activePlayer);
+            assert((h.id === CTC.AZSH ? h.counters.guard === 6 : true) && !(s.waitTrig || []).length, 'Startheld: Zähler oder Entrance falsch'); }
+        const s = newRaidState('cot', ['alliance_hunter', 'alliance_mage', 'alliance_priest'].map(deck), 0, { mode: 'experienced' }); s.real = false; s.raid.ctPile.push(CTC.MAL); ctHeroIn(s, true); dealOpeningHands(s); const n0 = P(s, 2).deck.length; raidBegin(s); btGo(s);
+        assert(s.raid.marked && P(s, 2).deck.length <= n0 - 2 && s.phase === 'main' && P(s, 2).hand.length === 0 && s.turn === 1, 'erster Caverns-Zug: ' + [s.raid.marked, n0 - P(s, 2).deck.length, s.phase]);
+        if (typeof psIsDg === 'function') assert(!psIsDg(RAIDS.cot) && psIsDg(RAIDS.wc), 'Gruppe in der Auswahl');
+    });
+    test(491, 'Caverns of Time: Heldenwechsel – neuer Held ohne Schaden, Anhänge und Zähler, Entrance über die Kette, Carrion Swarm, Felblade und Howl of Azgalor werden zerstört, Überschuss verfällt; letzter Held: Raider gewinnen; alle Raider tot: Niederlage', () => {
+        let s = ctRaid(5, { pile: [6, 3] }), b = P(s, 2); ctPut(s, CTC.SWARM); ctPut(s, CTC.HOWL); ctPut(s, CTC.FELB); assert(b.ongoing.length === 3, 'Fähigkeiten nicht im Spiel'); b.hero.exhausted = true;
+        const att = makeCardInst(58, false, 1); att.attachedTo = b.hero.uid; P(s, 1).ongoing.push(att); const u = b.hero.uid; dealDamage(s, { src: P(s, 1).hero.uid, tgt: u, amt: 40, dt: 'Fire' }); dealDamage(s, { src: P(s, 1).hero.uid, tgt: u, amt: 9, dt: 'Fire' }); btGo(s);
+        assert(b.hero.id === CTC.SYLV && b.hero.uid !== u && !b.hero.damage && !b.hero.exhausted && s.raid.beaten === 1 && !s.gameOver, 'Wechsel falsch: ' + b.hero.name); assert(!b.ongoing.length && !P(s, 1).ongoing.length, 'Fähigkeiten bleiben'); assert(ctGhouls(s) === 1, 'Entrance von Sylvanas: ' + ctGhouls(s));
+        ctKill(s); assert(b.hero.id === CTC.MANN && hpOf(s, b.hero) === 40 && s.raid.beaten === 2, 'Mannoroth: ' + hpOf(s, b.hero)); b.hero.damage = 35; btGo(s); assert(b.hero.id === CTC.MANN && !s.gameOver, 'Mannoroth fällt zu früh'); ctKill(s); assert(s.gameOver && s.winnerTeam === 'raid', 'Raider gewinnen nicht');
+        s = ctRaid(5); for (const i of [1, 3]) P(s, i).hero.damage = 99; btGo(s); assert(P(s, 1).out && !s.gameOver, 'zu früh vorbei'); P(s, 4).hero.damage = 99; btGo(s); assert(s.gameOver && s.winnerTeam === 'boss', 'Caverns gewinnen nicht');
+        s = ctRaid(5, { pile: [2, 4] }); ctKill(s); assert(ctDmgs(s) === '3/3/3', 'Tyrande Entrance: ' + ctDmgs(s)); s = ctRaid(1, { pile: [2, 5], beaten: 1 }); btAlly(s, 3, 3); ctKill(s); assert(ctDmgs(s) === '2/2/2' && P(s, 3).allies[0].damage === 2, "Mal'Ganis Entrance: " + ctDmgs(s));
+        s = ctRaid(5, { pile: [2, 7] }); ctKill(s); assert(P(s, 2).hero.counters.time === 1 && ctFlipN(s) === 1, 'Murozond Entrance'); s = ctRaid(5, { pile: [2, 1] }); ctKill(s); assert(Object.values(s.skip).reduce((a, x) => a + x, 0) === 1, 'Aeonus: niemand setzt aus'); s = ctRaid(5, { pile: [3, 8] }); ctKill(s); assert(P(s, 2).hero.counters.guard === 6, 'Azshara ohne Zähler');
+        s = ctRaid(5, { pile: [3, 2], beaten: 1 }); P(s, 2).deck = [CTC.WARDEN, CTC.WARDEN, CTC.WARDEN]; btAlly(s, 1); btAlly(s, 1); btAlly(s, 1); ctKill(s); assert(P(s, 2).allies.length === 2 && P(s, 1).allies.length === 1 && s.phase === 'main' && s.activePlayer === 1, 'Archimonde Entrance: ' + [P(s, 2).allies.length, P(s, 1).allies.length, s.phase]);
+    });
+    test(492, 'Caverns of Time: Zug der Caverns – bereit machen, MARKED vor den Auslösern zu Zugbeginn, Flip X, Angriffe in Eintrittsreihenfolge, Eintrittszug nur mit Ferocity, Ziele von Felguard, Infinite Warden, Salramm und Mannoroth', () => {
+        let s = ctRaid(5), b = P(s, 2); const inf = ctPut(s, CTC.INFERNAL); b.hero.exhausted = true; inf.exhausted = true; ctTurn(s, [CTC.WARDEN, CTC.WARDEN], 0.99); const m = s.raid.marked;
+        assert(m === 4 && P(s, 4).hero.damage === 10 && !P(s, 1).hero.damage, 'Giant Infernal trifft nicht den neuen MARKED-Helden: ' + [m, ctDmgs(s)]); assert(!b.hero.exhausted && b.allies.length === 3 && s.phase === 'main', 'Zug falsch: ' + b.allies.length);
+        ctAttackAll(s); assert(P(s, 4).hero.damage === 10 + 3 + 4, "Angriffe: Mal'Ganis 3, Infernal 4, Wardens warten: " + ctDmgs(s));
+        const aim = (n, id, exp) => { s = ctRaid(n, { act: 2 }); btAlly(s, 1, 3); const lo1 = btAlly(s, 1, 2), hi3 = btAlly(s, 3, 4), lo3 = btAlly(s, 3, 2); lo1.damage = 1; const names = { lo1, hi3, lo3 }; const c = id ? ctPut(s, id) : P(s, 2).hero; c.exhausted = false; if (id) P(s, 2).hero.exhausted = true; const d = dgNextAttack(s); assert(d && d.attackerUid === c.uid && d.defenderUid === names[exp].uid, CARDS[c.id].name + ' greift ' + (d && findCharacter(s, d.defenderUid).name) + ' an'); };
+        aim(5, CTC.FELG, 'hi3'); aim(6, null, 'lo1'); aim(5, CTC.SALR, 'lo1'); s = ctRaid(5, { act: 2 }); s.raid.marked = 1; const w = ctPut(s, CTC.WARDEN), t = btAlly(s, 4, 2); btAlly(s, 1, 4); P(s, 2).hero.exhausted = true; assert(dgNextAttack(s).attackerUid === w.uid && dgNextAttack(s).defenderUid === t.uid, 'Infinite Warden: nicht der schwächste aller Raider');
+        s = ctRaid(6, { act: 2 }); assert(dgNextAttack(s).defenderUid === P(s, 1).hero.uid, 'Mannoroth ohne Ally: nicht der MARKED-Held'); const al = btAlly(s, 1, 2); s.pids.forEach(i => { s.lastTurnOf[i] = 9; }); ctAttackAll(s); assert(!P(s, 1).allies.includes(al) && P(s, 1).hero.damage === 8 - hpOf(s, al), 'Smash: ' + P(s, 1).hero.damage);
+        s = ctRaid(7); addCounter(s, P(s, 2).hero, 'time', 2); ctTurn(s, [CTC.FOOT, CTC.FOOT, CTC.FOOT, CTC.FOOT]); assert(P(s, 2).hero.counters.time === 3 && P(s, 2).allies.length === 3 && atkOf(s, P(s, 2).hero) === 3, 'Murozond Flip X: ' + P(s, 2).allies.length);
+        s = ctRaid(5, { beaten: 1 }); ctPut(s, CTC.PERO); ctTurn(s, [CTC.FOOT, CTC.FOOT, CTC.FOOT, CTC.FOOT]); assert(P(s, 2).allies.length === 4, "Peroth'arn Flip 1: " + P(s, 2).allies.length); s = ctRaid(5); ctPut(s, CTC.PERO); assert(ctFlipN(s) === 2, "Peroth'arn schon beim ersten Helden");
+        s = ctRaid(5); const c1 = ctPut(s, CTC.FOOT); bounce(s, c1); btGo(s); assert(P(s, 2).deck[P(s, 2).deck.length - 1] === CTC.FOOT && !P(s, 2).hand.length, 'Hand → Deck'); const g0 = P(s, 2).graveyard.length; q(s, { op: 'call', k: 'E:discard', a: { pid: 2, n: 2 } }); btGo(s); assert(P(s, 2).graveyard.length === g0 + 2, 'Abwerfen → Deck');
+    });
+    test(493, 'Caverns of Time: Helden – Aeonus (zweite Karte anderer Art), Archimonde (Ally, Fähigkeit, Event), Sylvanas (fünf Ghouls), Tyrande (ab 10 Schaden, einmal je Held), Mal\'Ganis (Assault 5), Azshara (Wächter-Zähler)', () => {
+        let s = ctRaid(1); ctTurn(s, [CTC.FOOT, CTC.ECHO, CTC.FOOT, CTC.FOOT]); assert(P(s, 2).allies.filter(a => a.id === CTC.FOOT).length === 2, 'Aeonus: verschiedene Arten, keine dritte Karte'); s = ctRaid(1); ctTurn(s, [CTC.FOOT, CTC.HUNT, CTC.FOOT]); assert(P(s, 2).allies.length === 2, 'Aeonus: gleiche Art, trotzdem dritte Karte');
+        s = ctRaid(2); [1, 3].forEach(i => { btAlly(s, i); btAlly(s, i); for (let k = 0; k < 3; k++) { P(s, i).hand.push(makeCardInst(105, false, i)); P(s, i).resources.push({ card: makeCardInst(360, false, i), faceUp: true, exhausted: true }); } });
+        ctFlipOne(s, CTC.FOOT); assert(P(s, 1).allies.length === 1 && P(s, 3).allies.length === 1 && P(s, 1).hand.length === 3, 'Archimonde Ally'); ctFlipOne(s, CTC.HOWL); assert(P(s, 1).hand.length === 2 && P(s, 3).hand.length === 2 && P(s, 1).allies.length === 1, 'Archimonde Fähigkeit'); ctFlipOne(s, CTC.ECHO); assert([1, 3].every(i => P(s, i).resources.filter(r => r.faceUp).length === 1) && P(s, 1).hand.length === 2, 'Archimonde Event: ' + [1, 3].map(i => P(s, i).resources.filter(r => r.faceUp).length + ':' + P(s, i).hand.length));
+        s = ctRaid(3); for (let i = 0; i < 3; i++) ctPut(s, CTC.GHOUL); ctTurn(s, []); assert(ctGhouls(s) === 4 && ctDmgs(s) === '0/0/0', 'Sylvanas 4: ' + ctDmgs(s)); ctTurn(s, []); assert(ctGhouls(s) === 5 && ctDmgs(s) === '10/10/10', 'Sylvanas 5: ' + ctDmgs(s));
+        s = ctRaid(4, { act: 2 }); P(s, 2).deck = [CTC.ANETH, CTC.FOOT, CTC.KAZ, CTC.FOOT, CTC.HUNT]; const hit = (i, n) => { ctHeroDmg(s, P(s, i).hero.uid, n, 'Arcane'); btGo(s); }; hit(1, 9); assert(!P(s, 2).allies.length, 'Tyrande zu früh'); hit(1, 1); assert(P(s, 2).allies.length === 1 && P(s, 2).allies[0].id === CTC.KAZ && P(s, 2).deck.length === 4, 'Tyrande: ' + P(s, 2).allies.map(a => a.name));
+        hit(1, 10); assert(P(s, 2).allies.length === 1, 'Tyrande zweimal für denselben Helden'); hit(3, 10); assert(P(s, 2).allies.length === 2 && P(s, 2).deck.length === 3, 'Tyrande: zweiter Held');
+        s = ctRaid(5, { act: 2 }); P(s, 2).hero.damage = 4; P(s, 1).hero.damage = 4; ctAttackAll(s); assert(P(s, 1).hero.damage === 7, "Mal'Ganis bei gleichem Schaden: " + P(s, 1).hero.damage); s = ctRaid(5, { act: 2 }); P(s, 2).hero.damage = 4; P(s, 1).hero.damage = 3; ctAttackAll(s); assert(P(s, 1).hero.damage === 11, "Mal'Ganis: " + P(s, 1).hero.damage);
+        s = ctRaid(8, { pile: [2, 5] }); const a = P(s, 2).hero; const z = n => { dealDamage(s, { src: P(s, 1).hero.uid, tgt: a.uid, amt: n, dt: 'Fire', unprev: true }); btGo(s); }; z(30); assert(a.counters.guard === 5 && !a.damage && P(s, 2).hero === a, 'Azshara: ' + a.counters.guard); for (let i = 0; i < 4; i++) z(1); assert(a.counters.guard === 1 && s.raid.beaten === 0, 'Azshara fällt zu früh'); z(1); assert(P(s, 2).hero.id === CTC.MAL && s.raid.beaten === 1, 'Azshara nicht besiegt');
+        const c4 = Object.values(CARDS).find(c => c.type === 'Ally' && c.cost === 4 && c.set === 2).id, c3 = Object.values(CARDS).find(c => c.type === 'Ally' && c.cost === 3 && c.set === 2).id; s = ctRaid(8); P(s, 1).deck = [105, c4, c4]; P(s, 3).deck = [105, c4, c3]; P(s, 4).deck = [c3, c3]; const exp = [1, 3, 4].filter(i => P(s, i).deck.slice(-2).reduce((x, id) => x + CARDS[id].cost, 0) >= 8).length; ctTurn(s, []); assert(exp === 1 && P(s, 2).hero.counters.guard === 6 + exp && [1, 3, 4].every(i => P(s, i).graveyard.length === 2), 'Azshara Zugbeginn: ' + P(s, 2).hero.counters.guard + ' statt ' + (6 + exp));
+        P(s, 2).hero.counters.guard = 12; const g = ctPut(s, CTC.FOOT); s.activePlayer = 2; assert(ctFlipN(s) === 4 && atkOf(s, g) === 5, 'Azshara ab zwölf Zählern'); P(s, 2).hero.counters.guard = 11; assert(ctFlipN(s) === 2 && atkOf(s, g) === 3, 'Azshara mit elf Zählern');
+    });
+    test(494, 'Caverns of Time: Fähigkeiten – Carrion Swarm (keine Heilung), Distortion Bomb (gerade/ungerade), Doom, Doomfire, Felblade, Howl of Azgalor, Mark of Kaz\'rogal; Epoch Hunter löst Anhänge ab dem zweiten Helden doppelt aus', () => {
+        let s = ctRaid(5); btAlly(s, 3, 4); ctFlipOne(s, CTC.SWARM); assert(ctDmgs(s) === '4/4/4' && P(s, 3).allies[0].damage === 2, 'Carrion Swarm: ' + ctDmgs(s)); heal(s, P(s, 1).hero.uid, P(s, 1).hero.uid, 3); assert(P(s, 1).hero.damage === 4, 'Raider geheilt'); P(s, 2).hero.damage = 5; heal(s, P(s, 2).hero.uid, P(s, 2).hero.uid, 3); assert(P(s, 2).hero.damage === 2, 'Caverns-Held nicht geheilt'); destroy(s, P(s, 2).ongoing[0]); btGo(s); heal(s, P(s, 1).hero.uid, P(s, 1).hero.uid, 3); assert(P(s, 1).hero.damage === 1, 'Heilung bleibt gesperrt');
+        const R0 = Math.random; for (const odd of [0, 1]) { s = ctRaid(5); btAlly(s, 1, 2); btAlly(s, 1, 3); btAlly(s, 3, 4); const eq = makeCardInst(308, false, 3); P(s, 3).hero.armors.push(eq); const own = ctPut(s, CTC.FOOT); P(s, 2).deck.push(CTC.BOMB); const c = makeCardInst(P(s, 2).deck.pop(), false, 2); Math.random = () => odd ? 0.1 : 0.9; try { FX[CTC.BOMB].resolve(s, { pl: 2, card: c }); btGo(s); } finally { Math.random = R0; }
+            const left = [1, 3].flatMap(i => [...P(s, i).allies, ...P(s, i).hero.armors]); assert(left.length && left.every(x => (CARDS[x.id].cost || 0) % 2 !== odd) && P(s, 2).allies.includes(own), 'Distortion Bomb ' + odd + ': ' + left.map(x => x.name)); }
+        s = ctRaid(5); ctFlipOne(s, CTC.DOOM); const o = P(s, 2).ongoing[0]; assert(o && o.attachedTo === P(s, 1).hero.uid, 'Doom nicht am MARKED-Helden'); P(s, 1).deck = [105, 1198]; ctTurn(s, []); assert(P(s, 2).allies.length === 1 && P(s, 2).allies[0].id === CTC.DGUARD && P(s, 1).graveyard.length === 1, 'Doom: Ally'); ctTurn(s, []); assert(P(s, 2).allies.length === 1 && P(s, 1).graveyard.length === 2, 'Doom: kein Ally');
+        s = ctRaid(5); ctFlipOne(s, CTC.DFIRE); const f = P(s, 2).ongoing[0]; assert(f.counters.flame === 1 && f.attachedTo === P(s, 1).hero.uid, 'Doomfire'); ctTurn(s, [], 0.1); assert(f.counters.flame === 2 && !P(s, 1).hero.damage, 'Doomfire Zähler'); ctTurn(s, [], 0.9); assert(f.counters.flame === 2 && P(s, 1).hero.damage === 2, 'Doomfire Schaden: ' + ctDmgs(s));
+        s = ctRaid(5, { beaten: 1 }); ctFlipOne(s, CTC.DFIRE); ctPut(s, CTC.EPOCH); ctTurn(s, [], 0.1); assert(P(s, 2).ongoing[0].counters.flame === 3, 'Epoch Hunter 2+: ' + P(s, 2).ongoing[0].counters.flame); s = ctRaid(5); ctFlipOne(s, CTC.DFIRE); ctPut(s, CTC.EPOCH); ctTurn(s, [], 0.1); assert(P(s, 2).ongoing[0].counters.flame === 2, 'Epoch Hunter schon beim ersten Helden');
+        s = ctRaid(1, { act: 2 }); ctFlipOne(s, CTC.FELB); assert(atkOf(s, P(s, 2).hero) === 5, 'Felblade Assault'); ctAttackAll(s); assert(ctDmgs(s) === '5/5/5', 'Felblade: ' + ctDmgs(s));
+        s = ctRaid(5); btMana(s, 1, 9); P(s, 1).hand = [makeCardInst(33, false, 1), makeCardInst(1198, false, 1)]; const can = () => getLegalActions(s, 1).filter(a => a.type === 'PLAY_CARD').map(a => a.handIdx); assert(can().includes(0), 'Ausgangslage'); { const hd = P(s, 1).hand; P(s, 1).hand = []; ctFlipOne(s, CTC.HOWL); P(s, 1).hand = hd; } assert(!can().includes(0) && can().includes(1), 'Howl of Azgalor: ' + can() + ' ' + s.phase + ' ' + s.activePlayer + ' ' + isIdle(s) + ' ' + P(s, 2).ongoing.length);
+        for (const [v, exp] of [[1, '6/0/0'], [0, '0/3/3']]) { s = ctRaid(5); ctFlipOne(s, CTC.MARK); s.humans = [1]; ctTurnAsk(s, v); assert(ctDmgs(s) === exp, "Mark of Kaz'rogal: " + ctDmgs(s)); }
+    });
+    // Zugbeginn der Caverns mit menschlichem Spieler 1: Prioritätsfenster passen, die Wahl v treffen
+    function ctTurnAsk(s, v) { P(s, 2).deck = []; const R0 = Math.random; Math.random = () => 0; try { s.activePlayer = 4; s.phase = 'end'; s.queue.push({ op: 'turn', step: 'start' }); process(s); for (let i = 0; i < 60 && s.pending; i++) { const d = s.pending; applyAction(s, d.kind === 'priority' ? { type: 'PASS', actorId: 1 } : { type: 'CHOOSE', v: d.k === 'E:ctMark' ? v : d.opts[0].v, actorId: 1 }, false, 1); } } finally { Math.random = R0; } }
+    test(495, 'Caverns of Time: Boss-Allies – Held nicht angreifbar (auch wenn ein Raider den Boss kontrolliert, nicht ohne Kräfte), Karte je Raider nur bei Tod durch Schaden, Absorb, Epoch Hunter, Kaz\'rogal, Meathook (Pflichtangriff ab dem zweiten Helden), Peroth\'arn, Salramm', () => {
+        let s = ctRaid(5, { beaten: 1 }), b = P(s, 2); const at = btAlly(s, 1, 3), an = ctPut(s, CTC.ANETH), can = () => attackTargets(s, at).includes(P(s, 2).hero); assert(!can(), 'Held angreifbar'); changeControl(s, an, 3); assert(!can(), 'Held angreifbar, Boss bei einem Raider'); changeControl(s, an, 2); addTM(an, { k: 'noPowers', turn: s.turn }); assert(can(), 'Boss ohne Kräfte schützt'); an.tm = [];
+        heroDmg(s, 1, b.hero.uid, 2, 'Fire'); btGo(s); assert(b.hero.damage === 2, 'Fähigkeiten treffen den Helden nicht'); b.hero.damage = 5; s.activePlayer = 2; assert(atkOf(s, an) === 2, 'Anetheron Assault'); b.hero.exhausted = true; an.exhausted = false; an.joinedTurn = 0; ctAttackAll(s); assert(P(s, 1).hero.damage === 2 && b.hero.damage === 3, 'Absorb: ' + b.hero.damage);
+        const h0 = [1, 3, 4].map(i => P(s, i).hand.length); an.damage = 10; btGo(s); assert([1, 3, 4].every((i, k) => P(s, i).hand.length === h0[k] + 1), 'Boss-Tod: keine Karte'); const e = ctPut(s, CTC.EPOCH); assert(atkOf(s, b.hero) === 6, 'Epoch Hunter: ' + atkOf(s, b.hero)); destroy(s, e); btGo(s); assert(P(s, 1).hand.length === h0[0] + 1, 'Karte ohne tödlichen Schaden');
+        s = ctRaid(5, { beaten: 1 }); btMana(s, 1, 2); btMana(s, 3, 2); P(s, 3).resources.forEach(r => { r.exhausted = true; }); const kz = ctPut(s, CTC.KAZ); assert(ctDmgs(s) === '0/4/4', "Kaz'rogal: " + ctDmgs(s)); s.raid.marked = 3; s.activePlayer = 2; assert(atkOf(s, kz) === 3, "Kaz'rogal Assault");
+        for (const beaten of [0, 1]) { s = ctRaid(5, { beaten }); const x = btAlly(s, 1, 3), y = btAlly(s, 1, 2); y.exhausted = false; const mh = ctPut(s, CTC.MEAT); assert(x.exhausted && P(s, 3).hero.exhausted && !P(s, 2).hero.exhausted, 'Meathook erschöpft nicht'); x.exhausted = false; x.joinedTurn = 0; s.lastTurnOf[1] = 9; const f = ctPut(s, CTC.FOOT); assert(mustAttack(s, 1).includes(x) === !!beaten && attackTargets(s, x).includes(f) === !beaten && attackTargets(s, x).includes(mh), 'Meathook Pflicht ' + beaten); }
+        s = ctRaid(5); ctPut(s, CTC.PERO); ctPut(s, CTC.PERO); btAlly(s, 1, 4); ctHeroDmg(s, P(s, 1).hero.uid, 2, 'Fire'); ctHeroDmg(s, P(s, 1).allies[0].uid, 1, 'Fire'); heroDmg(s, 1, P(s, 2).hero.uid, 2, 'Fire'); btGo(s); assert(P(s, 1).hero.damage === 4 && P(s, 1).allies[0].damage === 1 && P(s, 2).hero.damage === 2, "Peroth'arn: " + P(s, 1).hero.damage);
+        for (const beaten of [0, 1]) { s = ctRaid(5, { beaten, act: 2 }); btAlly(s, 1, 2).damage = 1; ctPut(s, CTC.SALR); P(s, 2).hero.exhausted = true; ctAttackAll(s); assert(!P(s, 1).allies.length && ctGhouls(s) === beaten, 'Salramm ' + beaten + ': ' + ctGhouls(s)); }
+    });
+    test(496, 'Caverns of Time: Allies – Doomguard Devastator, Fel Stalker, Infinite Suppressor (keine Kräfte, Angriff weiter erlaubt), Time-Twisted Footman und Huntress', () => {
+        let s = ctRaid(5); const pr = put(s, 1, 151), no = btAlly(s, 3, 3); const hasP = P(s, 1).allies.filter(c => hasProtector(s, c)); ctPut(s, CTC.DEVA); assert(!no.exhausted && hasP.every(c => c.exhausted) && P(s, 1).allies.every(c => c.exhausted === hasP.includes(c)), 'Devastator'); addTM(no, { k: 'protector', turn: s.turn }); addTM(P(s, 4).hero, { k: 'protector', turn: s.turn }); ctPut(s, CTC.DEVA); assert(no.exhausted && P(s, 4).hero.exhausted && !P(s, 3).hero.exhausted, 'Devastator: verliehener Protector'); assert(pr, '');
+        for (const n of [0, 1]) { s = ctRaid(5, { act: 2 }); btMana(s, 1, n); ctPut(s, CTC.STALK); P(s, 2).hero.exhausted = true; ctAttackAll(s); assert(P(s, 1).hero.damage === (n ? 3 : 6), 'Fel Stalker ' + n + ': ' + P(s, 1).hero.damage); }
+        s = ctRaid(5); const fe = put(s, 1, 1187) || null; const kw = Object.values(CARDS).find(c => c.type === 'Ally' && c.protector && c.elusive === undefined && !c.isToken && (c.set || 1) === 1), k1 = makeCardInst(kw.id, false, 1); P(s, 1).allies.push(k1); k1.joinedTurn = 0; s.lastTurnOf[1] = 9; assert(hasProtector(s, k1), 'Ausgangslage'); const su = ctPut(s, CTC.SUPP), own = ctPut(s, CTC.ANETH); assert(!hasProtector(s, k1) && !active(s, k1) && active(s, own) && active(s, su), 'Suppressor nimmt keine Kräfte');
+        assert(canAttackNow(s, k1, P(s, 1)), 'Suppressor verhindert den Angriff'); addTM(k1, { k: 'cantAttack', turn: s.turn }); assert(!canAttackNow(s, k1, P(s, 1)), "can't attack gilt nicht mehr"); destroy(s, su); btGo(s); assert(hasProtector(s, k1), 'Kräfte kommen nicht zurück'); assert(fe !== undefined, '');
+        s = ctRaid(5); const a2 = btAlly(s, 1, 2), a3 = btAlly(s, 1, 3), ft = ctPut(s, CTC.FOOT), hu = ctPut(s, CTC.HUNT); const z = (a, t) => { t.damage = 0; dealDamage(s, { src: a.uid, tgt: t.uid, amt: 1, dt: 'Melee', combat: true }); btGo(s); return t.damage; }, odd = c => CARDS[c.id].cost % 2 === 1;
+        for (const a of [a2, a3]) assert(z(a, ft) === (odd(a) ? 0 : 1) && z(a, hu) === (odd(a) ? 1 : 0), 'Footman/Huntress gegen Kosten ' + CARDS[a.id].cost); assert(z(P(s, 1).hero, ft) === 1 && z(P(s, 1).hero, hu) === 1, 'Helden sind keine Allies');
+    });
+    test(497, 'Caverns of Time: Events – eigener Kartentyp (keine Fähigkeit, keine Quest), Call of the Legion, Devourer of Time, Dread Force, Echo of Death, Lord of the Pit, Moonstrike, Queen of Madness, Time Fracture, jeweils auch mit ihrem Helden', () => {
+        for (let n = 30; n <= 39; n++) { const c = CARDS[ctId(n)]; assert(c.type === 'Event' && !isQuestish(c) && !c.resEvent, 'Kartentyp: ' + n); }
+        let s = ctRaid(5); [1, 3].forEach(i => { for (let k = 0; k < 3; k++) P(s, i).hand.push(makeCardInst(105, false, i)); }); ctFlipOne(s, CTC.CALL); assert(P(s, 1).hand.length === 1 && P(s, 3).hand.length === 1 && P(s, 2).graveyard.some(c => c.id === CTC.CALL), 'Call of the Legion'); s = ctRaid(2); P(s, 2).deck = [CTC.FOOT, CTC.FOOT, CTC.FOOT]; ctFlipOne(s, CTC.CALL); assert(P(s, 2).allies.length === 2, 'Call mit Archimonde: ' + P(s, 2).allies.length);
+        for (const n of [5, 1]) { s = ctRaid(n); const p = P(s, 1); btAlly(s, 1); btAlly(s, 1); p.hero.armors.push(makeCardInst(308, false, 1)); p.hero.weapons.push(makeCardInst(312, false, 1)); const og = makeCardInst(34, false, 1); p.ongoing.push(og); ctFlipOne(s, CTC.DEVOUR); assert(p.hand.length === (n === 1 ? 5 : 3) && !p.ongoing.length && p.allies.length === (n === 1 ? 0 : 1), 'Devourer of Time ' + n + ': ' + p.hand.length); }
+        s = ctRaid(5, { act: 2 }); const al = btAlly(s, 3); P(s, 2).hero.damage = 1; ctFlipOne(s, CTC.DREAD); assert(al.exhausted && [1, 3, 4].every(i => P(s, i).hero.exhausted) && atkOf(s, P(s, 2).hero) === 6, 'Dread Force: ' + atkOf(s, P(s, 2).hero)); ctAttackAll(s); assert(P(s, 1).hero.damage === 16, "Dread Force: doppelte ATK mit Assault 5: " + P(s, 1).hero.damage); s = ctRaid(1, { act: 2 }); ctFlipOne(s, CTC.DREAD); assert(atkOf(s, P(s, 2).hero) === 3, 'Dread Force verdoppelt Aeonus');
+        s = ctRaid(5); ctFlipOne(s, CTC.ECHO); assert(ctGhouls(s) === 2, 'Echo of Death'); s = ctRaid(3); ctFlipOne(s, CTC.ECHO); assert(ctGhouls(s) === 4, 'Echo mit Sylvanas');
+        for (const [n, exp, dg] of [[1, 6, 0], [6, 16, 2]]) { s = ctRaid(n, { act: 2 }); ctFlipOne(s, CTC.LORD); ctAttackAll(s); assert(P(s, 1).hero.damage === exp && P(s, 2).allies.filter(a => a.id === CTC.DGUARD).length === dg, 'Lord of the Pit ' + n + ': ' + P(s, 1).hero.damage + ', ' + P(s, 2).allies.length); }
+        for (const [n, sum] of [[5, 10], [4, 30]]) { s = ctRaid(n); P(s, 2).deck = [CTC.FOOT]; ctFlipOne(s, CTC.MOON); assert([1, 3, 4].reduce((x, i) => x + P(s, i).hero.damage, 0) === sum && !s.gameOver, 'Moonstrike ' + n + ': ' + ctDmgs(s)); }
+        s = ctRaid(5, { beaten: 2 }); P(s, 2).deck = [CTC.FOOT, CTC.FOOT, CTC.FOOT]; ctFlipOne(s, CTC.QUEEN); assert(P(s, 2).allies.length === 2, 'Queen of Madness: ' + P(s, 2).allies.length); s = ctRaid(8); ctFlipOne(s, CTC.QUEEN); assert(P(s, 2).hero.counters.guard === 10, 'Queen mit Azshara');
+        s = ctRaid(7); addCounter(s, P(s, 2).hero, 'time', 3); const sw = btAlly(s, 1, 4), a0 = atkOf(s, sw), h0 = hpOf(s, sw), my = ctPut(s, CTC.FELG); ctFlipOne(s, CTC.TIME); assert(atkOf(s, sw) === h0 && hpOf(s, sw) === a0 && atkOf(s, my) === 7 && P(s, 2).hero.counters.time === 6, 'Time Fracture: ' + [atkOf(s, sw), hpOf(s, sw), P(s, 2).hero.counters.time]); advanceTurn(s, true); btGo(s); assert(atkOf(s, sw) === a0, 'Time Fracture endet nicht');
+    });
+    test(498, 'Caverns of Time: Raid Warnings – bleiben als Event im Spiel, wirken zu Beginn des nächsten Caverns-Zuges und verlassen dann das Spiel; jeder Raider kann sie mit zwei bereiten Allies einer Horde- oder Allianz-Rasse zerstören, auch mit Allies der Mitspieler', () => {
+        const hum = Object.values(CARDS).filter(c => c.type === 'Ally' && !c.isToken && c.allyTypes && c.allyTypes.includes('Human') && !c.text).slice(0, 1)[0] || Object.values(CARDS).find(c => c.type === 'Ally' && !c.isToken && (c.allyTypes || []).includes('Human'));
+        const own = (s, pid, id) => { const c = makeCardInst(id, false, pid); P(s, pid).allies.push(c); c.joinedTurn = 0; return c; };
+        let s = ctRaid(5); ctFlipOne(s, CTC.ANNI); const w = P(s, 2).strand[0]; assert(w && w.id === CTC.ANNI && !P(s, 2).ongoing.length && !targetCands(s, 1, { ability: true }).includes(w.uid), 'Raid Warning nicht im Spiel oder eine Fähigkeit');
+        const can = i => !canUsePower(s, i, w, FX[CTC.ANNI].powers[0]); own(s, 1, hum.id); assert(!can(1), 'mit einem Ally nutzbar'); const mate = own(s, 3, hum.id); assert(can(1), 'Ally des Mitspielers zählt nicht'); mate.exhausted = true; assert(!can(1), 'erschöpfter Ally zählt'); mate.exhausted = false; own(s, 4, CTC.GHOUL);
+        assert(applyAction(s, { type: 'ACTIVATE', srcUid: w.uid, key: 'warn', actorId: 1 }, true, 1), 'Kraft abgelehnt'); btGo(s); assert(!P(s, 2).strand.length && P(s, 2).graveyard.some(c => c.id === CTC.ANNI) && mate.exhausted && P(s, 1).allies[0].exhausted && !P(s, 4).allies[0].exhausted, 'Warnung nicht zerstört');
+        s = ctRaid(5); [1, 3, 4].forEach(i => { btAlly(s, i); P(s, i).hero.armors.push(makeCardInst(308, false, i)); }); ctFlipOne(s, CTC.ANNI); assert([1, 3, 4].every(i => P(s, i).allies.length === 1), 'wirkt zu früh'); ctTurn(s, [CTC.FOOT, CTC.FOOT], 0.1); assert([1, 3, 4].filter(i => !P(s, i).allies.length && !P(s, i).hero.armors.length).length === 1 && [1, 3, 4].filter(i => P(s, i).allies.length === 1 && P(s, i).hero.armors.length === 1).length === 2 && !P(s, 2).strand.length && P(s, 2).removed.some(c => c.id === CTC.ANNI), 'Annihilation');
+        s = ctRaid(5); ctFlipOne(s, CTC.DARK); ctTurn(s, [CTC.FOOT, CTC.FOOT, CTC.FOOT, CTC.FOOT, CTC.FOOT]); assert(P(s, 2).allies.length === 4 && !P(s, 2).strand.length && P(s, 2).removed.some(c => c.id === CTC.DARK), 'Dark Summoning: ' + P(s, 2).allies.length);
+        // Unterbrochen: kommt nicht ins Spiel. Online: der Stapel ist für Mitspieler verdeckt
+        s = ctRaid(5); const c = makeCardInst(CTC.ANNI, false, 2); s.chain = [{ kind: 'card', id: 'x1', pl: 2, card: c, interrupted: true, targets: null, extra: {} }]; resolveTop(s); btGo(s); assert(!(P(s, 2).strand || []).length && P(s, 2).graveyard.includes(c), 'unterbrochene Warnung liegt im Spiel');
+        if (typeof netViewFor === 'function') { const v = netViewFor(s, 3); assert(v.raid.ctPile.length === s.raid.ctPile.length && v.raid.ctPile.every(x => x === 0), 'Stapel sichtbar'); v.real = false; v.p2.hero.damage = 99; process(v); assert(!v.gameOver && v.p2.hero.raidGone, 'Mitspieler-Sicht ohne nächsten Helden'); }
+    });
+    test(501, 'Raid: Ausscheiden (CR 102.2, 401.3b) – Anhänge an seinen Allies unter fremder Kontrolle gehen mit, übernommene fremde Allies fallen zurück; Caverns haben nie Handkarten; Icecrown bis fünf Raider, Standard drei', () => {
+        let s = iceRaid(); const al = icPut(s, 3, 1198), o = makeCardInst(IC.RAGING, false, 2), st = icPut(s, 4, 1198); changeControl(s, al, 2); o.attachedTo = al.uid; P(s, 2).ongoing.push(o); changeControl(s, st, 3);
+        eliminate(s, 3); btGo(s);
+        assert(!allPl(s).some(p => p.allies.includes(al)) && !P(s, 2).ongoing.includes(o) && P(s, 3).removed.includes(al), 'Ally des Ausgeschiedenen oder sein Anhang bleibt im Spiel');
+        assert(P(s, 4).allies.includes(st), 'übernommener Ally kehrt nicht zu seinem Besitzer zurück');
+        s = ctRaid(3); const b = P(s, 2), d = b.deck.length; b.hand.push(makeCardInst(CTC.MAL + 10, false, 2)); btGo(s); stateBased(s); assert(!b.hand.length && b.deck.length === d + 1, 'Caverns behalten eine Handkarte');
+        assert(RAIDS.ice.maxRaiders === 5 && RAIDS.ice.recRaiders === 3, 'Icecrown: Raiderzahl');
+    });
+    test(502, 'Mehrspieler: Wer ausscheidet, gibt übernommene Fähigkeiten, Ausrüstung und Ressourcen zurück (CR 401.3b); was fremd unter seiner Kontrolle ins Spiel kam, geht mit ihm. Caverns: Pflichtangriff ohne erlaubten MARKED-Helden', () => {
+        let s = iceRaid(); const L2 = P(s, 2), q3 = P(s, 3);
+        const w = makeCardInst(IC.WINTER, false, 2), pain = makeCardInst(IC.PAIN, false, 2), f = makeCardInst(IC.FROST, false, 2), h = makeCardInst(IC.HELM, false, 2); w.counters = { frozen: 4 };
+        L2.ongoing.push(w); takeAbility(s, w, 3); pain.ctl0 = 3; q3.ongoing.push(pain); q3.hero.weapons.push(f); q3.hero.armors.push(h);
+        const r = { card: makeCardInst(IC.KING, false, 2), faceUp: false, exhausted: false, plunderFrom: 2 }; q3.resources.push(r);
+        eliminate(s, 3); btGo(s);
+        assert(L2.ongoing.includes(w) && !allPl(s).some(p => p.ongoing.includes(pain)), 'übernommene Fähigkeit: ' + L2.ongoing.map(o => o.name));
+        assert(L2.hero.weapons.includes(f) && L2.hero.armors.includes(h) && L2.resources.includes(r) && !r.plunderFrom, 'Ausrüstung oder Ressource kehrt nicht zurück');
+        s = ctRaid(3); const b = P(s, 2), m = dgMarkedP(s), foe = s.pids.map(i => P(s, i)).find(p => p !== b && p !== m), vorn = icPut(s, foe.id, Object.values(CARDS).find(c => c.name === 'Vorn, Hand of Baine').id), g = icPut(s, 2, COT.BASE + 18);
+        s.activePlayer = 2; s.phase = 'main'; s.queue = []; s.win = null; b.hero.exhausted = true; g.exhausted = false; g.joinedTurn = 0;
+        const a = dgNextAttack(s); assert(a && a.attackerUid === g.uid && a.defenderUid === vorn.uid, 'Pflichtangriff auf Vorn fehlt: ' + (a && a.desc));
+    });
+    test(499, 'Allies ohne Kräfte ("loses and can\'t have powers") dürfen weiter angreifen, schützen aber nicht mehr; "can\'t attack" aus dem Text oder von außen gilt weiter; Guardian Steelhorn verliert sein eigenes Verbot, Mounts greifen nie an', () => {
+        const mk = (id = 1198) => { const s = fresh(); const a = put(s, 1, id); a.joinedTurn = 0; s.activePlayer = 1; return [s, a, () => canAttackNow(s, a, P(s, 1))]; }, on = (s, id, pid, host) => { const o = makeCardInst(id, false, pid); if (host) o.attachedTo = host; P(s, pid).ongoing.push(o); return o; };
+        let [s, a, can] = mk(); assert(can(), 'Ausgangslage'); addTM(a, { k: 'noPowers', turn: s.turn }); assert(!active(s, a) && can(), 'Hexamorph/Arcane Torrent sperrt den Angriff'); addTM(a, { k: 'cantAttack', turn: s.turn }); assert(!can(), 'Antheol: cantAttack gilt nicht');
+        [s, a, can] = mk(); P(s, 2).hero.armors.push(makeCardInst(7209, false, 2)); assert(!active(s, a) && can(), "Gladiator's Regalia sperrt den Angriff"); on(s, 7040, 2, a.uid); assert(can(), 'Spell Suppression sperrt den Angriff');
+        for (const id of [58, 11057, 2029, 6052]) { [s, a, can] = mk(); if (id === 6052) addTM(a, { k: 'noPowers' }); on(s, id, 2, a.uid); assert(!can(), CARDS[id].name + ': Ally greift an'); }
+        // Verbot von außen auf einem Ally ohne Kräfte
+        [s, a, can] = mk(); const fz = on(s, 14025, 2, a.uid); assert(!can(), 'Ausgangslage Chains of Ice'); addTM(a, { k: 'noPowers', turn: s.turn }); assert(!can(), 'Chains of Ice gilt ohne Kräfte nicht mehr'); P(s, 2).ongoing.splice(P(s, 2).ongoing.indexOf(fz), 1); assert(can(), 'Verbot bleibt');
+        [s, a, can] = mk(240); assert(!can(), 'Steelhorn greift an'); addTM(a, { k: 'noPowers', turn: s.turn }); assert(can() && !hasProtector(s, a), 'Steelhorn ohne Kräfte'); const mount = Object.values(CARDS).find(c => c.type === 'Ally' && isMount(c)).id; [s, a, can] = mk(mount); assert(!can(), 'Mount greift an'); addTM(a, { k: 'noPowers', turn: s.turn }); assert(!can(), 'Mount ohne Kräfte greift an');
+        // Prince Valanar (Icecrown Citadel)
+        s = iceRaid(); a = btAlly(s, 1); a.joinedTurn = 0; s.lastTurnOf[1] = 9; icPut(s, 2, IC.VAL); assert(!active(s, a) && canAttackNow(s, a, P(s, 1)), 'Prince Valanar sperrt den Angriff');
+    });
+    // Magtheridon's Lair: Raid mit n Raidern (Fraktion egal), nach raidBegin (Raider 1 am Zug)
+    const magRaid = (n = 2) => {
+        const ds = ['alliance_hunter', 'horde_warrior', 'alliance_priest'].map(deck).slice(0, n);
+        const s = newRaidState('mag', ds); s.real = false; raidBegin(s); autoResolve(s); return s;
+    };
+    test(540, "Magtheridon's Lair: Aufbau (R400.2: Chained + 5 Channeler), Chained unangreifbar/ohne Schaden, Channeler werden entfernt statt zerstört (R402.1a), letzter Channeler entfesselt (Blood, 5 Cubes, Lair Cooldown), Boss-Zug legt Blood als Ressource, Cubes und Blast Nova (R402.3/R402.4), Fraktion egal", () => {
+        const mix = [deck('alliance_hunter').hero, deck('horde_warrior').hero];
+        assert(raidMixNote(mix, RAIDS.mag) && raidMixNote(mix, RAIDS.onyxia) && !raidMixNote([mix[0], deck('alliance_mage').hero], RAIDS.mag), 'Hinweis bei gemischten Fraktionen (R100.1) falsch');
+        const s = magRaid(2), B = s.raid.boss, b = P(s, B), r = P(s, 1);
+        assert(b.hero.id === 18201 && b.allies.filter(a => MAG_CHANNELERS.includes(a.id)).length === 5 && s.activePlayer !== B, 'Aufbau falsch');
+        assert(untargetableBy(s, b.hero, 1) && CANT_ATTACK.some(f => f(s, b.hero)), 'Chained Magtheridon Ziel oder kann angreifen');
+        dealDamage(s, { src: r.hero.uid, tgt: b.hero.uid, amt: 5, dt: 'Fire', ability: true }); process(s); autoResolve(s);
+        assert(!b.hero.damage, 'Chained Magtheridon nimmt Schaden');
+        const ch = b.allies.find(a => a.id === 18237); destroy(s, ch); process(s); autoResolve(s);
+        assert(b.removed.some(c => c.uid === ch.uid) && !b.graveyard.some(c => c.uid === ch.uid) && s.raid.wlLeft[B] === 1, 'Channeler nicht entfernt / Warlock nicht gezählt');
+        const ch2 = b.allies.find(a => a.id === 18238);
+        assert(atkOf(s, ch2, { attacking: true }) === 2, 'Channeler-ATK beim Angriff nicht 1 + Warlocks: ' + atkOf(s, ch2, { attacking: true }));
+        [...b.allies].filter(a => MAG_CHANNELERS.includes(a.id)).forEach(a => destroy(s, a)); process(s); autoResolve(s);
+        assert(b.hero.id === 18202 && s.raid.blood === 1 && s.raid.cubes.length === 5 && s.raid.lair === 'cooldown' && !b.hero.damage, 'Entfesseln falsch: ' + b.hero.name);
+        // Cube anhängen (Kraft jedes Raider-Charakters), Bereitmachen löst ihn
+        s.activePlayer = 1; const pw = getPower(s, r.hero, 'magCube');
+        assert(pw && !canUsePower(s, 1, r.hero, pw), 'Cube-Kraft fehlt');
+        startPower(s, r, { srcUid: r.hero.uid, key: 'magCube' }); process(s); autoResolve(s);
+        assert(r.hero.exhausted && s.raid.cubes.includes(r.hero.uid), 'Cube nicht angehängt');
+        // Nova mit freien Cubes: 10 Feuerschaden an jedem Raider-Charakter, Flip auf Cooldown: 2 Schaden auf Cube-Träger
+        s.raid.lair = 'nova'; const r2 = P(s, s.pids.find(i => i !== B && i !== 1)), d2 = r2.hero.damage || 0;
+        q(s, { op: 'call', k: 'E:magNova', a: {} }); process(s); autoResolve(s);
+        assert(r2.hero.damage === d2 + 10, 'Blast Nova trifft nicht: ' + r2.hero.damage);
+        const d1 = r.hero.damage; q(s, { op: 'call', k: 'E:magLairFlip', a: {} }); process(s); autoResolve(s);
+        assert(s.raid.lair === 'cooldown' && r.hero.damage === d1 + 2 && s.raid.cubes.every(u => !u), 'Cooldown-Flip falsch');
+        // Boss-Zug: Blood als Ressource + ein Blood ins Spiel, zwei Karten ziehen
+        const res0 = b.resources.length, bl0 = s.raid.blood;
+        TURN_START_RULE.forEach(f => f(s, b)); process(s); autoResolve(s);
+        assert(b.resources.length === res0 + 1 && b.resources[b.resources.length - 1].card.id === 18241 && s.raid.blood === bl0 + 1, 'Ready-Step: Blood fehlt');
+        assert(DRAW_STEP_N.reduce((n, f) => f(s, b, n), 1) === 2, 'Unleashed zieht nicht 2');
+        assert(atkOf(s, b.hero, { attacking: true }) === atkOf(s, b.hero) + s.raid.blood, 'ATK je Blood beim Angriff fehlt');
+    });
+    test(541, "Magtheridon's Lair: Chained wird mit der fünften Ressource entfesselt (R402.1), zehntes Blood dreht Unleashed um (+2 ATK je Blood)", () => {
+        const s = magRaid(2), B = s.raid.boss, b = P(s, B);
+        for (let i = 0; i < 5; i++) { TURN_START_RULE.forEach(f => f(s, b)); process(s); autoResolve(s); }
+        assert(b.hero.id === 18202 && s.raid.resPlaced === 5 && b.allies.filter(a => MAG_CHANNELERS.includes(a.id)).length === 5, 'Fünfte Ressource entfesselt nicht');
+        const a0 = atkOf(s, b.hero);
+        magGainBlood(s, 10 - s.raid.blood); process(s); autoResolve(s);
+        assert(b.hero.flipped && atkOf(s, b.hero, { attacking: true }) === a0 + 20, 'Zehntes Blood: kein Flip/+2 je Blood: ' + atkOf(s, b.hero, { attacking: true }));
+    });
+    test(542, "Magtheridon's Lair, KI der Raider: Nova mit freien Cubes → zuerst Cube anhängen (lieber Ally ohne Nutzen als Held, sonst Held); kann Magtheridon in diesem Zug besiegt werden, kein Cube", () => {
+        const s = magRaid(2), B = s.raid.boss, b = P(s, B), r = P(s, 1);
+        [...b.allies].forEach(a => destroy(s, a)); process(s); autoResolve(s);
+        s.raid.lair = 'nova'; s.activePlayer = 1; s.phase = 'main'; r.allies = []; r.hand = [];
+        let d = aiScripted(s, 1);
+        assert(d && d.action.key === 'magCube' && d.action.srcUid === r.hero.uid, 'Nur der Held: Held hängt Cube nicht an');
+        const vid = Object.values(CARDS).find(c => c.type === 'Ally' && (c.set || 1) === 1 && !c.unique && !(FX[c.id] || {}).powers && !(FX[c.id] || {}).on && c.atk === 0 && c.hp >= 1);
+        const al = put(s, 1, vid.id, { joinedTurn: 0 });
+        d = aiScripted(s, 1);
+        assert(d && d.action.key === 'magCube' && d.action.srcUid === al.uid, 'Ally ohne Nutzen hält den Cube nicht: ' + (d && nameOf(s, d.action.srcUid)));
+        // Magtheridon mit 1 Leben übrig: der Angriff geht vor
+        const att = put(s, 1, Object.values(CARDS).find(c => c.type === 'Ally' && (c.set || 1) === 1 && !c.unique && c.atk >= 2 && !(FX[c.id] || {}).on && !c.protector).id, { joinedTurn: 0 });
+        att.joinedTurn = 0; b.hero.damage = hpOf(s, b.hero) - 1;
+        assert(aiScripted(s, 1) === undefined, 'Lethal möglich, trotzdem Cube');
+    });
+    test(543, "Raid Rules R101.3b: The Cruel Hand of Timmy zerstört keine Boss-Ressource; Brain Hacker lässt den Boss Rampant Destruction abwerfen → zurück auf die Hand (gegnerische Wirkung)", () => {
+        const s = magRaid(2), B = s.raid.boss, b = P(s, B), r = P(s, 1);
+        for (let i = 0; i < 3; i++) b.resources.push({ card: makeCardInst(MAG.BLOOD, false, B), faceUp: false, exhausted: false });
+        s.activePlayer = 1; s.resolvingPl = null; const r0 = b.resources.length;
+        trig(s, { k: 'destroyOwnResource', a: { pid: B, by: 1 } }); process(s); autoResolve(s);
+        assert(b.resources.length === r0, 'Timmy: Boss-Ressource zerstört');
+        const rr = r.resources.length; r.resources.push({ card: makeCardInst(MAG.BLOOD, false, 1), faceUp: false, exhausted: false });
+        trig(s, { k: 'destroyOwnResource', a: { pid: 1, by: B } }); process(s); autoResolve(s);
+        assert(r.resources.length === rr, 'Timmy gegen Raider: Raider-Ressource nicht zerstört (kein Schutz)');
+        b.hand = [makeCardInst(18220, false, B)]; s.resolvingPl = null;
+        trig(s, { k: 'discard', a: { pid: B, n: 1, by: 1 } }); process(s); autoResolve(s);
+        assert(b.hand.some(c => c.id === 18220), 'Rampant Destruction nicht zurück auf der Hand');
+        b.hand = [makeCardInst(18220, false, B)];
+        q(s, { op: 'call', k: 'E:discard', a: { pid: B, n: 1, src: 'Handlimit' } }); process(s); autoResolve(s);
+        assert(!b.hand.length && b.graveyard.some(c => c.id === 18220), 'Rampant Destruction kommt nach eigenem Abwurf zurück');
+    });
+    test(544, "Toss About: je ungeradem Wurf sofort 1 Nahkampfschaden am Helden dieses Spielers, dann neuer Wurf; ein gefallener Raider würfelt nicht mehr; Ende, wenn alle gerade würfeln", () => {
+        const s = magRaid(2), B = s.raid.boss, rs = foePids(s, B), r1 = P(s, rs[0]), r2 = P(s, rs[1]);
+        assert(rs.length === 2, 'Zwei Raider erwartet: ' + rs);
+        s.real = false; const rnd = Math.random;
+        // Würfe: Wurf 1 ungerade/ungerade, Wurf 2 ungerade/gerade (Raider 1 fällt), Wurf 3 nur noch Raider 2: gerade → Ende
+        const seq = [0.0, 0.0, 0.0, 0.2, 0.2, 0.0, 0.0]; let k = 0;
+        Math.random = () => seq[k++] !== undefined ? seq[k - 1] : 0.2;
+        const roll0 = EK.magTossRoll, rolled = [];
+        EK.magTossRoll = (st, a) => { if (!st.gameOver) rolled.push(foePids(st, a.pl).length); return roll0(st, a); };
+        try {
+            r1.hero.damage = hpOf(s, r1.hero) - 2; r2.hero.damage = 0;
+            q(s, { op: 'call', k: 'E:magTossRoll', a: { pl: B, round: 1 } }); process(s); autoResolve(s);
+        } finally { Math.random = rnd; EK.magTossRoll = roll0; }
+        assert(r1.out, 'Raider 1 mit tödlichem Schaden nicht ausgeschieden');
+        assert(r2.hero.damage === 1, 'Raider 2: falscher Schaden ' + r2.hero.damage);
+        assert(rolled.join() === '2,2,1', 'Würfe (Anzahl würfelnder Raider je Wurf) falsch: ' + rolled.join());
+    });
+    test(545, "Fiery Pits, KI der Raider: erst Helden mit dem meisten Restleben (jeder behält mind. 11), dann Allies, Rest auf die Helden", () => {
+        const run = (rooms, allyHp) => {
+            const s = magRaid(2), B = s.raid.boss, rs = foePids(s, B), hs = rs.map(i => P(s, i).hero);
+            rs.forEach(i => { P(s, i).allies = []; });
+            hs.forEach((h, j) => { h.damage = hpOf(s, h) - rooms[j]; });
+            const vid = Object.values(CARDS).find(c => c.type === 'Ally' && (c.set || 1) === 1 && !c.unique && !(FX[c.id] || {}).on && c.hp === allyHp);
+            const al = put(s, rs[0], vid.id);
+            q(s, { op: 'call', k: 'E:magPits', a: { left: 15, done: [] } }); process(s); autoResolve(s);
+            const l = locate(s, al.uid);
+            return { h: hs.map(h => hpOf(s, h) - h.damage), ally: l && isInPlayZone(l.zone) && (al.damage || 0) };
+        };
+        let r = run([20, 18], 3);
+        assert(r.h.join() === '11,12' && r.ally === 0, 'Helden mit viel Leben: ' + JSON.stringify(r));
+        r = run([12, 12], 3);
+        assert(r.ally === false && r.h[0] + r.h[1] === 12 && Math.abs(r.h[0] - r.h[1]) <= 1, 'Wenig Leben: Ally zuerst, Rest gleichmäßig: ' + JSON.stringify(r));
+    });
+    // R101.3b/c (gefunden mit bin/magcheck.js --deckschutz): gegnerische Wirkungen lassen Deck, Friedhof und Ressourcen des Bosses in Ruhe, eigene Karten nicht
+    test(546, 'Raid Rules R101.3b/c: gegnerische Wirkungen nehmen keine Karten aus Raid-Deck und -Friedhof und ändern die Ressourcenreihe des Bosses nicht (Dark Embrace, Will of Cenarius, Father Winter\'s Helper, Chaos Bolt, Reoccupation, Utopia); im Duell wirken sie normal', () => {
+        const run = (s, pid, f) => { s.resolvingPl = pid; f(); process(s); autoResolve(s); s.resolvingPl = null; };
+        const s = magRaid(2), B = s.raid.boss, b = P(s, B), r = P(s, 1); for (let i = 0; i < 3; i++) b.graveyard.push(makeCardInst(18204 + i, false, B));
+        const snap = () => [b.deck.slice().sort().join(), b.graveyard.length, b.resources.length].join('|'), v = snap(), d1 = r.deck.length, dmg = () => b.hero.damage || 0;
+        run(s, 1, () => FX[19063].resolve(s, { pl: 1 })); assert(snap() === v && r.deck.length === d1 - 5, 'Dark Embrace');
+        run(s, 1, () => FX[26007].resolve(s, { pl: 1 })); assert(snap() === v && r.deck.length === d1 - 6, 'Will of Cenarius');
+        run(s, 1, () => FX[32305].k.go(s, { pid: 1 })); assert(snap() === v && r.deck.length === d1 - 7, "Father Winter's Helper");
+        [...b.allies].forEach(a => destroy(s, a)); process(s); autoResolve(s); b.deck.push(18211); const v2 = snap(), h0 = dmg();
+        run(s, 1, () => FX[20086].resolve(s, { pl: 1, mode: B })); assert(snap() === v2 && dmg() === h0 + 3, 'Chaos Bolt: Schaden nach Kosten, Karte bleibt im Deck: ' + (dmg() - h0));
+        run(s, 1, () => FX[21256].reward(s, 1)); assert(snap() === v2, 'Reoccupation');
+        const o = makeCardInst(18227, false, B); b.ongoing.push(o); run(s, 1, () => FX[8025].resolve(s, { pl: 1 })); assert(snap() === v2, 'Utopia');
+        run(s, B, () => millN(s, B, 2)); assert(b.graveyard.length === 5, 'Eigene Wirkung des Bosses gesperrt');
+        for (let i = 0; i < 3; i++) b.graveyard.push(makeCardInst(18204, false, B)); r.graveyard = []; assert(!anubGy34(s, { uid: 'x' }, 1).length && anubGy34(s, { uid: 'x' }, B).length === 1, "Anub'arak zahlt mit dem Friedhof des Bosses");
+        s.raid.wlLeft = { [B]: 3 }; const sw = pidSwap(s, 1, B); assert(sw.raid.wlLeft[1] === 3 && !sw.raid.wlLeft[B], 'Platztausch: Warlock-Zähler der Channeler nicht mitgetauscht');
+        const t = fresh(), n = P(t, 2).deck.length; run(t, 1, () => FX[19063].resolve(t, { pl: 1 })); assert(P(t, 2).deck.length === n - 5, 'Duell: Dark Embrace wirkt nicht');
+    });
+    test(547, "Magtheridon's Lair, KI des Bosses: spielt Violent Reflex, Terrifying Presence und Redouble Effort (und nutzt ihn nach dem Angriff), Blast Nova nur bei Nova", () => {
+        const mk = (id, lair = 'cooldown') => { const s = magRaid(2), B = s.raid.boss, b = P(s, B); [...b.allies].forEach(a => destroy(s, a)); process(s); autoResolve(s); magGainBlood(s, 4); process(s); autoResolve(s);
+            b.hand = []; b.resources = []; for (let i = 0; i < 4; i++) b.resources.push({ card: makeCardInst(MAG.BLOOD, false, B), faceUp: false, exhausted: false });
+            s.pids.filter(i => i !== B).forEach(i => { for (let k = 0; k < 2; k++) put(s, i, 262, { joinedTurn: 0 }); });
+            b.hand.push(makeCardInst(id, false, B)); s.activePlayer = B; s.phase = 'main'; s.raid.lair = lair; b.hero.exhausted = false; const did = [];
+            for (let n = 0; n < 12 && !s.gameOver; n++) { const a = (fastAiAction(s, B) || {}).action; if (!a || a.type === 'END_TURN' || a.type === 'PASS' || !applyAction(s, a, true, B)) break; autoResolve(s); did.push(a.type === 'ACTIVATE' ? a.key : a.type); } return did; };
+        for (const id of [18230, 18227, 18221]) assert(mk(id).includes('PLAY_CARD'), CARDS[id].name + ' bleibt auf der Hand');
+        const re = mk(18221); assert(re.indexOf('re') > re.indexOf('ATTACK') && re.indexOf('ATTACK') >= 0, 'Redouble Effort nicht nach dem Angriff genutzt: ' + re.join());
+        assert(mk(18205, 'nova').includes('PLAY_CARD') && !mk(18205).includes('PLAY_CARD'), 'Blast Nova im falschen Moment');
+    });
+    test(548, 'Nerubian Conqueror (12194): nur Karten, die neu in den gegnerischen Friedhof kämen, werden entfernt – was beim Ausspielen schon dort lag, bleibt', () => {
+        const s = fresh(), p = P(s, 2); p.graveyard = [makeCardInst(33, false, 2), makeCardInst(214, false, 2)]; res(s, 1, 6);
+        const w = makeCardInst(12194, false, 1); equipIntoPlay(s, w, 1); process(s); autoResolve(s);
+        assert(p.graveyard.length === 2, 'Alter Friedhof entfernt: ' + p.graveyard.length);
+        const a = put(s, 2, 214); destroy(s, a); process(s); autoResolve(s); millN(s, 2, 1); process(s); autoResolve(s); s.activePlayer = 1; EK.discardDo(s, {}, (p.hand.push(makeCardInst(33, false, 2)), p.hand[p.hand.length - 1].uid)); process(s); autoResolve(s);
+        assert(p.graveyard.length === 2 && p.removed.length >= 3, 'Neue Karten im Friedhof: ' + p.graveyard.length + ' / entfernt ' + p.removed.length);
     });
     // Molten Core: Raid mit n Raidern, nach raidBegin (Raider 1 am Zug)
     const mcRaid = (n = 2) => {

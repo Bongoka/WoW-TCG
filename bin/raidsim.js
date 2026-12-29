@@ -18,11 +18,12 @@ for (const f of FILES) vm.runInThisContext(fs.readFileSync(path.join(ROOT, 'js',
 
 let CUR = null; const _err = console.error;
 console.error = (...a) => { _err(...a); if (CUR && String(a[0]).includes('Engine-Schleife')) { const s = CUR; _err('  Zustand: Zug', s.turn, 'aktiv', s.activePlayer, 'Phase', s.phase, 'win', JSON.stringify(s.win && { prio: s.win.prio, passes: s.win.passes, reason: s.win.reason }), 'out', s.pids.filter(i => getPlayer(s, i).out).join(), 'Kette', (s.chain || []).map(x => x.kind + ':' + (x.card ? x.card.name : x.srcName)).join('|'), 'pending', s.pending && s.pending.kind); } };
-const raidId = arg('--raid', 'onyxia'), N = +arg('--n', 5), NR = +arg('--raiders', 4);
+const raidId = arg('--raid', 'onyxia'), N = +arg('--n', 5), NR = +arg('--raiders', Math.min(4, RAIDS[raidId].maxRaiders));
 const heroes = Object.values(CARDS).filter(c => c.type === 'Hero' && (c.set || 1) === 1 && !CARD_ISSUES[c.id]);
 const MAXMS = +arg('--maxms', 120000);   // Zeitgrenze je Raid (ms), danach "offen"
 const SEED = arg('--seed'), KI = arg('--ki', 'fast'), BOSSOLD = arg('--bossold'), JSONOUT = arg('--json'), rows = [];
 if (arg('--budget')) AI_BUDGET.normal = +arg('--budget');
+const DP = /^(alle|listen)$/.test(arg('--decks', '')) ? require('./raiddecks.js')() : null;   // --decks alle|listen: alle Decks des Projekts (raiddecks.js)
 const DECKS_OWN = (() => { try { const d = JSON.parse(fs.readFileSync(path.join(__dirname, 'decks-sync.json'), 'utf8')); return (Array.isArray(d) ? d : (d.decks || Object.values(d))).filter(e => e && e.cards && e.cards.length >= 60 && CARDS[e.hero]); } catch (e) { return []; } })();
 let wins = { raid: 0, boss: 0, none: 0 }, crashes = 0, totalTurns = 0, stages = [0, 0, 0, 0];
 for (let g = 0; g < N; g++) {
@@ -31,7 +32,8 @@ for (let g = 0; g < N; g++) {
     const pool = heroes.filter(h => h.faction === fac).sort(() => Math.random() - 0.5).slice(0, NR);
     // --decks eigene: Decks aus bin/decks-sync.json (Fraktion passend, 60+ Karten) statt zufälliger legaler Decks
     const own = DECKS_OWN.filter(d => CARDS[d.hero].faction === fac).sort(() => Math.random() - 0.5).slice(0, NR);
-    const raiders = arg('--decks') === 'eigene' && own.length >= NR ? own.map(d => ({ hero: d.hero, cards: d.cards.slice() })) : pool.map(h => randomLegalDeck(h.id));
+    const box = RAIDS[raidId].boxDecks;   // Raider-Decks aus der Raid-Box (Icecrown Citadel), außer --decks zufall|eigene
+    const raiders = DP ? Array.from({ length: NR }, () => DP.pick(arg('--decks'))) : box && !arg('--decks') ? box.slice(0, NR).map(d => ({ hero: d.hero, cards: d.cards.slice() })) : arg('--decks') === 'eigene' && own.length >= NR ? own.map(d => ({ hero: d.hero, cards: d.cards.slice() })) : pool.map(h => randomLegalDeck(h.id));
     let s;
     try {
         s = newRaidState(raidId, raiders); CUR = s;

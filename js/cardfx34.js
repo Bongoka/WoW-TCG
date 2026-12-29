@@ -213,10 +213,12 @@ FX[33104] = { powers: [{ key: 'joru', label: tr('Karte abwerfen: Joru verlässt 
 onEvt('endOfTurn', (s) => { for (const m of pes(s, null, 'joru34')) { s.pe.splice(s.pe.indexOf(m), 1); pushTrig(s, m.pid, 33104, [{ op: 'trig', id: 33104, k: 'back', a: { pid: m.pid, uid: m.uid } }]); } });
 FX[33104].k = { back: (s, a) => { const l = locate(s, a.uid); if (!l || l.zone !== 'removed') return; const p = me(s, l.pid); p.removed.splice(p.removed.indexOf(l.c), 1); resetInst(l.c); putIntoPlay(s, l.c, a.pid); } };
 // Anub'arak, The Traitor King: "[Basic] (2), Remove six cards in a graveyard from the game >>> Put Anub'arak from your graveyard into play."
-const anubGy34 = (s, src) => allPl(s).filter(p => !gyLocked(s, p.id) && p.graveyard.filter(c => !src || c.uid !== src.uid).length >= 6);
+// pid: wer die Kosten zahlt – beim Bezahlen löst noch nichts auf, der Boss-Schutz (R101.3c) braucht ihn trotzdem
+const anubGy34 = (s, src, pid) => { const keep = s.resolvingPl; s.resolvingPl = pid; try { return anubGys34(s, src); } finally { s.resolvingPl = keep; } };
+const anubGys34 = (s, src) => allPl(s).filter(p => !gyLocked(s, p.id) && p.graveyard.filter(c => !src || c.uid !== src.uid).length >= 6);
 FX[33121] = { powers: [{ key: 'anub', label: tr('Sechs Karten eines Friedhofs entfernen: zurück ins Spiel'), cost: 2, basic: true, fromGy: true,
-        canUse: (s, pid, src) => anubGy34(s, src).length > 0 || tr('Kein Friedhof mit sechs anderen Karten'),
-        payExtra: (s, it) => { const l = anubGy34(s, findCharacter(s, it.src) || { uid: it.src });
+        canUse: (s, pid, src) => anubGy34(s, src, pid).length > 0 || tr('Kein Friedhof mit sechs anderen Karten'),
+        payExtra: (s, it) => { const l = anubGy34(s, findCharacter(s, it.src) || { uid: it.src }, it.pl);
             ask(s, { pid: it.pl, prompt: tr("Anub'arak: aus welchem Friedhof sechs Karten entfernen?"), src: "Anub'arak, The Traitor King", opts: l.map(p => ({ label: p.hero.name, v: p.id, plV: 1, ai: p.id === it.pl ? 0 : 1 })), k: '33121:gy', a: { src: it.src, n: 6 } }); } }],
     k: { gy: (s, a, v) => FX[33121].k.pick(s, { ...a, gpid: v }),
         pick: (s, a) => { if (a.n <= 0) { finishPrep(s); return; } const p = me(s, a.gpid), l = p.graveyard.filter(c => c.uid !== a.src); if (!l.length) { finishPrep(s); return; }
@@ -225,7 +227,7 @@ FX[33121] = { powers: [{ key: 'anub', label: tr('Sechs Karten eines Friedhofs en
 FX[33121].powers[0].resolve = (s, it) => { if (gyCard(s, it.src)) fromGyToPlay(s, it.src, it.pl); };
 // Cult Master Kel'Thuzad: "[Basic] (1) >>> Target player puts the top card of his deck into his graveyard. [Basic] (2) >>> You may play target ally in a graveyard this turn."
 FX[33126] = { powers: [{ key: 'kt1', label: tr('Ziel-Spieler legt die oberste Karte in den Friedhof'), cost: 1, basic: true, modes: playerModes(-1, 1),
-        resolve: (s, it) => { const p = me(s, it.mode); if (!p.deck.length) return; p.graveyard.push(makeCardInst(p.deck.pop(), false, p.id)); L(s, tr`${p.hero.name} legt die oberste Karte in den Friedhof.`); } },
+        resolve: (s, it) => { const p = me(s, it.mode); if (!deckN(s, p)) return; p.graveyard.push(makeCardInst(p.deck.pop(), false, p.id)); L(s, tr`${p.hero.name} legt die oberste Karte in den Friedhof.`); } },
     { key: 'kt2', label: tr('Ally in einem Friedhof in diesem Zug spielbar'), cost: 2, basic: true,
         slots: (s, pid) => [{ label: tr('Ally in einem Friedhof'), cands: allPl(s).flatMap(p => gyCands(s, p.id, c => isAllyCard(CARDS[c.id]))), harm: false }],
         resolve: (s, it) => { const u = T(it)[0]; if (u) addPE(s, it.pl, { k: 'gyPlayUid', uid: u }); } }] };
@@ -295,7 +297,7 @@ FX[33020] = { enterTrig: (s, c, pid) => trig(s, { id: 33020, k: 'rev', a: { pid 
         done: (s, a) => { a.taken.forEach(i => putIntoPlay(s, makeCardInst(a.ids[i], false, a.pid), a.pid)); putBottom(s, a.pid, a.ids.filter((x, i) => !a.taken.includes(i))); } } };
 // Splintered Thought: "Remove the top X cards of target opponent's deck from the game. You may put an ally with cost X or less removed this way into play under your control."
 FX[33037] = { xRange: () => ({ min: 0, max: 20 }), modes: (s, pid) => foePids(s, pid).map(i => ({ label: me(s, i).hero.name, v: i, plFoe: true, ai: 1 })),
-    resolve: (s, it) => { const o = me(s, it.mode), x = it.x || 0, n = Math.min(x, o.deck.length); if (!n) return; s._hidden = true;
+    resolve: (s, it) => { const o = me(s, it.mode), x = it.x || 0, n = Math.min(x, deckN(s, o)); if (!n) return; s._hidden = true;
         const got = o.deck.splice(o.deck.length - n, n).reverse().map(id => { const c = makeCardInst(id, false, o.id); o.removed.push(c); return c; });
         L(s, tr`Splintered Thought: ${got.map(c => c.name).join(', ')} aus dem Spiel entfernt.`, '', it.pl); fxReveal(s, o.id, got, 'Splintered Thought', 'removed');
         const ok = got.filter(c => isAllyCard(CARDS[c.id]) && (c.cost || 0) <= x).map(c => c.uid);
@@ -1057,7 +1059,7 @@ FX[33178] = { powers: [actPow('orb', tr('Gegner millt 3 oder wirft 1 ab'), { cos
     k: { ask: (s, a) => { const o = me(s, a.oid); const opts = [{ label: tr('3 oberste Karten ins Grab legen'), v: 'mill', ai: o.hand.length ? 0 : 2 }]; if (o.hand.length) opts.push({ label: tr('1 Karte abwerfen'), v: 'disc', ai: 2 });
             ask(s, { pid: a.oid, prompt: tr('Orb of Darkness: 1 Karte abwerfen oder die 3 obersten Karten ins Grab legen?'), src: 'Orb of Darkness', opts, k: '33178:do', a }); },
         do: (s, a, v) => { if (v === 'disc') { q(s, { op: 'call', k: 'E:discardOne', a: { pid: a.oid, src: 'Orb of Darkness', by: a.pid } }); return; }
-            const o = me(s, a.oid); const n = Math.min(3, o.deck.length); for (let i = 0; i < n; i++) { const id = o.deck.pop(); o.graveyard.push(makeCardInst(id, false, o.deckOwner || o.id)); } if (n > 0) L(s, tr`${o.hero.name} legt ${n} Karte(n) ins Grab.`, '', a.oid); } } };
+            const o = me(s, a.oid); const n = Math.min(3, deckN(s, o)); for (let i = 0; i < n; i++) { const id = o.deck.pop(); o.graveyard.push(makeCardInst(id, false, o.deckOwner || o.id)); } if (n > 0) L(s, tr`${o.hero.name} legt ${n} Karte(n) ins Grab.`, '', a.oid); } } };
 
 // Ring of Protection (33179): "(1), [Activate] >>> Target ally has Protector this turn. (It can exhaust to become the defender when an opposing hero or ally attacks.)"
 FX[33179] = { powers: [actPow('rop', tr('Ziel-Ally erhält Protector diesen Zug'), { cost: 1,
@@ -1115,12 +1117,12 @@ FX[33192] = { questCond: (s, pid) => alliesOf(me(s, pid)).length ? null : tr('Du
 // Path of the Damned (33193): "Pay (1) to complete this quest. <p> Reward: Target player puts the top three cards of his deck into his graveyard."
 FX[33193] = { reward: (s, pid) => ask(s, { pid, prompt: tr('Path of the Damned: Welcher Spieler legt die obersten 3 Karten ins Grab?'), src: 'Path of the Damned',
     opts: allPl(s).map(p => ({ label: p.id === pid ? tr('Du selbst') : p.hero.name, v: p.id, ...(p.id === pid ? { plSelf: true } : { plFoe: true }), ai: p.id === pid ? -2 : 2 })), k: '33193:do', a: { pid } }),
-    k: { do: (s, a, v) => { const p = me(s, v); const n = Math.min(3, p.deck.length); for (let i = 0; i < n; i++) { const id = p.deck.pop(); p.graveyard.push(makeCardInst(id, false, p.deckOwner || p.id)); } if (n > 0) L(s, tr`${p.hero.name} legt ${n} Karte(n) ins Grab.`, '', p.id); } } };
+    k: { do: (s, a, v) => { const p = me(s, v); const n = Math.min(3, deckN(s, p)); for (let i = 0; i < n; i++) { const id = p.deck.pop(); p.graveyard.push(makeCardInst(id, false, p.deckOwner || p.id)); } if (n > 0) L(s, tr`${p.hero.name} legt ${n} Karte(n) ins Grab.`, '', p.id); } } };
 
 // The Scourge of Lordaeron (33194): "Pay (1) to complete this quest. <p> Reward: Remove all cards in target player's graveyard from the game."
 FX[33194] = { reward: (s, pid) => ask(s, { pid, prompt: tr('The Scourge of Lordaeron: Wessen Friedhof wird komplett aus dem Spiel entfernt?'), src: 'The Scourge of Lordaeron',
     opts: allPl(s).map(p => ({ label: p.id === pid ? tr('Dein Friedhof') : tr`Friedhof von ${p.hero.name}`, v: p.id, ...(p.id === pid ? { plSelf: true } : { plFoe: true }), ai: p.id === pid ? (p.graveyard.length > 2 ? -2 : 0) : p.graveyard.length })), k: '33194:do', a: { pid } }),
-    k: { do: (s, a, v) => { const p = me(s, v); if (!p.graveyard.length) return; const n = p.graveyard.length; p.removed.push(...p.graveyard.splice(0)); L(s, tr`${n} Karte(n) aus ${p.hero.name}s Friedhof werden aus dem Spiel entfernt.`, '', a.pid); } } };
+    k: { do: (s, a, v) => { const p = me(s, v); if (!p.graveyard.length || gyLocked(s, v)) return; const n = p.graveyard.length; p.removed.push(...p.graveyard.splice(0)); L(s, tr`${n} Karte(n) aus ${p.hero.name}s Friedhof werden aus dem Spiel entfernt.`, '', a.pid); } } };
 
 // Terror of the Tides (33195): "Pay (3) to complete this quest. <p> Reward: Reveal the top five cards of your deck. Put a revealed ability, ally, or equipment with cost 3 or more into your hand and the rest on the bottom of your deck."
 FX[33195] = { reward: (s, pid) => revealPick26(s, pid, 5, id => { const c = CARDS[id]; return c && (c.type === 'Ability' || isAllyCard(c) || isEquip(c)) && (c.cost || 0) >= 3; }, 'Terror of the Tides') };

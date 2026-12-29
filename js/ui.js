@@ -73,7 +73,7 @@ function firstSlotCands(card) {
     } catch (e) { return []; }
 }
 function handPlayable(card) {
-    if (card.type === 'Quest' || card.type === 'Location') return canMain() && !G.placedResource;   // nur als Ressource spielbar: leuchten, solange in diesem Zug noch keine gelegt ist
+    if (isQuestish(card) || card.type === 'Location') return canMain() && !G.placedResource;   // nur als Ressource spielbar: leuchten, solange in diesem Zug noch keine gelegt ist
     if (!canMain() && !canInstant()) return false;
     return !canPlayCard(softState(), 1, card);
 }
@@ -256,8 +256,8 @@ function renderResourceTray(player, containerId, isHuman) {
                 // Leuchten nur, wenn es etwas bringt: Belohnung ohne Wirkung (Finkle Einhorn ohne passenden Ally) bleibt klickbar, leuchtet aber nicht
                 if (pows.length || !questRewardIdle(G, player.id, r)) { wrap.classList.add("quest-ready"); cardNode.classList.add("can-act"); }   // Rand sitzt auf der Karte und dreht beim Erschöpfen mit
                 if (canDone && qc && qc.costNow < qc.costBase) cardNode.classList.add('cost-down');   // verbilligte Quest: grün wie günstigere Handkarten
-                const opts = [...(canDone ? [{ label: tr('Quest abschließen'), cls: 'success', run: () => humanAct(qAct) }] : []), ...pows];
-                wrap.title = opts.length === 1 ? (canDone ? tr("Klicken: Quest abschließen") : opts[0].label) : tr("Klicken: Quest abschließen oder Kraft nutzen");
+                const opts = [...(canDone ? [{ label: r.card.resEvent ? tr('Event auslösen') : tr('Quest abschließen'), cls: 'success', run: () => humanAct(qAct) }] : []), ...pows];
+                wrap.title = opts.length === 1 ? (canDone && !r.card.resEvent ? tr("Klicken: Quest abschließen") : opts[0].label) : tr("Klicken: Quest abschließen oder Kraft nutzen");
                 wrap.onclick = (e) => { if (opts.length === 1) { opts[0].run(); return; } e.stopPropagation();
                     openCardMenu(cardNode, opts.map((o, i) => ({ ...o, pos: canDone && i === 0 ? 'top' : 'bot' }))); };
             }
@@ -341,7 +341,7 @@ document.addEventListener('drop', (e) => {
     if (!resDragOk() || !inResZone(e)) return;
     e.preventDefault(); e.stopPropagation();
     const d = UI.drag; UI.drag = null; clearDragHighlights();
-    humanAct({ type: 'PLACE_RESOURCE', handIdx: d.idx, faceUp: d.card.type === 'Quest' || d.card.type === 'Location' });
+    humanAct({ type: 'PLACE_RESOURCE', handIdx: d.idx, faceUp: isQuestish(d.card) || d.card.type === 'Location' });
 }, true);
 
 // Mana-Juwel über den Ressourcen (Gegner: darunter): noch verfügbare Ressourcen in diesem Zug.
@@ -1496,7 +1496,7 @@ function interruptFx(e) {
     const box = document.createElement('div'); box.className = 'look-fx intr-fx';
     box.style.cssText = `top:${Math.round(innerHeight * 0.42 - w * 0.7)}px;--lw:${w}px;`;
     const cap = document.createElement('div'); cap.className = 'look-fx-cap intr-fx-cap';
-    const what = e.kind === 'power' ? tr`Kraft von ${e.name || card.name}` : e.kind === 'trigger' ? tr`Effekt von ${e.name || card.name}` : e.kind === 'reward' ? tr`Belohnung von ${e.name || card.name}` : (e.name || card.name);
+    const what = e.kind === 'power' ? tr`Kraft von ${e.name || card.name}` : e.kind === 'trigger' ? tr`Effekt von ${e.name || card.name}` : e.kind === 'reward' ? (card.resEvent ? tr`Event ${e.name || card.name}` : tr`Belohnung von ${e.name || card.name}`) : (e.name || card.name);
     cap.textContent = '✖ ' + tr`${what} wurde unterbrochen` + (e.why === 'targets' ? ' – ' + tr('kein gültiges Ziel mehr') : e.by ? ' – ' + tr`durch ${e.by}` : '');
     const row = document.createElement('div'); row.className = 'look-fx-row';
     const slotOf = (c, k) => {
@@ -2287,11 +2287,11 @@ function renderBattlefield(p, containerId, isOpponent) {
     row.appendChild(allyZone); if (equip.length) row.appendChild(equipZone);             // Positionen setzt layoutBoard
     row.ondragover = row.ondrop = null;                                                   // Raid: unten kann auch ein Mitspieler liegen
     if (!isOpponent && p.id === 1) {
-        row.ondragover = (e) => { if (UI.drag && UI.drag.kind === 'hand' && handPlayable(UI.drag.card) && UI.drag.card.type !== 'Quest') e.preventDefault(); };
+        row.ondragover = (e) => { if (UI.drag && UI.drag.kind === 'hand' && handPlayable(UI.drag.card) && !isQuestish(UI.drag.card)) e.preventDefault(); };
         row.ondrop = (e) => {
             e.preventDefault();
             const d = UI.drag; UI.drag = null; clearDragHighlights();
-            if (d && d.kind === 'hand' && d.card.type !== 'Quest') humanAct({ type: 'PLAY_CARD', handIdx: d.idx });
+            if (d && d.kind === 'hand' && !isQuestish(d.card)) humanAct({ type: 'PLAY_CARD', handIdx: d.idx });
         };
     }
 }
@@ -2305,7 +2305,7 @@ function shownCost(p, card) {
         const base = card.questCost || 0, now = questCostOf(G, p, card);
         return now !== base ? { costNow: now, costBase: base } : null;
     }
-    if (card.cost === undefined || card.xCost || card.type === 'Location') return null;
+    if (card.cost === undefined || card.xCost || card.type === 'Location' || card.resEvent) return null;
     const alt = altOf(G, p.id, card);
     const now = alt && alt.free ? 0 : getPlayCost(G, p, card, 0);
     return now !== card.cost ? { costNow: now, costBase: card.cost } : null;
@@ -2451,7 +2451,7 @@ function openHandCardMenu(idx) {
         openCardMenu(handNode(card.uid), opts.map((o, i) => ({ label: o.label, run: o.action, pos: i === 0 ? 'top' : 'bot' })));
         return;
     }
-    if (card.type === 'Quest' || card.type === 'Location') {
+    if (isQuestish(card) || card.type === 'Location') {
         if (!canMain()) return;
         if (G.placedResource) { addLog(tr("Du hast in diesem Zug schon eine Ressource gelegt."), "log-hit"); showToast(tr("Du hast in diesem Zug schon eine Ressource gelegt.")); render(); return; }
         humanAct({ type: 'PLACE_RESOURCE', handIdx: idx, faceUp: true });
@@ -2846,7 +2846,7 @@ async function hsMullToHand(ov, slots) {
 // ---------------------------------------------------------------- Drag & Drop
 function dropAllowedOn(uid) {
     const d = UI.drag; if (!d) return false;
-    if (d.kind === 'hand') return handPlayable(d.card) && d.card.type !== 'Quest' && firstSlotCands(d.card).includes(uid);
+    if (d.kind === 'hand') return handPlayable(d.card) && !isQuestish(d.card) && firstSlotCands(d.card).includes(uid);
     if (d.kind === 'attack') { const att = findCharacter(G, d.uid); return !!att && (!validateAction(G, { type: 'ATTACK', attackerUid: d.uid, defenderUid: uid }, 1) || (!d.weapon && canSabotageOn(d.uid, uid))); }
     if (d.kind === 'protect') return !!G.battle && (uid === G.battle.att || uid === G.battle.def);
     return false;
@@ -2863,7 +2863,7 @@ function markDropTargets() {
     if (d.kind === 'hand') {
         // Ressource legen geht mit jeder Karte – auch mit einer, die man gerade nicht bezahlen kann
         if (resDragOk()) { document.getElementById("bot-resource-tray").classList.add("dropzone-active"); document.body.classList.add("res-drag"); resZoneVis(); }
-        if (!handPlayable(d.card) || d.card.type === 'Quest') return;
+        if (!handPlayable(d.card) || isQuestish(d.card)) return;
         document.getElementById("bot-allies").classList.add("dropzone-active");
     }
     document.querySelectorAll("#arena [data-uid]").forEach(el => { if (dropAllowedOn(el.dataset.uid)) el.classList.add("target-drop-valid"); });
@@ -3399,7 +3399,7 @@ function priorityChoices() {
             out.push({ card: c, caption: `${pw.flip ? '' : ''}${pw.label}${pw.cost ? ` (${pw.cost})` : ''}`, run: () => humanAct({ type: 'ACTIVATE', srcUid: a.srcUid, key: a.key }) });
         } else if (a.type === 'COMPLETE_QUEST') {
             const r = questResOf(G, G.p1, a); if (!r || seen.has(r.card.uid)) continue; seen.add(r.card.uid);
-            out.push({ card: r.card, caption: tr('Quest abschließen'), run: () => humanAct({ type: 'COMPLETE_QUEST', resIdx: a.resIdx, ...(a.qpid ? { qpid: a.qpid } : {}) }) });
+            out.push({ card: r.card, caption: r.card.resEvent ? tr('Event auslösen') : tr('Quest abschließen'), run: () => humanAct({ type: 'COMPLETE_QUEST', resIdx: a.resIdx, ...(a.qpid ? { qpid: a.qpid } : {}) }) });
         } else if (a.type === 'COMPLETE_QUEST_ZONE') {                                     // Set drums: aus Hand, Friedhof oder vom Deck
             const e = questZoneList(G, 1).find(x => x.uid === a.uid); if (!e || seen.has(a.uid)) continue; seen.add(a.uid);
             out.push({ card: e.c, caption: tr('Quest abschließen (wird entfernt)'), run: () => humanAct({ type: 'COMPLETE_QUEST_ZONE', uid: a.uid }) });

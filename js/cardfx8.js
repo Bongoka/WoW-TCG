@@ -165,7 +165,7 @@ FX[6044] = { modes: () => [{ label: tr('1 Fernkampf an bis zu drei Ziele'), v: 1
     resolve: (s, it) => { if (it.mode === 1) { it.dest = 'graveyard'; T(it).forEach(u => heroDmg(s, it.pl, u, 1, 'Ranged')); } else { const t = T(it)[0]; if (t) it.attachTo = t; else it.dest = 'graveyard'; } },
     aura: { kw: (s, src, sp, c, k) => k === 'longRange' && c.uid === src.attachedTo } };
 FX[6045] = { selfCost: (s, pid) => -me(s, pid).graveyard.filter(c => c.name === 'Arcane Research').length, resolve: (s, it) => drawCards(s, me(s, it.pl), 2) };
-FX[6046] = { slots: (s, pid) => [{ label: tr('Quest-Belohnung auf der Kette'), cands: (s.chain || []).filter(i => i.kind === 'reward' && !i.interrupted && findCharacter(s, i.src)).map(i => i.src), harm: true }],
+FX[6046] = { slots: (s, pid) => [{ label: tr('Quest-Belohnung auf der Kette'), cands: (s.chain || []).filter(i => i.kind === 'reward' && !i.event && !i.interrupted && findCharacter(s, i.src)).map(i => i.src), harm: true }],
     resolve: (s, it) => { const u = T(it)[0], x = u && (s.chain || []).find(i => i.kind === 'reward' && i.src === u && !i.interrupted); if (x) { x.interrupted = true; L(s, tr`Astral Grief unterbricht die Belohnung von ${nameOf(s, u)}.`); } } };
 FX[6047] = { resolve: (s, it) => opposingChars(s, it.pl).forEach(c => heroDmg(s, it.pl, c.uid, 2, 'Fire', { after: { k: '6047:np', a: { uid: c.uid } } })),
     k: { np: (s, a) => { const c = findCharacter(s, a.uid); if (c && a.dealt > 0) addTM(c, { k: 'cantProtect', turn: s.turn }); } } };
@@ -512,7 +512,7 @@ FX[6184] = { sabotage: 'Player', on: { sabotages: (s, c, d, pid) => { if (d.att 
             ask(s, { pid: a.opp, prompt: tr('Arcanist Bartis: Abwerfen oder Ally zerstören?'), src: 'Arcanist Bartis', opts, k: '6184:do', a }); },
         do: (s, a, v) => { if (v === 'd') q(s, { op: 'call', k: 'E:discard', a: { pid: a.opp, n: 1, src: 'Arcanist Bartis' } }); else playerDestroys(s, a.opp, 'ally', 'Arcanist Bartis'); } } };
 FX[6191] = { sabotage: 'Resource', on: { sabotages: (s, c, d, pid) => { if (d.att === c.uid) trig(s, { id: 6191, k: 'take', a: { pid, uid: d.tgt } }); } },
-    k: { take: (s, a) => { const o = foe(s, a.pid); const i = o.resources.findIndex(r => r.card.uid === a.uid); if (i < 0) return; const r = o.resources.splice(i, 1)[0]; me(s, a.pid).resources.push(r); L(s, tr`Retainer Faryn übernimmt eine Ressource.`, '', a.pid); } } };
+    k: { take: (s, a) => { const o = foe(s, a.pid); const i = o.resources.findIndex(r => r.card.uid === a.uid); if (i < 0) return; const r = o.resources.splice(i, 1)[0]; r.plunderFrom = r.plunderFrom || o.id; me(s, a.pid).resources.push(r); L(s, tr`Retainer Faryn übernimmt eine Ressource.`, '', a.pid); } } };
 const isScryer = c => c && c.reputation === 'Scryer';
 FX[6192] = { on: { allyEnters: (s, c, d, pid) => { const x = findCharacter(s, d.uid); if (d.pid === pid && x && (x.uid === c.uid || (isScryer(x) && isAllyLike(x)))) trig(s, { id: 6192, k: 'go', a: { pid } }); } }, k: { go: (s, a) => addPE(s, a.pid, { k: 'noProtectOpp' }) } };
 FX[6193] = { enter: (s, c, pid) => trig(s, { id: 6193, k: 'ask', a: { pid, uid: c.uid } }),
@@ -663,7 +663,7 @@ FX[6055] = { entered: (s, c, pid) => { const f = friendPids(s, pid); if (f.lengt
 function playerUntargetable(s, pid) { return allPl(s).some(p => (p.ongoing || []).some(o => o.id === 6055 && o.salv8 === pid && active(s, o))); }
 // Arcanist Thelis: "When this ally sabotages a deck, switch that deck with yours."
 FX[6186] = { sabotage: 'Deck', on: { sabotages: (s, c, d, pid) => { if (d.att === c.uid) trig(s, { id: 6186, k: 'go', a: { pid, opp: sabotagedPid(s, d) } }); } },
-    k: { go: (s, a) => { const p = me(s, a.pid), o = me(s, a.opp || foe(s, a.pid).id); const pd = p.deck, po = p.deckOwner || p.id; p.deck = o.deck; p.deckOwner = o.deckOwner || o.id; o.deck = pd; o.deckOwner = po;
+    k: { go: (s, a) => { const p = me(s, a.pid), o = me(s, a.opp || foe(s, a.pid).id); if (deckLocked(s, o.id)) return; const pd = p.deck, po = p.deckOwner || p.id; p.deck = o.deck; p.deckOwner = o.deckOwner || o.id; o.deck = pd; o.deckOwner = po;
         L(s, tr('Arcanist Thelis: Die Decks werden getauscht.'), '', a.pid); } } };
 // Battlemage Vyara: "You may exhaust this ally rather than pay the cost of an ability with cost 7 or less, or a weapon's [Strike] of 7 or less."
 const vyaraOf = (s, pid) => me(s, pid).allies.find(a => a.id === 6187 && !a.exhausted && !cantExhaust(s, a) && active(s, a));

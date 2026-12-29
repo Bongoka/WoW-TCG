@@ -238,7 +238,7 @@ const eldCards35 = (s, c) => (c && c.eld35 || []).map(u => locate(s, u)).filter(
 FX[34041] = { enter: (s, c, pid) => trig(s, { id: 34041, k: 'go', a: { pid, uid: c.uid } }),
     k: { go: (s, a) => pickOpp22(s, a.pid, 'High Arcanist Eldrissa', '34041:rm', a),
         rm: (s, a, v) => { const o = v && me(s, v), c = findCharacter(s, a.uid); if (!o) return; const l = [];
-            for (let i = 0; i < 3 && o.deck.length; i++) { const x = makeCardInst(o.deck.pop(), false, o.deckOwner || o.id); x.faceDown = true; (o.removed = o.removed || []).push(x); l.push(x.uid); }
+            for (let i = 0; i < 3 && deckN(s, o); i++) { const x = makeCardInst(o.deck.pop(), false, o.deckOwner || o.id); x.faceDown = true; (o.removed = o.removed || []).push(x); l.push(x.uid); }
             if (c) c.eld35 = l; s._hidden = true; L(s, tr`High Arcanist Eldrissa: ${l.length} Karte(n) von ${o.hero.name} verdeckt entfernt.`, '', a.pid);
             if (l.length && s.real && isHuman(s, a.pid)) fxReveal(s, a.pid, l.map(u => locate(s, u).c.id), 'High Arcanist Eldrissa', 'look'); } },
     powers: [{ key: 'eld', label: tr('Entfernte Karte in den Friedhof: Karte gleichen Namens unterbrechen'), cost: 2,

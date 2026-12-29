@@ -135,7 +135,7 @@ FX[37007] = { powers: [flipPow(tr('Invincible in diesem Zug'), 5, { resolve: (s,
 FX[37008] = { powers: [flipPow(tr('Gegnerische Allies -3 ATK'), 3, { basic: true, resolve: (s, it) => addGTM(s, it.pl, 'foeAllies', { k: 'atk', v: -3 }) })] };
 // Ju Mei Sweetdreamer: "(4), Flip Ju Mei >>> Target player removes the top four cards of their deck from the game."
 FX[37009] = { powers: [flipPow(tr('Ziel-Spieler entfernt die obersten vier Karten'), 4, { modes: playerModes(-2, 2),
-    resolve: (s, it) => { const p = me(s, it.mode); const n = Math.min(4, p.deck.length); for (let i = 0; i < n; i++) p.removed.push(makeCardInst(p.deck.pop(), false, p.deckOwner || p.id));
+    resolve: (s, it) => { const p = me(s, it.mode); const n = Math.min(4, deckN(s, p)); for (let i = 0; i < n; i++) p.removed.push(makeCardInst(p.deck.pop(), false, p.deckOwner || p.id));
         if (n) L(s, tr`${p.hero.name} entfernt die obersten ${n} Karten aus dem Spiel.`, '', it.pl); } })] };
 // Li Ting Farsky: "[Basic] (5), Flip Li Ting >>> 3 nature damage to target hero and 3 nature damage to target ally."
 FX[37010] = { powers: [flipPow(tr('3 Natur an Held und an Ally'), 5, { basic: true,

@@ -210,7 +210,7 @@ FX[11021] = { becomes: true,
             next(); },
         put: (s, a, v) => { const o = me(s, a.opp); if (!v) { if (a.z === 'deck') shuffleInPlace(o); return; }
             let c = null;
-            if (a.z === 'deck') { const id = deckKey(String(v).slice(3)); const i = o.deck.indexOf(id); if (i >= 0) { o.deck.splice(i, 1); c = makeCardInst(id, false, o.id); } shuffleInPlace(o); }
+            if (a.z === 'deck') { const id = deckKey(String(v).slice(3)); const i = o.deck.indexOf(id); if (i >= 0 && !deckLocked(s, o.id)) { o.deck.splice(i, 1); c = makeCardInst(id, false, o.id); } shuffleInPlace(o); }
             else { const arr = o[a.z], i = arr.findIndex(x => x.uid === v); if (i >= 0) { c = arr.splice(i, 1)[0]; resetInst(c); if (a.z === 'hand') evt(s, 'handLeft', { pid: o.id, uid: c.uid }); } }
             if (c) putIntoPlay(s, c, a.pid); } } };
 

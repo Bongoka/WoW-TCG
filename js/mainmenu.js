@@ -139,7 +139,7 @@ function mmCloseOptions() {
 const NEWS_KEY = 'wow_tcg_news_seen';
 // Datum des neuesten Highlights (CHANGELOG.top[0][0]) für den Punkt am Neuigkeiten-Knopf – changelog.js lädt erst beim Klick.
 // Muss zu js/changelog.js passen (bin/ruletests.js prüft das)
-const NEWS_LAST = '2026-12-23';
+const NEWS_LAST = '2026-12-28';
 // Rechtlicher Hinweis (Tab „Rechtliches“): bewusst nur Englisch (Wunsch des Nutzers). Markenzeilen nach den
 // Blizzard Trademark Usage Guidelines (blizzard.com/legal/38fd0408-8431-469a-99bc-2cd9eb9462c8).
 const LEGAL_NOTICE = [

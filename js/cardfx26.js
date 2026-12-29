@@ -513,7 +513,7 @@ FX[25059] = { slots: slotAlly(tr('Gegnerischer Ziel-Ally'), true, { side: 'enemy
     resolve: (s, it) => { const t = T1(s, it); if (!t) return; const name = t.name, opid = ctrlOf(s, t), got = [];
         foePids(s, it.pl).forEach(i => alliesOf(me(s, i)).filter(c => c.name === name).forEach(c => { if (removeFromGame(s, c) !== false) got.push(c.uid); }));
         const o = me(s, opid); s._hidden = true;
-        for (let i = o.deck.length - 1; i >= 0; i--) if (CARDS[o.deck[i]].name === name && isAllyCard(CARDS[o.deck[i]])) { const c = makeCardInst(o.deck.splice(i, 1)[0], false, opid); (o.removed = o.removed || []).push(c); got.push(c.uid); }
+        if (!deckLocked(s, opid)) for (let i = o.deck.length - 1; i >= 0; i--) if (CARDS[o.deck[i]].name === name && isAllyCard(CARDS[o.deck[i]])) { const c = makeCardInst(o.deck.splice(i, 1)[0], false, opid); (o.removed = o.removed || []).push(c); got.push(c.uid); }
         if (!gyLocked(s, opid)) for (const c of o.graveyard.filter(c => c.name === name && isAllyCard(CARDS[c.id] || c))) { o.graveyard.splice(o.graveyard.indexOf(c), 1); o.removed.push(c); got.push(c.uid); }
         for (const c of o.hand.filter(c => c.name === name && isAllyCard(CARDS[c.id] || c))) { o.hand.splice(o.hand.indexOf(c), 1); o.removed.push(c); got.push(c.uid); }
         shuffleInPlace(o); L(s, tr`Legacy of Betrayal: ${got.length}× ${name} aus dem Spiel entfernt.`, '', it.pl); it.card.lob26 = got; },
@@ -536,7 +536,7 @@ FX[25062] = { powers: [actPow('fandral', tr('Ziel-Ally: Absorb, Ferocity, Sentin
     resolve: (s, it) => { const t = T1(s, it); if (t) for (const k of ['absorb', 'ferocity', 'sentinel', 'stealth']) addTM(t, { k, turn: s.turn }); } })] };
 // Belthira the Black Thorn: Haste 3; Kampfschaden an einem Helden → oberste Karte seines Controllers entfernen, dann Deck, Friedhof und Hand nach Karten gleichen Namens durchsuchen und entfernen
 FX[25063] = { ...haste25(3), on: { dmg: (s, c, d, pid) => { if (d.src === c.uid && d.combat && d.amt > 0 && (findCharacter(s, d.tgt) || {}).type === 'Hero') trig(s, { id: 25063, k: 'go', a: { pid, opp: d.tpid } }); } },
-    k: { go: (s, a) => { const o = me(s, a.opp); if (!o || !o.deck.length) return; const top = makeCardInst(o.deck.pop(), false, a.opp); (o.removed = o.removed || []).push(top); const name = top.name;
+    k: { go: (s, a) => { const o = me(s, a.opp); if (!o || !deckN(s, o)) return; const top = makeCardInst(o.deck.pop(), false, a.opp); (o.removed = o.removed || []).push(top); const name = top.name;
             L(s, tr`Belthira the Black Thorn: ${name} aus dem Spiel entfernt.`, '', a.pid); fxReveal(s, a.pid, top.id, 'Belthira the Black Thorn'); let n = 0; s._hidden = true;
             for (let i = o.deck.length - 1; i >= 0; i--) if (CARDS[o.deck[i]].name === name) { o.removed.push(makeCardInst(o.deck.splice(i, 1)[0], false, a.opp)); n++; }
             if (!gyLocked(s, a.opp)) for (const c of o.graveyard.filter(c => c.name === name)) { o.graveyard.splice(o.graveyard.indexOf(c), 1); o.removed.push(c); n++; }
@@ -949,7 +949,7 @@ FX[25179] = { powers: [actPow('watch', tr('Oberste Karte aufdecken (Schaden verh
     k: { sh: (s, a) => addTM(heroOf(s, a.pl), { k: 'shield', v: a.n, once: true, turn: s.turn }) } };   // Kosten der aufgedeckten Karte (auch nach Warp)
 // Despair: Kampfschaden deines Helden mit dieser Waffe an einem Helden → dessen Controller deckt die obersten drei auf; +1-ATK-Zähler je aufgedecktem Ally, dann alle in den Friedhof ihres Besitzers
 FX[25290] = { on: { damaged: (s, c, d, pid) => { const t = findCharacter(s, d.tgt); if (d.combat && d.amt > 0 && t && t.type === 'Hero' && (d.weapon === c.uid || (d.weapons || []).includes(c.uid))) trig(s, { id: 25290, k: 'go', a: { opp: ctrlOf(s, t), uid: c.uid } }); } },
-    k: { go: (s, a) => { const p = me(s, a.opp); if (!p) return; const n = Math.min(3, p.deck.length); if (!n) return; const ids = p.deck.splice(p.deck.length - n, n).reverse();
+    k: { go: (s, a) => { const p = me(s, a.opp); if (!p) return; const n = Math.min(3, deckN(s, p)); if (!n) return; const ids = p.deck.splice(p.deck.length - n, n).reverse();
         L(s, tr`👁 Despair: ${ids.map(id => CARDS[id].name).join(', ')}`, '', a.opp); fxReveal(s, a.opp, ids, 'Despair');
         if (deckRevealed(s, a.opp, ids, 'Despair', { k: '25290:gy', a: { ...a, all: ids } })) return; FX[25290].k.gy(s, { ...a, all: ids, ids }); },
     gy: (s, a) => { const p = me(s, a.opp), ids = a.ids;   // Zähler je aufgedecktem Ally (auch per Warp entfernt), Friedhof nur für die übrigen
@@ -982,7 +982,7 @@ FX[25187] = { powers: [actPow('staff', tr('Gegnerisches Deck durchsuchen'), { co
     k: { opp: (s, a, v) => { const o = v && me(s, v); if (!o || !o.deck.length) return; s._hidden = true; const ids = [...new Set(o.deck)];
             ask(s, { pid: a.pid, prompt: tr('Staff of Infinite Mysteries: Karte aus dem gegnerischen Deck suchen'), src: 'Staff of Infinite Mysteries', opts: ids.map(id => ({ label: CARDS[id].name, v: id, card: id, ai: CARDS[id].cost || 0 })), k: '25187:got', a: { ...a, opp: v } }); },
         got: (s, a, v) => { if (!v) return; ask(s, { pid: a.opp, prompt: tr('Staff of Infinite Mysteries: Karte benennen'), src: 'Staff of Infinite Mysteries', opts: nameOptions(s, a.opp, c => c.type !== 'Hero'), k: '25187:nm', a: { ...a, id: v } }); },
-        nm: (s, a, v) => { const o = me(s, a.opp), i = o.deck.lastIndexOf(a.id); if (i < 0) return; o.deck.splice(i, 1); const c = makeCardInst(a.id, false, a.opp); shuffleInPlace(o);
+        nm: (s, a, v) => { const o = me(s, a.opp), i = o.deck.lastIndexOf(a.id); if (i < 0) return; if (deckLocked(s, o.id)) { shuffleInPlace(o); return; } o.deck.splice(i, 1); const c = makeCardInst(a.id, false, a.opp); shuffleInPlace(o);
             L(s, tr`Staff of Infinite Mysteries: gesucht ${c.name}, benannt ${v}.`, '', a.pid); fxReveal(s, a.pid, a.id, 'Staff of Infinite Mysteries');
             if (v === c.name) { o.hand.push(c); return; } (o.removed = o.removed || []).push(c);
             if (!canPlayImmediately(s, a.pid, c, { free: true })) yesNo(s, a.pid, tr`Staff of Infinite Mysteries: ${c.name} ohne Kosten spielen?`, 'Staff of Infinite Mysteries', '25187:play', { ...a, u: c.uid }, true); },

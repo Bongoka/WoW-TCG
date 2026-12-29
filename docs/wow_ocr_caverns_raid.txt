@@ -1,0 +1,122 @@
+WoW TCG OCR - The Caverns of Time Raid Deck (Raid, 39 Karten und 2 Tokens; Texte von den Scans abgeschrieben, Google-Drive-Ordner 12ELOkMZD-le7B8PQBgzyYiD2K3vVtUJg samt Unterordnern Bosses und Tokens). [Melee], [Shadow], [Health], [Horde], [Alliance] stehen für die Symbole auf den Karten. Die Raid-Beute (Set 95) steht in wow_ocr_cot.txt.
+Aeonus (Caverns Raid-1)
+Caverns Hero — Infinite Dragonkin, 0 [Melee] / 25 Health
+Flip 2, Assault 3, Long-Range <p> Entrance: A random Raider skips their next turn. <p> When Aeonus flips the second Caverns card on his turn, if it does not share a type with the first Caverns card flipped this turn, flip an additional Caverns card.
+Archimonde the Defiler (Caverns Raid-2)
+Caverns Hero — Eredar Demon Warlock, 0 [Shadow] / 30 Health
+Flip 1, Assault 4, Long-Range <p> Entrance: Flip a Caverns card for each Caverns hero that has been defeated. <p> When a Caverns card is flipped, do the following: <p> Ally: Each Raider chooses and destroys an ally he controls. <p> Ability: Each Raider chooses and discards a card. <p> Event: Each Raider chooses two face up resources he controls and turns them face down.
+Echo of Sylvanas (Caverns Raid-3)
+Caverns Hero — Undead Echo, 0 [Shadow] / 25 Health
+Flip 2, Assault 3, Long-Range <p> Entrance: Put a 3 [Melee] / 3 [Health] Ghoul ally token into play for each Caverns hero that has been defeated. <p> At the start of Sylvanas' turn, put a 3 [Melee] / 3 [Health] Ghoul ally token into play. Then, if she controls five or more Ghouls, she deals 10 shadow damage to each Raiding hero.
+Echo of Tyrande (Caverns Raid-4)
+Caverns Hero — Night Elf Echo, 0 [Arcane] / 25 Health
+Flip 2, Assault 4, Long-Range <p> Entrance: Tyrande deals 3 arcane damage to each Raiding hero for each Caverns hero that has been defeated. <p> When Tyrande deals damage to a Raiding hero, if she has dealt 10 or more damage to that hero this turn, reveal cards from the top of the Caverns deck until a Boss ally is revealed. Put that ally into play and shuffle the other revealed cards into the Caverns deck. This power triggers only once per turn for each Raiding hero.
+Mal'Ganis (Caverns Raid-5)
+Caverns Hero — Dreadlord Demon, 0 [Shadow] / 25 Health
+Flip 2, Assault 3 <p> Entrance: Mal'Ganis deals 1 shadow damage to each Raiding hero and ally for each Caverns hero that has been defeated. <p> Mal'Ganis has an additional Assault 5 while attacking a Raiding hero with less damage on it than Mal'Ganis.
+Mannoroth the Destructor (Caverns Raid-6)
+Caverns Hero — Pit Lord Demon Warrior, 0 [Melee] / 30 Health
+Flip 1, Assault 8, Smash <p> Mannoroth has +5 [Health] and an additional Assault 2 for each Caverns hero that has been defeated. <p> Mannoroth must attack the ally with the lowest remaining health if able.
+Murozond (Caverns Raid-7)
+Caverns Hero — Infinite Dragonkin Aspect, 0 [Arcane] / 30 Health
+Long-Range <p> If Murozond is the first Caverns hero, put him on the bottom of the Caverns hero pile. <p> Entrance: Put a time counter on Murozond for each Caverns hero that has been defeated. <p> At the start of Murozond's turn, put a time counter on him. <p> Murozond has Flip X and Assault X, where X is the number of time counters on him.
+Queen Azshara (Caverns Raid-8)
+Caverns Hero — Night Elf Mage, 0 [Arcane] / 25 Health
+Flip 2 <p> Azshara enters play with six guard counters on her. <p> If Azshara would be dealt damage, remove a guard counter from her instead. Then, if none remain, she is defeated. <p> At the start of Azshara's turn, each Raider puts the top two cards of his deck into his graveyard. Put a guard counter on Azshara for each raider that put cards into his graveyard with a combined cost of 8 or higher. <p> While Azshara has twelve or more guard counters on her, she has an additional Flip 2, and Caverns allies have Assault 2.
+Carrion Swarm (Caverns Raid-9)
+Caverns Ability
+The Caverns hero deals 4 shadow damage to each Raiding hero, and 2 shadow damage to each Raiding ally. <p> Ongoing: Raiding heroes and allies can't be healed. <p> When a Caverns hero is defeated, destroy this ability.
+Distortion Bomb (Caverns Raid-10)
+Caverns Ability
+Choose one of the following at random: Destroy all Raiding abilities, allies, and equipment with an even cost; or destroy all Raiding abilities, allies, and equipment with an odd cost.
+Doom (Caverns Raid-11)
+Caverns Ability — Attachment
+Attach to the MARKED hero. <p> Ongoing: At the start of the Caverns hero's turn, put the top card of attached hero's controller's deck into his graveyard. If an ally was put into a graveyard this way, put a 5 [Shadow] / 5 [Health] Doomguard Demon Monster ally token into play.
+Doomfire (Caverns Raid-12)
+Caverns Ability — Attachment
+Attach to the MARKED hero and put a flame counter on this ability. <p> Ongoing: At the start of the Caverns hero's turn, choose one at random: Put a flame counter on this ability; or the Caverns hero deals fire damage to attached hero equal to the number of flame counters on this ability.
+Felblade (Caverns Raid-13)
+Caverns Ability
+The Caverns hero has Assault 2 this turn. <p> Ongoing: When the Caverns hero deals combat damage to the MARKED hero, the Caverns hero deals that much fire damage to each other Raiding hero. <p> When a Caverns hero is defeated, destroy this ability.
+Howl of Azgalor (Caverns Raid-14)
+Caverns Ability
+Ongoing: Raiders can't play abilities. <p> When a Caverns hero is defeated, destroy this ability.
+Mark of Kaz'rogal (Caverns Raid-15)
+Caverns Ability — Attachment
+Attach to the MARKED hero. <p> Ongoing: At the start of the Caverns hero's turn, attached hero's controller chooses one: the Caverns hero deals 6 shadow damage to attached hero; or the Caverns hero deals 3 shadow damage to each other Raiding hero.
+Anetheron (Caverns Raid-16)
+Caverns Ally — Dreadlord Demon, 1 [Melee] / 10 Health
+Boss (The Caverns hero can't be attacked, and when this ally is dealt fatal damage, each Raider may draw a card.) <p> Absorb <p> Caverns Hero 2+: Anetheron has Assault 1 for each Caverns hero that has been defeated.
+Epoch Hunter (Caverns Raid-17)
+Caverns Ally — Infinite Dragonkin, 1 [Melee] / 12 Health
+Boss (The Caverns hero can't be attacked, and when this ally is dealt fatal damage, each Raider may draw a card.) <p> When Epoch Hunter enters play, the Caverns hero has +3 ATK this turn. <p> Caverns Hero 2+: Each Raid ability attached to a Raiding hero triggers an additional time at the start of the Caverns hero's turn.
+Kaz'rogal (Caverns Raid-18)
+Caverns Ally — Doomguard Demon, 1 [Melee] / 12 Health
+Boss (The Caverns hero can't be attacked, and when this ally is dealt fatal damage, each Raider may draw a card.) <p> When Kaz'rogal enters play, he deals 4 shadow damage to the hero of each Raider that controls no ready resources. <p> Caverns Hero 2+: Kaz'rogal has Assault 1 for each exhausted resource the MARKED hero controls.
+Meathook (Caverns Raid-19)
+Caverns Ally — Abomination, 2 [Melee] / 11 Health
+Boss (The Caverns hero can't be attacked, and when this ally is dealt fatal damage, each Raider may draw a card.) <p> When Meathook enters play, exhaust all Raiding heroes and allies. <p> Caverns Hero 2+: Raiding allies that can attack must attack Meathook if able.
+Peroth'arn (Caverns Raid-20)
+Caverns Ally — Satyr Demon Warlock, 1 [Shadow] / 11 Health
+Boss (The Raid hero can't be attacked, and when this ally is dealt fatal damage, each Raider may draw a card.) <p> When a Raiding hero would be dealt damage, it's dealt that much +1 instead. <p> Caverns Hero 2+: Flip 1.
+Salramm the Fleshcrafter (Caverns Raid-21)
+Caverns Ally — Necromancer, 2 [Shadow] / 10 Health
+Boss (The Caverns hero can't be attacked, and when this ally is dealt fatal damage, each Raider may draw a card.) <p> Salramm attacks the ally with the lowest remaining health if able. <p> Caverns Hero 2+: When Salramm deals fatal damage to a defending ally, put a 3 [Melee] / 3 [Health] Ghoul ally token into play.
+Doomguard Devastator (Caverns Raid-22)
+Caverns Ally — Doomguard Demon, 5 [Melee] / 4 Health
+When this ally enters play, exhaust all opposing heroes and allies with Protector.
+Fel Stalker (Caverns Raid-23)
+Caverns Ally — Felhunter Demon, 3 [Shadow] / 2 Health
+This ally has +3 ATK while attacking a Raiding hero with no ready resources.
+Felguard (Caverns Raid-24)
+Caverns Ally — Felguard Demon, 7 [Melee] / 3 Health
+This ally attacks the Raiding ally with the highest remaining health if able.
+Giant Infernal (Caverns Raid-25)
+Caverns Ally — Infernal Demon, 4 [Fire] / 1 Health
+At the start of the Caverns hero's turn, this ally deals 10 fire damage to the MARKED hero.
+Infinite Suppressor (Caverns Raid-26)
+Caverns Ally — Infinite Dragonkin, 1 [Arcane] / 5 Health
+Raiding allies lose and can't have powers.
+Infinite Warden (Caverns Raid-27)
+Caverns Ally — Infinite Dragonkin, 2 [Melee] / 3 Health
+This ally attacks the Raiding ally with the lowest remaining health if able.
+Time-Twisted Footman (Caverns Raid-28)
+Caverns Ally — Human Echo, 3 [Melee] / 2 Health
+Prevent all damage that would be dealt to this ally by Raiding allies with an odd cost.
+Time-Twisted Huntress (Caverns Raid-29)
+Caverns Ally — Night Elf Echo, 3 [Ranged] / 2 Health
+Prevent all damage that would be dealt to this ally by Raiding allies with an even cost.
+Call of the Legion (Caverns Raid-30)
+Caverns Event — Archimonde
+Each Raider chooses and discards two cards. <p> If Archimonde is the Caverns hero, flip two additional Caverns cards.
+Devourer of Time (Caverns Raid-31)
+Caverns Event — Aeonus
+Each Raider puts an ability, ally, and equipment he controls into their owner's hands. <p> If Aeonus is the Caverns hero, each Raider puts all abilities, allies, and equipment he controls into their owner's hands.
+Dread Force (Caverns Raid-32)
+Caverns Event — Mal'Ganis
+Exhaust all Raiding heroes and allies. <p> If Mal'Ganis is the Caverns hero, double his ATK this turn.
+Echo of Death (Caverns Raid-33)
+Caverns Event — Echo of Sylvanas
+Put two 3 [Melee] / 3 [Health] Ghoul ally tokens into play. <p> If Sylvanas is the Caverns hero, put four into play instead.
+Lord of the Pit (Caverns Raid-34)
+Caverns Event — Mannoroth
+The first time the Caverns hero attacks this turn, ready him. <p> If Mannoroth is the Caverns hero, when he deals combat damage to an opposing hero this turn, put a 5 [Shadow] / 5 [Health] Doomguard Demon Monster ally token into play.
+Moonstrike (Caverns Raid-35)
+Caverns Event — Echo of Tyrande
+The Caverns hero deals 10 arcane damage to the Raiding heroes divided as the Raiders choose. <p> If Tyrande is the Caverns hero, she deals 30 arcane damage to the Raiding heroes divided as the Raiders choose instead.
+Queen of Madness (Caverns Raid-36)
+Caverns Event — Azshara
+Flip an additional Caverns card for each Caverns hero that has been defeated. <p> If Azshara is the Caverns hero, put four guard counters on her.
+Raid Warning: Annihilation (Caverns Raid-37)
+Caverns Event
+Ongoing: At the start of the Caverns hero's next turn, a random Raider destroys all abilities, allies, and equipment he controls, then remove this event from the game. <p> Exhaust two friendly allies that share a [Horde] or [Alliance] race >>> Destroy this event. Any Raider may use this power.
+Raid Warning: Dark Summoning (Caverns Raid-38)
+Caverns Event
+Ongoing: At the start of the Caverns hero's next turn, flip two additional Caverns cards, then remove this event from the game. <p> Exhaust two friendly allies that share a [Horde] or [Alliance] race >>> Destroy this event. Any Raider may use this power.
+Time Fracture (Caverns Raid-39)
+Caverns Event — Murozond
+Switch the ATK and Health of each Raiding ally this turn. <p> If Murozond is the Caverns hero, double the number of time counters on him.
+Doomguard (Caverns Raid Token)
+Monster Token Ally — Doomguard Demon, 5 [Shadow] / 5 Health
+Ghoul (Caverns Raid Token)
+Token Ally — Ghoul, 3 [Melee] / 3 Health

@@ -281,7 +281,7 @@ FX[7052] = { resolve: (s, it) => { const mine = inPlayCount9(s, me(s, it.pl)); c
 FX[7053] = { modes: playerModes(-3, 3), resolve: (s, it) => { const n = alliesOf(me(s, it.pl)).filter(a => a.atkType === 'Shadow').length; if (n > 0) q(s, { op: 'call', k: 'E:discard', a: { pid: it.mode, n, src: 'Exasperate' } }); } };
 FX[7054] = { powers: [{ key: 'misery', label: tr('Ziel-Spieler legt die obersten X Karten in den Friedhof'), cost: 'X', act: true, modes: (s, pid) => [{ label: tr('Gegner'), v: oppPid(s, pid), plFoe: true, ai: 2 }, { label: tr('Du selbst'), v: pid, plSelf: true, ai: -3 }],
     resolve: (s, it) => millN(s, it.mode, it.x || 0) }] };
-function millN(s, pid, n) { const p = me(s, pid); let k = 0; for (let i = 0; i < n && p.deck.length; i++) { p.graveyard.push(makeCardInst(p.deck.pop(), false, p.deckOwner || pid)); k++; } if (k) L(s, tr`${p.hero.name} legt ${k} Karte(n) vom Deck in den Friedhof.`, '', pid); }
+function millN(s, pid, n) { const p = me(s, pid); let k = 0; for (let i = 0; i < n && deckN(s, p); i++) { p.graveyard.push(makeCardInst(p.deck.pop(), false, p.deckOwner || pid)); k++; } if (k) L(s, tr`${p.hero.name} legt ${k} Karte(n) vom Deck in den Friedhof.`, '', pid); }
 // KI: nicht, wenn der Gegner einem damit Babagahnoosh (Set icecrown) geben kann und das zu viele Karten kostet
 FX[7055] = { aiSkip: (s, pid, c, o) => typeof babaTooCostly === 'function' && getOpponent(s, pid).hand.some(a => a.id === 13165 && (a.cost || 0) <= (o.x || 0)) && babaTooCostly(s, pid, c), xRange: () => ({ min: 0, max: 20 }), modes: (s, pid) => [{ label: tr('Gegner'), v: oppPid(s, pid), plFoe: true, ai: 3 }],
     resolve: (s, it) => { const o = me(s, oppPid(s, it.pl)); showHand(s, it.pl, o.id, 'Precognition'); const l = o.hand.filter(c => c.type === 'Ally' && (c.cost || 0) <= (it.x || 0)); if (!l.length) return;
@@ -807,7 +807,7 @@ FX[7266] = { on: { startOfTurn: (s, c, d, pid) => { if (d.pid === pid) trig(s, {
     k: { add: (s, a) => capture(s, findCharacter(s, a.uid), alliesOf(me(s, a.pid)).reduce((n, x) => n + (x.cost || 0), 0)) },
     powers: [{ key: 'silithus', label: tr('200 Zähler entfernen: Kontrolle über alle Karten im Spiel außer Helden'), act: true, canUse: capOk(200), selfCost: removeCaptures(200),
         resolve: (s, it) => { const o = foe(s, it.pl); nonHeroCards(s, o).forEach(c => { if (c.type === 'Ability' && !isAllyLike(c)) moveOngoing(s, c, it.pl); else if (isEquip(c)) moveEquip(s, c, it.pl); else changeControl(s, c, it.pl); });
-            const p = me(s, it.pl); o.resources.splice(0).forEach(r => p.resources.push(r)); L(s, tr`Silithus: ${p.hero.name} übernimmt alle Karten des Gegners.`, 'log-hit', it.pl); } }] };
+            const p = me(s, it.pl); o.resources.splice(0).forEach(r => { r.plunderFrom = r.plunderFrom || o.id; p.resources.push(r); }); L(s, tr`Silithus: ${p.hero.name} übernimmt alle Karten des Gegners.`, 'log-hit', it.pl); } }] };
 FX[7267] = fxMix(onOppAllyDies(7267), { powers: [{ key: 'epl', label: tr('4 Zähler entfernen: Jeder gegnerische Held fügt sich 4 Naturschaden zu'), act: true, canUse: capOk(4), selfCost: removeCaptures(4),
     resolve: (s, it) => { const h = foe(s, it.pl).hero; dealDamage(s, { src: h.uid, tgt: h.uid, amt: 4, dt: 'Nature' }); } }] });
 FX[7268] = fxMix(onOppAllyDies(7268), { powers: [{ key: 'twinspire', label: tr('2 Zähler entfernen: Ally (Kosten ≤ 2) aus deinem Friedhof ins Spiel'), cost: 2, act: true, myTurn: true, canUse: capOk(2), selfCost: removeCaptures(2),

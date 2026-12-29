@@ -92,6 +92,8 @@
 .ps-foot { display: flex; align-items: center; gap: 14px; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(201, 168, 76, .18); }
 .ps-status { flex: 1; margin: 0; text-align: center; font-size: 13.5px; color: #e8dcc0; min-height: 1.3em; }
 .ps-status.err { color: #ff8a7a; font-weight: bold; }
+.ps-status.note { color: #ffcf6b; }
+.dbox-special.rsu-bossart { background-size: cover; background-position: center; }   /* Raid ohne Box-Bild: Artwork auf der Kachel */
 .ps-go { flex: 0 0 auto; margin-left: auto; min-width: 190px; padding: 11px 30px; font-size: 18px; font-weight: bold; border-radius: 6px; }
 .ps-go[disabled] { opacity: .45; cursor: default; }
 .ps-go.on { box-shadow: 0 0 0 2px #6ee7b7 inset; }
@@ -332,6 +334,7 @@
 .ps-step { display: inline-flex; align-items: center; margin-top: 5px; border-radius: 6px; background: rgba(10, 6, 3, .85); box-shadow: 0 2px 8px rgba(0, 0, 0, .6), inset 0 0 0 1px rgba(138, 106, 44, .5); }
 .ps-step b { min-width: 74px; padding: 0 2px; text-align: center; font: bold 13px/36px Georgia, serif; color: #ffe2a0; letter-spacing: .3px; text-shadow: 0 1px 2px #000; cursor: default; }
 .ps-step.dis b { padding: 0 14px; }
+@media (max-width: 1180px) { .ps-raidside .ps-step { max-width: 100%; } .ps-raidside .ps-step b { min-width: 0; flex: 1 0 auto; } .ps-raidside .ps-step .ps-sarr { flex: 0 1 40px; min-width: 20px; } }   /* fünf Raider: die Pfeile werden schmaler, nichts überlappt */
 .ps-sarr { position: relative; flex: 0 0 40px; width: 40px; height: 36px; padding: 0; border: 0; border-radius: 6px; background: transparent; cursor: pointer;
     -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: background .2s; }
 .ps-sarr i { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; border: solid #c9a85a; border-width: 0 0 2px 2px; transform: translate(-30%, -50%) rotate(45deg); transition: border-color .2s, transform .25s cubic-bezier(.34, 1.56, .64, 1); }
