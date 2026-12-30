@@ -1726,6 +1726,7 @@ function flipShowAnim(node, r, uid, from, to, glowTop, o = {}) {
     if (typeof sfx !== 'undefined') setTimeout(() => sfx.play('flip'), MS * T.glow);
 }
 function playFxEvents(prevRects) {
+    if (G.real && typeof spxPreload === 'function') spxPreload(G);                       // Effekte und Sounds der Decks gleich zu Partiebeginn laden
     const evs = G.fxq; if (!evs || !evs.length) return;
     G.fxq = [];
     playFxList(evs, prevRects);
@@ -1844,18 +1845,11 @@ function markSabotagePlayerZones() {
 }
 // Gemeinsame Interaktion für jede Karte im Spiel (Held, Ally, Ausrüstung, laufende Fähigkeit)
 // Protector (gedruckt, verliehen oder per Dauereffekt – hasProtector): Schild oben auf der Karte, dreht beim Erschöpfen mit
-const PROTECTOR_SVG = '<svg viewBox="0 0 40 46" aria-hidden="true"><defs>' +
-    '<linearGradient id="pshS" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#dfe8f2"/><stop offset=".5" stop-color="#8fa3b8"/><stop offset="1" stop-color="#4d5f73"/></linearGradient>' +
-    '<linearGradient id="pshG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a8"/><stop offset="1" stop-color="#b8862e"/></linearGradient></defs>' +
-    '<path d="M20 2 L37 8 V21 C37 33 29 40 20 44 C11 40 3 33 3 21 V8 Z" fill="url(#pshG)" stroke="#3a2a10" stroke-width="1.5"/>' +
-    '<path d="M20 6.5 L33 11 V21 C33 30.5 27 36 20 39.3 C13 36 7 30.5 7 21 V11 Z" fill="url(#pshS)"/>' +
-    '<path d="M20 6.5 V39.3 M8.5 19 H31.5" stroke="#b8862e" stroke-width="2.4" stroke-linecap="round"/>' +
-    '<circle cx="20" cy="19" r="4" fill="url(#pshG)" stroke="#3a2a10" stroke-width="1"/></svg>';
 function markProtector(node, c) {
     if (!G || !(c.type === 'Hero' || isAllyLike(c)) || (c.fd && !isMine(c.uid)) || !hasProtector(G, c)) return;   // fd: verdeckte Karte des Gegners verrät nichts
     node.classList.add('has-protector');
     const host = node.querySelector('.cfx-tilt') || node;
-    const b = document.createElement('div'); b.className = 'protector-badge'; b.title = 'Protector'; b.innerHTML = PROTECTOR_SVG;
+    const b = document.createElement('div'); b.className = 'protector-badge'; b.title = 'Protector'; b.innerHTML = '<img src="icons/protector.webp" alt="" draggable="false">';
     host.appendChild(b);
 }
 function decorateInPlay(node, c) {

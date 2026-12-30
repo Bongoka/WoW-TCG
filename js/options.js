@@ -22,7 +22,7 @@ const FOIL_KEY = 'wow_tcg_foils';
 const foilOn = () => optGet(FOIL_KEY, '1') !== '0';
 // Alle Schlüssel, die „Alles zurücksetzen“ löscht (Sprache, Decks, Spielstände und Online-Name bleiben)
 const OPT_RESET_KEYS = [DIFF_KEY, 'wow_tcg_cpu_speed', 'wow_tcg_cpu_boost', 'wow_tcg_auto_end_turn', 'wow_tcg_prio_manual', 'wow_tcg_mulligan_mode', 'wow_tcg_rules_text',
-    'wow_tcg_res_hint_off', 'wow_tcg_muted', 'wow_tcg_vol_music', 'wow_tcg_vol_fx', 'wow_tcg_bg_mute', 'wow_tcg_spellfx', 'wow_tcg_ui_zoom',
+    'wow_tcg_res_hint_off', 'wow_tcg_muted', 'wow_tcg_vol_music', 'wow_tcg_vol_fx', 'wow_tcg_bg_mute', 'wow_tcg_spellfx', 'wow_tcg_spellfx_style', 'wow_tcg_ui_zoom',
     'wow_tcg_img_style', 'wow_tcg_img_q_hand', 'wow_tcg_img_q_field', 'wow_tcg_img_q_zoom', 'wow_tcg_img_hr', 'wow_tcg_vibrate', 'wow_tcg_mp_popups', WAKE_KEY, DMG_KEY, FOIL_KEY];
 
 function optRerenderImgs() { if (G) render(); const db = document.getElementById('deck-builder-modal'); if (db && db.style.display === 'flex' && typeof renderDBAll === 'function') renderDBAll(); }
@@ -111,6 +111,8 @@ function optItems() {
             { tab: 'view', sub: true, label, seg: imgQ3, get: () => imgQ(area), set: v => { optSet(IMG_Q_KEYS[area], v); optRerenderImgs(); } })),
         { tab: 'view', label: tr('Zauber-Effekte'), desc: tr('Animationen auf dem Spielfeld. Aus spart Akku.'),
           seg: onOff, get: () => SPX.on ? '1' : '0', set: v => { SPX.on = v === '1'; optSet('wow_tcg_spellfx', v); } },
+        { tab: 'view', label: tr('Effekt-Stil'), desc: tr('Original: Zauber sehen aus wie in WoW Classic, neuere wie in Wrath. Zauber ohne Vorbild bleiben gemalt.'), show: () => SPX.on,
+          seg: [['orig', tr('Original')], ['painted', tr('Gemalt')]], get: () => SPX.orig ? 'orig' : 'painted', set: v => { SPX.orig = v === 'orig'; optSet('wow_tcg_spellfx_style', v); SPX.game = null; SPX.sig = ''; } },
         { tab: 'view', label: tr('Vibration'), desc: tr('Kurze Vibration beim Ausspielen, bei Treffern und Zerstörung.'), show: () => typeof hapticAvailable === 'function' && hapticAvailable(),
           seg: onOff, get: () => hapticOn() ? '1' : '0', set: v => { optSet(HAPTIC_KEY, v); if (v === '1') haptic('hit'); } },
         // Spaß-Option zuletzt
@@ -145,7 +147,7 @@ function optResetAll(b) {
     }
     clearTimeout(OPTS.resetT);
     OPT_RESET_KEYS.forEach(k => optSet(k, null));
-    optSetMuted(false); sfx.setFxVol(); SPX.on = true;
+    optSetMuted(false); sfx.setFxVol(); SPX.on = true; SPX.orig = true;
     if (clOn()) clToggle(); try { localStorage.removeItem(CL_KEY); } catch (e) {}
     applyUiZoom(); if (G) { G.stopAll = prioManual(); layoutBoard(false); }
     updateImgStyleOptions(); optRerenderImgs();

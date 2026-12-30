@@ -208,9 +208,9 @@
 .cfx-fd-cost.ability { left: 14%; top: 8.7%; background: radial-gradient(circle, #2c1747 62%, transparent 72%); }
 .cfx-fd-cost.equip { left: 13.3%; top: 8%; background: radial-gradient(circle, #2a2d31 62%, transparent 72%); }
 /* Protector: Schild oben mittig auf der Karte (sitzt in .cfx-tilt, dreht beim Erschöpfen mit) */
-.protector-badge { position: absolute; left: 50%; top: -5cqw; width: 22cqw; transform: translateX(-50%); z-index: 6; pointer-events: none;
+.protector-badge { position: absolute; left: 50%; top: -6cqw; width: 25cqw; transform: translateX(-50%); z-index: 6; pointer-events: none;
     filter: drop-shadow(0 0.8cqw 1.6cqw rgba(0,0,0,.85)) drop-shadow(0 0 2.5cqw rgba(150,190,230,.55)); }
-.protector-badge svg { display: block; width: 100%; height: auto; }
+.protector-badge img { display: block; width: 100%; height: auto; }
 
 /* ---------------------------------------------------------------- Pulsierende Leuchtränder über die GPU
    Früher pulsierte box-shadow der Karte: Stil und Neuzeichnen in jedem Bild (Tablet, 120 Hz: ~40 % CPU im CPU-Zug, bin/perfprobe.js).

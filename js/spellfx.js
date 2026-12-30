@@ -19,6 +19,7 @@
 //   >ziel    : self (eigener Held), opp (gegnerischer Held), side (gegnerische Seite); Standard: Ziele des Zaubers
 //   @sound   : Schlüssel aus SPELL_SND (Datei sounds/spells/<datei>.ogg), mehrere mit Komma
 //   xN       : Größe
+// Zauber mit Vorbild in WoW 1.12 zeigen dessen Original-Effekt (spellfx_orig.js, Liste SPXO_SPELL in spellfx_map.js).
 // Neue Zauber: eine Zeile in SPELL_NAME (oder SPELL_ID) ergänzen.
 // ============================================================================
 
@@ -239,6 +240,8 @@ const SPELL_PATTERN = [
 // ============================================================================
 const SPX = { on: true, vol: 0.5, cv: null, g: null, dpr: 1, raf: 0, list: [], spr: {}, buf: {}, raw: {}, game: null, parsed: {} };
 try { SPX.on = localStorage.getItem('wow_tcg_spellfx') !== '0'; } catch (e) { }
+SPX.orig = true;                                                                 // Original-Effekte aus WoW 1.12 (spellfx_orig.js), wo es sie gibt; false = immer die gemalten Vorlagen
+try { SPX.orig = localStorage.getItem('wow_tcg_spellfx_style') !== 'painted'; } catch (e) { }
 const S_TAU = Math.PI * 2;
 
 function spxCanvas() {
@@ -288,6 +291,79 @@ const sEaseIn = k => k * k;
 const sFade = (k, a = 0.12, b = 0.7) => k < a ? k / a : k > b ? Math.max(0, 1 - (k - b) / (1 - b)) : 1;
 const sRnd = (a, b) => a + Math.random() * (b - a);
 
+// ---------------------------------------------------------------- Gemalte Texturen (icons/fx/*.webp: weiß, Helligkeit = Deckkraft)
+// Eingefärbt je Palette in vier Stufen (dunkle Stellen P[3] … hellste P[0]) – nur über Compositing, nie getImageData:
+// so geht es auch bei direkt geöffneter index.html (file://). Fertige Farben liegen in SPX.tint; je Partie neu (spxPreload).
+const SPX_TEX = ['bubble', 'wave', 'icering', 'iceburst', 'iceframe', 'icesheet', 'shard', 'impact', 'flare', 'flame', 'smoke', 'rune', 'crest', 'slash', 'vines'];
+// Lage des Rings in der Textur (Anteil des halben Bildes) – so trifft der Ring genau den gewünschten Radius
+const SPX_RINGR = { bubble: 0.89, wave: 0.79, icering: 0.6, rune: 0.95 };
+function spxTexLoad() {
+    if (SPX.tex) return SPX.tex;
+    SPX.tex = {}; SPX.tint = {};
+    for (const n of SPX_TEX) { const im = new Image(); im.src = 'icons/fx/' + n + '.webp'; SPX.tex[n] = im; if (im.decode) im.decode().catch(() => { }); }
+    return SPX.tex;
+}
+function spxWarm() { return Promise.all(Object.values(spxTexLoad()).map(i => i.decode().catch(() => { }))); }   // Prüfstand/Tests: warten, bis alles da ist
+// dark: nur die dunkelste Farbe (Rauchschatten, deckend gezeichnet)
+function spxTint(name, P, dark) {
+    const im = spxTexLoad()[name]; if (!im || !im.complete || !im.naturalWidth) return null;
+    if (name === 'vines') return im;
+    const key = name + P[0] + P[2] + P[3] + (dark ? 'd' : ''); if (SPX.tint[key]) return SPX.tint[key];
+    const w = im.naturalWidth, h = im.naturalHeight, mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+    const out = mk(), og = out.getContext('2d'), tmp = mk(), tg = tmp.getContext('2d');
+    const layer = (col, sq) => {                                                          // sq: so oft mit sich selbst malnehmen (Helligkeit hoch 1, 2, 4, 8)
+        tg.globalCompositeOperation = 'copy'; tg.drawImage(im, 0, 0);
+        tg.globalCompositeOperation = 'destination-in'; for (let i = 0; i < sq; i++) tg.drawImage(tmp, 0, 0);
+        tg.globalCompositeOperation = 'source-in'; tg.fillStyle = col; tg.fillRect(0, 0, w, h);
+        og.drawImage(tmp, 0, 0);
+    };
+    if (dark) layer(P[3], 0); else { layer(P[3], 0); layer(P[2], 1); layer(P[1], 2); layer(P[0], 3); }
+    return (SPX.tint[key] = out);
+}
+// Welche Texturen eine Vorlage braucht: beim Partiestart in Ruhepausen einfärben, sonst ruckelt der erste Zauber
+const SPX_USE = { nova: 'wave impact', bolt: 'smoke impact flare wave', arrow: 'shard impact flare wave', beam: 'impact wave flare', lightning: 'impact', shield: 'bubble smoke flare wave', heal: 'rune smoke flare', roots: '',
+    smoke: 'smoke', slash: 'slash impact flare', claw: 'slash impact flare', aura: 'rune wave flare', rain: 'smoke', ground: 'rune wave', dash: 'smoke impact flare wave', grip: 'smoke flame flare impact wave',
+    drain: 'smoke flare', poof: 'smoke', morph: 'rune smoke flare', freeze: 'iceframe icesheet iceburst shard smoke flare', explode: 'impact wave smoke' };
+const SPX_USE_KIND = { ice: 'icering iceburst shard smoke', fire: 'flame', smoke: 'smoke', light: 'flare' };
+function spxWarmTints(pairs) {
+    const jobs = new Map(), add = (n, pn, dark) => { if (SPX_PAL[pn]) jobs.set(n + pn + (dark ? 'd' : ''), [n, SPX_PAL[pn], dark]); };
+    for (const [t, pn] of pairs) {
+        const kind = spxKind(pn), crest = t === 'shield' && (pn === 'steel' || pn === 'rage'), own = t === 'shield' && kind !== 'ice' || t === 'aura' || t === 'heal' || t === 'freeze' || t === 'slash' || t === 'claw';
+        const need = (crest ? 'crest flare wave' : SPX_USE[t] || '') + (own ? '' : ' ' + SPX_USE_KIND[kind]);
+        for (const n of need.split(' ')) if (n) add(n, pn);
+        if (/smoke|slash/.test(need) && !own || t === 'slash' || t === 'claw') add(own ? 'slash' : 'smoke', pn, true);
+    }
+    const q = [...jobs.values()], idle = window.requestIdleCallback ? f => requestIdleCallback(f, { timeout: 1500 }) : f => setTimeout(f, 60), game = SPX.game;
+    const step = () => { if (SPX.game !== game || !q.length) return; if (!SPX.raf) { const j = q.shift(), c = spxTint(...j); if (c && c.getContext) { const w = spxWarmCv(); w.drawImage(c, 0, 0, 1, 1); } } idle(step); };   // nicht während ein Effekt läuft
+    spxWarm().then(() => idle(step));
+}
+function spxWarmCv() { return SPX.warm || (SPX.warm = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d')); }
+// Textur mittig zeichnen; w/h = Größe, rot = Drehung, sy = Stauchung nach der Drehung (liegende Kreise)
+function sTex(g, name, P, x, y, w, h, a, rot = 0, sy = 1, dark = false) {
+    if (a <= 0.004 || w <= 0 || h <= 0) return;
+    const c = spxTint(name, P, dark); if (!c) return;
+    g.save(); if (g.globalCompositeOperation === 'lighter') g.globalCompositeOperation = 'screen';   // screen: überlagertes Leuchten brennt nicht zu Weiß aus
+    g.globalAlpha = Math.min(1, a); g.translate(x, y); if (sy !== 1) g.scale(1, sy); if (rot) g.rotate(rot);
+    g.drawImage(c, -w / 2, -h / 2, w, h); g.restore();
+}
+// Ring-Textur so, dass der Ring auf Radius r liegt
+function sRing(g, name, P, x, y, r, a, rot = 0, sy = 1) { const d = 2 * r / SPX_RINGR[name]; sTex(g, name, P, x, y, d, d, a, rot, sy); }
+// Weicher senkrechter Lichtstreif (statt gezeichneter Linie)
+function sStreak(g, x, y, w, h, col, a) { if (a <= 0) return; g.globalAlpha = Math.min(1, a); g.drawImage(spxSprite(col), x - w, y - h / 2, w * 2, h); }
+// Lichtsäule: seitlich weich, oben hell, läuft unten sanft aus (vorgerendert je Farbe)
+function sColumn(g, x, y0, y1, w, col, a) {
+    if (a <= 0) return; const key = '|' + col; let s = SPX.spr[key];
+    if (!s) {
+        s = SPX.spr[key] = document.createElement('canvas'); s.width = 64; s.height = 128; const c = s.getContext('2d');
+        let gr = c.createLinearGradient(0, 0, 64, 0); [[0, '00'], [0.2, '18'], [0.36, '70'], [0.5, 'ff'], [0.64, '70'], [0.8, '18'], [1, '00']].forEach(([o, h]) => gr.addColorStop(o, col + h)); c.fillStyle = gr; c.fillRect(0, 0, 64, 128);
+        gr = c.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, '#000'); gr.addColorStop(0.62, '#000'); gr.addColorStop(0.85, '#0006'); gr.addColorStop(1, '#0000'); c.globalCompositeOperation = 'destination-in'; c.fillStyle = gr; c.fillRect(0, 0, 64, 128);
+    }
+    g.globalAlpha = Math.min(1, a); g.drawImage(s, x - w / 2, y0, w, y1 - y0);
+}
+// Wie eine Schule „aufschlägt“: Eis splittert, Feuer lodert, Schatten raucht, sonst Lichtfunken
+const spxKind = pn => pn === 'frost' ? 'ice' : pn === 'fire' || pn === 'rage' ? 'fire' : pn === 'fel' ? 'fire' : ['shadow', 'unholy', 'poison', 'earth'].includes(pn) ? 'smoke' : 'light';
+const spxPalName = P => { for (const k in SPX_PAL) if (SPX_PAL[k] === P) return k; return ''; };
+
 // Funkenregen aus einem Punkt
 function spxBurst(x, y, P, o = {}) {
     const n = o.n || 18, ps = [];
@@ -305,22 +381,59 @@ function spxBurst(x, y, P, o = {}) {
     });
 }
 // Druckwelle
-function spxRing(x, y, r0, r1, col, o = {}) {
+function spxRing(x, y, r0, r1, P, o = {}) {
+    const rot = Math.random() * S_TAU;
     spxAdd(o.delay || 0, o.dur || 500, (g, k) => {
-        const e = sEaseOut(k);
-        g.globalCompositeOperation = 'lighter'; g.globalAlpha = (1 - k) * (o.a || 0.8);
-        g.strokeStyle = col; g.lineWidth = (o.w || 10) * (1 - k) + 1;
-        g.beginPath(); g.ellipse(x, y, sLerp(r0, r1, e), sLerp(r0, r1, e) * (o.sy || 1), 0, 0, S_TAU); g.stroke();
+        g.globalCompositeOperation = 'lighter';
+        sRing(g, o.tex || 'wave', P, x, y, sLerp(r0, r1, sEaseOut(k)), Math.pow(1 - k, 1.4) * (o.a || 0.9), rot + k * 0.25, o.sy || 1);
     });
 }
 function spxFlash(t, P, o = {}) {
     spxAdd(o.delay || 0, o.dur || 380, (g, k) => { g.globalCompositeOperation = 'lighter'; sGlow(g, t.x, t.y, t.w * (o.r || 0.9) * (0.7 + k * 0.6), P[o.c || 1], (1 - k) * (o.a || 0.9)); });
 }
-// Einschlag am Ziel: Blitz, Funken, Welle
+// Wolken aus einer Textur (Rauch, Flammen, Eisnebel): quellen auf, drehen sich, verwehen
+function spxPuffs(x, y, P, o = {}) {
+    const n = o.n || 7, ps = [], tex = o.tex || 'smoke';
+    for (let i = 0; i < n; i++) { const a = i / n * S_TAU + sRnd(-0.5, 0.5); ps.push({ a, d: sRnd(0.25, 1) * (o.r || 60), s: sRnd(0.7, 1.25) * (o.size || 80), r: sRnd(0, S_TAU), v: sRnd(-0.9, 0.9), t: sRnd(0, 0.18) }); }
+    spxAdd(o.delay || 0, o.dur || 800, (g, k) => {
+        for (const p of ps) {
+            const kk = (k - p.t) / (1 - p.t); if (kk <= 0) continue;
+            const e = sEaseOut(kk), px = x + Math.cos(p.a) * p.d * e, py = y + Math.sin(p.a) * p.d * e - (o.rise || 0) * kk, sz = p.s * (0.45 + 0.75 * e), al = Math.min(1, kk * 9) * Math.pow(1 - kk, 1.3) * (o.a || 1), rot = p.r + p.v * kk;
+            if (o.dark) { g.globalCompositeOperation = 'source-over'; sTex(g, 'smoke', P, px, py, sz * 1.15, sz * 1.15, al * o.dark, rot, 1, true); }
+            g.globalCompositeOperation = 'lighter'; sTex(g, tex, P, px, py, sz, sz, al * (o.lit == null ? 1 : o.lit), rot);
+        }
+    });
+}
+// Splitter fliegen weg, drehen sich und fallen
+function spxShards(x, y, P, o = {}) {
+    const n = o.n || 9, ps = [];
+    for (let i = 0; i < n; i++) { const a = i / n * S_TAU + sRnd(-0.3, 0.3); ps.push({ a, x: x + Math.cos(a) * (o.rx || 0) * sRnd(0.4, 1), y: y + Math.sin(a) * (o.ry || 0) * sRnd(0.4, 1), v: sRnd(0.5, 1.1) * (o.spd || 0.22), s: sRnd(0.55, 1.15) * (o.size || 34), sp: sRnd(-3, 3), l: sRnd(0.7, 1) }); }
+    spxAdd(o.delay || 0, o.dur || 700, (g, k, el) => {
+        for (const p of ps) {
+            const kk = k / p.l; if (kk >= 1) continue;
+            const d = p.v * el * (1 - kk * 0.4), px = p.x + Math.cos(p.a) * d, py = p.y + Math.sin(p.a) * d + el * el * 0.00022, rot = p.a + Math.PI / 2 + p.sp * kk, al = kk < 0.55 ? 1 : 1 - (kk - 0.55) / 0.45;
+            g.globalCompositeOperation = 'source-over'; sTex(g, 'shard', P, px, py, p.s * 0.2, p.s, al, rot);
+            g.globalCompositeOperation = 'lighter'; sTex(g, 'shard', P, px, py, p.s * 0.2, p.s, al * 0.3, rot);
+        }
+    });
+}
+// Einschlag am Ziel je nach Schule: Eis splittert, Feuer lodert, Schatten raucht, Licht sprüht Funken
 function spxImpact(t, P, delay, s = 1) {
-    spxFlash(t, P, { delay, r: 0.85 * s });
-    spxBurst(t.x, t.y, P, { delay, n: Math.round(16 * s), spd: 0.3 * s });
-    spxRing(t.x, t.y, t.w * 0.15, t.w * 0.75 * s, P[2], { delay, dur: 450 });
+    const kind = spxKind(spxPalName(P)), rot = sRnd(0, S_TAU);
+    spxFlash(t, P, { delay, r: 0.85 * s, a: 0.8 });
+    spxAdd(delay, kind === 'ice' ? 620 : 480, (g, k) => {
+        const e = sEaseOut(k), d = t.w * s, a = Math.pow(1 - k, 1.5);
+        if (kind === 'ice') { g.globalCompositeOperation = 'source-over'; sTex(g, 'iceburst', P, t.x, t.y, d * (0.7 + 0.75 * e), d * (0.7 + 0.75 * e), a, rot); }
+        g.globalCompositeOperation = 'lighter';
+        if (kind === 'ice') sTex(g, 'iceburst', P, t.x, t.y, d * (0.7 + 0.75 * e), d * (0.7 + 0.75 * e), a * 0.3, rot);
+        else sTex(g, 'impact', P, t.x, t.y, d * (0.6 + 1.1 * e), d * (0.6 + 1.1 * e), a, rot);
+        sTex(g, 'flare', P, t.x, t.y, d * (1.5 - 0.5 * k), d * (1.5 - 0.5 * k), a * a, 0.2);
+    });
+    if (kind === 'ice') { spxShards(t.x, t.y, P, { delay, n: 8, spd: 0.24 * s, size: 30 * s }); spxPuffs(t.x, t.y, P, { delay, n: 5, r: t.w * 0.4 * s, size: t.w * 0.7 * s, dur: 900, a: 0.35 }); }
+    else if (kind === 'fire') spxPuffs(t.x, t.y, P, { delay, tex: 'flame', n: 5, r: t.w * 0.26 * s, size: t.w * 0.72 * s, dur: 620, rise: 18, dark: 0.35 });
+    else if (kind === 'smoke') spxPuffs(t.x, t.y, P, { delay, n: 6, r: t.w * 0.34 * s, size: t.w * 0.75 * s, dur: 820, rise: 14, dark: 0.7 });
+    spxBurst(t.x, t.y, P, { delay, n: Math.round(12 * s), spd: 0.3 * s, size: 4.5 });
+    spxRing(t.x, t.y, t.w * 0.15, t.w * 0.75 * s, P, { delay, dur: 450, a: 0.7 });
 }
 // Zackige Linie (Blitz) mit festem Zufall je Zeitfenster → flackert
 function spxJag(a, b, seed, rough = 0.18) {
@@ -348,49 +461,66 @@ const SPX_T = {
         const o = C.src, P = C.pal, tg = C.tg, dur = 1000;
         const R = Math.max(innerHeight * 0.45, ...tg.map(t => Math.hypot(t.x - o.x, t.y - o.y) + t.w * 0.7));
         const rad = k => R * (1 - Math.pow(1 - k, 2.2));
-        const style = C.pn === 'frost' || C.pn === 'steel' ? 'shard' : C.pn === 'fire' || C.pn === 'rage' ? 'flame' : 'spark';
-        spxAdd(0, 420, (g, k) => { g.globalCompositeOperation = 'lighter'; sGlow(g, o.x, o.y, o.w * (0.9 + k * 1.2) * C.s, P[0], 1 - k); sGlow(g, o.x, o.y, o.w * 1.6 * C.s, P[2], (1 - k) * 0.7); });
-        const sh = []; for (let i = 0; i < 64; i++) sh.push({ a: Math.random() * S_TAU, f: sRnd(0.78, 1.04), s: sRnd(5, 13), c: P[i % 3], r: sRnd(-0.6, 0.6) });
+        const kind = C.pn === 'steel' ? 'blade' : spxKind(C.pn), rot = sRnd(0, S_TAU);
+        spxAdd(0, 420, (g, k) => { g.globalCompositeOperation = 'lighter'; sGlow(g, o.x, o.y, o.w * (0.9 + k * 1.2) * C.s, P[1], (1 - k) * 0.8); sGlow(g, o.x, o.y, o.w * 1.6 * C.s, P[2], (1 - k) * 0.7);
+            sTex(g, kind === 'ice' ? 'iceburst' : 'impact', P, o.x, o.y, o.w * (1 + k * 2.2) * C.s, o.w * (1 + k * 2.2) * C.s, 1 - k, rot); });
+        // Mitgetragene Teilchen: Eissplitter, Flammen, Rauch, Klingen oder Funken
+        const N = { ice: 110, fire: 26, smoke: 24, blade: 14, light: 40 }[kind], sh = [];
+        for (let i = 0; i < N; i++) sh.push({ a: i / N * S_TAU + sRnd(-0.12, 0.12), f: sRnd(0.84, 1.02), s: sRnd(0.7, 1.3), c: P[i % 3], r: sRnd(-0.35, 0.35), v: sRnd(-1.2, 1.2) });
         spxAdd(0, dur, (g, k) => {
             const r = rad(k), a = 1 - sEaseIn(k);
             g.globalCompositeOperation = 'lighter';
-            const gr = g.createRadialGradient(o.x, o.y, r * 0.55, o.x, o.y, r);
-            gr.addColorStop(0, P[3] + '00'); gr.addColorStop(0.85, P[2] + '38'); gr.addColorStop(1, P[1] + '70');
-            g.globalAlpha = a * 0.8; g.fillStyle = gr; g.beginPath(); g.arc(o.x, o.y, r, 0, S_TAU); g.fill();
-            g.globalAlpha = a * 0.9; g.strokeStyle = P[2]; g.lineWidth = 26 * (1 - k) + 3; g.stroke();
-            g.strokeStyle = P[0]; g.lineWidth = 5 * (1 - k) + 1; g.stroke();
+            const gr = g.createRadialGradient(o.x, o.y, r * 0.35, o.x, o.y, r * 1.02);
+            gr.addColorStop(0, P[3] + '00'); gr.addColorStop(0.7, P[2] + '1c'); gr.addColorStop(0.93, P[2] + '55'); gr.addColorStop(1, P[2] + '00');
+            g.globalAlpha = a * 0.8; g.fillStyle = gr; g.beginPath(); g.arc(o.x, o.y, r * 1.02, 0, S_TAU); g.fill();
+            // Der gemalte Eisring nur nah am Zaubernden (sonst würde er riesig und deckte das Feld zu), außen tragen ihn einzelne Splitter
+            if (kind === 'ice') { g.globalCompositeOperation = 'source-over'; const near = a * sClamp(1.5 - r / (o.w * 2.6)); sRing(g, 'icering', P, o.x, o.y, r * 0.86, near * 0.7, rot + 0.4); sRing(g, 'icering', P, o.x, o.y, r * 0.95, near, rot); g.globalCompositeOperation = 'lighter'; sRing(g, 'wave', P, o.x, o.y, r, a * 0.8, -rot); }
+            else { sRing(g, 'wave', P, o.x, o.y, r, a, rot + k * 0.3); sRing(g, 'wave', P, o.x, o.y, r * 0.93, a * 0.5, -rot - k * 0.4); }
             for (const p of sh) {
                 const d = r * p.f, x = o.x + Math.cos(p.a) * d, y = o.y + Math.sin(p.a) * d;
-                if (style === 'shard') {
-                    g.save(); g.translate(x, y); g.rotate(p.a + p.r); g.globalAlpha = a; g.fillStyle = p.c;
-                    const L = p.s * 2.2 * (1 - k * 0.4), W = p.s * 0.45;
-                    g.beginPath(); g.moveTo(L, 0); g.lineTo(0, W); g.lineTo(-L * 0.6, 0); g.lineTo(0, -W); g.closePath(); g.fill(); g.restore();
-                } else sGlow(g, x, y, p.s * (style === 'flame' ? 2.2 : 1.3) * (1.1 - k * 0.6), p.c, a);
+                if (kind === 'ice') { const L = o.w * 0.62 * p.s * C.s * Math.min(1, r / (o.w * 2.2)), sp = p.a + Math.PI / 2 + p.r * 0.7; g.globalCompositeOperation = 'source-over'; sTex(g, 'shard', P, x, y, L * 0.2, L, a, sp); g.globalCompositeOperation = 'lighter'; }
+                else if (kind === 'blade') { const L = 130 * p.s * C.s; sTex(g, 'slash', P, x, y, L, L * 0.24, a, p.a + Math.PI / 2 + p.r * 0.5); }
+                else if (kind === 'light') sTex(g, 'flare', P, x, y, 38 * p.s * C.s * (1.1 - k * 0.5), 38 * p.s * C.s * (1.1 - k * 0.5), a, p.r);
+                else { const z = (kind === 'fire' ? 78 : 105) * p.s * C.s * (0.5 + 0.8 * k); if (kind === 'smoke') { g.globalCompositeOperation = 'source-over'; sTex(g, 'smoke', P, x, y, z * 1.1, z * 1.1, a * 0.5, p.a + p.v * k, 1, true); g.globalCompositeOperation = 'lighter'; }
+                    sTex(g, kind === 'fire' ? 'flame' : 'smoke', P, x, y, z, z, a * 0.75, p.a + p.v * k); }
             }
         });
         const hits = {};
         tg.forEach(t => {
             const d = Math.hypot(t.x - o.x, t.y - o.y), kk = 1 - Math.pow(1 - Math.min(0.98, d / R), 1 / 2.2);
             hits[t.uid] = kk * dur;
-            spxBurst(t.x, t.y, P, { delay: kk * dur, n: 14, spd: 0.2 });
+            spxBurst(t.x, t.y, P, { delay: kk * dur, n: 10, spd: 0.2, size: 5 });
+            if (kind === 'ice') spxShards(t.x, t.y, P, { delay: kk * dur, n: 6, spd: 0.16, size: 28 });
         });
         return hits;
     },
     // Geschoss mit Schweif (Fireball, Frostbolt, Shadow Bolt, Death Coil …)
     bolt(C) {
-        const P = C.pal, o = C.src, hits = {};
+        const P = C.pal, o = C.src, hits = {}, kind = spxKind(C.pn);
         C.tg.forEach((t, i) => {
             const d0 = C.at(t.uid) + i * 120, dist = Math.hypot(t.x - o.x, t.y - o.y) || 1, T = Math.max(300, Math.min(650, dist / 1.4));
             const nx = -(t.y - o.y) / dist, ny = (t.x - o.x) / dist, bend = sRnd(-0.18, 0.18) * dist;
             const pos = k => { const e = k * (0.6 + 0.4 * k); return { x: sLerp(o.x, t.x, e) + nx * bend * Math.sin(Math.PI * e), y: sLerp(o.y, t.y, e) + ny * bend * Math.sin(Math.PI * e) }; };
-            const sz = 20 * C.s, flick = C.pn === 'fire' || C.pn === 'fel';
-            const sp = []; for (let j = 0; j < 14; j++) sp.push({ k: j * 0.06, ox: sRnd(-1, 1), oy: sRnd(-1, 1), c: P[j % 3] });
+            const sz = 20 * C.s, tail = [], tex = kind === 'fire' ? 'flame' : 'smoke';
+            for (let j = 0; j < 13; j++) tail.push({ r: sRnd(0, S_TAU), ox: sRnd(-1, 1), oy: sRnd(-1, 1) });
             spxAdd(d0, T, (g, k, el) => {
                 g.globalCompositeOperation = 'lighter';
-                for (let j = 12; j >= 1; j--) { const kk = k - j * 0.022; if (kk < 0) continue; const p = pos(kk); sGlow(g, p.x, p.y, sz * (1.5 - j / 10), P[2], (1 - j / 13) * 0.55); }
-                for (const s of sp) { const kk = k - s.k * 0.6; if (kk < 0) continue; const p = pos(kk), age = s.k * 0.6 * T; sGlow(g, p.x + s.ox * age * 0.05, p.y + s.oy * age * 0.05 - (flick ? age * 0.04 : 0), sz * 0.45 * (1 - s.k), s.c, 1 - s.k); }
-                const p = pos(k), f = flick ? 1 + Math.sin(el / 30) * 0.12 : 1;
-                sGlow(g, p.x, p.y, sz * 2.2 * f, P[2], 0.75); sGlow(g, p.x, p.y, sz * f, P[0], 1);
+                for (let j = 12; j >= 1; j--) {
+                    const kk = k - j * 0.024; if (kk < 0) continue; const p = pos(kk), q = tail[j], u = j / 13, z = sz * (2.6 - u * 0.9), x = p.x + q.ox * u * sz * 0.7, y = p.y + q.oy * u * sz * 0.7;
+                    if (kind === 'smoke') { g.globalCompositeOperation = 'source-over'; sTex(g, 'smoke', P, x, y, z * 1.4, z * 1.4, (1 - u) * 0.6, q.r + el / 300, 1, true); g.globalCompositeOperation = 'lighter'; }
+                    sGlow(g, p.x, p.y, sz * (1.4 - u), P[2], (1 - u) * 0.35);
+                    sTex(g, tex, P, x, y, z, z, (1 - u) * (kind === 'light' ? 0.5 : 0.85), q.r + el / 260);
+                }
+                const p = pos(k), p2 = pos(Math.min(1, k + 0.02)), p1 = pos(Math.max(0, k - 0.02)), dir = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+                sGlow(g, p.x, p.y, sz * 2.2, P[2], 0.7);
+                if (kind === 'ice') {
+                    for (const [off, len, rr] of [[-0.42, 3.2, -0.1], [0.42, 3.2, 0.1], [0, 5, 0]]) {
+                        const x = p.x - Math.sin(dir) * off * sz, y = p.y + Math.cos(dir) * off * sz;
+                        g.globalCompositeOperation = 'source-over'; sTex(g, 'shard', P, x, y, sz * len * 0.24, sz * len, 1, dir + Math.PI / 2 + rr);
+                        g.globalCompositeOperation = 'lighter'; sTex(g, 'shard', P, x, y, sz * len * 0.24, sz * len, 0.8, dir + Math.PI / 2 + rr);
+                    }
+                } else if (kind === 'fire') { sTex(g, 'flame', P, p.x, p.y, sz * 3.4, sz * 3.4, 1, el / 90); sTex(g, 'flame', P, p.x, p.y, sz * 2.4, sz * 2.4, 1, -el / 70); sGlow(g, p.x, p.y, sz * 0.9, P[0], 0.9); }
+                else { sTex(g, 'smoke', P, p.x, p.y, sz * 4.2, sz * 4.2, 1, el / 110); sTex(g, 'flame', P, p.x, p.y, sz * 2.8, sz * 2.8, 0.9, -el / 90); sGlow(g, p.x, p.y, sz * 1.1, P[1], 0.8); sGlow(g, p.x, p.y, sz * 0.6, P[0], 1); sTex(g, 'flare', P, p.x, p.y, sz * 3.6, sz * 3.6, 0.55, el / 400); }
             });
             spxImpact(t, P, d0 + T, C.s);
             spxHit(hits, t.uid, d0 + T);
@@ -401,15 +531,13 @@ const SPX_T = {
     arrow(C) {
         const P = C.pal, o = C.src, hits = {};
         C.tg.forEach((t, i) => {
-            const d0 = C.at(t.uid) + i * 70, dist = Math.hypot(t.x - o.x, t.y - o.y) || 1, T = Math.max(160, Math.min(320, dist / 3));
+            const d0 = C.at(t.uid) + i * 70, dist = Math.hypot(t.x - o.x, t.y - o.y) || 1, T = Math.max(160, Math.min(320, dist / 3)), dir = Math.atan2(t.y - o.y, t.x - o.x);
             spxAdd(d0, T + 120, (g, k, el) => {
                 const kh = sClamp(el / T), kt = sClamp((el - 90) / T);
-                const hx = sLerp(o.x, t.x, kh), hy = sLerp(o.y, t.y, kh), tx = sLerp(o.x, t.x, kt), ty = sLerp(o.y, t.y, kt);
+                const hx = sLerp(o.x, t.x, kh), hy = sLerp(o.y, t.y, kh), tx = sLerp(o.x, t.x, kt), ty = sLerp(o.y, t.y, kt), L = Math.hypot(hx - tx, hy - ty), a = kh < 1 ? 1 : 1 - (el - T) / 120;
                 g.globalCompositeOperation = 'lighter';
-                const gr = g.createLinearGradient(tx, ty, hx, hy); gr.addColorStop(0, P[2] + '00'); gr.addColorStop(1, P[0]);
-                g.globalAlpha = 1; g.strokeStyle = gr; g.lineCap = 'round'; g.lineWidth = 4 * C.s;
-                g.beginPath(); g.moveTo(tx, ty); g.lineTo(hx, hy); g.stroke();
-                sGlow(g, hx, hy, 10 * C.s, P[1], kh < 1 ? 1 : 0);
+                g.save(); g.translate((hx + tx) / 2, (hy + ty) / 2); g.rotate(dir + Math.PI / 2); sStreak(g, 0, 0, 11 * C.s, L * 1.25, P[2], a * 0.8); sStreak(g, 0, -L * 0.1, 4 * C.s, L, P[0], a); g.restore();
+                if (kh < 1) { sTex(g, 'shard', P, hx, hy, 11 * C.s, 52 * C.s, 1, dir + Math.PI / 2); sTex(g, 'shard', P, hx, hy, 11 * C.s, 52 * C.s, 1, dir + Math.PI / 2); sGlow(g, hx, hy, 14 * C.s, P[1], 0.6); }
             });
             spxImpact(t, P, d0 + T, 0.8 * C.s);
             spxHit(hits, t.uid, d0 + T);
@@ -420,20 +548,20 @@ const SPX_T = {
     beam(C) {
         const P = C.pal, hits = {};
         C.tg.forEach((t, i) => {
-            const d0 = C.at(t.uid) + i * 90, w = t.w * 0.55 * C.s;
-            spxAdd(d0, 950, (g, k, el) => {
-                const a = k < 0.12 ? k / 0.12 : 1 - (k - 0.12) / 0.88, ww = w * (k < 0.12 ? 0.25 + 0.75 * k / 0.12 : 1 - (k - 0.12) * 0.7);
-                const top = Math.max(-20, t.y - innerHeight * 0.9);
+            const d0 = C.at(t.uid) + i * 90, w = t.w * 0.55 * C.s, rot = sRnd(0, S_TAU), rays = [];
+            for (let j = 0; j < 7; j++) rays.push({ x: sRnd(-0.42, 0.42), w: sRnd(0.05, 0.16), v: sRnd(-0.12, 0.12), a: sRnd(0.35, 0.8) });
+            spxAdd(d0, 950, (g, k) => {
+                const a = k < 0.12 ? k / 0.12 : 1 - (k - 0.12) / 0.88, ww = w * (k < 0.12 ? 0.25 + 0.75 * k / 0.12 : 1 - (k - 0.12) * 0.55);
+                const y0 = Math.min(-20, t.y - t.h), y1 = t.y + t.h * 0.62;
                 g.globalCompositeOperation = 'lighter';
-                const gr = g.createLinearGradient(t.x - ww / 2, 0, t.x + ww / 2, 0);
-                gr.addColorStop(0, P[2] + '00'); gr.addColorStop(0.3, P[2] + 'a0'); gr.addColorStop(0.5, P[0]); gr.addColorStop(0.7, P[2] + 'a0'); gr.addColorStop(1, P[2] + '00');
-                const vg = g.createLinearGradient(0, top, 0, t.y);
-                g.globalAlpha = a; g.fillStyle = gr; g.fillRect(t.x - ww / 2, top, ww, t.y - top + t.h * 0.1);
-                vg.addColorStop(0, '#00000000'); vg.addColorStop(1, '#00000000');
-                sGlow(g, t.x, t.y, t.w * 0.75 * C.s, P[1], a * 0.9);
-                sGlow(g, t.x, t.y + t.h * 0.35, t.w * 0.9 * C.s, P[2], a * 0.5);
+                sColumn(g, t.x, y0, y1, ww * 2.6, P[2], a * 0.6); sColumn(g, t.x, y0, y1, ww * 1.4, P[1], a * 0.6); sColumn(g, t.x, y0, y1, ww * 0.5, P[0], a * 0.85);
+                for (const r of rays) sColumn(g, t.x + (r.x + r.v * k) * w * 2, y0, y1 - t.h * 0.3 * r.a, w * r.w * 2.4, P[1], a * r.a * 0.6);
+                sGlow(g, t.x, t.y, t.w * 0.75 * C.s, P[1], a * 0.55);
+                sTex(g, 'impact', P, t.x, t.y, t.w * (1 + k * 0.8) * C.s, t.w * (1 + k * 0.8) * C.s, a * a, rot);
+                sRing(g, 'wave', P, t.x, t.y + t.h * 0.42, t.w * (0.35 + 0.5 * sEaseOut(k)) * C.s, a * 0.9, rot, 0.3);
+                sTex(g, 'flare', P, t.x, t.y, t.w * 1.6 * C.s, t.w * 1.6 * C.s, a * a * 0.9);
             });
-            spxBurst(t.x, t.y, P, { delay: d0 + 120, n: 14, spd: 0.15, rise: 0.08 });
+            spxBurst(t.x, t.y, P, { delay: d0 + 120, n: 14, spd: 0.15, rise: 0.08, size: 5 });
             hits[t.uid] = d0 + 130;
         });
         return hits;
@@ -442,107 +570,124 @@ const SPX_T = {
     lightning(C) {
         const P = C.pal, pts = [C.src, ...C.tg], hits = {};
         for (let i = 1; i < pts.length; i++) {
-            const a = pts[i - 1], b = pts[i], d0 = C.at(b.uid) + (i - 1) * 150;
-            spxAdd(d0, 520, (g, k) => {
-                const al = k < 0.08 ? 1 : 1 - (k - 0.08) / 0.92, seed = Math.floor(performance.now() / 45) + i * 17;
-                const path = spxJag(a, b, seed), fork = spxJag(path[12], { x: path[12].x + sRnd(-60, 60), y: path[12].y + sRnd(-60, 60) }, seed + 3, 0.3);
+            const a = pts[i - 1], b = pts[i], d0 = C.at(b.uid) + (i - 1) * 150, rot = sRnd(0, S_TAU);
+            spxAdd(d0, 520, (g, k, el) => {
+                const al = k < 0.08 ? 1 : 1 - (k - 0.08) / 0.92, step = Math.floor(el / 45), seed = step + i * 17;
+                const path = spxJag(a, b, seed, 0.15);
                 g.globalCompositeOperation = 'lighter'; g.lineJoin = 'round'; g.lineCap = 'round';
-                [[16, P[3], 0.3], [7, P[2], 0.75], [2.5, P[0], 1]].forEach(([lw, c, aa]) => {
-                    g.globalAlpha = al * aa; g.strokeStyle = c; g.lineWidth = lw * C.s;
-                    spxPath(g, path); g.stroke(); if (lw < 10) { g.lineWidth *= 0.6; spxPath(g, fork.slice(0, 20)); g.stroke(); }
+                const forks = [[7, 0.5, 1], [14, -0.6, 0.8], [21, 0.4, 0.7]].map(([q, turn, len], m) => { const p = path[q], dir = Math.atan2(b.y - a.y, b.x - a.x) + turn + Math.sin(seed * 3 + m) * 0.3, L = 90 * len * C.s; return spxJag(p, { x: p.x + Math.cos(dir) * L, y: p.y + Math.sin(dir) * L }, seed + 3 + m, 0.25); });
+                [[22, P[3], 0.12], [12, P[3], 0.25], [6, P[2], 0.6], [2.2, P[0], 1]].forEach(([lw, c, aa]) => {
+                    g.globalAlpha = al * aa; g.strokeStyle = c; g.lineWidth = lw * C.s; spxPath(g, path); g.stroke();
+                    if (lw < 15) for (const f of forks) { g.lineWidth = lw * 0.5 * C.s; spxPath(g, f); g.stroke(); }
                 });
-                sGlow(g, b.x, b.y, b.w * 0.6, P[1], al); sGlow(g, a.x, a.y, a.w * 0.35, P[1], al * 0.6);
+                sGlow(g, b.x, b.y, b.w * 0.6, P[1], al * 0.6); sGlow(g, a.x, a.y, a.w * 0.35, P[1], al * 0.6);
+                sTex(g, 'impact', P, b.x, b.y, b.w * (0.9 + k * 0.5) * C.s, b.w * (0.9 + k * 0.5) * C.s, al, rot + step);
             });
-            spxBurst(b.x, b.y, P, { delay: d0 + 30, n: 16, spd: 0.35, size: 5 });
+            spxBurst(b.x, b.y, P, { delay: d0 + 30, n: 16, spd: 0.35, size: 4 });
             hits[b.uid] = d0 + 40;
         }
         return hits;
     },
-    // Schutzblase (Divine Shield, Power Word: Shield, Ice Block, Anti-Magic Shell)
+    // Schutz: magische Schulen als Energieblase, Stahl/Wut (Shield Wall, Last Stand …) als leuchtendes Schild vor der Karte
     shield(C) {
-        const P = C.pal, hits = {};
+        const P = C.pal, hits = {}, crest = C.pn === 'steel' || C.pn === 'rage', ice = C.pn === 'frost';
         C.tg.forEach((t, i) => {
-            const d0 = C.at(t.uid) + i * 100, rx = t.w * 0.72 * C.s, ry = t.h * 0.6 * C.s;
+            const d0 = C.at(t.uid) + i * 100, rx = t.w * 0.76 * C.s, ry = t.h * 0.64 * C.s, rot = sRnd(0, S_TAU), tw = [];
+            for (let j = 0; j < 7; j++) tw.push({ a: sRnd(0, S_TAU), r: sRnd(0.86, 1), t: j / 7, s: sRnd(20, 40) });
             spxAdd(d0, 1600, (g, k, el) => {
-                const sc = k < 0.14 ? 0.6 + 0.5 * Math.sin(k / 0.14 * Math.PI / 2) * (1.1 - 0.1 * k / 0.14) : 1, a = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
+                const u = sClamp(k / 0.14), sc = 1 + (1 - u) * (crest ? 0.55 : -0.45) + Math.sin(u * Math.PI) * 0.06 + (k > 0.7 ? (k - 0.7) * 0.35 : 0);
+                const a = sClamp(k / 0.06) * (k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3), pulse = 0.88 + 0.12 * Math.sin(el / 130);
+                if (crest) {
+                    const h = t.h * 1.16 * C.s * sc, w = h * 0.723;
+                    g.globalCompositeOperation = 'source-over'; sTex(g, 'crest', P, t.x, t.y, w, h, a * 0.9);
+                    g.globalCompositeOperation = 'lighter'; sTex(g, 'crest', P, t.x, t.y, w, h, a * 0.4 * pulse);
+                    const sw = sClamp((k - 0.16) / 0.3);                                          // Glanzlicht läuft einmal über den Rand
+                    if (sw > 0 && sw < 1) sTex(g, 'flare', P, t.x - w * 0.34 + w * 0.68 * sw, t.y - h * 0.33, t.w * 0.8, t.w * 0.8, Math.sin(Math.PI * sw) * a, sw);
+                    return;
+                }
+                const ys = ry / rx;
                 g.globalCompositeOperation = 'lighter';
-                g.save(); g.translate(t.x, t.y); g.scale(sc, sc * ry / rx);
-                const gr = g.createRadialGradient(0, 0, rx * 0.5, 0, 0, rx);
-                gr.addColorStop(0, P[2] + '18'); gr.addColorStop(0.75, P[2] + '70'); gr.addColorStop(0.95, P[1] + 'ff'); gr.addColorStop(1, P[1] + '00');
-                g.globalAlpha = a * (0.85 + 0.15 * Math.sin(el / 110)); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, rx, 0, S_TAU); g.fill();
-                g.strokeStyle = P[0]; g.lineWidth = 5; g.globalAlpha = a * 0.9; g.beginPath(); g.arc(0, 0, rx * 0.86, -2.6, -1.4); g.stroke();
+                g.save(); g.translate(t.x, t.y); g.scale(sc, sc * ys);
+                const gr = g.createRadialGradient(0, -rx * 0.25, rx * 0.2, 0, 0, rx);                // leichte Tönung, zum Rand dichter
+                gr.addColorStop(0, P[2] + '00'); gr.addColorStop(0.7, P[2] + '22'); gr.addColorStop(0.97, P[2] + '6a'); gr.addColorStop(1, P[2] + '00');
+                g.globalAlpha = a * pulse; g.fillStyle = gr; g.beginPath(); g.arc(0, 0, rx, 0, S_TAU); g.fill();
                 g.restore();
-                for (let m = 0; m < 8; m++) { const ang = m / 8 * S_TAU + el / 600; sGlow(g, t.x + Math.cos(ang) * rx * sc, t.y + Math.sin(ang) * ry * sc, 8, P[0], a * 0.9); }
+                if (ice) { g.globalCompositeOperation = 'source-over'; sRing(g, 'icering', P, t.x, t.y, rx * 0.92 * sc, a * 0.95, rot, ys); g.globalCompositeOperation = 'lighter'; }
+                sRing(g, 'bubble', P, t.x, t.y, rx * sc, a * pulse * (ice ? 0.6 : 0.95), rot + el / 1500, ys);
+                sRing(g, 'bubble', P, t.x, t.y, rx * sc * 0.985, a * (ice ? 0.2 : 0.5), -rot - el / 1100, ys);
+                sTex(g, 'smoke', P, t.x - rx * 0.36, t.y - ry * 0.56, rx * 0.95, rx * 0.5, a * 0.3, -0.5);   // weicher Glanz oben links
+                if (C.pn === 'lightning') for (let m = 0; m < 3; m++) {                                 // Lightning Shield: Funken springen über den Rand
+                    const st = Math.floor(el / 70), b0 = m / 3 * S_TAU + el / 420, b1 = b0 + 0.75, pt = b => ({ x: t.x + Math.cos(b) * rx * sc, y: t.y + Math.sin(b) * ry * sc }), pa = spxJag(pt(b0), pt(b1), st * 5 + m, 0.22);
+                    g.lineJoin = 'round'; [[7, P[2], 0.35], [1.8, P[0], 1]].forEach(([lw, c, aa]) => { g.globalAlpha = a * aa; g.strokeStyle = c; g.lineWidth = lw; spxPath(g, pa); g.stroke(); });
+                }
+                for (const s of tw) { const q = (k * 2.2 + s.t) % 1, al = Math.pow(Math.sin(Math.PI * q), 3) * a; sTex(g, 'flare', P, t.x + Math.cos(s.a + el / 2600) * rx * s.r * sc, t.y + Math.sin(s.a + el / 2600) * ry * s.r * sc, s.s, s.s, al, q); }
             });
-            spxFlash(t, P, { delay: d0, r: 1.1 });
+            spxFlash(t, P, { delay: d0, r: 1.1, a: 0.6 });
+            spxRing(t.x, t.y, t.w * 0.5, t.w * 1.15 * C.s, P, { delay: d0 + (crest ? 180 : 60), dur: 520, a: 0.8 });
             hits[t.uid] = d0 + 150;
         });
         return hits;
     },
-    // Heilung: aufsteigende Funken und Kreuze (Holy Light, Healing Wave, Renew, Rejuvenation)
+    // Heilung: Lichtkreis unter dem Ziel, aufsteigende Funken und Lichtsterne (Holy Light, Healing Wave, Renew, Rejuvenation)
     heal(C) {
         const P = C.pal, hits = {};
         C.tg.forEach((t, i) => {
-            const d0 = C.at(t.uid) + i * 90, ps = [];
-            for (let j = 0; j < 24; j++) ps.push({ x: sRnd(-0.45, 0.45) * t.w, y: sRnd(0.05, 0.5) * t.h, d: sRnd(0, 0.45), s: sRnd(3, 8) * C.s, c: P[j % 2], cross: j % 6 === 0 });
+            const d0 = C.at(t.uid) + i * 90, ps = [], rot = sRnd(0, S_TAU);
+            for (let j = 0; j < 26; j++) ps.push({ x: sRnd(-0.48, 0.48) * t.w, y: sRnd(0.05, 0.5) * t.h, d: sRnd(0, 0.45), s: sRnd(2.5, 6) * C.s, c: P[j % 2], star: j % 3 === 0, r: sRnd(-0.5, 0.5) });
             spxAdd(d0, 1400, (g, k, el) => {
                 g.globalCompositeOperation = 'lighter';
                 const a = Math.sin(Math.PI * k);
-                sGlow(g, t.x, t.y, t.w * 0.85 * C.s, P[2], a * 0.45);
+                sGlow(g, t.x, t.y, t.w * 0.85 * C.s, P[2], a * 0.4);
+                sRing(g, 'rune', P, t.x, t.y + t.h * 0.42, t.w * 0.62 * C.s, a * 0.9, rot + el / 1400, 0.3);
+                sTex(g, 'smoke', P, t.x, t.y + t.h * (0.3 - k * 0.5), t.w * 1.15 * C.s, t.w * 1.15 * C.s, a * 0.4, rot + k * 0.8);
                 for (const p of ps) {
                     const kk = (k - p.d) / (1 - p.d); if (kk <= 0) continue;
-                    const x = t.x + p.x + Math.sin(el / 220 + p.x) * 4, y = t.y + p.y - kk * t.h * 0.85, al = Math.sin(Math.PI * kk);
-                    if (p.cross) { g.globalAlpha = al; g.fillStyle = P[0]; const L = p.s * 1.6, W = p.s * 0.5; g.fillRect(x - L, y - W, L * 2, W * 2); g.fillRect(x - W, y - L, W * 2, L * 2); sGlow(g, x, y, p.s * 2.4, P[2], al * 0.6); }
-                    else sGlow(g, x, y, p.s, p.c, al);
+                    const x = t.x + p.x + Math.sin(el / 220 + p.x) * 5, y = t.y + p.y - kk * t.h * 0.9, al = Math.sin(Math.PI * kk);
+                    if (p.star) { sTex(g, 'flare', P, x, y, p.s * 9, p.s * 9, al, p.r + kk * 0.6); sGlow(g, x, y, p.s * 2, P[2], al * 0.5); }
+                    else { sGlow(g, x, y, p.s, p.c, al); sStreak(g, x, y + p.s * 2.5, p.s * 0.5, p.s * 6, P[1], al * 0.4); }
                 }
             });
             hits[t.uid] = d0 + 250;
         });
         return hits;
     },
-    // Ranken wachsen um das Ziel (Entangling Roots, Earthbind)
+    // Ranken wachsen von unten um das Ziel (Entangling Roots, Earthbind)
     roots(C) {
-        const P = SPX_PAL[C.pn === 'nature' || C.pn === 'heal' ? 'vine' : C.pn] || SPX_PAL.vine, hits = {};
+        const P = SPX_PAL.vine, hits = {};
         C.tg.forEach((t, i) => {
-            const d0 = C.at(t.uid) + i * 100, vines = [];
-            for (let j = 0; j < 7; j++) {
-                const x0 = t.x + (j / 6 - 0.5) * t.w * 0.95, y0 = t.y + t.h * 0.52, ph = sRnd(0, S_TAU), fr = sRnd(1.2, 2.2), H = t.h * sRnd(0.55, 1.0), pts = [];
-                for (let q = 0; q <= 24; q++) { const u = q / 24; pts.push({ x: x0 + Math.sin(u * Math.PI * fr + ph) * t.w * 0.28 * (0.4 + u), y: y0 - u * H }); }
-                vines.push({ pts, w: sRnd(6, 10) * C.s });
-            }
-            spxAdd(d0, 1900, (g, k) => {
-                const grow = sEaseOut(sClamp(k / 0.35)), a = k > 0.8 ? 1 - (k - 0.8) / 0.2 : 1;
-                g.globalAlpha = a; g.lineCap = 'round';
-                for (const v of vines) {
-                    const n = Math.max(1, Math.floor(grow * (v.pts.length - 1)));
-                    for (let q = 1; q <= n; q++) {
-                        const p = v.pts[q - 1], c = v.pts[q], u = q / v.pts.length;
-                        g.strokeStyle = P[3]; g.lineWidth = v.w * (1 - u * 0.75); g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(c.x, c.y); g.stroke();
-                        g.strokeStyle = P[2]; g.lineWidth = v.w * (1 - u * 0.75) * 0.45; g.beginPath(); g.moveTo(p.x - 1, p.y); g.lineTo(c.x - 1, c.y); g.stroke();
-                        if (q % 5 === 3) { g.fillStyle = P[1]; g.beginPath(); g.ellipse(c.x + 5, c.y, 7 * C.s, 3 * C.s, q, 0, S_TAU); g.fill(); }
-                    }
-                }
+            const d0 = C.at(t.uid) + i * 100, w = t.w * 1.32 * C.s, h = t.h * 1.22 * C.s;
+            spxAdd(d0, 1900, (g, k, el) => {
+                const grow = sEaseOut(sClamp(k / 0.35)), a = k > 0.8 ? 1 - (k - 0.8) / 0.2 : 1, sq = 1 - 0.05 * Math.sin(sClamp((k - 0.3) / 0.14) * Math.PI);   // zieht sich einmal zusammen
+                const bot = t.y + h * 0.53, top = bot - h * 1.06 * grow;
+                g.save(); g.beginPath(); g.moveTo(t.x - w, bot + 20);                                  // unregelmäßige Wuchskante statt gerader Schnitt
+                for (let q = 0; q <= 14; q++) g.lineTo(t.x - w / 2 + w * q / 14, top + (grow < 1 ? Math.sin(q * 2.7) * h * 0.07 + (q % 2) * h * 0.05 : -30));
+                g.lineTo(t.x + w, bot + 20); g.closePath(); g.clip();
+                g.shadowColor = 'rgba(0,0,0,.65)'; g.shadowBlur = 8; g.shadowOffsetY = 3;
+                sTex(g, 'vines', P, t.x, t.y, w * sq, h, a); g.restore();
+                g.globalCompositeOperation = 'lighter'; sGlow(g, t.x, t.y + t.h * 0.4, t.w * 0.8, SPX_PAL.nature[2], Math.sin(Math.PI * sClamp(k / 0.5)) * 0.45);
             });
-            spxBurst(t.x, t.y + t.h * 0.45, P, { delay: d0, n: 12, spd: 0.12, rise: 0.05, size: 5 });
+            spxPuffs(t.x, t.y + t.h * 0.46, SPX_PAL.earth, { delay: d0, n: 6, r: t.w * 0.6, size: t.w * 0.55, dur: 800, a: 0.5, dark: 0.7 });
+            spxBurst(t.x, t.y + t.h * 0.45, SPX_PAL.nature, { delay: d0, n: 12, spd: 0.12, rise: 0.05, size: 4 });
             hits[t.uid] = d0 + 400;
         });
         return hits;
     },
-    // Dunkler Rauch / Fluch (Shadow Word: Pain, Corruption, Curse of Agony, Fear)
+    // Dunkler Rauch / Fluch (Shadow Word: Pain, Corruption, Curse of Agony, Fear); Feuer-Paletten lodern
     smoke(C) {
-        const P = C.pal, hits = {};
+        const P = C.pal, hits = {}, fire = spxKind(C.pn) === 'fire';
         C.tg.forEach((t, i) => {
             const d0 = C.at(t.uid) + i * 90, ps = [];
-            for (let j = 0; j < 16; j++) ps.push({ a: sRnd(0, S_TAU), r: sRnd(0.15, 0.55), s: sRnd(0.3, 0.55), dir: j % 2 ? 1 : -1 });
+            for (let j = 0; j < 12; j++) ps.push({ a: j / 12 * S_TAU + sRnd(-0.3, 0.3), r: sRnd(0.12, 0.52), s: sRnd(0.65, 1.05), dir: j % 2 ? 1 : -1, r0: sRnd(0, S_TAU) });
             spxAdd(d0, 1600, (g, k, el) => {
                 const a = Math.sin(Math.PI * Math.min(1, k * 1.3)) * (k > 0.75 ? 1 - (k - 0.75) / 0.25 : 1);
-                for (const p of ps) {
-                    const ang = p.a + el / 650 * p.dir, rr = p.r * t.w * (0.6 + k * 0.6), x = t.x + Math.cos(ang) * rr, y = t.y + Math.sin(ang) * rr * 0.8 - k * t.h * 0.2;
-                    g.globalCompositeOperation = 'source-over'; sGlow(g, x, y, p.s * t.w * (0.5 + k * 0.4) * C.s, P[3], a * 0.5);
-                    g.globalCompositeOperation = 'lighter'; sGlow(g, x, y, p.s * t.w * 0.35 * C.s, P[2], a * 0.45);
+                for (let pass = 0; pass < 2; pass++) for (const p of ps) {
+                    const ang = p.a + el / 800 * p.dir, rr = p.r * t.w * (0.6 + k * 0.6), x = t.x + Math.cos(ang) * rr, y = t.y + Math.sin(ang) * rr * 1.1 - k * t.h * 0.2, z = p.s * t.w * (0.75 + k * 0.45) * C.s, rot = p.r0 + el / 1100 * p.dir;
+                    if (!pass) { g.globalCompositeOperation = 'source-over'; sTex(g, 'smoke', P, x, y, z * 1.15, z * 1.15, a * (fire ? 0.4 : 0.75), rot, 1, true); }
+                    else { g.globalCompositeOperation = 'lighter'; sTex(g, fire ? 'flame' : 'smoke', P, x, y, z * 0.85, z * 0.85, a * (fire ? 0.55 : 0.5), -rot); }
                 }
-                g.globalCompositeOperation = 'lighter'; sGlow(g, t.x, t.y, t.w * 0.5, P[1], a * 0.4);
+                g.globalCompositeOperation = 'lighter'; sGlow(g, t.x, t.y, t.w * 0.5, P[2], a * 0.35);
             });
+            spxBurst(t.x, t.y, P, { delay: d0 + 200, n: 12, spd: 0.14, rise: 0.05, size: 3.5, dur: 1200 });
             hits[t.uid] = d0 + 200;
         });
         return hits;
@@ -553,46 +698,45 @@ const SPX_T = {
         C.tg.forEach((t, i) => {
             const d0 = C.at(t.uid) + i * 90;
             for (let j = 0; j < n; j++) {
-                const ang = (C.claw ? -1.1 : -0.75 + j * 0.9) + sRnd(-0.12, 0.12), L = t.h * 0.95 * C.s, off = C.claw ? (j - (n - 1) / 2) * t.w * 0.22 : 0;
-                const cx = t.x + Math.cos(ang + Math.PI / 2) * off, cy = t.y + Math.sin(ang + Math.PI / 2) * off;
-                const ax = cx - Math.cos(ang) * L / 2, ay = cy - Math.sin(ang) * L / 2, bx = cx + Math.cos(ang) * L / 2, by = cy + Math.sin(ang) * L / 2;
-                const bend = L * 0.12 * (j % 2 ? -1 : 1), nx = -Math.sin(ang), ny = Math.cos(ang);
-                const at = u => ({ x: sLerp(ax, bx, u) + nx * bend * Math.sin(Math.PI * u), y: sLerp(ay, by, u) + ny * bend * Math.sin(Math.PI * u) });
+                const ang = (C.claw ? -1.1 : -0.75 + j * 0.9) + sRnd(-0.12, 0.12), L = t.h * (C.claw ? 1 : 1.2) * C.s, off = C.claw ? (j - (n - 1) / 2) * t.w * 0.22 : 0;
+                const cx = t.x + Math.cos(ang + Math.PI / 2) * off, cy = t.y + Math.sin(ang + Math.PI / 2) * off, flip = j % 2 && !C.claw ? -1 : 1;
                 spxAdd(d0 + j * (C.claw ? 40 : 110), 560, (g, k) => {
-                    const head = sClamp(k / 0.28), tail = sClamp((k - 0.2) / 0.8); if (head - tail <= 0.01) return;
-                    const W = 9 * C.s, up = [], dn = [];
-                    for (let q = 0; q <= 14; q++) { const u = sLerp(tail, head, q / 14), p = at(u), th = W * Math.sin(Math.PI * q / 14); up.push({ x: p.x + nx * th, y: p.y + ny * th }); dn.push({ x: p.x - nx * th * 0.3, y: p.y - ny * th * 0.3 }); }
-                    g.globalCompositeOperation = 'lighter';
-                    g.globalAlpha = 1 - tail; g.fillStyle = P[2]; g.beginPath(); up.forEach((p, q) => q ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)); dn.reverse().forEach(p => g.lineTo(p.x, p.y)); g.closePath(); g.fill();
-                    g.globalAlpha = (1 - tail); g.strokeStyle = P[0]; g.lineWidth = 2.5; spxPath(g, up); g.stroke();
-                    const h = at(head); sGlow(g, h.x, h.y, 14 * C.s, P[0], head < 1 ? 1 : 0);
+                    const head = sEaseOut(sClamp(k / 0.26)), fade = sClamp((k - 0.26) / 0.74), a = Math.pow(1 - fade, 1.6), H = L * 0.3 * (1 - fade * 0.55);
+                    g.translate(cx, cy); g.rotate(ang); g.scale(1, flip);
+                    const x0 = -L / 2 + fade * L * 0.12, w = L * head;                                 // zieht sich vom Ansatz über das Ziel, dünnt dann aus
+                    g.globalCompositeOperation = 'source-over'; sTex(g, 'slash', P, x0 + w / 2, 0, w, H * 1.5, a * 0.45, 0, 1, true);
+                    g.globalCompositeOperation = 'lighter'; sTex(g, 'slash', P, x0 + w / 2, 0, w, H * 1.3, a * 0.9); sTex(g, 'slash', P, x0 + w / 2, 0, w, H * 0.8, a * (C.pn === 'blood' ? 0.35 : 1));
+                    if (head < 0.98) sTex(g, 'flare', P, x0 + w * 0.94, 0, 60 * C.s, 60 * C.s, 1, 0.4);
                 });
             }
-            spxBurst(t.x, t.y, C.pn === 'steel' ? ['#ffffff', '#ffe9a8', '#ff6a3d'] : P, { delay: d0 + 120, n: 14, spd: 0.4, size: 4, grav: 1 });
-            if (C.pn === 'steel' || C.pn === 'blood' || C.pn === 'rage') spxBurst(t.x, t.y, SPX_PAL.blood, { delay: d0 + 140, n: 8, spd: 0.18, size: 5, grav: 2 });
+            const sp = C.pn === 'steel' ? ['#ffffff', '#ffe9a8', '#ff6a3d', '#7a2a10'] : P, r0 = sRnd(0, S_TAU);
+            spxAdd(d0 + 110, 300, (g, k) => { g.globalCompositeOperation = 'lighter'; const z = t.w * (0.55 + 0.6 * sEaseOut(k)) * C.s; sTex(g, 'impact', sp, t.x, t.y, z, z, (1 - k) * 0.9, r0); });
+            spxBurst(t.x, t.y, sp, { delay: d0 + 120, n: 14, spd: 0.4, size: 3.2, grav: 1 });
+            if (C.pn === 'steel' || C.pn === 'blood' || C.pn === 'rage') spxBurst(t.x, t.y, SPX_PAL.blood.slice(1).concat('#5c0808'), { delay: d0 + 140, n: 8, spd: 0.18, size: 4, grav: 2 });
+            if (C.pn === 'frost') spxShards(t.x, t.y, P, { delay: d0 + 120, n: 8, spd: 0.24, size: 28 });
             hits[t.uid] = d0 + 130;
         });
         return hits;
     },
     // Drei Krallenspuren (Claw, Shred, Maul, Swipe)
     claw(C) { return SPX_T.slash({ ...C, n: C.n || 3, claw: true }); },
-    // Aufsteigendes Leuchten (Stärkung: Innervate, Bloodlust, Battle Shout, Avenging Wrath, Formen, Auren)
+    // Aufsteigendes Leuchten über einem Runenkreis (Stärkung: Innervate, Bloodlust, Battle Shout, Avenging Wrath, Formen, Auren)
     aura(C) {
         const P = C.pal, hits = {};
         C.tg.forEach((t, i) => {
-            const d0 = C.at(t.uid) + i * 80, st = [];
-            for (let j = 0; j < 14; j++) st.push({ x: sRnd(-0.45, 0.45) * t.w, v: sRnd(0.25, 0.5), o: sRnd(0, 400), L: sRnd(0.15, 0.35) * t.h, c: P[j % 3] });
+            const d0 = C.at(t.uid) + i * 80, st = [], rot = sRnd(0, S_TAU);
+            for (let j = 0; j < 16; j++) st.push({ x: sRnd(-0.5, 0.5) * t.w, v: sRnd(0.2, 0.42), o: sRnd(0, 400), L: sRnd(0.25, 0.6) * t.h, w: sRnd(2.5, 6), c: P[1 + j % 2], f: j % 3 === 0 });
             spxAdd(d0, 1600, (g, k, el) => {
-                const a = Math.sin(Math.PI * k);
+                const a = Math.sin(Math.PI * k), by = t.y + t.h * 0.42;
                 g.globalCompositeOperation = 'lighter';
-                g.save(); g.translate(t.x, t.y + t.h * 0.42); g.scale(1, 0.3); sGlow(g, 0, 0, t.w * 1.0 * C.s, P[2], a * 0.9); sGlow(g, 0, 0, t.w * 0.55 * C.s, P[0], a * 0.6); g.restore();
-                sGlow(g, t.x, t.y, t.w * 0.8 * C.s, P[1], a * 0.3);
-                g.lineCap = 'round';
+                g.save(); g.translate(t.x, by); g.scale(1, 0.3); sGlow(g, 0, 0, t.w * 1.0 * C.s, P[2], a * 0.8); g.restore();
+                sRing(g, 'rune', P, t.x, by, t.w * 0.72 * C.s * (0.7 + 0.3 * sEaseOut(sClamp(k * 3))), a, rot + el / 1200, 0.3);
+                sRing(g, 'wave', P, t.x, by - t.h * 0.95 * sEaseOut(k), t.w * 0.62 * C.s, a * 0.55, -rot, 0.26);   // Lichtring steigt an der Karte hoch
+                sGlow(g, t.x, t.y, t.w * 0.8 * C.s, P[2], a * 0.3);
                 for (const s of st) {
-                    const y = t.y + t.h * 0.45 - ((el * s.v + s.o) % (t.h * 1.1)), x = t.x + s.x;
-                    const gr = g.createLinearGradient(x, y, x, y + s.L); gr.addColorStop(0, s.c); gr.addColorStop(1, s.c + '00');
-                    g.globalAlpha = a * 0.85; g.strokeStyle = gr; g.lineWidth = 3 * C.s; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + s.L); g.stroke();
-                    sGlow(g, x, y, 5 * C.s, P[0], a);
+                    const H = t.h * 1.1, q = ((el * s.v + s.o) % H) / H, y = by - q * H, x = t.x + s.x, al = a * Math.sin(Math.PI * q);
+                    sStreak(g, x, y, s.w * C.s, s.L, s.c, al * 0.9);
+                    if (s.f) sTex(g, 'flare', P, x, y - s.L * 0.2, 30 * C.s, 30 * C.s, al, q);
                 }
             });
             hits[t.uid] = d0 + 300;
@@ -601,37 +745,55 @@ const SPX_T = {
     },
     // Regen aus Geschossen über einem Bereich (Blizzard, Rain of Fire, Hurricane, Volley)
     rain(C) {
-        const P = C.pal, R = C.area, drops = [], kind = C.pn === 'frost' ? 'shard' : C.pn === 'steel' ? 'arrow' : 'orb';
-        for (let j = 0; j < 72; j++) drops.push({ x: sRnd(R.x0, R.x1), y: sRnd(R.y0, R.y1), t: sRnd(0, 800), c: P[j % 3] });
-        const F = 380, dx = -0.35 * innerHeight * 0.5, dy = -innerHeight * 0.5;
+        const P = C.pal, R = C.area, drops = [], kind = C.pn === 'steel' ? 'arrow' : spxKind(C.pn), mist = [];
+        for (let j = 0; j < 64; j++) drops.push({ x: sRnd(R.x0, R.x1), y: sRnd(R.y0, R.y1), t: sRnd(0, 800), c: P[j % 3], s: sRnd(0.65, 1.3), r: sRnd(0, S_TAU) });
+        for (let j = 0; j < 9; j++) mist.push({ x: sLerp(R.x0, R.x1, (j + 0.5) / 9), y: sRnd(R.y0 + (R.y1 - R.y0) * 0.3, R.y1), s: sRnd(0.8, 1.3), r: sRnd(0, S_TAU), v: sRnd(-0.5, 0.5) });
+        const F = 380, dx = -0.35 * innerHeight * 0.5, dy = -innerHeight * 0.5, dir = Math.atan2(-dy, -dx) + Math.PI / 2;
         spxAdd(C.at(null), 1500, (g, k, el) => {
-            g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+            const a = sFade(k, 0.1, 0.75), mz = (R.x1 - R.x0) / 9 * 3;
+            for (const m of mist) {                                                                        // Boden: Nebel, Glut oder Staub
+                if (kind === 'smoke' || kind === 'fire') { g.globalCompositeOperation = 'source-over'; sTex(g, 'smoke', P, m.x, m.y, mz * m.s, mz * m.s * 0.7, a * 0.35, m.v * k, 1, true); }
+                g.globalCompositeOperation = 'lighter'; sTex(g, 'smoke', P, m.x + m.v * k * 60, m.y, mz * m.s, mz * m.s * 0.7, a * (kind === 'arrow' ? 0.12 : 0.32), m.v * k);
+            }
+            g.globalCompositeOperation = 'lighter';
             for (const d of drops) {
                 const e = el - d.t; if (e < 0) continue;
                 if (e < F) {
-                    const u = e / F, x = d.x + dx * (1 - u), y = d.y + dy * (1 - u);
-                    if (kind === 'orb') { sGlow(g, x, y, 13 * C.s, d.c, 0.9); sGlow(g, x - dx * 0.05, y - dy * 0.05, 9 * C.s, P[2], 0.5); }
-                    else { g.globalAlpha = 1; g.strokeStyle = d.c; g.lineWidth = (kind === 'arrow' ? 2.5 : 4.5) * C.s; g.beginPath(); g.moveTo(x, y); g.lineTo(x + dx * 0.12, y + dy * 0.12); g.stroke(); sGlow(g, x, y, 9 * C.s, P[1], 0.7); }
-                } else if (e < F + 320) { const u = (e - F) / 320; sGlow(g, d.x, d.y, (12 + u * 26) * C.s, d.c, 1 - u); }
+                    const u = e / F, x = d.x + dx * (1 - u), y = d.y + dy * (1 - u), L = 62 * d.s * C.s, fa = Math.min(1, u * 5);
+                    g.save(); g.translate(x + dx * 0.06, y + dy * 0.06); g.rotate(dir); sStreak(g, 0, 0, 5 * d.s * C.s, L * 2.2, P[2], fa * 0.55); g.restore();
+                    if (kind === 'ice' || kind === 'arrow') { const w = L * (kind === 'arrow' ? 0.1 : 0.2); g.globalCompositeOperation = 'source-over'; sTex(g, 'shard', P, x, y, w, L, fa, dir + Math.PI); g.globalCompositeOperation = 'lighter'; sTex(g, 'shard', P, x, y, w, L, fa * 0.7, dir + Math.PI); }
+                    else if (kind === 'fire') { sTex(g, 'flame', P, x, y, 40 * d.s * C.s, 40 * d.s * C.s, fa, d.r + el / 120); sTex(g, 'flame', P, x + dx * 0.05, y + dy * 0.05, 28 * d.s * C.s, 28 * d.s * C.s, fa * 0.6, d.r - el / 120); sGlow(g, x, y, 9 * d.s, P[0], fa); }
+                    else { sGlow(g, x, y, 11 * d.s * C.s, P[1], fa * 0.9); sTex(g, 'flare', P, x, y, 34 * d.s, 34 * d.s, fa * 0.7, d.r); }
+                } else if (e < F + 320) {
+                    const u = (e - F) / 320, z = (26 + 62 * sEaseOut(u)) * d.s * C.s;
+                    sGlow(g, d.x, d.y, z * 0.45, P[2], (1 - u) * 0.5);
+                    sTex(g, kind === 'ice' ? 'iceburst' : kind === 'fire' ? 'flame' : 'impact', P, d.x, d.y, z, z, Math.pow(1 - u, 1.3) * (kind === 'ice' ? 0.75 : 1), d.r, kind === 'ice' ? 0.6 : 1);
+                }
             }
-            const a = sFade(k, 0.1, 0.75);
-            g.save(); g.translate((R.x0 + R.x1) / 2, (R.y0 + R.y1) / 2); g.scale(1, 0.45); sGlow(g, 0, 0, (R.x1 - R.x0) * 0.6, P[3], a * 0.4); g.restore();
         });
         const hits = {}; C.tg.forEach(t => { hits[t.uid] = C.at(null) + F + 100; }); return hits;
     },
-    // Leuchtender Boden unter einem Bereich (Consecration, Death and Decay)
+    // Leuchtender Runenkreis unter einem Bereich (Consecration, Death and Decay)
     ground(C) {
-        const P = C.pal, R = C.area, cx = (R.x0 + R.x1) / 2, cy = (R.y0 + R.y1) / 2, rx = (R.x1 - R.x0) * 0.6, ry = (R.y1 - R.y0) * 0.55, ps = [];
-        for (let j = 0; j < 36; j++) ps.push({ a: sRnd(0, S_TAU), r: Math.sqrt(Math.random()), d: sRnd(0, 0.6), c: P[j % 3] });
+        const P = C.pal, R = C.area, cx = (R.x0 + R.x1) / 2, cy = (R.y0 + R.y1) / 2, rx = (R.x1 - R.x0) * 0.6, ry = (R.y1 - R.y0) * 0.55, ps = [], kind = spxKind(C.pn), rot = sRnd(0, S_TAU);
+        for (let j = 0; j < 34; j++) ps.push({ a: sRnd(0, S_TAU), r: Math.sqrt(Math.random()), d: sRnd(0, 0.6), c: P[j % 3], s: sRnd(0.7, 1.3), q: sRnd(0, S_TAU), v: sRnd(-1, 1) });
         spxAdd(C.at(null), 1900, (g, k, el) => {
-            const a = sFade(k, 0.15, 0.7);
+            const a = sFade(k, 0.15, 0.7), open = 0.75 + 0.25 * sEaseOut(sClamp(k * 4)), pulse = 0.85 + 0.15 * Math.sin(el / 160);
             g.globalCompositeOperation = 'lighter';
             g.save(); g.translate(cx, cy); g.scale(1, ry / rx);
-            const gr = g.createRadialGradient(0, 0, 0, 0, 0, rx); gr.addColorStop(0, P[2] + '60'); gr.addColorStop(0.75, P[2] + '40'); gr.addColorStop(0.95, P[1] + 'a0'); gr.addColorStop(1, P[1] + '00');
-            g.globalAlpha = a * (0.8 + 0.2 * Math.sin(el / 160)); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, rx, 0, S_TAU); g.fill();
-            g.strokeStyle = P[1]; g.lineWidth = 3; g.globalAlpha = a * 0.7; g.beginPath(); g.arc(0, 0, rx * 0.82, el / 900, el / 900 + S_TAU * 0.9); g.stroke();
-            g.restore();
-            for (const p of ps) { const kk = (k - p.d) / 0.4; if (kk <= 0 || kk >= 1) continue; sGlow(g, cx + Math.cos(p.a) * p.r * rx, cy + Math.sin(p.a) * p.r * ry - kk * 60, 7 * C.s, p.c, Math.sin(Math.PI * kk)); }
+            const gr = g.createRadialGradient(0, 0, 0, 0, 0, rx * open); gr.addColorStop(0, P[2] + '50'); gr.addColorStop(0.6, P[2] + '34'); gr.addColorStop(1, P[2] + '00');
+            g.globalAlpha = a * pulse; g.fillStyle = gr; g.beginPath(); g.arc(0, 0, rx, 0, S_TAU); g.fill(); g.restore();
+            sRing(g, 'rune', P, cx, cy, rx * 0.92 * open, a * pulse, rot + el / 3200, ry / rx);
+            sRing(g, 'wave', P, cx, cy, rx * 0.94 * open, a * 0.8, -rot - el / 1800, ry / rx);
+            for (const p of ps) {
+                const kk = (k - p.d) / 0.4; if (kk <= 0 || kk >= 1) continue; const x = cx + Math.cos(p.a) * p.r * rx * 0.9, y = cy + Math.sin(p.a) * p.r * ry * 0.9 - kk * 60, al = Math.sin(Math.PI * kk);
+                if (kind === 'light' || kind === 'ice') { sTex(g, 'flare', P, x, y, 34 * p.s * C.s, 34 * p.s * C.s, al, p.v * kk); sStreak(g, x, y + 8, 3 * p.s, 46 * p.s, P[1], al * 0.6); }
+                else {
+                    const z = (kind === 'fire' ? 74 : 92) * p.s * C.s * (0.6 + 0.6 * kk);
+                    g.globalCompositeOperation = 'source-over'; sTex(g, 'smoke', P, x, y, z, z, al * (kind === 'fire' ? 0.3 : 0.6), p.q + p.v * kk, 1, true);
+                    g.globalCompositeOperation = 'lighter'; sTex(g, kind === 'fire' ? 'flame' : 'smoke', P, x, y, z * 0.9, z * 0.9, al * 0.7, p.q + p.v * kk);
+                }
+            }
         });
         const hits = {}; C.tg.forEach(t => { hits[t.uid] = C.at(null) + 250; }); return hits;
     },
@@ -639,37 +801,42 @@ const SPX_T = {
     dash(C) {
         const P = C.pal, o = C.src, hits = {};
         C.tg.forEach((t, i) => {
-            const d0 = C.at(t.uid) + i * 80, T = 300, dist = Math.hypot(t.x - o.x, t.y - o.y) || 1, nx = -(t.y - o.y) / dist, ny = (t.x - o.x) / dist;
-            spxAdd(d0, T + 150, (g, k, el) => {
-                const kh = sEaseIn(sClamp(el / T)), kt = sEaseIn(sClamp((el - 120) / T));
-                g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+            const d0 = C.at(t.uid) + i * 80, T = 300, dist = Math.hypot(t.x - o.x, t.y - o.y) || 1, nx = -(t.y - o.y) / dist, ny = (t.x - o.x) / dist, dir = Math.atan2(t.y - o.y, t.x - o.x), dust = [];
+            for (let j = 0; j < 9; j++) dust.push({ u: j / 9, r: sRnd(0, S_TAU), off: sRnd(-0.25, 0.25) * o.w, s: sRnd(0.6, 1.1) });
+            spxAdd(d0, T + 350, (g, k, el) => {
+                const kh = sEaseIn(sClamp(el / T)), kt = sEaseIn(sClamp((el - 120) / T)), a = el < T ? 1 : Math.max(0, 1 - (el - T) / 150);
+                for (const d of dust) { if (d.u > kh) continue; const age = sClamp((kh - d.u) * 0.6 + Math.max(0, el - T) / 350), x = sLerp(o.x, t.x, d.u) + nx * d.off, y = sLerp(o.y, t.y, d.u) + ny * d.off, z = o.w * d.s * (0.4 + age * 0.7); g.globalCompositeOperation = 'source-over'; sTex(g, 'smoke', P, x, y, z, z, (1 - age) * 0.45, d.r, 1, true); g.globalCompositeOperation = 'lighter'; sTex(g, 'smoke', P, x, y, z, z, (1 - age) * 0.25, d.r); }
+                g.globalCompositeOperation = 'lighter';
+                const hx = sLerp(o.x, t.x, kh), hy = sLerp(o.y, t.y, kh), tx = sLerp(o.x, t.x, kt), ty = sLerp(o.y, t.y, kt), L = Math.hypot(hx - tx, hy - ty);
                 for (let m = -2; m <= 2; m++) {
                     const ox = nx * m * o.w * 0.14, oy = ny * m * o.w * 0.14;
-                    g.globalAlpha = 0.8 - Math.abs(m) * 0.2; g.strokeStyle = m ? P[1] : P[0]; g.lineWidth = (m ? 2 : 4) * C.s;
-                    g.beginPath(); g.moveTo(sLerp(o.x, t.x, kt) + ox, sLerp(o.y, t.y, kt) + oy); g.lineTo(sLerp(o.x, t.x, kh) + ox, sLerp(o.y, t.y, kh) + oy); g.stroke();
+                    g.save(); g.translate((hx + tx) / 2 + ox, (hy + ty) / 2 + oy); g.rotate(dir + Math.PI / 2); sStreak(g, 0, 0, (m ? 5 : 11) * C.s, L * (1.3 - Math.abs(m) * 0.15), m ? P[1] : P[0], a * (0.9 - Math.abs(m) * 0.2)); g.restore();
                 }
-                sGlow(g, sLerp(o.x, t.x, kh), sLerp(o.y, t.y, kh), o.w * 0.45 * C.s, P[2], el < T ? 0.8 : 0);
+                sGlow(g, hx, hy, o.w * 0.45 * C.s, P[2], el < T ? 0.7 : 0);
             });
             spxImpact(t, P, d0 + T, 1.1 * C.s);
-            spxRing(t.x, t.y, t.w * 0.2, t.w * 1.1, P[1], { delay: d0 + T, dur: 520, w: 14 });
+            spxRing(t.x, t.y, t.w * 0.2, t.w * 1.1, P, { delay: d0 + T, dur: 520 });
             hits[t.uid] = d0 + T;
         });
         return hits;
     },
-    // Kette greift das Ziel und zieht es heran (Death Grip)
+    // Schattenhand greift das Ziel und zieht es heran (Death Grip)
     grip(C) {
         const P = C.pal, o = C.src, hits = {};
         C.tg.forEach((t, i) => {
-            const d0 = C.at(t.uid) + i * 100;
+            const d0 = C.at(t.uid) + i * 100, dist = Math.hypot(t.x - o.x, t.y - o.y) || 1, N = Math.max(10, Math.round(dist / 34)), nx = -(t.y - o.y) / dist, ny = (t.x - o.x) / dist, rr = Array.from({ length: N + 1 }, () => sRnd(0, S_TAU));
             spxAdd(d0, 1100, (g, k, el) => {
                 const reach = k < 0.3 ? sEaseOut(k / 0.3) : k < 0.45 ? 1 : 1 - sEaseIn((k - 0.45) / 0.4);
                 if (reach <= 0) return;
-                const ex = sLerp(o.x, t.x, reach), ey = sLerp(o.y, t.y, reach), seed = Math.floor(el / 60);
-                const path = spxJag(o, { x: ex, y: ey }, seed, 0.06);
-                g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
-                g.globalAlpha = 0.5; g.strokeStyle = P[3]; g.lineWidth = 12 * C.s; spxPath(g, path); g.stroke();
-                g.globalAlpha = 0.95; g.strokeStyle = P[1]; g.lineWidth = 4 * C.s; g.setLineDash([10, 6]); g.lineDashOffset = -el / 8; spxPath(g, path); g.stroke(); g.setLineDash([]);
-                sGlow(g, ex, ey, 22 * C.s, P[0], 1); sGlow(g, ex, ey, 40 * C.s, P[2], 0.6);
+                const ex = sLerp(o.x, t.x, reach), ey = sLerp(o.y, t.y, reach), at = u => { const w = Math.sin(u * 9 - el / 90) * 16 * Math.sin(Math.PI * u); return { x: sLerp(o.x, ex, u) + nx * w, y: sLerp(o.y, ey, u) + ny * w }; };
+                for (let pass = 0; pass < 2; pass++) for (let j = 0; j <= N; j++) {
+                    const p = at(j / N), z = 62 * C.s * (0.7 + 0.5 * j / N);
+                    if (!pass) { g.globalCompositeOperation = 'source-over'; sTex(g, 'smoke', P, p.x, p.y, z * 1.2, z * 1.2, 0.75, rr[j] + el / 500, 1, true); }
+                    else { g.globalCompositeOperation = 'lighter'; sTex(g, 'smoke', P, p.x, p.y, z * 0.75, z * 0.75, 0.75, rr[j] - el / 400); }
+                }
+                const path = []; for (let j = 0; j <= 40; j++) path.push(at(j / 40));
+                g.lineCap = g.lineJoin = 'round'; [[9, P[2], 0.3], [2.2, P[1], 0.85]].forEach(([lw, c, aa]) => { g.globalAlpha = aa; g.strokeStyle = c; g.lineWidth = lw * C.s; spxPath(g, path); g.stroke(); });
+                sGlow(g, ex, ey, 40 * C.s, P[2], 0.8); sTex(g, 'smoke', P, ex, ey, 130 * C.s, 130 * C.s, 1, el / 160); sTex(g, 'flame', P, ex, ey, 84 * C.s, 84 * C.s, 0.9, -el / 120); sGlow(g, ex, ey, 16 * C.s, P[0], 0.8); sTex(g, 'flare', P, ex, ey, 90 * C.s, 90 * C.s, 0.8, el / 300);
             });
             spxImpact(t, P, d0 + 330, 0.8);
             hits[t.uid] = d0 + 330;
@@ -681,12 +848,18 @@ const SPX_T = {
         const P = C.pal, o = C.src, hits = {};
         C.tg.forEach((t, i) => {
             const d0 = C.at(t.uid) + i * 100, ps = [];
-            for (let j = 0; j < 30; j++) ps.push({ d: j / 30 * 0.55, w: sRnd(-1, 1), c: P[j % 3] });
-            spxAdd(d0, 1500, (g, k) => {
-                g.globalCompositeOperation = 'lighter';
+            for (let j = 0; j < 34; j++) ps.push({ d: j / 34 * 0.55, w: sRnd(-1, 1), c: P[j % 3], puff: j % 2 === 0, r: sRnd(0, S_TAU), s: sRnd(0.7, 1.3) });
+            spxAdd(d0, 1500, (g, k, el) => {
                 const dist = Math.hypot(o.x - t.x, o.y - t.y) || 1, nx = -(o.y - t.y) / dist, ny = (o.x - t.x) / dist;
-                for (const p of ps) { const u = (k - p.d) / 0.45; if (u <= 0 || u >= 1) continue; const off = Math.sin(u * Math.PI * 2 + p.w * 3) * 26 * p.w; sGlow(g, sLerp(t.x, o.x, u) + nx * off, sLerp(t.y, o.y, u) + ny * off, 9 * C.s, p.c, Math.sin(Math.PI * u)); }
-                sGlow(g, t.x, t.y, t.w * 0.5, P[2], (1 - k) * 0.6); sGlow(g, o.x, o.y, o.w * 0.6, P[1], Math.sin(Math.PI * k) * 0.5);
+                for (const p of ps) {
+                    const u = (k - p.d) / 0.45; if (u <= 0 || u >= 1) continue;
+                    const off = Math.sin(u * Math.PI * 2 + p.w * 3) * 26 * p.w, x = sLerp(t.x, o.x, u) + nx * off, y = sLerp(t.y, o.y, u) + ny * off, al = Math.sin(Math.PI * u);
+                    if (p.puff) { const z = 58 * p.s * C.s; g.globalCompositeOperation = 'source-over'; sTex(g, 'smoke', P, x, y, z * 1.2, z * 1.2, al * 0.5, p.r + el / 400, 1, true); g.globalCompositeOperation = 'lighter'; sTex(g, 'smoke', P, x, y, z, z, al * 0.8, p.r - el / 400); }
+                    else { g.globalCompositeOperation = 'lighter'; sGlow(g, x, y, 7 * p.s * C.s, p.c, al); sTex(g, 'flare', P, x, y, 26 * p.s, 26 * p.s, al * 0.7, p.r); }
+                }
+                g.globalCompositeOperation = 'lighter';
+                sGlow(g, t.x, t.y, t.w * 0.5, P[2], (1 - k) * 0.5); sTex(g, 'smoke', P, t.x, t.y, t.w * (1.7 - k * 1.1), t.w * (1.7 - k * 1.1), Math.sin(Math.PI * Math.min(1, k * 1.4)) * 0.8, -el / 220);
+                sGlow(g, o.x, o.y, o.w * 0.6, P[2], Math.sin(Math.PI * k) * 0.3);
             });
             hits[t.uid] = d0 + 100;
         });
@@ -694,35 +867,33 @@ const SPX_T = {
     },
     // Rauchwolke (Vanish, Stealth, Feign Death, Blink)
     poof(C) {
-        const P = C.pal, hits = {};
+        const P = C.pal, hits = {}, grey = [P[0], '#8a8a9c', '#5a5a6c', '#1c1c26'];
         C.tg.forEach((t, i) => {
-            const d0 = C.at(t.uid) + i * 80, ps = [];
-            for (let j = 0; j < 20; j++) ps.push({ a: sRnd(0, S_TAU), v: sRnd(0.4, 1), s: sRnd(0.25, 0.45) });
-            spxAdd(d0, 1000, (g, k) => {
-                const e = sEaseOut(k);
-                for (const p of ps) {
-                    const x = t.x + Math.cos(p.a) * p.v * t.w * 0.7 * e, y = t.y + Math.sin(p.a) * p.v * t.h * 0.45 * e - k * 20;
-                    g.globalCompositeOperation = 'source-over'; sGlow(g, x, y, p.s * t.w * (0.6 + e * 0.6), '#30303a', (1 - k) * 0.55);
-                    g.globalCompositeOperation = 'lighter'; sGlow(g, x, y, p.s * t.w * 0.4, P[1], (1 - k) * 0.25);
-                }
-            });
+            const d0 = C.at(t.uid) + i * 80;
+            spxPuffs(t.x, t.y, grey, { delay: d0, n: 11, r: t.w * 0.62, size: t.w * 0.95, dur: 1000, rise: 22, dark: 0.9, lit: 0.55 });
+            spxPuffs(t.x, t.y, P, { delay: d0, n: 6, r: t.w * 0.4, size: t.w * 0.8, dur: 800, rise: 26, a: 0.6 });
             spxFlash(t, P, { delay: d0, r: 0.8, a: 0.6 });
+            spxBurst(t.x, t.y, P, { delay: d0, n: 12, spd: 0.16, size: 4 });
             hits[t.uid] = d0 + 150;
         });
         return hits;
     },
-    // Verwandlung: Funkenspirale, dann Knall (Polymorph, Hex, Cyclone, Sap)
+    // Verwandlung: Funkenspirale über einem Runenkreis, dann Knall (Polymorph, Hex, Cyclone, Sap)
     morph(C) {
         const P = C.pal, hits = {};
         C.tg.forEach((t, i) => {
-            const d0 = C.at(t.uid) + i * 100;
+            const d0 = C.at(t.uid) + i * 100, rot = sRnd(0, S_TAU);
             spxAdd(d0, 1100, (g, k, el) => {
                 g.globalCompositeOperation = 'lighter';
-                const u = sClamp(k / 0.7), R = t.w * 0.85 * (1 - u * 0.85) * C.s;
-                for (let m = 0; m < 18; m++) { const ang = m / 18 * S_TAU + el / 140, rr = R * (0.7 + 0.3 * Math.sin(m)); sGlow(g, t.x + Math.cos(ang) * rr, t.y + Math.sin(ang) * rr * 1.2, 7 * C.s, P[m % 3], k < 0.72 ? 1 : 0); }
-                if (k > 0.68) sGlow(g, t.x, t.y, t.w * (0.6 + (k - 0.68) * 2) * C.s, P[0], 1 - (k - 0.68) / 0.32);
+                const u = sClamp(k / 0.7), R = t.w * 0.85 * (1 - u * 0.85) * C.s, on = k < 0.72 ? 1 : 0, sm = Math.min(1, k * 6);
+                if (on) {
+                    sRing(g, 'rune', P, t.x, t.y, t.w * 0.8 * (1 - u * 0.5) * C.s, sm * 0.75, rot + el / 260); sTex(g, 'smoke', P, t.x, t.y, R * 2.6, R * 2.6, sm * 0.7, -el / 220);
+                    for (let m = 0; m < 18; m++) { const ang = m / 18 * S_TAU + el / 140, rr = R * (0.7 + 0.3 * Math.sin(m)), x = t.x + Math.cos(ang) * rr, y = t.y + Math.sin(ang) * rr * 1.2; sGlow(g, x, y, 5 * C.s, P[m % 3], sm); if (m % 2) sTex(g, 'flare', P, x, y, 30 * C.s, 30 * C.s, sm * 0.9, ang); }
+                }
+                if (k > 0.68) { const q = (k - 0.68) / 0.32; sGlow(g, t.x, t.y, t.w * (0.6 + q * 0.6) * C.s, P[1], (1 - q) * 0.8); sTex(g, 'flare', P, t.x, t.y, t.w * 2 * C.s, t.w * 2 * C.s, 1 - q, q * 0.4); }
             });
-            spxBurst(t.x, t.y, P, { delay: d0 + 760, n: 20, spd: 0.3 });
+            spxPuffs(t.x, t.y, P, { delay: d0 + 760, n: 8, r: t.w * 0.5, size: t.w * 0.75, dur: 700, a: 0.8 });
+            spxBurst(t.x, t.y, P, { delay: d0 + 760, n: 18, spd: 0.3, size: 5 });
             hits[t.uid] = d0 + 770;
         });
         return hits;
@@ -731,35 +902,50 @@ const SPX_T = {
     freeze(C) {
         const P = SPX_PAL[C.pn] && C.pn !== 'steel' ? C.pal : SPX_PAL.frost, hits = {};
         C.tg.forEach((t, i) => {
-            const d0 = C.at(t.uid) + i * 80, sh = [];
-            for (let j = 0; j < 11; j++) { const a = j / 11 * S_TAU + sRnd(-0.2, 0.2); sh.push({ a, ex: t.x + Math.cos(a) * t.w * 0.55, ey: t.y + Math.sin(a) * t.h * 0.5, w: sRnd(0.22, 0.4), v: sRnd(0.15, 0.35) }); }
+            const d0 = C.at(t.uid) + i * 80, tw = [], rot = sRnd(0, S_TAU), flip = Math.random() < 0.5 ? -1 : 1, BR = 0.82;
+            for (let j = 0; j < 8; j++) tw.push({ x: sRnd(-0.5, 0.5) * t.w, y: sRnd(-0.5, 0.5) * t.h, t: j / 8, s: sRnd(22, 44) });
+            // Maße der Rahmen-Textur: Kartenrand liegt bei 60 % der Breite und 72 % der Höhe
             spxAdd(d0, 1700, (g, k, el) => {
-                const grow = sEaseOut(sClamp(k / 0.25)), br = sClamp((k - 0.82) / 0.18);
-                g.globalCompositeOperation = 'lighter';
-                g.globalAlpha = (1 - br) * 0.28 * grow; g.fillStyle = P[2]; g.fillRect(t.x - t.w / 2, t.y - t.h / 2, t.w, t.h);
-                for (const s of sh) {
-                    const px = sLerp(s.ex, t.x, 0.15 + 0.6 * grow) + Math.cos(s.a) * br * s.v * 300, py = sLerp(s.ey, t.y, 0.15 + 0.6 * grow) + Math.sin(s.a) * br * s.v * 300 + br * br * 120;
-                    const nx = -Math.sin(s.a) * t.w * s.w * 0.5, ny = Math.cos(s.a) * t.w * s.w * 0.5;
-                    g.globalAlpha = (1 - br) * 0.75; g.fillStyle = P[1] + '90'; g.strokeStyle = P[0]; g.lineWidth = 1.5;
-                    g.beginPath(); g.moveTo(s.ex + nx * (1 - br), s.ey + ny * (1 - br)); g.lineTo(px, py); g.lineTo(s.ex - nx * (1 - br), s.ey - ny * (1 - br)); g.closePath(); g.fill(); g.stroke();
+                const grow = sEaseOut(sClamp(k / 0.22)), br = sClamp((k - BR) / (1 - BR)), a = 1 - sClamp(br * 3);
+                if (br < 0.34) {
+                    const sheet = sClamp((k - 0.04) / 0.2) * a, w = t.w * 1.02, h = t.h * 1.02, r = t.w * 0.05;
+                    g.save(); g.beginPath(); if (g.roundRect) g.roundRect(t.x - w / 2, t.y - h / 2, w, h, r); else g.rect(t.x - w / 2, t.y - h / 2, w, h); g.clip();
+                    const gr = g.createRadialGradient(t.x, t.y, t.w * 0.15 * (1 - grow), t.x, t.y, t.h * 0.62);               // Frost zieht vom Rand zur Mitte
+                    gr.addColorStop(0, P[3] + '30'); gr.addColorStop(0.6, P[2] + '60'); gr.addColorStop(1, P[1] + 'a0');
+                    g.globalAlpha = sheet * 0.6; g.fillStyle = gr; g.fillRect(t.x - w / 2, t.y - h / 2, w, h);
+                    g.translate(t.x, t.y); g.scale(flip, 1); sTex(g, 'icesheet', P, 0, 0, w, h, sheet * 0.6);
+                    g.globalCompositeOperation = 'lighter'; const sh = ((el / 900) % 1.6) - 0.3; g.rotate(0.35); sStreak(g, (sh - 0.5) * t.w * 2, 0, t.w * 0.14, t.h * 2.4, P[0], sheet * 0.35); g.restore();   // Lichtreflex wandert über das Eis
+                    const fs = 1.22 - 0.22 * grow, fw = t.w / 0.6 * 0.98 * fs, fh = t.h / 0.72 * 0.98 * fs;
+                    g.save(); g.translate(t.x, t.y); g.scale(flip, 1);
+                    g.globalCompositeOperation = 'source-over'; sTex(g, 'iceframe', P, 0, 0, fw, fh, grow * a); sTex(g, 'iceframe', P, 0, 0, fw * 0.95, fh * 0.96, grow * a * 0.7);
+                    g.globalCompositeOperation = 'lighter'; sTex(g, 'iceframe', P, 0, 0, fw, fh, grow * a * 0.12); g.restore();
+                    for (const s of tw) { const q = (k * 2.4 + s.t) % 1; sTex(g, 'flare', P, t.x + s.x, t.y + s.y, s.s, s.s, Math.pow(Math.sin(Math.PI * q), 4) * grow * a, q); }
                 }
-                sGlow(g, t.x, t.y, t.w * 0.7, P[1], (1 - br) * 0.4 * (0.8 + 0.2 * Math.sin(el / 120)));
+                g.globalCompositeOperation = 'lighter'; sGlow(g, t.x, t.y, t.w * 0.9, P[2], (1 - br) * 0.28 * grow);
+                if (br > 0) { const z = t.w * (1 + 1.1 * sEaseOut(br)); g.globalCompositeOperation = 'source-over'; sTex(g, 'iceburst', P, t.x, t.y, z, z * 1.2, 1 - br, rot); g.globalCompositeOperation = 'lighter'; sTex(g, 'iceburst', P, t.x, t.y, z, z * 1.2, (1 - br) * 0.25, rot); }
             });
-            spxBurst(t.x, t.y, P, { delay: d0 + 1400, n: 16, spd: 0.3, grav: 1.5, size: 5 });
+            spxPuffs(t.x, t.y, P, { delay: d0, n: 9, r: t.w * 0.95, size: t.w * 0.7, dur: 1100, a: 0.4 });
+            spxShards(t.x, t.y, P, { delay: d0 + 1700 * BR, n: 16, rx: t.w * 0.5, ry: t.h * 0.5, spd: 0.24, size: 42, dur: 800 });
+            spxBurst(t.x, t.y, P, { delay: d0 + 1400, n: 16, spd: 0.3, grav: 1.5, size: 4 });
             hits[t.uid] = d0 + 200;
         });
         return hits;
     },
     // Große Explosion (Pyroblast-Einschlag, Explosive Trap, Corpse Explosion)
     explode(C) {
-        const P = C.pal, hits = {};
+        const P = C.pal, hits = {}, kind = spxKind(C.pn);
         C.tg.forEach((t, i) => {
-            const d0 = C.at(t.uid) + i * 120;
-            spxFlash(t, P, { delay: d0, r: 1.6 * C.s, c: 0, dur: 300 });
-            spxFlash(t, P, { delay: d0, r: 2.2 * C.s, c: 2, dur: 650, a: 0.8 });
-            spxRing(t.x, t.y, t.w * 0.2, t.w * 1.6 * C.s, P[1], { delay: d0, dur: 600, w: 18 });
-            spxBurst(t.x, t.y, P, { delay: d0, n: 36, spd: 0.45 * C.s, size: 9, grav: 0.8 });
-            spxBurst(t.x, t.y, ['#3a3030', '#2a2424', '#4a4040'], { delay: d0 + 120, n: 10, spd: 0.08, size: 26, rise: 0.04, dur: 1100 });
+            const d0 = C.at(t.uid) + i * 120, rot = sRnd(0, S_TAU), s = C.s;
+            spxFlash(t, P, { delay: d0, r: 1.4 * s, c: 1, dur: 260 });
+            spxFlash(t, P, { delay: d0, r: 2.0 * s, c: 2, dur: 650, a: 0.55 });
+            if (kind === 'fire' || kind === 'smoke') {
+                spxPuffs(t.x, t.y, ['#8a7a74', '#5a4c48', '#3a302e', '#1a1414'], { delay: d0 + 140, n: 8, r: t.w * 0.75 * s, size: t.w * 0.95 * s, dur: 1150, rise: 45, dark: 0.75, lit: 0.25 });
+                spxPuffs(t.x, t.y, P, { delay: d0, tex: kind === 'fire' ? 'flame' : 'smoke', n: 9, r: t.w * 0.62 * s, size: t.w * 1.05 * s, dur: 760, rise: 20, dark: kind === 'smoke' ? 0.7 : 0 });
+                if (kind === 'fire') spxPuffs(t.x, t.y, P, { delay: d0, tex: 'flame', n: 4, r: t.w * 0.2 * s, size: t.w * 1.15 * s, dur: 520 });
+            } else if (kind === 'ice') { spxShards(t.x, t.y, P, { delay: d0, n: 16, spd: 0.34 * s, size: 44 * s }); spxPuffs(t.x, t.y, P, { delay: d0, n: 6, r: t.w * 0.6 * s, size: t.w * 0.9 * s, dur: 1000, a: 0.5 }); }
+            spxAdd(d0, 460, (g, k) => { const z = t.w * (1.1 + 1.6 * sEaseOut(k)) * s; g.globalCompositeOperation = 'lighter'; sTex(g, kind === 'ice' ? 'iceburst' : 'impact', P, t.x, t.y, z, z, Math.pow(1 - k, 1.3), rot); });
+            spxRing(t.x, t.y, t.w * 0.2, t.w * 1.6 * s, P, { delay: d0, dur: 600 });
+            spxBurst(t.x, t.y, P, { delay: d0, n: 30, spd: 0.45 * s, size: 5, grav: 0.8 });
             hits[t.uid] = d0 + 40;
         });
         if (C.tg.length && C.s >= 1.2 && typeof screenShake === 'function') setTimeout(() => screenShake(0.7), C.at(C.tg[0].uid) + 40);
@@ -773,6 +959,7 @@ function spxHit(hits, uid, ms) { const h = hits[uid]; hits[uid] = h == null ? ms
 // Geschoss – leicht versetzt und auf leicht anderer Bahn (bolt: zufällige Krümmung je Geschoss)
 const SPX_MULTI = new Set(['bolt', 'arrow']);
 const SPX_SELF = new Set(['aura', 'shield', 'heal', 'poof']);
+const SPX_MELEE = new Set(['slash', 'claw', 'dash']);
 const SPX_AREA = new Set(['nova', 'rain', 'ground']);
 // Vorlagen mit eigener Standardfarbe (sonst Element der Karte)
 const SPX_TPAL = { lightning: 'lightning', roots: 'vine' };
@@ -860,16 +1047,22 @@ function spxPlaySnd(key, delay = 0, vol = 1) {
 // Zu Beginn einer Partie die Sounds der Abilities beider Decks laden
 function spxPreload(s) {
     if (!s || SPX.game === s) return;
-    SPX.game = s;
+    const sig = [s.p1, s.p2].map(p => p && p.hero ? p.hero.uid + ':' + p.hero.id : '').join();
+    if (SPX.game && SPX.sig === sig && s.turn > 1) { SPX.game = s; return; }               // dieselbe Partie als Kopie (Rückgängig)
+    SPX.sig = sig; SPX.game = s;
+    spxTexLoad(); SPX.tint = {};                                                         // Texturen laden, Farben der letzten Partie freigeben
     SPX_ATK_SND.forEach(spxLoad);                                                        // Kampf-Sounds (spxCombatFx) immer
-    const ids = new Set();
+    const warm = [['slash', 'steel'], ['claw', 'blood'], ['arrow', 'steel']];                 // Kampf braucht diese immer
+    const ids = new Set(), sheets = new Set();
     for (const p of [s.p1, s.p2]) if (p) [...(p.deck || []), ...(p.hand || [])].forEach(x => ids.add(x && typeof x === 'object' ? x.id : x));
     for (const id of ids) {
         const c = CARDS[id]; if (!c || c.type !== 'Ability') continue;
-        const e = spxEntry(c), pal = spxCardPal(c);
-        if (e) { const sp = spxParse(e.line); if (sp.snd.length) sp.snd.forEach(spxLoad); else spxLoad(spxDefaultSnd(sp.parts[0] && sp.parts[0].t, (sp.parts[0] && sp.parts[0].pal) || pal)); }
-        else { spxLoad(SPX_SND_PAL[pal]); spxLoad(SPX_SND_CAST[pal] || 'cast_nature'); }
+        const e = spxEntry(c), pal = spxCardPal(c), og = typeof spxoList === 'function' ? spxoList(c) : null;
+        if (og) og.forEach(q => sheets.add(q[2]));
+        if (e) { const sp = spxParse(e.line); sp.parts.forEach(p => (!og || SPX_MELEE.has(p.t)) && warm.push([p.t, p.pal || SPX_TPAL[p.t] || pal])); if (sp.snd.length) sp.snd.forEach(spxLoad); else spxLoad(spxDefaultSnd(sp.parts[0] && sp.parts[0].t, (sp.parts[0] && sp.parts[0].pal) || pal)); }
+        else { spxLoad(SPX_SND_PAL[pal]); spxLoad(SPX_SND_CAST[pal] || 'cast_nature'); if (!og) warm.push([spxGuess(c, { dmg: [], heal: [] }, pal), pal]); }
     }
+    if (SPX.on) { spxWarmTints(warm); if (typeof spxoPreload === 'function') spxoPreload(sheets); }
 }
 
 // ============================================================================
@@ -912,7 +1105,8 @@ function playSpellFx(e, evs, prevRects) {
     const declared = rects((e.tg || []).map(heroOf).filter(u => typeof u === 'string'));
     const affected = rects([...info.dmg, ...info.heal]);
     const lag = document.querySelector('.fx-showcase') ? 450 : 0;   // CPU-Karte landet noch (landShowcase)
-    let at = () => lag, hitsAll = {};
+    let at = () => lag, hitsAll = {}, og = typeof spxoList === 'function' ? spxoList(card) : null;
+    if (og && !spxoReady(og)) og = null;                                                  // Bögen noch nicht geladen: diesmal der gemalte Effekt
     spec.parts.forEach((p, i) => {
         const pn = p.pal || SPX_TPAL[p.t] || pal, P = SPX_PAL[pn] || SPX_PAL.holy;
         let tg;
@@ -923,7 +1117,9 @@ function playSpellFx(e, evs, prevRects) {
         if (SPX_MULTI.has(p.t)) tg = tg.flatMap(t => Array(Math.max(1, Math.min(8, info.cnt[t.uid] || 1))).fill(t));   // je Treffer ein Geschoss
         const C = { src, tg, pal: P, pn, s: spec.s, n: spec.n, at, area: (p.t === 'rain' || p.t === 'ground') ? spxSideArea(p.who === 'self' ? (oppHero && oppHero.uid) : e.src, tg) : null };
         if (p.t === 'ground' && p.who === 'self') C.area = spxSideArea(oppHero && oppHero.uid, [src]);
-        const hits = SPX_T[p.t](C) || {};
+        if (og && i) return;                                                               // das Original ist ein Ganzes, weitere Vorlagen entfallen
+        if (og) { if (!C.area && og.some(q => q[0] === 'field')) C.area = spxSideArea(e.src, tg); if (SPX_MELEE.has(p.t)) SPX_T[p.t](C); }   // Nahkampf: im Original schwingt die Waffe selbst, hier der gemalte Hieb dazu
+        const hits = (og ? spxoPlay(og, C, lag) : SPX_T[p.t](C)) || {};
         const t0 = v => Array.isArray(v) ? v[0] : v;
         if (i === 0) { hitsAll = hits; const first = Object.values(hits).map(t0); const d = first.length ? Math.min(...first) : lag; at = uid => uid != null && hits[uid] != null ? t0(hits[uid]) : d; }
         else for (const [u, ms] of Object.entries(hits)) if (hitsAll[u] == null) hitsAll[u] = ms;

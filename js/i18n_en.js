@@ -5177,6 +5177,9 @@ var I18N_EN = {
     'Dein Held hat +1 Angriff. Einmal pro Zug: Wenn ein gegnerischer Ally stirbt, heile 2 Schaden von deinem Helden.': 'Your hero has +1 ATK. Once per turn: when an opposing ally is destroyed, heal 2 damage from your hero.',
     'Zauber-Effekte An': 'Spell effects on',
     'Zauber-Effekte Aus': 'Spell effects off',
+    'Effekt-Stil': 'Effect style',
+    'Original: Zauber sehen aus wie in WoW Classic, neuere wie in Wrath. Zauber ohne Vorbild bleiben gemalt.': 'Original: spells look like they did in classic WoW, newer ones like in Wrath. Spells without a counterpart stay painted.',
+    'Gemalt': 'Painted',
     // Deck-Builder: Anzahlen optimieren
     '⚗ Anzahlen optimieren': '⚗ Optimize counts',
     'Anzahlen optimieren': 'Optimize counts',

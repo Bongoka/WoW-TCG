@@ -117,6 +117,12 @@ const CHANGELOG = {
     ],
     days: [
         ['2026-12-30', [
+            ['Zauber-Effekte neu gemalt: Schilde, Frost und Eis, Feuer, Rauch, Heilung, Ranken, Hiebe und Einschläge haben jetzt echte Texturen statt einfacher Linien und Kreise. Shield Wall und Co. zeigen ein leuchtendes Schild, Eingefrorenes steckt in Eis und zerspringt',
+             'Spell effects repainted: shields, frost and ice, fire, smoke, healing, roots, slashes and impacts now use real textures instead of plain lines and circles. Shield Wall and the like show a glowing shield; frozen cards are encased in ice that shatters'],
+            ['Original-Effekte aus WoW: Rund 410 Zauber (Frostbolt, Polymorph, Ice Block, Avenging Wrath, Death Grip …) sehen aus wie in WoW Classic, neuere wie in Wrath. Umschalten unter Optionen → Darstellung → Effekt-Stil',
+             'Original WoW effects: about 410 spells (Frostbolt, Polymorph, Ice Block, Avenging Wrath, Death Grip …) look like they did in classic WoW, newer ones like in Wrath. Switch under Options → Display → Effect style'],
+            ['Neues Protector-Symbol: silberner Schild mit Goldrand und blauem Edelstein',
+             'New Protector icon: a silver shield with a gold rim and a blue gem'],
             ['Raids und Dungeons: Der Boss lässt angeschlagene Helden nicht mehr absichtlich mit 1 Leben stehen. Kann er einen ausschalten, tut er das jetzt meistens',
              'Raids and dungeons: the boss no longer leaves wounded heroes alive at 1 health on purpose. If it can finish one off, it now usually does'],
             ['Raids und Dungeons: CPU-Mitspieler lassen ihre Protectors bereit, wenn ein Held in Gefahr ist, statt mit ihnen anzugreifen',
