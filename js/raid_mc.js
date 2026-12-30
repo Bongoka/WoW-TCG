@@ -82,6 +82,7 @@ function mcNewHero(s, id) {
 // R302.1/R302.2: Boss entfernen (bleibt als "letzter Boss"), Runen verdeckt, Minion-Ressourcen werden zu Allies
 function mcDestroyBoss(s) {
     const p = bossP(s), h = p.hero;
+    if (typeof raidTiming === 'function') raidTiming(s);                                 // KI-Raider: war der Zeitpunkt gut? (ai.js)
     L(s, tr`☠ ${h.name} ist besiegt!`, 'log-turn', p.id);
     if (s.battle && (s.battle.att === h.uid || s.battle.def === h.uid)) endBattle(s, tr('Boss besiegt'));
     for (const q2 of allPl(s)) for (const o of [...q2.ongoing]) if (o.attachedTo === h.uid) leavePlay(s, o, 'graveyard', { cause: 'hostLeft' });

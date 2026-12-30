@@ -116,6 +116,18 @@ const CHANGELOG = {
                        'First version: Heroes of Azeroth against the CPU'],
     ],
     days: [
+        ['2026-12-30', [
+            ['Raids und Dungeons: Der Boss lässt angeschlagene Helden nicht mehr absichtlich mit 1 Leben stehen. Kann er einen ausschalten, tut er das jetzt meistens',
+             'Raids and dungeons: the boss no longer leaves wounded heroes alive at 1 health on purpose. If it can finish one off, it now usually does'],
+            ['Raids und Dungeons: CPU-Mitspieler lassen ihre Protectors bereit, wenn ein Held in Gefahr ist, statt mit ihnen anzugreifen',
+             'Raids and dungeons: CPU teammates keep their Protectors ready when a hero is in danger instead of attacking with them'],
+            ["Onyxia's Lair und Molten Core: CPU-Mitspieler wägen ab, wann sie Onyxias nächste Phase auslösen oder einen Boss töten",
+             "Onyxia's Lair and Molten Core: CPU teammates now weigh when to trigger Onyxia's next phase or kill a boss"],
+            ['Neuigkeiten: Der Tab „Alle Änderungen“ öffnet sich wieder',
+             'What\'s new: the “All changes” tab opens again'],
+            ['Lesser of Two Evils und Hidden Reserves (Onyxia) und Far Sight zeigen die Karten zur Auswahl jetzt als Bilder statt nur mit Namen',
+             'Lesser of Two Evils and Hidden Reserves (Onyxia) and Far Sight now show the cards to choose from as images instead of names only'],
+        ]],
         ['2026-12-29', [
             ["Magtheridon's Lair: Auf dem Spielfeld liegen jetzt die Lair (Nova oder Cooldown), die freien Cubes und das Blood im Spiel. Droht die Blast Nova, leuchten sie rot. Wer einen Cube hält, trägt ihn auf der Karte",
              "Magtheridon's Lair: the board now shows the Lair (Nova or Cooldown), the free Cubes and the Blood in play. They glow red when the Blast Nova looms. Whoever holds a Cube carries it on the card"],
@@ -411,7 +423,7 @@ const CHANGELOG = {
             ["Roguelike Zul'Farrak: Die Helden der Anführer passen jetzt zu deren Geschlecht.",
               "Roguelike Zul'Farrak: the leaders' heroes now match their gender."],
             ["Roguelike: Zufällig erzeugte Gegnerdecks dürfen jetzt auch Talent- und Traitor-Karten enthalten, unabhängig vom Talent des Helden.",
-              "Roguelike: randomly built enemy decks may now include talent and Traitor cards, regardless of the hero's talent."]
+              "Roguelike: randomly built enemy decks may now include talent and Traitor cards, regardless of the hero's talent."],
             ["Neues Set: Mists of Pandaria – 327 Karten. Fünf Karten sind nur teilweise umgesetzt und mit ⚠ markiert (Awaken Nature, Trickster Momo, Fetid Bloodworm, Kil'ruk the Windreaver, Jina-Kang)",
               "New set: Mists of Pandaria – 327 cards. Five cards are only partly implemented and marked with ⚠ (Awaken Nature, Trickster Momo, Fetid Bloodworm, Kil'ruk the Windreaver, Jina-Kang)"],
             ["Neu: Bildstil für Hand und Spielfeld (Optionen → Darstellung → Hand & Spielfeld): Scan, Normal oder Extended Art, unabhängig vom HD-Zoom – jetzt auch online",

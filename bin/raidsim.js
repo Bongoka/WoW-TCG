@@ -2,6 +2,7 @@
 // Raid-Simulation ohne Browser: CPU-Boss gegen CPU-Raider, komplette Partien (findet Abstürze, Hänger, Regelfehler)
 //   node bin/raidsim.js [--raid onyxia] [--n 5] [--raiders 4] [--seed 1] [--log] [--bossold MERKMALE] [--ki search --budget MS] [--json DATEI] [--maxms 120000] [--decks eigene]
 //   --bossold bossfocus: Boss mit alter Bewertung (AI_LEGACY, z. B. ohne Fokusziel) – zum Vergleich alt/neu mit gleichen Seeds
+//   --raidold protkeep: dasselbe für die CPU-Raider
 //   --ki search: alle Spieler mit der Spiel-KI (searchBestAction, Budget --budget ms) statt der schnellen Sim-KI
 // Raider: zufällige legale Decks einer Fraktion (Raid Rules R100.1), Helden aus Heroes of Azeroth.
 const fs = require('fs'), path = require('path'), vm = require('vm');
@@ -21,7 +22,7 @@ console.error = (...a) => { _err(...a); if (CUR && String(a[0]).includes('Engine
 const raidId = arg('--raid', 'onyxia'), N = +arg('--n', 5), NR = +arg('--raiders', Math.min(4, RAIDS[raidId].maxRaiders));
 const heroes = Object.values(CARDS).filter(c => c.type === 'Hero' && (c.set || 1) === 1 && !CARD_ISSUES[c.id]);
 const MAXMS = +arg('--maxms', 120000);   // Zeitgrenze je Raid (ms), danach "offen"
-const SEED = arg('--seed'), KI = arg('--ki', 'fast'), BOSSOLD = arg('--bossold'), JSONOUT = arg('--json'), rows = [];
+const SEED = arg('--seed'), KI = arg('--ki', 'fast'), BOSSOLD = arg('--bossold'), RAIDOLD = arg('--raidold'), JSONOUT = arg('--json'), rows = [];
 if (arg('--budget')) AI_BUDGET.normal = +arg('--budget');
 const DP = /^(alle|listen)$/.test(arg('--decks', '')) ? require('./raiddecks.js')() : null;   // --decks alle|listen: alle Decks des Projekts (raiddecks.js)
 const DECKS_OWN = (() => { try { const d = JSON.parse(fs.readFileSync(path.join(__dirname, 'decks-sync.json'), 'utf8')); return (Array.isArray(d) ? d : (d.decks || Object.values(d))).filter(e => e && e.cards && e.cards.length >= 60 && CARDS[e.hero]); } catch (e) { return []; } })();
@@ -37,7 +38,7 @@ for (let g = 0; g < N; g++) {
     let s;
     try {
         s = newRaidState(raidId, raiders); CUR = s;
-        for (const i of s.pids) AI_LEGACY[i] = isBoss(s, i) && BOSSOLD ? Object.fromEntries(BOSSOLD.split(',').map(f => [f, true])) : false;
+        for (const i of s.pids) AI_LEGACY[i] = (isBoss(s, i) ? BOSSOLD : RAIDOLD) ? Object.fromEntries((isBoss(s, i) ? BOSSOLD : RAIDOLD).split(',').map(f => [f, true])) : false;
         dealOpeningHands(s);
         for (const pid of s.pids) if (!isBoss(s, pid) && aiWantsMulligan(s, pid)) doMulligan(s, pid);
         s._batch = [];

@@ -4685,6 +4685,47 @@ function runRuleTests() {
         assert(Math.abs(gh - want) < 0.5, `3 Schaden am Hunter: +${gh.toFixed(2)} statt +${want.toFixed(2)} (voll, nicht geteilt)`);
         assert(Math.abs(gm - want * AI_FOCUS_W) < 0.5, `3 Schaden am Fokusziel: +${gm.toFixed(2)} statt +${(want * AI_FOCUS_W).toFixed(2)}`);
     });
+    test(562, 'Raid-Boss: Raider mit wenig Leben ausschalten ist besser als ihn stehen zu lassen – immer mehr wert als der ganze Zuschlag für wenig Leben, klar vor einem starken Ally; nur bei einem hilflosen Raider sind zwei starke Allies besser', () => {
+        for (const n of [2, 3, 4]) for (const full of [true, false]) for (const left of [1, 3, 5]) {
+            const s = raid(n), B = s.raid.boss, [t, o] = foePids(s, B).map(i => P(s, i)); s.activePlayer = B;
+            for (const p of [t, o]) { while (p.resources.length < 6) p.resources.push({ card: p.deck.pop(), exhausted: false }); p.hand = p.deck.splice(0, 4); }
+            if (!full) t.hand = [];
+            const big = [put(s, o.id, byName("Anika Berlyn").id)]; if (!full) big.push(put(s, o.id, byName("Anika Berlyn").id)); t.hero.damage = hpOf(s, t.hero) - left;
+            const base = evaluateState(s, B), k = cloneState(s), a = cloneState(s);
+            P(k, t.id).hero.damage += left; process(k); autoResolve(k); assert(P(k, t.id).out, 'Raider nicht ausgeschieden');
+            P(a, o.id).allies = P(a, o.id).allies.filter(c => !big.some(b => b.uid === c.uid));
+            const gk = evaluateState(k, B) - base, ga = evaluateState(a, B) - base, info = `${n} Raider, ${left} Leben, ${full ? 'mit' : 'ohne'} Handkarten: Kill ${gk.toFixed(1)}, starke Allies ${ga.toFixed(1)}`;
+            assert(gk > AI_FOCUS_W * 6 * 16 * awp(s, B, 'low') * AI_KILL.low, info);
+            if (full) assert(gk > ga * 1.5, info); else if (left === 1) assert(ga > gk, info);
+        }
+    });
+    test(563, 'CPU-Raider: Protector bleibt bereit, wenn ein Held durch Boss-Angriffe in Gefahr ist – sonst greift er an', () => {
+        for (const [hp, attack] of [[28, true], [7, false]]) {
+            const s = raid(3), foe = Object.values(CARDS).find(c => c.type === 'Ally' && !c.set && !c.text && c.atk === 5 && c.hp >= 4);
+            for (const i of s.pids) { const p = P(s, i); p.hand = []; p.resources = []; if (!isBoss(s, i)) p.hero.damage = Math.max(0, hpOf(s, p.hero) - hp); }
+            const t = put(s, 1, byName('Tristan Rapidstrike').id); put(s, s.raid.boss, foe.id);
+            const base = evaluateState(s, 1), c = cloneState(s), x = findCharacter(c, t.uid); x.exhausted = true; bossP(c).hero.damage += 3;   // Angriff auf den Boss: 3 Schaden, danach erschöpft
+            const d = evaluateState(c, 1) - base; assert((d > 0) === attack, `Helden auf ${hp}: Angriff mit dem Protector bringt ${d.toFixed(1)}`);
+        }
+    });
+    test(564, 'Kartenauswahl zeigt die Karten statt nur Namen: Lesser of Two Evils (Onyxia)', () => {
+        const s = raid(3), B = s.raid.boss; s.humans = [1]; FX[17120].resolve(s, { pl: B, id: 17120, targets: [], card: makeCardInst(17120, false, B) }); process(s);
+        assert(s.pending && s.pending.src === 'Lesser of Two Evils', 'keine Auswahl offen');
+        assert(s.pending.opts.length === 2 && s.pending.opts.every(o => o.card && CARDS[o.card].name === o.label), 'Option ohne Karte');
+    });
+    test(565, 'CPU-Raider wägen den Phasenwechsel ab: Onyxia vor 10 Ressourcen eher beenden, bei starkem Boss-Feld oder 20 Ressourcen in Stufe 3 eher warten; Molten Core lieber mit starkem Feld', () => {
+        const onyx = (stage, n, mine, foe) => { const s = raid(3), b = bossP(s); if (stage > 1) raidSwap(s, stage); s.raid.timing = 0; b.resources = [];
+            for (let i = 0; i < n; i++) b.resources.push({ card: makeCardInst(17004, false, b.id), exhausted: false });
+            for (let i = 0; i < mine; i++) put(s, 3, byName('Tristan Rapidstrike').id); for (let i = 0; i < foe; i++) put(s, b.id, byName('Kor Cindervein').id);
+            raidTiming(s); return s.raid.timing; };
+        assert(onyx(1, 9, 1, 1) > onyx(1, 4, 1, 1) + 20, 'Stufe 1 kurz vor 10 Ressourcen nicht dringender');
+        assert(onyx(1, 4, 0, 3) < 0 && onyx(1, 4, 2, 0) > 0, `Feldlage zählt nicht: ${onyx(1, 4, 0, 3)} / ${onyx(1, 4, 2, 0)}`);
+        assert(onyx(2, 19, 1, 1) < 0 && onyx(2, 12, 1, 1) > 0, 'Stufe 3 mit 20 Ressourcen nicht gemieden');
+        const mc = (mine) => { const s = newRaidState('mc', ['alliance_hunter', 'alliance_mage', 'alliance_priest'].map(deck)); s.real = false; s.activePlayer = 1; const b = bossP(s);
+            for (let i = 0; i < 4; i++) b.resources.push({ card: makeCardInst(MC_MINION_DECK[0], false, b.id), exhausted: false });
+            for (let i = 0; i < mine; i++) put(s, 1, byName('Tristan Rapidstrike').id); raidTiming(s); return s.raid.timing; };
+        assert(mc(4) > mc(0) + 5, `Molten Core: starkes Feld ${mc(4)}, leeres ${mc(0)}`);
+    });
     // Ergebnisbildschirm mit mehreren Spielern (matchresult.js): Statistik je Spieler (engine.js ms*) und Auswahl der Errungenschaften
     if (typeof partyAchievements === 'function') test(225, 'Spiel-Statistik je Spieler (nur echte Partien) und Errungenschaften: nur klar führende Werte, kein Gleichstand, höchstens 2 je Spieler', () => {
         const q0 = raid(3); dealDamage(q0, { src: P(q0, 1).hero.uid, tgt: P(q0, 2).hero.uid, amt: 3 }); process(q0); autoResolve(q0);

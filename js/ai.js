@@ -52,19 +52,19 @@ function evaluateStateNow(s, pid) {
     if (s.gameOver) return s.winner && teamOf(s, s.winner) === teamOf(s, pid) ? AI_WIN : (s.winner ? AI_LOSS : 0);
     // Mehrspieler mit mehreren Gegnern (Raid-Boss): Mittel der Bewertungen gegen jeden einzelnen Gegner (s.focus lenkt getOpponent)
     if (s.pids && !s._evalFoe) {
-        const f = foePids(s, pid);
-        if (f.length > 1) {
+        const f = foePids(s, pid), out = s.raid && isBoss(s, pid) && !aiOld(pid, 'bosskill') ? s.pids.filter(i => getPlayer(s, i).out && isFoePid(s, pid, i)) : [];
+        if (f.length > 1 || (f.length && out.length)) {
             // 2 gegen 2 (nicht Raid): das Team gewinnt erst, wenn beide Gegner gefallen sind – jeder Gegner zählt voll. Im Mittel zählte
             // Schaden an einem Gegner (Leben, Allies, Karten) nur halb, eigene Verluste aber voll: die CPU griff kaum an, Partien liefen
             // ~95 Züge bis zum leeren Deck. Darum die Gegnerposten je Bewertung mal Anzahl Gegner (s._foeK) – im Mittel = eigene Posten
             // + Summe der Gegnerposten.
             // Raid-Boss genauso (jeder Raider voll) und dazu ein Fokusziel (aiBossFocus): Schaden auf alle zu verteilen bringt nichts,
             // ein ausgeschalteter Raider dagegen viel – die Posten des Ziels zählen AI_FOCUS_W-fach, so bündelt der Boss Angriffe und Zauber
-            const old = s.focus, oldK = s._foeK; let sum = 0; s._evalFoe = true;
+            const old = s.focus, oldK = s._foeK; let sum = 0; s._evalFoe = true; s._killLow = s.raid && isBoss(s, pid) && !aiOld(pid, 'bosskill') ? AI_KILL.low : 1;
             const raidNew = s.raid && isBoss(s, pid) && !aiOld(pid, 'bossfocus'), focus = raidNew ? aiBossFocus(s, f) : null;
             const k0 = (s.team && !s.raid && !aiOld(pid, 'teamsum')) || raidNew ? f.length : 1;
-            try { for (const i of f) { s.focus = { ...(old || {}), [pid]: i }; s._foeK = k0 * (i === focus ? AI_FOCUS_W : 1); sum += evaluateStateNow(s, pid); } } finally { s.focus = old; s._evalFoe = false; s._foeK = oldK; }
-            return sum / f.length;
+            try { for (const i of f) { s.focus = { ...(old || {}), [pid]: i }; s._foeK = k0 * (i === focus ? AI_FOCUS_W : 1); sum += evaluateStateNow(s, pid); } } finally { s.focus = old; s._evalFoe = false; s._foeK = oldK; delete s._killLow; }
+            return sum / f.length + out.reduce((n, i) => n + aiKillValue(s, pid, getPlayer(s, i)), 0);
         }
     }
     const me = getPlayer(s, pid), opp = getOpponent(s, pid);
@@ -94,7 +94,7 @@ function evaluateStateNow(s, pid) {
     score += myHpL * awp(s, pid, 'hpMe') * hfMe - oppHpL * awp(s, pid, 'hpOpp') * kF * hfOpp;
     if (myHpL <= 6) score -= (7 - myHpL) * 14 * hfMe; else if (myHpL <= 12) score -= (13 - myHpL) * 3 * hfMe;
     // Zuschlag für einen fast besiegten Gegner – beim Aggro-Deck (Deck-Plan) stärker, beim Control-Deck schwächer
-    const low = awp(s, pid, 'low');
+    const low = awp(s, pid, 'low') * (s._evalFoe && s._killLow || 1);
     if (oppHpL <= 6) score += (7 - oppHpL) * 16 * low * kF * hfOpp; else if (oppHpL <= 12) score += (13 - oppHpL) * 3 * low * kF * hfOpp;
     // Lage je Seite für die Schlüsselwörter: Angreifer, Protectors, mittlere ATK, Handkarten der Gegenseite
     // Gebunden (Hardpacked Snowball, Deep Freeze, Cyclone …: "can't attack/protect"): greift nicht an bzw. schützt nicht –
@@ -158,6 +158,10 @@ function evaluateStateNow(s, pid) {
     alliesOf(opp).forEach(a => { if (doomed.has(a.uid)) return; if (aiAbyssalLeaving(s, a)) { score += allyVal(a, true) * wMine; return; } score -= allyVal(a, false) * kF * wOpp; if (!a.isTotem && (!a.exhausted || hasFerocity(s, a) || (oppNext && aiReadiesNext(s, a))) && !lockA(a)) hits.push(atkOf(s, a, { attacking: true })); });
     const ow = !lockA(opp.hero) && opp.hero.weapons.find(w => !w.exhausted || (oppNext && aiReadiesNext(s, w)));
     if (ow) hits.push(weaponAtk(s, ow, { attacking: true }));
+    // Raid/Dungeon: der Boss greift ohne Waffe mit eigener ATK an ("+N ATK while attacking") – fehlte in der Bedrohung: die CPU-Raider griffen mit
+    // ihren Protectors an und standen im Boss-Zug ohne Schutz da (Rückmeldung 30.12.2026). Dazu ein Puffer für Karten aus der Boss-Hand
+    const vsBoss = s.raid && isBoss(s, opp.id) && !isBoss(s, pid) && !aiOld(pid, 'protkeep');
+    if (vsBoss && !ow && !opp.hero.raidGone && !lockA(opp.hero)) { const x = atkOf(s, opp.hero, { attacking: true }); if (x > 0) hits.push(x); }
     // Eigene bereite Protectors fangen je einen Angreifer ab (die stärksten; Stealth-Angreifer bleiben unberücksichtigt) –
     // vorher zählte die ganze gegnerische ATK, auch wenn eigene Protectors bereitstanden
     hits.sort((x, y) => y - x);
@@ -167,6 +171,8 @@ function evaluateStateNow(s, pid) {
     const prot = aiOld(pid, 'lethalprot') ? 0 : team ? livePids(s).filter(i => !isFoePid(s, pid, i)).reduce((n, i) => n + protOf(getPlayer(s, i)), 0) : protOf(me);
     const threat = hits.slice(prot).reduce((x, y) => x + y, 0);
     if (myHp <= threat) score -= wsgOn ? (s.wsg.vp[pid] || 0) * WSG_W.vp * 0.8 : aw(pid, 'lethal') * hfMe;
+    const near = hp => vsBoss && threat > 0 && hp > threat && hp <= threat + AI_PROT_NEAR ? aw(pid, 'lethal') * 0.4 : 0;   // knapp: Protector lieber bereit lassen
+    score -= near(myHp);
     // Eigene Handkarten nach Nutzen (spielbare, gute Karten mehr wert als tote); gegnerische Hand ist verdeckt: pauschal
     // Raid/2 gegen 2: im eigenen Zug zählen Karten über dem Handlimit kaum (am Zugende abgeworfen, CR 503.2a) – so zieht die CPU
     // mit Innervate & Co. nicht selbst, wenn sie ohnehin abwerfen müsste und ein Mitspieler die Karten nutzen kann
@@ -289,9 +295,9 @@ function evaluateStateNow(s, pid) {
             const hp = Math.max(0, hpOf(s, t.hero) - t.hero.damage);
             score += AI_TEAM_W * (hp * awp(s, pid, 'hpMe') - (hp <= 6 ? (7 - hp) * 6 : 0));
         } else {
-            if (t.out) { score -= AI_TEAM_W * AI_TEAM_OUT; continue; }
+            if (t.out) { score -= AI_TEAM_W * (AI_TEAM_OUT + (vsBoss ? aw(pid, 'lethal') : 0)); continue; }   // mit Boss-Angriff zählt auch 1 Leben als tödlich bedroht (s. vsBoss) – Ausscheiden bleibt klar schlechter
             const hp = Math.max(0, hpOf(s, t.hero) - t.hero.damage + reserve(t));
-            score += AI_TEAM_W * (hp * awp(s, pid, 'hpMe') - (hp <= 6 ? (7 - hp) * 14 : hp <= 12 ? (13 - hp) * 3 : 0) - (hp <= threat ? aw(pid, 'lethal') : 0));
+            score += AI_TEAM_W * (hp * awp(s, pid, 'hpMe') - (hp <= 6 ? (7 - hp) * 14 : hp <= 12 ? (13 - hp) * 3 : 0) - (hp <= threat ? aw(pid, 'lethal') : near(hp)));
             // Handkarten und Ressourcen des Mitspielers (vorher gar nicht gezählt: Innervate auf den Mitspieler, Bereitmachen seiner
             // Ressourcen und "target player discards" auf den Mitspieler waren für die CPU gleichgültig). Bereites Mana nur im Zug eines
             // anderen: dort kann er damit antworten (aiHoldValue: Schaden verhindern, Kampftricks …), im eigenen Zug macht er ohnehin bereit
@@ -309,10 +315,41 @@ function evaluateStateNow(s, pid) {
         alliesOf(t).forEach(a => { if (!doomed.has(a.uid)) score += wa * allyVal(a, true); });
     }
     for (const f of AI_EVAL) score += f(s, pid);                                            // Spielpläne der Fraktionen (Abenteuermodus)
+    if (vsBoss && s.raid.timing && !aiOld(pid, 'timing')) score += s.raid.timing;           // Zeitpunkt der Phasenwechsel (raidTiming)
     // Raid-eigene Lagebewertung (Magtheridon: offene Manticron Cubes vor der Blast Nova)
     if (s.raid && typeof raidDef === 'function' && raidDef(s) && raidDef(s).aiEval) score += raidDef(s).aiEval(s, pid);
     return score;
 }
+// Zeitpunkt eines Phasenwechsels (Onyxia) bzw. Boss-Kills (Molten Core) für die CPU-Raider: kein fester Bonus (Nutzer 30.12.2026), sondern
+// nach der Lage im Augenblick des Wechsels – einmal festgehalten (s.raid.timing), danach verändert er keine Entscheidung mehr.
+// Gezählt wird nur, was Warten zusätzlich kostet oder bringt: Ressourcen und verdeckte Minions werden durch Warten nie weniger.
+// Onyxia: jede Stufe zieht eine Karte mehr (warten, solange ihr Feld stärker ist); Stufe 1 zerstört ab 10 Ressourcen einen Helden (vorher
+// wechseln – die Kraft verfällt mit der Stufe); Stufe 3 zerstört ab 20 Ressourcen alle Helden (dann nicht mehr leichtfertig hinein).
+// Molten Core: die Minions kommen beim Boss-Tod als Allies, egal wann – die Bewertung sah sie nur als Verlust durch den Kill, die Raider
+// schoben ihn hinaus und es wurden mehr. Darum zählen sie schon vorher, umso mehr, je besser das Team mit ihnen fertig wird und je mehr
+// Raider vor dem Boss noch am Zug sind (sie greifen erst im Boss-Zug an).
+const AI_TIMING = { base: 4, attacker: 3, board: 0.5, mcMinion: 10 };
+function raidTiming(s) {
+    if (!s.raid || (s.raid.id !== 'onyxia' && s.raid.id !== 'mc')) return;
+    const b = bossP(s), f = foePids(s, b.id), n = b.resources.length, lim = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+    const power = p => alliesOf(p).filter(a => !a.isTotem).reduce((x, a) => x + 2 + atkOf(s, a, {}) * 1.5 + Math.max(0, hpOf(s, a) - (a.damage || 0)), 0);
+    const mine = f.reduce((x, i) => x + power(getPlayer(s, i)), 0), foe = power(b);
+    // Angreifer des Zugspielers, die nach dem Wechsel noch zuschlagen können
+    const act = f.includes(s.activePlayer) ? getPlayer(s, s.activePlayer) : null;
+    const more = act ? alliesOf(act).filter(a => (!s.battle || a.uid !== s.battle.att) && canAttackNow(s, a, act) && atkOf(s, a, { attacking: true }) > 0).length : 0;
+    let v = AI_TIMING.base + AI_TIMING.attacker * Math.min(more, 3);
+    if (s.raid.id === 'onyxia') {
+        v += lim((mine - foe) * AI_TIMING.board, -20, 12);
+        if (s.raid.stage === 1 && !b.hero.flipped && n >= 7) v += Math.min(n - 6, 4) * 10;
+        if (s.raid.stage === 2) v += n >= 19 ? -40 : n >= 10 ? Math.min(n - 9, 6) * 3 : 0;
+    } else {
+        const order = turnOrder(s), at = i => (order.indexOf(i) - order.indexOf(b.id) + order.length) % order.length;
+        const left = act ? f.filter(i => at(i) > at(act.id)).length / Math.max(1, f.length - 1) : 0;
+        v += n * AI_TIMING.mcMinion * lim(0.7 + 0.3 * left + (mine - foe - n * 10) / 120, 0.4, 1.3);
+    }
+    s.raid.timing = (s.raid.timing || 0) + v;
+}
+const AI_PROT_NEAR = 5;   // Puffer (Leben) über der sichtbaren Bedrohung durch den Boss, s. near
 // Fokusziel des Raid-Bosses: der Raider, der am leichtesten und lohnendsten auszuschalten ist – wenig Leben (inkl. Rüstung nicht,
 // die schützt nur einmal) abzüglich der Gefahr seiner Klasse (offen sichtbar am Helden): Priest (Heilung, Discard) und Mage
 // (Counterspells, wenig Leben) zuerst, dann Heiler (Shaman, Druid, Paladin). Ein angeschlagener Raider bleibt so das Ziel
@@ -325,6 +362,20 @@ function aiBossFocus(s, f) {
         if (v < bv || (v === bv && i < best)) { bv = v; best = i; }
     }
     return best;
+}
+// Ausgeschalteter Raider (Raid-Boss): fester Wert, sonst fiele mit ihm der Zuschlag "fast besiegt" weg – ein Raider mit 1 Leben war dem Boss
+// rund 160 Punkte lieber als ein toter, er ließ ihn stehen und griff andere an (Rückmeldung 30.12.2026). Darum: der Zuschlag bei 0 Leben
+// bleibt erhalten, der Wechsel des Fokusziels wird ausgeglichen, dazu ein Bonus nach dem, was der Raider noch konnte (p.outInfo, engine.js
+// eliminate: Handkarten, Allies, Waffen). Der Kill zählt immer
+// deutlich mehr als der ganze Zuschlag bei 1 Leben (Nutzer), bei einem Raider ohne Karten und Allies aber am wenigsten – dann können
+// ein sehr starker Ally oder mehrere Allies eines anderen das bessere Ziel sein.
+// low: Zuschlag "fast besiegt" des Bosses (kleiner, das Gewicht liegt auf dem Ausschalten); base/pot: Bonus ohne bzw. mit vollen Möglichkeiten
+const AI_KILL = { low: 0.2, base: 70, pot: 40 };
+function aiKillValue(s, pid, p) {
+    const o = p.outInfo || { hand: 3, allies: 1, weapons: 0, res: 5, hp: 28 }, res = Math.min(o.res, 8) * aw(pid, 'res');
+    const pot = Math.min(1, 0.15 * o.hand + 0.2 * o.allies + 0.2 * o.weapons);
+    return AI_FOCUS_W * 7 * 16 * awp(s, pid, 'low') * AI_KILL.low + (AI_FOCUS_W - 1) * (o.hp * awp(s, pid, 'hpOpp') + res)
+        + AI_KILL.base + AI_KILL.pot * pot - AI_FOCUS_W * res * (1 - pot);   // Ressourcen ohne Karten und Allies sind kaum etwas wert
 }
 // Abzug für ein fast leeres Deck: (N − Karten)² · W, bei 0 Karten zusätzlich AI_DECK_EMPTY (der nächste Zug zieht ins Leere).
 // Raid-Boss (leeres Deck verliert nicht / wird neu gemischt): 0

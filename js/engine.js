@@ -797,6 +797,7 @@ function eliminate(s, pid, why) {
     const p = getPlayer(s, pid); if (!p || p.out || s.gameOver) return;
     if (ELIM_HOOK.some(f => f(s, pid))) return;
     L(s, tr`☠ ${why || ''} ${p.hero.name} scheidet aus!`, "log-hit", pid);
+    p.outInfo = { hand: p.hand.length, allies: p.allies.filter(a => !a.isTotem).length, weapons: p.hero.weapons.length, res: p.resources.length, hp: hpOf(s, p.hero) };   // für die Boss-KI (ai.js aiKillValue)
     // Fremde Fähigkeiten, Ausrüstung und Ressourcen unter seiner Kontrolle fallen zurück, bevor er das Spiel verlässt (CR 401.3b; Allies unten)
     const back = c => { const b = c.owner && c.owner !== pid && (c.ctl0 || c.owner) !== pid && getPlayer(s, c.ctl0 || c.owner); return b && !b.out ? b : null; };
     for (const o of [...p.ongoing]) { const b = back(o); if (b) takeAbility(s, o, b.id); }

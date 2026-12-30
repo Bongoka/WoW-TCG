@@ -295,7 +295,7 @@ FX[6085] = { slots: (s, pid) => [{ label: tr('Ziel-Fähigkeit'), cands: targetCa
 FX[6086] = { slots: slotAlly(tr('Ziel-Ally'), false), resolve: (s, it) => { it.attachTo = T(it)[0]; },
     aura: { atk: (s, src, sp, c) => c.uid === src.attachedTo ? Math.max(0, ...me(s, sp).hero.weapons.filter(w => w.slot === 'Melee').map(w => weaponAtk(s, w))) : 0 } };
 FX[6087] = { resolve: (s, it) => { const p = me(s, it.pl); const top = p.deck.slice(-5); if (!top.length) return;
-    ask(s, { pid: it.pl, prompt: tr('Far Sight: Welche Karte kommt oben auf dein Deck?'), src: 'Far Sight', opts: top.map((id, i) => ({ label: CARDS[id].name, v: i, ai: CARDS[id].type === 'Quest' ? 0 : (CARDS[id].cost || 0) })), k: '6087:do', a: { pid: it.pl, n: top.length } }); },
+    ask(s, { pid: it.pl, prompt: tr('Far Sight: Welche Karte kommt oben auf dein Deck?'), src: 'Far Sight', opts: top.map((id, i) => ({ label: CARDS[id].name, v: i, card: id, ai: CARDS[id].type === 'Quest' ? 0 : (CARDS[id].cost || 0) })), k: '6087:do', a: { pid: it.pl, n: top.length } }); },
     k: { do: (s, a, v) => { const p = me(s, a.pid); const top = p.deck.splice(p.deck.length - a.n, a.n); const pick = top.splice(v, 1)[0]; p.deck = shuffleDeck([...p.deck, ...top]); p.deck.push(pick); L(s, tr`Far Sight: ${me(s, a.pid).hero.name} legt eine Karte oben auf das Deck.`, '', a.pid); } } };
 // Gifts from the Past: "Put any number of target equipment from your graveyard into play if their combined cost is less than or equal to the number of resources you control."
 FX[6088] = { slots: (s, pid) => { const l = gyCands(s, pid, c => isEquip(c)); return [{ label: tr('Ausrüstung in deinem Friedhof (Gesamtkosten ≤ deine Ressourcen)'), cands: l, harm: false, min: 0, max: l.length,

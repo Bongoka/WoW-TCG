@@ -87,6 +87,7 @@ ELIM_HOOK.push((s, pid) => {
 // (die Karte behält ihre uid, daher bleiben angehängte Karten und "this turn"-Modifikatoren erhalten). R202.1: gleiche Bereitschaft.
 function raidSwap(s, stage) {
     const p = bossP(s), h = p.hero, R = raidDef(s), id = R.bossHero(stage), d = CARDS[id];
+    if (typeof raidTiming === 'function') raidTiming(s);                                 // KI-Raider: war der Zeitpunkt gut? (ai.js)
     const keep = { uid: h.uid, weapons: h.weapons, armors: h.armors, tm: h.tm, counters: h.counters, exhausted: h.exhausted, owner: h.owner, isFoil: h.isFoil, hasDamageMask: h.hasDamageMask, maskId: h.maskId, maskStyle: h.maskStyle, maskOpacity: h.maskOpacity };
     for (const k of Object.keys(h)) delete h[k];
     Object.assign(h, { ...d }, keep, { damage: 0, flipped: false, usedTurn: {}, b: { atk: 0, hp: d.hp || 0, def: 0, strike: 0 } });
@@ -336,7 +337,7 @@ evFx(16, { resolve: (s, it) => foePids(s, it.pl).forEach(i => q(s, { op: 'call',
             if (!ids.length) return;
             const allies = ids.filter(id => isAllyCard(CARDS[id]));
             if (!allies.length) { p.deck.unshift(...ids); return; }
-            ask(s, { pid: a.pid, prompt: tr('Hidden Reserves: Ally auf die Hand nehmen?'), src: 'Hidden Reserves', opts: [...allies.map(id => ({ label: CARDS[id].name, v: id, ai: 2 + (CARDS[id].cost || 0) })), { label: tr('Keinen'), v: 0, ai: 0 }], k: '17116:take', a: { pid: a.pid, ids }, auto: false }); },
+            ask(s, { pid: a.pid, prompt: tr('Hidden Reserves: Ally auf die Hand nehmen?'), src: 'Hidden Reserves', opts: [...allies.map(id => ({ label: CARDS[id].name, v: id, card: id, ai: 2 + (CARDS[id].cost || 0) })), { label: tr('Keinen'), v: 0, ai: 0 }], k: '17116:take', a: { pid: a.pid, ids }, auto: false }); },
          take: (s, a, v) => { const p = getPlayer(s, a.pid); const rest = a.ids.slice(); if (v) { rest.splice(rest.indexOf(v), 1); p.hand.push(makeCardInst(v, false, p.deckOwner || p.id)); L(s, tr`Hidden Reserves: ${CARDS[v].name} auf die Hand.`, '', a.pid); } p.deck.unshift(...rest); } } });
 evFx(17, { slots: (s, pid) => [{ label: tr('Ziel-Ausrüstung (darf zerstört werden)'), cands: targetCands(s, pid, { equipment: true }), harm: true }],
     resolve: (s, it) => { const t = T1(s, it); if (t) yesNo(s, it.pl, tr`The High Cost of Dragonslaying: ${t.name} zerstören?`, 'The High Cost of Dragonslaying', 'E:raidMayDestroy', { uid: t.uid }, true); } });
@@ -348,7 +349,7 @@ evFx(20, { resolve: (s, it) => { const p = me(s, it.pl); for (let i = 0; i < 2 &
         L(s, tr`Lesser of Two Evils: ${ids.map(id => CARDS[id].name).join(', ')}`, '', it.pl);
         if (ids.length === 1) { p.hand.push(makeCardInst(ids[0], false, p.id)); return; }
         const who = raidChooser(s);
-        ask(s, { pid: who, prompt: tr('Lesser of Two Evils: Welche Karte bekommt Onyxia auf die Hand?'), src: 'Lesser of Two Evils', opts: ids.map(id => ({ label: CARDS[id].name, v: id, ai: -(CARDS[id].cost || 0) })), k: '17120:pick', a: { ids, boss: it.pl } }); },
+        ask(s, { pid: who, prompt: tr('Lesser of Two Evils: Welche Karte bekommt Onyxia auf die Hand?'), src: 'Lesser of Two Evils', opts: ids.map(id => ({ label: CARDS[id].name, v: id, card: id, ai: -(CARDS[id].cost || 0) })), k: '17120:pick', a: { ids, boss: it.pl } }); },
     k: { pick: (s, a, v) => { const p = getPlayer(s, a.boss); const rest = a.ids.slice(); rest.splice(rest.indexOf(v), 1); p.hand.push(makeCardInst(v, false, p.id)); p.deck.unshift(...rest); L(s, tr`Lesser of Two Evils: ${CARDS[v].name} auf Onyxias Hand.`, '', a.boss); } } });
 // Play With Your Food: so viele Würfel wie gegnerische Helden, je Held ein Würfel (der Boss verteilt)
 evFx(21, { resolve: (s, it) => { const n = oppHeroes(s, it.pl).length; const dice = []; for (let i = 0; i < n; i++) dice.push(1 + Math.floor(Math.random() * 6));

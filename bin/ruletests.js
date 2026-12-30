@@ -33,6 +33,11 @@ if (!isMainThread) {
     return;
 }
 
+// Changelog: jeder Eintrag vollständig (Deutsch, Englisch). Ein fehlendes Komma zwischen zwei Einträgen ergibt undefined – der Tab „Alle Änderungen“ stürzte ab
+{ const C = require('vm').runInNewContext(fs.readFileSync(path.join(ROOT, 'js', 'changelog.js'), 'utf8') + ';CHANGELOG'), bad = [];
+  for (const [d, l] of C.days) for (let i = 0; i < l.length; i++) if (!l[i] || !l[i][0] || !l[i][1]) bad.push(`${d}, Eintrag ${i + 1}`);
+  for (const k of ['top', 'fun']) for (let i = 0; i < C[k].length; i++) if (!C[k][i] || !C[k][i][1] || !C[k][i][2]) bad.push(`${k}, Eintrag ${i + 1}`);
+  if (bad.length) { console.error('❌ js/changelog.js: leerer oder unvollständiger Eintrag (Komma vergessen?): ' + bad.join('; ')); process.exitCode = 1; } }
 // Neuigkeiten-Punkt: changelog.js lädt im Spiel erst beim Klick, das Datum des neuesten Highlights steht deshalb in mainmenu.js (NEWS_LAST)
 { const top = (fs.readFileSync(path.join(ROOT, 'js', 'changelog.js'), 'utf8').match(/top:\s*\[\s*\['(\d{4}-\d\d-\d\d)'/) || [])[1];
   const nl = (fs.readFileSync(path.join(ROOT, 'js', 'mainmenu.js'), 'utf8').match(/const NEWS_LAST = '([^']*)'/) || [])[1];
